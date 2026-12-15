@@ -27,6 +27,7 @@ function showStatus(): void {
   const text = {
     connecting: "Connecting to the farm",
     full: "This farm already has two players",
+    idle: "Paused while you were away. Press any key to come back",
     connected: players.size > 1 ? "Your partner is here" : "Waiting for your partner",
   }[status];
   if (statusText.textContent !== text) statusText.textContent = text;

@@ -1,7 +1,7 @@
-import { CLOSE_FARM_FULL, type ClientMessage, type ServerMessage } from "../../shared/protocol";
-import { HEARTBEAT_MS, RECONNECT_MAX_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
+import { CLOSE_FARM_FULL, CLOSE_IDLE, type ClientMessage, type ServerMessage } from "../../shared/protocol";
+import { HEARTBEAT_MS, RECONNECT_MAX_MS, RECONNECT_MIN_MS, STABLE_CONNECTION_MS } from "../../shared/tuning";
 
-export type Status = "connecting" | "connected" | "full";
+export type Status = "connecting" | "connected" | "full" | "idle";
 
 interface Handlers {
   readonly onMessage: (message: ServerMessage) => void;
@@ -22,6 +22,7 @@ export function connectToFarm(code: string, { onMessage, onStatus }: Handlers): 
 
   let socket: WebSocket;
   let failures = 0;
+  let joinedAt = Infinity;
   let sent = 0;
   let ping: number | null = null;
 
@@ -35,31 +36,38 @@ export function connectToFarm(code: string, { onMessage, onStatus }: Handlers): 
   };
 
   const open = () => {
-    onStatus("connecting");
+    joinedAt = Infinity;
     socket = new WebSocket(`${server}/parties/farm/${code}`);
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(String(event.data)) as ServerMessage;
       if (message.type === "pong") ping = performance.now() - message.t;
       if (message.type === "welcome") {
-        failures = 0;
+        joinedAt = performance.now();
         onStatus("connected");
-        heartbeat();
       }
       onMessage(message);
     });
     socket.addEventListener("close", (event) => {
       ping = null;
-      if (event.code === CLOSE_FARM_FULL) {
-        onStatus("full");
+      if (event.code === CLOSE_IDLE) {
+        onStatus("idle");
+        window.addEventListener("keydown", start, { once: true });
         return;
       }
-      onStatus("connecting");
+      // Keep trying even when full: the seat may be held by our own dropped connection.
+      onStatus(event.code === CLOSE_FARM_FULL ? "full" : "connecting");
+      if (performance.now() - joinedAt > STABLE_CONNECTION_MS) failures = 0;
       setTimeout(open, Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** failures));
       failures += 1;
     });
   };
 
-  open();
+  const start = () => {
+    onStatus("connecting");
+    open();
+  };
+
+  start();
   setInterval(heartbeat, HEARTBEAT_MS);
   return { send, sentCount: () => sent, ping: () => ping };
 }

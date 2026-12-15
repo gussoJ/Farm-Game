@@ -19,8 +19,13 @@ export function trackMovement(onChange: (input: MoveInput) => void): () => MoveI
   };
 
   window.addEventListener("keydown", (event) => {
-    // Browser shortcuts such as Cmd+S must not walk the player.
-    if (!MOVE_KEYS.has(event.code) || event.metaKey || event.ctrlKey) return;
+    if (event.metaKey) {
+      // macOS hides key releases while Cmd is down, so a held key would stick.
+      held.clear();
+      update();
+      return;
+    }
+    if (!MOVE_KEYS.has(event.code) || event.ctrlKey) return;
     held.add(event.code);
     update();
   });

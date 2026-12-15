@@ -23,5 +23,13 @@ export const HEARTBEAT_MS = 5000;
 export const RECONNECT_MIN_MS = 500;
 /** Longest wait between reconnect attempts, in milliseconds. */
 export const RECONNECT_MAX_MS = 30_000;
+/** How long a connection must last, in milliseconds, before the reconnect wait starts over. */
+export const STABLE_CONNECTION_MS = 10_000;
+/** Milliseconds without any message before a player counts as gone. Browsers slow hidden tabs to one timer a minute, so stay above 60000. */
+export const SILENT_LIMIT_MS = 75_000;
+/** Milliseconds without moving before a player is disconnected. One open farm uses most of the free plan's daily running time, so a forgotten tab must not hold it open. */
+export const IDLE_LIMIT_MS = 10 * 60_000;
+/** Messages per second before a connection is cut off. Normal play stays well under this. */
+export const MAX_MESSAGES_PER_SECOND = 40;
 /** Longest client message the server will parse, in characters. */
 export const MAX_MESSAGE_LENGTH = 256;

@@ -29,6 +29,8 @@ export type ServerMessage =
 
 /** WebSocket close code for a farm that already has both players. */
 export const CLOSE_FARM_FULL = 4001;
+/** WebSocket close code for a player who went quiet or stopped moving for too long. */
+export const CLOSE_IDLE = 4002;
 /** Standard WebSocket close code for a message that breaks the rules. */
 export const CLOSE_BAD_MESSAGE = 1008;
 

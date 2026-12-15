@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { CLOSE_IDLE } from "../shared/protocol";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -15,7 +16,7 @@ async function join(browser: Browser, code: string, problems: string[]): Promise
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (message) => {
     if (!["error", "warning"].includes(message.type()) || message.text().includes(HEADLESS_NOISE)) return;
-    problems.push(message.text());
+    problems.push(`${message.text()} ${message.location().url}`);
   });
   await page.goto(`/?farm=${code}`);
   return page;
@@ -60,7 +61,7 @@ test("player 2 sees player 1 walk, and both agree where they stopped", async ({ 
   expect(problems).toEqual([]);
 });
 
-test("a third player is turned away, and can join once someone leaves", async ({ browser }) => {
+test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {
   const code = newFarmCode();
   const one = await join(browser, code, []);
   const two = await join(browser, code, []);
@@ -71,6 +72,25 @@ test("a third player is turned away, and can join once someone leaves", async ({
 
   await two.context().close();
   await expect(one.locator("#status")).toHaveText("Waiting for your partner");
-  await three.reload();
   await expect(three.locator("#status")).toHaveText("Your partner is here");
+});
+
+test("a player paused for being away comes back with a key press", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let pausedOnce = false;
+  // Stands in for the server's idle cutoff, which takes ten minutes for real.
+  await page.routeWebSocket(/parties/, (socket) => {
+    if (pausedOnce) {
+      socket.connectToServer();
+      return;
+    }
+    pausedOnce = true;
+    void socket.close({ code: CLOSE_IDLE });
+  });
+  await page.goto(`/?farm=${newFarmCode()}`);
+  await expect(page.locator("#status")).toContainText("Press any key to come back");
+
+  await page.keyboard.press("KeyW");
+
+  await expect(page.locator("#status")).toHaveText("Waiting for your partner");
 });
