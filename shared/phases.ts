@@ -4,13 +4,15 @@ import {
   CROPS,
   DAY_SECONDS,
   DUSK_SECONDS,
-  MORNING_MIN_AMMO,
+  MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
   NIGHT_MAX_SLUGS,
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
   NIGHT_SPAWN_SECONDS,
   PLAYER_MAX_HP,
+  SHOOTER,
+  SLUG,
   START_SEEDS,
 } from "./tuning";
 
@@ -21,6 +23,10 @@ export function slugsForNight(day: number): number {
 /** Seconds between arrivals on the given night. */
 export function slugInterval(day: number): number {
   return NIGHT_SPAWN_SECONDS / slugsForNight(day);
+}
+
+function ammoForNight(day: number): number {
+  return Math.ceil(((slugsForNight(day) * SLUG.hp) / SHOOTER.damage) * MORNING_AMMO_MARGIN);
 }
 
 export function startDayIfReady(world: World): World {
@@ -62,7 +68,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       slugs: [],
       slugsToCome: 0,
       seeds: Math.max(farm.seeds, START_SEEDS),
-      ammo: Math.max(farm.ammo, MORNING_MIN_AMMO),
+      ammo: Math.max(farm.ammo, ammoForNight(farm.day + 1)),
     },
     players: world.players.map((player) => ({
       ...player,

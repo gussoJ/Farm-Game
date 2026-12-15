@@ -24,5 +24,5 @@ export const MOODS: Readonly<Record<Phase, Mood>> = {
   morning: { sky: 0xcfe6df, sun: 0xffe2b0, sunStrength: 2.2, fillStrength: 1.5 },
   day: { sky: 0xbfe3e0, sun: 0xfff0d0, sunStrength: 2.6, fillStrength: 1.5 },
   dusk: { sky: 0xe0a184, sun: 0xffa868, sunStrength: 1.8, fillStrength: 1 },
-  night: { sky: 0x26385c, sun: 0x8fb0ff, sunStrength: 0.9, fillStrength: 0.8 },
+  night: { sky: 0x3a5080, sun: 0xa9c2ff, sunStrength: 2, fillStrength: 2 },
 };

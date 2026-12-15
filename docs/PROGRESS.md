@@ -52,12 +52,14 @@ Still needed before M1 is finished:
   * Slugs bite players they touch (12 health a second). With no crops left, they go for the nearest player.
   * Seeds, carrots and ammo are shared by the farm. Each player has their own watering can.
   * A carrot shows four stages in two days: planted, first watering, next day, ready.
-  * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12 and ammo up to 24.
+  * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12, and ammo up to 1.6 times the hits the coming night needs.
   * Anyone with the farm code can take a free seat. A returning player gets their old seat back if it is free.
 * 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. Local only.
 
 ## Known issues
 
+* Seats are not reserved. If someone else has the farm code, they can take the seat of a player who is away, and it stays theirs while they are connected.
+* A player who is downed and drops out stays downed on coming back, unless the server restarted in between.
 * The two-browser test reads positions from the F3 overlay, so it would not notice a character that fails to draw.
 * For a few seconds after a deploy, Cloudflare can still serve the old version.
 * Checked 2026-12-15 on the Mac this was started on: Node 22 and git are installed. The GitHub CLI (`gh`) is not installed. Wrangler is a project dependency and is signed in to Cloudflare.

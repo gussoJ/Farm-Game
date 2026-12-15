@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createTrack } from "./interpolation";
+import { createServerClock, createTrack } from "./interpolation";
 
 test("moves evenly between two known positions", () => {
   const track = createTrack();
@@ -31,4 +31,20 @@ test("turns the short way round", () => {
   track.push(2, { x: 0, z: 0, angle: -3 });
 
   expect(Math.abs(track.at(1.5)?.angle ?? 0)).toBeCloseTo(Math.PI, 1);
+});
+
+test("the clock follows the server, and late deliveries barely move it", () => {
+  const clock = createServerClock();
+  for (let tick = 0; tick < 100; tick += 1) clock.hear(tick, tick * 50 + 40 + (tick % 10 === 0 ? 120 : 0));
+
+  expect(clock.tickAt(100 * 50 + 40)).toBeCloseTo(100, 0);
+});
+
+test("a restarted server counts from zero again, so rejoining starts the clock over", () => {
+  const clock = createServerClock();
+  clock.hear(12_000, 600_000);
+  clock.restart();
+  clock.hear(3, 601_000);
+
+  expect(clock.tickAt(601_000)).toBeCloseTo(3);
 });

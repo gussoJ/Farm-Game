@@ -16,8 +16,20 @@ const start: World = {
 /** Everything a client can see, without the clock it runs itself. */
 const visible = (world: World) => ({ ...viewOf(world, 0), secondsLeft: 0 });
 
-test("a quiet farm sends nothing, even though its clock is running", () => {
-  expect(diff(start, stepWorld(start, 1 / TICK_HZ), 1)).toBeNull();
+test("a quiet farm sends only the clock, and only once a second", () => {
+  let world = start;
+  let sent = 0;
+  for (let tick = 1; tick <= 5 * TICK_HZ; tick += 1) {
+    const next = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(world, next, tick);
+    if (snapshot) {
+      sent += 1;
+      expect(Object.keys(snapshot)).toEqual(["tick", "header"]);
+    }
+    world = next;
+  }
+  expect(sent).toBeGreaterThanOrEqual(4);
+  expect(sent).toBeLessThanOrEqual(5);
 });
 
 test("a client that only gets the differences always matches the server, through a whole night", () => {

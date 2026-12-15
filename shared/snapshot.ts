@@ -1,6 +1,6 @@
 import type { Farm, GameEvent, Player, Slot, Slug, Tile, World } from "./state";
 
-/** The parts of a farm that change rarely. `secondsLeft` rides along, and clients count it down themselves. */
+/** The parts of a farm that change rarely, plus the clock, which is sent once a second. Clients count down in between. */
 type Header = Pick<Farm, "day" | "phase" | "secondsLeft" | "seeds" | "carrots" | "ammo" | "report">;
 
 /** What a client knows about the farm. */
@@ -34,7 +34,8 @@ export function viewOf(world: World, tick: number): View {
 
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = ["day", "phase", "seeds", "carrots", "ammo", "report"] as const;
-  return keys.some((key) => before[key] !== after[key]);
+  const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
+  return newSecond || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */

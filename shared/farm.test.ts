@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { slugsForNight } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newFarm, newPlayer, type Player, type Slug, type Tile, type World } from "./state";
@@ -149,8 +150,11 @@ describe("the day", () => {
     expect(dusk.farm.phase).toBe("dusk");
     const night = run(dusk, DUSK_SECONDS);
     expect(night.farm.phase).toBe("night");
-    const morning = run({ ...night, players: night.players.map((each) => ({ ...each, x: 11, z: -11 })) }, NIGHT_SECONDS);
-    expect(morning.farm).toMatchObject({ phase: "morning", day: 2 });
+    // Nobody gets bitten in this one, so only the clock can end the night.
+    const peaceful = { ...night, farm: { ...night.farm, slugsToCome: 0, slugs: [] } };
+    const lateNight = run(peaceful, NIGHT_SECONDS - 1);
+    expect(lateNight.farm).toMatchObject({ phase: "night", day: 1 });
+    expect(run(lateNight, 1.1).farm).toMatchObject({ phase: "morning", day: 2 });
   });
 
   test("stands still while only one player is here", () => {
@@ -182,6 +186,18 @@ describe("the day", () => {
       expect(now.farm.tiles[0]?.grown).toBe(Math.min(day + 1, CROPS.carrot.days));
     }
   });
+});
+
+test("however badly a night went, the morning brings enough ammo to win the next one with a third of shots missing", () => {
+  for (const day of [1, 2, 5, 30]) {
+    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, ammo: 0, seeds: 0 } });
+
+    const { farm } = run(broke, 0.05);
+
+    const hitsNeeded = (slugsForNight(farm.day) * SLUG.hp) / SHOOTER.damage;
+    expect((farm.ammo * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
+    expect(farm.seeds).toBe(START_SEEDS);
+  }
 });
 
 describe("slugs", () => {

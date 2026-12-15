@@ -47,7 +47,7 @@ async function openOverlay(page: Page): Promise<void> {
 
 async function startDay(...pages: readonly Page[]): Promise<void> {
   for (const page of pages) await page.getByRole("button", { name: "Ready", exact: true }).click();
-  for (const page of pages) await expect(page.locator("#clock")).toContainText("Day 1 Day");
+  for (const page of pages) await expect(page.locator("#clock")).toContainText("Day 1, daytime");
 }
 
 // The browser is shared between tests, so windows left open keep rendering and starve the next test.
@@ -140,7 +140,7 @@ test("the bot joins as a partner, so one person can test alone", async ({ browse
 
   await page.getByRole("button", { name: "Ready", exact: true }).click();
 
-  await expect(page.locator("#clock")).toContainText("Day 1 Day");
+  await expect(page.locator("#clock")).toContainText("Day 1, daytime");
 });
 
 test("a player paused for being away comes back with a key press", async ({ browser }) => {

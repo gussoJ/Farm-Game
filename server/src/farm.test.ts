@@ -17,6 +17,7 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
+import type { World } from "../../shared/state";
 import { FarmServer } from "./farm";
 
 interface FakeConnection {
@@ -158,6 +159,23 @@ test("the same player joining again takes their seat back at once, where they le
   expect(welcome.slot).toBe(0);
   expect(welcome.view.players.find((player) => player.slot === 0)?.x).toBeGreaterThan(0);
   expect(welcome.view.players).toHaveLength(2);
+});
+
+test("dropping out while downed does not heal a player who comes straight back", () => {
+  const ann = join("ann");
+  join("bob");
+  const hurt = farm as unknown as { world: World };
+  hurt.world = {
+    ...hurt.world,
+    farm: { ...hurt.world.farm, phase: "night", secondsLeft: 60 },
+    players: hurt.world.players.map((player) => (player.slot === 0 ? { ...player, hp: 0 } : player)),
+  };
+  leave(ann);
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.find((player) => player.slot === 0)?.hp).toBe(0);
 });
 
 test("only ticks while someone is on the farm", () => {

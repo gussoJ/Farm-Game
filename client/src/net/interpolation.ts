@@ -53,5 +53,9 @@ export function createServerClock() {
       offset = offset === null || observed < offset ? observed : offset + (observed - offset) * DRIFT;
     },
     tickAt: (now: number): number => local(now) - (offset ?? 0),
+    /** Forgets everything. Needed on rejoining, because a restarted server counts from zero. */
+    restart: (): void => {
+      offset = null;
+    },
   };
 }

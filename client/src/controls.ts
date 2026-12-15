@@ -45,6 +45,16 @@ export function createControls({ canvas, send, groundAt }: Options) {
     shooting = down;
     send({ type: "shoot", down });
   };
+  /** Pulls the trigger, making sure the server knows exactly where the first seed should go. */
+  const startShooting = (angle: number | null, now: number) => {
+    if (shooting) return;
+    if (angle !== null) {
+      sentAngle = angle;
+      sentAngleAt = now;
+      send({ type: "aim", angle });
+    }
+    shoot(true);
+  };
   const pick = (next: Tool) => {
     if (next === tool) return;
     shooting = false;
@@ -74,6 +84,12 @@ export function createControls({ canvas, send, groundAt }: Options) {
     mouseHeld = false;
   });
   window.addEventListener("blur", releaseAll);
+  // The browser can take over mid-press, and then never reports the release.
+  window.addEventListener("pointercancel", releaseAll);
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    releaseAll();
+  });
   window.addEventListener("keydown", (event) => {
     if (event.repeat || event.metaKey || event.ctrlKey) return;
     const picked = /^Digit[1-3]$/.test(event.code) ? TOOLS[Number(event.code.slice(-1)) - 1] : undefined;
@@ -144,7 +160,8 @@ export function createControls({ canvas, send, groundAt }: Options) {
       const hovered = aim ? tileAt(aim) : null;
       let highlight: number | null = null;
       if (tool === "shooter") {
-        shoot(working && self.hp > 0 && view.phase !== "morning");
+        if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, now);
+        else shoot(false);
       } else if (hovered !== null) {
         const use = { type: "use", tool, tile: hovered } as const;
         if (wouldWork(view, self, use)) {

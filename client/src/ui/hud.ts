@@ -5,7 +5,7 @@ import { TOOLS } from "../controls";
 import type { Status } from "../net/connection";
 import { element, setText } from "./elements";
 
-const PHASE_NAMES: Readonly<Record<Phase, string>> = { morning: "Morning", day: "Day", dusk: "Dusk", night: "Night" };
+const PHASE_NAMES: Readonly<Record<Phase, string>> = { morning: "morning", day: "daytime", dusk: "dusk", night: "night" };
 
 export interface HudState {
   readonly status: Status;
@@ -29,9 +29,20 @@ function clockText(seconds: number): string {
 }
 
 function statusText({ status, partner }: HudState): string {
-  if (status === "connected") return partner ? `${partner.name} is here` : "Waiting for your partner";
-  if (status === "idle") return "Paused while you were away. Press any key to come back";
-  return "Connection lost. Trying again";
+  switch (status) {
+    case "connected":
+      return partner ? `${partner.name} is here` : "Waiting for your partner";
+    case "idle":
+      return "Paused while you were away. Press any key to come back";
+    case "replaced":
+      return "This farm is open in another tab or window. Reload to play here";
+    case "full":
+      return "Someone took your seat. You will get back in when one frees up";
+    case "missing":
+      return "This farm could not be found";
+    case "connecting":
+      return "Connection lost. Trying again";
+  }
 }
 
 function partnerText(partner: Player | undefined): string {
@@ -78,7 +89,7 @@ export function createHud({ code, onReady, onPick }: Options) {
       const morning = view.phase === "morning";
       ready = self.ready;
       setText(part("status"), statusText(state));
-      setText(part("clock"), `Day ${view.day} ${PHASE_NAMES[view.phase]}${morning ? "" : ` ${clockText(secondsLeft)}`}`);
+      setText(part("clock"), `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : ` ${clockText(secondsLeft)}`}`);
       setText(part("carrots"), `${view.carrots} carrots`);
       setText(part("partner"), partnerText(state.partner));
       setText(part("prompt"), self.hp === 0 ? "You are down. Your partner can help you up" : state.prompt);

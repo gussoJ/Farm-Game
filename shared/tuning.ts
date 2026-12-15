@@ -64,8 +64,8 @@ export const CAN_USES = 6;
 export const START_SEEDS = 12;
 /** Carrot tops on a new farm. */
 export const START_AMMO = 40;
-/** Until M3 crafting, each morning tops ammo up to at least this, so no night is hopeless. */
-export const MORNING_MIN_AMMO = 24;
+/** Until M3 crafting, each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless. */
+export const MORNING_AMMO_MARGIN = 1.6;
 
 // --- Seed Shooter ---
 export const SHOOTER = {
