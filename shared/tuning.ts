@@ -107,6 +107,10 @@ export const BOTH_DOWN_CROPS_LOST = 3;
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */
 export const HEARTBEAT_MS = 5000;
+/** Aim updates per second at most. */
+export const AIM_HZ = 10;
+/** How far in the past others are drawn, in server ticks, so there is always a next position to move toward. 2 ticks is 100 ms. */
+export const INTERPOLATION_TICKS = 2;
 /** First wait before reconnecting, in milliseconds. Doubles on each failure. */
 export const RECONNECT_MIN_MS = 500;
 /** Longest wait between reconnect attempts, in milliseconds. */
@@ -117,6 +121,12 @@ export const STABLE_CONNECTION_MS = 10_000;
 export const SILENT_LIMIT_MS = 75_000;
 /** Milliseconds without moving before a player is disconnected. One open farm uses most of the free plan's daily running time, so a forgotten tab must not hold it open. */
 export const IDLE_LIMIT_MS = 10 * 60_000;
+/** Milliseconds a new connection has to say who it is. */
+export const JOIN_LIMIT_MS = 10_000;
+/** Milliseconds between saves while playing. The farm is also saved at every phase change and when the last player leaves. */
+export const SAVE_EVERY_MS = 30_000;
+/** Longest display name, in characters. */
+export const MAX_NAME_LENGTH = 16;
 /** Messages per second before a connection is cut off. Normal play stays well under this. */
 export const MAX_MESSAGES_PER_SECOND = 40;
 /** Longest client message the server will parse, in characters. */

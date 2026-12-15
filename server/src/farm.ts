@@ -1,90 +1,109 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
-import { stepPlayer } from "../../shared/movement";
+import { applyAction } from "../../shared/actions";
 import {
   CLOSE_BAD_MESSAGE,
   CLOSE_FARM_FULL,
   CLOSE_IDLE,
-  type MoveInput,
+  CLOSE_NO_FARM,
+  CLOSE_REPLACED,
+  type ClientMessage,
+  encode,
   parseClientMessage,
-  type PlayerState,
-  type ServerMessage,
 } from "../../shared/protocol";
+import { stepWorld } from "../../shared/simulation";
+import { diff, viewOf } from "../../shared/snapshot";
+import { type Farm, newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
 import {
   IDLE_LIMIT_MS,
+  JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
-  PLAYER_SLOTS,
+  SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
-  SPAWN_X,
   TICK_HZ,
 } from "../../shared/tuning";
+import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
-  readonly Farm: DurableObjectNamespace<Farm>;
+  readonly Farm: DurableObjectNamespace<FarmServer>;
+  /** Local testing only: how many times faster day and dusk pass. Never set on the live server. */
+  readonly DEV_DAY_SPEED?: string;
 }
 
-interface Player {
-  readonly state: PlayerState;
-  readonly input: MoveInput;
+interface Save {
+  readonly farm: Farm;
+  readonly seats: Seats;
+}
+
+/** One open connection. `slot` is null until it has joined. */
+interface Session {
+  readonly slot: Slot | null;
+  readonly token: string;
   /** When the last message of any kind arrived. */
   readonly heardAt: number;
-  /** When the player last changed direction. */
-  readonly movedAt: number;
+  /** When the player last did something. Heartbeats do not count. */
+  readonly activeAt: number;
   /** Messages received during the clock second of `heardAt`. */
   readonly messagesThisSecond: number;
 }
 
+const SAVE_KEY = "save";
+
 /** One farm, shared by two players. The server owns all game state. */
-export class Farm extends Server<Env> {
+export class FarmServer extends Server<Env> {
   /** Keyed by connection id, which is never sent to the other player. */
-  private readonly players = new Map<string, Player>();
+  private readonly sessions = new Map<string, Session>();
+  /** Null until someone creates this farm. */
+  private world: World | null = null;
+  private seats: Seats = {};
+  /** Players who dropped out, so reconnecting does not heal them or move them. Not saved. */
+  private readonly away = new Map<string, Player>();
+  private tickCount = 0;
+  /** The last world players were told about. */
+  private published: World | null = null;
+  private savedAt = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
 
+  override async onStart(): Promise<void> {
+    const save = await this.ctx.storage.get<Save>(SAVE_KEY);
+    if (!save) return;
+    // Refusing to load keeps the saved farm safe. Guessing could overwrite it.
+    if ((save.farm.version as number) !== 1) throw new Error(`Unknown save version ${save.farm.version}`);
+    this.world = { farm: save.farm, players: [], shots: [], events: [] };
+    this.seats = save.seats;
+  }
+
   override onConnect(connection: Connection): void {
-    const taken = this.states().map((state) => state.slot);
-    const slot = PLAYER_SLOTS.find((candidate) => !taken.includes(candidate));
-    if (slot === undefined) {
-      connection.close(CLOSE_FARM_FULL, "This farm already has two players");
-      return;
-    }
-    const state: PlayerState = { slot, x: SPAWN_X[slot], z: 0 };
     const now = Date.now();
-    this.players.set(connection.id, {
-      state,
-      input: { x: 0, z: 0 },
-      heardAt: now,
-      movedAt: now,
-      messagesThisSecond: 0,
-    });
-    send(connection, { type: "welcome", slot, players: this.states() });
-    this.publish({ type: "snapshot", players: [state] }, [connection.id]);
-    this.timer ??= setInterval(() => {
-      this.tick();
-    }, 1000 / TICK_HZ);
+    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0 });
+    setTimeout(() => {
+      if (this.sessions.get(connection.id)?.slot === null) this.drop(connection.id, CLOSE_IDLE, "Did not join");
+    }, JOIN_LIMIT_MS);
   }
 
   override onMessage(connection: Connection, raw: WSMessage): void {
     const { id } = connection;
-    const before = this.players.get(id);
+    const before = this.sessions.get(id);
     if (!before) return;
     const now = Date.now();
-    const player = { ...before, heardAt: now, messagesThisSecond: countMessage(before, now) };
-    this.players.set(id, player);
-    if (player.messagesThisSecond > MAX_MESSAGES_PER_SECOND) {
+    const session = { ...before, heardAt: now, messagesThisSecond: countMessage(before, now) };
+    this.sessions.set(id, session);
+    if (session.messagesThisSecond > MAX_MESSAGES_PER_SECOND) {
       this.drop(id, CLOSE_BAD_MESSAGE, "Too many messages");
       return;
     }
     const message = parseClientMessage(raw);
-    if (!message) {
+    // The first message must be a join, and there is only one.
+    if (!message || (message.type === "join") !== (session.slot === null)) {
       this.drop(id, CLOSE_BAD_MESSAGE, "Message not understood");
       return;
     }
-    switch (message.type) {
-      case "move":
-        this.players.set(id, { ...player, movedAt: now, input: { x: message.x, z: message.z } });
-        break;
-      case "ping":
-        send(connection, { type: "pong", t: message.t });
-        break;
+    if (message.type === "join") {
+      this.join(connection, message);
+    } else if (message.type === "ping") {
+      connection.send(encode({ type: "pong", t: message.t }));
+    } else if (session.slot !== null && this.world) {
+      this.sessions.set(id, { ...session, activeAt: now });
+      this.world = applyAction(this.world, session.slot, message);
     }
   }
 
@@ -97,20 +116,79 @@ export class Farm extends Server<Env> {
     this.remove(connection.id);
   }
 
+  private join(connection: Connection, { token, name, create }: Extract<ClientMessage, { type: "join" }>): void {
+    if (!this.world && !create) {
+      this.drop(connection.id, CLOSE_NO_FARM, "No farm has this code");
+      return;
+    }
+    const seated = [...this.sessions].flatMap(([id, { slot, token: holder }]) => (slot === null ? [] : [{ id, slot, holder }]));
+    const slot = pickSeat(token, this.seats, new Map(seated.map((each) => [each.slot, each.holder])));
+    if (slot === null) {
+      this.drop(connection.id, CLOSE_FARM_FULL, "This farm already has two players");
+      return;
+    }
+    const previous = seated.find((each) => each.slot === slot);
+    if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
+
+    const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
+    const returning = this.away.get(token);
+    this.away.delete(token);
+    // Everyone wakes up healthy in the morning, including someone who dropped out while downed.
+    const kept = world.farm.phase === "morning" ? undefined : returning;
+    const player: Player = { ...(kept ?? newPlayer(slot, name)), slot, name };
+    // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
+    this.world = world;
+    this.change({ ...world, players: [...world.players, player] });
+
+    const now = Date.now();
+    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1 });
+    this.seats = { ...this.seats, [slot]: token };
+    connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
+    this.save();
+    this.timer ??= setInterval(() => {
+      this.tick();
+    }, 1000 / TICK_HZ);
+  }
+
   private tick(): void {
     const now = Date.now();
-    const changed: PlayerState[] = [];
-    for (const [id, player] of this.players) {
-      if (now - player.heardAt > SILENT_LIMIT_MS || now - player.movedAt > IDLE_LIMIT_MS) {
+    for (const [id, session] of this.sessions) {
+      if (now - session.heardAt > SILENT_LIMIT_MS || now - session.activeAt > IDLE_LIMIT_MS) {
         this.drop(id, CLOSE_IDLE, "Away for too long");
-        continue;
       }
-      const state = stepPlayer(player.state, player.input, 1 / TICK_HZ);
-      if (state === player.state) continue;
-      this.players.set(id, { ...player, state });
-      changed.push(state);
     }
-    if (changed.length > 0) this.publish({ type: "snapshot", players: changed });
+    if (!this.world) return;
+    this.tickCount += 1;
+    const phase = this.world.farm.phase;
+    this.change(this.fastForward(stepWorld(this.world, 1 / TICK_HZ)));
+    if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
+  }
+
+  /** Makes `next` the current world and tells every player what is different since the last time. */
+  private change(next: World): void {
+    const snapshot = this.published && diff(this.published, next, this.tickCount);
+    if (snapshot) {
+      const message = encode({ type: "snapshot", ...snapshot });
+      for (const [id, { slot }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(message);
+    }
+    this.world = { ...next, events: [] };
+    this.published = this.world;
+  }
+
+  private fastForward(world: World): World {
+    const speed = Number(this.env.DEV_DAY_SPEED ?? 1);
+    const { farm } = world;
+    if (speed <= 1 || world.players.length < 2 || (farm.phase !== "day" && farm.phase !== "dusk")) return world;
+    return { ...world, farm: { ...farm, secondsLeft: Math.max(0.01, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
+  }
+
+  private save(): void {
+    if (!this.world) return;
+    this.savedAt = Date.now();
+    const save: Save = { farm: this.world.farm, seats: this.seats };
+    this.ctx.storage.put(SAVE_KEY, save).catch((error: unknown) => {
+      console.error("Could not save the farm", error);
+    });
   }
 
   private drop(id: string, code: number, reason: string): void {
@@ -119,30 +197,26 @@ export class Farm extends Server<Env> {
   }
 
   private remove(id: string): void {
-    const player = this.players.get(id);
-    if (!player) return;
-    this.players.delete(id);
-    this.publish({ type: "left", slot: player.state.slot }, [id]);
-    if (this.players.size > 0) return;
+    const session = this.sessions.get(id);
+    if (!session) return;
+    this.sessions.delete(id);
+    const leaving = this.world?.players.find((player) => player.slot === session.slot);
+    if (!this.world || !leaving) return;
+    this.away.set(session.token, { ...leaving, input: { x: 0, z: 0 }, firing: false, reviving: false, ready: false });
+    this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
+    if (this.world.players.length > 0) return;
     // An empty farm must not keep ticking: running time counts against the free plan.
     clearInterval(this.timer ?? null);
     this.timer = undefined;
-  }
-
-  private states(): PlayerState[] {
-    return [...this.players.values()].map((player) => player.state);
-  }
-
-  private publish(message: ServerMessage, without?: string[]): void {
-    this.broadcast(JSON.stringify(message), without);
+    this.save();
   }
 }
 
-function countMessage(player: Player, now: number): number {
-  const sameSecond = Math.floor(player.heardAt / 1000) === Math.floor(now / 1000);
-  return sameSecond ? player.messagesThisSecond + 1 : 1;
+function countMessage(session: Session, now: number): number {
+  const sameSecond = Math.floor(session.heardAt / 1000) === Math.floor(now / 1000);
+  return sameSecond ? session.messagesThisSecond + 1 : 1;
 }
 
-function send(connection: Connection, message: ServerMessage): void {
-  connection.send(JSON.stringify(message));
+function randomSeed(): number {
+  return crypto.getRandomValues(new Int32Array(1))[0] ?? 1;
 }

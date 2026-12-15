@@ -2,7 +2,8 @@ import { routePartykitRequest } from "partyserver";
 import { isFarmCode } from "../../shared/protocol";
 import type { Env } from "./farm";
 
-export { Farm } from "./farm";
+// Cloudflare knows this class as "Farm". Renaming it there would need a migration.
+export { FarmServer as Farm } from "./farm";
 
 const notFound = () => new Response("Not found", { status: 404 });
 
