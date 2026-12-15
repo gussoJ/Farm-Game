@@ -1,0 +1,20 @@
+# Farm Game (placeholder name)
+
+**Every session: read `docs/DESIGN.md` and `docs/PROGRESS.md` first, before doing anything else.**
+
+`docs/DESIGN.md` is the original build brief, saved unchanged. Don't edit it. Decisions made since then go in `docs/PROGRESS.md`.
+
+## Working rules
+
+* Read `docs/DESIGN.md` and `docs/PROGRESS.md` at the start of every session. Keep `PROGRESS.md` current, so a fresh session, local or cloud, can pick up where the last one stopped.
+* Free and open-source only. Ask before adding any dependency not named in this brief. No paid services or API keys, except my own Cloudflare account. Never commit secrets.
+* Don't expand scope. Good ideas go in `docs/IDEAS.md`. Start that file with these:
+   * Grabbing a crow off a plant and throwing it.
+   * A rare golden pest worth money.
+   * Gamepad support.
+   * Solo days.
+   * Cosmetic hats.
+* When a design choice is unclear, pick the simpler option, note it in `PROGRESS.md`, and keep going. Ask me only when the choice would be expensive to undo.
+* Commit in small steps with clear messages.
+* If something can't be checked in your environment (real GPU performance, how audio sounds, how it feels to play), say so plainly and give me a short checklist to test it myself.
+* If skills for frontend design or UI animation are available in this session, use them for the HUD, menus and UI motion.
