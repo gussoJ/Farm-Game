@@ -27,6 +27,11 @@ async function position(page: Page, who: "you" | "partner"): Promise<{ x: number
   return { x: x ?? NaN, z: z ?? NaN };
 }
 
+// The browser is shared between tests, so windows left open keep rendering and starve the next test.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 test("player 2 sees player 1 walk, and both agree where they stopped", async ({ browser }) => {
   const problems: string[] = [];
   const code = newFarmCode();
