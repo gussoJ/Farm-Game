@@ -1,0 +1,33 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: ui-rounded, "Avenir Next", "Segoe UI", sans-serif;
+  color: #3b2f26;
+}
+#game {
+  display: block;
+}
+#farm,
+#debug {
+  position: fixed;
+  top: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff8e8;
+  box-shadow: 0 8px 24px rgb(59 47 38 / 20%);
+}
+#farm {
+  left: 16px;
+}
+#farm p {
+  margin: 0;
+}
+#farm-code {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+#debug {
+  right: 16px;
+  font-variant-numeric: tabular-nums;
+}

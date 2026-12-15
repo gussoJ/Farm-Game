@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "farm-game-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "dev": { "port": 8787 },
+  "durable_objects": { "bindings": [{ "name": "Farm", "class_name": "Farm" }] },
+  // SQLite-backed classes are the only kind the free plan allows.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Farm"] }]
+}
