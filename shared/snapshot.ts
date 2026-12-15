@@ -56,7 +56,8 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const slugs = changes(before.farm.slugs, after.farm.slugs, (slug) => slug.id);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
-    ...(headerChanged(before.farm, after.farm) && { header: header(after.farm) }),
+    // The clock stops and starts with the partner's arrival, so clients need the exact time left then.
+    ...((headerChanged(before.farm, after.farm) || before.players.length !== after.players.length) && { header: header(after.farm) }),
     ...(tiles.length > 0 && { tiles }),
     ...(slugs.changed.length > 0 && { slugs: slugs.changed }),
     ...(slugs.gone.length > 0 && { slugsGone: slugs.gone }),

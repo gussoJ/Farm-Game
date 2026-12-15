@@ -1,5 +1,5 @@
 import { isReady, tileCenter } from "./field";
-import { distance, EMPTY_TILE, type GameEvent, type MoveInput, type Player, type Slot, type Tool, type World } from "./state";
+import { distance, EMPTY_TILE, type GameEvent, type MoveInput, type Player, type Slot, type Tile, type Tool, type World } from "./state";
 import { CAN_USES, CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 
 export type Action =
@@ -38,7 +38,7 @@ function plant(world: World, player: Player, index: number): World {
 
 function water(world: World, player: Player, index: number): World {
   const tile = world.farm.tiles[index];
-  if (!tile?.crop || tile.watered || player.water === 0 || !canReach(player, index)) return world;
+  if (!tile?.crop || tile.watered || isReady(tile) || player.water === 0 || !canReach(player, index)) return world;
   const wet = { ...world, farm: { ...world.farm, tiles: changeTile(world, index, { ...tile, watered: true }) } };
   return changePlayer(wet, player, { water: player.water - 1 }, { type: "watered", slot: player.slot, tile: index });
 }
@@ -46,7 +46,7 @@ function water(world: World, player: Player, index: number): World {
 function harvest(world: World, player: Player, index: number): World {
   const { farm } = world;
   const tile = farm.tiles[index];
-  if (!tile?.crop || !isReady(tile) || !canReach(player, index)) return world;
+  if (!tile?.crop) return world;
   return {
     ...world,
     farm: {
@@ -60,15 +60,33 @@ function harvest(world: World, player: Player, index: number): World {
   };
 }
 
+export type Interaction = "revive" | "refill" | "harvest";
+
+/** What the interact key would do here. Helping a partner always comes first. */
+export function interactionFor(
+  players: readonly Player[],
+  tiles: readonly Tile[],
+  player: Player,
+  tile: number | null,
+): Interaction | null {
+  const partner = players.find((each) => each.slot !== player.slot);
+  if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return "revive";
+  if (player.water < CAN_USES && distance(player, WELL) <= WELL_REACH) return "refill";
+  const target = tile === null ? undefined : tiles[tile];
+  return tile !== null && target && isReady(target) && canReach(player, tile) ? "harvest" : null;
+}
+
 function interact(world: World, player: Player, tile: number | null): World {
-  const partner = world.players.find((each) => each.slot !== player.slot);
-  if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) {
-    return changePlayer(world, player, { reviving: true });
+  switch (interactionFor(world.players, world.farm.tiles, player, tile)) {
+    case "revive":
+      return changePlayer(world, player, { reviving: true });
+    case "refill":
+      return changePlayer(world, player, { water: CAN_USES }, { type: "refilled", slot: player.slot });
+    case "harvest":
+      return tile === null ? world : harvest(world, player, tile);
+    case null:
+      return world;
   }
-  if (player.water < CAN_USES && distance(player, WELL) <= WELL_REACH) {
-    return changePlayer(world, player, { water: CAN_USES }, { type: "refilled", slot: player.slot });
-  }
-  return tile === null ? world : harvest(world, player, tile);
 }
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
@@ -86,7 +104,7 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     case "aim":
       return changePlayer(world, player, { angle: action.angle });
     case "tool":
-      return changePlayer(world, player, { tool: action.tool, firing: false });
+      return changePlayer(world, player, { tool: action.tool, firing: false, tapped: false });
     case "ready":
       return world.farm.phase === "morning" ? changePlayer(world, player, { ready: action.ready }) : world;
     case "shoot":
@@ -107,6 +125,6 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     return action.tool === "seeds" ? plant(world, player, action.tile) : water(world, player, action.tile);
   }
   return world.farm.ammo > 0
-    ? changePlayer(world, player, { firing: true })
+    ? changePlayer(world, player, { firing: true, tapped: true })
     : changePlayer(world, player, {}, { type: "empty", slot });
 }

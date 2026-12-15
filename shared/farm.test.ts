@@ -234,6 +234,16 @@ describe("slugs", () => {
     expect(after.farm.ammo).toBeLessThanOrEqual(START_AMMO - shots);
   });
 
+  test("a quick tap fires exactly one seed, even if it ends before the next tick", () => {
+    const before = world({ farm: night, two: away });
+
+    const tapped = applyAction(applyAction(before, 0, { type: "shoot", down: true }), 0, { type: "shoot", down: false });
+    const after = run(tapped, 1);
+
+    expect(after.events.filter((event) => event.type === "shot")).toHaveLength(1);
+    expect(after.farm.ammo).toBe(START_AMMO - 1);
+  });
+
   test("the shooter stays quiet without ammo", () => {
     const before = world({ farm: { ...night, ammo: 0 }, two: away });
 

@@ -202,7 +202,8 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    this.away.set(session.token, { ...leaving, input: { x: 0, z: 0 }, firing: false, reviving: false, ready: false });
+    const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, ready: false } as const;
+    this.away.set(session.token, { ...leaving, ...idle });
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     if (this.world.players.length > 0) return;
     // An empty farm must not keep ticking: running time counts against the free plan.

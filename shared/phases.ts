@@ -70,6 +70,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       revive: 0,
       reviving: false,
       firing: false,
+      tapped: false,
       ready: false,
     })),
     shots: [],

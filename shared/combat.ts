@@ -7,14 +7,14 @@ function pullTriggers(world: World, seconds: number): World {
   const events = [...world.events];
   const players = mapChanged(world.players, (player) => {
     const cooldown = Math.max(0, player.cooldown - seconds);
-    if (!player.firing || cooldown > 0 || farm.ammo === 0) {
+    if (!(player.firing || player.tapped) || cooldown > 0 || farm.ammo === 0) {
       return cooldown === player.cooldown ? player : { ...player, cooldown };
     }
     const { slot, x, z, angle } = player;
     farm = { ...farm, ammo: farm.ammo - 1 };
     shots.push({ slot, x, z, angle, range: SHOOTER.range });
     events.push({ type: "shot", slot, x, z, angle });
-    return { ...player, cooldown: SHOOTER.cooldown };
+    return { ...player, tapped: false, cooldown: SHOOTER.cooldown };
   });
   return { farm, players, shots, events };
 }
@@ -63,7 +63,7 @@ function bite(world: World, seconds: number): World {
     const hp = Math.max(0, player.hp - biting * SLUG.biteDamage * seconds);
     if (hp > 0) return { ...player, hp };
     events.push({ type: "downed", slot: player.slot });
-    return { ...player, hp, firing: false, reviving: false };
+    return { ...player, hp, firing: false, tapped: false, reviving: false };
   });
   return players === world.players ? world : { ...world, players, events: [...world.events, ...events] };
 }

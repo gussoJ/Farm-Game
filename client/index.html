@@ -8,11 +8,43 @@
   </head>
   <body>
     <canvas id="game"></canvas>
-    <section id="farm">
-      <p id="farm-code"></p>
-      <p id="status" role="status"></p>
-    </section>
-    <aside id="debug" hidden></aside>
+
+    <main id="title">
+      <form id="lobby" class="panel" novalidate>
+        <h1>Farm Game</h1>
+        <label>Your name <input id="name" autocomplete="nickname" /></label>
+        <button id="create">Create a farm</button>
+        <label>Farm code <input id="code" maxlength="6" autocomplete="off" spellcheck="false" /></label>
+        <button id="join">Join a farm</button>
+        <p id="lobby-message" role="status"></p>
+      </form>
+    </main>
+
+    <div id="hud" hidden>
+      <section id="farm" class="panel">
+        <p id="farm-code"></p>
+        <p id="status" role="status"></p>
+        <p id="partner"></p>
+      </section>
+      <p id="clock" class="panel"></p>
+      <aside id="debug" class="panel" hidden></aside>
+      <section id="morning" class="panel" hidden>
+        <h2 id="morning-title"></h2>
+        <p id="report"></p>
+        <button id="ready">Ready</button>
+        <p id="ready-note" role="status"></p>
+      </section>
+      <footer>
+        <p id="prompt"></p>
+        <div class="panel">
+          <label>Health <progress id="health"></progress></label>
+          <button id="tool-seeds">1 Seeds <output></output></button>
+          <button id="tool-can">2 Water <output></output></button>
+          <button id="tool-shooter">3 Shooter <output></output></button>
+          <span id="carrots"></span>
+        </div>
+      </footer>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

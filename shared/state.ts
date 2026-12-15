@@ -87,6 +87,8 @@ export interface Player extends Point {
   readonly reviving: boolean;
   readonly water: number;
   readonly firing: boolean;
+  /** The trigger was pulled and has not fired yet. Keeps a tap shorter than a tick from being lost. */
+  readonly tapped: boolean;
   readonly cooldown: number;
   readonly ready: boolean;
 }
@@ -151,6 +153,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     reviving: false,
     water: CAN_USES,
     firing: false,
+    tapped: false,
     cooldown: 0,
     ready: false,
   };
