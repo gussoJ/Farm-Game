@@ -119,11 +119,15 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
   await one.mouse.up();
 
   await expect.poll(async () => Number(await seeds(two).innerText())).toBeLessThan(before);
-  // Several seeds can go in, and each count arrives a moment apart, so wait until both have settled on the same one.
-  await expect.poll(async () => (await seeds(one).innerText()) === (await seeds(two).innerText())).toBe(true);
-  const settled = await seeds(two).innerText();
-  await one.waitForTimeout(OVERLAY_REFRESH_MS);
-  expect([await seeds(one).innerText(), await seeds(two).innerText()]).toEqual([settled, settled]);
+  // Several seeds can go in, one after another. Once nothing changes any more, both must show the same number.
+  const counts = async () => [await seeds(one).innerText(), await seeds(two).innerText()];
+  await expect(async () => {
+    const earlier = await counts();
+    await one.waitForTimeout(OVERLAY_REFRESH_MS);
+    const now = await counts();
+    expect(now).toEqual(earlier);
+    expect(now[0]).toBe(now[1]);
+  }).toPass();
 });
 
 test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
