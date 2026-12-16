@@ -7,7 +7,6 @@ Last updated: 2026-12-15. Current stage: M1, core loop.
 * Brief saved to `docs/DESIGN.md`.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
-
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
   * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is still M0.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
@@ -20,15 +19,26 @@ Built, with tests:
 
 * Rules in `shared/`: day, dusk and night; plant, water, harvest and overnight growth; slugs; Seed Shooter; downing and reviving; both players down ends the night early.
 * Server: joining with a saved identity, seats that are remembered, saving at phase changes, every 30 seconds and when the last player leaves.
-* Client: lobby with code and invite link, predicted movement, smoothed partner and slugs, HUD, `?bot=1` test partner.
+* Client: lobby with code and invite link, predicted movement, smoothed partner and slugs, `?bot=1` test partner.
+* Art: Quaternius models recolored to one palette (`client/src/art/palette.ts`), cel shading, thin outlines, shadows, fog, glow, painted ground, woods, animated farmers and slugs, a mood for each phase.
+* Interface: enamel farm signs, a sun and moon clock arc, icons drawn from the game's models, self-hosted Baloo 2 and Figtree.
+* Independent code review done, findings fixed.
 
 Still needed before M1 is finished:
 
-* **Art. Blocked:** the Quaternius packs are on Google Drive, which refused every file on 2026-12-15 with "Quota exceeded". It can take 24 hours to clear. Packs needed, all CC0: ultimatecrops, farmbuildings, ultimatemodularcharacters (has a Farmer), ultimatemonsters, ultimatenature, animatedmonster (has a slime). Each is at `https://quaternius.com/packs/<name>.html`.
-* A choice for the slug: no listed pack has a slug or a crow. Closest slugs: Slime, GreenBlob, PinkBlob, Glub. Closest crows (M3): Birb, Pigeon. Show renders before using one.
-* Replace every stand-in in `client/src/scene/scene.ts`. Toon shading, outlines, shadows, fog, grass, paths, night lanterns, held tools and animations.
-* Final HUD and title screen styling, self-hosted fonts and icons.
-* Milestone checklist from section 9 of the brief, then deploy.
+* Something to hold while planting and watering, and a visible source for the night lights. Both need another pack (see Art sources).
+* Playtest by both players on the live site.
+
+## Art sources
+
+All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them into one folder and run `node tools/models/convert.mjs <folder>` to rebuild `client/public/assets/models` and the icons.
+
+* Used now: ultimatemodularcharacters (Farmer, and the SWAT pistol as the Seed Shooter), ultimatecrops, farmbuildings, ultimatenature, ultimatemonsters (PinkBlob is the slug).
+* Chosen for M3: Pigeon from ultimatemonsters, recolored, is the crow.
+* Wanted next: survival (WoodenTorch, FlareGun, Shovel) and fantasypropsmegakit (over 200 props including tools; contents not checked yet).
+* Likely for M2: sushirestaurantkit (kitchen), ultimatefood (dishes, CookingPot), cars or publictransport (a van; SUV or Ambulance recolored).
+* Likely for M3: turretpack.
+* Quaternius's Google Drive can refuse scripted downloads for up to a day ("Quota exceeded"). Downloading by hand in a browser worked.
 
 ## Next
 
@@ -39,7 +49,7 @@ Still needed before M1 is finished:
 * 2026-12-15, name: "Farm Game" stays as the placeholder for now.
 * 2026-12-15, where: all sessions run locally on the Mac.
 * 2026-12-15, deploys: local `wrangler deploy`. The Cloudflare account exists.
-* 2026-12-15, art: Quaternius confirmed as the main art family. If a slug or crow model is missing, show the closest options before using one.
+* 2026-12-15, art: Quaternius confirmed as the main art family. No pack has a slug or a crow, so the user picked from renders: PinkBlob stretched and recolored for the slug, Pigeon recolored for the crow.
 * 2026-12-15, hosting: a standard Cloudflare Pages project, as the brief says. Cloudflare now steers new projects to Workers, so this needed `--force` once, at creation. Serving the client from the game's own Worker would mean one deploy and one address; worth considering later.
 * 2026-12-15, commits use the GitHub no-reply address, set in this repo's git config, because the repo is public. A fresh clone needs the same setting.
 * 2026-12-15, idle cutoff: a player who does not move for 10 minutes is disconnected and comes back with a key press. The free plan covers about 28 hours of open farm a day across all farms (13,000 GB-s at 128 MB), so one forgotten tab would use most of it. From M1 on, count shop and kitchen actions as activity too.
@@ -62,5 +72,5 @@ Still needed before M1 is finished:
 * A player who is downed and drops out stays downed on coming back, unless the server restarted in between.
 * The two-browser test reads positions from the F3 overlay, so it would not notice a character that fails to draw.
 * For a few seconds after a deploy, Cloudflare can still serve the old version.
-* Checked 2026-12-15 on the Mac this was started on: Node 22 and git are installed. The GitHub CLI (`gh`) is not installed. Wrangler is a project dependency and is signed in to Cloudflare.
-* quaternius.com answered a scripted request normally. kenney.nl refused one (HTTP 403), so the Kenney packs may have to be downloaded by hand. Actual pack downloads are untested for both.
+* Checked 2026-12-15 on the Mac this was started on: Node 22 and git are installed. The GitHub CLI (`gh`) is in `~/.local/bin` and signed in. Wrangler is a project dependency and is signed in to Cloudflare.
+* kenney.nl refuses scripted requests (HTTP 403), so the Kenney packs will have to be downloaded by hand.
