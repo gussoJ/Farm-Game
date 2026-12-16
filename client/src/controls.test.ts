@@ -96,5 +96,7 @@ describe("on the farm", () => {
     frame();
 
     expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
+    // Pressing once more must not spend crops on something nobody asked for.
+    expect(frame().craft).toBe("mortar");
   });
 });

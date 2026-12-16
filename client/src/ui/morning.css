@@ -199,8 +199,8 @@
 /* On the packet, like the count on the hotbar. */
 #packets .have {
   position: absolute;
+  right: calc(100% - 48px);
   bottom: 4px;
-  left: 24px;
   min-width: 26px;
   padding: 0 6px;
   border-radius: 8px;
