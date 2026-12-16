@@ -11,6 +11,8 @@ const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: stri
   { keys: ["Left click"], does: "Use a tool or shoot" },
   { keys: ["E"], does: "Interact" },
   { keys: TOOLS.map((_, index) => String(index + 1)), does: "Switch tools" },
+  { keys: ["1"], does: "Press again to switch seeds" },
+  { keys: ["Q"], does: "Switch recipe at the cutting board" },
   { keys: ["Esc"], does: "Settings" },
   { keys: ["F3"], does: "Debug numbers" },
 ];
