@@ -1,7 +1,7 @@
 import { AnimationMixer, type Bone, Color, Group, LoopOnce, type MeshToonMaterial, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point } from "../../../shared/state";
-import { CROW } from "../../../shared/tuning";
+import { CROW, FARM_HALF_SIZE } from "../../../shared/tuning";
 import { type AnimatedModel, skinnedIn } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
@@ -23,10 +23,12 @@ const HANG = 0.42 * SCALE;
 const FOLLOW = { height: 11, speed: 9, turn: 7 } as const;
 /** How far it leans into a turn for each radian per second, at most, and how far its nose follows a climb. */
 const LEAN = { perTurn: 0.3, most: 0.85, climb: 0.22 } as const;
-/** Waiting in the air, it flies circles: how wide in meters, and how fast in radians per second. */
-const CIRCLE = { radius: 0.75, speed: 3.4, below: 1.2 } as const;
+/** Waiting in the air, it flies circles: how wide in meters, and how fast in radians per second. Narrow, so a shot at the bird still hits. */
+const CIRCLE = { radius: 0.4, speed: 3.4, below: 1.2 } as const;
 /** It swoops in from further out and higher up than where the rules start it, in meters and seconds. */
 const ARRIVAL = { out: 7, up: 2.5, seconds: 1.3 } as const;
+/** One first seen this far inside the fence was here before this player was, in meters. */
+const ALREADY_HERE = FARM_HALF_SIZE - 2;
 const DEPARTURE = { seconds: 1.1, climb: 3.5 } as const;
 const PECK = { rate: 9, dip: 0.75, hop: 0.07 } as const;
 /** Folded wings, as a share of their size. */
@@ -90,7 +92,7 @@ function createCrow(model: AnimatedModel, first: CrowState) {
   let around = first.id;
   let grounded = 0;
   let pecking = 0;
-  let age = 0;
+  let age = Math.max(Math.abs(first.x), Math.abs(first.z)) < ALREADY_HERE ? ARRIVAL.seconds : 0;
   let flash = 0;
   let jolt = 0;
   let joltAngle = 0;

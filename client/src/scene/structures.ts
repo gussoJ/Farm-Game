@@ -80,10 +80,13 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
   );
   // They shine on their own, so they burn in the dark.
   const eyes = many(models.prop("TurretEyes"), new MeshBasicMaterial({ color: new Color(1, 1, 1) }), TECH.turret.limit * 2);
+  // Colors are part of the shader, so it has to know about them before the first turret.
+  eyes.setColorAt(0, new Color());
   const all = [...meshes.values(), eyes];
   /** By square, because a thing that this player just placed gets its real id only when the server answers. */
   const things = new Map<number, Thing>();
   let joins: readonly Join[] = [];
+  let columns: ReadonlySet<number> = new Set();
   let seen: readonly Structure[] | null = null;
   let clock = 0;
 
@@ -120,7 +123,8 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
       });
     }
     joins = wallJoins(structures);
-    for (const thing of things.values()) if (isFirst && isColumn(thing.state.square, joins)) thing.turn = Math.PI / 2;
+    columns = new Set(structures.map(({ square }) => square).filter((square) => isColumn(square, joins)));
+    for (const thing of things.values()) if (isFirst && columns.has(thing.state.square)) thing.turn = Math.PI / 2;
   }
 
   /** How much of its size something has: popping up when new, gone in a moment when taken away. */
@@ -132,7 +136,7 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
 
   function drawWall(thing: Thing, seconds: number): void {
     const { at, hp, shudder } = thing;
-    const wanted = isColumn(thing.state.square, joins) ? Math.PI / 2 : 0;
+    const wanted = columns.has(thing.state.square) ? Math.PI / 2 : 0;
     thing.turn += (wanted - thing.turn) * (1 - Math.exp(-TURN_RATE * seconds));
     if (shudder > 0 && thing.leaving === null) chewed(at, seconds);
     const shake = Math.sin(clock * SHUDDER.rate) * SHUDDER.reach * (Math.max(0, shudder) / SHUDDER.seconds);
@@ -143,7 +147,8 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
 
   /** Rails and a small pumpkin across the gap. They grow with the younger of the two walls. */
   function drawJoin({ from, to, along }: Join): void {
-    const [one, other] = [standing(from), standing(to)];
+    const one = standing(from);
+    const other = standing(to);
     if (!one || !other) return;
     const { wide, tall } = popScale(Math.min(one.age, other.age));
     const shake = Math.sin(clock * SHUDDER.rate) * SHUDDER.reach * (Math.max(one.shudder, other.shudder, 0) / SHUDDER.seconds);

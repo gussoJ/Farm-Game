@@ -76,7 +76,7 @@ const CLEAR_SECONDS = 10;
 /** Further than this, nobody can have just put something down, in meters. */
 const ARM_LENGTH = 2.6;
 /** Drops of slime on the ground at once. */
-const SLIME_DROPS = NIGHT_MAX_SLUGS * 12;
+const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
 const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3 } as const;
 const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato" };
@@ -279,6 +279,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         pest.update([], CLEAR_SECONDS);
         pest.update([], CLEAR_SECONDS);
       }
+      // The first lands every bolt, and the second takes the ones stuck in the ground.
+      shots.update(CLEAR_SECONDS, []);
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
@@ -289,6 +291,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     /** Shows something that just happened. */
     react(event: GameEvent, source: EventSource = "server"): void {
+      // Nothing is drawn in a hidden tab, so all of it would go off at once on coming back.
+      if (document.hidden) return;
       // Shots always wait for the server, because it decides when they hit. The flash covers the wait.
       if (source !== "early") fire(event);
       if (event.type === "hit" || event.type === "killed") shots.stop(event.slot, event);
@@ -325,7 +329,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);
       slime.update(passed);
-      shots.update(passed, frame.crows);
+      // Never held back by a kill, because the server's shots are not either.
+      shots.update(seconds, frame.crows);
       structures.update(frame.structures, frame.slugs, stage.lamps(), seconds);
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);
