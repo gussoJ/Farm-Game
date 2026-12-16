@@ -95,31 +95,6 @@ function crossbow(models) {
   ]);
 }
 
-/** A stubby barrel on a wooden block, with a tomato leaving it. */
-function mortar(models) {
-  const lean = [0, 0, -0.5];
-  return group([
-    part(box(1.3, 0.28, 0.9), PALETTE.wood, { at: [0, 0.14, 0] }),
-    part(round(0.3, 1), PALETTE.mud, { at: [-0.05, 0.36, 0], lean: [Math.PI / 2, 0, 0] }),
-    group(
-      [
-        part(turned([[0, -0.2], [0.36, -0.12], [0.44, 0.1], [0.4, 0.9], [0.5, 0.94], [0.5, 1.1], [0.36, 1.1], [0.36, 0.5]]), PALETTE.slate),
-        part(round(0.45, 0.12), PALETTE.gold, { at: [0, 0.3, 0] }),
-      ],
-      { at: [-0.1, 0.4, 0], lean },
-    ),
-    model(models.prop("Tomato_Crop"), 0.72, { at: [0.62, 1.42, 0], lean: [0.3, 0, -0.35] }),
-  ]);
-}
-
-/** Three pumpkins wedged between posts. */
-function wall(models) {
-  const post = (x) => part(round(0.11, 1.35, 0.09, 8), PALETTE.wood, { at: [x, 0.66, -0.3] });
-  const plank = (y) => part(box(2.3, 0.2, 0.1), PALETTE.soil, { at: [0, y, -0.2] });
-  const pumpkin = (x, y, z, turn) => model(models.prop("Pumpkin_Crop"), 0.86, { at: [x, y, z], lean: [0, turn, 0] });
-  return group([post(-1), post(0), post(1), plank(0.85), plank(1.15), pumpkin(-0.56, 0, 0.1, 0.4), pumpkin(0.56, 0, 0.1, 1.6), pumpkin(0, 0.5, -0.02, 2.6)]);
-}
-
 /** A scarecrow with a pumpkin for a head and a seed barrel for an arm. */
 function turret(models) {
   return group([
@@ -152,17 +127,6 @@ function sprinkler() {
     part(turned([[0.14, 0.84], [0.34, 0.92], [0.34, 1.12], [0.16, 1.26], [0, 1.28]], 14), PALETTE.gold),
     ...[-1, 1].flatMap((side) => [...arc(side, 1.2, 1.75), ...arc(side, 0.66, 1.75).slice(1)]),
   ]);
-}
-
-const bigCan = (models) => model(models.prop("WateringCan"), 1, {});
-
-/** The kitchen's stove, with a roaring fire. */
-function quickStove(models) {
-  const flame = (x, tall) => [
-    part(turned([[0, 0], [0.17, 0.18], [0.14, 0.4], [0, 0.8]], 10), PALETTE.carrot, { at: [x, 0.84, 0.06], size: [1.15, tall, 1.15] }),
-    part(turned([[0, 0], [0.1, 0.12], [0.08, 0.28], [0, 0.5]], 10), SHINE, { at: [x, 0.84, 0.24], size: [1, tall, 1] }),
-  ];
-  return group([model(models.prop("Stove"), 1.5), ...flame(-0.3, 0.8), ...flame(0, 1.15), ...flame(0.3, 0.8)]);
 }
 
 /** Green leaves with a stub of carrot still on them. */
@@ -203,12 +167,8 @@ export const shapes = (models) => ({
   soup: [soup(models), { tilt: 0.42, turn: 0, roll: 0 }],
   pie: [pie(), { tilt: 0.8, turn: 0, roll: 0 }],
   crossbow: [crossbow(models), { tilt: 0, turn: 0.15, roll: -0.72 }],
-  mortar: [mortar(models), { tilt: 0.3, turn: -0.25, roll: 0 }],
-  wall: [wall(models), { tilt: 0.3, turn: -0.2, roll: 0 }],
   turret: [turret(models), { tilt: 0.16, turn: -0.2, roll: 0 }],
   sprinkler: [sprinkler(), { tilt: 0.2, turn: 0, roll: 0 }],
-  bigCan: [bigCan(models), { tilt: 0.35, turn: -1.1, roll: 0 }],
-  quickStove: [quickStove(models), { tilt: 0.35, turn: 0.3, roll: 0 }],
   "ammo-carrot": [tops(models), { tilt: 0.25, turn: 0, roll: -0.15 }],
   "ammo-tomato": [vines(), { tilt: 0, turn: 0, roll: 0.2 }],
   "ammo-pumpkin": [pips(), { tilt: 0, turn: 0, roll: 0 }],

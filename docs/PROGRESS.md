@@ -51,7 +51,8 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
 * Kitchen, dishes, torches and held tools are put together from pieces of those packs. The recipes are in `tools/models/kits.mjs`.
 * The van is Ambulance.fbx from publictransport, repainted. For the converter, put it in any `FBX` folder next to the other packs.
 * Weakest models so far: the seed bag and the chopped pumpkin.
-* Likely for M3: turretpack.
+* The turret and the workbench also use pieces of turretpack (`Base`, `Gun_2`) and survival (`Axe_Small`, `Shovel`).
+* `node tools/models/convert.mjs <folder> defense.glb` rebuilds only the named files. `node tools/models/icons.mjs` redraws the icons from the finished models and needs no packs.
 * Quaternius's Google Drive refused scripted downloads for about a day ("Quota exceeded"), then worked again for single files.
 
 ## In progress: M2, cooking economy

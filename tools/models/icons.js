@@ -1,6 +1,6 @@
 // Draws the HUD icons from the game's own models and colors, so they match the world.
 import * as THREE from "three";
-import { farmerColor, PALETTE, SLUG_COLOR } from "../../client/src/art/palette";
+import { farmerColor, PALETTE } from "../../client/src/art/palette";
 import { loadModels, materialName, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { shapes } from "./iconShapes.js";
@@ -103,20 +103,9 @@ function coin() {
   });
 }
 
-function recolor(colors, tint) {
-  const color = new THREE.Color();
-  for (let index = 0; index < colors.count; index += 1) {
-    const { s: strength, l: light } = color.fromBufferAttribute(colors, index).getHSL({ h: 0, s: 0, l: 0 });
-    if (strength >= 0.2) color.copy(tint).multiplyScalar(light < 0.12 ? 0.45 : 1).toArray(colors.array, index * colors.itemSize);
-  }
-}
-
-/** An animal in the middle of a step. `tint` recolors whatever is not gray. */
-function monster({ root, clips }, name, tint) {
-  for (const mesh of skinnedIn(root)) {
-    mesh.material = toonMaterial();
-    if (tint) recolor(mesh.geometry.getAttribute("color"), new THREE.Color(tint));
-  }
+/** An animal in the middle of a step. */
+function monster({ root, clips }, name) {
+  for (const mesh of skinnedIn(root)) mesh.material = toonMaterial();
   const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(clips.find((clip) => clip.name === name)).play();
   mixer.update(0.1);
@@ -124,11 +113,15 @@ function monster({ root, clips }, name, tint) {
   return root;
 }
 
-/** Stretched like the slugs on the farm. */
-function slug(models) {
-  const body = new THREE.Group().add(monster(models.slug, "Walk", SLUG_COLOR));
-  body.scale.set(0.42, 0.34, 0.72);
-  return body;
+/** Two in a row, because a single one would look like the crop. */
+function wall(models) {
+  const row = new THREE.Group();
+  for (const x of [-0.62, 0.62]) {
+    const mesh = new THREE.Mesh(models.prop("WallWhole"), toonMaterial());
+    mesh.position.x = x;
+    row.add(mesh);
+  }
+  return row;
 }
 
 window.drawIcons = async (folder) => {
@@ -150,9 +143,14 @@ window.drawIcons = async (folder) => {
     pumpkin: [models.prop("Pumpkin_Crop"), { tilt: 0.35, turn: 0.3, roll: -0.08 }],
     sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
-    slug: [slug(models), { tilt: 0.2, turn: 0.45, roll: 0 }],
+    slug: [monster(models.slug, "Walk"), { tilt: 0.3, turn: 0.75, roll: 0 }],
     crow: [monster(models.crow, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     ...shapes(models),
+    mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
+    wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
+    bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
+    // Brass parts for a plain stove, so it needs one underneath.
+    quickStove: [merge([models.prop("Stove"), models.prop("QuickStove")]), { tilt: 0.4, turn: 0.35, roll: 0 }],
   };
   const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {
