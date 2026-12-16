@@ -20,6 +20,7 @@ import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { popScale } from "./effects/feel";
 
 const TILE_COUNT = FIELD_COLUMNS * FIELD_ROWS;
 const STAGES: readonly GrowthStage[] = [1, 2, 3, 4];
@@ -30,8 +31,12 @@ const LOOK: Readonly<Record<GrowthStage, { readonly scale: number; readonly lift
   3: { scale: 2.1, lift: 0.06 },
   4: { scale: 1.5, lift: 0.26 },
 };
-/** How quickly soil darkens and crops pop up, per second. */
-const CHANGE_RATE = 9;
+/** How quickly soil darkens, per second. */
+const SOAK_RATE = 9;
+/** Share of the pop to skip when a plant only grew, because it was already there. */
+const GROWN_HEAD_START = 0.09;
+/** How a crop shivers while something eats it: how far in radians, how fast, and for how long after each bite. */
+const SHIVER = { turn: 0.12, rate: 38, seconds: 0.15 } as const;
 
 /** One tile of plowed soil: three rounded ridges with rough, hand-dug edges. */
 function furrows(): BufferGeometry {
@@ -103,19 +108,38 @@ export function createField(models: Models) {
   const color = new Color();
   const matrix = new Matrix4();
   const up = new Vector3(0, 1, 0);
+  const at = new Vector3();
+  const scale = new Vector3();
+  const lean = new Quaternion();
+  const sideways = new Vector3(0, 0, 1);
+  let time = 0;
   const tiles = Array.from({ length: TILE_COUNT }, (_, index) => {
     const { x, z } = tileCenter(index);
     soil.setMatrixAt(index, matrix.makeTranslation(x, 0, z));
     soil.setColorAt(index, dry);
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, stage: 0, grown: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, stage: 0, age: 0, shiver: 0 };
   });
+
+  function placeCrop(drawn: (typeof tiles)[number], stage: GrowthStage, index: number): void {
+    const { scale: size, lift } = LOOK[stage];
+    const { wide, tall } = popScale(drawn.age);
+    lean.setFromAxisAngle(sideways, drawn.shiver > 0 ? Math.sin(time * SHIVER.rate) * SHIVER.turn : 0).multiply(drawn.turn);
+    matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall, size * wide));
+    crops[stage - 1]?.mesh.setMatrixAt(index, matrix);
+  }
 
   return {
     group,
+    /** Something is eating this crop. Call every frame while it lasts. */
+    shiver(tile: number): void {
+      const drawn = tiles[tile];
+      if (drawn) drawn.shiver = SHIVER.seconds;
+    },
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
-      const ease = 1 - Math.exp(-CHANGE_RATE * seconds);
+      const ease = 1 - Math.exp(-SOAK_RATE * seconds);
+      time += seconds;
       const counts: Record<GrowthStage, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
       current.forEach((tile, index) => {
         const drawn = tiles[index];
@@ -127,12 +151,10 @@ export function createField(models: Models) {
           return;
         }
         const stage = growthStage(tile);
-        if (stage !== drawn.stage) Object.assign(drawn, { stage, grown: 0.55 });
-        drawn.grown += (1 - drawn.grown) * ease;
-        const { scale, lift } = LOOK[stage];
-        const size = scale * drawn.grown;
-        matrix.compose(new Vector3(drawn.x, lift, drawn.z), drawn.turn, new Vector3(size, size, size));
-        crops[stage - 1]?.mesh.setMatrixAt(counts[stage], matrix);
+        if (stage !== drawn.stage) Object.assign(drawn, { stage, age: drawn.stage === 0 ? 0 : GROWN_HEAD_START });
+        drawn.age += seconds;
+        drawn.shiver -= seconds;
+        placeCrop(drawn, stage, counts[stage]);
         counts[stage] += 1;
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;

@@ -24,6 +24,8 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Phase, Point } from "../../../shared/state";
 import { type Mood, MOODS, PALETTE } from "../art/palette";
+import type { Quality } from "../settings";
+import { drawNudged, type Offset } from "./effects/feel";
 import { OutlinePass } from "./outlinePass";
 
 const MAX_PIXEL_RATIO = 2;
@@ -40,6 +42,13 @@ const SUN_OFFSET = new Vector3(-9, 16, 8);
 const SHADOW_REACH = 17;
 /** Only things brighter than plain sunlit white glow. */
 const BLOOM = { strength: 0.35, radius: 0.5, threshold: 1.3 } as const;
+/** What each graphics setting draws. No shadow pixels means no shadows at all. */
+const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly bloom: boolean; readonly shadowPixels: number }>> = {
+  low: { outlines: false, bloom: false, shadowPixels: 0 },
+  medium: { outlines: true, bloom: false, shadowPixels: 1024 },
+  high: { outlines: true, bloom: true, shadowPixels: 2048 },
+};
+const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
   { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
@@ -66,8 +75,6 @@ export function createStage(canvas: HTMLCanvasElement) {
   scene.background = sky;
   scene.fog = new Fog(sky, 20, 52);
   const sun = new DirectionalLight(start.sun, start.sunStrength);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 50 });
   sun.shadow.normalBias = 0.04;
   // Soft purple-gray shadows, never black.
@@ -84,8 +91,10 @@ export function createStage(canvas: HTMLCanvasElement) {
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new OutlinePass(camera));
-  composer.addPass(new UnrealBloomPass(new Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+  const outlines = new OutlinePass(camera);
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  composer.addPass(outlines);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   const focus = new Vector3();
@@ -124,16 +133,30 @@ export function createStage(canvas: HTMLCanvasElement) {
     for (const { light, strength } of lamps) light.intensity = strength * lampLevel;
   }
 
-  function draw(phase: Phase, seconds: number): void {
+  function setQuality(quality: Quality): void {
+    const wanted = QUALITY[quality];
+    outlines.enabled = wanted.outlines;
+    bloom.enabled = wanted.bloom;
+    sun.castShadow = wanted.shadowPixels > 0;
+    if (sun.castShadow) sun.shadow.mapSize.setScalar(wanted.shadowPixels);
+    // The next frame that needs a shadow map makes one of the new size.
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+
+  function draw(phase: Phase, seconds: number, shake: Offset): void {
     blendMood(MOODS[phase], seconds);
     // Moving the shadow area in whole steps stops shadow edges from shimmering as the camera moves.
     const step = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
     sun.target.position.set(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step);
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
-    composer.render(seconds);
+    drawNudged(camera, shake, () => {
+      composer.render(seconds);
+    });
   }
 
   return {
+    setQuality,
     enterTitle: (): void => {
       onTitle = true;
       resize();
@@ -157,7 +180,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       return { x: ((hit.x + 1) / 2) * window.innerWidth, y: ((1 - hit.y) / 2) * window.innerHeight };
     },
 
-    render: (target: Point, aim: Point | null, phase: Phase, seconds: number): void => {
+    render: (target: Point, aim: Point | null, phase: Phase, seconds: number, shake: Offset): void => {
       const ease = 1 - Math.exp(-CAMERA_RATE * seconds);
       wanted.set(target.x, 0, target.z);
       if (aim) wanted.lerp(hit.set(aim.x, 0, aim.z), LOOK_AHEAD);
@@ -165,7 +188,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       zoom += ((phase === "night" ? NIGHT_ZOOM : 1) - zoom) * ease;
       camera.position.copy(CAMERA_OFFSET).multiplyScalar(zoom).add(focus);
       camera.lookAt(focus);
-      draw(phase, seconds);
+      draw(phase, seconds, shake);
     },
 
     /** A slow circle around the farm, for the title screen. */
@@ -174,7 +197,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       focus.set(0, 0, -1);
       camera.position.set(Math.sin(turn) * 5, 8.5, 15).add(focus);
       camera.lookAt(focus.x, 0.5, focus.z - 2);
-      draw("morning", seconds);
+      draw("morning", seconds, STILL);
     },
   };
 }

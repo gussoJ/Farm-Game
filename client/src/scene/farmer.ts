@@ -1,4 +1,4 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, LoopOnce, type Object3D, SkinnedMesh, Vector3 } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Slot, Tool } from "../../../shared/state";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -16,6 +16,16 @@ const HEAD_SCALE = 1.28;
 /** The whole farmer, a touch larger than life for the same reason. */
 const BODY_SCALE = 1.18;
 const SHOOTER_SCALE = 1.7;
+/** Where the weapon ends while aiming, and where the hands meet: ahead, up and to the right, in meters. */
+const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
+const HANDS = { ahead: 0.35, up: 1.15, right: 0 } as const;
+/** How far each shot throws the weapon arm back, and for how long. */
+const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
+const RECOIL_SECONDS = 0.16;
+/** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
+const FLASH_SECONDS = 0.16;
+const SQUASH = 0.14;
+const SQUASH_RATE = 8;
 
 /** Bones that walk. Everything else can aim or work at the same time. */
 const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
@@ -37,7 +47,7 @@ function half(clip: AnimationClip, layer: Layer): AnimationClip {
 }
 
 /** Joins a character's dozen pieces into one painted mesh on the same skeleton. */
-function assemble(root: Object3D, slot: Slot, wanted: (material: string) => boolean): SkinnedMesh {
+function assemble(root: Object3D, slot: Slot, wanted: (material: string) => boolean): SkinnedMesh<BufferGeometry, MeshToonMaterial> {
   const parts = skinnedIn(root).filter((mesh) => wanted(materialName(mesh)));
   const [first] = parts;
   if (!first) throw new Error("The farmer model has no parts");
@@ -52,6 +62,7 @@ function assemble(root: Object3D, slot: Slot, wanted: (material: string) => bool
   return mesh;
 }
 
+const kicked = new Quaternion();
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export function createFarmer(model: AnimatedModel, slot: Slot) {
@@ -66,6 +77,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
   const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
   shooter.geometry.translate(-grip.x, -grip.y, -grip.z).scale(SHOOTER_SCALE, SHOOTER_SCALE, SHOOTER_SCALE).translate(grip.x, grip.y, grip.z);
   root.getObjectByName("Head")?.scale.setScalar(HEAD_SCALE);
+  const arm = root.getObjectByName("LowerArmR");
+  if (!arm) throw new Error("The farmer has no right arm");
+  /** Where the animation has the arm, without the recoil. */
+  const restingArm = arm.quaternion.clone();
   root.scale.setScalar(BODY_SCALE);
 
   const mixer = new AnimationMixer(root);
@@ -104,9 +119,52 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
   let last: { x: number; z: number } | null = null;
   let speed = 0;
   let heading = facing;
+  let recoil = 0;
+  let flash = 0;
+  /** 1 just after a blow, below 0 while springing up, fading to 0. */
+  let squash = 0;
+
+  /** Moves the body on top of the animation, which only rewrites what changed and so must get its own pose back first. */
+  function animate(seconds: number): void {
+    arm?.quaternion.copy(restingArm);
+    mixer.update(seconds);
+    if (arm) restingArm.copy(arm.quaternion);
+    recoil = Math.max(0, recoil - seconds / RECOIL_SECONDS);
+    if (recoil > 0) arm?.quaternion.slerp(kicked.copy(restingArm).multiply(RECOIL), recoil * recoil);
+    flash = Math.max(0, flash - seconds / FLASH_SECONDS);
+    body.material.emissive.setScalar(flash * 0.7);
+    squash *= Math.exp(-SQUASH_RATE * seconds);
+    const wide = BODY_SCALE * (1 + squash * SQUASH * 0.6);
+    root.scale.set(wide, BODY_SCALE * (1 - squash * SQUASH), wide);
+  }
+
+  function locate({ ahead, up, right }: typeof MUZZLE | typeof HANDS, target: Vector3): Vector3 {
+    const [cos, sin] = [Math.cos(facing), Math.sin(facing)];
+    return target.set(root.position.x + cos * ahead - sin * right, up, root.position.z + sin * ahead + cos * right);
+  }
 
   return {
     root,
+    /** Throws the weapon back. */
+    kick(): void {
+      recoil = 1;
+    },
+    /** Flashes and flinches. */
+    hurt(): void {
+      flash = 1;
+      squash = 1;
+    },
+    /** Springs up, glad to be back. */
+    cheer(): void {
+      squash = -1.6;
+    },
+    /** Puts the middle of the hands into `target`. */
+    hands: (target: Vector3): Vector3 => locate(HANDS, target),
+    /** Puts the end of the weapon into `target`, and returns where it points. */
+    muzzle(target: Vector3): number {
+      locate(MUZZLE, target);
+      return facing;
+    },
     /** A short upper-body movement on top of whatever the legs are doing. */
     gesture(name: "Interact" | "Gun_Shoot"): void {
       gestures.get(name)?.reset().setEffectiveWeight(3).setEffectiveTimeScale(name === "Interact" ? 2 : 1.6).fadeIn(0.06).play();
@@ -145,7 +203,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
         const current = actions[layer].get(playing[layer]);
         if (current && playing[layer] !== "Death") current.timeScale = playing[layer].startsWith("Run") ? pace : 1;
       }
-      mixer.update(seconds);
+      animate(seconds);
     },
     reset(): void {
       last = null;

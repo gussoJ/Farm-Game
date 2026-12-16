@@ -95,7 +95,7 @@ async function start(): Promise<void> {
   const settings = createSettings();
   const audio = createAudio(settings);
   try {
-    const scene = createScene(canvas, await loadModels());
+    const scene = createScene(canvas, await loadModels(), settings);
     openTitle(canvas, scene, audio, settings);
     loading.hidden = true;
     element("#title", HTMLElement).hidden = false;

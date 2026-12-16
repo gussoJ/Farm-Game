@@ -1,12 +1,14 @@
+import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player } from "../../shared/state";
-import { INTERPOLATION_TICKS } from "../../shared/tuning";
+import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls } from "./controls";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
+import { createEarly } from "./net/early";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createPrediction, type Prediction } from "./net/prediction";
@@ -17,6 +19,14 @@ import { createHud } from "./ui/hud";
 
 /** Longest step one frame may cover, so a tab that was hidden does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
+
+/** Everything about a player that shows, except where they are. */
+const looks = ({ slot, tool, hp, revive, chopping }: Player) => ({
+  ...{ slot, tool, hp },
+  downed: hp === 0,
+  revive: revive / REVIVE_SECONDS,
+  chopping: chopping?.dish ?? null,
+});
 
 interface Options {
   readonly code: string;
@@ -43,6 +53,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const hudElement = element("#hud", HTMLElement);
   const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
+  const early = createEarly();
   let status: Status = "connecting";
   let prediction: Prediction | null = null;
   let partnerTrack: Track = createTrack();
@@ -50,15 +61,35 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let started = false;
   let partnerBefore: Player | undefined;
 
-  const client = joinFarm({ code, identity, create, signal, onStatus: changeStatus, onView: receive, onEvent: (event) => {
-    scene.react(event);
-    audio.react(event, client.self()?.slot);
-  } });
+  const client = joinFarm({
+    code,
+    identity,
+    create,
+    signal,
+    onStatus: changeStatus,
+    onView: receive,
+    onEvent: (event) => {
+      const alreadyShown = early.confirm(event, performance.now());
+      scene.react(event, alreadyShown ? "confirmed" : "server");
+      if (!alreadyShown) audio.react(event, client.self()?.slot);
+    },
+  });
   const movement = trackMovement((input) => {
     if (!prediction) return;
     client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
   }, signal);
-  const controls = createControls({ canvas, send: client.send, groundAt: scene.groundAt, signal });
+  /** Sends an action, and shows at once what the rules say it will do. */
+  const act = (action: Action) => {
+    const view = client.view();
+    const self = client.self();
+    const event = view && self && early.foresee(view, self, action, performance.now());
+    if (event) {
+      scene.react(event, "early");
+      audio.react(event, self.slot);
+    }
+    client.send(action);
+  };
+  const controls = createControls({ canvas, send: act, groundAt: scene.groundAt, signal });
   let hud: ReturnType<typeof createHud> | null = null;
 
   function changeStatus(next: Status): void {
@@ -95,6 +126,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (joined) {
       partnerTrack = createTrack();
       slugTracks = new Map();
+      early.clear();
       prediction = self ? createPrediction(self) : null;
       // Keys may already be held when a dropped connection comes back.
       const held = movement.direction();
@@ -146,9 +178,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const seconds = Math.min(MAX_FRAME_SECONDS, Math.max(0, now - last) / 1000);
     last = now;
     overlay.countFrame();
-    const view = client.view();
-    const self = client.self();
-    if (!view || !self || !prediction) return;
+    const known = client.view();
+    const knownSelf = client.self();
+    if (!known || !knownSelf || !prediction) return;
+    const view = early.apply(known, knownSelf, now);
+    const self = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
 
     const partner = client.partner();
     const at = prediction.step(now, seconds, walkingSpeed(self.hp));
@@ -156,9 +190,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, tool: pointing.tool, slot: self.slot, downed: self.hp === 0 }];
+    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, tool: partner.tool, slot: partner.slot, downed: partner.hp === 0 });
+      actors.push({ ...partnerPose, ...looks(partner) });
     }
 
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
@@ -166,6 +200,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     audio.setKitchen(client.stoves(), status === "connected" ? view.players : []);
     scene.render({
       seconds,
+      self: self.slot,
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
