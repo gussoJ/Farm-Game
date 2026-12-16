@@ -54,7 +54,7 @@ const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
   // Inside the barn, so it shines out over the gate.
-  { x: 5.8, y: 3, z: -14, strength: 32 },
+  { x: 5.8, y: 1.8, z: -14.4, strength: 26 },
   // Just in front of the torch at the well.
   { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
   // In front of the workbench, beside its torch.
