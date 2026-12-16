@@ -4,6 +4,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { CROW_COLORS } from "../../client/src/art/palette";
+import { shapeSlug } from "./slug.js";
 
 /** The FBX files are in centimeters. The game uses meters. */
 const FBX_SCALE = 0.01;
@@ -86,14 +87,15 @@ async function prop({ name, file, fruit }) {
   return assemble(name, parts);
 }
 
-/** Keeps only the triangles whose middle lies inside a box. */
-function inside(geometry, [low, high]) {
-  const box = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
+const boxOf = ([low, high]) => new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
+
+/** Keeps only the triangles whose middle passes a test. */
+function pick(geometry, isWanted) {
   const { position, normal } = geometry.attributes;
   const corner = (index) => new THREE.Vector3().fromBufferAttribute(position, index);
   const kept = Array.from({ length: position.count }, (_, index) => index).filter((index) => {
     const first = index - (index % 3);
-    return box.containsPoint(corner(first).add(corner(first + 1)).add(corner(first + 2)).divideScalar(3));
+    return isWanted(corner(first).add(corner(first + 1)).add(corner(first + 2)).divideScalar(3));
   });
   const result = new THREE.BufferGeometry();
   for (const [key, source] of Object.entries({ position, normal })) {
@@ -105,11 +107,14 @@ function inside(geometry, [low, high]) {
 
 const turned = (degrees) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...degrees.map(THREE.MathUtils.degToRad)));
 
-/** One piece of a kit: turned upright, sized in meters, leaned over, then put in place by the middle of its base. */
-async function piece({ file, colors, keep, turn = [0, 0, 0], size, lean = [0, 0, 0], at = [0, 0, 0] }) {
+/**
+ * One piece of a kit: turned upright, sized in meters, leaned over, then put in place by the middle of its base.
+ * `keep` is the one box of the source model to use. `holes` are boxes to leave out, without changing the size of the rest.
+ */
+async function piece({ file, colors, keep, holes = [], turn = [0, 0, 0], size, lean = [0, 0, 0], at = [0, 0, 0] }) {
   const parts = [...(await partsOf(file))]
     .filter(([material]) => colors[material])
-    .map(([material, geometry]) => [colors[material], (keep ? inside(geometry, keep) : geometry).applyMatrix4(turned(turn))]);
+    .map(([material, geometry]) => [colors[material], (keep ? pick(geometry, (point) => boxOf(keep).containsPoint(point)) : geometry).applyMatrix4(turned(turn))]);
   const box = new THREE.Box3();
   for (const [, geometry] of parts) box.union(new THREE.Box3().setFromBufferAttribute(geometry.attributes.position));
   if (box.isEmpty()) throw new Error(`Nothing left of ${file}`);
@@ -120,7 +125,8 @@ async function piece({ file, colors, keep, turn = [0, 0, 0], size, lean = [0, 0,
     .multiply(turned(lean))
     .multiply(new THREE.Matrix4().makeScale(size[0] / full.x, size[1] / full.y, size[2] / full.z))
     .multiply(new THREE.Matrix4().makeTranslation(-middle.x, -box.min.y, -middle.z));
-  return parts.map(([material, geometry]) => [material, geometry.applyMatrix4(place)]);
+  const isSolid = (point) => !holes.some((hole) => boxOf(hole).containsPoint(point));
+  return parts.map(([material, geometry]) => [material, pick(geometry, isSolid).applyMatrix4(place)]);
 }
 
 /** A new model put together from pieces of the packs' models. */
@@ -247,9 +253,15 @@ async function crow(job) {
   return model;
 }
 
+async function slug(job) {
+  const model = await monster({ ...job, name: "Slug" });
+  shapeSlug(meshesIn(model.scene));
+  return model;
+}
+
 async function build(job) {
   if (job.kind === "farmer") return farmer(job);
-  if (job.kind === "slug") return monster({ ...job, name: "Slug" });
+  if (job.kind === "slug") return slug(job);
   if (job.kind === "crow") return crow(job);
   const scene = new THREE.Scene();
   for (const model of job.models) scene.add(await (model.pieces ? kit(model) : prop(model)));

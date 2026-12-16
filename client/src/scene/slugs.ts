@@ -1,12 +1,12 @@
-import { AnimationMixer, type BufferGeometry, Color, Group, LoopOnce, SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, type BufferGeometry, Group, LoopOnce, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point } from "../../../shared/state";
 import { type AnimatedModel, merge, skinnedIn } from "../art/models";
-import { SLUG_COLOR } from "../art/palette";
+import { SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 
-/** The blob, pulled long and pressed low until it reads as a slug. Roughly 1.3 m long. */
-const SHAPE = new Vector3(0.42, 0.34, 0.72);
+/** Roughly 1.5 m long. */
+const SHAPE = new Vector3(...SLUG_SHAPE);
 const TURN_RATE = 6;
 const FLASH_SECONDS = 0.12;
 /** White, but short of the brightness that glows. */
@@ -30,21 +30,6 @@ export interface SlugState extends Point {
   readonly full: boolean;
   /** Covered in tomato. */
   readonly slowed: boolean;
-}
-
-/** Swaps the original pink for the slug color, and leaves the whites and pupils of the eyes alone. */
-function recolor(geometry: SkinnedMesh["geometry"]): void {
-  const colors = geometry.getAttribute("color");
-  const body = new Color(SLUG_COLOR);
-  const color = new Color();
-  const look = { h: 0, s: 0, l: 0 };
-  for (let index = 0; index < colors.count; index += 1) {
-    color.fromBufferAttribute(colors, index).getHSL(look);
-    if (look.s < 0.2) continue;
-    // Keeps the darker stripes darker.
-    color.copy(body).multiplyScalar(look.l < 0.12 ? 0.45 : 1);
-    colors.setXYZ(index, color.r, color.g, color.b);
-  }
 }
 
 function createSlug(model: AnimatedModel, geometry: BufferGeometry) {
@@ -145,9 +130,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry) {
 type Slug = ReturnType<typeof createSlug>;
 
 export function createSlugs(model: AnimatedModel) {
-  const originals = skinnedIn(model.root).map((mesh) => mesh.geometry);
-  for (const each of originals) recolor(each);
-  const geometry = merge(originals);
+  const geometry = merge(skinnedIn(model.root).map((mesh) => mesh.geometry));
   const group = new Group();
   const alive = new Map<number, Slug>();
   const dying = new Set<Slug>();

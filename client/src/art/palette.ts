@@ -81,6 +81,10 @@ export function farmerColor(material: string, slot: Slot): number {
 
 /** Nothing else on the farm is pink, so a slug stands out on grass, soil and in the dark. */
 export const SLUG_COLOR = 0xf0788c;
+/** Painted on by tools/models/convert.mjs, like the crow's. */
+export const SLUG_COLORS = { body: SLUG_COLOR, saddle: 0xc44a68, foot: 0xffb8ac, eye: PALETTE.cream, pupil: INK } as const;
+/** How far the slug model is pulled wide, tall and long. */
+export const SLUG_SHAPE = [0.42, 0.34, 0.72] as const;
 
 /** Nearly black, with lighter wings so each beat shows against the dark. Painted on by tools/models/convert.mjs. */
 export const CROW_COLORS = {

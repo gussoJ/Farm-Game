@@ -1,11 +1,13 @@
 // Turns Quaternius source files into the few small GLB files the game loads.
-//   node tools/models/convert.mjs <folder with the unzipped packs>
+//   node tools/models/convert.mjs <folder with the unzipped packs> [names of the files to make, such as defense.glb]
+// Without names it makes everything, and the icons too.
 // The packs are not in this repository. docs/PROGRESS.md says where to get them.
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
+import { defense } from "./defense.mjs";
 import { kitchen, tools, van } from "./kits.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,12 +36,13 @@ const fruit = {
 };
 const kits = (models) => ({
   kind: "props",
-  models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(({ from, ...piece }) => ({ ...piece, file: find(`FBX/${from}.fbx`) })) })),
+  models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) })) })),
 });
 const jobs = {
   "kitchen.glb": kits(kitchen),
   "tools.glb": kits(tools),
   "van.glb": kits(van),
+  "defense.glb": kits(defense),
   "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
   "farmer.glb": {
     kind: "farmer",
@@ -60,6 +63,9 @@ const jobs = {
   },
 };
 
+const wanted = process.argv.slice(3);
+for (const name of wanted) if (!jobs[name]) throw new Error(`There is no ${name}. Choose from ${Object.keys(jobs).join(", ")}`);
+
 const server = await createServer({ root: here, configFile: false, logLevel: "error", server: { port: 0, host: "127.0.0.1", fs: { strict: false } } });
 await server.listen();
 const browser = await chromium.launch();
@@ -69,7 +75,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/convert.html`);
   await page.waitForFunction(() => "convert" in window && "drawIcons" in window);
   await mkdir(output, { recursive: true });
-  for (const [name, job] of Object.entries(jobs)) {
+  for (const [name, job] of Object.entries(jobs).filter(([each]) => wanted.length === 0 || wanted.includes(each))) {
     const { data, notes } = await page.evaluate((each) => window.convert(each), job);
     const bytes = Buffer.from(data, "base64");
     await writeFile(path.join(output, name), bytes);
@@ -78,7 +84,8 @@ try {
   }
   const icons = path.resolve(output, "../icons");
   await mkdir(icons, { recursive: true });
-  for (const [name, data] of Object.entries(await page.evaluate((folder) => window.drawIcons(folder), output))) {
+  const drawn = wanted.length === 0 ? await page.evaluate((folder) => window.drawIcons(folder), output) : {};
+  for (const [name, data] of Object.entries(drawn)) {
     await writeFile(path.join(icons, `${name}.png`), Buffer.from(data, "base64"));
     console.log(`${name}.png`);
   }

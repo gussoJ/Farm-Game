@@ -1,0 +1,174 @@
+// The weapons, the workbench and everything that can be built, put together like the kits in kits.mjs.
+// Held things point along +z, with the grip of the right hand at the origin.
+import { bowl, carrot, corners, disc, leaves, plank, post, pumpkin, tomato, tub } from "./kits.mjs";
+
+/** A post lying along z, from `at` forward. */
+const beam = (color, width, height, length, at) => post(color, [width, length, height], at, [90, 0, 0]);
+/** A pipe lying along z, from `at` forward. */
+const pipe = (color, hoops, width, length, at) => tub(color, hoops, [width, length, width], at, [90, 0, 0]);
+/** A flat wheel with teeth. */
+const cog = (color, width, height, at, lean) => ({ from: "Base", colors: { Light: color }, keep: [[-1, -0.1, -1], [1, 0.12, 1]], size: [width, height, width], at, lean });
+const straw = (size, at, lean) => ({ from: "Wheat_Crop", colors: { Yellow: "Yellow" }, size, at, lean });
+
+const moved = (piece, [x, y, z]) => ({ ...piece, at: [(piece.at?.[0] ?? 0) + x, (piece.at?.[1] ?? 0) + y, (piece.at?.[2] ?? 0) + z] });
+
+const crossbow = [
+  beam("Wood", 0.1, 0.12, 0.98, [0, -0.02, -0.24]),
+  post("DarkWood", [0.08, 0.2, 0.09], [0, -0.16, 0.02], [14, 0, 0]),
+  post("DarkWood", [0.08, 0.16, 0.09], [0, -0.14, 0.4], [-8, 0, 0]),
+  carrot([0.23, 0.98, 0.23], [0, 0.1, 0.8], [-90, 0, 0]),
+  // Two bent halves on each side, so the bow curves back toward its string.
+  ...[-1, 1].flatMap((side) => [
+    plank("LightWood", [0.4, 0.09, 0.1], [side * 0.2, 0.02, 0.6], [0, side * 12, 0]),
+    plank("LightWood", [0.36, 0.08, 0.08], [side * 0.5, 0.025, 0.49], [0, side * 34, 0]),
+    disc("Yellow", 0.11, 0.1, [side * 0.65, 0.01, 0.38]),
+    plank("White", [0.72, 0.03, 0.03], [side * 0.34, 0.07, 0.24], [0, side * -25, 0]),
+  ]),
+  disc("Yellow", 0.15, 0.13, [0, -0.02, 0.6]),
+];
+
+const mortar = [
+  tomato([0.46, 0.42, 0.46], [0, 0.04, -0.3], [90, 0, 0]),
+  pipe("Red", "Grey", 0.33, 0.46, [0, 0.04, 0]),
+  pipe("Grey", "Yellow", 0.39, 0.16, [0, 0.04, 0.4]),
+  bowl("Grey", "DarkWood", [0.54, 0.2, 0.54], [0, 0.04, 0.5], [90, 0, 0]),
+  post("DarkWood", [0.09, 0.24, 0.1], [0, -0.3, 0.02], [12, 0, 0]),
+  post("DarkWood", [0.09, 0.22, 0.1], [0, -0.28, 0.34], [-8, 0, 0]),
+  leaves([0.42, 0.3, 0.1], [0, 0.14, -0.28], [-40, 0, 0]),
+];
+
+/** A short log, driven into the ground to hold a pumpkin in place. */
+const stake = (x, z, height, lean) => tub("Wood", "DarkWood", [0.17, height, 0.17], [x, -0.04, z], lean);
+const rind = (holes, stem = "Green") => ({ ...pumpkin("Orange", stem, [1.44, 1.16, 1.36], [0, -0.03, 0]), holes });
+const flesh = (holes) => ({ ...pumpkin("Yellow", null, [1.32, 0.76, 1.24], [0, -0.02, 0]), holes });
+const chunk = (size, at, turn) => bowl("Orange", "Yellow", size, at, [0, turn, 0]);
+
+export const defense = {
+  Crossbow: crossbow,
+  CarrotBolt: [carrot([0.15, 0.62, 0.15], [0, 0, 0.36], [-90, 0, 0])],
+  Mortar: mortar,
+  TomatoShot: [tomato([0.4, 0.34, 0.4], [0, -0.17, 0])],
+
+  // A pumpkin on its own is 0.59 wide and 0.39 high, and the holes are measured in that.
+  WallWhole: [rind([]), stake(0, 0.67, 0.98, [-4, 0, 2]), stake(0, -0.67, 0.98, [4, 0, -2])],
+  WallCracked: [
+    rind([[[0.04, 0.12, 0.08], [0.3, 0.32, 0.3]], [[-0.3, 0.26, -0.12], [-0.12, 0.4, 0.2]], [[0.1, 0.3, -0.3], [0.3, 0.4, -0.1]]]),
+    flesh([]),
+    stake(0.04, 0.68, 0.8, [-9, 0, 12]),
+    stake(0, -0.67, 0.98, [4, 0, -2]),
+    chunk([0.24, 0.12, 0.2], [0.46, 0, 0.66], 30),
+  ],
+  WallBroken: [
+    bowl("Orange", "Yellow", [1.4, 0.56, 1.32], [0, -0.04, 0], [4, 0, -3]),
+    disc("DarkWood", 1.02, 0.12, [0, 0.3, 0]),
+    stake(0.24, 0.68, 0.5, [-18, 0, 26]),
+    stake(-0.1, -0.66, 0.66, [14, 0, 12]),
+    chunk([0.34, 0.16, 0.28], [0.5, 0, 0.62], 20),
+    chunk([0.24, 0.12, 0.2], [-0.5, 0, 0.64], 100),
+    chunk([0.2, 0.1, 0.18], [-0.66, 0, -0.1], 210),
+  ],
+  // Goes between two walls side by side, half a square along +x.
+  WallJoin: [
+    ...[-1, 1].flatMap((side) => [0.3, 0.66].map((y) => plank("LightWood", [1.5, 0.14, 0.07], [0, y, side * 0.76], [0, 0, side * (y - 0.48) * 9]))),
+    pumpkin("Orange", "Green", [0.62, 0.66, 0.6], [0, 0.4, 0], [0, 40, 0]),
+  ],
+
+  TurretBase: [
+    cog("Yellow", 1.12, 0.14),
+    disc("Grey", 0.86, 0.24, [0, 0.08, 0]),
+    tub("Grey", "Yellow", [0.3, 0.46, 0.3], [0, 0.22, 0]),
+    cog("LightOrange", 0.56, 0.1, [0, 0.62, 0]),
+  ],
+  // The farmer's own shirt on a cross of sticks.
+  TurretBody: [
+    { from: "Farmer/Farmer_Body", colors: { LightBlue: "Cyan", Brown: "Red", Beige: "White", Skin: "Wood" }, size: [1.72, 0.74, 0.42], at: [0, 0, 0] },
+    post("Wood", [0.1, 0.4, 0.1], [0, 0.55, -0.02]),
+    ...[-1, 1].flatMap((side) => [
+      straw([0.3, 0.1, 0.42], [side * 0.9, 0.5, 0], [0, side * 90, 0]),
+      disc("Yellow", 0.16, 0.09, [side * 0.4, 0.04, 0.02]),
+    ]),
+  ],
+  TurretGun: [
+    { from: "Gun_2", colors: { Light: "Yellow", Dark: "Grey" }, keep: [[-1, 1.1, -1], [1, 2, 2]], size: [0.46, 0.46, 1.36], at: [0, -0.2, 0.32] },
+  ],
+  TurretHead: [
+    pumpkin("White", null, [0.66, 0.58, 0.6]),
+    ...[-30, 0, 30].map((turn) => straw([0.16, 0.06, 0.36], [Math.sin((turn * Math.PI) / 180) * 0.2, 0, 0.16], [40, turn, 0])),
+    { from: "Farmer/Farmer_Head", colors: { Beige: "Yellow", Red: "Red" }, size: [0.94, 0.44, 0.88], at: [0, 0.4, -0.05], lean: [-16, 0, 0] },
+  ],
+  // Drawn in a light of their own.
+  TurretEyes: [
+    ...[-1, 1].map((side) => disc("Yellow", 0.15, 0.06, [side * 0.14, 0.34, 0.27], [78, side * 22, 0])),
+    ...[-2, -1, 0, 1, 2].map((tooth) => disc("Yellow", 0.07, 0.05, [tooth * 0.07, 0.16 + Math.abs(tooth) * 0.018, 0.275 - Math.abs(tooth) * 0.012], [95, 0, 0])),
+  ],
+
+  Sprinkler: [
+    disc("Grey", 0.42, 0.1, [0, -0.02, 0]),
+    tub("Cyan", "Yellow", [0.12, 0.86, 0.12], [0, 0.04, 0]),
+    cog("Red", 0.26, 0.05, [0.1, 0.4, 0], [0, 0, -90]),
+    disc("Yellow", 0.19, 0.08, [0, 0.86, 0]),
+  ],
+  SprinklerHead: [
+    pipe("Yellow", "Grey", 0.075, 0.62, [0, 0, -0.31]),
+    disc("Cyan", 0.18, 0.13, [0, -0.04, 0]),
+    ...[-1, 1].map((side) => tub("Grey", "Yellow", [0.1, 0.14, 0.1], [0, 0, side * 0.28], [side * 52, 0, 0])),
+  ],
+
+  Workbench: [
+    ...corners(0.96, 0.36).map(([x, z]) => post("DarkWood", [0.15, 0.82, 0.15], [x, 0, z])),
+    ...[-0.32, 0, 0.32].map((z, index) => plank("LightWood", [2.2, 0.11, 0.335], [0, 0.8, z], [0, 0, (index - 1) * 0.3])),
+    plank("Wood", [1.9, 0.08, 0.6], [0, 0.2, 0]),
+    // What is kept on the shelf.
+    pumpkin("Orange", "Green", [0.46, 0.42, 0.44], [-0.5, 0.27, 0.08]),
+    { from: "WoodLog", colors: { Wood: "Wood", LightWood: "LightWood" }, size: [0.3, 0.2, 0.62], at: [0.46, 0.27, 0.02], lean: [0, 84, 0] },
+    // The wall of tools.
+    ...[-1, 1].map((side) => post("DarkWood", [0.13, 1.86, 0.13], [side * 1, 0, -0.45])),
+    ...[1.04, 1.32, 1.6].map((y, index) => plank("Wood", [2.12, 0.27, 0.07], [0, y, -0.44], [0, 0, index - 1])),
+    plank("DarkWood", [2.3, 0.09, 0.34], [0, 1.86, -0.38], [10, 0, 0]),
+    { from: "Axe_Small", colors: { DarkWood: "LightWood", Grey: "Grey", LightGrey: "White" }, size: [0.28, 0.7, 0.07], at: [-0.72, 1.04, -0.36], lean: [0, 0, 8] },
+    { from: "Shovel", colors: { DarkWood: "LightWood", Grey: "Grey", Red: "Red" }, size: [0.22, 0.86, 0.07], at: [-0.34, 1.82, -0.36], lean: [0, 0, 176] },
+    cog("Yellow", 0.5, 0.07, [0.16, 1.4, -0.4], [90, 0, 0]),
+    cog("Grey", 0.3, 0.08, [0.5, 1.2, -0.4], [90, 20, 0]),
+    cog("LightRed", 0.24, 0.08, [0.54, 1.58, -0.4], [90, 0, 0]),
+    { from: "Knife", colors: { Grey: "Grey", LightGrey: "White", DarkWood: "Red", Yellow: "Yellow" }, size: [0.1, 0.5, 0.05], at: [0.82, 1.7, -0.36], lean: [0, 0, 176] },
+    // Work in progress: a crossbow, a vise and some vines.
+    ...crossbow.map((each) => moved(each, [-0.42, 0.98, 0.06])),
+    plank("Grey", [0.3, 0.14, 0.2], [0.78, 0.91, 0.22]),
+    ...[-0.1, 0.1].map((x) => plank("Grey", [0.06, 0.2, 0.26], [0.78 + x, 1, 0.24])),
+    pipe("Yellow", "Grey", 0.06, 0.3, [0.78, 1.05, 0.3]),
+    tomato([0.24, 0.2, 0.24], [0.36, 0.9, -0.12]),
+    tomato([0.2, 0.17, 0.2], [0.5, 0.9, 0.06]),
+    leaves([0.3, 0.26, 0.07], [0.3, 0.9, 0.16], [-70, 40, 0]),
+  ],
+
+  BigWateringCan: [
+    tub("Cyan", "Yellow", [0.56, 0.46, 0.56]),
+    disc("Yellow", 0.6, 0.07, [0, 0.43, 0]),
+    tub("Yellow", "Grey", [0.13, 0.56, 0.13], [0, 0.12, 0.2], [50, 0, 0]),
+    bowl("Yellow", "Grey", [0.3, 0.14, 0.3], [0, 0.44, 0.58], [50, 0, 0]),
+    { from: "Pumpkin_2", colors: { Green: "Yellow" }, size: [0.58, 0.36, 0.15], at: [0, 0.42, 0], lean: [0, 90, 0] },
+    disc("Red", 0.2, 0.05, [0.27, 0.23, 0], [0, 0, -90]),
+  ],
+  // Added around the old stove.
+  QuickStove: [
+    ...[0.14, 0.56].map((y) => ({ from: "Well", colors: { Grey: "Yellow" }, keep: [[-1, 0.69, -1], [1, 1, 1]], size: [1.24, 0.08, 1], at: [0, y, 0] })),
+    ...[-1, 1].map((side) => tub("Yellow", "Grey", [0.16, 0.74, 0.16], [side * 0.56, 0.02, 0.3])),
+    tub("Yellow", "Grey", [0.28, 0.34, 0.28], [0.42, 1.36, -0.36]),
+    bowl("Grey", "Grey", [0.46, 0.16, 0.46], [0.42, 1.94, -0.36], [180, 0, 0]),
+    disc("White", 0.24, 0.07, [-0.3, 0.56, 0.5], [90, 0, 0]),
+    plank("Red", [0.1, 0.02, 0.025], [-0.28, 0.58, 0.57], [0, 0, 40]),
+  ],
+
+  // Half of a gateway, from its post at the origin along +x.
+  Gate: [
+    ...[0.1, 1.22, 2.34].map((x) => post("White", [0.12, 1.0, 0.09], [x, 0.02, 0])),
+    ...[0.2, 0.52, 0.84].map((y) => plank("White", [2.4, 0.12, 0.06], [1.22, y, 0])),
+    ...[0, 1].map((half) => plank("White", [1.26, 0.1, 0.05], [0.66 + half * 1.12, 0.53, 0.03], [0, 0, half ? -30 : 30])),
+    disc("Yellow", 0.14, 0.06, [2.34, 0.6, 0.05], [90, 0, 0]),
+  ],
+  // Covers a pest that a mortar hit.
+  TomatoCap: [
+    bowl("Red", "Red", [1, 0.4, 1], [0, 0.4, 0], [180, 0, 0]),
+    ...[[0.42, 0.1, 0.24], [-0.36, 0.3, 0.2], [0.1, -0.45, 0.26], [-0.2, 0.46, 0.22], [-0.46, -0.16, 0.24]].map(([x, z, width]) => disc("Red", width, 0.34, [x, -0.14, z])),
+  ],
+};
