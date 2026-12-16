@@ -12,7 +12,7 @@ function setUp() {
   const keys = fakeWindow();
   const game = new AbortController();
   const onStatus = vi.fn();
-  connect({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: true, onMessage: vi.fn(), onStatus, signal: game.signal });
+  connect({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: true, onMessage: vi.fn(), onStatus, quietLimit: () => 3000, signal: game.signal });
   const [socket] = sockets;
   if (!socket) throw new Error("No socket was opened");
   return { keys, game, onStatus, socket };
@@ -63,4 +63,20 @@ test("leaving before the server answers hangs up as soon as it does, without joi
 
   expect(socket.close).toHaveBeenCalledExactlyOnceWith(1000);
   expect(socket.send).not.toHaveBeenCalled();
+});
+
+test("a connection that looks open but has gone silent is called lost, and found again at the next word", () => {
+  const { socket, onStatus } = setUp();
+  socket.accept();
+  socket.hear({ type: "welcome" });
+  vi.advanceTimersByTime(2500);
+  socket.hear({ type: "snapshot" });
+  vi.advanceTimersByTime(2500);
+  expect(onStatus).toHaveBeenLastCalledWith("connected");
+
+  vi.advanceTimersByTime(1000);
+  expect(onStatus).toHaveBeenLastCalledWith("connecting");
+
+  socket.hear({ type: "snapshot" });
+  expect(onStatus).toHaveBeenLastCalledWith("connected");
 });

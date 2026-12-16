@@ -54,8 +54,10 @@ const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
   { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
-  { x: -5.6, y: 1.5, z: -2.6, strength: 9 },
-  { x: 5.3, y: 1.6, z: -1.4, strength: 11 },
+  // Just in front of the torch at the well.
+  { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
+  // Between the two torches of the gateway.
+  { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
   // In front of the counter, between its two torches.
   { x: 5.2, y: 2.5, z: -7.1, strength: 26 },
 ] as const;
@@ -85,7 +87,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.intensity = 0.75;
   const fill = new HemisphereLight(start.fill, start.bounce, start.fillStrength);
   const lamps = LAMPS.map(({ x, y, z, strength }) => {
-    const light = new PointLight(PALETTE.carrot, 0, 9, 1.6);
+    const light = new PointLight(PALETTE.gold, 0, 9, 1.6);
     light.position.set(x, y, z);
     return { light, strength };
   });

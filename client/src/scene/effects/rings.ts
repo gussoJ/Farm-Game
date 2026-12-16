@@ -12,6 +12,8 @@ export interface Downed {
   readonly slot: Slot;
   readonly x: number;
   readonly z: number;
+  /** Which way they face, in radians. They fall onto their back, away from it. */
+  readonly angle: number;
   readonly downed: boolean;
   /** Revive progress from 0 to 1. */
   readonly revive: number;
@@ -26,6 +28,9 @@ const flat = (inner: number, outer: number, color: Color, opacity: number) => {
   mesh.renderOrder = 2;
   return mesh;
 };
+
+/** How far behind their feet the middle of someone lying down is, in meters. */
+const BODY_MIDDLE = 0.95;
 
 /** A ring around a downed player: red and pulsing while they wait, then filling up as their partner helps. */
 export function createReviveRings() {
@@ -53,8 +58,8 @@ export function createReviveRings() {
         const player = players.find((each) => each.slot === slot);
         holder.visible = player?.downed === true;
         if (!player?.downed) continue;
-        const { x, z, revive } = player;
-        holder.position.set(x, HEIGHT, z);
+        const { x, z, angle, revive } = player;
+        holder.position.set(x - Math.cos(angle) * BODY_MIDDLE, HEIGHT, z - Math.sin(angle) * BODY_MIDDLE);
         fill.geometry.setDrawRange(0, Math.round(Math.min(1, revive) * SEGMENTS) * 6);
         const beingHelped = revive > 0;
         track.material.color.copy(beingHelped ? helped : waiting);

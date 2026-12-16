@@ -1,12 +1,10 @@
 import { stoveStage, type StoveStage } from "../../../shared/kitchen";
-import { distance, type DishId, type Phase, type Player, type Pot } from "../../../shared/state";
+import type { DishId, Phase, Pot } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
 import { DISH_NAMES } from "../names";
 import { copyOf, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 
-/** This close to a stove, its own ring over the pot is in plain view. In meters. */
-const IN_SIGHT = 3.5;
 /** How long a burnt dish keeps smoking on its dial. */
 const SMOKE_MS = 8000;
 const SAFE_SECONDS = DONE_SECONDS + WARNING_SECONDS;
@@ -34,11 +32,9 @@ export function dialFor(pot: Pot | null, justBurnt: boolean): Dial {
   }
 }
 
-/** Away from the kitchen, for anything on a stove. Next to it, only for trouble, which must never go unseen. */
-export function showDials(dials: readonly Dial[], player: Player): boolean {
-  if (dials.some(({ stage }) => stage === "warning" || stage === "burnt")) return true;
-  const isAway = KITCHEN.stoves.every((stove) => distance(player, stove) > IN_SIGHT);
-  return isAway && dials.some(({ stage }) => stage !== "empty");
+/** For anything on a stove that cannot be seen. A stove in plain view has its own ring over the pot. */
+export function showDials(dials: readonly Dial[], inPlainView: boolean): boolean {
+  return !inPlainView && dials.some(({ stage }) => stage !== "empty");
 }
 
 /** What to say out loud about every dish that is burning or burnt. */
@@ -81,7 +77,7 @@ export function createStoveDials() {
       const stove = stoves[index];
       if (stove) stove.smokesUntil = performance.now() + SMOKE_MS;
     },
-    update(pots: readonly (Pot | null)[], self: Player, phase: Phase): void {
+    update(pots: readonly (Pot | null)[], inPlainView: boolean, phase: Phase): void {
       const now = performance.now();
       const dials = stoves.map((stove, index) => {
         const pot = pots[index] ?? null;
@@ -91,7 +87,7 @@ export function createStoveDials() {
         stove.draw(stove.dish, dial);
         return dial;
       });
-      list.classList.toggle("shown", phase === "day" && showDials(dials, self));
+      list.classList.toggle("shown", phase === "day" && showDials(dials, inPlainView));
       setText(alarm, alarmFor(stoves.flatMap(({ dish }, index) => (dials[index] ? [{ dish, dial: dials[index] }] : []))));
     },
   };

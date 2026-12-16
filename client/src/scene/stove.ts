@@ -11,6 +11,8 @@ import { createRing, potRing } from "./ring";
 const TOP = 0.9;
 const FIRE = { y: 0.78, radius: 0.4, count: 11, height: 0.52 } as const;
 const RING_HEIGHT = 2.2;
+/** A low fire while all is well, and flames around the pot once it is about to burn. As shares of the full height. */
+const FLAME = { calm: 0.55, wild: 1.15 } as const;
 const POT_SCALE = 0.95;
 /** Just above the dark inside of the pot. */
 const FILL_LINE = 0.45;
@@ -70,14 +72,15 @@ export function createStove({ x, z }: Point) {
       fire += (Number(pot !== null) - fire) * (1 - Math.exp(-FIRE_RATE * seconds));
 
       ring.update(pot && potRing(pot.seconds), x, RING_HEIGHT, z, seconds);
+      const late = pot ? Math.min(1, Math.max(0, (pot.seconds - COOK_SECONDS - DONE_SECONDS) / WARNING_SECONDS)) : 0;
+      const blaze = late > 0 ? FLAME.wild : FLAME.calm;
       for (let flame = 0; flame < FIRE.count; flame += 1) {
         const angle = ((flame + hash(flame, index + 60) * 0.5) / FIRE.count) * Math.PI * 2;
-        const height = FIRE.height * (0.8 + hash(flame, index + 70) * 0.45) * fire;
+        const height = FIRE.height * blaze * (0.8 + hash(flame, index + 70) * 0.45) * fire;
         flames.draw(x + Math.cos(angle) * FIRE.radius, FIRE.y, z + Math.sin(angle) * FIRE.radius, height);
       }
       if (!dish || size === 0) return;
 
-      const late = pot ? Math.min(1, Math.max(0, (pot.seconds - COOK_SECONDS - DONE_SECONDS) / WARNING_SECONDS)) : 0;
       tint.lerpColors(FRESH, CHARRED, burning > 0 ? 1 : late * 0.6);
       const shake = burning > 0 || late > 0 ? Math.sin(lastSeconds * 40 + burning * 70) * 0.02 : 0;
       place.copy(top).setX(x + shake);

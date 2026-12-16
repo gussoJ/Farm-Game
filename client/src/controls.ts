@@ -15,7 +15,7 @@ import {
 import { AIM_HZ, TILE_REACH } from "../../shared/tuning";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isTyping } from "./input";
-import { isAtBoard, type Prompt, promptFor } from "./prompts";
+import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
 import { nextCrop, nextDish, suggestDish } from "./recipe";
 
 export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
@@ -23,6 +23,8 @@ export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
 const AIM_STEP = 0.04;
 /** How long to wait for the server before trying the same tile again, in milliseconds. */
 const REPEAT_MS = 600;
+/** How long "too far away" stays up after a click, in milliseconds. */
+const TOO_FAR_MS = 1500;
 
 interface Options {
   readonly canvas: HTMLCanvasElement;
@@ -47,6 +49,12 @@ export interface Pointing {
   readonly target: Interaction | null;
 }
 
+/** Whether the only thing wrong with an action is where the player stands. */
+function wouldWorkCloser(view: View, self: Player, action: Action, spot: Point): boolean {
+  const closer = { ...self, ...spot };
+  return wouldWork({ ...view, players: view.players.map((each) => (each.slot === self.slot ? closer : each)) }, closer, action);
+}
+
 /** Mouse, tools and the interact key. Walking lives in input.ts. */
 export function createControls({ canvas, send, groundAt, signal }: Options) {
   let pointer: { readonly x: number; readonly y: number } | null = null;
@@ -68,6 +76,7 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   let sentAngleAt = 0;
   let lastUse = { tool: "", tile: -1, at: 0 };
   let paused = false;
+  let tooFarUntil = 0;
 
   const shoot = (down: boolean) => {
     if (shooting === down) return;
@@ -187,6 +196,9 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
       const angle = aim ? Math.atan2(aim.z - at.z, aim.x - at.x) : null;
       if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, now);
 
+      // An empty packet plants nothing, so take the next one that has something in it.
+      if (seeds[crop] === 0) crop = nextCrop(crop, seeds);
+      const pressed = clicked;
       const working = mouseHeld || clicked;
       clicked = false;
       const hovered = aim ? tileAt(aim) : null;
@@ -201,6 +213,8 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
           highlight = hovered;
           // Keeps working while the button is held, so a row can be planted in one sweep.
           if (working) sendUse(use, now);
+        } else if (pressed && wouldWorkCloser(view, self, use, tileCenter(hovered))) {
+          tooFarUntil = now + TOO_FAR_MS;
         }
       }
 
@@ -219,7 +233,7 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
       if (offered || !interactHeld) interactWanted = false;
       const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
       const target = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
-      return { aim, angle, tool, crop, recipe, highlight, target, prompt: promptFor(view, self, interact.tile, dish) };
+      return { aim, angle, tool, crop, recipe, highlight, target, prompt: now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish) };
     },
   };
 }

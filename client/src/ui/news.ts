@@ -33,7 +33,7 @@ export function newsFor(event: GameEvent, view: View): News | null {
     case "vanLeft": {
       if (event.raised) return { title: "Pay raise!", detail: `Every dish now pays ${Math.round(view.raises * RAISE_SHARE * 100)}% more, for good.`, party: true };
       if (event.orderMet) return { title: "Full order", detail: `${streakText(view)}.`, party: false };
-      return { title: "The van left without the full order", detail: "The row starts over. Raises you earned are kept.", party: false };
+      return { title: "The van left without the full order", detail: "Tomorrow is a new chance. Raises are never lost.", party: false };
     }
     default:
       return null;

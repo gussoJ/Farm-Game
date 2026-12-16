@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { newPlayer, type Pot } from "../../../shared/state";
-import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
+import type { Pot } from "../../../shared/state";
+import { COOK_SECONDS, DONE_SECONDS, WARNING_SECONDS } from "../../../shared/tuning";
 import { alarmFor, dialFor, showDials } from "./stoveDials";
 
 const pot = (seconds: number): Pot => ({ dish: "soup", seconds });
@@ -27,16 +27,14 @@ test("a dish that just burnt stays visible as burnt, until the stove is used aga
   expect(dialFor(null, false)).toEqual({ stage: "empty", ring: 0, label: "Free" });
 });
 
-test("the dials show away from the kitchen, and next to a stove only when something is about to go wrong", () => {
-  const cook = { ...newPlayer(0, "One"), x: KITCHEN.stoves[0].x, z: KITCHEN.stoves[0].z + 1 };
-  const farmer = { ...cook, x: 0, z: 2 };
+test("the dials show whenever a stove in use cannot be seen, and never double up with the rings over the pots", () => {
   const cooking = [dialFor(pot(3), false), dialFor(null, false)];
-  const burning = [dialFor(pot(COOK_SECONDS + DONE_SECONDS + 1), false), dialFor(null, false)];
+  const idle = [dialFor(null, false), dialFor(null, false)];
 
-  expect(showDials(cooking, farmer)).toBe(true);
-  expect(showDials(cooking, cook)).toBe(false);
-  expect(showDials(burning, cook)).toBe(true);
-  expect(showDials([dialFor(null, false), dialFor(null, false)], farmer)).toBe(false);
+  expect(showDials(cooking, false)).toBe(true);
+  expect(showDials([dialFor(null, true), dialFor(null, false)], false)).toBe(true);
+  expect(showDials(cooking, true)).toBe(false);
+  expect(showDials(idle, false)).toBe(false);
 });
 
 test("the alarm names every dish in trouble, so a second one is not missed while the first still smokes", () => {

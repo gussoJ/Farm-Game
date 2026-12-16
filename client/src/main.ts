@@ -1,12 +1,13 @@
 import { loadModels } from "./art/models";
 import { createAudio, type GameAudio } from "./audio/audio";
-import { codeInAddress, showCodeInAddress } from "./farmCode";
+import { codeInAddress, lastFarm, rememberFarm, showCodeInAddress } from "./farmCode";
 import { type Game, startGame } from "./game";
 import { identityFor, savedName } from "./identity";
 import { createScene, type GameScene } from "./scene/scene";
 import { createSettings, type SettingsStore } from "./settings";
 import "./style.css";
 import { createCredits } from "./ui/credits";
+import { prefersCalm } from "./ui/draw";
 import { element, setText } from "./ui/elements";
 import { createLobby, type Entry } from "./ui/lobby";
 import "./ui/screens.css";
@@ -22,7 +23,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
   let farm = "";
   const drawTitle = (now: number) => {
     if (!onTitle) return;
-    scene.renderTitle(now, Math.max(0, now - last) / 1000);
+    scene.renderTitle(prefersCalm() ? 0 : now, Math.max(0, now - last) / 1000);
     last = now;
     requestAnimationFrame(drawTitle);
   };
@@ -32,6 +33,8 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
 
   function enter({ code, name, create }: Entry): void {
     farm = code;
+    // A try that is still waiting for a free seat, for example.
+    game?.stop();
     game = startGame({
       code,
       identity: identityFor(name),
@@ -41,9 +44,12 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
       canvas,
       withBot: new URL(location.href).searchParams.get("bot") === "1",
       onStatus: (status) => {
+        // Playing on here would change nothing on the farm, so it must not look as if it could.
+        if (status === "replaced" && !onTitle) leave();
         lobby.show(status);
         if (status === "missing") {
           sessionStorage.removeItem(PLAYING_KEY);
+          if (lastFarm() === code) rememberFarm(null);
           // Still on the title, where another code may be tried, so nothing of this try may stay behind.
           if (onTitle) game?.stop();
         }
@@ -51,6 +57,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
         // Comes round again after every reconnect, but the title only closes once.
         if (onTitle) openFarm();
         sessionStorage.setItem(PLAYING_KEY, code);
+        rememberFarm(code);
         showCodeInAddress(code);
       },
     });

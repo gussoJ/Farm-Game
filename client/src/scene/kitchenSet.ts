@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3 } from "three";
-import { KITCHEN } from "../../../shared/tuning";
+import { KITCHEN, WELL } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
@@ -11,12 +11,13 @@ const COUNTER_TOP = 0.92;
 /** Fills the space the rules keep free for the crate. */
 const CRATE_SCALE = 1.07;
 
-/** Torches stand just behind the ends of the counter, and at the posts of the gateway, where nobody can walk. */
+/** Torches stand just behind the ends of the counter, at the posts of the gateway, and against the well, where nobody can walk. */
 export const TORCHES = [
   { x: 2.3, z: -8.82 },
   { x: 8.12, z: -8.82 },
   { x: FENCE_LINE + 0.12, z: -10.16 },
   { x: FENCE_LINE + 0.12, z: -5.08 },
+  { x: WELL.x + 0.82, z: WELL.z + 0.82 },
 ] as const;
 
 /** A string of little flags between the two kitchen torches. */

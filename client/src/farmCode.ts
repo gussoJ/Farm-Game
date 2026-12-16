@@ -13,6 +13,19 @@ export function readFarmCode(typed: string | null): string | null {
   return isFarmCode(code) ? code : null;
 }
 
+const LAST_KEY = "farm-last";
+
+/** The farm played last in this browser, so a closed tab does not lose it. */
+export function lastFarm(): string | null {
+  return readFarmCode(localStorage.getItem(LAST_KEY));
+}
+
+/** Null forgets it, for a farm that does not exist. */
+export function rememberFarm(code: string | null): void {
+  if (code === null) localStorage.removeItem(LAST_KEY);
+  else localStorage.setItem(LAST_KEY, code);
+}
+
 export function codeInAddress(): string | null {
   return readFarmCode(new URL(location.href).searchParams.get("farm"));
 }
