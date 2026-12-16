@@ -95,7 +95,7 @@
       <div class="scroll">
         <header>
           <h2 id="settings-title">Settings</h2>
-          <form method="dialog"><button class="primary">Done</button></form>
+          <form method="dialog"><button class="primary" autofocus>Done</button></form>
         </header>
         <p id="still-running">The game keeps running while this is open.</p>
 
@@ -124,19 +124,21 @@
           </fieldset>
         </section>
 
-        <section aria-labelledby="controls-title">
+        <section id="keys" aria-labelledby="controls-title">
           <h3 id="controls-title">Controls</h3>
           <dl id="controls"></dl>
         </section>
 
         <section id="this-farm" aria-labelledby="this-farm-title">
-          <h3 id="this-farm-title">Farm <strong id="this-farm-code"></strong></h3>
-          <p>This farm is saved on the server. You can leave now and come back later with the same code.</p>
+          <div class="about">
+            <h3 id="this-farm-title">Farm <strong id="this-farm-code"></strong></h3>
+            <p>This farm is saved on the server. You can leave now and come back later with the same code.</p>
+          </div>
           <div class="actions">
             <button id="copy-invite">Copy invite link</button>
             <button id="leave-farm">Leave the farm</button>
+            <p id="invite-note" role="status"></p>
           </div>
-          <p id="invite-note" role="status"></p>
         </section>
       </div>
     </dialog>
@@ -145,9 +147,9 @@
       <div class="scroll">
         <header>
           <h2 id="credits-title">Credits</h2>
-          <form method="dialog"><button class="primary">Done</button></form>
+          <form method="dialog"><button class="primary" autofocus>Done</button></form>
         </header>
-        <p>Farm Game is built on work that other people gave away for free. Thank you.</p>
+        <p>This game is built on work that other people share for free. Thank you.</p>
         <dl>
           <div>
             <dt>3D models</dt>
@@ -159,7 +161,7 @@
             <dd><a href="https://github.com/erikdkennedy/figtree" target="_blank" rel="noopener noreferrer">Figtree</a> SIL Open Font License 1.1</dd>
           </div>
           <div>
-            <dt>3D drawing</dt>
+            <dt>3D graphics</dt>
             <dd><a href="https://threejs.org" target="_blank" rel="noopener noreferrer">three.js</a> MIT License</dd>
           </div>
           <div>

@@ -1,6 +1,7 @@
 import { TOOLS } from "../controls";
 import type { Quality, SettingsStore } from "../settings";
 import { element, setText } from "./elements";
+import { openScreen } from "./screen";
 
 const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
 
@@ -25,7 +26,7 @@ interface Options {
   readonly onLeave: () => void;
 }
 
-/** The settings screen, on the title and in the game. Focus and closing are built into the dialog element. */
+/** The settings screen, on the title and in the game. */
 export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   const dialog = element("#settings", HTMLDialogElement);
   const farmCode = element("#this-farm-code", HTMLElement);
@@ -34,7 +35,7 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
 
   const open = () => {
     setText(note, "");
-    dialog.showModal();
+    openScreen(dialog);
     onToggle(true);
   };
   const setFarm = (code: string | null) => {
