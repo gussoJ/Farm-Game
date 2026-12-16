@@ -1,5 +1,5 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import type { Carried, Pot, Tool } from "../../../shared/state";
+import type { Carried, Farm, Pot, Tool } from "../../../shared/state";
 import { isBuildable } from "../toolbelt";
 import { createArm } from "./arms";
 import { CARRIED, createHeld, isCrafted } from "./held";
@@ -32,6 +32,8 @@ export interface HandsState {
   readonly chopping: Pot | null;
   /** The farm has the Big Watering Can. */
   readonly bigCan: boolean;
+  /** Levels of the crafted weapons. */
+  readonly weapons: Farm["weapons"];
   /** How far through one left and one right pull of a crawl, in radians. */
   readonly stroke: number;
 }
@@ -101,9 +103,9 @@ export function createHands(root: Object3D) {
     locate([side * CRAWL.out, 0, CRAWL.ahead + pull], into).setY(CRAWL.ground + Math.max(0, Math.cos(phase)) * CRAWL.lift);
   }
 
-  function aimArms(grip: Grip, { tool, bigCan, stroke }: HandsState, seconds: number): void {
+  function aimArms(grip: Grip, { tool, bigCan, weapons, stroke }: HandsState, seconds: number): void {
     const pour = swell(1 - work / WORK_SECONDS);
-    if (grip === "weapon" && isCrafted(tool)) held.aim(tool, yaw, wanted, seconds);
+    if (grip === "weapon" && isCrafted(tool)) held.aim(tool, weapons, yaw, wanted, seconds);
     else if (grip === "crawl") {
       crawlArm(1, stroke, wanted.left);
       crawlArm(-1, stroke + Math.PI, wanted.right);

@@ -29,7 +29,7 @@ import { createStructures } from "./structures";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "bigCan"> {
+export interface Actor extends Omit<FarmerState, "bigCan" | "weapons"> {
   readonly slot: Slot;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
@@ -312,7 +312,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (actor && !farmer.root.visible) farmer.reset();
         farmer.root.visible = actor !== undefined;
         if (!actor) continue;
-        farmer.update({ ...actor, bigCan: frame.tech.bigCan > 0 }, (cooked) => sourceOf(actor, cooked), seconds);
+        farmer.update({ ...actor, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
         if (!feels(actor.hp, seconds)) continue;
         farmer.hurt();

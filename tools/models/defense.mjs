@@ -43,7 +43,42 @@ const rind = (holes, stem = "Green") => ({ ...pumpkin("Orange", stem, [1.44, 1.1
 const flesh = (holes) => ({ ...pumpkin("Yellow", null, [1.32, 0.76, 1.24], [0, -0.02, 0]), holes });
 const chunk = (size, at, turn) => bowl("Orange", "Yellow", size, at, [0, turn, 0]);
 
+/** What a better weapon has on top of the one before it. */
+const fittings = {
+  // Brass along the bow.
+  CrossbowII: [
+    ...[-1, 1].flatMap((side) => [
+      plank("Yellow", [0.34, 0.12, 0.12], [side * 0.2, 0.02, 0.6], [0, side * 12, 0]),
+      disc("Yellow", 0.17, 0.15, [side * 0.65, -0.01, 0.38]),
+    ]),
+    pipe("Yellow", "Yellow", 0.27, 0.1, [0, 0.1, 0.12]),
+  ],
+  // A second bow behind the first.
+  CrossbowIII: [
+    ...[-1, 1].flatMap((side) => [
+      plank("Grey", [0.36, 0.1, 0.11], [side * 0.18, 0.0, 0.26], [0, side * 12, 0]),
+      plank("Grey", [0.3, 0.09, 0.09], [side * 0.44, 0.005, 0.16], [0, side * 34, 0]),
+      disc("Red", 0.16, 0.14, [side * 0.57, -0.01, 0.08]),
+      plank("White", [0.62, 0.03, 0.03], [side * 0.29, 0.05, -0.04], [0, side * -25, 0]),
+    ]),
+    pipe("Red", "Yellow", 0.28, 0.12, [0, 0.1, -0.06]),
+  ],
+  // A brass mouth and bands.
+  MortarII: [
+    bowl("Yellow", "DarkWood", [0.66, 0.22, 0.66], [0, 0.04, 0.5], [90, 0, 0]),
+    pipe("Yellow", "Yellow", 0.4, 0.08, [0, 0.04, 0.1]),
+    pipe("Yellow", "Yellow", 0.4, 0.08, [0, 0.04, 0.26]),
+  ],
+  // A spare barrel on either side.
+  MortarIII: [-1, 1].flatMap((side) => [
+    pipe("Red", "Yellow", 0.2, 0.46, [side * 0.28, 0.02, -0.06]),
+    bowl("Grey", "DarkWood", [0.28, 0.12, 0.28], [side * 0.28, 0.02, 0.4], [90, 0, 0]),
+    tomato([0.24, 0.22, 0.24], [side * 0.28, 0.02, -0.18], [90, 0, 0]),
+  ]),
+};
+
 export const defense = {
+  ...fittings,
   Crossbow: crossbow,
   CarrotBolt: [carrot([0.15, 0.62, 0.15], [0, 0, 0.36], [-90, 0, 0])],
   Mortar: mortar,

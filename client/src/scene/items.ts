@@ -9,7 +9,7 @@ import { wholeTurret } from "./buildPreview";
 const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
   ...(["Pot", "WateringCan", "BigWateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
-  ...(["Crossbow", "CarrotBolt", "Mortar", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
+  ...(["Crossbow", "CrossbowII", "CrossbowIII", "CarrotBolt", "Mortar", "MortarII", "MortarIII", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];
 

@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import type { Buildable, CraftedWeapon, Tool } from "../../../shared/state";
+import type { Buildable, CraftedWeapon, Farm, Tool } from "../../../shared/state";
 import type { ItemKind, Items } from "./items";
 
 /** In meters, as in hands.ts: to the farmer's left, up, and ahead. */
@@ -7,6 +7,8 @@ type Offset = readonly [left: number, up: number, ahead: number];
 
 interface Grip {
   readonly item: ItemKind;
+  /** What level 2 adds to it, and then level 3. */
+  readonly better: readonly [ItemKind, ItemKind];
   /** What lies in it, ready to fly, and how long the next one takes to appear, in seconds. */
   readonly load: { readonly item: ItemKind; readonly at: Offset; readonly scale: number; readonly seconds: number };
   /** The right hand's grip, from the chest. Everything below is measured from there, along the weapon. */
@@ -24,6 +26,7 @@ interface Grip {
 const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
   crossbow: {
     item: "Crossbow",
+    better: ["CrossbowII", "CrossbowIII"],
     load: { item: "CarrotBolt", at: [0, 0.23, 0.36], scale: 1, seconds: 0.28 },
     at: [-0.1, -0.12, 0.3],
     left: [0, -0.06, 0.4],
@@ -34,6 +37,7 @@ const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
   },
   mortar: {
     item: "Mortar",
+    better: ["MortarII", "MortarIII"],
     load: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95, seconds: 0.75 },
     at: [-0.16, -0.16, 0.26],
     left: [0.04, -0.16, 0.34],
@@ -61,6 +65,7 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
   const size = new Vector3();
   const matrix = new Matrix4();
   let weapon: CraftedWeapon = "crossbow";
+  let level = 1;
   let recoil = 0;
   /** Seconds since the last shot. */
   let rest = Infinity;
@@ -74,9 +79,10 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
       rest = 0;
     },
     /** Puts the weapon where it belongs this frame, and the hands on it. */
-    aim(tool: CraftedWeapon, yaw: number, hands: { readonly left: Vector3; readonly right: Vector3 }, seconds: number): void {
+    aim(tool: CraftedWeapon, levels: Farm["weapons"], yaw: number, hands: { readonly left: Vector3; readonly right: Vector3 }, seconds: number): void {
       if (tool !== weapon) rest = Infinity;
       weapon = tool;
+      level = levels[tool];
       const { at, left, pitch, recoil: kick } = GRIPS[weapon];
       rest += seconds;
       recoil = Math.max(0, recoil - seconds / kick.seconds);
@@ -90,9 +96,10 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
     muzzle: (into: Vector3): Vector3 => along(GRIPS[weapon].muzzle, into),
     /** `shown` can still be the weapon before this one, shrinking away. */
     draw(items: Items, shown: ItemKind, grown: number): void {
-      const { item, load, scale } = GRIPS[weapon];
+      const { item, better, load, scale } = GRIPS[weapon];
       items.draw(shown, matrix.compose(grip, turn, size.setScalar(scale * grown)));
       if (shown !== item) return;
+      for (const part of better.slice(0, Math.max(0, level - 1))) items.draw(part, matrix);
       const loaded = Math.min(1, Math.max(0, rest / load.seconds - 1) * 5);
       if (loaded > 0) items.draw(load.item, matrix.compose(along(load.at, part), turn, size.setScalar(scale * load.scale * loaded * grown)));
     },
