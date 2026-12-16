@@ -3,6 +3,17 @@ import type { Player, Point, Pot } from "../../../shared/state";
 import { KITCHEN, PLAYER_SLOTS } from "../../../shared/tuning";
 import type { LoopName } from "./sounds";
 
+/** A pot that jumps back by more than this, in seconds, is a new dish and not a correction. */
+const LARGEST_CORRECTION = 1;
+
+/** The stoves with small steps back in time ignored. The clock here runs on its own between the server's messages. */
+export function smoothed(before: readonly (Pot | null)[], now: readonly (Pot | null)[]): readonly (Pot | null)[] {
+  return now.map((pot, index) => {
+    const last = before[index];
+    return pot && last && last.seconds - pot.seconds < LARGEST_CORRECTION ? { ...pot, seconds: Math.max(last.seconds, pot.seconds) } : pot;
+  });
+}
+
 /** Where each kitchen loop should be heard from right now, or null for silence. */
 export function kitchenLoops(
   stoves: readonly (Pot | null)[],

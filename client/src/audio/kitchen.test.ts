@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { newPlayer } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
-import { kitchenLoops } from "./kitchen";
+import { kitchenLoops, smoothed } from "./kitchen";
 
 const pot = (seconds: number) => ({ dish: "soup", seconds }) as const;
 const ann = newPlayer(0, "Ann");
@@ -46,4 +46,13 @@ test("with one player gone the farm stands still, so nothing sizzles or beeps un
     sizzle: null,
     alarm: null,
   });
+});
+
+test("a small correction from the server does not turn a pot's time back, so no loop stutters", () => {
+  expect(smoothed([pot(12.1), null], [pot(11.9), pot(0)])).toEqual([pot(12.1), pot(0)]);
+  expect(smoothed([pot(12.1), null], [pot(12.2), null])).toEqual([pot(12.2), null]);
+});
+
+test("a new dish on the same stove starts from its own time", () => {
+  expect(smoothed([pot(21), null], [pot(0.2), null])).toEqual([pot(0.2), null]);
 });

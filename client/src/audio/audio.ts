@@ -2,7 +2,7 @@ import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared
 import type { SettingsStore } from "../settings";
 import { cuesFor } from "./cues";
 import { createFootsteps } from "./footsteps";
-import { kitchenLoops } from "./kitchen";
+import { kitchenLoops, smoothed } from "./kitchen";
 import { placeFrom } from "./mix";
 import { createMusic } from "./music";
 import { createPlayer } from "./player";
@@ -41,6 +41,7 @@ export function createAudio(settings: SettingsStore) {
   let self: Point = { x: 0, z: 0 };
   let partner: Point | null = null;
   let phase: Phase | null = null;
+  let pots: readonly (Pot | null)[] = [];
 
   listenToButtons(player.play);
 
@@ -65,7 +66,8 @@ export function createAudio(settings: SettingsStore) {
 
     /** Call every frame. Keeps the chopping, sizzling and alarm loops in step with the stoves and both players. */
     setKitchen(stoves: readonly (Pot | null)[], players: readonly Player[]): void {
-      for (const [name, at] of Object.entries(kitchenLoops(stoves, players)) as [LoopName, Point | null][]) {
+      pots = smoothed(pots, stoves);
+      for (const [name, at] of Object.entries(kitchenLoops(pots, players)) as [LoopName, Point | null][]) {
         player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
       }
     },
