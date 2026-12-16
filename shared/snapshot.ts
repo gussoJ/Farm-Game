@@ -1,7 +1,22 @@
 import type { Farm, GameEvent, Player, Slot, Slug, Tile, World } from "./state";
 
 /** The parts of a farm that change rarely, plus the clock, which is sent once a second. Clients count down in between. */
-type Header = Pick<Farm, "day" | "phase" | "secondsLeft" | "seeds" | "carrots" | "ammo" | "report">;
+type Header = Pick<
+  Farm,
+  | "day"
+  | "phase"
+  | "secondsLeft"
+  | "money"
+  | "raises"
+  | "streak"
+  | "seeds"
+  | "crops"
+  | "byproducts"
+  | "order"
+  | "crate"
+  | "stoves"
+  | "report"
+>;
 
 /** What a client knows about the farm. */
 export interface View extends Header {
@@ -24,8 +39,17 @@ export interface Snapshot {
   readonly events?: readonly GameEvent[];
 }
 
-function header({ day, phase, secondsLeft, seeds, carrots, ammo, report }: Farm): Header {
-  return { day, phase, secondsLeft, seeds, carrots, ammo, report };
+function header(farm: Farm): Header {
+  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
+  return { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report };
+}
+
+/** A pot that only got hotter is no news, because clients count that themselves. */
+function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
+  return after.some((pot, index) => {
+    const old = before[index] ?? null;
+    return pot?.dish !== old?.dish || (pot?.seconds ?? 0) < (old?.seconds ?? 0);
+  });
 }
 
 export function viewOf(world: World, tick: number): View {
@@ -33,9 +57,12 @@ export function viewOf(world: World, tick: number): View {
 }
 
 function headerChanged(before: Farm, after: Farm): boolean {
-  const keys = ["day", "phase", "seeds", "carrots", "ammo", "report"] as const;
+  const keys = [
+    ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
+    ...(["byproducts", "order", "crate", "report"] as const),
+  ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
-  return newSecond || keys.some((key) => before[key] !== after[key]);
+  return newSecond || stovesChanged(before.stoves, after.stoves) || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */
