@@ -5,22 +5,7 @@ import { enemiesTonight, slugHp, slugSpeed, slugWave } from "./phases";
 import { stepWorld } from "./simulation";
 import type { Crow, Farm, Slug, World } from "./state";
 import { aCrow, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import {
-  CROW,
-  CROWS_FROM_DAY,
-  FARM_HALF_SIZE,
-  MAX_SLUG_WAVE,
-  NIGHT_DAYS_PER_TIER,
-  NIGHT_ENEMIES_PER_CROP,
-  NIGHT_MAX_CROWS,
-  NIGHT_SECONDS,
-  PAIR_SPREAD,
-  PLAYER_MAX_HP,
-  SLUG,
-  TICK_HZ,
-  WAVE_GAP_SECONDS,
-  WELL,
-} from "./tuning";
+import { CROW, CROWS_FROM_DAY, DAWN_AFTER_LAST, FARM_HALF_SIZE, MAX_SLUG_WAVE, NIGHT_DAYS_PER_TIER, NIGHT_ENEMIES_PER_CROP, NIGHT_MAX_CROWS, NIGHT_SECONDS, PAIR_SPREAD, PLAYER_MAX_HP, SLUG, TICK_HZ, WAVE_GAP_SECONDS, WELL } from "./tuning";
 
 const away = { x: 11, z: 11 };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? { ...tile, crop: "carrot", grown: 1 } : tile));
@@ -69,14 +54,14 @@ describe("a crow", () => {
     expect(run(gone, 12).farm.report.eaten).toBe(1);
   });
 
-  test("does not bother players, and waits outside while there is nothing to eat", () => {
+  test("does not bother players, and leaves for good when there is nothing to eat, so dawn can come", () => {
     const start = haunted({ x: 0, z: 0 }, 0);
 
     const after = run({ ...start, players: start.players.map((player) => ({ ...player, x: 0, z: 0 })) }, 10);
 
     expect(playerIn(after, 0).hp).toBe(PLAYER_MAX_HP);
-    expect(Math.max(Math.abs(crowIn(after).x), Math.abs(crowIn(after).z))).toBeCloseTo(FARM_HALF_SIZE + CROW.hideDistance);
-    expect(run(after, 1).farm.crows[0]).toBe(after.farm.crows[0]);
+    expect(after.farm.crows).toEqual([]);
+    expect(after.farm.secondsLeft).toBeLessThanOrEqual(DAWN_AFTER_LAST);
   });
 });
 

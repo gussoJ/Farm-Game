@@ -31,6 +31,15 @@ export function solidsOf({ structures }: Built): readonly Box[] {
   return [...OBSTACLES, ...structures.filter(({ kind }) => kind !== "sprinkler").map(boxOf)];
 }
 
+/** The closest place to `from` where someone can stand. Someone may have built there while they were away. */
+export function freeSpot(farm: Built, from: Point): Point {
+  const solids = solidsOf(farm);
+  const isFree = (spot: Point) => !solids.some((box) => isInside(spot, box, PLAYER_RADIUS));
+  if (isFree(from)) return from;
+  const squares = Array.from({ length: GRID.columns * GRID.rows }, (_, square) => squareCenter(square));
+  return nearest(from, squares.filter(isFree)) ?? from;
+}
+
 /** The wall a slug runs into on this step. One that it is already leaving does not stop it. */
 export function wallInTheWay({ structures }: Built, from: Point, to: Point): Structure | undefined {
   return structures.find((each) => {

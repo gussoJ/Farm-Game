@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { solidsOf } from "../../../shared/structures";
 import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
@@ -144,5 +144,16 @@ describe("a predicted roll", () => {
     const { rolled } = play([[0, "roll"], [ROLL.cooldown * 500, "roll"]], 2500, { delay: even(40) });
 
     expect(rolled).toBe(1);
+  });
+
+  test("right after rejoining still waits for the breath the server remembers", () => {
+    const send = vi.fn();
+    const walker = createWalker({ ...playerIn(testWorld(), 0), rollCooldown: ROLL.cooldown }, 5000, send);
+
+    walker.roll(0, 5100);
+    expect(send).not.toHaveBeenCalled();
+
+    walker.roll(0, 5000 + ROLL.cooldown * 1000);
+    expect(send).toHaveBeenCalledOnce();
   });
 });

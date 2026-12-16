@@ -14,12 +14,16 @@ import {
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
+  PLAYER_RADIUS,
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M2 } from "../../shared/savedInM2";
-import type { Player, World } from "../../shared/state";
+import { squareAt } from "../../shared/field";
+import { isInside } from "../../shared/movement";
+import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
 interface FakeConnection {
@@ -218,6 +222,23 @@ describe("a player who drops out with a dish in hand", () => {
 
     expect(annsHands(join("ann"))).toBeNull();
   });
+});
+
+test("someone whose spot was built on while they were away comes back next to it, not inside the wall", () => {
+  const ann = join("ann");
+  join("bob");
+  leave(ann);
+  const inside = farm as unknown as { world: World };
+  const square = squareAt(newPlayer(0, "Ann"));
+  if (square === null) throw new Error("no square there");
+  const wall: Structure = { id: 1, kind: "wall", square, hp: 100, cooldown: 0 };
+  inside.world = { ...inside.world, farm: { ...inside.world.farm, structures: [wall] } };
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  const back = welcome.view.players.find((player) => player.slot === 0);
+  expect(back && solidsOf({ structures: [wall] }).some((box) => isInside(back, box, PLAYER_RADIUS))).toBe(false);
 });
 
 test("only ticks while someone is on the farm", () => {

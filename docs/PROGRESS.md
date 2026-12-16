@@ -110,6 +110,13 @@ Still needed before M2 is finished:
   * Extra dishes beyond the order are paid too, but do not count toward the tip.
 * 2026-12-15, work on M2 is split between several agents, each in its own git worktree under `.claude/worktrees/` (ignored by git).
 
+* 2026-12-16, M3 rules the brief left open:
+  * Dawn comes 8 seconds after the last enemy is dead or gone, because nights had long empty stretches.
+  * Slugs get tougher and faster with the days and come in waves. Crows come from day 3, eat one crop and leave, and never attack players.
+  * Crafting the same weapon again improves it, up to level 3. Walls can be moved at any time except in the morning, so nobody can be locked in.
+  * Clicking something already built, with something to build in hand, picks it up. A damaged wall falls apart.
+* Taking a deployed version back: farms saved by the newer version cannot be read by the older one. The save from before the upgrade is kept on the server as `save-before-version-N`. Going back from M3 to M2 would mean copying `save-before-version-3` over `save` for each farm, and losing what was played since.
+
 ## Known issues
 
 * Seats are not reserved. If someone else has the farm code, they can take the seat of a player who is away, and it stays theirs while they are connected.
