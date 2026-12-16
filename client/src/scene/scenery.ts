@@ -1,7 +1,8 @@
-import { type BufferGeometry, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
+import { type BufferGeometry, Color, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
 import { FARM_HALF_SIZE, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
+import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { createFireflies } from "./effects/fireflies";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
@@ -33,6 +34,16 @@ const ROAD_IN_VIEW = [0.25, 0.75] as const;
 export const isGateway = (z: number): boolean => Math.abs(z - GATEWAY_Z) <= GATEWAY_HALF;
 const GRASS_COUNT = 900;
 const FLOWER_COUNT = 90;
+const FLOWER_COLORS = [PALETTE.blue, PALETTE.cream, PALETTE.gold] as const;
+
+/** The flower model with its blue petals in another color. */
+function withPetals(flower: BufferGeometry, hex: number): BufferGeometry {
+  const recolored = flower.clone();
+  const colors = recolored.getAttribute("color");
+  const { r, g, b } = new Color(hex);
+  for (let index = 0; index < colors.count; index += 1) if (colors.getZ(index) > colors.getX(index)) colors.setXYZ(index, r, g, b);
+  return recolored;
+}
 
 /** Many copies of one model in a single draw. */
 function copies(geometry: BufferGeometry, places: readonly Placement[], castShadow: boolean): InstancedMesh {
@@ -144,8 +155,13 @@ export function createScenery(models: Models) {
   grass.material = swaying(toonMaterial());
   grass.material.depthWrite = false;
   grass.renderOrder = 1;
-  const flowers = copies(models.prop("Flowers"), [...scatter(FLOWER_COUNT, 80, 16, 1), ...besideRoad(30, 140, ROAD_CLEARANCE.grass, 8)].map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false);
-  flowers.material = swaying(toonMaterial());
+  const flowerBeds = [...scatter(FLOWER_COUNT, 80, 16, 1), ...besideRoad(30, 140, ROAD_CLEARANCE.grass, 8)].map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 }));
+  const petals = swaying(toonMaterial());
+  const flowers = FLOWER_COLORS.map((color, kind) => {
+    const mesh = copies(withPetals(models.prop("Flowers"), color), flowerBeds.filter((_, index) => index % FLOWER_COLORS.length === kind), false);
+    mesh.material = petals;
+    return mesh;
+  });
 
   const edge = FENCE_LINE + 1.6;
   const hedge = Array.from({ length: 26 }, (_, index): Placement => {
@@ -174,7 +190,7 @@ export function createScenery(models: Models) {
     copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
     copies(models.prop("Rock_2"), [...scatter(60, 60, 17.5, 1.3).filter(isOutside), ...besideRoad(16, 130, ROAD_CLEARANCE.low, 8)], true),
     copies(models.prop("Rock_Moss_4"), [{ x: 15.2, z: 3.4, turn: 1 }, { x: -15, z: -4.2, turn: 2.2 }], true),
-    flowers,
+    ...flowers,
     grass,
     fireflies.points,
   ];
