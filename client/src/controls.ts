@@ -1,26 +1,32 @@
 import { type Action, type Interaction, interactionFor } from "../../shared/actions";
-import { isReady, tileAt, tileCenter } from "../../shared/field";
+import { isAtWorkbench } from "../../shared/crafting";
+import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import {
-  type CropCounts,
+  type Buildable,
   type CropId,
   type DishId,
   distance,
   nearest,
-  NO_CROPS,
   type Player,
   type Point,
+  type Recipe,
   type Tool,
 } from "../../shared/state";
-import { AIM_HZ, TILE_REACH } from "../../shared/tuning";
+import { canPickUp, canPlace } from "../../shared/structures";
+import { AIM_HZ, PLAYER_SLOTS, TILE_REACH } from "../../shared/tuning";
+import { isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
-import { isTyping } from "./input";
+import { isOnButton, isTyping } from "./input";
 import { isAtBoard, type Prompt, promptFor } from "./prompts";
-import { nextCrop, nextDish, suggestDish } from "./recipe";
+import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
+import { isBuildable, nextTool, slotOf, TOOL_SLOTS, type ToolSlot } from "./toolbelt";
 
 export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
 /** Smallest turn worth sending, in radians. */
 const AIM_STEP = 0.04;
+/** Smallest change in distance worth sending while the mortar is in hand, in meters. Nothing else cares how far. */
+const FAR_STEP = 0.3;
 /** How long to wait for the server before trying the same tile again, in milliseconds. */
 const REPEAT_MS = 600;
 
@@ -28,8 +34,17 @@ interface Options {
   readonly canvas: HTMLCanvasElement;
   readonly send: (action: Action) => void;
   readonly groundAt: (clientX: number, clientY: number) => Point | null;
+  /** Dodge-rolls, facing this way. */
+  readonly roll: (facing: number) => void;
   /** Ends with the game. */
   readonly signal: AbortSignal;
+}
+
+/** Where something would be built, and what a click there does. */
+export interface BuildSpot {
+  readonly item: Buildable;
+  readonly square: number;
+  readonly click: "place" | "pickUp" | "nothing";
 }
 
 export interface Pointing {
@@ -44,11 +59,20 @@ export interface Pointing {
   readonly recipe: DishId | null;
   readonly prompt: Prompt | null;
   /** What the interact key would do right now. */
-  readonly target: Interaction | null;
+  readonly target: Interaction | { readonly kind: "craft" } | null;
+  /** What the workbench offers, while standing at it. */
+  readonly craft: Recipe | null;
+  /** Where the thing in hand would go, while building. */
+  readonly build: BuildSpot | null;
 }
 
-/** Mouse, tools and the interact key. Walking lives in input.ts. */
-export function createControls({ canvas, send, groundAt, signal }: Options) {
+function canCraftHere(view: View, self: Player): boolean {
+  const isOpen = view.phase !== "morning" && view.players.length === PLAYER_SLOTS.length;
+  return isOpen && self.hp > 0 && !self.carrying && !self.chopping && isAtWorkbench(self);
+}
+
+/** Mouse, tools and the keys that do things. Walking lives in input.ts. */
+export function createControls({ canvas, send, groundAt, roll, signal }: Options) {
   let pointer: { readonly x: number; readonly y: number } | null = null;
   let mouseHeld = false;
   /** Pressed since the last frame, so a click shorter than a frame still counts. */
@@ -58,14 +82,25 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   let interactWanted = false;
   let tool: Tool = "seeds";
   let crop: CropId = "carrot";
-  let seeds: CropCounts = NO_CROPS;
+  /** The tool last held from each key, to come back to. */
+  const remembered = new Map<ToolSlot, Tool>();
+  /** The farm as of the last frame. */
+  let known: View | null = null;
   /** Picked by hand with Q. Null means the suggested one. */
   let chosenDish: DishId | null = null;
   let dish: DishId = "soup";
   let wasChopping = false;
+  /** Picked by hand with Q at the workbench. Null means the suggested one. */
+  let chosenRecipe: Recipe | null = null;
+  let craft: Recipe | null = null;
+  let rollWanted = false;
+  let pingWanted = false;
+  /** The button went down to build, so holding it lays a row. Not after picking up, or that would put it right back. */
+  let laying = false;
   let shooting = false;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
+  let sentFar = 0;
   let lastUse = { tool: "", tile: -1, at: 0 };
   let paused = false;
 
@@ -80,19 +115,23 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     if (angle !== null) {
       sentAngle = angle;
       sentAngleAt = now;
+      sentFar = far;
       send({ type: "aim", angle, distance: far });
     }
     shoot(true);
   };
   const pick = (next: Tool) => {
-    // Pressing the seeds key again moves on to the next kind of seed.
-    if (next === tool) {
-      if (tool === "seeds") crop = nextCrop(crop, seeds);
-      return;
-    }
+    if (next === tool) return;
     shooting = false;
     tool = next;
+    remembered.set(slotOf(tool), tool);
     send({ type: "tool", tool });
+  };
+  /** Pressing the key of what is already in hand moves on to the next thing behind that key. */
+  const pickSlot = (slot: ToolSlot) => {
+    if (slot === "seeds" && tool === "seeds" && known) crop = nextCrop(crop, known.seeds);
+    const next = slot === "seeds" || slot === "can" ? slot : known && nextTool(slot, tool, remembered.get(slot) ?? null, known);
+    if (next) pick(next);
   };
   const releaseInteract = () => {
     if (!interactHeld) return;
@@ -124,9 +163,15 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   }, { signal });
   window.addEventListener("keydown", (event) => {
     if (paused || event.repeat || event.metaKey || event.ctrlKey || isTyping(event)) return;
-    const picked = /^Digit[1-3]$/.test(event.code) ? TOOLS[Number(event.code.slice(-1)) - 1] : undefined;
-    if (picked) pick(picked);
-    if (event.code === "KeyQ") chosenDish = nextDish(dish);
+    const picked = /^Digit[1-4]$/.test(event.code) ? TOOL_SLOTS[Number(event.code.slice(-1)) - 1] : undefined;
+    if (picked) pickSlot(picked);
+    if (event.code === "KeyQ" && craft && known) chosenRecipe = nextRecipe(craft, known);
+    else if (event.code === "KeyQ") chosenDish = nextDish(dish);
+    if (event.code === "KeyF") pingWanted = true;
+    if (event.code === "Space" && !isOnButton(event)) {
+      event.preventDefault();
+      rollWanted = true;
+    }
     if (event.code === "KeyE") {
       interactHeld = true;
       interactWanted = true;
@@ -139,9 +184,11 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   function sendAim(angle: number, far: number, now: number): void {
     if (now - sentAngleAt < 1000 / AIM_HZ) return;
     const turned = sentAngle === null ? Infinity : Math.abs(Math.sin((angle - sentAngle) / 2) * 2);
-    if (turned < AIM_STEP) return;
+    const moved = tool === "mortar" && Math.abs(far - sentFar) >= FAR_STEP;
+    if (turned < AIM_STEP && !moved) return;
     sentAngle = angle;
     sentAngleAt = now;
+    sentFar = far;
     send({ type: "aim", angle, distance: far });
   }
 
@@ -160,8 +207,28 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     return (ripe.find(({ index }) => index === hovered) ?? nearest(at, ripe))?.index ?? null;
   }
 
+  /** What a click would do with the thing in hand, at the square under the pointer. */
+  function buildSpot(view: View, self: Player, aim: Point | null): BuildSpot | null {
+    const square = aim && squareAt(aim);
+    if (square === null || !isBuildable(tool) || self.hp === 0 || self.carrying) return null;
+    const world = worldOf(view);
+    const canBuild = canPlace(world, self, tool, square) && view.players.length === PLAYER_SLOTS.length;
+    return { item: tool, square, click: canBuild ? "place" : canPickUp(world, self, square) ? "pickUp" : "nothing" };
+  }
+
+  /** `pressed` is true only on the frame the button went down. */
+  function useBuildSpot({ item, square, click }: BuildSpot, pressed: boolean): void {
+    if (pressed) laying = click === "place";
+    if (pressed && click === "pickUp") send({ type: "pickUp", square });
+    if (laying && click === "place") send({ type: "place", item, square });
+  }
+
   return {
     pick,
+    pickSlot,
+    pickRecipe: (next: Recipe): void => {
+      chosenRecipe = next;
+    },
     /** While paused, keys do nothing and everything held is let go. An open screen already keeps the mouse off the farm. */
     setPaused(next: boolean): void {
       paused = next;
@@ -182,17 +249,26 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     },
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
-      ({ seeds } = view);
+      known = view;
       const aim = pointer && groundAt(pointer.x, pointer.y);
       const angle = aim ? Math.atan2(aim.z - at.z, aim.x - at.x) : null;
       const far = aim ? distance(at, aim) : 0;
       if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, far, now);
 
+      if (rollWanted && self.hp > 0) roll(angle ?? self.angle);
+      rollWanted = false;
+      const spot = aim ?? at;
+      if (pingWanted) send({ type: "ping", x: spot.x, z: spot.z });
+      pingWanted = false;
+
+      const pressed = clicked;
       const working = mouseHeld || clicked;
       clicked = false;
       const hovered = aim ? tileAt(aim) : null;
       let highlight: number | null = null;
-      if (tool === "shooter") {
+      const build = buildSpot(view, self, aim);
+      if (build && working) useBuildSpot(build, pressed);
+      if (isWeapon(tool)) {
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         else shoot(false);
       } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
@@ -216,11 +292,19 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
         // The key was already let go, so a tap must not leave the server thinking it is held.
         if (!interactHeld) send({ ...interact, down: false });
       }
+      craft = !offered && canCraftHere(view, self) ? (chosenRecipe ?? suggestRecipe(view)) : null;
+      const canCraft = craft !== null && wouldWork(view, self, { type: "craft", recipe: craft });
+      if (interactWanted && craft && canCraft) {
+        send({ type: "craft", recipe: craft });
+        chosenRecipe = null;
+      }
       // Holding the key keeps asking until something is in reach. A tap asks once.
-      if (offered || !interactHeld) interactWanted = false;
+      if (offered || canCraft || !interactHeld) interactWanted = false;
       const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
-      const target = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
-      return { aim, angle, tool, crop, recipe, highlight, target, prompt: promptFor(view, self, interact.tile, dish) };
+      const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
+      const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
+      const prompt = promptFor(view, self, interact.tile, dish, craft);
+      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt };
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   CROPS,
   CROW,
   CROWS_FROM_DAY,
+  DAWN_AFTER_LAST,
   DAY_SECONDS,
   DAYS_PER_EXTRA_CROW,
   DAYS_PER_EXTRA_IN_WAVE,
@@ -145,9 +146,14 @@ function endDay(world: World): World {
   };
 }
 
+/** Every enemy has come, and is dead or gone. */
+function isNightOver({ phase, slugs, crows, slugsToCome, crowsToCome }: Farm): boolean {
+  return phase === "night" && slugs.length + crows.length + slugsToCome + crowsToCome === 0;
+}
+
 export function stepClock(world: World, seconds: number): World {
   const { farm } = world;
-  const secondsLeft = farm.secondsLeft - seconds;
+  const secondsLeft = (isNightOver(farm) ? Math.min(farm.secondsLeft, DAWN_AFTER_LAST) : farm.secondsLeft) - seconds;
   if (secondsLeft > 0) {
     const later = { ...world, farm: { ...farm, secondsLeft } };
     return !vanIsHere(farm) && vanIsHere(later.farm) ? welcomeVan(later) : later;

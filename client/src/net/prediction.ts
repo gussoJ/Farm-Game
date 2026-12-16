@@ -1,4 +1,4 @@
-import { walk } from "../../../shared/movement";
+import { type Box, walk } from "../../../shared/movement";
 import type { MoveInput, Player, Point } from "../../../shared/state";
 import { TICK_HZ } from "../../../shared/tuning";
 
@@ -62,8 +62,8 @@ export function createPrediction(start: Player) {
     },
 
     /** Advances one frame and returns where to draw the player. */
-    step(now: number, seconds: number, speed: number): Point {
-      position = walk(position, input, speed, seconds);
+    step(now: number, seconds: number, speed: number, solids?: readonly Box[]): Point {
+      position = walk(position, input, speed, seconds, solids);
       history = [...history.filter((moment) => now - moment.at < MEMORY_MS), { ...position, at: now }];
       const keep = Math.exp(-SMOOTHING_RATE * seconds);
       drawnOffset = { x: drawnOffset.x * keep, z: drawnOffset.z * keep };

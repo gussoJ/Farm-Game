@@ -1,61 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
-import { rollDirection } from "../../../shared/movement";
-import type { MoveInput, Player, Point, World } from "../../../shared/state";
+import { solidsOf } from "../../../shared/structures";
+import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
+import { squareAt, squareCenter } from "../../../shared/field";
 import { playerIn, run, testWorld } from "../../../shared/testWorld";
 import { PLAYER_SPEED, ROLL, TICK_HZ, WELL } from "../../../shared/tuning";
-import { createPrediction } from "./prediction";
+import { createWalker } from "./walker";
 
 const FRAME_MS = 1000 / 60;
 const TICK_MS = 1000 / TICK_HZ;
 const ROLL_MS = ROLL.ticks * TICK_MS;
 const STOP = { x: 0, z: 0 } as const;
+const GROUND = { speed: PLAYER_SPEED, solids: solidsOf({ structures: [] }) } as const;
 const RIGHT = { x: 1, z: 0 } as const;
 const OPEN = { x: 0, z: -5 } as const;
 
 type Key = readonly [atMs: number, key: MoveInput | "roll"];
-
-/**
- * Drives the unchanged prediction through a roll. This is all a client has to do:
- * a roll is a move of its own, and when its time is up the keys start the next one, at that exact moment.
- */
-function createWalker(start: Player, send: (action: Action, now: number) => void) {
-  const prediction = createPrediction(start);
-  let keys: MoveInput = STOP;
-  let rollEnds: number | null = null;
-  let last = 0;
-
-  /** Brings the prediction up to `now`. Needed before every new move, or that move would also cover the time before it. */
-  function advance(now: number): Point {
-    if (rollEnds !== null && now >= rollEnds) {
-      prediction.step(rollEnds, (rollEnds - last) / 1000, ROLL.speed);
-      last = rollEnds;
-      rollEnds = null;
-      send({ type: "move", ...keys, seq: prediction.setInput(keys, last) }, now);
-    }
-    const until = Math.max(last, now);
-    const drawn = prediction.step(until, (until - last) / 1000, rollEnds === null ? PLAYER_SPEED : ROLL.speed);
-    last = until;
-    return drawn;
-  }
-
-  return {
-    prediction,
-    frame: advance,
-    press(next: MoveInput, now: number): void {
-      advance(now);
-      keys = next;
-      // While rolling, keys wait for the landing.
-      if (rollEnds === null) send({ type: "move", ...next, seq: prediction.setInput(next, now) }, now);
-    },
-    roll(facing: number, now: number): void {
-      advance(now);
-      const direction = rollDirection(keys, facing);
-      rollEnds = now + ROLL_MS;
-      send({ type: "roll", ...direction, seq: prediction.setInput(direction, now) }, now);
-    },
-  };
-}
 
 interface Options {
   readonly from?: Point;
@@ -63,23 +23,27 @@ interface Options {
   readonly delay: (count: number) => number;
   /** Milliseconds between the client's first frame and the server's first tick. */
   readonly offset?: number;
+  readonly structures?: readonly Structure[];
 }
 
 /** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0 }: Options) {
-  let server: World = testWorld({ one: from, two: { x: 11, z: 11 } });
+function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [] }: Options) {
+  let server: World = testWorld({ farm: { structures }, one: from, two: { x: 11, z: 11 } });
   const inbox: { at: number; action: Action }[] = [];
   const outbox: { at: number; player: Player }[] = [];
   let count = 0;
-  const walker = createWalker(playerIn(server, 0), (action, now) => {
+  let sentAt = 0;
+  const walker = createWalker(playerIn(server, 0), 0, (action) => {
     count += 1;
-    inbox.push({ at: Math.max(now + delay(count), inbox.at(-1)?.at ?? 0), action });
+    inbox.push({ at: Math.max(sentAt + delay(count), inbox.at(-1)?.at ?? 0), action });
   });
-  const alone = createWalker(playerIn(server, 0), () => undefined);
+  const alone = createWalker(playerIn(server, 0), 0, () => undefined);
+  const ground = { ...GROUND, solids: solidsOf({ structures }) };
   const path: { at: number; drawn: Point; alone: Point }[] = [];
   const pending = [...keys];
   let nextTick = offset;
   for (let now = 0; now < totalMs; now += FRAME_MS) {
+    sentAt = now;
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
       for (const each of [walker, alone]) {
         if (key === "roll") each.roll(Math.PI / 2, now);
@@ -92,8 +56,8 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
       count += 1;
       outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
-    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.prediction.reconcile(player);
-    path.push({ at: now, drawn: walker.frame(now), alone: alone.frame(now) });
+    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player);
+    path.push({ at: now, drawn: walker.frame(now, ground), alone: alone.frame(now, ground) });
   }
   return { path, server: playerIn(server, 0), rolled: server.events.filter((event) => event.type === "rolled").length };
 }
@@ -162,5 +126,23 @@ describe("a predicted roll", () => {
 
     expect(rolled).toBe(2);
     expect(error(path)).toBeLessThan(1e-9);
+  });
+
+  test("stops at a wall someone built, without ever being pulled back out of it", () => {
+    const square = squareAt({ x: OPEN.x, z: OPEN.z - 2.5 });
+    if (square === null) throw new Error("no square there");
+    const wall: Structure = { id: 1, kind: "wall", square, hp: 100, cooldown: 0 };
+    const up = { x: 0, z: -1 } as const;
+
+    const { path, server } = play([[0, up], [1200, "roll"]], 2500, { delay: even(80), offset: 13, structures: [wall] });
+
+    expect(server.z).toBeGreaterThan(squareCenter(square).z);
+    expect(error(path)).toBeLessThan(1e-9);
+  });
+
+  test("a second roll waits until the first has been rested off", () => {
+    const { rolled } = play([[0, "roll"], [ROLL.cooldown * 500, "roll"]], 2500, { delay: even(40) });
+
+    expect(rolled).toBe(1);
   });
 });

@@ -15,12 +15,14 @@ import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
 import { newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
 import {
+  DAY_SECONDS,
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
   TICK_HZ,
+  VAN_ARRIVES,
 } from "../../shared/tuning";
 import { pickSeat, type Seats } from "./seats";
 
@@ -182,7 +184,10 @@ export class FarmServer extends Server<Env> {
     const { farm } = world;
     const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
     if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
-    return { ...world, farm: { ...farm, secondsLeft: Math.max(0.01, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
+    // Stops just short of the moment the van comes, because jumping over it would skip the van's pay.
+    const vanComes = DAY_SECONDS - VAN_ARRIVES + 0.01;
+    const stop = farm.phase === "day" && farm.secondsLeft > vanComes ? vanComes : 0.01;
+    return { ...world, farm: { ...farm, secondsLeft: Math.max(stop, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
   }
 
   private save(): void {

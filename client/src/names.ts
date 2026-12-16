@@ -1,4 +1,4 @@
-import type { CropId, DishId } from "../../shared/state";
+import type { Buildable, CropCounts, CropId, DishId, Recipe, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -17,9 +17,35 @@ export function countCrops(crop: CropId, count: number): string {
   return `${count} ${CROP_NAMES[crop][count === 1 ? "one" : "many"]}`;
 }
 
+export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
+  shooter: "Seed Shooter",
+  crossbow: "Carrot Crossbow",
+  mortar: "Tomato Mortar",
+};
+
+export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
+  wall: "Pumpkin Wall",
+  turret: "Scarecrow Turret",
+  sprinkler: "Sprinkler",
+};
+
+export const RECIPE_NAMES: Readonly<Record<Recipe, string>> = { ...WEAPON_NAMES, wall: BUILD_NAMES.wall };
+
+export const TECH_NAMES: Readonly<Record<TechId, string>> = {
+  bigCan: "Big Watering Can",
+  quickStove: "Quick Stove",
+  sprinkler: BUILD_NAMES.sprinkler,
+  turret: BUILD_NAMES.turret,
+};
+
 /** For example "1 pumpkin and 1 carrot". */
-export function ingredients(dish: DishId): string {
-  return (Object.entries(DISHES[dish].needs) as [CropId, number][])
+export function listCrops(counts: Partial<CropCounts>): string {
+  return (Object.entries(counts) as [CropId, number][])
+    .filter(([, count]) => count > 0)
     .map(([crop, count]) => countCrops(crop, count))
     .join(" and ");
+}
+
+export function ingredients(dish: DishId): string {
+  return listCrops(DISHES[dish].needs);
 }

@@ -1,9 +1,9 @@
 import { Vector3 } from "three";
-import type { Interaction } from "../../../shared/actions";
 import { tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type DishCounts, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, PLAYER_SLOTS } from "../../../shared/tuning";
 import type { Models } from "../art/models";
+import type { Pointing } from "../controls";
 import type { SettingsStore } from "../settings";
 import { createBlobShadows } from "./blobShadows";
 import { createEffects } from "./effects/effects";
@@ -22,6 +22,7 @@ import { createVan, timeOfDay } from "./van";
 
 export interface Actor extends FarmerState {
   readonly slot: Slot;
+  readonly rolling: boolean;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
   readonly revive: number;
@@ -46,7 +47,7 @@ export interface Frame {
   /** The tile that a click would affect, if any. */
   readonly highlight: number | null;
   /** What the interact key would do, if anything. */
-  readonly target: Interaction | null;
+  readonly target: Pointing["target"];
   /** Seconds left in the phase right now. */
   readonly secondsLeft: number;
   readonly stoves: readonly (Pot | null)[];
@@ -137,7 +138,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
 
   /** What the interact key would use, as something to draw a line around. */
-  function outlined(target: Interaction | null): Outlined | null {
+  function outlined(target: Pointing["target"]): Outlined | null {
     switch (target?.kind) {
       case "chop":
         return kitchen.set.board;

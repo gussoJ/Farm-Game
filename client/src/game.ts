@@ -2,6 +2,7 @@ import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player } from "../../shared/state";
+import { solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -11,7 +12,7 @@ import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
-import { createPrediction, type Prediction } from "./net/prediction";
+import { createWalker, type Walker } from "./net/walker";
 import type { Actor, GameScene } from "./scene/scene";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
@@ -21,7 +22,8 @@ import { createHud } from "./ui/hud";
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, carrying, chopping }: Player) => ({
+const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player) => ({
+  rolling: roll > 0,
   ...{ slot, tool, hp, carrying, chopping },
   downed: hp === 0,
   revive: revive / REVIVE_SECONDS,
@@ -53,7 +55,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
   let status: Status = "connecting";
-  let prediction: Prediction | null = null;
+  let walker: Walker | null = null;
   let partnerTrack: Track = createTrack();
   let slugTracks = new Map<number, Track>();
   let started = false;
@@ -75,10 +77,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     },
   });
   const early = createEarly(client.ping);
-  const movement = trackMovement((input) => {
-    if (!prediction) return;
-    client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
-  }, signal);
+  const movement = trackMovement((input) => walker?.press(input, performance.now()), signal);
   /** Sends an action, and shows at once what the rules say it will do. */
   const act = (action: Action) => {
     // Nothing can be sent now, so nothing may look as if it worked.
@@ -92,7 +91,13 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }
     client.send(action);
   };
-  const controls = createControls({ canvas, send: act, groundAt: scene.groundAt, signal });
+  const controls = createControls({
+    canvas,
+    send: act,
+    groundAt: scene.groundAt,
+    roll: (facing) => walker?.roll(facing, performance.now()),
+    signal,
+  });
   let hud: ReturnType<typeof createHud> | null = null;
 
   function changeStatus(next: Status): void {
@@ -135,17 +140,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       partnerTrack = createTrack();
       slugTracks = new Map();
       early.clear();
-      prediction = self ? createPrediction(self) : null;
+      walker = self ? createWalker(self, now, act) : null;
       // Keys may already be held when a dropped connection comes back.
-      const held = movement.direction();
-      if (prediction) client.send({ type: "move", ...held, seq: prediction.setInput(held, now) });
+      walker?.press(movement.direction(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
     audio.setPhase(view.phase);
     if (joined) clock.restart();
     clock.hear(view.tick, now);
-    if (self) prediction?.reconcile(self);
+    if (self) walker?.reconcile(self);
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
@@ -188,17 +192,17 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     overlay.countFrame();
     const known = client.view();
     const knownSelf = client.self();
-    if (!known || !knownSelf || !prediction) return;
+    if (!known || !knownSelf || !walker) return;
     const view = early.apply(known, knownSelf, now);
     const self = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
 
     const partner = client.partner();
-    const at = prediction.step(now, seconds, walkingSpeed(self.hp));
+    const at = walker.frame(now, { speed: walkingSpeed(self.hp), solids: solidsOf(view) });
     const pointing = controls.update(view, self, at, now);
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool }];
+    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool, rolling: walker.isRolling() }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner) });
     }

@@ -10,6 +10,7 @@ import {
   CAN_USES,
   CROPS,
   CROW,
+  DAWN_AFTER_LAST,
   DAY_SECONDS,
   DUSK_SECONDS,
   FARM_HALF_SIZE,
@@ -163,7 +164,7 @@ describe("the day", () => {
     const night = run(dusk, DUSK_SECONDS);
     expect(night.farm.phase).toBe("night");
     // Nobody gets bitten in this one, so only the clock can end the night.
-    const peaceful = { ...night, farm: { ...night.farm, slugsToCome: 0, slugs: [] } };
+    const peaceful = { ...night, farm: { ...night.farm, slugsToCome: 1, nextSlugIn: NIGHT_SECONDS * 2, slugs: [] } };
     const lateNight = run(peaceful, NIGHT_SECONDS - 1);
     expect(lateNight.farm).toMatchObject({ phase: "night", day: 1 });
     expect(run(lateNight, 1.1).farm).toMatchObject({ phase: "morning", day: 2 });
@@ -228,6 +229,29 @@ test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third o
     expect(farm.phase).toBe("morning");
     expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(planted / 3));
   }
+});
+
+describe("dawn", () => {
+  const night = { phase: "night", secondsLeft: 100, slugsToCome: 0, crowsToCome: 0 } as const;
+
+  test("comes soon after the last enemy is gone, so nobody has to wait for nothing", () => {
+    const quiet = run(world({ farm: night }), 0.1);
+
+    expect(quiet.farm.secondsLeft).toBeLessThanOrEqual(DAWN_AFTER_LAST);
+    expect(run(quiet, DAWN_AFTER_LAST + 0.1).farm.phase).toBe("morning");
+  });
+
+  test.each([
+    ["there is still one on the farm", { slugs: [aSlug({ x: 11, z: 11 })] }],
+    ["more are on their way", { slugsToCome: 1, nextSlugIn: 50 }],
+    ["a crow is still to come", { crowsToCome: 1, nextCrowIn: 50 }],
+  ])("does not come early while %s", (_why, farm) => {
+    expect(run(world({ farm: { ...night, ...farm } }), 1).farm.secondsLeft).toBeCloseTo(99, 1);
+  });
+
+  test("never makes a night longer", () => {
+    expect(run(world({ farm: { ...night, secondsLeft: 2 } }), 1).farm.secondsLeft).toBeCloseTo(1, 1);
+  });
 });
 
 describe("a slug that has eaten", () => {

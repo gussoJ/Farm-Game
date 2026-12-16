@@ -315,6 +315,8 @@ export const NIGHT_ENEMIES_PER_CROP = 2 / 3;
 export const NIGHT_MIN_ENEMIES = 2;
 /** Each tech tier a farm has reached makes its nights as hard as this many days later. */
 export const NIGHT_DAYS_PER_TIER = 2;
+/** Seconds until dawn once the last enemy is gone, so nobody waits out an empty night. */
+export const DAWN_AFTER_LAST = 8;
 /** Enemies arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
 export const NIGHT_SPAWN_SECONDS = 140;
 /** Slugs come in waves. Days it takes for the waves to grow by one slug. */

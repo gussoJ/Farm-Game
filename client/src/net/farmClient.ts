@@ -2,6 +2,7 @@ import type { Action } from "../../../shared/actions";
 import { applyAction } from "../../../shared/actions";
 import { applySnapshot, type View } from "../../../shared/snapshot";
 import { type GameEvent, newFarm, type Player, type Slot, type World } from "../../../shared/state";
+import { heatPot } from "../../../shared/tech";
 import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { connect, type Connection, type Identity, type Status } from "./connection";
 
@@ -32,7 +33,7 @@ export function viewAfter(view: View, seconds: number): View {
   return {
     ...view,
     secondsLeft: Math.max(0, view.secondsLeft - seconds),
-    stoves: view.stoves.map((pot) => pot && { ...pot, seconds: pot.seconds + seconds }),
+    stoves: view.stoves.map((pot) => pot && heatPot(pot, seconds, view)),
   };
 }
 
