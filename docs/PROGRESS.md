@@ -8,7 +8,7 @@ Last updated: 2026-12-15. Current stage: M1, core loop.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is still M0.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M1 as of 2026-12-15.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -27,7 +27,20 @@ Built, with tests:
 Still needed before M1 is finished:
 
 * Something to hold while planting and watering, and a visible source for the night lights. Both need another pack (see Art sources).
-* Playtest by both players on the live site.
+* Playtest by both players on the live site. Not tested by anyone yet: how movement and shooting feel, rejoining after losing Wi-Fi, and frame rate on a laptop with integrated graphics.
+
+Looks or feels cheap, found by studying screenshots (fixed ones removed):
+
+1. Empty hands while planting and watering.
+2. Night light has no visible lantern or torch.
+3. A downed player slides on their back instead of crawling. The character pack has no crawl animation.
+4. No sound at all (M4).
+5. No splash, dirt, muzzle flash or damage numbers (M4). Hit slugs flash white and play a death.
+6. The farm beyond the field is empty until the kitchen, crates and workbench arrive (M2, M3).
+7. All flowers are the same blue.
+8. Characters have fine detail that is lost from this height.
+9. The seed icon is thin next to the others.
+10. The windmill does not turn.
 
 ## Art sources
 

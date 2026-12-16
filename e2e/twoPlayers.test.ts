@@ -110,10 +110,7 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
   const seeds = (page: Page) => page.locator("#tool-seeds output");
   const before = Number(await seeds(two).innerText());
 
-  // Walk onto the field, then sweep the mouse around the player until a tile takes the seed.
-  await one.keyboard.down("KeyS");
-  await expect.poll(async () => (await position(one, "you")).z).toBeGreaterThan(tileCenter(0).z);
-  await one.keyboard.up("KeyS");
+  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
   const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
   await one.mouse.move(width / 2, height / 2);
   await one.mouse.down();
