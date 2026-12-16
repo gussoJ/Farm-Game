@@ -165,6 +165,15 @@ function canGetAway(world: World, player: Player): boolean {
   return moves || world.farm.structures.some(({ square }) => canPickUp(world, player, square));
 }
 
+/** True if a slug neither moved, ate nor chewed this tick, though there is always a crop, an exit or a player to go for. */
+function hasIdleSlug(before: World, { farm, players }: World): boolean {
+  if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) return false;
+  return farm.slugs.some(({ id, x, z, eating }) => {
+    const old = before.farm.slugs.find((slug) => slug.id === id);
+    return old?.x === x && old.z === z && old.eating === eating;
+  });
+}
+
 /** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves. */
 const onTheWire = (view: View) =>
   encode({ type: "welcome", slot: 0, view: { ...view, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }) } });
@@ -207,8 +216,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
     world = stepWorld(world, 1 / TICK_HZ);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
-    const idle = world.farm.phase === "night" && world.farm.slugs.find((slug) => before.farm.slugs.includes(slug));
-    if (idle && world.players.some(({ hp }) => hp > 0)) throw new Error(`${where}: slug ${idle.id} does nothing`);
+    if (hasIdleSlug(before, world)) throw new Error(`${where}: a slug is stuck`);
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = problemsOf(world);
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
