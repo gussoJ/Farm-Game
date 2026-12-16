@@ -820,6 +820,10 @@
   display: flex;
   gap: 16px;
 }
+.slot {
+  display: flex;
+  gap: 8px;
+}
 #hotbar button {
   position: relative;
   background: var(--enamel);
@@ -827,7 +831,7 @@
 #hotbar button:hover {
   background: var(--enamel-lit);
 }
-#hotbar > button {
+#hotbar .slot > button {
   width: 80px;
   height: 80px;
   padding: 8px;
@@ -837,14 +841,14 @@
     inset 0 0 0 5px var(--enamel-lit),
     0 6px 0 var(--enamel-deep);
 }
-#hotbar > button[aria-pressed="true"] {
+#hotbar .slot > button[aria-pressed="true"] {
   transform: translateY(-8px);
   box-shadow:
     inset 0 0 0 3px var(--enamel),
     inset 0 0 0 6px var(--gold),
     0 14px 0 var(--enamel-deep);
 }
-#hotbar > button img {
+#hotbar .slot > button img {
   width: 52px;
   height: 52px;
   margin: 4px auto 0;
@@ -867,12 +871,12 @@
 #hotbar .none output {
   color: var(--danger);
 }
-#other-seeds {
+.others {
   display: grid;
+  align-content: center;
   gap: 8px;
-  margin-left: -8px;
 }
-#other-seeds button {
+.others button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -884,10 +888,10 @@
   font: 800 16px/1 "Figtree", sans-serif;
   box-shadow: 0 4px 0 var(--enamel-deep);
 }
-#other-seeds .next {
+#hotbar .next {
   order: -1;
 }
-#other-seeds img {
+#hotbar .others img {
   height: 28px;
 }
 

@@ -17,6 +17,13 @@ export function countCrops(crop: CropId, count: number): string {
   return `${count} ${CROP_NAMES[crop][count === 1 ? "one" : "many"]}`;
 }
 
+/** What every harvest leaves over. It is ammo, and pumpkin seeds also mend walls. */
+export const BYPRODUCT_NAMES: Readonly<Record<CropId, string>> = {
+  carrot: "carrot tops",
+  tomato: "tomato vines",
+  pumpkin: "pumpkin seeds",
+};
+
 export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   shooter: "Seed Shooter",
   crossbow: "Carrot Crossbow",

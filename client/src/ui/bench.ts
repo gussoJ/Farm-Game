@@ -1,0 +1,119 @@
+import { canAfford, craftCost } from "../../../shared/crafting";
+import type { View } from "../../../shared/snapshot";
+import type { CraftedWeapon, CropId, Recipe } from "../../../shared/state";
+import { CROSSBOW, MORTAR } from "../../../shared/tuning";
+import { listCrops, RECIPE_NAMES } from "../names";
+import { RECIPES } from "../recipe";
+import { copyOf, icon, iconOf, onChange } from "./draw";
+import { element, setText } from "./elements";
+import { ammoName, onGameClick } from "./hotbar";
+
+export interface BenchCard {
+  readonly recipe: Recipe;
+  /** The weapon's level, or how many walls wait to be placed. */
+  readonly have: string;
+  /** Null once it cannot get any better. */
+  readonly needs: readonly { readonly crop: CropId; readonly count: number; readonly have: number }[] | null;
+  readonly possible: boolean;
+  /** What making it changes, in plain words. */
+  readonly gain: string;
+}
+
+const LEVELS = { crossbow: CROSSBOW.levels, mortar: MORTAR.levels } as const;
+
+function firstLevel(weapon: CraftedWeapon): string {
+  const what = weapon === "crossbow" ? "Bolts fly through every enemy in their way" : "Bursts where you point, hits everything there and slows it";
+  return `${what}. Shoots ${ammoName(weapon)}.`;
+}
+
+/** Compares a weapon with its next level. */
+function improvement(weapon: CraftedWeapon, level: number): string {
+  const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
+  if (!now || !next) return "As good as it gets.";
+  const changes = [`${next.damage} damage instead of ${now.damage}`, ...(next.cooldown < now.cooldown ? ["faster shots"] : [])];
+  if ("splash" in now && "splash" in next) {
+    if (next.splash > now.splash) changes.push("a wider burst");
+    if (next.slowSeconds > now.slowSeconds) changes.push(`${next.slowSeconds} seconds of slowing instead of ${now.slowSeconds}`);
+  }
+  return `Level ${level + 1}: ${changes.slice(0, -1).join(", ")} and ${changes.at(-1) ?? ""}.`;
+}
+
+function gainOf({ weapons }: View, recipe: Recipe): string {
+  if (recipe === "wall") return "Slugs have to chew through it. Crows fly over.";
+  return weapons[recipe] === 0 ? firstLevel(recipe) : improvement(recipe, weapons[recipe]);
+}
+
+export function benchCards(view: View): readonly BenchCard[] {
+  return RECIPES.map((recipe) => {
+    const cost = craftCost(view, recipe);
+    const needs = cost && (Object.entries(cost) as [CropId, number][]).filter(([, count]) => count > 0);
+    const level = recipe === "wall" ? 0 : view.weapons[recipe];
+    return {
+      recipe,
+      have: recipe === "wall" ? `${view.walls} to place` : level === 0 ? "New" : `Level ${level}`,
+      needs: needs && needs.map(([crop, count]) => ({ crop, count, have: view.crops[crop] })),
+      possible: canAfford(view, recipe),
+      gain: gainOf(view, recipe),
+    };
+  });
+}
+
+function labelOf({ recipe, have, needs, possible, gain }: BenchCard): string {
+  const cost = needs?.map(({ crop, count, have: stock }) => `Takes ${listCrops({ [crop]: count })}, the farm has ${stock}.`).join(" ") ?? "";
+  return [`${RECIPE_NAMES[recipe]}, ${have}.`, gain, cost, needs && !possible ? "Not enough yet." : ""].filter(Boolean).join(" ");
+}
+
+function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) => void) {
+  const card = copyOf("#recipe");
+  const button = element("button", HTMLButtonElement, card);
+  const needsRow = element(".needs", HTMLElement, card);
+  const tag = element(".tag", HTMLElement, card);
+  element("img", HTMLImageElement, card).src = iconOf(recipe);
+  setText(element(".dish-name", HTMLElement, card), RECIPE_NAMES[recipe]);
+  onGameClick(button, () => {
+    onPick(recipe);
+  });
+  list.append(card);
+
+  const draw = onChange<string>((json) => {
+    const now = JSON.parse(json) as BenchCard;
+    button.classList.toggle("impossible", !now.possible);
+    setText(tag, now.have);
+    button.ariaLabel = labelOf(now);
+    needsRow.replaceChildren(
+      ...(now.needs ?? []).map(({ crop, count, have }) => {
+        const need = document.createElement("span");
+        const stock = document.createElement("small");
+        const isShort = have < count;
+        need.className = isShort ? "need short" : "need";
+        stock.textContent = isShort ? `only ${have}` : `of ${have}`;
+        need.append(icon(crop), String(count), stock);
+        return need;
+      }),
+      ...(now.needs ? [] : ["Finished"]),
+    );
+  });
+  const drawChosen = onChange<boolean>((chosen) => (button.ariaPressed = String(chosen)));
+  return (now: BenchCard, chosen: boolean): void => {
+    draw(JSON.stringify(now));
+    drawChosen(chosen);
+  };
+}
+
+/** What the workbench can make, while standing at it. Works like the recipes at the cutting board. */
+export function createBench(onPick: (recipe: Recipe) => void) {
+  const list = element("#bench-list", HTMLElement);
+  const gain = element("#bench-gain", HTMLElement);
+  const cards = RECIPES.map((recipe) => createCard(list, recipe, onPick));
+  return (view: View, chosen: Recipe): void => {
+    benchCards(view).forEach((card, index) => {
+      cards[index]?.(card, card.recipe === chosen);
+      if (card.recipe === chosen) setText(gain, card.gain);
+    });
+  };
+}
+
+/** At night the hotbar stays up for whoever is fighting next to the bench, because their ammo matters more. */
+export function showsBench(phase: View["phase"], craft: Recipe | null): craft is Recipe {
+  return craft !== null && phase !== "night";
+}

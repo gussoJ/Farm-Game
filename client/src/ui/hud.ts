@@ -138,9 +138,9 @@ function createPartnerSign(code: string, signs: () => readonly Covered[]) {
 }
 
 /** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, or the recipes. */
-function createTray({ onPick, onPickCrop, onPickDish }: Options) {
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish }: Options) {
   const tray = element("#tray", HTMLElement);
-  const drawTools = createHotbar({ onPick, onPickCrop });
+  const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
   const drawFace = onChange<string>((face) => {

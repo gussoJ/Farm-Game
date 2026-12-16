@@ -226,10 +226,21 @@
         <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
         <div id="tray">
           <div id="hotbar" data-face="tools">
-            <button id="tool-seeds"><kbd>1</kbd><img alt="" /><output aria-live="off"></output></button>
-            <div id="other-seeds"></div>
-            <button id="tool-can" aria-label="Water"><kbd>2</kbd><img src="/assets/icons/water.svg" alt="" /><output aria-live="off"></output></button>
-            <button id="tool-shooter" aria-label="Seed Shooter"><kbd>3</kbd><img src="/assets/icons/shooter.png" alt="" /><output aria-live="off"></output></button>
+            <div class="slot">
+              <button id="tool-seeds"><kbd></kbd><img alt="" /><output aria-live="off"></output></button>
+              <div id="other-seeds" class="others"></div>
+            </div>
+            <div class="slot">
+              <button id="tool-can"><kbd></kbd><img src="/assets/icons/water.svg" alt="" /><output aria-live="off"></output></button>
+            </div>
+            <div class="slot">
+              <button id="tool-weapon"><kbd></kbd><img class="tool" alt="" /><span class="ammo"></span><output aria-live="off"></output></button>
+              <div id="other-weapons" class="others"></div>
+            </div>
+            <div class="slot">
+              <button id="tool-build"><kbd></kbd><img class="tool" alt="" /><span class="ammo"></span><output aria-live="off"></output></button>
+              <div id="other-builds" class="others"></div>
+            </div>
           </div>
           <div id="hands" class="sign" data-face="hands" hidden>
             <div id="hands-icons"></div>
