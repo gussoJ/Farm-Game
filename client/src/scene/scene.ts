@@ -19,7 +19,7 @@ import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
-import { createPings, type PingSpot } from "./pings";
+import { createPings } from "./pings";
 import { createRoad } from "./road";
 import { createScenery } from "./scenery";
 import { createShots } from "./shots";
@@ -270,8 +270,6 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       stage.leaveTitle();
     },
     screenAt: stage.screenAt,
-    /** Where each active ping is right now, for an arrow at the edge of the screen. At most one for each player. */
-    pings: (): readonly PingSpot[] => pings.spots(),
 
     /** Clears away the farm that was just left, so the title has the stage to itself. */
     enterTitle(): void {
@@ -368,5 +366,4 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   };
 }
 
-export type { PingSpot } from "./pings";
 export type GameScene = ReturnType<typeof createScene>;

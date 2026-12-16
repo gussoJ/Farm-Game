@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addPing, FADE_SECONDS, movePings, type Ping, PING_SECONDS } from "./pingList";
+import { addPing, movePings, type Ping, PING_SECONDS } from "./pingList";
 
 const nobody = () => null;
 const pinged = (slot: 0 | 1, x: number, id: number | null = null) =>
@@ -23,11 +23,10 @@ describe("movePings", () => {
     expect(moved[0]).toMatchObject({ x: 4, z: 5 });
   });
 
-  test("stays where the enemy was last seen, and fades at once when it is gone", () => {
+  test("stays where the enemy was last seen once it is gone", () => {
     const [ping] = movePings(addPing([], pinged(0, 1, 7)), nobody, 0.1);
 
-    expect(ping).toMatchObject({ x: 1, age: PING_SECONDS - FADE_SECONDS });
-    expect(movePings(ping ? [ping] : [], nobody, FADE_SECONDS)).toEqual([]);
+    expect(ping).toMatchObject({ x: 1, age: 0.1 });
   });
 
   test("ends after its time", () => {

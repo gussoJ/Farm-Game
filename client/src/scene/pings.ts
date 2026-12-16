@@ -17,7 +17,7 @@ const LEAN = -0.87;
 const DROP = { height: 3.5, seconds: 0.42 } as const;
 const BOB = { height: 0.09, rate: 4 } as const;
 /** Who pinged: the colors of their shirts, brighter because the final tone curve dims everything. */
-export const PING_COLORS: Readonly<Record<Slot, Color>> = {
+const PING_COLORS: Readonly<Record<Slot, Color>> = {
   0: new Color(PALETTE.carrot).multiplyScalar(1.35),
   1: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.12).multiplyScalar(1.7),
 };
@@ -66,9 +66,6 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-/** Where a ping is right now. */
-export type PingSpot = Pick<Ping, "slot" | "kind" | "x" | "z" | "age">;
-
 /** Falls, bounces twice and rests. From 1 down to 0. */
 function drop(age: number): number {
   const t = age / DROP.seconds;
@@ -109,8 +106,6 @@ export function createPings() {
     add(event: Extract<GameEvent, { type: "pinged" }>): void {
       pings = addPing(pings, event);
     },
-    /** For an arrow at the edge of the screen, so it points where the sign is. */
-    spots: (): readonly PingSpot[] => pings,
     update(enemyAt: (id: number) => Point | null, seconds: number): void {
       pings = movePings(pings, enemyAt, seconds);
       for (const { slot, mesh, uniforms, ripple } of markers) {
