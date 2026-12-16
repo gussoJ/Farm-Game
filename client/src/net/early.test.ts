@@ -12,7 +12,7 @@ const harvest = (tile: number): Action => ({ type: "interact", down: true, tile,
 
 /** A player standing next to the first tiles, with the server's view of the farm. */
 function start(farm: Partial<Farm> = {}, one: Partial<Player> = {}) {
-  const world = testWorld({ farm, one: { ...tileCenter(0), ...one } });
+  const world = testWorld({ farm, one: { ...tileCenter(0), tool: "shooter", ...one } });
   return { view: viewOf(world, 0), self: playerIn(world, 0), early: createEarly() };
 }
 const tilesWith = (index: number, tile: Farm["tiles"][number]) =>
@@ -96,7 +96,7 @@ test("the last seed cannot be planted twice while waiting for the server", () =>
 test("actions that change nothing worth showing are not guessed at", () => {
   const { view, self, early } = start();
 
-  expect(early.foresee(view, self, { type: "aim", angle: 1 }, 0)).toBeNull();
+  expect(early.foresee(view, self, { type: "aim", angle: 1, distance: 5 }, 0)).toBeNull();
   expect(early.foresee(view, self, harvest(0), 0)).toBeNull();
 });
 

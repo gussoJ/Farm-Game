@@ -103,7 +103,7 @@ export class FarmServer extends Server<Env> {
     }
     if (message.type === "join") {
       this.join(connection, message);
-    } else if (message.type === "ping") {
+    } else if (message.type === "ping" && "t" in message) {
       connection.send(encode({ type: "pong", t: message.t }));
     } else if (session.slot !== null && this.world) {
       this.sessions.set(id, { ...session, activeAt: now });
@@ -205,7 +205,8 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, chopping: null, ready: false } as const;
+    const still = { input: { x: 0, z: 0 }, roll: 0, nextMove: null } as const;
+    const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     this.away.set(session.token, { ...leaving, ...idle });
     if (this.world.players.length > 0) return;

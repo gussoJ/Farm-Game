@@ -74,12 +74,12 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     send({ type: "shoot", down });
   };
   /** Pulls the trigger, making sure the server knows exactly where the first seed should go. */
-  const startShooting = (angle: number | null, now: number) => {
+  const startShooting = (angle: number | null, far: number, now: number) => {
     if (shooting) return;
     if (angle !== null) {
       sentAngle = angle;
       sentAngleAt = now;
-      send({ type: "aim", angle });
+      send({ type: "aim", angle, distance: far });
     }
     shoot(true);
   };
@@ -135,13 +135,13 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     if (event.code === "KeyE") releaseInteract();
   }, { signal });
 
-  function sendAim(angle: number, now: number): void {
+  function sendAim(angle: number, far: number, now: number): void {
     if (now - sentAngleAt < 1000 / AIM_HZ) return;
     const turned = sentAngle === null ? Infinity : Math.abs(Math.sin((angle - sentAngle) / 2) * 2);
     if (turned < AIM_STEP) return;
     sentAngle = angle;
     sentAngleAt = now;
-    send({ type: "aim", angle });
+    send({ type: "aim", angle, distance: far });
   }
 
   /** Sends once per tile, not once per frame, while the server's answer is on its way. */
@@ -184,16 +184,17 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
       ({ seeds } = view);
       const aim = pointer && groundAt(pointer.x, pointer.y);
       const angle = aim ? Math.atan2(aim.z - at.z, aim.x - at.x) : null;
-      if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, now);
+      const far = aim ? distance(at, aim) : 0;
+      if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, far, now);
 
       const working = mouseHeld || clicked;
       clicked = false;
       const hovered = aim ? tileAt(aim) : null;
       let highlight: number | null = null;
       if (tool === "shooter") {
-        if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, now);
+        if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         else shoot(false);
-      } else if (hovered !== null) {
+      } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
         const use: Action & { type: "use" } =
           tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
         if (wouldWork(view, self, use)) {

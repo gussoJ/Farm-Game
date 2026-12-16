@@ -100,12 +100,6 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     shadows.mesh.visible = quality === "low";
   });
 
-  /** The direction a shot from this player flew in to reach `spot`. */
-  const shotAngle = (slot: Slot, spot: Point): number => {
-    const { x, z } = farmers[slot].root.position;
-    return Math.atan2(spot.z - z, spot.x - x);
-  };
-
   /** What the farmers and slugs themselves do about an event. */
   function act(event: GameEvent): void {
     switch (event.type) {
@@ -114,10 +108,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmers[event.slot].kick();
         break;
       case "hit":
-        slugs.hit(event.slug, shotAngle(event.slot, event));
+        slugs.hit(event.id, event.angle);
         break;
       case "killed":
-        slugs.kill(event.slug, shotAngle(event.slot, event));
+        slugs.kill(event.id, event.angle);
         break;
       case "eaten":
         slugs.burp(tileCenter(event.tile));

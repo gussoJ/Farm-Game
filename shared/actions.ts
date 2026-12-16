@@ -1,7 +1,11 @@
+import { craft } from "./crafting";
 import { buySeeds } from "./economy";
 import { isReady, tileCenter } from "./field";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
+import { canRoll, startMove, startRoll } from "./movement";
+import { ping } from "./pings";
 import {
+  type Buildable,
   type CropId,
   type DishId,
   distance,
@@ -9,30 +13,45 @@ import {
   type GameEvent,
   type MoveInput,
   type Player,
+  type Point,
+  type Recipe,
   type Slot,
+  type TechId,
   type Tool,
-  total,
   type World,
 } from "./state";
-import { CAN_USES, CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { pickUp, place, wallToRepair } from "./structures";
+import { buyTech, canSize } from "./tech";
+import { CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { ammoFor, gunOf, isWeapon } from "./weapons";
 
 export type Action =
   /** `seq` counts up, so the client can match server positions to its own prediction. */
-  | ({ readonly type: "move"; readonly seq: number } & MoveInput)
-  | { readonly type: "aim"; readonly angle: number }
+  | ({ readonly type: "move" | "roll"; readonly seq: number } & MoveInput)
+  /** `distance` is how many meters away the player points. */
+  | { readonly type: "aim"; readonly angle: number; readonly distance: number }
   | { readonly type: "tool"; readonly tool: Tool }
   | { readonly type: "use"; readonly tool: "seeds"; readonly tile: number; readonly crop: CropId }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
   | { readonly type: "shoot"; readonly down: boolean }
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
+  | { readonly type: "craft"; readonly recipe: Recipe }
+  | { readonly type: "place"; readonly item: Buildable; readonly square: number }
+  | { readonly type: "pickUp"; readonly square: number }
+  | ({ readonly type: "ping" } & Point)
   | { readonly type: "ready"; readonly ready: boolean }
-  | { readonly type: "buy"; readonly crop: CropId; readonly count: number };
+  | { readonly type: "buy"; readonly crop: CropId; readonly count: number }
+  | { readonly type: "buyTech"; readonly tech: TechId };
+
+/** Actions that count as work, so they need both players, daylight or night, and someone standing. */
+type Work = Extract<Action, { type: "use" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
   | { readonly kind: "revive" | "refill" }
-  | { readonly kind: "harvest"; readonly tile: number };
+  | { readonly kind: "harvest"; readonly tile: number }
+  | { readonly kind: "repair"; readonly wall: number };
 
 function changePlayer(world: World, player: Player, change: Partial<Player>, ...events: GameEvent[]): World {
   const players = world.players.map((each) => (each.slot === player.slot ? { ...each, ...change } : each));
@@ -53,7 +72,8 @@ function plant(world: World, player: Player, index: number, crop: CropId): World
   const seeds = { ...farm.seeds, [crop]: farm.seeds[crop] - 1 };
   return {
     ...world,
-    farm: { ...farm, seeds, tiles: changeTile(world, index, { ...EMPTY_TILE, crop }) },
+    // Soil a sprinkler wetted this morning stays wet.
+    farm: { ...farm, seeds, tiles: changeTile(world, index, { ...EMPTY_TILE, watered: farm.tiles[index].watered, crop }) },
     events: [...world.events, { type: "planted", slot: player.slot, tile: index }],
   };
 }
@@ -67,15 +87,16 @@ function water(world: World, player: Player, index: number): World {
 
 function harvest(world: World, player: Player, index: number): World {
   const { farm } = world;
-  const crop = farm.tiles[index]?.crop;
-  if (!crop) return world;
+  const tile = farm.tiles[index];
+  if (!tile?.crop) return world;
+  const { crop, watered } = tile;
   return {
     ...world,
     farm: {
       ...farm,
       crops: { ...farm.crops, [crop]: farm.crops[crop] + 1 },
       byproducts: { ...farm.byproducts, [crop]: farm.byproducts[crop] + CROPS[crop].byproduct },
-      tiles: changeTile(world, index, EMPTY_TILE),
+      tiles: changeTile(world, index, { ...EMPTY_TILE, watered }),
       report: { ...farm.report, harvested: farm.report.harvested + 1 },
     },
     events: [...world.events, { type: "harvested", slot: player.slot, tile: index, crop }],
@@ -87,10 +108,12 @@ export function interactionFor(world: World, player: Player, tile: number | null
   const partner = world.players.find((each) => each.slot !== player.slot);
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
   const use = kitchenUse(world, player, dish);
-  if (use || player.carrying) return use;
-  if (player.water < CAN_USES && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
+  if (use || player.carrying || player.chopping) return use;
+  if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
   const target = tile === null ? undefined : world.farm.tiles[tile];
-  return tile !== null && target && isReady(target) && canReach(player, tile) ? { kind: "harvest", tile } : null;
+  if (tile !== null && target && isReady(target) && canReach(player, tile)) return { kind: "harvest", tile };
+  const wall = world.farm.phase === "morning" ? null : wallToRepair(world.farm, player);
+  return wall && { kind: "repair", wall: wall.id };
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
@@ -100,12 +123,51 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "revive":
       return changePlayer(world, player, { reviving: true });
     case "refill":
-      return changePlayer(world, player, { water: CAN_USES }, { type: "refilled", slot: player.slot });
+      return changePlayer(world, player, { water: canSize(world.farm) }, { type: "refilled", slot: player.slot });
     case "harvest":
       return harvest(world, player, interaction.tile);
+    case "repair":
+      // Already mending it: pressing again must not start over.
+      if (player.repairing?.wall === interaction.wall) return world;
+      return changePlayer(world, player, { repairing: { wall: interaction.wall, seconds: 0 } });
     default:
       return useKitchen(world, player, interaction);
   }
+}
+
+function shoot(world: World, player: Player): World {
+  const { tool, slot } = player;
+  if (!isWeapon(tool) || !gunOf(tool, world.farm)) return world;
+  return ammoFor(tool, world.farm.byproducts) > 0
+    ? changePlayer(world, player, { firing: true, tapped: true })
+    : changePlayer(world, player, {}, { type: "empty", slot });
+}
+
+function work(world: World, player: Player, action: Work): World {
+  // No solo progress: farm work waits for the partner, and for the morning to end.
+  const isOpen = world.players.length === PLAYER_SLOTS.length && world.farm.phase !== "morning";
+  if (!isOpen || player.hp === 0) return world;
+  if (action.type === "interact") return interact(world, player, action.tile, action.dish);
+  // Hands full of food cannot use tools.
+  if (player.carrying || player.chopping) return world;
+  switch (action.type) {
+    case "use":
+      return action.tool === "seeds" ? plant(world, player, action.tile, action.crop) : water(world, player, action.tile);
+    case "shoot":
+      return shoot(world, player);
+    case "craft":
+      return craft(world, player, action.recipe);
+    case "place":
+      return place(world, player, action.item, action.square);
+    case "pickUp":
+      return pickUp(world, player, action.square);
+  }
+}
+
+function roll(world: World, player: Player, move: Extract<Action, { type: "move" | "roll" }>): World {
+  if (canRoll(player)) return changePlayer(world, player, startRoll(player, move), { type: "rolled", slot: player.slot });
+  // Refused, but the number still counts, so the client sees where it really went.
+  return player.roll > 0 ? world : changePlayer(world, player, { moveSeq: move.seq, moveTicks: 0 });
 }
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
@@ -115,43 +177,28 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
 
   switch (action.type) {
     case "move":
-      return changePlayer(world, player, {
-        input: { x: action.x, z: action.z },
-        moveSeq: action.seq,
-        moveTicks: 0,
-      });
+      return changePlayer(world, player, startMove(player, action));
+    case "roll":
+      return roll(world, player, action);
     case "aim":
-      return changePlayer(world, player, { angle: action.angle });
+      return changePlayer(world, player, { angle: action.angle, aimDistance: action.distance });
     case "tool":
+      if (isWeapon(action.tool) && !gunOf(action.tool, world.farm)) return world;
       return changePlayer(world, player, { tool: action.tool, firing: false, tapped: false });
+    case "ping":
+      return ping(world, player, action);
     case "ready":
       return world.farm.phase === "morning" ? changePlayer(world, player, { ready: action.ready }) : world;
     case "buy":
       return buySeeds(world, slot, action.crop, action.count);
+    case "buyTech":
+      return buyTech(world, slot, action.tech);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
-      if (!action.down) return changePlayer(world, player, { firing: false });
-      break;
+      return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });
     case "interact":
-      if (!action.down) return changePlayer(world, player, { reviving: false, chopping: null });
-      break;
-    case "use":
-      break;
+      return action.down ? work(world, player, action) : changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+    default:
+      return work(world, player, action);
   }
-
-  // No solo progress: farm work waits for the partner, and for the morning to end.
-  const working = world.players.length === PLAYER_SLOTS.length && world.farm.phase !== "morning";
-  if (!working || player.hp === 0) return world;
-
-  if (action.type === "interact") return interact(world, player, action.tile, action.dish);
-  // Hands full of food cannot use tools.
-  if (player.carrying || player.chopping) return world;
-  if (action.type === "use") {
-    return action.tool === "seeds"
-      ? plant(world, player, action.tile, action.crop)
-      : water(world, player, action.tile);
-  }
-  return total(world.farm.byproducts) > 0
-    ? changePlayer(world, player, { firing: true, tapped: true })
-    : changePlayer(world, player, {}, { type: "empty", slot });
 }

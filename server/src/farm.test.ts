@@ -284,9 +284,9 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   expect(welcome.view).toMatchObject({ day: 5, crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 2, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 3, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-2")).toEqual(before);
+  expect(saved.get("save-before-version-3")).toEqual(before);
 });
 
 test("a save from an unknown version is left alone", async () => {

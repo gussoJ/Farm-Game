@@ -1,49 +1,83 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
+import { nextArrival } from "./enemies";
 import { nextRandom } from "./random";
 import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, total, type World } from "./state";
+import { sprinkle, techTier } from "./tech";
 import {
   CROPS,
+  CROW,
+  CROWS_FROM_DAY,
   DAY_SECONDS,
+  DAYS_PER_EXTRA_CROW,
   DUSK_SECONDS,
   FREE_SEEDS,
   MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
+  NIGHT_CROW_SHARE,
+  NIGHT_DAYS_PER_TIER,
+  NIGHT_ENEMIES_PER_CROP,
+  NIGHT_MAX_CROWS,
   NIGHT_MAX_SLUGS,
+  NIGHT_MIN_ENEMIES,
   NIGHT_SECONDS,
-  NIGHT_MIN_SLUGS,
-  NIGHT_SLUGS_PER_CROP,
   NIGHT_SLUGS_PER_DAY,
   PLAYER_MAX_HP,
   SHOOTER,
   SLUG,
 } from "./tuning";
 
-/** The most slugs a night can bring. */
-export function slugsForNight(day: number): number {
-  return Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (day - 1));
+/** Better tools attract tougher nights: having tech counts as a few more days. */
+function nightLevel(farm: Pick<Farm, "day" | "tech">): number {
+  return farm.day + techTier(farm) * NIGHT_DAYS_PER_TIER;
 }
 
-/** How many slugs tonight's field attracts. A farm that is struggling gets a night it can handle. */
-function slugsTonight({ day, tiles }: Farm): number {
-  const planted = tiles.filter((tile) => tile.crop).length;
-  return Math.min(slugsForNight(day), Math.max(NIGHT_MIN_SLUGS, Math.floor(planted * NIGHT_SLUGS_PER_CROP)));
+/** Health of the slugs that come tonight. */
+export function slugHp(farm: Pick<Farm, "day" | "tech">): number {
+  return Math.min(SLUG.maxHp, SLUG.hp + SLUG.hpPerDay * (nightLevel(farm) - 1));
 }
 
-function ammoForNight(day: number): number {
-  return Math.ceil(((slugsForNight(day) * SLUG.hp) / SHOOTER.damage) * MORNING_AMMO_MARGIN);
+export interface Wave {
+  readonly slugs: number;
+  readonly crows: number;
+}
+
+/** The most enemies a night can bring, however much is planted. */
+export function biggestWave(farm: Pick<Farm, "day" | "tech">): Wave {
+  const level = nightLevel(farm);
+  const slugs = Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1));
+  if (farm.day < CROWS_FROM_DAY) return { slugs, crows: 0 };
+  return { slugs, crows: Math.min(NIGHT_MAX_CROWS, 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW)) };
+}
+
+/** What tonight's field attracts. A farm that is struggling gets a night it can handle. */
+function waveTonight(farm: Farm): Wave {
+  const most = biggestWave(farm);
+  const planted = farm.tiles.filter((tile) => tile.crop).length;
+  const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
+  const crows = Math.min(most.crows, Math.ceil(hungry * NIGHT_CROW_SHARE));
+  return { slugs: Math.min(most.slugs, hungry - crows), crows };
+}
+
+function ammoForNight(farm: Farm): number {
+  const { slugs, crows } = biggestWave(farm);
+  const hits = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
+  return Math.ceil(hits * MORNING_AMMO_MARGIN);
 }
 
 export function startDayIfReady(world: World): World {
   if (!world.players.every((player) => player.ready)) return world;
+  const { farm, events } = sprinkle(world.farm);
   return {
     ...world,
-    farm: { ...world.farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES },
+    farm: { ...farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES },
     players: world.players.map((player) => ({ ...player, ready: false })),
+    events: [...world.events, ...events],
   };
 }
 
 function overnight(tile: Tile): Tile {
-  if (!tile.crop || !tile.watered) return tile;
+  if (!tile.watered) return tile;
+  if (!tile.crop) return EMPTY_TILE;
   return { ...tile, grown: Math.min(tile.grown + 1, CROPS[tile.crop].days), watered: false };
 }
 
@@ -63,7 +97,7 @@ export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, random] = orderFor(farm.day + 1, farm.random);
-  const missingAmmo = Math.max(0, ammoForNight(farm.day + 1) - total(farm.byproducts));
+  const missingAmmo = Math.max(0, ammoForNight({ ...farm, day: farm.day + 1 }) - total(farm.byproducts));
   return {
     ...world,
     farm: {
@@ -74,6 +108,8 @@ export function endNight(world: World, cropsTrampled: number): World {
       tiles: farm.tiles.map(overnight),
       slugs: [],
       slugsToCome: 0,
+      crows: [],
+      crowsToCome: 0,
       seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },
       byproducts: { ...farm.byproducts, carrot: farm.byproducts.carrot + missingAmmo },
       order,
@@ -84,6 +120,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       hp: PLAYER_MAX_HP,
       revive: 0,
       reviving: false,
+      repairing: null,
       firing: false,
       tapped: false,
       ready: false,
@@ -112,17 +149,11 @@ export function stepClock(world: World, seconds: number): World {
   switch (farm.phase) {
     case "day":
       return endDay(world);
-    case "dusk":
-      return {
-        ...world,
-        farm: {
-          ...farm,
-          phase: "night",
-          secondsLeft: NIGHT_SECONDS,
-          slugsToCome: slugsTonight(farm),
-          nextSlugIn: 0,
-        },
-      };
+    case "dusk": {
+      const { slugs, crows } = waveTonight(farm);
+      const arrivals = { slugsToCome: slugs, nextSlugIn: 0, crowsToCome: crows, nextCrowIn: nextArrival(NIGHT_SECONDS, crows + 1) };
+      return { ...world, farm: { ...farm, ...arrivals, phase: "night", secondsLeft: NIGHT_SECONDS } };
+    }
     case "night":
       return endNight(world, 0);
     case "morning":

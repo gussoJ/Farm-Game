@@ -14,6 +14,7 @@ import {
   START_MONEY,
   START_PLANTED,
   START_SEEDS,
+  type TECH,
 } from "./tuning";
 
 export type Slot = (typeof PLAYER_SLOTS)[number];
@@ -23,7 +24,16 @@ export type DishId = keyof typeof DISHES;
 export type CropCounts = Readonly<Record<CropId, number>>;
 export type DishCounts = Readonly<Record<DishId, number>>;
 export type Phase = "morning" | "day" | "dusk" | "night";
-export type Tool = "seeds" | "can" | "shooter";
+/** Weapons a farm must craft before anyone can use them. */
+export type CraftedWeapon = "crossbow" | "mortar";
+export type Weapon = "shooter" | CraftedWeapon;
+/** What can be made at the workbench. */
+export type Recipe = CraftedWeapon | "wall";
+export type TechId = keyof typeof TECH;
+/** Things that stand on a square of the farm. */
+export type Buildable = "wall" | "turret" | "sprinkler";
+/** What a player holds. A buildable means they are choosing where to put it. */
+export type Tool = "seeds" | "can" | Weapon | Buildable;
 
 export interface Point {
   readonly x: number;
@@ -43,13 +53,40 @@ export interface Tile {
   readonly watered: boolean;
 }
 
-export interface Slug extends Point {
+/** What slugs and crows have in common. Ids are never shared between the two. */
+interface Enemy extends Point {
   readonly id: number;
   readonly hp: number;
-  /** Seconds spent eating the crop underneath. */
-  readonly eating: number;
   /** Has eaten its one crop and is on its way off the farm. */
   readonly full: boolean;
+  /** Seconds left of being slowed by a mortar. */
+  readonly slowed: number;
+}
+
+export interface Slug extends Enemy {
+  /** Seconds spent eating the crop underneath, or chewing the wall in its way. */
+  readonly eating: number;
+}
+
+export interface Crow extends Enemy {
+  /** Seconds spent eating the crop underneath. */
+  readonly eating: number;
+  /** Meters above the ground. 0 while it eats. */
+  readonly height: number;
+  /** Seconds until it dares to come back after a hit. 0 if it is not scared. */
+  readonly scared: number;
+}
+
+/** Something built on a square. */
+export interface Structure {
+  readonly id: number;
+  readonly kind: Buildable;
+  /** See `squareCenter` in field.ts. */
+  readonly square: number;
+  /** Only walls can be damaged. */
+  readonly hp: number;
+  /** Seconds until a turret can shoot again. */
+  readonly cooldown: number;
 }
 
 /** A dish in a player's hands, either chopped or cooked. */
@@ -82,7 +119,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 2;
+  readonly version: 3;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -102,9 +139,19 @@ export interface Farm {
   readonly crate: DishCounts;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
+  /** Level of each crafted weapon. 0 means the farm does not have it yet. */
+  readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  /** How many of each the farm owns, standing somewhere or not. */
+  readonly tech: Readonly<Record<TechId, number>>;
+  /** Crafted walls that have not been placed. */
+  readonly walls: number;
+  readonly structures: readonly Structure[];
   readonly slugs: readonly Slug[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
+  readonly crows: readonly Crow[];
+  readonly crowsToCome: number;
+  readonly nextCrowIn: number;
   readonly report: Report;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
@@ -116,10 +163,18 @@ export interface Player extends Point {
   readonly name: string;
   /** Aim direction in radians. 0 is +x, a quarter turn is +z. */
   readonly angle: number;
+  /** Meters to the spot aimed at. Only the mortar needs it. */
+  readonly aimDistance: number;
   readonly input: MoveInput;
-  /** Number of the last move the server applied, and for how many ticks it has been walking that way. */
+  /** Number of the last move the server applied, and for how many ticks it has been moving that way. */
   readonly moveSeq: number;
   readonly moveTicks: number;
+  /** Ticks left of a dodge-roll in the direction of `input`. 0 means not rolling. */
+  readonly roll: number;
+  /** Seconds until the next roll. */
+  readonly rollCooldown: number;
+  /** A move that arrived during a roll. It starts when the roll ends. */
+  readonly nextMove: (MoveInput & { readonly seq: number }) | null;
   readonly tool: Tool;
   /** 0 means downed. */
   readonly hp: number;
@@ -129,20 +184,45 @@ export interface Player extends Point {
   readonly carrying: Carried | null;
   /** The dish being chopped, and for how long so far. */
   readonly chopping: Pot | null;
+  /** The wall being repaired, and seconds toward the next bit of health. */
+  readonly repairing: { readonly wall: number; readonly seconds: number } | null;
   readonly water: number;
   readonly firing: boolean;
   /** The trigger was pulled and has not fired yet. Keeps a tap shorter than a tick from being lost. */
   readonly tapped: boolean;
   readonly cooldown: number;
+  readonly pingCooldown: number;
   readonly ready: boolean;
 }
 
-export interface Shot extends Point {
-  readonly slot: Slot;
-  readonly angle: number;
-  /** Meters left to fly. */
-  readonly range: number;
+/** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
+export interface Gun {
+  readonly damage: number;
+  /** Seconds between shots. */
+  readonly cooldown: number;
+  /** Goes on through whatever it hits. */
+  readonly pierces: boolean;
+  /** Meters its burst reaches where it lands. 0 for shots that hit what they touch on the way. */
+  readonly splash: number;
+  /** Seconds it slows what it hits. */
+  readonly slowSeconds: number;
 }
+
+export interface Shot extends Point {
+  /** Null for a turret. */
+  readonly slot: Slot | null;
+  readonly gun: Gun;
+  readonly angle: number;
+  /** Meters per second. */
+  readonly speed: number;
+  /** Seconds left to fly. */
+  readonly seconds: number;
+  /** Ids of enemies it already went through. */
+  readonly struck: readonly number[];
+}
+
+/** What a ping turned out to point at. */
+export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place";
 
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
@@ -158,9 +238,26 @@ export type GameEvent =
   | { readonly type: "vanArrived"; readonly paid: number; readonly tip: number }
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
   | { readonly type: "bought"; readonly slot: Slot; readonly crop: CropId; readonly count: number }
-  | { readonly type: "refilled" | "empty" | "downed" | "revived"; readonly slot: Slot }
-  | { readonly type: "shot"; readonly slot: Slot; readonly x: number; readonly z: number; readonly angle: number }
-  | { readonly type: "hit" | "killed"; readonly slug: number; readonly slot: Slot; readonly x: number; readonly z: number }
+  | { readonly type: "boughtTech"; readonly slot: Slot; readonly tech: TechId }
+  /** `level` is the weapon's new level, and always 1 for a wall. */
+  | { readonly type: "crafted"; readonly slot: Slot; readonly recipe: Recipe; readonly level: number }
+  | { readonly type: "placed" | "pickedUp"; readonly slot: Slot; readonly item: Buildable; readonly square: number }
+  /** One pumpkin seed went into a wall. */
+  | { readonly type: "repaired"; readonly slot: Slot; readonly square: number }
+  /** A wall was chewed through. */
+  | { readonly type: "broken"; readonly square: number }
+  /** A sprinkler watered the soil around it. */
+  | { readonly type: "sprinkled"; readonly square: number }
+  | { readonly type: "refilled" | "empty" | "downed" | "revived" | "rolled"; readonly slot: Slot }
+  /** `id` is a slug, crow, slot, stove or tile, depending on `kind`. Null for the crate and for plain places. */
+  | ({ readonly type: "pinged"; readonly slot: Slot; readonly kind: PingKind; readonly id: number | null } & Point)
+  /** `distance` is how far it flies if nothing stops it. For the mortar, that is where it bursts. */
+  | ({ readonly type: "shot"; readonly slot: Slot; readonly weapon: Weapon; readonly angle: number; readonly distance: number } & Point)
+  | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
+  /** A mortar shot came down. */
+  | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
+  /** `slot` is null when a turret did it. `angle` is the way the enemy was knocked. */
+  | ({ readonly type: "hit" | "killed"; readonly enemy: "slug" | "crow"; readonly id: number; readonly slot: Slot | null; readonly damage: number; readonly angle: number } & Point)
   | { readonly type: "eaten"; readonly tile: number };
 
 export interface World {
@@ -188,7 +285,7 @@ export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 2,
+    version: 3,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -204,9 +301,16 @@ export function newFarm(seed: number): Farm {
     tiles: Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
+    weapons: { crossbow: 0, mortar: 0 },
+    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
+    walls: 0,
+    structures: [],
     slugs: [],
     slugsToCome: 0,
     nextSlugIn: 0,
+    crows: [],
+    crowsToCome: 0,
+    nextCrowIn: 0,
     report: EMPTY_REPORT,
     nextId: 1,
     random,
@@ -220,19 +324,25 @@ export function newPlayer(slot: Slot, name: string): Player {
     x: SPAWN_X[slot],
     z: -2.5,
     angle: Math.PI / 2,
+    aimDistance: 0,
     input: { x: 0, z: 0 },
     moveSeq: 0,
     moveTicks: 0,
+    roll: 0,
+    rollCooldown: 0,
+    nextMove: null,
     tool: "seeds",
     hp: PLAYER_MAX_HP,
     revive: 0,
     reviving: false,
     carrying: null,
     chopping: null,
+    repairing: null,
     water: CAN_USES,
     firing: false,
     tapped: false,
     cooldown: 0,
+    pingCooldown: 0,
     ready: false,
   };
 }

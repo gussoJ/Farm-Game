@@ -12,8 +12,8 @@ function first(event: GameEvent, from = ears) {
 }
 
 test("your own actions are at full volume wherever they land", () => {
-  expect(first({ type: "shot", slot: 0, x: 0, z: 0, angle: 0 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
-  expect(first({ type: "killed", slug: 1, slot: 0, x: 8, z: 0 }).gain).toBe(1);
+  expect(first({ type: "shot", slot: 0, weapon: "shooter", x: 0, z: 0, angle: 0, distance: 9 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
+  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, angle: 0, x: 8, z: 0 }).gain).toBe(1);
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 

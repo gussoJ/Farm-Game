@@ -8,7 +8,7 @@ import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ } from "./tu
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
-  players: [newPlayer(0, "One"), newPlayer(1, "Two")],
+  players: [{ ...newPlayer(0, "One"), tool: "shooter" }, newPlayer(1, "Two")],
   shots: [],
   events: [],
 };
@@ -48,7 +48,7 @@ test("a client that only gets the differences always matches the server, through
     const target = nearest(tileCenter(tile), world.farm.slugs);
     if (target) {
       const angle = Math.atan2(target.z - tileCenter(tile).z, target.x - tileCenter(tile).x);
-      world = applyAction(world, 0, { type: "aim", angle });
+      world = applyAction(world, 0, { type: "aim", angle, distance: 5 });
     }
     if (tick % 100 === 0) world = applyAction(world, 0, { type: "shoot", down: tick % 200 === 0 });
     if (tick % 40 === 0) world = applyAction(world, 1, { type: "move", x: tick % 80 ? 1 : -1, z: 0, seq: tick });

@@ -1,11 +1,23 @@
 import type { Action } from "./actions";
 import type { Snapshot, View } from "./snapshot";
-import { type Axis, type CropId, type DishId, NO_CROPS, NO_DISHES, type Slot, type Tool } from "./state";
-import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from "./tuning";
+import {
+  type Axis,
+  type Buildable,
+  type CropId,
+  type DishId,
+  NO_CROPS,
+  NO_DISHES,
+  type Recipe,
+  type Slot,
+  type TechId,
+  type Tool,
+} from "./state";
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
 
 export type ClientMessage =
   /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
   | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean }
+  /** The heartbeat, answered with a pong. A player's ping has the same type but carries a spot instead of a time. */
   | { readonly type: "ping"; readonly t: number }
   | Action;
 
@@ -46,36 +58,37 @@ export function encode(message: ServerMessage): string {
 }
 
 const isAxis = (value: unknown): value is Axis => value === -1 || value === 0 || value === 1;
-const isTool = (value: unknown): value is Tool => value === "seeds" || value === "can" || value === "shooter";
+/** True for the names listed, and nothing else. A record, so the compiler notices when one is missing. */
+const isOneOf =
+  <T extends string>(names: Readonly<Record<T, unknown>>) =>
+  (value: unknown): value is T =>
+    typeof value === "string" && Object.hasOwn(names, value);
+const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true };
+const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, wall: true };
+const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, ...BUILDABLES });
+const isBuildable = isOneOf(BUILDABLES);
+const isRecipe = isOneOf(RECIPES);
+const isTech = isOneOf<TechId>(TECH);
+const isCrop = isOneOf<CropId>(NO_CROPS);
+const isDish = isOneOf<DishId>(NO_DISHES);
+/** A number like 1e999 arrives as Infinity, which would poison every sum it touches. */
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
-const isCrop = (value: unknown): value is CropId => typeof value === "string" && Object.hasOwn(NO_CROPS, value);
-const isDish = (value: unknown): value is DishId => typeof value === "string" && Object.hasOwn(NO_DISHES, value);
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 
-/** Checks an untrusted message. Returns null if anything about it is wrong. */
-export function parseClientMessage(raw: unknown): ClientMessage | null {
-  if (typeof raw !== "string" || raw.length > MAX_MESSAGE_LENGTH) return null;
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof data !== "object" || data === null) return null;
-  const { type, ...rest } = data as Record<string, unknown>;
-  const { x, z, seq, t, angle, tool, tile, down, ready, token, create, crop, dish, count } = rest;
+/** Checks everything a player can do. Returns only the fields that belong to the action. */
+function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
+  const { x, z, seq, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
+  const { recipe, item, square, tech } = fields;
   switch (type) {
-    case "join": {
-      const name = cleanName(rest["name"]);
-      const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
-      return validToken && name !== null && isFlag(create) ? { type, token, name, create } : null;
-    }
-    case "ping":
-      return typeof t === "number" ? { type, t } : null;
     case "move":
       return isAxis(x) && isAxis(z) && isWhole(seq) ? { type, x, z, seq } : null;
+    case "roll":
+      // A roll always goes somewhere.
+      return isAxis(x) && isAxis(z) && (x !== 0 || z !== 0) && isWhole(seq) ? { type, x, z, seq } : null;
     case "aim":
-      return typeof angle === "number" && Math.abs(angle) <= Math.PI ? { type, angle } : null;
+      if (!isNumber(angle) || Math.abs(angle) > Math.PI) return null;
+      return isNumber(distance) && distance >= 0 ? { type, angle, distance } : null;
     case "tool":
       return isTool(tool) ? { type, tool } : null;
     case "use":
@@ -88,11 +101,42 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return isFlag(down) && (tile === null || isWhole(tile)) && (dish === null || isDish(dish))
         ? { type, down, tile, dish }
         : null;
+    case "craft":
+      return isRecipe(recipe) ? { type, recipe } : null;
+    case "place":
+      return isBuildable(item) && isWhole(square) ? { type, item, square } : null;
+    case "pickUp":
+      return isWhole(square) ? { type, square } : null;
+    case "ping":
+      return isNumber(x) && isNumber(z) ? { type, x, z } : null;
     case "ready":
       return isFlag(ready) ? { type, ready } : null;
     case "buy":
       return isCrop(crop) && isWhole(count) ? { type, crop, count } : null;
+    case "buyTech":
+      return isTech(tech) ? { type, tech } : null;
     default:
       return null;
   }
+}
+
+/** Checks an untrusted message. Returns null if anything about it is wrong. */
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (typeof raw !== "string" || raw.length > MAX_MESSAGE_LENGTH) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof data !== "object" || data === null) return null;
+  const { type, ...rest } = data as Record<string, unknown>;
+  const { token, create, t } = rest;
+  if (type === "join") {
+    const name = cleanName(rest["name"]);
+    const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
+    return validToken && name !== null && isFlag(create) ? { type, token, name, create } : null;
+  }
+  if (type === "ping" && t !== undefined) return isNumber(t) ? { type, t } : null;
+  return parseAction(type, rest);
 }

@@ -1,5 +1,7 @@
 import type { View } from "../../../shared/snapshot";
-import { type CropId, type Player, type Tool, total } from "../../../shared/state";
+import type { CropId, Player, Tool } from "../../../shared/state";
+import { inStock } from "../../../shared/structures";
+import { ammoFor } from "../../../shared/weapons";
 import { TOOLS } from "../controls";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS, nextCrop } from "../recipe";
@@ -67,7 +69,16 @@ export function createHotbar({ onPick, onPickCrop }: Options) {
   });
 
   return (view: View, self: Player, chosen: Tool, crop: CropId): void => {
-    const counts: Readonly<Record<Tool, number>> = { seeds: view.seeds[crop], can: self.water, shooter: total(view.byproducts) };
+    const counts: Readonly<Record<Tool, number>> = {
+      seeds: view.seeds[crop],
+      can: self.water,
+      shooter: ammoFor("shooter", view.byproducts),
+      crossbow: ammoFor("crossbow", view.byproducts),
+      mortar: ammoFor("mortar", view.byproducts),
+      wall: inStock(view, "wall"),
+      turret: inStock(view, "turret"),
+      sprinkler: inStock(view, "sprinkler"),
+    };
     for (const { tool, button, count } of tools) {
       setPressed(button, tool === chosen);
       button.classList.toggle("none", counts[tool] === 0);

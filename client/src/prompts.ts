@@ -35,6 +35,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
     }
+    case "repair":
+      return { text: "Mend the wall", hold: true, usable: true, progress: 0 };
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":

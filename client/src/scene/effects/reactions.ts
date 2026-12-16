@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { tileCenter } from "../../../../shared/field";
 import type { DishId, GameEvent, Point, Slot } from "../../../../shared/state";
-import { KITCHEN, SHOOTER, WELL } from "../../../../shared/tuning";
+import { KITCHEN, WELL } from "../../../../shared/tuning";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -73,11 +73,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
     const killed = event.type === "killed";
     // Everything flies on in the direction of the shot.
-    push.set(event.x, 0, event.z).sub(hands(event.slot, from)).setY(0).setLength(killed ? KILL_PUSH : HIT_PUSH);
+    push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
     solid.emit(killed ? SOLID.splat : SOLID.goo, above(event, SLUG_MIDDLE), push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
-    // shortcut: one weapon, one damage. Put `damage` on the event when M3 adds more weapons.
-    numbers.add(SHOOTER.damage, above(event, ABOVE_SLUG), killed);
+    numbers.add(event.damage, above(event, ABOVE_SLUG), killed);
     if (!killed || !own) return;
     freeze();
     shake.add(SHAKE.kill);

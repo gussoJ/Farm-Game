@@ -83,7 +83,7 @@ function think(bot: FarmClient, { hold, fire, walk }: Body): void {
   const slug = nearest(self, view.slugs);
   if (slug && total(view.byproducts) > 0 && distance(self, slug) < SHOOTER.range) {
     hold("shooter");
-    bot.send({ type: "aim", angle: Math.atan2(slug.z - self.z, slug.x - self.x) });
+    bot.send({ type: "aim", angle: Math.atan2(slug.z - self.z, slug.x - self.x), distance: distance(self, slug) });
     fire(true);
     return;
   }
