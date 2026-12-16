@@ -34,6 +34,9 @@ export interface Connection {
   readonly ping: () => number | null;
 }
 
+/** Normal closure. Without a code, PartyServer never answers and the browser keeps the socket for a minute. */
+const CLOSE_LEFT = 1000;
+
 /** Why a connection ended for good. Anything else is worth another try. */
 const FINAL: Readonly<Partial<Record<number, Status>>> = {
   [CLOSE_NO_FARM]: "missing",
@@ -105,8 +108,11 @@ export function connect({ code, identity, create, onMessage, onStatus, signal }:
     clearTimeout(retry);
     const last = socket;
     // Closing a socket that is still opening logs an error, so let it open first.
-    if (last.readyState === WebSocket.CONNECTING) last.addEventListener("open", () => { last.close(); });
-    else last.close();
+    const hangUp = () => {
+      last.close(CLOSE_LEFT);
+    };
+    if (last.readyState === WebSocket.CONNECTING) last.addEventListener("open", hangUp);
+    else hangUp();
   });
   return { send, sentCount: () => sent, ping: () => ping };
 }

@@ -56,7 +56,7 @@ test("leaving hangs up, and never pings or reconnects again", () => {
   socket.drop(1005);
   vi.advanceTimersByTime(HEARTBEAT_MS * 3 + RECONNECT_MAX_MS);
 
-  expect(socket.close).toHaveBeenCalledOnce();
+  expect(socket.close).toHaveBeenCalledExactlyOnceWith(1000);
   expect(socket.send).toHaveBeenCalledOnce();
   expect(sockets).toHaveLength(1);
   expect(onStatus).toHaveBeenCalledExactlyOnceWith("connecting");
@@ -91,6 +91,6 @@ test("leaving before the server answers hangs up as soon as it does, without joi
   expect(socket.close).not.toHaveBeenCalled();
   socket.accept();
 
-  expect(socket.close).toHaveBeenCalledOnce();
+  expect(socket.close).toHaveBeenCalledExactlyOnceWith(1000);
   expect(socket.send).not.toHaveBeenCalled();
 });
