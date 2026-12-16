@@ -299,6 +299,8 @@ export const CROW = {
 export const NIGHT_BASE_SLUGS = 5;
 /** Extra slugs each following night. */
 export const NIGHT_SLUGS_PER_DAY = 2;
+/** Most slugs in one night, however big the field. */
+export const NIGHT_MAX_SLUGS = 24;
 /** First night with crows. Every later night has some, because turrets cannot hit them. */
 export const CROWS_FROM_DAY = 3;
 /** Days it takes for the crows to grow by one. */

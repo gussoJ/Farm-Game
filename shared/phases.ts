@@ -19,6 +19,7 @@ import {
   NIGHT_DAYS_PER_TIER,
   NIGHT_ENEMIES_PER_CROP,
   NIGHT_MAX_CROWS,
+  NIGHT_MAX_SLUGS,
   NIGHT_MIN_ENEMIES,
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
@@ -58,7 +59,8 @@ export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number
   const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
   const mostCrows = farm.day < CROWS_FROM_DAY ? 0 : 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW);
   const crows = Math.min(mostCrows, NIGHT_MAX_CROWS, Math.max(1, Math.floor(hungry * NIGHT_CROW_SHARE)));
-  return { slugs: Math.min(NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1), hungry - crows), crows };
+  const mostSlugs = Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1));
+  return { slugs: Math.min(mostSlugs, hungry - crows), crows };
 }
 
 /** Enough for the busiest night this farm could have, with a full field. */
