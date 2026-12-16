@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-15. Current stage: M2, cooking economy.
+Last updated: 2026-12-16. Current stage: M2, cooking economy.
 
 ## Done
 
@@ -26,7 +26,7 @@ Built, with tests:
 
 Still needed before M1 is finished:
 
-* Something to hold while planting and watering, and a visible source for the night lights. Both need another pack (see Art sources).
+* Done in M2: something to hold while planting and watering, and torches for the night lights.
 * Playtest by both players on the live site. Not tested by anyone yet: how movement and shooting feel, rejoining after losing Wi-Fi, and frame rate on a laptop with integrated graphics.
 
 Looks or feels cheap, found by studying screenshots (fixed ones removed):
@@ -48,18 +48,31 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
 
 * Used now: ultimatemodularcharacters (Farmer, and the SWAT pistol as the Seed Shooter), ultimatecrops, farmbuildings, ultimatenature, ultimatemonsters (PinkBlob is the slug).
 * Chosen for M3: Pigeon from ultimatemonsters, recolored, is the crow.
-* Wanted next: survival (WoodenTorch, FlareGun, Shovel) and fantasypropsmegakit (over 200 props including tools; contents not checked yet).
-* Likely for M2: sushirestaurantkit (kitchen), ultimatefood (dishes, CookingPot), cars or publictransport (a van; SUV or Ambulance recolored).
+* Kitchen, dishes, torches and held tools are put together from pieces of those packs. The recipes are in `tools/models/kits.mjs`.
+* The van is Ambulance.fbx from publictransport, repainted. For the converter, put it in any `FBX` folder next to the other packs.
+* Weakest models so far: the seed bag and the chopped pumpkin.
 * Likely for M3: turretpack.
-* Quaternius's Google Drive can refuse scripted downloads for up to a day ("Quota exceeded"). Downloading by hand in a browser worked.
+* Quaternius's Google Drive refused scripted downloads for about a day ("Quota exceeded"), then worked again for single files.
 
 ## In progress: M2, cooking economy
 
 Branch `m2-cooking`, built on `m1-core-loop`.
 
-* Done, with tests: rules for three crops, three dishes, chopping, stoves, the crate, the van's falling pay, tips, the streak, orders and the seed shop. Farms saved in M1 are upgraded when opened. Controls for recipes (Q) and seeds (1 again).
-* Being built in separate branches, to be joined here: models, kitchen and van in the world, interface, effects, sound, settings and credits.
-* After that: independent reviews, a full play-through, deploy, pull request. Deploy the server and client together, because the messages changed.
+Built and joined, with tests:
+
+* Rules: three crops, three dishes, chopping, stoves, the crate, the van's falling pay, tips, the streak, orders and the seed shop. Farms saved in M1 are upgraded when opened, and the old save is kept under `save-before-version-2`.
+* World: open-air kitchen, stoves with fires and rings, food and tools in the farmers' hands, the crate filling up, the van's round, tomatoes and pumpkins, a line around whatever E would use.
+* Interface: order card, purse, stove dials, recipe picker, seed shop, morning summary, first-day hints, settings, credits. Leaving a farm stops everything it started.
+* Feel: particles, flashes, pops, damage numbers, a short freeze on kills, subtle shake, wind, fireflies. A player's own actions show and sound at once (`client/src/net/early.ts`) instead of after the server's answer.
+* Sound: every event, made by code in `client/src/audio/`, no files. To hear each one: `npx vite tools/audio`, then open http://localhost:5180/board.html. Any single sound can be replaced by a file later.
+* Quality setting: low has no outlines, glow or cast shadows; medium has no glow.
+
+Still needed before M2 is finished:
+
+* Fix what the code review and the play-test find.
+* Deploy server and client together, because the messages changed. Tabs still open on the old version need a reload.
+* Playtest by both players. Nobody has heard the sounds yet; they were only measured.
+* Music for day and night. The user picks it. Its place is ready in `client/src/audio/music.ts`.
 
 ## Next
 
