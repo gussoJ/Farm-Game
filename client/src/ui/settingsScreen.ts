@@ -31,18 +31,16 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   const dialog = element("#settings", HTMLDialogElement);
   const farmCode = element("#this-farm-code", HTMLElement);
   const note = element("#invite-note", HTMLElement);
-  let inFarm = false;
+  let farm: string | null = null;
 
   const open = () => {
+    // Only on opening, so the sign does not change shape while it fades out.
     setText(note, "");
+    setText(farmCode, farm ?? "");
+    element("#this-farm", HTMLElement).hidden = farm === null;
+    element("#still-running", HTMLElement).hidden = farm === null;
     openScreen(dialog);
     onToggle(true);
-  };
-  const setFarm = (code: string | null) => {
-    inFarm = code !== null;
-    setText(farmCode, code ?? "");
-    element("#this-farm", HTMLElement).hidden = !inFarm;
-    element("#still-running", HTMLElement).hidden = !inFarm;
   };
 
   element("#open-settings", HTMLButtonElement).addEventListener("click", open);
@@ -55,7 +53,7 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
     // The browser closes an open screen by itself, but a held key must not open and close it over and over.
     if (closing && !event.repeat) return;
     event.preventDefault();
-    if (inFarm && !closing && !event.repeat) open();
+    if (farm !== null && !closing && !event.repeat) open();
   });
   element("#copy-invite", HTMLButtonElement).addEventListener("click", () => {
     navigator.clipboard.writeText(location.href).then(
@@ -74,9 +72,10 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   bindVolume("effects", settings);
   bindShake(settings);
   bindQuality(settings);
-  setFarm(null);
-  /** Tells the screen which farm is open, or null on the title. */
-  return { setFarm };
+  return {
+    /** Tells the screen which farm is open, or null on the title. */
+    setFarm: (code: string | null) => (farm = code),
+  };
 }
 
 function bindVolume(name: "music" | "effects", settings: SettingsStore): void {
