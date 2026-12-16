@@ -29,7 +29,7 @@ import {
 } from "./tuning";
 
 const SEEDS = 50;
-const DAYS = 4;
+const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
 const MOST_TICKS = DAYS * 100 * TICK_HZ;

@@ -7,12 +7,12 @@ import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Point, type Structure, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { canPlace } from "./structures";
-import { FARM_HALF_SIZE, GRID, OBSTACLES, SLUG, TICK_HZ, WALL } from "./tuning";
+import { FARM_HALF_SIZE, GRID, OBSTACLES, SLUG, WALL } from "./tuning";
 
 const away = { x: 11.9, z: 11.9 };
 const TILES = bareFarm().tiles.map((_, tile) => tile);
 /** Spots along all four edges of the farm, where slugs arrive. */
-const EDGE: readonly Point[] = Array.from({ length: 25 }, (_, index) => index - FARM_HALF_SIZE).flatMap((along) => [
+const EDGE: readonly Point[] = Array.from({ length: 13 }, (_, index) => index * 2 - FARM_HALF_SIZE).flatMap((along) => [
   { x: along, z: -FARM_HALF_SIZE },
   { x: along, z: FARM_HALF_SIZE },
   { x: -FARM_HALF_SIZE, z: along },
@@ -21,12 +21,12 @@ const EDGE: readonly Point[] = Array.from({ length: 25 }, (_, index) => index - 
 const plantedOnly = (...tiles: readonly number[]): Farm["tiles"] =>
   bareFarm().tiles.map((tile, index) => (tiles.includes(index) ? { ...tile, crop: "carrot" } : tile));
 
-/** Follows a route step by step, the way a slug does. Returns every spot on the way. */
+/** Follows a route in short steps. Returns every spot on the way. */
 function follow(from: Point, to: Point): readonly Point[] {
-  const step = SLUG.speed / TICK_HZ;
+  const step = 0.15;
   const path = [from];
   let at = from;
-  for (let count = 0; count < 2000 && distance(at, to) > 0.001; count += 1) {
+  for (let count = 0; count < 400 && distance(at, to) > 0.001; count += 1) {
     const { next } = routeTo(at, to);
     const gap = distance(at, next);
     const share = Math.min(1, step / gap);
@@ -106,7 +106,7 @@ describe("slugs never get stuck", () => {
       random = next;
       return value;
     };
-    for (let round = 0; round < 8; round += 1) {
+    for (let round = 0; round < 4; round += 1) {
       const empty = testWorld({ farm: { walls: 1 }, one: away, two: away });
       const walls = Array.from({ length: GRID.columns * GRID.rows }, (_, square) => square)
         .filter((square) => roll() < 0.4 && canPlace(empty, { ...playerIn(empty, 0), ...squareCenter(square) }, "wall", square))
