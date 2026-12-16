@@ -18,7 +18,7 @@ test("pausing lets go of the interact key", () => {
 
   controls.setPaused(true);
 
-  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "interact", down: false, tile: null });
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "interact", down: false, tile: null, dish: null });
 });
 
 test("tool keys work, but not while paused or after the game is left", () => {

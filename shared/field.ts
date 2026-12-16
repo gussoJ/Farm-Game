@@ -26,9 +26,11 @@ export function isReady(tile: Tile): boolean {
   return tile.crop !== null && tile.grown >= CROPS[tile.crop].days;
 }
 
-/** A first watering already makes the seedling perk up, so even a two-day crop shows all four stages. */
+/** Today's watering counts as half a day, so a seedling perks up at once and even a two-day crop shows all four stages. */
 export function growthStage(tile: Tile): GrowthStage {
+  if (!tile.crop) return 1;
   if (isReady(tile)) return 4;
-  if (tile.grown > 0) return 3;
-  return tile.watered ? 2 : 1;
+  const share = (tile.grown + (tile.watered ? 0.5 : 0)) / CROPS[tile.crop].days;
+  if (share >= 0.5) return 3;
+  return share >= 0.25 ? 2 : 1;
 }

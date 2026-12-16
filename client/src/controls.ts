@@ -1,11 +1,14 @@
-import { type Action, interactionFor } from "../../shared/actions";
+import type { Action } from "../../shared/actions";
 import { isReady, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
-import { distance, nearest, type Player, type Point, type Tool } from "../../shared/state";
-import { AIM_HZ, TILE_REACH } from "../../shared/tuning";
+import { type CropId, type DishId, distance, nearest, type Player, type Point, type Tool } from "../../shared/state";
+import { AIM_HZ, CROPS, TILE_REACH } from "../../shared/tuning";
 import { wouldWork } from "./net/farmClient";
+import { isAtBoard, type Prompt, promptFor } from "./prompts";
+import { nextDish, suggestDish } from "./recipe";
 
 export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
+export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 /** Smallest turn worth sending, in radians. */
 const AIM_STEP = 0.04;
 /** How long to wait for the server before trying the same tile again, in milliseconds. */
@@ -25,7 +28,11 @@ export interface Pointing {
   readonly tool: Tool;
   /** The tile a click would affect. */
   readonly highlight: number | null;
-  readonly prompt: string;
+  /** Which seeds a click plants. */
+  readonly crop: CropId;
+  /** The recipe on offer, while standing at the cutting board. */
+  readonly recipe: DishId | null;
+  readonly prompt: Prompt | null;
 }
 
 /** Mouse, tools and the interact key. Walking lives in input.ts. */
@@ -38,6 +45,11 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   /** Pressed and not answered yet. Outlives the key itself, so a tap shorter than a frame still counts. */
   let interactWanted = false;
   let tool: Tool = "seeds";
+  let crop: CropId = "carrot";
+  /** Picked by hand with Q. Null means the suggested one. */
+  let chosenDish: DishId | null = null;
+  let dish: DishId = "soup";
+  let wasChopping = false;
   let shooting = false;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
@@ -60,7 +72,11 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     shoot(true);
   };
   const pick = (next: Tool) => {
-    if (next === tool) return;
+    // Pressing the seeds key again moves on to the next kind of seed.
+    if (next === tool) {
+      if (tool === "seeds") crop = CROP_IDS[(CROP_IDS.indexOf(crop) + 1) % CROP_IDS.length] ?? crop;
+      return;
+    }
     shooting = false;
     tool = next;
     send({ type: "tool", tool });
@@ -68,7 +84,7 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
   const releaseInteract = () => {
     if (!interactHeld) return;
     interactHeld = false;
-    send({ type: "interact", down: false, tile: null });
+    send({ type: "interact", down: false, tile: null, dish: null });
   };
   const releaseAll = () => {
     mouseHeld = false;
@@ -97,6 +113,7 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     if (paused || event.repeat || event.metaKey || event.ctrlKey) return;
     const picked = /^Digit[1-3]$/.test(event.code) ? TOOLS[Number(event.code.slice(-1)) - 1] : undefined;
     if (picked) pick(picked);
+    if (event.code === "KeyQ") chosenDish = nextDish(dish);
     if (event.code === "KeyE") {
       interactHeld = true;
       interactWanted = true;
@@ -130,26 +147,16 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     return (ripe.find(({ index }) => index === hovered) ?? nearest(at, ripe))?.index ?? null;
   }
 
-  function promptFor(view: View, self: Player, tile: number | null): string {
-    const partner = view.players.find((player) => player.slot !== self.slot);
-    switch (interactionFor(view.players, view.tiles, self, tile)) {
-      case "revive":
-        return `Hold E to help ${partner?.name ?? "your partner"}`;
-      case "refill":
-        return "E: Refill the can";
-      case "harvest":
-        return "E: Harvest";
-      case null:
-        return "";
-    }
-  }
-
   return {
     pick,
     /** While paused, keys do nothing and everything held is let go. An open screen already keeps the mouse off the farm. */
     setPaused(next: boolean): void {
       paused = next;
       releaseAll();
+    },
+    pickCrop: (next: CropId): void => {
+      pick("seeds");
+      crop = next;
     },
     /** Sends everything again after a reconnect, because the server starts from scratch. */
     resend(): void {
@@ -171,7 +178,8 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, now);
         else shoot(false);
       } else if (hovered !== null) {
-        const use = { type: "use", tool, tile: hovered } as const;
+        const use: Action & { type: "use" } =
+          tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
         if (wouldWork(view, self, use)) {
           highlight = hovered;
           // Keeps working while the button is held, so a row can be planted in one sweep.
@@ -179,7 +187,11 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
         }
       }
 
-      const interact = { type: "interact", down: true, tile: ripeTile(view, at, hovered) } as const;
+      // A finished chop goes back to the suggestion, so the next dish is the next one needed.
+      if (wasChopping && !self.chopping) chosenDish = null;
+      wasChopping = self.chopping !== null;
+      dish = chosenDish ?? suggestDish(view);
+      const interact = { type: "interact", down: true, tile: ripeTile(view, at, hovered), dish } as const;
       const offered = wouldWork(view, self, interact);
       if (interactWanted && offered) {
         send(interact);
@@ -188,7 +200,8 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
       }
       // Holding the key keeps asking until something is in reach. A tap asks once.
       if (offered || !interactHeld) interactWanted = false;
-      return { aim, angle, tool, highlight, prompt: offered ? promptFor(view, self, interact.tile) : "" };
+      const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
+      return { aim, angle, tool, crop, recipe, highlight, prompt: promptFor(view, self, interact.tile, dish) };
     },
   };
 }

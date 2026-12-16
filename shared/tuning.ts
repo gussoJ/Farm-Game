@@ -41,7 +41,12 @@ export const FIELD_CENTER = { x: 0, z: 2 } as const;
 /** Where the well stands. */
 export const WELL = { x: -7.5, z: -4 } as const;
 /** Things players cannot walk through, as boxes around a middle point. */
-export const OBSTACLES = [{ ...WELL, halfWidth: 0.9, halfDepth: 0.9 }] as const;
+export const OBSTACLES = [
+  { ...WELL, halfWidth: 0.9, halfDepth: 0.9 },
+  // The kitchen counter, with the board and both stoves in one row, and the pickup crate.
+  { x: 5.2, z: -8.4, halfWidth: 2.7, halfDepth: 0.45 },
+  { x: 9.8, z: -7.6, halfWidth: 0.6, halfDepth: 0.5 },
+] as const;
 /** How close a player must be to refill at the well, in meters. */
 export const WELL_REACH = 2.2;
 
@@ -54,18 +59,79 @@ export const DUSK_SECONDS = 45;
 export const NIGHT_SECONDS = 180;
 
 // --- Crops and supplies ---
+/** `days`: watered days until ready. `byproduct`: free tops, vines or seeds per harvest, used as ammo. */
 export const CROPS = {
-  /** `days`: watered days until ready. `tops`: free byproduct per harvest, used as ammo. */
-  carrot: { days: 2, tops: 4 },
+  carrot: { days: 2, byproduct: 4, seedPrice: 2 },
+  tomato: { days: 3, byproduct: 5, seedPrice: 4 },
+  pumpkin: { days: 4, byproduct: 8, seedPrice: 10 },
 } as const;
 /** Waterings per full can. */
 export const CAN_USES = 6;
-/** Seeds on a new farm. Until the M2 shop, each morning also tops seeds up to this. */
+/** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
+/** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
+export const FREE_SEEDS = 4;
+/** Carrots on a new farm. Exactly the first day's order. */
+export const START_CARROTS = 2;
+/** Carrots already growing on a new farm, one watering away from ready, so day two has a harvest. */
+export const START_PLANTED = 6;
+/** Most seeds one purchase can ask for. */
+export const MAX_SEEDS_PER_PURCHASE = 24;
+/** Money on a new farm. */
+export const START_MONEY = 30;
 /** Carrot tops on a new farm. */
 export const START_AMMO = 40;
 /** Until M3 crafting, each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless. */
 export const MORNING_AMMO_MARGIN = 1.6;
+
+// --- Cooking ---
+/** `needs`: crops per dish. `price`: what the van pays at the full rate. */
+export const DISHES = {
+  soup: { needs: { carrot: 2 }, price: 20 },
+  sauce: { needs: { tomato: 2 }, price: 30 },
+  pie: { needs: { pumpkin: 1, carrot: 1 }, price: 60 },
+} as const;
+/** Seconds of holding interact at the cutting board. */
+export const CHOP_SECONDS = 3;
+/** Seconds on the stove until a dish is done. */
+export const COOK_SECONDS = 12;
+/** Seconds a finished dish can safely wait on the stove. */
+export const DONE_SECONDS = 8;
+/** Seconds of alarm after that, before it burns. */
+export const WARNING_SECONDS = 4;
+/** Where things stand in the kitchen. */
+export const KITCHEN = {
+  board: { x: 3.4, z: -8.4 },
+  stoves: [
+    { x: 5.2, z: -8.4 },
+    { x: 7, z: -8.4 },
+  ],
+  crate: { x: 9.8, z: -7.6 },
+} as const;
+/** How close a player must be to use something in the kitchen, in meters. */
+export const KITCHEN_REACH = 1.6;
+
+// --- The order and the van ---
+/** Seconds into the day when the van arrives. It stays until the day ends. */
+export const VAN_ARRIVES = 210;
+/** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
+export const PAY_FALL_SECONDS = 90;
+/** Lowest share of the price the van pays. */
+export const PAY_FLOOR = 0.5;
+/** Extra share of the whole order's price when all of it is waiting as the van arrives. */
+export const TIP_SHARE = 0.2;
+/** Full orders in a row needed to raise the base pay. */
+export const STREAK_DAYS = 3;
+/** How much each raise adds to the base pay. */
+export const RAISE_SHARE = 0.1;
+/** Most raises a farm can earn. */
+export const MAX_RAISES = 5;
+/** Most dishes in one order. The field cannot grow enough for more. */
+export const MAX_ORDER = 3;
+/** Days it takes for the order to grow by one dish. */
+export const DAYS_PER_EXTRA_DISH = 3;
+/** First day each dish can be ordered. Leaves time to grow what it needs. */
+export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 
 // --- Seed Shooter ---
 export const SHOOTER = {
