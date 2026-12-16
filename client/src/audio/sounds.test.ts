@@ -3,8 +3,8 @@ import { leveled, loudness, peak } from "./loudness";
 import { LOOPS, type Loop, type Sound, SOUNDS } from "./sounds";
 import { generate, RATE } from "./synth";
 
-/** -3 decibels, where the limiter would start to squash a sound all by itself. */
-const LIMITER_THRESHOLD = 0.7;
+/** 3 decibels under full, so several sounds can land together without clipping. */
+const HIGHEST_PEAK = 0.7;
 /** Samples on each side of the seam to compare it with. About 10 milliseconds. */
 const AROUND = 441;
 
@@ -21,7 +21,7 @@ describe.each(generated)("%s", (_, sound) => {
     const samples = played(sound);
 
     expect(loudness(samples, RATE)).toBeCloseTo(sound.level, 1);
-    expect(peak(samples)).toBeLessThan(LIMITER_THRESHOLD);
+    expect(peak(samples)).toBeLessThan(HIGHEST_PEAK);
   });
 });
 

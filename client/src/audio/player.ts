@@ -8,8 +8,8 @@ import { generate, RATE } from "./synth";
 const USUAL_VOICES = 3;
 /** Time constant of every fade, in seconds. Short enough to feel instant, long enough not to click. */
 const FADE = 0.012;
-/** Catches moments when many sounds land together. Single sounds never reach it. */
-const LIMITER = { threshold: -3, knee: 0, ratio: 20, attack: 0.002, release: 0.12 } as const;
+/** Keeps the densest night fight, at full volume, about 2 decibels short of clipping. Measured, so no limiter is needed. */
+const HEADROOM = 0.8;
 const HERE: Placement = { gain: 1, pan: 0 };
 
 interface Voice {
@@ -60,11 +60,10 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
 
   function open(): AudioContext {
     const context = new AudioContext({ latencyHint: "interactive" });
-    const limiter = new DynamicsCompressorNode(context, LIMITER);
     const effects = new GainNode(context, { gain: 0 });
-    effects.connect(limiter).connect(context.destination);
+    effects.connect(context.destination);
     settings.watch(({ effects: slider }) => {
-      effects.gain.setTargetAtTime(volumeCurve(slider), context.currentTime, FADE);
+      effects.gain.setTargetAtTime(volumeCurve(slider) * HEADROOM, context.currentTime, FADE);
     });
     context.addEventListener("statechange", syncLoops);
     output = { context, effects };
