@@ -3,7 +3,6 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "./toon";
 import { propColor } from "./palette";
-import { STAND_INS } from "../scene/standIns";
 
 export interface AnimatedModel {
   readonly root: Object3D;
@@ -41,7 +40,7 @@ export function merge(geometries: readonly BufferGeometry[]): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 3 MB in total. */
+/** Loads every model the farm needs. About 4 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [farmer, slug, crow, ...props] = await Promise.all(
@@ -59,7 +58,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   );
   return {
     prop: (name) => {
-      const geometry = painted.get(name) ?? STAND_INS[name]?.();
+      const geometry = painted.get(name);
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },

@@ -55,7 +55,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models) {
   const slugs = createSlugs(models.slug);
   const seeds = createSeeds();
   const kitchen = createKitchen(models);
-  const van = createVan(models);
+  const van = createVan();
   const glow = createGlow();
   const farmers = PLAYER_SLOTS.map((slot) => ({ slot, farmer: createFarmer(models.farmer, slot) }));
   stage.add(...createGround(), createRoad(), ...scenery.objects, field.group, slugs.group, seeds.mesh);

@@ -7,9 +7,9 @@ import { toonMaterial } from "../art/toon";
 import type { Outlined } from "./glow";
 import { FENCE_LINE } from "./scenery";
 
-const COUNTER_TOP = 0.94;
+const COUNTER_TOP = 0.92;
 /** Fills the space the rules keep free for the crate. */
-const CRATE_SCALE = 1.12;
+const CRATE_SCALE = 1.07;
 
 /** Torches stand just behind the ends of the counter, and at the posts of the gateway, where nobody can walk. */
 export const TORCHES = [
@@ -78,10 +78,6 @@ export function createKitchenSet(models: Models) {
     ...stoves.map((stove) => ["Stove", stove] as const),
     ["Crate", { ...crate, scale: CRATE_SCALE }],
     ...TORCHES.map((torch, index) => ["Torch", { ...torch, turn: index * 1.3 }] as const),
-    // Stores under the counter, where they show but are not in the way.
-    ["Pumpkin_Crop", { x: board.x - 0.5, z: board.z + 0.08, turn: 0.6, scale: 0.85 }],
-    ["SeedBag", { x: board.x + 0.02, z: board.z + 0.12, turn: -0.3, scale: 0.9 }],
-    ["Pumpkin_Crop", { x: board.x + 0.5, z: board.z + 0.02, turn: 2.1, scale: 0.65 }],
     // Firewood between the stoves.
     ["WoodLog", { x: between - 0.12, z: board.z + 0.1, turn: 0.04, scale: 0.36 }],
     ["WoodLog", { x: between + 0.13, z: board.z + 0.06, turn: 3.2, scale: 0.36 }],

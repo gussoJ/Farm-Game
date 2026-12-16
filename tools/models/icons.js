@@ -118,6 +118,9 @@ window.drawIcons = async (folder) => {
     carrot: [models.prop("Carrot_Crop"), { tilt: 0.2, turn: 0.5, roll: -0.7 }],
     tomato: [models.prop("Tomato_Crop"), { tilt: 0.5, turn: 0.3, roll: -0.12 }],
     pumpkin: [models.prop("Pumpkin_Crop"), { tilt: 0.35, turn: 0.3, roll: -0.08 }],
+    soup: [models.prop("DishSoup"), { tilt: 0.75, turn: 0, roll: 0 }],
+    sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
+    pie: [models.prop("DishPie"), { tilt: 0.85, turn: 0.3, roll: 0 }],
     seeds: [models.prop("Carrot_1"), { tilt: 0.35, turn: 0.2, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
   };

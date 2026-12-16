@@ -10,7 +10,7 @@ import { createKitchenSet, TORCHES } from "./kitchenSet";
 import { createRing } from "./ring";
 import { createStove } from "./stove";
 
-const BOARD_TOP = 1;
+const BOARD_TOP = 0.93;
 const CHOP_RING_HEIGHT = 1.95;
 const TORCH_FIRE = { y: 1.56, height: 0.62 } as const;
 /** Torches burn low by day. */

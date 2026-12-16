@@ -10,20 +10,23 @@ import {
   NIGHT_BASE_SLUGS,
   NIGHT_MAX_SLUGS,
   NIGHT_SECONDS,
+  NIGHT_MIN_SLUGS,
+  NIGHT_SLUGS_PER_CROP,
   NIGHT_SLUGS_PER_DAY,
-  NIGHT_SPAWN_SECONDS,
   PLAYER_MAX_HP,
   SHOOTER,
   SLUG,
 } from "./tuning";
 
+/** The most slugs a night can bring. */
 export function slugsForNight(day: number): number {
   return Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (day - 1));
 }
 
-/** Seconds between arrivals on the given night. */
-export function slugInterval(day: number): number {
-  return NIGHT_SPAWN_SECONDS / slugsForNight(day);
+/** How many slugs tonight's field attracts. A farm that is struggling gets a night it can handle. */
+function slugsTonight({ day, tiles }: Farm): number {
+  const planted = tiles.filter((tile) => tile.crop).length;
+  return Math.min(slugsForNight(day), Math.max(NIGHT_MIN_SLUGS, Math.floor(planted * NIGHT_SLUGS_PER_CROP)));
 }
 
 function ammoForNight(day: number): number {
@@ -57,7 +60,8 @@ function trample(farm: Farm, count: number): Farm {
 
 /** Dawn. The farm is never lost: a bad night only costs crops. */
 export function endNight(world: World, cropsTrampled: number): World {
-  const farm = trample(world.farm, cropsTrampled);
+  const planted = world.farm.tiles.filter((tile) => tile.crop).length;
+  const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, random] = orderFor(farm.day + 1, farm.random);
   const missingAmmo = Math.max(0, ammoForNight(farm.day + 1) - total(farm.byproducts));
   return {
@@ -115,7 +119,7 @@ export function stepClock(world: World, seconds: number): World {
           ...farm,
           phase: "night",
           secondsLeft: NIGHT_SECONDS,
-          slugsToCome: slugsForNight(farm.day),
+          slugsToCome: slugsTonight(farm),
           nextSlugIn: 0,
         },
       };

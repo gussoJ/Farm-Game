@@ -8,7 +8,7 @@ import { DISH_ITEMS, type Items } from "./items";
 import { createRing, potRing } from "./ring";
 
 /** Where a pot stands on the stove, and the fire below it, in meters above the ground. */
-const TOP = 0.88;
+const TOP = 0.9;
 const FIRE = { y: 0.74, radius: 0.43, count: 8, height: 0.5 } as const;
 const RING_HEIGHT = 2.2;
 const POT_SCALE = 0.95;

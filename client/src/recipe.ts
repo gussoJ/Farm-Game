@@ -1,8 +1,10 @@
 import { DISH_IDS } from "../../shared/economy";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import type { DishId } from "../../shared/state";
-import { DISHES } from "../../shared/tuning";
+import type { CropCounts, CropId, DishId } from "../../shared/state";
+import { CROPS, DISHES } from "../../shared/tuning";
+
+export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 
 /** Dishes of one kind that are delivered, cooking, or in someone's hands. */
 function underWay({ crate, stoves, players }: View, dish: DishId): number {
@@ -20,6 +22,13 @@ export function suggestDish(view: View): DishId {
   const byPrice = [...DISH_IDS].sort((a, b) => DISHES[b].price - DISHES[a].price);
   const possible = (dish: DishId) => hasCropsFor(view.crops, dish);
   return missing.find(possible) ?? byPrice.find(possible) ?? missing[0] ?? "soup";
+}
+
+/** The next kind of seed the farm has any of. Stays on the current one if there is no other. */
+export function nextCrop(crop: CropId, seeds: CropCounts): CropId {
+  const at = CROP_IDS.indexOf(crop);
+  const others = [...CROP_IDS.slice(at + 1), ...CROP_IDS.slice(0, at)];
+  return others.find((other) => seeds[other] > 0) ?? crop;
 }
 
 export function nextDish(dish: DishId): DishId {
