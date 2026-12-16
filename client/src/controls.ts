@@ -15,6 +15,8 @@ interface Options {
   readonly canvas: HTMLCanvasElement;
   readonly send: (action: Action) => void;
   readonly groundAt: (clientX: number, clientY: number) => Point | null;
+  /** Ends with the game. */
+  readonly signal: AbortSignal;
 }
 
 export interface Pointing {
@@ -27,7 +29,7 @@ export interface Pointing {
 }
 
 /** Mouse, tools and the interact key. Walking lives in input.ts. */
-export function createControls({ canvas, send, groundAt }: Options) {
+export function createControls({ canvas, send, groundAt, signal }: Options) {
   let pointer: { readonly x: number; readonly y: number } | null = null;
   let mouseHeld = false;
   /** Pressed since the last frame, so a click shorter than a frame still counts. */
@@ -40,6 +42,7 @@ export function createControls({ canvas, send, groundAt }: Options) {
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
   let lastUse = { tool: "", tile: -1, at: 0 };
+  let paused = false;
 
   const shoot = (down: boolean) => {
     if (shooting === down) return;
@@ -73,35 +76,35 @@ export function createControls({ canvas, send, groundAt }: Options) {
     releaseInteract();
   };
 
-  canvas.addEventListener("pointermove", (event) => (pointer = { x: event.clientX, y: event.clientY }));
+  canvas.addEventListener("pointermove", (event) => (pointer = { x: event.clientX, y: event.clientY }), { signal });
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     pointer = { x: event.clientX, y: event.clientY };
     mouseHeld = true;
     clicked = true;
-  });
+  }, { signal });
   window.addEventListener("pointerup", () => {
     mouseHeld = false;
-  });
-  window.addEventListener("blur", releaseAll);
+  }, { signal });
+  window.addEventListener("blur", releaseAll, { signal });
   // The browser can take over mid-press, and then never reports the release.
-  window.addEventListener("pointercancel", releaseAll);
+  window.addEventListener("pointercancel", releaseAll, { signal });
   canvas.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     releaseAll();
-  });
+  }, { signal });
   window.addEventListener("keydown", (event) => {
-    if (event.repeat || event.metaKey || event.ctrlKey) return;
+    if (paused || event.repeat || event.metaKey || event.ctrlKey) return;
     const picked = /^Digit[1-3]$/.test(event.code) ? TOOLS[Number(event.code.slice(-1)) - 1] : undefined;
     if (picked) pick(picked);
     if (event.code === "KeyE") {
       interactHeld = true;
       interactWanted = true;
     }
-  });
+  }, { signal });
   window.addEventListener("keyup", (event) => {
     if (event.code === "KeyE") releaseInteract();
-  });
+  }, { signal });
 
   function sendAim(angle: number, now: number): void {
     if (now - sentAngleAt < 1000 / AIM_HZ) return;
@@ -143,6 +146,11 @@ export function createControls({ canvas, send, groundAt }: Options) {
 
   return {
     pick,
+    /** While paused, keys do nothing and everything held is let go. An open screen already keeps the mouse off the farm. */
+    setPaused(next: boolean): void {
+      paused = next;
+      releaseAll();
+    },
     /** Sends everything again after a reconnect, because the server starts from scratch. */
     resend(): void {
       shooting = false;

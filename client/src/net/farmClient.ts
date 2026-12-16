@@ -13,6 +13,8 @@ interface Options {
   /** Called on joining and after every change, with the whole up-to-date farm. */
   readonly onView?: (view: View, joined: boolean) => void;
   readonly onEvent?: (event: GameEvent) => void;
+  /** Leaves the farm. */
+  readonly signal: AbortSignal;
 }
 
 export interface FarmClient extends Connection {
@@ -24,7 +26,7 @@ export interface FarmClient extends Connection {
 }
 
 /** Joins a farm and keeps a complete, current copy of it. */
-export function joinFarm({ code, identity, create, onStatus, onView, onEvent }: Options): FarmClient {
+export function joinFarm({ code, identity, create, onStatus, onView, onEvent, signal }: Options): FarmClient {
   let view: View | null = null;
   let slot: Slot | null = null;
   let timedAt = 0;
@@ -34,6 +36,7 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent }: 
     identity,
     create,
     onStatus,
+    signal,
     onMessage: (message) => {
       if (message.type === "pong") return;
       if (message.type === "welcome") {

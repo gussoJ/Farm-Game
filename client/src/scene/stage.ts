@@ -134,6 +134,10 @@ export function createStage(canvas: HTMLCanvasElement) {
   }
 
   return {
+    enterTitle: (): void => {
+      onTitle = true;
+      resize();
+    },
     leaveTitle: (): void => {
       onTitle = false;
       resize();

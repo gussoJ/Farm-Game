@@ -25,6 +25,9 @@ export interface Frame {
   readonly highlight: number | null;
 }
 
+/** Long enough for every seed to land and every slug to finish dying, in seconds. */
+const CLEAR_SECONDS = 10;
+
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
   crop: "carrot",
@@ -48,6 +51,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models) {
     groundAt: stage.groundAt,
     leaveTitle: stage.leaveTitle,
     screenAt: stage.screenAt,
+
+    /** Clears away the farm that was just left, so the title has the stage to itself. */
+    enterTitle(): void {
+      for (const { farmer } of farmers) farmer.root.visible = false;
+      slugs.update([], CLEAR_SECONDS);
+      seeds.update(CLEAR_SECONDS);
+      stage.enterTitle();
+    },
 
     /** Shows something that just happened. */
     react(event: GameEvent): void {

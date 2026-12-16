@@ -79,6 +79,101 @@
         </div>
       </footer>
     </div>
+    <!-- Settings and credits: ui/settingsScreen.ts, ui/credits.ts, ui/screens.css -->
+    <nav id="menu" aria-label="Menu" hidden>
+      <button id="open-settings" class="sign" aria-haspopup="dialog">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle class="teeth" cx="16" cy="16" r="12" pathLength="16" />
+          <circle class="wheel" cx="16" cy="16" r="7.5" />
+        </svg>
+        <span>Settings</span>
+      </button>
+      <button id="open-credits" class="sign" aria-haspopup="dialog">Credits</button>
+    </nav>
+
+    <dialog id="settings" class="screen sign" aria-labelledby="settings-title">
+      <div class="scroll">
+        <header>
+          <h2 id="settings-title">Settings</h2>
+          <form method="dialog"><button class="primary">Done</button></form>
+        </header>
+        <p id="still-running">The game keeps running while this is open.</p>
+
+        <section id="choices" aria-label="Sound and picture">
+          <div class="volume">
+            <label for="music">Music volume</label>
+            <output id="music-level" for="music"></output>
+            <input id="music" type="range" min="0" max="1" step="0.05" />
+          </div>
+          <div class="volume">
+            <label for="effects">Effects volume</label>
+            <output id="effects-level" for="effects"></output>
+            <input id="effects" type="range" min="0" max="1" step="0.05" />
+          </div>
+          <div class="toggle">
+            <label for="shake">Screen shake</label>
+            <span id="shake-state" aria-hidden="true"></span>
+            <input id="shake" type="checkbox" role="switch" />
+          </div>
+          <fieldset aria-describedby="quality-hint">
+            <legend>Graphics quality</legend>
+            <label><input id="quality-low" type="radio" name="quality" /><span>Low</span></label>
+            <label><input id="quality-medium" type="radio" name="quality" /><span>Medium</span></label>
+            <label><input id="quality-high" type="radio" name="quality" /><span>High</span></label>
+            <p id="quality-hint">Pick a lower one if the game feels slow.</p>
+          </fieldset>
+        </section>
+
+        <section aria-labelledby="controls-title">
+          <h3 id="controls-title">Controls</h3>
+          <dl id="controls"></dl>
+        </section>
+
+        <section id="this-farm" aria-labelledby="this-farm-title">
+          <h3 id="this-farm-title">Farm <strong id="this-farm-code"></strong></h3>
+          <p>This farm is saved on the server. You can leave now and come back later with the same code.</p>
+          <div class="actions">
+            <button id="copy-invite">Copy invite link</button>
+            <button id="leave-farm">Leave the farm</button>
+          </div>
+          <p id="invite-note" role="status"></p>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="credits" class="screen sign" aria-labelledby="credits-title">
+      <div class="scroll">
+        <header>
+          <h2 id="credits-title">Credits</h2>
+          <form method="dialog"><button class="primary">Done</button></form>
+        </header>
+        <p>Farm Game is built on work that other people gave away for free. Thank you.</p>
+        <dl>
+          <div>
+            <dt>3D models</dt>
+            <dd><a href="https://quaternius.com" target="_blank" rel="noopener noreferrer">Quaternius</a> CC0 1.0, public domain</dd>
+          </div>
+          <div>
+            <dt>Lettering</dt>
+            <dd><a href="https://github.com/EkType/Baloo2" target="_blank" rel="noopener noreferrer">Baloo 2</a> SIL Open Font License 1.1</dd>
+            <dd><a href="https://github.com/erikdkennedy/figtree" target="_blank" rel="noopener noreferrer">Figtree</a> SIL Open Font License 1.1</dd>
+          </div>
+          <div>
+            <dt>3D drawing</dt>
+            <dd><a href="https://threejs.org" target="_blank" rel="noopener noreferrer">three.js</a> MIT License</dd>
+          </div>
+          <div>
+            <dt>Online play</dt>
+            <dd><a href="https://github.com/cloudflare/partykit/tree/main/packages/partyserver" target="_blank" rel="noopener noreferrer">PartyServer</a> ISC License</dd>
+          </div>
+          <div>
+            <dt>Sound</dt>
+            <dd><a href="https://github.com/KilledByAPixel/ZzFX" target="_blank" rel="noopener noreferrer">ZzFX</a> MIT License</dd>
+          </div>
+        </dl>
+        <p>Links open in a new tab.</p>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
