@@ -14,6 +14,7 @@ export interface Models {
   readonly prop: (name: string) => BufferGeometry;
   readonly farmer: AnimatedModel;
   readonly slug: AnimatedModel;
+  readonly crow: AnimatedModel;
 }
 
 export function meshesIn(root: Object3D): Mesh[] {
@@ -39,13 +40,13 @@ export function merge(geometries: readonly BufferGeometry[]): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 2 MB in total. */
+/** Loads every model the farm needs. About 3 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
-  const [props, farmer, slug] = await Promise.all(
-    ["props.glb", "farmer.glb", "slug.glb"].map((file) => loader.loadAsync(file)),
+  const [props, farmer, slug, crow] = await Promise.all(
+    ["props.glb", "farmer.glb", "slug.glb", "crow.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!props || !farmer || !slug) throw new Error("A model file is missing");
+  if (!props || !farmer || !slug || !crow) throw new Error("A model file is missing");
 
   const painted = new Map(
     props.scene.children.map((group) => {
@@ -61,5 +62,6 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
     },
     farmer: animated(farmer),
     slug: animated(slug),
+    crow: animated(crow),
   };
 }

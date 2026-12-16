@@ -3,6 +3,7 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { CROW_COLORS } from "../../client/src/art/palette";
 
 /** The FBX files are in centimeters. The game uses meters. */
 const FBX_SCALE = 0.01;
@@ -18,8 +19,30 @@ const meshesIn = (root) => {
 /** Colors come from the game's palette by material name, so only the name matters. */
 const named = (name) => new THREE.MeshStandardMaterial({ name });
 
+/** Enlarges each separate piece around its own middle. Takes triangles that do not share points. */
+function swell(geometry, factor) {
+  const { position } = geometry.attributes;
+  const points = Array.from({ length: position.count }, (_, index) => new THREE.Vector3().fromBufferAttribute(position, index));
+  const keys = points.map((point) => point.toArray().map((value) => value.toFixed(4)).join());
+  const links = new Map(keys.map((key) => [key, key]));
+  const pieceOf = (key) => (links.get(key) === key ? key : pieceOf(links.get(key)));
+  for (let index = 0; index < keys.length; index += 3) {
+    for (const next of [index + 1, index + 2]) links.set(pieceOf(keys[next]), pieceOf(keys[index]));
+  }
+  const boxes = new Map();
+  points.forEach((point, index) => {
+    const piece = pieceOf(keys[index]);
+    boxes.set(piece, (boxes.get(piece) ?? new THREE.Box3()).expandByPoint(point));
+  });
+  points.forEach((point, index) => {
+    const middle = boxes.get(pieceOf(keys[index])).getCenter(new THREE.Vector3());
+    position.setXYZ(index, ...point.sub(middle).multiplyScalar(factor).add(middle).toArray());
+  });
+  return geometry;
+}
+
 /** One mesh per model, with one part per material. */
-async function prop({ name, file }) {
+async function prop({ name, file, fruit }) {
   const root = await new FBXLoader().loadAsync(urlOf(file));
   root.scale.multiplyScalar(FBX_SCALE);
   root.updateMatrixWorld(true);
@@ -39,10 +62,12 @@ async function prop({ name, file }) {
       parts.set(material, [...(parts.get(material) ?? []), part]);
     }
   }
+  if (fruit && !parts.has(fruit.material)) throw new Error(`${name} has no ${fruit.material} fruit`);
   const group = new THREE.Group();
   group.name = name;
   for (const [material, geometries] of parts) {
-    const mesh = new THREE.Mesh(mergeVertices(mergeGeometries(geometries)), named(material));
+    const part = mergeGeometries(geometries);
+    const mesh = new THREE.Mesh(mergeVertices(fruit?.material === material ? swell(part, fruit.size) : part), named(material));
     mesh.name = `${name}_${material}`;
     group.add(mesh);
   }
@@ -111,8 +136,8 @@ async function farmer({ file, shooter, clips, strides }) {
   return { scene, animations: kept, notes: [...notes, `shooter parts: ${gun.length}`] };
 }
 
-/** The slug's colors live in a texture. Copies them onto the points, so it can share the game's material. */
-async function slug({ file, clips }) {
+/** The monsters' colors live in a texture. Copies them onto the points, so they can share the game's material. */
+async function monster({ file, clips, name, recolor }) {
   const { scene, animations } = await loadGltf(file);
   for (const mesh of meshesIn(scene)) {
     const { image } = mesh.material.map;
@@ -127,18 +152,47 @@ async function slug({ file, clips }) {
       const x = Math.min(image.width - 1, Math.floor((uv.getX(index) % 1) * image.width));
       const y = Math.min(image.height - 1, Math.floor((uv.getY(index) % 1) * image.height));
       const at = (y * image.width + x) * 4;
-      color.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace).toArray(colors, index * 3);
+      color.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace);
+      if (recolor) color.setHex(recolor(color.getHex(), boneOf(mesh, index)));
+      color.toArray(colors, index * 3);
     }
     mesh.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     mesh.geometry.deleteAttribute("uv");
-    mesh.material = new THREE.MeshStandardMaterial({ name: "Slug", vertexColors: true });
+    mesh.material = new THREE.MeshStandardMaterial({ name, vertexColors: true });
   }
   return { scene, animations: pickClips(animations, clips, scene), notes: [] };
 }
 
+/** The name of the bone that moves a point the most. */
+function boneOf(mesh, index) {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  const weights = [0, 1, 2, 3].map((slot) => skinWeight.getComponent(index, slot));
+  return mesh.skeleton.bones[skinIndex.getComponent(index, weights.indexOf(Math.max(...weights)))].name;
+}
+
+const PIGEON_PARTS = { 0x5c458b: "body", 0xcc9129: "beak", 0x1e1f22: "pupils" };
+const PIGEON_GRAY = 0x8f92a0;
+
+function crowColor(original, bone) {
+  // The pigeon's wing feathers and eyes share one gray. Only the bone tells them apart.
+  const part = original === PIGEON_GRAY ? (bone.startsWith("Wing") ? "feathers" : "eyes") : PIGEON_PARTS[original];
+  if (!part) throw new Error(`The pigeon has an unknown color ${original.toString(16)}`);
+  return CROW_COLORS[part];
+}
+
+/** The pigeon's wings span 4.1 units. This makes it a big, readable crow of about 1.7 meters. */
+const CROW_SCALE = 0.42;
+
+async function crow(job) {
+  const model = await monster({ ...job, name: "Crow", recolor: crowColor });
+  model.scene.scale.setScalar(CROW_SCALE);
+  return model;
+}
+
 async function build(job) {
   if (job.kind === "farmer") return farmer(job);
-  if (job.kind === "slug") return slug(job);
+  if (job.kind === "slug") return monster({ ...job, name: "Slug" });
+  if (job.kind === "crow") return crow(job);
   const scene = new THREE.Scene();
   for (const model of job.models) scene.add(await prop(model));
   return { scene, animations: [], notes: [`${job.models.length} models`] };

@@ -21,13 +21,18 @@ function find(ending) {
 }
 
 const props = [
-  ...["Carrot_1", "Carrot_2", "Carrot_3", "Carrot_4", "Carrot_Crop"],
-  ...["SmallBarn", "Well", "Fence", "Silo", "Windmill"],
+  ...["Carrot", "Tomato", "Pumpkin"].flatMap((crop) => ["1", "2", "3", "4", "Crop"].map((stage) => `${crop}_${stage}`)),
+  ...["SmallBarn", "OpenBarn", "ChickenCoop", "Well", "Fence", "Silo", "Windmill"],
   ...["CommonTree_1", "CommonTree_2", "CommonTree_3", "BirchTree_2", "PineTree_2", "Bush_1", "Bush_2"],
   ...["Grass_Short", "Flowers", "Rock_2", "Rock_Moss_4", "WoodLog", "TreeStump"],
 ];
+/** Ripe fruit is drawn larger than life. At its true size it cannot be seen from the game's camera. */
+const fruit = {
+  Tomato_4: { material: "Red", size: 2.6 },
+  Pumpkin_4: { material: "Orange", size: 1.6 },
+};
 const jobs = {
-  "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`) })) },
+  "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
   "farmer.glb": {
     kind: "farmer",
     file: find("Individual Characters/glTF/Farmer.gltf"),
@@ -39,6 +44,11 @@ const jobs = {
     kind: "slug",
     file: find("Blob/glTF/PinkBlob.gltf"),
     clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death"],
+  },
+  "crow.glb": {
+    kind: "crow",
+    file: find("Flying/glTF/Pigeon.gltf"),
+    clips: ["Fast_Flying", "Flying_Idle", "Headbutt", "HitReact", "Death"],
   },
 };
 

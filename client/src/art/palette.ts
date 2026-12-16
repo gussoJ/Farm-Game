@@ -28,6 +28,8 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
   DarkGreen: "pine",
   DarkGreen2: "pine",
   LightOrange: "carrot",
+  Orange: "carrot",
+  Red: "red",
   DarkRed: "red",
   LightRed: "red",
   White: "cream",
@@ -78,6 +80,15 @@ export function farmerColor(material: string, slot: Slot): number {
 
 /** Nothing else on the farm is pink, so a slug stands out on grass, soil and in the dark. */
 export const SLUG_COLOR = 0xf0788c;
+
+/** Nearly black, with lighter wings so each beat shows against the dark. Painted on by tools/models/convert.mjs. */
+export const CROW_COLORS = {
+  body: INK,
+  feathers: PALETTE.slate,
+  eyes: PALETTE.cream,
+  pupils: INK,
+  beak: PALETTE.carrot,
+} as const;
 
 export interface Mood {
   /** Background and fog. */
