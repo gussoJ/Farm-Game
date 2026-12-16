@@ -18,7 +18,7 @@ export function smoothed(before: readonly (Pot | null)[], now: readonly (Pot | n
 export function kitchenLoops(
   stoves: readonly (Pot | null)[],
   players: readonly Player[],
-): Readonly<Record<LoopName, Point | null>> {
+): Readonly<Record<Extract<LoopName, "chop" | "sizzle" | "alarm">, Point | null>> {
   // Without both players the farm stands still, and a frozen pot must not beep until someone comes back.
   if (players.length < PLAYER_SLOTS.length) return { chop: null, sizzle: null, alarm: null };
   const stoveAt = (...stages: readonly StoveStage[]): Point | null =>

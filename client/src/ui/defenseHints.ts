@@ -1,0 +1,65 @@
+import { canAfford, craftCost } from "../../../shared/crafting";
+import type { View } from "../../../shared/snapshot";
+import type { Buildable, Player, Tool } from "../../../shared/state";
+import { inStock } from "../../../shared/structures";
+import { CROWS_FROM_DAY, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
+import { BUILD_NAMES, listCrops, RECIPE_NAMES, WEAPON_NAMES } from "../names";
+import { suggestRecipe } from "../recipe";
+import { BUILDABLES } from "../toolbelt";
+import { type Hint, hint } from "./hint";
+import { ammoName } from "./hotbar";
+import type { Learned } from "./learned";
+
+const WHERE: Readonly<Record<Buildable, string>> = {
+  wall: "Click free ground where slugs come from. They have to chew through it.",
+  turret: "Click free ground next to the field.",
+  sprinkler: "Click a tile in the field. It waters that one and all around it.",
+};
+
+/** For whatever the farm owns and has never put anywhere. */
+function placeHint(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
+  const item = BUILDABLES.find(
+    (each) => !learned.has(each) && inStock(view, each) > 0 && (view.phase !== "night" || each === "wall") && !view.structures.some(({ kind }) => kind === each),
+  );
+  if (!item) return null;
+  return hint(self, `Place the ${BUILD_NAMES[item]}`, tool === item ? WHERE[item] : `Press [4] until you hold it.`);
+}
+
+function craftHint(view: View, self: Player, learned: Learned): Hint | null {
+  const recipe = suggestRecipe(view);
+  if (view.phase !== "dusk" || learned.has("craft") || !canAfford(view, recipe)) return null;
+  return hint(self, `Make a ${RECIPE_NAMES[recipe]}`, `Press [E] at the workbench. It takes ${listCrops(craftCost(view, recipe) ?? {})}.`, WORKBENCH);
+}
+
+function switchHint(view: View, self: Player, learned: Learned): Hint | null {
+  const weapon = (["crossbow", "mortar"] as const).find((each) => view.weapons[each] > 0);
+  if (!weapon || learned.has("switch")) return null;
+  return hint(self, `Try the ${WEAPON_NAMES[weapon]}`, `Press [3] until you hold it. It shoots ${ammoName(weapon)}.`);
+}
+
+function crowHint(view: View, self: Player, learned: Learned): Hint | null {
+  if (view.day < CROWS_FROM_DAY || learned.has("crow")) return null;
+  return view.crows.length > 0
+    ? hint(self, "Shoot the crow", "Turrets cannot hit it, and it flies over walls.")
+    : hint(self, "Crows come tonight", "They fly over walls, and turrets cannot hit them.");
+}
+
+/** Hints about defending the farm. Each comes up on whatever day it first matters, the most urgent one first. */
+export function defenseHint(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
+  if (view.phase === "morning") return null;
+  const isDark = view.phase === "night";
+  if (self.hp === 0) return learned.has("ping") ? null : hint(self, "Call your partner", "Press [F] to show where you are.");
+  if (isDark && self.hp < PLAYER_MAX_HP && !learned.has("roll")) {
+    return hint(self, "Get away from slugs", "Press [Space] to roll. Nothing can bite you while you do.");
+  }
+  const place = placeHint(view, self, tool, learned);
+  if (view.phase === "day") return place;
+  const pointing = isDark && view.day > 1 && !learned.has("ping");
+  return (
+    place ??
+    craftHint(view, self, learned) ??
+    switchHint(view, self, learned) ??
+    crowHint(view, self, learned) ??
+    (pointing ? hint(self, "Point things out", "Press [F], and your partner sees what you point at.") : null)
+  );
+}

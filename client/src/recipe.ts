@@ -32,7 +32,7 @@ export function nextCrop(crop: CropId, seeds: CropCounts): CropId {
   return others.find((other) => seeds[other] > 0) ?? crop;
 }
 
-const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "wall"];
+export const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "wall"];
 
 /** What the workbench offers by default: a weapon the farm can pay for, then a wall, then whatever to save up for. */
 export function suggestRecipe(view: View): Recipe {

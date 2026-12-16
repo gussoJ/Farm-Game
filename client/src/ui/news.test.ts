@@ -53,6 +53,13 @@ describe("the van leaving", () => {
   });
 });
 
+test("a new weapon is news for both players, a wall is not", () => {
+  const crafted = { type: "crafted", slot: 1, recipe: "crossbow", level: 1 } as const;
+  expect(newsFor(crafted, viewWith())).toMatchObject({ title: "You have a Carrot Crossbow!", detail: "Both of you can use it. Press 3 to switch weapons." });
+  expect(newsFor({ ...crafted, level: 2 }, viewWith())?.title).toBe("Carrot Crossbow, level 2");
+  expect(newsFor({ ...crafted, recipe: "wall" }, viewWith())).toBeNull();
+});
+
 test("everything else stays quiet", () => {
   expect(newsFor({ type: "done", stove: 0 }, viewWith())).toBeNull();
 });

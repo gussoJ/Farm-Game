@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
-import type { Buildable, Farm, Player, World } from "./state";
-import { inStock } from "./structures";
+import { isInside } from "./movement";
+import { type Buildable, distance, type Farm, type Player, type World } from "./state";
+import { freeSpot, inStock, solidsOf } from "./structures";
 import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { GRID, KITCHEN, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
 
@@ -228,5 +229,25 @@ describe("the Scarecrow Turret", () => {
     const slugs = [aSlug({ id: 10, x: spot.x + 4, z: spot.z, slowed: 60 })];
     const after = run(guarded({ crows, slugs }), 0.6);
     expect(after.events.filter((event) => event.type === "hit")).toMatchObject([{ enemy: "slug" }]);
+  });
+});
+
+describe("a free spot for someone who joins", () => {
+  const spawn = { x: -1.5, z: -2.5 };
+  const wallAt = (square: number, id: number) => aStructure({ id, kind: "wall", square });
+
+  test("is where they were, if nothing stands there", () => {
+    expect(freeSpot({ structures: [] }, spawn)).toBe(spawn);
+  });
+
+  test("is close by and clear of every wall, if someone built on it", () => {
+    const square = squareAt(spawn);
+    if (square === null) throw new Error("no square there");
+    const structures = [square, square + 1, square - 1].map(wallAt);
+
+    const spot = freeSpot({ structures }, spawn);
+
+    expect(solidsOf({ structures }).some((box) => isInside(spot, box, PLAYER_RADIUS))).toBe(false);
+    expect(distance(spot, spawn)).toBeLessThan(TILE_SIZE * 2.5);
   });
 });

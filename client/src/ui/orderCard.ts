@@ -2,11 +2,23 @@ import { isOrderMet } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { DishId } from "../../../shared/state";
 import { DISH_NAMES } from "../names";
-import { copyOf, iconOf, onChange } from "./draw";
+import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
-import { orderLines, tipFor, type VanStatus, vanStatus } from "./order";
+import { orderLines, orderNews, tipFor, type VanStatus, vanStatus } from "./order";
 import { clockText } from "./sky";
 import { createStreak } from "./streak";
+
+/** How long the whole card stays after something on it changed, in milliseconds. */
+const READ_MS = 6000;
+
+/** One ring for each dish ordered, ticked for each one handed over. */
+function ticksFor(needed: number, done: number): readonly HTMLElement[] {
+  return Array.from({ length: needed }, (_, index) => {
+    const tick = copyOf("#tick");
+    tick.classList.toggle("done", index < done);
+    return tick;
+  });
+}
 
 /** Fills `list` with a tile per dish. Ticks that were not there before pop in. */
 export function createOrderLines(list: HTMLElement) {
@@ -18,13 +30,9 @@ export function createOrderLines(list: HTMLElement) {
         const line = copyOf("#order-line");
         Object.assign(element("img", HTMLImageElement, line), { src: iconOf(dish) });
         setText(element(".dish-name", HTMLElement, line), DISH_NAMES[dish]);
-        const ticks = element(".ticks", HTMLElement, line);
-        for (let index = 0; index < needed; index += 1) {
-          const tick = copyOf("#tick");
-          tick.classList.toggle("done", index < done);
-          tick.classList.toggle("fresh", !first && index < done && index >= (ticked[dish] ?? 0));
-          ticks.append(tick);
-        }
+        const ticks = ticksFor(needed, done);
+        ticks.forEach((tick, index) => tick.classList.toggle("fresh", !first && index < done && index >= (ticked[dish] ?? 0)));
+        element(".ticks", HTMLElement, line).append(...ticks);
         setText(element(".extra", HTMLElement, line), extra > 0 ? `+${extra}` : "");
         setText(element(".unseen", HTMLElement, line), `${done} of ${needed} handed over${extra > 0 ? `, ${extra} extra` : ""}`);
         line.classList.toggle("complete", done === needed);
@@ -68,6 +76,26 @@ function createVan(card: HTMLElement) {
   };
 }
 
+/** The same card in one row: what is missing, and when the van comes or what it still pays. Screen readers get the whole card. */
+function createBrief() {
+  const list = element("#brief-lines", HTMLElement);
+  const when = element("#brief-when", HTMLElement);
+  const draw = onChange<string>((json) => {
+    const lines = JSON.parse(json) as ReturnType<typeof orderLines>;
+    list.replaceChildren(
+      ...lines.map(({ dish, needed, done, extra }) => {
+        const line = document.createElement("li");
+        line.append(icon(dish), ...ticksFor(needed, done), extra > 0 ? `+${extra}` : "");
+        return line;
+      }),
+    );
+  });
+  return (view: View, van: VanStatus): void => {
+    draw(JSON.stringify(orderLines(view)));
+    if (van.kind !== "away") setText(when, van.kind === "here" ? `${van.percent}%` : clockText(van.seconds));
+  };
+}
+
 /** The one cream sign: what the van wants, how long is left, and what it pays. Once the day is over, a small note takes its place. */
 export function createOrderCard() {
   const card = element("#order", HTMLElement);
@@ -76,7 +104,10 @@ export function createOrderCard() {
   const result = element("#settled-result", HTMLElement);
   const drawLines = createOrderLines(element("#order-lines", HTMLElement));
   const drawVan = createVan(card);
-  const drawStreak = createStreak(card);
+  const drawBrief = createBrief();
+  const drawStreak = createStreak(element("#order-whole", HTMLElement));
+  let readUntil = 0;
+  const notice = onChange<string>(() => (readUntil = performance.now() + READ_MS));
   const drawSettledStreak = createStreak(settled);
 
   return (view: View, secondsLeft: number): void => {
@@ -91,6 +122,9 @@ export function createOrderCard() {
     }
     if (card.hidden) return;
     drawLines(view);
+    drawBrief(view, van);
+    notice(orderNews(view, van));
+    card.classList.toggle("brief", performance.now() > readUntil);
     drawVan(view, van);
     drawStreak(view);
     stamp.hidden = !isOrderMet(view);

@@ -31,7 +31,7 @@ function recover(crow: Crow, seconds: number): Crow {
 
 /**
  * Flies straight over everything to the nearest crop, lands, eats it, and leaves.
- * A hit scares it off the farm for a while. With no crop left it waits out there too.
+ * A hit scares it off the farm for a while. With no crop left it goes for good, so it cannot hold up the dawn.
  */
 function stepCrow(moved: Moved, before: Crow, seconds: number): Moved {
   const crow = recover(before, seconds);
@@ -43,7 +43,8 @@ function stepCrow(moved: Moved, before: Crow, seconds: number): Moved {
   }
   const goal = meal ?? nearestExit(crow, CROW.hideDistance);
   const spot = moveToward(crow, goal, CROW.speed * (crow.slowed > 0 ? SLOWED_SPEED : 1) * seconds);
-  if (crow.full && distance(spot, goal) === 0) {
+  const isDone = crow.full || (!meal && crow.scared === 0);
+  if (isDone && distance(spot, goal) === 0) {
     return { ...moved, farm: { ...moved.farm, crows: moved.farm.crows.filter(({ id }) => id !== crow.id) } };
   }
   const isLanding = meal && distance(spot, meal) < CROW.landingDistance;

@@ -14,6 +14,7 @@ import {
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
 import { newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
+import { freeSpot } from "../../shared/structures";
 import {
   DAY_SECONDS,
   IDLE_LIMIT_MS,
@@ -137,7 +138,9 @@ export class FarmServer extends Server<Env> {
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
     const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
-    const player: Player = { ...(this.away.get(token) ?? newPlayer(slot, name)), slot, name };
+    const known = this.away.get(token) ?? newPlayer(slot, name);
+    const { x, z } = freeSpot(world.farm, known);
+    const player: Player = { ...known, x, z, slot, name };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;

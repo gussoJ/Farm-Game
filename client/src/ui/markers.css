@@ -1,0 +1,97 @@
+/* Arrows: to the partner in the color of their shirt, and in gold to the next thing to do. */
+.pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  font: 700 1rem/1 var(--lettering);
+  text-shadow: 0 1px 4px var(--enamel-deep);
+}
+.pointer svg {
+  width: 48px;
+  height: 48px;
+  fill: var(--carrot);
+  stroke: var(--cream);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.pointer[data-slot="1"] svg {
+  fill: #3f78b0;
+}
+#partner-arrow.down svg {
+  fill: var(--danger);
+}
+#goal svg {
+  fill: var(--gold);
+  stroke: var(--enamel-deep);
+  animation: nudge 600ms ease-in-out infinite alternate;
+}
+@keyframes nudge {
+  to {
+    scale: 1.15;
+  }
+}
+
+
+/* A ping: the pinger's color, and what they mean by it. */
+.pointer .words {
+  padding: 6px 14px 4px;
+  border: 3px solid var(--cream);
+  border-radius: 20px;
+  font-size: 1.25rem;
+  white-space: nowrap;
+  text-shadow: none;
+  color: #3a1d0c;
+  background: var(--carrot);
+}
+.pointer[data-slot="1"] .words {
+  color: #fff;
+  background: #2f6396;
+}
+.ping {
+  z-index: 2;
+  gap: 2px;
+}
+/* On the parts, not on the marker itself, because that would scale its place on the screen too. */
+.ping.danger > * {
+  animation: call 360ms ease-in-out infinite alternate;
+}
+@keyframes call {
+  to {
+    scale: 1.12;
+  }
+}
+.enemy svg {
+  width: 36px;
+  height: 36px;
+  fill: #8f2f1c;
+}
+.enemy img {
+  width: 40px;
+  height: 40px;
+  margin-top: -2px;
+}
+
+/* How the night is ending, in the lettering of the clock. */
+#night-note {
+  margin-top: 4px;
+  font: 700 1.125rem/1.2 var(--lettering);
+  text-wrap: balance;
+  text-shadow:
+    0 0 6px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep),
+    0 -1px 0 var(--enamel-deep),
+    1px 0 0 var(--enamel-deep),
+    -1px 0 0 var(--enamel-deep);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 240ms ease,
+    visibility 240ms;
+}
+#night-note.shown {
+  opacity: 1;
+  visibility: visible;
+}

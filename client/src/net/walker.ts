@@ -24,7 +24,8 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
   let ground: Ground = { speed: 0, solids: [] };
   let keys = STANDING;
   let rollEnds: number | null = null;
-  let rolledAt = -Infinity;
+  /** The server remembers the last roll through a reconnect, and refuses the next one until it has been rested off. */
+  let rolledAt = startedAt - (ROLL.cooldown - start.rollCooldown) * 1000;
   let last = startedAt;
 
   function land(end: number): void {
