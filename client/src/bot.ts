@@ -1,5 +1,5 @@
 import { isReady, tileCenter } from "../../shared/field";
-import { type Axis, distance, type MoveInput, nearest, type Point, type Tool } from "../../shared/state";
+import { type Axis, distance, type MoveInput, nearest, type Point, type Tool, total } from "../../shared/state";
 import { SHOOTER, WELL } from "../../shared/tuning";
 import { type FarmClient, joinFarm, wouldWork } from "./net/farmClient";
 
@@ -70,14 +70,14 @@ function think(bot: FarmClient, { hold, fire, walk }: Body): void {
   if (partner?.hp === 0) {
     fire(false);
     walk(self, partner);
-    if (!self.reviving && wouldWork(view, self, { type: "interact", down: true, tile: null })) {
-      bot.send({ type: "interact", down: true, tile: null });
+    if (!self.reviving && wouldWork(view, self, { type: "interact", down: true, tile: null, dish: null })) {
+      bot.send({ type: "interact", down: true, tile: null, dish: null });
     }
     return;
   }
 
   const slug = nearest(self, view.slugs);
-  if (slug && view.ammo > 0 && distance(self, slug) < SHOOTER.range) {
+  if (slug && total(view.byproducts) > 0 && distance(self, slug) < SHOOTER.range) {
     hold("shooter");
     bot.send({ type: "aim", angle: Math.atan2(slug.z - self.z, slug.x - self.x) });
     fire(true);
@@ -90,8 +90,8 @@ function think(bot: FarmClient, { hold, fire, walk }: Body): void {
   if (thirsty && view.phase !== "night") {
     if (self.water === 0) {
       walk(self, { x: WELL.x + 1.6, z: WELL.z + 1.6 });
-      if (wouldWork(view, self, { type: "interact", down: true, tile: null })) {
-        bot.send({ type: "interact", down: true, tile: null });
+      if (wouldWork(view, self, { type: "interact", down: true, tile: null, dish: null })) {
+        bot.send({ type: "interact", down: true, tile: null, dish: null });
       }
       return;
     }
