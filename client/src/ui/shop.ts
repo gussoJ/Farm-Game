@@ -2,8 +2,8 @@ import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId, GameEvent, Slot } from "../../../shared/state";
 import { CROPS, DISHES } from "../../../shared/tuning";
-import { CROP_IDS } from "../controls";
 import { CROP_NAMES, DISH_NAMES } from "../names";
+import { CROP_IDS } from "../recipe";
 import { copyOf, icon, iconOf, play } from "./draw";
 import { element, setText } from "./elements";
 

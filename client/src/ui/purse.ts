@@ -1,6 +1,6 @@
 import type { View } from "../../../shared/snapshot";
 import { CROP_NAMES } from "../names";
-import { CROP_IDS } from "../controls";
+import { CROP_IDS } from "../recipe";
 import { icon, play, prefersCalm } from "./draw";
 import { element, setText } from "./elements";
 

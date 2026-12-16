@@ -508,12 +508,14 @@
   background: repeating-linear-gradient(90deg, var(--cream) 0 10px, transparent 10px 20px);
 }
 #van-ride {
-  width: calc(100% - 56px);
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: calc(100% - 77px);
 }
 #van-ride img {
-  width: 56px;
+  width: 77px;
   height: 56px;
-  translate: 0 -4px;
 }
 #van-gauge,
 #van-pay {
@@ -868,6 +870,9 @@
   border-radius: 10px;
   font: 800 16px/1 "Figtree", sans-serif;
   box-shadow: 0 4px 0 var(--enamel-deep);
+}
+#other-seeds .next {
+  order: -1;
 }
 #other-seeds img {
   height: 28px;

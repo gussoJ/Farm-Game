@@ -1,7 +1,8 @@
 import type { View } from "../../../shared/snapshot";
 import { type CropId, type Player, type Tool, total } from "../../../shared/state";
-import { CROP_IDS, TOOLS } from "../controls";
+import { TOOLS } from "../controls";
 import { CROP_NAMES } from "../names";
+import { CROP_IDS, nextCrop } from "../recipe";
 import { icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 
@@ -22,7 +23,7 @@ function setPressed(button: HTMLButtonElement, pressed: boolean): void {
   if (button.ariaPressed !== String(pressed)) button.ariaPressed = String(pressed);
 }
 
-/** The other two kinds of seed, in the order the 1 key goes through them. */
+/** The other two kinds of seed, with the one that pressing 1 again picks on top. */
 function createSeedChoice(onPickCrop: Options["onPickCrop"]) {
   const list = element("#other-seeds", HTMLElement);
   const buttons = CROP_IDS.map((crop) => {
@@ -36,10 +37,10 @@ function createSeedChoice(onPickCrop: Options["onPickCrop"]) {
     return { crop, button, count };
   });
   return (seeds: View["seeds"], chosen: CropId): void => {
-    for (const [index, { crop, button, count }] of buttons.entries()) {
+    const next = nextCrop(chosen, seeds);
+    for (const { crop, button, count } of buttons) {
       button.hidden = crop === chosen;
-      const turn = (index - CROP_IDS.indexOf(chosen) + CROP_IDS.length) % CROP_IDS.length;
-      button.style.order = String(turn);
+      button.classList.toggle("next", crop === next);
       button.classList.toggle("none", seeds[crop] === 0);
       setText(count, String(seeds[crop]));
       const label = `${CROP_NAMES[crop].one} seeds, ${seeds[crop]} left`;
