@@ -11,7 +11,7 @@ const CLEARANCE = 36;
 const STEPS = 40;
 /** Signs move rarely, and measuring them is slow. In milliseconds. */
 const MEASURE_EVERY = 250;
-const SIGNS = "#farm, #guide, #sky, #purse, #order, #settled, #signs > .shown, #tray, #menu, #debug";
+const SIGNS = "#farm, #guide, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #tray, #menu, #debug";
 
 export interface Pointer extends Pixel {
   /** Degrees clockwise from pointing right. */
@@ -60,15 +60,15 @@ export function pointTo(at: Pixel, width: number, height: number, signs: readonl
   return { ...free.reduce((closest, each) => (gap(each) < gap(closest) ? each : closest), free[0] ?? best), turn };
 }
 
-/** Where the signs are right now. */
-export function createSignMap(): () => readonly Covered[] {
+/** Where the signs are right now. `more` adds signs that only some arrows have to avoid. */
+export function createSignMap(more = ""): () => readonly Covered[] {
   let measuredAt = -Infinity;
   let signs: readonly Covered[] = [];
   return () => {
     const now = performance.now();
     if (now - measuredAt < MEASURE_EVERY) return signs;
     measuredAt = now;
-    signs = [...document.querySelectorAll(SIGNS)].map((sign) => sign.getBoundingClientRect()).filter(({ width }) => width > 0);
+    signs = [...document.querySelectorAll(SIGNS + more)].map((sign) => sign.getBoundingClientRect()).filter(({ width }) => width > 0);
     return signs;
   };
 }

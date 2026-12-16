@@ -174,7 +174,7 @@
     transform var(--settle);
 }
 #stoves.shown {
-  height: 112px;
+  height: calc(88px + 1.5rem);
   opacity: 1;
   transform: none;
 }
@@ -183,7 +183,8 @@
   padding-top: 8px;
   display: grid;
   justify-items: center;
-  width: 88px;
+  /* Wide enough for its longest label, so the dials never push each other around. */
+  width: max(88px, 6rem);
 }
 #stoves .face {
   position: relative;

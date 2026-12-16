@@ -467,6 +467,18 @@
     position: static;
   }
 }
+@media (max-width: 50em) {
+  /* In the gap the partner's sign leaves. */
+  #title[hidden] ~ #menu {
+    top: 8px;
+    right: auto;
+    left: calc(min(50vw - 12px, 14rem) - 40px);
+  }
+  #title[hidden] ~ #menu #open-settings {
+    width: 48px;
+    min-height: 48px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .screen::backdrop {
     transition: none;

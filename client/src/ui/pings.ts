@@ -8,8 +8,8 @@ import { createPointers } from "./pointers";
 
 /** How long a ping stays up, in milliseconds. */
 const SHOWN_MS = 5000;
-/** Half as wide as the longest marker, in pixels, so it stays clear of the signs. */
-const ROOM = 72;
+/** Half as wide as the longest marker, so it stays clear of the signs. In rem, because its words follow the browser's text size. */
+const ROOM_REM = 4.5;
 
 type Pinged = Extract<GameEvent, { type: "pinged" }>;
 
@@ -58,6 +58,7 @@ export function followPings(pings: readonly Ping[], { slugs, crows }: View, now:
 export function createPings() {
   const said = element("#ping-said", HTMLElement);
   const draw = createPointers("#ping", PLAYER_SLOTS.length);
+  const room = ROOM_REM * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
   let pings: readonly Ping[] = [];
   return {
     add(event: Pinged, view: View, self: Slot): void {
@@ -75,7 +76,7 @@ export function createPings() {
     update(view: View, screenAt: (spot: Point) => Pixel, signs: readonly Covered[]): readonly Slot[] {
       if (pings.length > 0) pings = followPings(pings, view, performance.now());
       const shown = pings.flatMap((ping) => {
-        const pointer = view.phase === "morning" ? null : pointTo(screenAt(ping), window.innerWidth, window.innerHeight, signs, ROOM);
+        const pointer = view.phase === "morning" ? null : pointTo(screenAt(ping), window.innerWidth, window.innerHeight, signs, room);
         return pointer ? [{ ...ping, pointer }] : [];
       });
       draw(shown);

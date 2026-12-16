@@ -174,7 +174,9 @@ function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }
 
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
-  const signs = createSignMap();
+  const signs = createSignMap(", #stoves.shown");
+  /** Without the dials themselves, or they would hide the stoves and so never go away. */
+  const signsBesideDials = createSignMap();
   const drawPartner = createPartnerSign(options.code);
   const drawSky = createSky();
   const drawNight = createNight();
@@ -220,7 +222,8 @@ export function createHud(options: Options) {
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : toEdge(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
       drawNight(view, self, partner, pointAt);
-      stoves.update(state.stoves, KITCHEN.stoves.every((stove) => pointAt(stove) === null), view.phase);
+      const seesStoves = KITCHEN.stoves.every((stove) => pointTo(state.screenAt(stove), window.innerWidth, window.innerHeight, signsBesideDials()) === null);
+      stoves.update(state.stoves, seesStoves, view.phase);
       news.update();
       purse.update(view, state.seconds);
       drawOrder(view, secondsLeft);
