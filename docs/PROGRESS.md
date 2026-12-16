@@ -75,9 +75,25 @@ Still needed before M2 is finished:
 * Playtest by both players. Nobody has heard the sounds yet; they were only measured.
 * Music for day and night. The user picks it. Its place is ready in `client/src/audio/music.ts`.
 
+## In progress: M3, defense
+
+Branch `m3-defense`, built on `m2-cooking`.
+
+Built and joined, with tests:
+
+* Rules: crafting at the workbench, crossbow and mortar with three levels, pumpkin walls, Scarecrow Turret, sprinkler, Big Watering Can, Quick Stove, crows, rolling, pings. Farms saved in M2 are upgraded when opened, and the old save is kept under `save-before-version-3`.
+* World: crows, weapons in both hands, flying shots, landing ring and stains, walls with three damage looks, the turret, the build preview, the workbench, ping pins, gates, a slug with eye stalks and a trail, a downed farmer who crawls.
+* Interface: four tool slots, recipe cards, farm upgrades in the morning shop, enemies left and arrows to the last ones, pings at the screen edge, roll recovery.
+* Sound: 18 new sounds and two loops, made by code like the others.
+* Played in the real game with two players: buying, crafting, building, pinging, rolling, a night with both weapons, slugs chewing through a ring of walls, going down, crawling and being helped up.
+
+Still needed before M3 is finished:
+
+* Playtest by both players.
+
 ## Next
 
-* M3, defense. A list of rules is drafted but nothing is merged.
+* M4, polish. Gaps against the brief: music (the user picks it), a performance pass on integrated graphics, and the looks listed under Known issues.
 
 ## Decisions
 
@@ -116,6 +132,8 @@ Still needed before M2 is finished:
   * Slugs get tougher and faster with the days and come in waves. Crows come from day 3, eat one crop and leave, and never attack players.
   * Crafting the same weapon again improves it, up to level 3. Walls can be moved at any time except in the morning, so nobody can be locked in.
   * Clicking something already built, with something to build in hand, picks it up. A damaged wall falls apart.
+  * Turrets and sprinklers can only be moved by day and at dusk. Walls also at night.
+  * A slug that has eaten goes home, and chews its way out if it has been walled in. Worth watching in a playtest.
 * Taking a deployed version back: farms saved by the newer version cannot be read by the older one. The save from before the upgrade is kept on the server as `save-before-version-N`. Going back from M3 to M2 would mean copying `save-before-version-3` over `save` for each farm, and losing what was played since.
 
 ## Known issues
