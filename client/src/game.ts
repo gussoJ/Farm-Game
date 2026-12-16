@@ -1,13 +1,13 @@
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
-import type { GameEvent, Player } from "../../shared/state";
+import type { Player } from "../../shared/state";
 import { INTERPOLATION_TICKS } from "../../shared/tuning";
 import { startBot } from "./bot";
 import { createControls } from "./controls";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { joinFarm } from "./net/farmClient";
-import { createServerClock, createTrack, type Pose, type Track } from "./net/interpolation";
+import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createPrediction, type Prediction } from "./net/prediction";
 import type { Actor, GameScene } from "./scene/scene";
 import { createDebugOverlay } from "./ui/debugOverlay";
@@ -36,7 +36,9 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
   let slugTracks = new Map<number, Track>();
   let started = false;
 
-  const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: react });
+  const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: (event) => {
+    scene.react(event);
+  } });
   const movement = trackMovement((input) => {
     if (!prediction) return;
     client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
@@ -74,6 +76,7 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       // Keys may already be held when a dropped connection comes back.
       if (prediction) client.send({ type: "move", ...movement(), seq: prediction.setInput(movement(), now) });
     }
+    if (joined) clock.restart();
     clock.hear(view.tick, now);
     if (self) prediction?.reconcile(self);
     if (partner) partnerTrack.push(view.tick, partner);
@@ -85,11 +88,6 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       tracked.set(slug.id, track);
     }
     slugTracks = tracked;
-  }
-
-  function react(event: GameEvent): void {
-    if (event.type === "shot") scene.shoot(event);
-    if (event.type === "hit" || event.type === "killed") scene.stopSeed(event);
   }
 
   const overlay = createOverlay();
@@ -129,8 +127,11 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
     const pointing = controls.update(view, self, at, now);
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
-    const actors: Actor[] = [{ ...at, angle: pointing.angle ?? self.angle, slot: self.slot, downed: self.hp === 0 }];
-    if (partner && partnerPose) actors.push({ ...partnerPose, slot: partner.slot, downed: partner.hp === 0 });
+    const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
+    const actors: Actor[] = [{ ...at, angle, tool: pointing.tool, slot: self.slot, downed: self.hp === 0 }];
+    if (partner && partnerPose) {
+      actors.push({ ...partnerPose, tool: partner.tool, slot: partner.slot, downed: partner.hp === 0 });
+    }
 
     scene.render({
       seconds,
@@ -138,7 +139,7 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       focus: at,
       aim: pointing.aim,
       actors,
-      slugs: [...slugTracks.values()].map((track) => track.at(tick)).filter((pose): pose is Pose => pose !== undefined),
+      slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
       tiles: view.tiles,
       highlight: pointing.highlight,
     });

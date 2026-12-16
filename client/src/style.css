@@ -1,8 +1,30 @@
-/* shortcut: plain layout for building the rules. The real HUD styling, fonts and icons come with the art. */
+/*
+ * The interface is made of old enamel farm signs: deep pine green, a cream edge, sign-painter lettering.
+ * Spacing follows an 8 px scale.
+ */
+@font-face {
+  font-family: "Baloo 2";
+  src: url("/assets/fonts/Baloo2.woff2") format("woff2");
+  font-weight: 500 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("/assets/fonts/Figtree.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
 :root {
-  --ink: #3b2f26;
-  --paper: #fff8e8;
-  --accent: #c9541f;
+  --enamel: #1f4a3d;
+  --enamel-deep: #173a30;
+  --enamel-lit: #2f6653;
+  --cream: #fff0d2;
+  --gold: #f3c052;
+  --carrot: #f28a2b;
+  --night: #6f93d8;
+  --danger: #ff8f70;
+  --lettering: "Baloo 2", ui-rounded, sans-serif;
+  --settle: 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 * {
   box-sizing: border-box;
@@ -13,149 +35,406 @@
 body {
   margin: 0;
   overflow: hidden;
-  font: 16px/1.5 ui-rounded, "Avenir Next", "Segoe UI", sans-serif;
-  color: var(--ink);
-  background: #bfe3e0;
+  font: 500 16px/1.5 "Figtree", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  background: var(--enamel);
+  user-select: none;
 }
 h1,
 h2,
 p {
   margin: 0;
 }
+h1,
+h2,
+button,
+label,
+#clock {
+  font-family: var(--lettering);
+}
 #game {
   display: block;
   touch-action: none;
 }
-.panel {
+
+/* The enamel sign: a cream line set in from the rim, and a lit top edge. */
+.sign {
   padding: 16px;
   border-radius: 16px;
-  background: var(--paper);
-  box-shadow: 0 8px 24px rgb(59 47 38 / 20%);
+  background: var(--enamel);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--cream),
+    0 6px 0 var(--enamel-deep),
+    0 12px 24px rgb(16 40 34 / 35%);
 }
+
 button,
 input {
-  font: inherit;
+  font-size: 16px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
   color: inherit;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 2px solid transparent;
-  border-radius: 12px;
 }
 button {
-  background: #f0dfbd;
+  padding: 8px 16px;
+  font-weight: 700;
+  background: var(--enamel-lit);
   cursor: pointer;
   transition:
-    background 200ms ease-out,
-    transform 200ms ease-out;
+    background-color var(--settle),
+    transform var(--settle),
+    box-shadow var(--settle);
 }
 button:hover:enabled {
-  background: #f7cf8e;
+  background: #3a7a64;
 }
 button:active:enabled {
-  transform: scale(0.97);
+  transform: translateY(3px);
 }
 button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-button[aria-pressed="true"] {
-  border-color: var(--accent);
+.primary {
+  font-size: 20px;
+  color: #3a1d0c;
+  background: var(--gold);
+  box-shadow: 0 4px 0 #b98325;
+}
+.primary:hover:enabled {
+  background: #ffd476;
+}
+.primary:active:enabled {
+  box-shadow: 0 1px 0 #b98325;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
 }
-#create,
-#ready {
-  background: var(--accent);
-  color: #fff;
-}
-#create:hover:enabled,
-#ready:hover:enabled {
-  background: #a94415;
-}
+
+#loading,
 #title {
   position: fixed;
   inset: 0;
+}
+#loading {
   display: grid;
   place-items: center;
+  font: 700 24px var(--lettering);
+}
+
+/* Title: name and sign on the left, the farm itself on the right. */
+#title {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  padding: 32px clamp(24px, 7vw, 112px);
+  pointer-events: none;
+}
+h1 {
+  font-size: clamp(56px, 9vw, 128px);
+  font-weight: 800;
+  line-height: 0.86;
+  max-width: 5ch;
+  color: var(--cream);
+  -webkit-text-stroke: 14px var(--enamel);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 6px 0 var(--enamel-deep));
 }
 #lobby {
   display: grid;
-  gap: 16px;
-  width: min(360px, calc(100vw - 32px));
+  gap: 8px;
+  width: min(360px, 100%);
+  padding: 24px;
+  pointer-events: auto;
 }
 #lobby label {
+  font-weight: 600;
+}
+input {
+  width: 100%;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-weight: 600;
+  color: #23352d;
+  background: var(--cream);
+  user-select: text;
+}
+#create {
+  margin: 8px 0 16px;
+}
+.join {
   display: grid;
+  grid-template-columns: 1fr auto;
   gap: 8px;
 }
-#lobby input {
-  background: #fff;
-  border-color: #d9c7a3;
-}
-#code,
-#farm-code {
+#code {
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
 }
 #lobby-message {
   min-height: 24px;
 }
+
+/* In the field */
 #farm,
-#clock,
-#debug {
+#supplies,
+#debug,
+#sky {
   position: fixed;
   top: 16px;
 }
 #farm {
   left: 16px;
+  display: grid;
+  gap: 8px;
+  max-width: 296px;
+}
+#status {
+  font-weight: 600;
+}
+#invite {
+  display: grid;
+  gap: 8px;
 }
 #farm-code {
-  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--gold);
 }
-#clock {
-  left: 50%;
-  translate: -50%;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+#supplies {
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px 8px 12px;
+  font-size: 24px;
+  font-weight: 800;
+}
+#supplies img {
+  width: 40px;
+  height: 40px;
 }
 #debug {
+  top: 88px;
   right: 16px;
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
 }
+.bar {
+  height: 12px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--enamel-deep);
+  box-shadow: 0 0 0 2px var(--cream);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--gold);
+  transform-origin: left;
+  transition:
+    transform var(--settle),
+    background-color var(--settle);
+}
+.bar.low span {
+  background: var(--danger);
+}
+
+/* The sun crosses by day, the moon by night. */
+#sky {
+  left: 50%;
+  width: 240px;
+  translate: -50%;
+  text-align: center;
+}
+#sky svg {
+  display: block;
+  overflow: visible;
+}
+#sky path {
+  fill: none;
+  stroke-width: 8;
+}
+#sky .track {
+  stroke: var(--enamel);
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+#sky .day {
+  stroke: var(--gold);
+}
+#sky .dusk {
+  stroke: var(--carrot);
+}
+#sky .night {
+  stroke: var(--night);
+}
+#orb circle {
+  fill: var(--gold);
+  stroke: var(--enamel);
+  stroke-width: 4;
+  transition: fill 600ms ease;
+}
+#sky #orb .moon {
+  fill: var(--cream);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+#sky.moonlit #orb circle {
+  fill: #33518f;
+}
+#sky.moonlit #orb .moon {
+  opacity: 1;
+}
+#clock {
+  margin-top: -44px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: pre-line;
+  text-shadow:
+    0 0 6px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep),
+    0 -1px 0 var(--enamel-deep),
+    1px 0 0 var(--enamel-deep),
+    -1px 0 0 var(--enamel-deep);
+}
+
+/* The morning sign hangs from two straps and swings once as it lands. */
 #morning {
   position: fixed;
-  inset: 0;
-  margin: auto;
+  top: 176px;
+  left: 50%;
   display: grid;
   gap: 16px;
   width: min(400px, calc(100vw - 32px));
-  height: fit-content;
+  margin-left: max(-200px, calc(16px - 50vw));
+  padding: 24px;
+  transform-origin: 50% -176px;
+  animation: hang 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+#morning::before,
+#morning::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 4px);
+  width: 8px;
+  height: 100vh;
+  background: #6b4429;
+}
+#morning::before {
+  left: 48px;
+}
+#morning::after {
+  right: 48px;
+}
+h2 {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+}
+@keyframes hang {
+  from {
+    transform: translateY(-420px) rotate(-3deg);
+  }
+  60% {
+    transform: translateY(8px) rotate(1.2deg);
+  }
+}
+
 footer {
   position: fixed;
   bottom: 16px;
-  inset-inline: 16px;
+  left: 50%;
   display: grid;
   justify-items: center;
   gap: 16px;
+  translate: -50%;
   pointer-events: none;
 }
-footer .panel {
+#prompt {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  background: var(--enamel);
+  transition:
+    opacity 200ms ease,
+    transform var(--settle);
+}
+#prompt:empty {
+  opacity: 0;
+  transform: translateY(8px);
+}
+#health {
+  width: 272px;
+}
+#hotbar {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 16px;
   pointer-events: auto;
 }
-#prompt {
-  min-height: 24px;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 70%);
+#hotbar button {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--enamel);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--enamel-lit),
+    0 6px 0 var(--enamel-deep);
+}
+#hotbar button:hover {
+  background: var(--enamel-lit);
+}
+#hotbar button[aria-pressed="true"] {
+  transform: translateY(-8px);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 6px var(--gold),
+    0 14px 0 var(--enamel-deep);
+}
+#hotbar img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 4px auto;
+}
+#hotbar kbd {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font: 700 14px "Figtree", sans-serif;
+}
+#hotbar output {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font: 800 20px/1 "Figtree", sans-serif;
+  text-shadow:
+    0 0 4px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep);
+}
+
+@media (max-width: 800px) {
+  #sky {
+    top: 72px;
+    scale: 0.8;
+  }
+  #farm {
+    max-width: 180px;
+    font-size: 14px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  button {
-    transition: none;
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

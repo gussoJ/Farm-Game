@@ -1,0 +1,154 @@
+import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+
+/** The FBX files are in centimeters. The game uses meters. */
+const FBX_SCALE = 0.01;
+const SAME = 1e-4;
+
+const urlOf = (file) => `/@fs${file.split("/").map(encodeURIComponent).join("/")}`;
+const loadGltf = (file) => new GLTFLoader().loadAsync(urlOf(file));
+const meshesIn = (root) => {
+  const found = [];
+  root.traverse((each) => each.isMesh && found.push(each));
+  return found;
+};
+/** Colors come from the game's palette by material name, so only the name matters. */
+const named = (name) => new THREE.MeshStandardMaterial({ name });
+
+/** One mesh per model, with one part per material. */
+async function prop({ name, file }) {
+  const root = await new FBXLoader().loadAsync(urlOf(file));
+  root.scale.multiplyScalar(FBX_SCALE);
+  root.updateMatrixWorld(true);
+  const parts = new Map();
+  for (const mesh of meshesIn(root)) {
+    const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    geometry.applyMatrix4(mesh.matrixWorld);
+    const materials = [mesh.material].flat();
+    const groups = geometry.groups.length > 0 ? geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+    for (const { start, count, materialIndex } of groups) {
+      const part = new THREE.BufferGeometry();
+      for (const key of ["position", "normal"]) {
+        const { array } = geometry.attributes[key];
+        part.setAttribute(key, new THREE.BufferAttribute(array.slice(start * 3, Math.min(array.length, (start + count) * 3)), 3));
+      }
+      const material = materials[materialIndex].name.replace(/\.\d+$/, "");
+      parts.set(material, [...(parts.get(material) ?? []), part]);
+    }
+  }
+  const group = new THREE.Group();
+  group.name = name;
+  for (const [material, geometries] of parts) {
+    const mesh = new THREE.Mesh(mergeVertices(mergeGeometries(geometries)), named(material));
+    mesh.name = `${name}_${material}`;
+    group.add(mesh);
+  }
+  return group;
+}
+
+/** Drops animation tracks that never differ from the resting pose. Most do not, and they are most of the file. */
+function trim(clip, root) {
+  const tracks = clip.tracks.filter((track) => {
+    const [bone, property] = [track.name.slice(0, track.name.lastIndexOf(".")), track.name.split(".").pop()];
+    const rest = root.getObjectByName(bone)?.[property]?.toArray();
+    return !rest || track.values.some((value, index) => Math.abs(value - rest[index % rest.length]) > SAME);
+  });
+  return new THREE.AnimationClip(clip.name.split("|").pop(), clip.duration, tracks);
+}
+
+function pickClips(animations, names, root) {
+  return names.map((name) => {
+    const clip = animations.find((each) => each.name.split("|").pop() === name);
+    if (!clip) throw new Error(`No animation called ${name}`);
+    return trim(clip, root);
+  });
+}
+
+/** How fast the ground must pass under a looping clip for the planted foot to stay still, in meters per second. */
+function strideSpeed(root, clip) {
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const feet = ["FootL", "FootR"].map((name) => root.getObjectByName(name));
+  const steps = 120;
+  const path = Array.from({ length: steps + 1 }, (_, step) => {
+    mixer.setTime((clip.duration * step) / steps);
+    root.updateMatrixWorld(true);
+    return feet.map((foot) => foot.getWorldPosition(new THREE.Vector3()));
+  });
+  mixer.stopAllAction();
+  const speeds = feet.flatMap((_, foot) => {
+    const lowest = Math.min(...path.map((at) => at[foot].y));
+    return path.slice(1).flatMap((at, index) => {
+      const planted = at[foot].y < lowest + 0.03 && path[index][foot].y < lowest + 0.03;
+      const moved = at[foot].clone().sub(path[index][foot]).setY(0).length();
+      return planted ? [(moved * steps) / clip.duration] : [];
+    });
+  });
+  return speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length;
+}
+
+async function farmer({ file, shooter, clips, strides }) {
+  const { scene, animations } = await loadGltf(file);
+  const gun = meshesIn((await loadGltf(shooter)).scene).filter((mesh) => mesh.parent?.name === "Pistol" || mesh.name.startsWith("Pistol"));
+  const [body] = meshesIn(scene);
+  const armature = scene.getObjectByName("CharacterArmature") ?? scene;
+  for (const part of gun) {
+    // Both characters use the same skeleton, so the part fits without changes.
+    const mesh = new THREE.SkinnedMesh(part.geometry, named(`Shooter_${part.material.name}`));
+    mesh.name = `Shooter_${part.material.name}`;
+    armature.add(mesh);
+    mesh.bind(body.skeleton, part.bindMatrix);
+  }
+  for (const mesh of meshesIn(scene)) {
+    mesh.geometry.deleteAttribute("uv");
+    mesh.material = named(mesh.material.name);
+  }
+  const kept = pickClips(animations, clips, scene);
+  const notes = kept.filter((clip) => strides.includes(clip.name)).map((clip) => `${clip.name}: feet match ${strideSpeed(scene, clip).toFixed(2)} m/s`);
+  return { scene, animations: kept, notes: [...notes, `shooter parts: ${gun.length}`] };
+}
+
+/** The slug's colors live in a texture. Copies them onto the points, so it can share the game's material. */
+async function slug({ file, clips }) {
+  const { scene, animations } = await loadGltf(file);
+  for (const mesh of meshesIn(scene)) {
+    const { image } = mesh.material.map;
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const { uv } = mesh.geometry.attributes;
+    const colors = new Float32Array(uv.count * 3);
+    const color = new THREE.Color();
+    for (let index = 0; index < uv.count; index += 1) {
+      const x = Math.min(image.width - 1, Math.floor((uv.getX(index) % 1) * image.width));
+      const y = Math.min(image.height - 1, Math.floor((uv.getY(index) % 1) * image.height));
+      const at = (y * image.width + x) * 4;
+      color.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace).toArray(colors, index * 3);
+    }
+    mesh.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    mesh.geometry.deleteAttribute("uv");
+    mesh.material = new THREE.MeshStandardMaterial({ name: "Slug", vertexColors: true });
+  }
+  return { scene, animations: pickClips(animations, clips, scene), notes: [] };
+}
+
+async function build(job) {
+  if (job.kind === "farmer") return farmer(job);
+  if (job.kind === "slug") return slug(job);
+  const scene = new THREE.Scene();
+  for (const model of job.models) scene.add(await prop(model));
+  return { scene, animations: [], notes: [`${job.models.length} models`] };
+}
+
+window.convert = async (job) => {
+  const { scene, animations, notes } = await build(job);
+  const buffer = await new GLTFExporter().parseAsync(scene, { binary: true, animations, onlyVisible: false });
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  for (let at = 0; at < bytes.length; at += 32768) binary += String.fromCharCode(...bytes.subarray(at, at + 32768));
+  return { data: btoa(binary), notes };
+};

@@ -1,11 +1,13 @@
 import type { View } from "../../../shared/snapshot";
 import type { Phase, Player, Tool } from "../../../shared/state";
-import { PLAYER_MAX_HP } from "../../../shared/tuning";
+import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, PLAYER_MAX_HP } from "../../../shared/tuning";
 import { TOOLS } from "../controls";
 import type { Status } from "../net/connection";
 import { element, setText } from "./elements";
 
-const PHASE_NAMES: Readonly<Record<Phase, string>> = { morning: "morning", day: "daytime", dusk: "dusk", night: "night" };
+/** Share of health below which a bar turns red. */
+const LOW_HEALTH = 0.35;
+const COPIED_MS = 2000;
 
 export interface HudState {
   readonly status: Status;
@@ -23,7 +25,24 @@ interface Options {
   readonly onPick: (tool: Tool) => void;
 }
 
-function clockText(seconds: number): string {
+const CYCLE: readonly { readonly phase: Phase; readonly seconds: number }[] = [
+  { phase: "day", seconds: DAY_SECONDS },
+  { phase: "dusk", seconds: DUSK_SECONDS },
+  { phase: "night", seconds: NIGHT_SECONDS },
+];
+const CYCLE_SECONDS = CYCLE.reduce((sum, { seconds }) => sum + seconds, 0);
+const PHASE_NAMES: Readonly<Record<Phase, string>> = { morning: "morning", day: "daytime", dusk: "dusk", night: "night" };
+
+/** How far through the whole day and night it is, from 0 to 1. */
+export function cycleProgress(phase: Phase, secondsLeft: number): number {
+  const at = CYCLE.findIndex((each) => each.phase === phase);
+  const current = CYCLE[at];
+  if (!current) return 0;
+  const before = CYCLE.slice(0, at).reduce((sum, { seconds }) => sum + seconds, 0);
+  return (before + current.seconds - Math.min(current.seconds, secondsLeft)) / CYCLE_SECONDS;
+}
+
+export function clockText(seconds: number): string {
   const whole = Math.ceil(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
@@ -31,7 +50,8 @@ function clockText(seconds: number): string {
 function statusText({ status, partner }: HudState): string {
   switch (status) {
     case "connected":
-      return partner ? `${partner.name} is here` : "Waiting for your partner";
+      if (!partner) return "Waiting for your partner";
+      return partner.hp === 0 ? `${partner.name} is down! Go and help` : `${partner.name} is here`;
     case "idle":
       return "Paused while you were away. Press any key to come back";
     case "replaced":
@@ -45,15 +65,11 @@ function statusText({ status, partner }: HudState): string {
   }
 }
 
-function partnerText(partner: Player | undefined): string {
-  if (!partner) return "";
-  return partner.hp === 0 ? `${partner.name} is down! Hold E next to them` : `${partner.name}: ${Math.ceil(partner.hp)} health`;
-}
-
 function reportText({ day, report }: View): string {
-  if (day === 1) return "Plant carrots and water them. At night, keep the slugs off.";
+  if (day === 1) return "Plant carrots and water them. When night falls, keep the slugs off.";
   const lost = report.eaten + report.trampled;
-  return `Yesterday: ${report.harvested} harvested, ${lost} lost. Watered crops grew overnight.`;
+  const harvest = report.harvested === 0 ? "No carrots harvested" : `${report.harvested} carrots harvested`;
+  return `${harvest} and ${lost === 0 ? "none" : lost} lost yesterday. Everything you watered grew overnight.`;
 }
 
 function readyText({ self, partner }: HudState): string {
@@ -62,20 +78,88 @@ function readyText({ self, partner }: HudState): string {
   return partner.ready ? `${partner.name} is ready` : "The day starts when you are both ready.";
 }
 
+function createBar(selector: string) {
+  const bar = element(selector, HTMLElement);
+  const level = element(`${selector} span`, HTMLElement);
+  let drawn = -1;
+  return (hp: number): void => {
+    const rounded = Math.ceil(hp);
+    if (rounded === drawn) return;
+    drawn = rounded;
+    const share = rounded / PLAYER_MAX_HP;
+    level.style.transform = `scaleX(${share})`;
+    bar.classList.toggle("low", share <= LOW_HEALTH);
+    if (bar.role === "meter") {
+      bar.ariaValueMax = String(PLAYER_MAX_HP);
+      bar.ariaValueNow = String(rounded);
+    }
+  };
+}
+
+/** The arc over the clock. Colored stretches show how long day, dusk and night last. */
+function createSky() {
+  const sky = element("#sky", HTMLElement);
+  const orb = sky.querySelector("#orb");
+  let start = 0;
+  for (const { phase, seconds } of CYCLE) {
+    const share = seconds / CYCLE_SECONDS;
+    const stretch = sky.querySelector(`.${phase}`);
+    stretch?.setAttribute("stroke-dasharray", `${share} 1`);
+    stretch?.setAttribute("stroke-dashoffset", String(-start));
+    start += share;
+  }
+  return (phase: Phase, secondsLeft: number): void => {
+    const angle = Math.PI * (1 - cycleProgress(phase, secondsLeft));
+    orb?.setAttribute("transform", `translate(${(120 + Math.cos(angle) * 104).toFixed(1)} ${(84 - Math.sin(angle) * 68).toFixed(1)})`);
+    sky.classList.toggle("moonlit", phase === "night");
+  };
+}
+
 export function createHud({ code, onReady, onPick }: Options) {
   const part = (id: string) => element(`#${id}`, HTMLElement);
-  const readyButton = element("#ready", HTMLButtonElement);
-  const toolButtons = TOOLS.map((tool) => ({ tool, button: element(`#tool-${tool}`, HTMLButtonElement) }));
-  const health = element("#health", HTMLProgressElement);
-  let ready = false;
+  const parts = {
+    status: part("status"),
+    clock: part("clock"),
+    carrots: part("carrots"),
+    prompt: part("prompt"),
+    invite: part("invite"),
+    partnerBar: part("partner-health"),
+    morning: part("morning"),
+    title: part("morning-title"),
+    report: part("report"),
+    note: part("ready-note"),
+  };
+  const ready = element("#ready", HTMLButtonElement);
+  const copy = element("#copy", HTMLButtonElement);
+  const tools = TOOLS.map((tool) => ({
+    tool,
+    button: element(`#tool-${tool}`, HTMLButtonElement),
+    count: element(`#tool-${tool} output`, HTMLElement),
+  }));
+  const drawHealth = createBar("#health");
+  const drawPartnerHealth = createBar("#partner-health");
+  const drawSky = createSky();
+  let isReady = false;
 
   part("hud").hidden = false;
   setText(part("farm-code"), code);
-  health.max = PLAYER_MAX_HP;
-  readyButton.addEventListener("click", () => {
-    onReady(!ready);
+  ready.addEventListener("click", () => {
+    onReady(!isReady);
   });
-  for (const { tool, button } of toolButtons) {
+  copy.addEventListener("click", () => {
+    navigator.clipboard.writeText(location.href).then(
+      () => {
+        setText(copy, "Copied");
+      },
+      () => {
+        setText(copy, "Copy the address bar instead");
+      },
+    );
+    setTimeout(() => {
+      setText(copy, "Copy invite link");
+    }, COPIED_MS);
+  });
+  for (const { tool, button } of tools) {
     button.addEventListener("click", () => {
       onPick(tool);
       // Keeps Space and Enter for the game instead of pressing this button again.
@@ -85,28 +169,33 @@ export function createHud({ code, onReady, onPick }: Options) {
 
   return {
     update(state: HudState): void {
-      const { view, self, secondsLeft } = state;
+      const { view, self, partner, secondsLeft } = state;
       const morning = view.phase === "morning";
-      ready = self.ready;
-      setText(part("status"), statusText(state));
-      setText(part("clock"), `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : ` ${clockText(secondsLeft)}`}`);
-      setText(part("carrots"), `${view.carrots} carrots`);
-      setText(part("partner"), partnerText(state.partner));
-      setText(part("prompt"), self.hp === 0 ? "You are down. Your partner can help you up" : state.prompt);
-      health.value = self.hp;
+      isReady = self.ready;
+      setText(parts.status, statusText(state));
+      parts.invite.hidden = partner !== undefined;
+      parts.partnerBar.hidden = partner === undefined;
+      if (partner) drawPartnerHealth(partner.hp);
+      drawHealth(self.hp);
+      drawSky(view.phase, secondsLeft);
+      setText(parts.clock, `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : `\n${clockText(secondsLeft)}`}`);
+      setText(parts.carrots, String(view.carrots));
+      setText(parts.prompt, self.hp === 0 ? "You are down. Your partner can help you up" : state.prompt);
+
       const counts: Readonly<Record<Tool, number>> = { seeds: view.seeds, can: self.water, shooter: view.ammo };
-      for (const { tool, button } of toolButtons) {
-        button.setAttribute("aria-pressed", String(tool === state.tool));
-        const count = button.querySelector("output");
-        if (count) setText(count, String(counts[tool]));
+      for (const { tool, button, count } of tools) {
+        const pressed = String(tool === state.tool);
+        if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
+        setText(count, String(counts[tool]));
       }
-      part("morning").hidden = !morning;
+
+      parts.morning.hidden = !morning;
       if (!morning) return;
-      setText(part("morning-title"), `Day ${view.day}`);
-      setText(part("report"), reportText(view));
-      setText(part("ready-note"), readyText(state));
-      setText(readyButton, self.ready ? "Not ready yet" : "Ready");
-      readyButton.disabled = !state.partner;
+      setText(parts.title, `Day ${view.day}`);
+      setText(parts.report, reportText(view));
+      setText(parts.note, readyText(state));
+      setText(ready, self.ready ? "Not ready yet" : "Ready");
+      ready.disabled = !partner;
     },
   };
 }

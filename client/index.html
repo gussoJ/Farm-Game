@@ -3,45 +3,74 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/assets/icons/carrot.png" />
+    <link rel="preload" href="/assets/fonts/Baloo2.woff2" as="font" type="font/woff2" crossorigin />
     <title>Farm Game</title>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <p id="loading" role="status">Loading the farm</p>
 
-    <main id="title">
-      <form id="lobby" class="panel" novalidate>
-        <h1>Farm Game</h1>
-        <label>Your name <input id="name" autocomplete="nickname" /></label>
-        <button id="create">Create a farm</button>
-        <label>Farm code <input id="code" maxlength="6" autocomplete="off" spellcheck="false" /></label>
-        <button id="join">Join a farm</button>
+    <main id="title" hidden>
+      <h1>Farm Game</h1>
+      <form id="lobby" class="sign" novalidate>
+        <label for="name">Your name</label>
+        <input id="name" autocomplete="nickname" />
+        <button id="create" class="primary">Create a farm</button>
+        <label for="code">Farm code</label>
+        <div class="join">
+          <input id="code" maxlength="6" autocomplete="off" spellcheck="false" />
+          <button id="join">Join a farm</button>
+        </div>
         <p id="lobby-message" role="status"></p>
       </form>
     </main>
 
     <div id="hud" hidden>
-      <section id="farm" class="panel">
-        <p id="farm-code"></p>
+      <section id="farm" class="sign">
         <p id="status" role="status"></p>
-        <p id="partner"></p>
+        <div id="partner-health" class="bar"><span></span></div>
+        <div id="invite">
+          <p>Farm code <strong id="farm-code"></strong></p>
+          <button id="copy">Copy invite link</button>
+        </div>
       </section>
-      <p id="clock" class="panel"></p>
-      <aside id="debug" class="panel" hidden></aside>
-      <section id="morning" class="panel" hidden>
+
+      <section id="sky">
+        <svg viewBox="0 0 240 92" aria-hidden="true">
+          <path class="track" d="M16 84A104 68 0 0 1 224 84" />
+          <path class="phase day" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+          <path class="phase dusk" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+          <path class="phase night" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+          <g id="orb">
+            <circle r="13" />
+            <path class="moon" d="M5 -9A10.5 10.5 0 1 0 5 9A8.5 8.5 0 0 1 5 -9Z" />
+          </g>
+        </svg>
+        <p id="clock"></p>
+      </section>
+
+      <section id="supplies" class="sign">
+        <img src="/assets/icons/carrot.png" alt="Carrots" />
+        <output id="carrots"></output>
+      </section>
+
+      <aside id="debug" class="sign" hidden></aside>
+
+      <section id="morning" class="sign" hidden>
         <h2 id="morning-title"></h2>
         <p id="report"></p>
-        <button id="ready">Ready</button>
+        <button id="ready" class="primary">Ready</button>
         <p id="ready-note" role="status"></p>
       </section>
+
       <footer>
         <p id="prompt"></p>
-        <div class="panel">
-          <label>Health <progress id="health"></progress></label>
-          <button id="tool-seeds">1 Seeds <output></output></button>
-          <button id="tool-can">2 Water <output></output></button>
-          <button id="tool-shooter">3 Shooter <output></output></button>
-          <span id="carrots"></span>
+        <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
+        <div id="hotbar">
+          <button id="tool-seeds" aria-label="Seeds"><kbd>1</kbd><img src="/assets/icons/seeds.png" alt="" /><output></output></button>
+          <button id="tool-can" aria-label="Water"><kbd>2</kbd><img src="/assets/icons/water.svg" alt="" /><output></output></button>
+          <button id="tool-shooter" aria-label="Seed Shooter"><kbd>3</kbd><img src="/assets/icons/shooter.png" alt="" /><output></output></button>
         </div>
       </footer>
     </div>

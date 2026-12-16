@@ -1,0 +1,156 @@
+import { type AnimationAction, AnimationClip, AnimationMixer, LoopOnce, type Object3D, SkinnedMesh } from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { Slot, Tool } from "../../../shared/state";
+import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
+import { farmerColor } from "../art/palette";
+import { paint, toonMaterial } from "../art/toon";
+
+/** Speed at which the run cycles' feet stand still on the ground. Measured by tools/models/convert.mjs. */
+const STRIDE_SPEED = 3.15;
+const FADE_SECONDS = 0.18;
+const TURN_RATE = 14;
+/** Moving slower than this counts as standing, in meters per second. */
+const STILL_SPEED = 0.4;
+/** A slightly bigger head and hat read better from above. */
+const HEAD_SCALE = 1.28;
+/** The whole farmer, a touch larger than life for the same reason. */
+const BODY_SCALE = 1.18;
+
+/** Bones that walk. Everything else can aim or work at the same time. */
+const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
+
+type Layer = "lower" | "upper";
+
+export interface FarmerState {
+  readonly x: number;
+  readonly z: number;
+  /** Aim direction in radians, as in the game rules. */
+  readonly angle: number;
+  readonly tool: Tool;
+  readonly downed: boolean;
+}
+
+function half(clip: AnimationClip, layer: Layer): AnimationClip {
+  const tracks = clip.tracks.filter((track) => LOWER_BODY.test(track.name) === (layer === "lower"));
+  return new AnimationClip(`${clip.name}:${layer}`, clip.duration, tracks);
+}
+
+/** Joins a character's dozen pieces into one painted mesh on the same skeleton. */
+function assemble(root: Object3D, slot: Slot, wanted: (material: string) => boolean): SkinnedMesh {
+  const parts = skinnedIn(root).filter((mesh) => wanted(materialName(mesh)));
+  const [first] = parts;
+  if (!first) throw new Error("The farmer model has no parts");
+  const geometry = merge(parts.map((mesh) => paint(mesh.geometry.clone(), farmerColor(materialName(mesh), slot))));
+  const mesh = new SkinnedMesh(geometry, toonMaterial());
+  first.parent?.add(mesh);
+  mesh.bind(first.skeleton, first.bindMatrix);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // The limits used to skip off-screen objects ignore the animation, so they would be wrong.
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+export function createFarmer(model: AnimatedModel, slot: Slot) {
+  const root = clone(model.root);
+  const isShooter = (material: string) => material.startsWith("Shooter_");
+  const originals = skinnedIn(root);
+  const body = assemble(root, slot, (material) => !isShooter(material));
+  const shooter = assemble(root, slot, isShooter);
+  for (const mesh of originals) mesh.removeFromParent();
+  root.getObjectByName("Head")?.scale.setScalar(HEAD_SCALE);
+  root.scale.setScalar(BODY_SCALE);
+
+  const mixer = new AnimationMixer(root);
+  const action = (name: string, layer: Layer): AnimationAction => {
+    const clip = model.clips.find((each) => each.name === name);
+    if (!clip) throw new Error(`The farmer has no animation called ${name}`);
+    return mixer.clipAction(half(clip, layer));
+  };
+  const loops = ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Death"];
+  const actions: Record<Layer, Map<string, AnimationAction>> = {
+    lower: new Map(loops.map((name) => [name, action(name, "lower")])),
+    upper: new Map(loops.map((name) => [name, action(name, "upper")])),
+  };
+  for (const layer of ["lower", "upper"] as const) {
+    const fall = actions[layer].get("Death");
+    fall?.setLoop(LoopOnce, 1);
+    if (fall) fall.clampWhenFinished = true;
+  }
+  const gestures = new Map(["Interact", "Gun_Shoot"].map((name) => [name, action(name, "upper").setLoop(LoopOnce, 1)]));
+  const playing: Record<Layer, string> = { lower: "", upper: "" };
+
+  function play(layer: Layer, name: string): void {
+    if (playing[layer] === name) return;
+    const next = actions[layer].get(name);
+    const previous = actions[layer].get(playing[layer]);
+    playing[layer] = name;
+    if (!next) return;
+    next.reset().setEffectiveWeight(1).play();
+    // Both halves of a run must swing together.
+    const partner = layer === "upper" && playing.lower === name ? actions.lower.get(name) : undefined;
+    if (partner) next.time = partner.time;
+    if (previous) next.crossFadeFrom(previous, FADE_SECONDS, false);
+  }
+
+  let facing = Math.PI / 2;
+  let last: { x: number; z: number } | null = null;
+  let speed = 0;
+  let heading = facing;
+
+  return {
+    root,
+    /** A short upper-body movement on top of whatever the legs are doing. */
+    gesture(name: "Interact" | "Gun_Shoot"): void {
+      gestures.get(name)?.reset().setEffectiveWeight(3).setEffectiveTimeScale(name === "Interact" ? 2 : 1.6).fadeIn(0.06).play();
+    },
+    update(state: FarmerState, seconds: number): void {
+      const { x, z, angle, tool, downed } = state;
+      if (last && seconds > 0) {
+        const dx = x - last.x;
+        const dz = z - last.z;
+        // Smoothed, so one uneven frame does not flip the animation.
+        speed += (Math.hypot(dx, dz) / seconds - speed) * Math.min(1, seconds * 20);
+        if (Math.hypot(dx, dz) > 0.001) heading = Math.atan2(dz, dx);
+      }
+      last = { x, z };
+      const moving = speed > STILL_SPEED;
+      const aiming = tool === "shooter" && !downed;
+      const wanted = moving && !aiming ? heading : angle;
+      if (!downed) facing += wrap(wanted - facing) * (1 - Math.exp(-TURN_RATE * seconds));
+
+      root.position.set(x, 0, z);
+      // The model looks along +z. The rules measure angles from +x.
+      root.rotation.y = Math.PI / 2 - facing;
+      shooter.visible = aiming;
+
+      let legs = moving ? "Run" : "Idle";
+      if (moving && aiming) {
+        const across = wrap(heading - facing);
+        if (Math.abs(across) > Math.PI * 0.75) legs = "Run_Back";
+        else if (Math.abs(across) > Math.PI * 0.25) legs = across > 0 ? "Run_Right" : "Run_Left";
+      }
+      if (downed) legs = "Death";
+      play("lower", legs);
+      play("upper", aiming ? "Idle_Gun_Pointing" : legs);
+      const pace = moving && !downed ? speed / (STRIDE_SPEED * BODY_SCALE) : 1;
+      for (const layer of ["lower", "upper"] as const) {
+        const current = actions[layer].get(playing[layer]);
+        if (current && playing[layer] !== "Death") current.timeScale = playing[layer].startsWith("Run") ? pace : 1;
+      }
+      mixer.update(seconds);
+    },
+    reset(): void {
+      last = null;
+      speed = 0;
+    },
+    dispose(): void {
+      body.geometry.dispose();
+      shooter.geometry.dispose();
+    },
+  };
+}
+
+export type Farmer = ReturnType<typeof createFarmer>;

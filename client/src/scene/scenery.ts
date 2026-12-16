@@ -1,0 +1,126 @@
+import { type BufferGeometry, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
+import { FARM_HALF_SIZE, WELL } from "../../../shared/tuning";
+import type { Models } from "../art/models";
+import { hash } from "../art/noise";
+import { toonMaterial } from "../art/toon";
+import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
+
+interface Placement {
+  readonly x: number;
+  readonly z: number;
+  readonly turn?: number;
+  readonly scale?: number;
+  readonly stretch?: number;
+}
+
+const FENCE_LENGTH = 5.89;
+const FENCE_LINE = FARM_HALF_SIZE + 0.7;
+const FENCES_PER_SIDE = 5;
+const GRASS_COUNT = 900;
+const FLOWER_COUNT = 90;
+
+/** Many copies of one model in a single draw. */
+function copies(geometry: BufferGeometry, places: readonly Placement[], castShadow: boolean): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, toonMaterial(), places.length);
+  places.forEach(({ x, z, turn = 0, scale = 1, stretch = 1 }, index) => {
+    mesh.setMatrixAt(
+      index,
+      new Matrix4().compose(
+        new Vector3(x, 0, z),
+        new Quaternion().setFromEuler(new Euler(0, turn, 0)),
+        new Vector3(scale * stretch, scale, scale),
+      ),
+    );
+  });
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function fences(): Placement[] {
+  const length = (FENCE_LINE * 2) / FENCES_PER_SIDE;
+  return Array.from({ length: FENCES_PER_SIDE }, (_, index) => (index + 0.5) * length - FENCE_LINE).flatMap((along) => {
+    const stretch = length / FENCE_LENGTH;
+    const sides: Placement[] = [
+      { x: along, z: FENCE_LINE, stretch },
+      { x: FENCE_LINE, z: along, turn: Math.PI / 2, stretch },
+      { x: -FENCE_LINE, z: along, turn: Math.PI / 2, stretch },
+    ];
+    // The back fence is open where the path leads to the barn.
+    return Math.abs(along - BARN_DOOR.x) < length / 2 ? sides : [...sides, { x: along, z: -FENCE_LINE, stretch }];
+  });
+}
+
+/** A ring of woods around the farm. Kept off the near side, where trees would block the view. */
+function woods(): readonly Placement[] {
+  return Array.from({ length: 150 }, (_, index): Placement => {
+    const angle = hash(index, 1) * Math.PI * 2;
+    const distance = 17.5 + hash(index, 2) * 17;
+    return {
+      x: Math.cos(angle) * distance * 1.15,
+      z: Math.sin(angle) * distance,
+      turn: hash(index, 3) * Math.PI * 2,
+      scale: 1.15 + hash(index, 4) * 0.6,
+    };
+  }).filter(({ x, z }) => {
+    const blocksView = z > 6 && Math.abs(x) < 22;
+    const nearBarn = z < -12 && x > -1 && x < 17 && z > -24;
+    const nearWindmill = Math.hypot(x + 11, z + 18) < 4;
+    const insideFence = Math.abs(x) < FENCE_LINE + 2 && Math.abs(z) < FENCE_LINE + 2;
+    return !blocksView && !nearBarn && !nearWindmill && !insideFence;
+  });
+}
+
+/** Scattered spots that keep clear of soil and paths. */
+function scatter(count: number, seed: number, reach: number, clearance: number): Placement[] {
+  return Array.from({ length: count }, (_, index): Placement => ({
+    x: (hash(index, seed) * 2 - 1) * reach,
+    z: (hash(index, seed + 1) * 2 - 1) * reach,
+    turn: hash(index, seed + 2) * Math.PI * 2,
+    scale: 0.6 + hash(index, seed + 3) * 0.5,
+  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
+}
+
+export function createScenery(models: Models): readonly Object3D[] {
+  const single = (name: string, x: number, z: number, turn = 0, scale = 1) => {
+    const mesh = new Mesh(models.prop(name), toonMaterial());
+    mesh.position.set(x, 0, z);
+    mesh.rotation.y = turn;
+    mesh.scale.setScalar(scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  const trees = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "BirchTree_2", "PineTree_2"];
+  const forest = woods();
+  const grass = copies(models.prop("Grass_Short"), scatter(GRASS_COUNT, 20, 16.5, 0.95), false);
+  // Drawn last and left out of the depth buffer, so hundreds of blades do not each get an outline.
+  (grass.material as ReturnType<typeof toonMaterial>).depthWrite = false;
+  grass.renderOrder = 1;
+
+  const edge = FENCE_LINE + 1.6;
+  const bushes = Array.from({ length: 26 }, (_, index): Placement => {
+    const along = (hash(index, 40) * 2 - 1) * (FENCE_LINE + 2);
+    const side = index % 3;
+    const out = edge + hash(index, 41) * 1.4;
+    const spot = side === 0 ? { x: -out, z: along } : side === 1 ? { x: out, z: along } : { x: along, z: -out };
+    return { ...spot, turn: hash(index, 42) * 6, scale: 0.8 + hash(index, 43) * 0.5 };
+  }).filter(({ x, z }) => !(z < -FENCE_LINE && Math.abs(x - BARN_DOOR.x) < 4.5));
+
+  return [
+    single("Well", WELL.x, WELL.z, 0.5),
+    single("SmallBarn", BARN_DOOR.x, -17, 0),
+    single("Silo", 12, -17.5, 0.4),
+    single("Windmill", -11, -18, 0.5),
+    single("WoodLog", -10.6, 8.8, 0.9),
+    single("TreeStump", 10.4, -8.6, 0.4),
+    copies(models.prop("Fence"), fences(), true),
+    ...trees.map((name, kind) => copies(models.prop(name), forest.filter((_, index) => index % trees.length === kind), true)),
+    copies(models.prop("Bush_1"), bushes.filter((_, index) => index % 2 === 0), true),
+    copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
+    copies(models.prop("Rock_2"), scatter(16, 60, 16, 1.3), true),
+    copies(models.prop("Rock_Moss_4"), [{ x: 10.8, z: 9.6, turn: 1 }, { x: -11, z: -10.4, turn: 2.2 }], true),
+    copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
+    grass,
+  ];
+}

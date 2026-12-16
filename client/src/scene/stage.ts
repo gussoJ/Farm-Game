@@ -1,50 +1,100 @@
 import {
   ACESFilmicToneMapping,
   Color,
+  DepthTexture,
   DirectionalLight,
+  Fog,
+  HalfFloatType,
   HemisphereLight,
   type Object3D,
+  PCFShadowMap,
   PerspectiveCamera,
   Plane,
+  PointLight,
   Raycaster,
   Scene,
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Phase, Point } from "../../../shared/state";
 import { type Mood, MOODS, PALETTE } from "../art/palette";
+import { OutlinePass } from "./outlinePass";
 
 const MAX_PIXEL_RATIO = 2;
 /** Camera position relative to what it looks at: down at about 50 degrees. */
 const CAMERA_OFFSET = new Vector3(0, 10.7, 9);
-const NIGHT_ZOOM = 1.15;
+const NIGHT_ZOOM = 1.12;
 const CAMERA_RATE = 7;
 const MOOD_RATE = 0.8;
 /** How far the view leans toward the aim, as a share of the distance to the pointer. */
 const LOOK_AHEAD = 0.12;
 const GROUND = new Plane(new Vector3(0, 1, 0), 0);
+const SUN_OFFSET = new Vector3(-9, 16, 8);
+/** Half the width of the area that gets shadows, in meters. Follows the camera. */
+const SHADOW_REACH = 17;
+/** Only things brighter than plain sunlit white glow. */
+const BLOOM = { strength: 0.35, radius: 0.5, threshold: 1.3 } as const;
+/** Warm pools of light at night: where, and how strong. */
+const LAMPS = [
+  { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
+  { x: -5.6, y: 1.5, z: -2.6, strength: 9 },
+  { x: 5.3, y: 1.6, z: -1.4, strength: 11 },
+] as const;
 
 /** The renderer, camera and light. Knows nothing about farming. */
 export function createStage(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true });
+  const renderer = new WebGLRenderer({ canvas, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
 
   const scene = new Scene();
-  const sky = new Color(MOODS.morning.sky);
+  const start = MOODS.morning;
+  const sky = new Color(start.sky);
   scene.background = sky;
-  const sun = new DirectionalLight(MOODS.morning.sun, MOODS.morning.sunStrength);
-  sun.position.set(6, 12, 4);
-  const fill = new HemisphereLight(MOODS.morning.sky, PALETTE.grass, MOODS.morning.fillStrength);
-  scene.add(sun, fill);
+  scene.fog = new Fog(sky, 20, 52);
+  const sun = new DirectionalLight(start.sun, start.sunStrength);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 50 });
+  sun.shadow.normalBias = 0.04;
+  // Soft purple-gray shadows, never black.
+  sun.shadow.intensity = 0.75;
+  const fill = new HemisphereLight(start.fill, start.bounce, start.fillStrength);
+  const lamps = LAMPS.map(({ x, y, z, strength }) => {
+    const light = new PointLight(PALETTE.carrot, 0, 9, 1.6);
+    light.position.set(x, y, z);
+    return { light, strength };
+  });
+  scene.add(sun, sun.target, fill, ...lamps.map(({ light }) => light));
 
-  const camera = new PerspectiveCamera(45, 1, 0.1, 100);
+  const camera = new PerspectiveCamera(45, 1, 1, 90);
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
+  const composer = new EffectComposer(renderer, target);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new OutlinePass(camera));
+  composer.addPass(new UnrealBloomPass(new Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+  composer.addPass(new OutputPass());
+
   const focus = new Vector3();
   let zoom = 1;
+  let lampLevel = 0;
+  let onTitle = true;
   const resize = () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;
+    // On wide screens the title sits on the left, so the farm moves over to the right.
+    const { innerWidth: width, innerHeight: height } = window;
+    if (onTitle && width > height) camera.setViewOffset(width, height, -width * 0.17, 0, width, height);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };
   window.addEventListener("resize", resize);
@@ -59,23 +109,40 @@ export function createStage(canvas: HTMLCanvasElement) {
   function blendMood(mood: Mood, seconds: number): void {
     const ease = 1 - Math.exp(-MOOD_RATE * seconds);
     sky.lerp(color.setHex(mood.sky), ease);
-    fill.color.copy(sky);
-    fill.intensity += (mood.fillStrength - fill.intensity) * ease;
+    scene.fog?.color.copy(sky);
     sun.color.lerp(color.setHex(mood.sun), ease);
     sun.intensity += (mood.sunStrength - sun.intensity) * ease;
+    fill.color.lerp(color.setHex(mood.fill), ease);
+    fill.groundColor.lerp(color.setHex(mood.bounce), ease);
+    fill.intensity += (mood.fillStrength - fill.intensity) * ease;
+    lampLevel += (mood.lamps - lampLevel) * ease;
+    for (const { light, strength } of lamps) light.intensity = strength * lampLevel;
+  }
+
+  function draw(phase: Phase, seconds: number): void {
+    blendMood(MOODS[phase], seconds);
+    // Moving the shadow area in whole steps stops shadow edges from shimmering as the camera moves.
+    const step = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
+    sun.target.position.set(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step);
+    sun.position.copy(sun.target.position).add(SUN_OFFSET);
+    composer.render(seconds);
   }
 
   return {
+    leaveTitle: (): void => {
+      onTitle = false;
+      resize();
+    },
     add: (...objects: Object3D[]) => scene.add(...objects),
 
     /** Where a spot on the screen touches the ground. */
-    groundAt(clientX: number, clientY: number): Point | null {
+    groundAt: (clientX: number, clientY: number): Point | null => {
       screen.set((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
       raycaster.setFromCamera(screen, camera);
       return raycaster.ray.intersectPlane(GROUND, hit) ? { x: hit.x, z: hit.z } : null;
     },
 
-    render(target: Point, aim: Point | null, phase: Phase, seconds: number): void {
+    render: (target: Point, aim: Point | null, phase: Phase, seconds: number): void => {
       const ease = 1 - Math.exp(-CAMERA_RATE * seconds);
       wanted.set(target.x, 0, target.z);
       if (aim) wanted.lerp(hit.set(aim.x, 0, aim.z), LOOK_AHEAD);
@@ -83,8 +150,16 @@ export function createStage(canvas: HTMLCanvasElement) {
       zoom += ((phase === "night" ? NIGHT_ZOOM : 1) - zoom) * ease;
       camera.position.copy(CAMERA_OFFSET).multiplyScalar(zoom).add(focus);
       camera.lookAt(focus);
-      blendMood(MOODS[phase], seconds);
-      renderer.render(scene, camera);
+      draw(phase, seconds);
+    },
+
+    /** A slow circle around the farm, for the title screen. */
+    renderOrbit: (now: number, seconds: number): void => {
+      const turn = now / 24_000;
+      focus.set(0, 0, -1);
+      camera.position.set(Math.sin(turn) * 5, 8.5, 15).add(focus);
+      camera.lookAt(focus.x, 0.5, focus.z - 2);
+      draw("morning", seconds);
     },
   };
 }
