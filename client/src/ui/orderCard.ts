@@ -41,7 +41,7 @@ export function createOrderLines(list: HTMLElement) {
 function vanNote(view: View, van: VanStatus): string {
   const met = isOrderMet(view);
   if (van.kind === "here") return met ? "for anything extra" : "of the full price";
-  return met ? `Tip of ${tipFor(view)} on its way` : `Tip of ${tipFor(view)} if all of it is here by then`;
+  return met ? `Tip of ${tipFor(view)} on its way` : `Full order by then: tip of ${tipFor(view)}`;
 }
 
 function createVan(card: HTMLElement) {

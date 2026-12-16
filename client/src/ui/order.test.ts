@@ -59,8 +59,8 @@ test("only the dish that fills the last gap completes the order", () => {
 describe("the streak", () => {
   test("says how many full orders are missing for a raise", () => {
     expect(streakText({ streak: 0, raises: 0 })).toBe("3 full orders in a row raise the pay");
-    expect(streakText({ streak: 1, raises: 1 })).toBe("2 more full orders in a row for a raise");
-    expect(streakText({ streak: 2, raises: 0 })).toBe("1 more full order for a raise");
+    expect(streakText({ streak: 1, raises: 1 })).toBe("2 more in a row for a raise");
+    expect(streakText({ streak: 2, raises: 0 })).toBe("1 more for a raise");
   });
 
   test("stops promising raises at the cap", () => {

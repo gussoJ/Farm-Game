@@ -26,7 +26,9 @@ export function prefersCalm(): boolean {
 
 /** Plays a one-off movement, unless the player asked for less motion. */
 export function play(target: Element, frames: Keyframe[], duration: number, delay = 0): Animation | null {
-  return prefersCalm() ? null : target.animate(frames, { duration, delay, easing: SETTLE, fill: "backwards" });
+  if (prefersCalm()) return null;
+  // Eased between each pair of frames, not over the whole run, so a pause in the middle stays a pause.
+  return target.animate(frames.map((frame) => ({ easing: SETTLE, ...frame })), { duration, delay, fill: "backwards" });
 }
 
 export const iconOf = (name: string): string => `/assets/icons/${name}.png`;

@@ -102,15 +102,22 @@ function createInvite(code: string): void {
 
 /** The partner's sign in the corner, or the way to invite one. */
 function createPartnerSign(code: string) {
+  const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
   const bar = element("#partner-health", HTMLElement);
   const drawHealth = createBar("#partner-health");
   const drawArrow = createPartnerArrow();
+  // In the morning the day cannot start alone, so the invitation stands right next to the Ready button.
+  const placeInvite = onChange<boolean>((isMorning) => {
+    (isMorning ? element("#invite-spot", HTMLElement) : sign).append(invite);
+  });
   createInvite(code);
   return (state: HudState): void => {
     const { partner } = state;
     setText(status, statusText(state));
+    sign.classList.toggle("down", partner?.hp === 0);
+    placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
     bar.hidden = partner === undefined;
     if (partner) drawHealth(Math.ceil(partner.hp));

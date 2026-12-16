@@ -52,5 +52,5 @@ export function streakText({ streak, raises }: Pick<View, "streak" | "raises">):
   if (raises >= MAX_RAISES) return "Top pay reached";
   if (streak === 0) return `${STREAK_DAYS} full orders in a row raise the pay`;
   const missing = STREAK_DAYS - streak;
-  return missing === 1 ? "1 more full order for a raise" : `${missing} more full orders in a row for a raise`;
+  return missing === 1 ? "1 more for a raise" : `${missing} more in a row for a raise`;
 }

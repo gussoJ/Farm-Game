@@ -1,6 +1,6 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player, Report } from "../../../shared/state";
+import type { CropId, DishId, Player } from "../../../shared/state";
 import { CROPS, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, DISH_NAMES } from "../names";
 import { onChange } from "./draw";
@@ -12,18 +12,6 @@ import { createStreak } from "./streak";
 interface Options {
   readonly onReady: (ready: boolean) => void;
   readonly onBuy: (crop: CropId, count: number) => void;
-}
-
-const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-/** What the farm itself did yesterday. Money and the order have their own place. */
-export function reportRows({ harvested, eaten, trampled, burnt }: Report): readonly string[] {
-  const lost = eaten + trampled;
-  return [
-    harvested === 0 ? "Nothing harvested" : `${countOf(harvested, "crop", "crops")} harvested`,
-    lost === 0 ? "No crops lost" : `${countOf(lost, "crop", "crops")} lost in the night`,
-    ...(burnt === 0 ? [] : [`${countOf(burnt, "dish", "dishes")} burnt`]),
-  ];
 }
 
 /** The crop that takes longest, which decides when to plant for a dish. */
@@ -69,26 +57,29 @@ function createWho() {
     );
   });
   return (players: readonly Player[]): void => {
+    list.hidden = players.length < 2;
     draw(JSON.stringify([...players].sort((a, b) => a.slot - b.slot).map(({ slot, name, ready }) => ({ slot, name, ready }))));
   };
 }
 
 function createYesterday() {
   const part = (id: string) => element(`#${id}`, HTMLElement);
-  const parts = { yesterday: part("yesterday"), welcome: part("welcome"), earned: part("earned"), tips: part("tips"), verdict: part("verdict"), report: part("report") };
-  const drawStreak = createStreak(parts.yesterday);
-  const drawRows = onChange<string>((rows) => {
-    parts.report.replaceChildren(...rows.split("\n").map((row) => Object.assign(document.createElement("li"), { textContent: row })));
-  });
+  const yesterday = part("yesterday");
+  const welcome = part("welcome");
+  const verdict = part("verdict");
+  const numbers = { earned: part("earned"), tips: part("tips"), harvested: part("harvested"), lost: part("lost"), burnt: part("dishes-burnt") };
+  const drawStreak = createStreak(yesterday);
   return (view: View): void => {
-    parts.yesterday.hidden = view.day === 1;
-    parts.welcome.hidden = view.day !== 1;
-    const { earned, tips, orderMet } = view.report;
-    setText(parts.earned, String(earned));
-    setText(parts.tips, String(tips));
-    setText(parts.verdict, orderMet ? "Full order" : "Order missed");
-    parts.verdict.classList.toggle("met", orderMet === true);
-    drawRows(reportRows(view.report).join("\n"));
+    yesterday.hidden = view.day === 1;
+    welcome.hidden = view.day !== 1;
+    const { earned, tips, harvested, eaten, trampled, burnt, orderMet } = view.report;
+    setText(verdict, orderMet ? "Full order" : "Order missed");
+    verdict.classList.toggle("met", orderMet === true);
+    setText(numbers.earned, String(earned));
+    setText(numbers.tips, String(tips));
+    setText(numbers.harvested, String(harvested));
+    setText(numbers.lost, String(eaten + trampled));
+    setText(numbers.burnt, String(burnt));
     drawStreak(view);
   };
 }

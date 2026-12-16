@@ -36,6 +36,14 @@
   gap: 8px;
   max-width: 100%;
 }
+#farm.down {
+  background: #8f2f1c;
+  box-shadow:
+    inset 0 0 0 3px #8f2f1c,
+    inset 0 0 0 5px var(--cream),
+    0 6px 0 #5e1b0e,
+    0 12px 24px rgb(16 40 34 / 35%);
+}
 #status {
   font-weight: 600;
   line-height: 1.3;
@@ -79,7 +87,10 @@
   color: var(--gold);
 }
 #guide p {
-  line-height: 1.6;
+  line-height: 1.7;
+}
+#guide kbd {
+  margin: 0 2px;
 }
 
 /* The sun crosses by day, the moon by night. */
@@ -144,18 +155,23 @@
 #stoves {
   display: flex;
   gap: 24px;
-  margin-top: 8px;
+  height: 0;
   opacity: 0;
   transform: translateY(-16px);
+  /* Takes no room while hidden, so news can sit right under the clock and off the farmer. */
   transition:
     opacity 200ms ease,
+    height var(--settle),
     transform var(--settle);
 }
 #stoves.shown {
+  height: 112px;
   opacity: 1;
   transform: none;
 }
 #stoves li {
+  align-content: start;
+  padding-top: 8px;
   display: grid;
   justify-items: center;
   width: 88px;
@@ -538,7 +554,7 @@
   line-height: 1.3;
 }
 #order[data-van="here"] #van-road {
-  margin-top: 8px;
+  height: 80px;
 }
 #order[data-van="here"] #van-road::after,
 #order[data-van="here"] #van-tip {
@@ -558,6 +574,7 @@
   top: 0;
   left: 20px;
   display: grid;
+  gap: 2px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.1;
@@ -581,26 +598,15 @@
   width: 28px;
   height: 35px;
   fill: none;
-  stroke: currentColor;
   stroke-width: 1.5;
   opacity: 0.55;
 }
-.rosettes .star {
-  stroke: none;
-}
-.rosettes .won {
+.rosettes svg.won {
+  --tails: var(--carrot);
+  --petals: var(--gold);
+  --star: #7a4410;
+  --won: none;
   opacity: 1;
-}
-.rosettes svg.won .tails {
-  fill: var(--carrot);
-  stroke: none;
-}
-.rosettes svg.won .petals {
-  fill: var(--gold);
-  stroke: none;
-}
-.rosettes svg.won .star {
-  fill: #7a4410;
 }
 .raise {
   color: var(--gold);
@@ -998,4 +1004,121 @@
   border-radius: 14px;
   font-weight: 700;
   background: var(--enamel);
+}
+
+/* Narrow windows: the corner signs share the top row, and the clock moves under them. */
+@media (max-width: 800px) {
+  #left,
+  #right {
+    top: 8px;
+    gap: 8px;
+  }
+  #left {
+    left: 8px;
+    width: calc(50vw - 12px);
+    font-size: 14px;
+  }
+  #right {
+    right: 8px;
+    width: calc(50vw - 12px);
+    max-width: 264px;
+  }
+  #farm,
+  #guide {
+    padding: 12px;
+  }
+  #purse {
+    gap: 4px;
+    padding: 12px;
+  }
+  .money {
+    font-size: 24px;
+  }
+  .money .coin {
+    width: 28px;
+    height: 28px;
+  }
+  #stores {
+    font-size: 16px;
+  }
+  #stores li {
+    gap: 2px;
+  }
+  #stores img {
+    width: 22px;
+    height: 22px;
+  }
+  #overhead {
+    top: 96px;
+  }
+  #sky {
+    width: 168px;
+  }
+  #clock {
+    margin-top: -32px;
+    font-size: 17px;
+  }
+  #order {
+    margin-top: 72px;
+  }
+  #order .dish-name {
+    display: none;
+  }
+  #order-lines {
+    padding: 8px;
+  }
+  .order-lines li {
+    width: auto;
+  }
+  #order-lines img {
+    width: 40px;
+    height: 40px;
+  }
+  #order-stamp {
+    top: 44px;
+    font-size: 20px;
+  }
+  #van {
+    padding: 0 12px 8px;
+  }
+  #van-when,
+  #van-tip {
+    font-size: 13px;
+  }
+  #van-time {
+    font-size: 20px;
+  }
+  #van-percent {
+    font-size: 32px;
+  }
+  #order[data-van="here"] #van-pay {
+    left: 12px;
+  }
+  #order .streak {
+    grid-template-columns: 1fr;
+    padding: 8px;
+  }
+  #order .rosettes {
+    grid-row: auto;
+  }
+  #recipe-list {
+    gap: 4px;
+  }
+  #recipe-list button {
+    width: min(144px, calc(33vw - 12px));
+  }
+  #recipe-list .dish-name {
+    font-size: 15px;
+  }
+  #recipe-list .tag {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .needs {
+    gap: 4px;
+  }
+  #hands {
+    width: calc(100vw - 16px);
+    max-width: 440px;
+  }
 }

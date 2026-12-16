@@ -48,7 +48,7 @@ describe("the van leaving", () => {
   });
 
   test("tells a pair where the streak stands, and stays kind after a miss", () => {
-    expect(newsFor({ type: "vanLeft", orderMet: true, raised: false }, viewWith({ streak: 2 }))?.detail).toBe("1 more full order for a raise.");
+    expect(newsFor({ type: "vanLeft", orderMet: true, raised: false }, viewWith({ streak: 2 }))?.detail).toBe("1 more for a raise.");
     expect(newsFor({ type: "vanLeft", orderMet: false, raised: false }, viewWith())).toMatchObject({ title: "The van left without the full order", party: false });
   });
 });
