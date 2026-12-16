@@ -1,5 +1,5 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3 } from "three";
-import { KITCHEN, WELL } from "../../../shared/tuning";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
@@ -11,13 +11,14 @@ const COUNTER_TOP = 0.92;
 /** Fills the space the rules keep free for the crate. */
 const CRATE_SCALE = 1.07;
 
-/** Torches stand just behind the ends of the counter, at the posts of the gateway, and against the well, where nobody can walk. */
+/** Torches stand just behind the ends of the counter, at the posts of the gateway, and against the well and the workbench, where nobody can walk. */
 export const TORCHES = [
   { x: 2.3, z: -8.82 },
   { x: 8.12, z: -8.82 },
   { x: FENCE_LINE + 0.12, z: -10.16 },
   { x: FENCE_LINE + 0.12, z: -5.08 },
   { x: WELL.x + 0.82, z: WELL.z + 0.82 },
+  { x: WORKBENCH.x + 1.18, z: WORKBENCH.z - 0.3 },
 ] as const;
 
 /** A string of little flags between the two kitchen torches. */
@@ -68,7 +69,7 @@ function flags(): BufferGeometry {
 }
 
 /** A plain box as big as a model, for outlining things made of planks with gaps between them. */
-function boxAround(geometry: BufferGeometry): BufferGeometry {
+export function boxAround(geometry: BufferGeometry): BufferGeometry {
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox ?? { min: new Vector3(), max: new Vector3() };
   const size = new Vector3().subVectors(max, min);
@@ -97,8 +98,22 @@ export function createKitchenSet(models: Models) {
   mesh.receiveShadow = true;
 
   const stove = models.prop("Stove");
+  // Pipes, bands and a dial around both stoves, once the farm has the Quick Stove.
+  const upgrade = new InstancedMesh(models.prop("QuickStove"), mesh.material, stoves.length);
+  upgrade.castShadow = true;
+  upgrade.receiveShadow = true;
+  upgrade.frustumCulled = false;
+  upgrade.visible = false;
   return {
     mesh,
+    upgrade,
+    /** `size` grows them in, a little wide and then tall. */
+    fitUpgrade({ wide, tall }: { readonly wide: number; readonly tall: number }): void {
+      stoves.forEach(({ x, z }, index) => {
+        upgrade.setMatrixAt(index, new Matrix4().makeScale(wide, tall, wide).setPosition(x, 0, z));
+      });
+      upgrade.instanceMatrix.needsUpdate = true;
+    },
     /** What to outline when the interact key would use it. */
     board: { geometry: boxAround(models.prop("Counter")), matrix: matrixOf(counter) },
     stoves: stoves.map((spot): Outlined => ({ geometry: stove, matrix: matrixOf(spot) })),

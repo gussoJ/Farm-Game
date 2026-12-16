@@ -1,5 +1,5 @@
 import { type BufferGeometry, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
-import { FARM_HALF_SIZE, KITCHEN, WELL } from "../../../shared/tuning";
+import { FARM_HALF_SIZE, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
@@ -23,6 +23,7 @@ const FENCES_PER_SIDE = 5;
 /** Half the width of the opening beside the pickup crate, in meters. It takes out half of two fence sections. */
 const GATEWAY_HALF = (FENCE_LINE * 2) / FENCES_PER_SIDE / 2;
 const GATEWAY_Z = -FENCE_LINE + GATEWAY_HALF * 2;
+export const GATEWAY = { z: GATEWAY_Z, half: GATEWAY_HALF } as const;
 /** Trees, bushes and rocks keep this far from the middle of the van's road, in meters. */
 const ROAD_CLEARANCE = { tree: 3.6, low: 2.7, grass: 1.9 } as const;
 /** The shares of the road that can be seen from inside the fence. */
@@ -104,6 +105,9 @@ const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.a
 /** Behind and between the counter and the crate, where the ground is trodden. */
 const isInKitchen = ({ x, z }: Placement): boolean => x > 1.8 && x < KITCHEN.crate.x + 1 && z > -9.6 && z < -6;
 
+/** Under and around the workbench, where people stand all evening. */
+const isAtWorkbench = ({ x, z }: Placement): boolean => Math.abs(x - WORKBENCH.x) < 1.9 && Math.abs(z - WORKBENCH.z - 0.3) < 1.4;
+
 /** The open barn has a wooden floor, and nothing grows through that. */
 const isInBarn = ({ x, z }: Placement): boolean => Math.abs(x - BARN_DOOR.x) < 3.2 && z < -13 && z > -19.8;
 
@@ -114,7 +118,7 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
     z: (hash(index, seed + 1) * 2 - 1) * reach,
     turn: hash(index, seed + 2) * Math.PI * 2,
     scale: 0.6 + hash(index, seed + 3) * 0.5,
-  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && !isInBarn(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
+  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && !isAtWorkbench(spot) && !isInBarn(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
 /** Stands something in its place, with shadows. */

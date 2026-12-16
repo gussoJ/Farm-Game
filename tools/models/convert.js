@@ -66,12 +66,18 @@ async function partsOf(file) {
   return new Map([...parts].map(([material, geometries]) => [material, mergeGeometries(geometries)]));
 }
 
+/** Normals in one byte per direction instead of four. The light comes in three bands, so nobody can see the difference. */
+function lighten(geometry) {
+  const { array } = geometry.attributes.normal;
+  return geometry.setAttribute("normal", new THREE.BufferAttribute(Int8Array.from(array, (value) => Math.round(value * 127)), 3, true));
+}
+
 /** One mesh per model, with one part per material. */
 function assemble(name, parts) {
   const group = new THREE.Group();
   group.name = name;
   for (const [material, geometry] of parts) {
-    const mesh = new THREE.Mesh(mergeVertices(geometry), named(material));
+    const mesh = new THREE.Mesh(lighten(mergeVertices(geometry)), named(material));
     mesh.name = `${name}_${material}`;
     group.add(mesh);
   }

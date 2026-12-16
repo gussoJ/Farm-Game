@@ -8,7 +8,7 @@ const beam = (color, width, height, length, at) => post(color, [width, length, h
 const pipe = (color, hoops, width, length, at) => tub(color, hoops, [width, length, width], at, [90, 0, 0]);
 /** A flat wheel with teeth. */
 const cog = (color, width, height, at, lean) => ({ from: "Base", colors: { Light: color }, keep: [[-1, -0.1, -1], [1, 0.12, 1]], size: [width, height, width], at, lean });
-const straw = (size, at, lean) => ({ from: "Wheat_Crop", colors: { Yellow: "Yellow" }, size, at, lean });
+const straw = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "Yellow" }, size, at, lean });
 
 const moved = (piece, [x, y, z]) => ({ ...piece, at: [(piece.at?.[0] ?? 0) + x, (piece.at?.[1] ?? 0) + y, (piece.at?.[2] ?? 0) + z] });
 
@@ -81,10 +81,11 @@ export const defense = {
   ],
   // The farmer's own shirt on a cross of sticks.
   TurretBody: [
-    { from: "Farmer/Farmer_Body", colors: { LightBlue: "Cyan", Brown: "Red", Beige: "White", Skin: "Wood" }, size: [1.72, 0.74, 0.42], at: [0, 0, 0] },
+    // Without his gloves, which have as many triangles as all the rest.
+    { from: "Farmer/Farmer_Body", colors: { LightBlue: "Cyan", Brown: "Red", Beige: "White", Skin: "Wood" }, size: [1.72, 0.74, 0.42], holes: [[[0.58, 1, -1], [1, 2, 1]], [[-1, 1, -1], [-0.58, 2, 1]]] },
     post("Wood", [0.1, 0.4, 0.1], [0, 0.55, -0.02]),
     ...[-1, 1].flatMap((side) => [
-      straw([0.3, 0.1, 0.42], [side * 0.9, 0.5, 0], [0, side * 90, 0]),
+      straw([0.3, 0.36, 0.3], [side * 0.56, 0.55, 0], [0, 0, side * -90]),
       disc("Yellow", 0.16, 0.09, [side * 0.4, 0.04, 0.02]),
     ]),
   ],
@@ -93,13 +94,13 @@ export const defense = {
   ],
   TurretHead: [
     pumpkin("White", null, [0.66, 0.58, 0.6]),
-    ...[-30, 0, 30].map((turn) => straw([0.16, 0.06, 0.36], [Math.sin((turn * Math.PI) / 180) * 0.2, 0, 0.16], [40, turn, 0])),
+    ...[-1, 1].map((side) => straw([0.34, 0.26, 0.34], [side * 0.1, 0.16, 0.04], [150, 0, side * 24])),
     { from: "Farmer/Farmer_Head", colors: { Beige: "Yellow", Red: "Red" }, size: [0.94, 0.44, 0.88], at: [0, 0.4, -0.05], lean: [-16, 0, 0] },
   ],
   // Drawn in a light of their own.
   TurretEyes: [
     ...[-1, 1].map((side) => disc("Yellow", 0.15, 0.06, [side * 0.14, 0.34, 0.27], [78, side * 22, 0])),
-    ...[-2, -1, 0, 1, 2].map((tooth) => disc("Yellow", 0.07, 0.05, [tooth * 0.07, 0.16 + Math.abs(tooth) * 0.018, 0.275 - Math.abs(tooth) * 0.012], [95, 0, 0])),
+    ...[-1, 1].map((side) => plank("Yellow", [0.17, 0.045, 0.04], [side * 0.075, 0.17, 0.28], [0, side * 12, side * 16])),
   ],
 
   Sprinkler: [
@@ -130,7 +131,6 @@ export const defense = {
     cog("Yellow", 0.5, 0.07, [0.16, 1.4, -0.4], [90, 0, 0]),
     cog("Grey", 0.3, 0.08, [0.5, 1.2, -0.4], [90, 20, 0]),
     cog("LightRed", 0.24, 0.08, [0.54, 1.58, -0.4], [90, 0, 0]),
-    { from: "Knife", colors: { Grey: "Grey", LightGrey: "White", DarkWood: "Red", Yellow: "Yellow" }, size: [0.1, 0.5, 0.05], at: [0.82, 1.7, -0.36], lean: [0, 0, 176] },
     // Work in progress: a crossbow, a vise and some vines.
     ...crossbow.map((each) => moved(each, [-0.42, 0.98, 0.06])),
     plank("Grey", [0.3, 0.14, 0.2], [0.78, 0.91, 0.22]),

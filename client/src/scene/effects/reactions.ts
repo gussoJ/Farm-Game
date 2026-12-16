@@ -1,7 +1,9 @@
-import { Vector3 } from "three";
-import { tileCenter } from "../../../../shared/field";
-import type { DishId, GameEvent, Point, Slot } from "../../../../shared/state";
-import { KITCHEN, WELL } from "../../../../shared/tuning";
+import { Color, Vector3 } from "three";
+import { squareCenter, tileCenter } from "../../../../shared/field";
+import type { DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
+import { KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
+import { PALETTE } from "../../art/palette";
+import type { Decals } from "../decals";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -10,7 +12,7 @@ import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 
 /** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
-const SHAKE = { shot: 0.3, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+const SHAKE = { shot: 0.3, bolt: 0.42, lob: 0.5, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
 const SLUG_MIDDLE = 0.45;
@@ -18,6 +20,14 @@ const ABOVE_SLUG = 1.05;
 const COUNTER_TOP = 1.1;
 const ABOVE_POT = 1.4;
 const WELL_RIM = 1;
+const WALL_MIDDLE = 0.5;
+/** What a mortar leaves on the ground, as a share of how far it burst, and for how many seconds. */
+const STAIN = { color: new Color(PALETTE.red), size: 0.86, strength: 0.85, life: 9 } as const;
+/** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
+const BITES = 7;
+const SPRAYS = 46;
+/** How far apart a sprinkler's two nozzles are from its middle, and how fast the water leaves, in meters and meters per second. */
+const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
 /** How long poured water is in the air, in seconds. */
 const POUR_SECONDS = 0.28;
 /** Speed of sparks leaving the barrel, and of what a hit throws onward, in meters per second. */
@@ -30,6 +40,10 @@ export interface Surroundings {
   readonly hands: (slot: Slot, target: Vector3) => Vector3;
   /** Puts the end of a farmer's weapon into `target`, and returns where it points. */
   readonly muzzle: (slot: Slot, target: Vector3) => number;
+  /** The same for a turret. Null when it is gone. */
+  readonly turretMuzzle: (turret: number, target: Vector3) => number | null;
+  /** Where a crow is drawn. Null when it is gone. */
+  readonly crowAt: (id: number) => Vector3 | null;
 }
 
 interface Tools extends Surroundings {
@@ -39,6 +53,7 @@ interface Tools extends Surroundings {
   readonly numbers: ReturnType<typeof createNumbers>;
   readonly flashes: ReturnType<typeof createMuzzleFlashes>;
   readonly flights: ReturnType<typeof createFlights>;
+  readonly stains: Decals;
   readonly shake: ReturnType<typeof createShake>;
   /** Holds everything still for a moment. */
   readonly freeze: () => void;
@@ -47,10 +62,14 @@ interface Tools extends Surroundings {
 type FieldEvent = Extract<GameEvent, { tile: number }>;
 type KitchenEvent = Extract<GameEvent, { dish: DishId } | { stove: number }>;
 type VanEvent = Extract<GameEvent, { type: "vanArrived" | "vanLeft" }>;
-type PlayerEvent = Exclude<GameEvent, FieldEvent | KitchenEvent | VanEvent>;
+type DefenseEvent = Extract<GameEvent, { type: "crafted" | "placed" | "pickedUp" | "repaired" | "broken" | "burst" | "turretShot" | "hit" | "killed" }>;
+type PlayerEvent = Exclude<GameEvent, FieldEvent | KitchenEvent | VanEvent | DefenseEvent>;
+
+const DEFENSE: ReadonlySet<GameEvent["type"]> = new Set<DefenseEvent["type"]>(["crafted", "placed", "pickedUp", "repaired", "broken", "burst", "turretShot", "hit", "killed"]);
+const isDefense = (event: GameEvent): event is DefenseEvent => DEFENSE.has(event.type);
 
 /** Decides what each event looks like. */
-export function createReactions({ solid, puffs, glowing, numbers, flashes, flights, shake, freeze, hands, muzzle }: Tools) {
+export function createReactions({ solid, puffs, glowing, numbers, flashes, flights, stains, shake, freeze, hands, muzzle, turretMuzzle, crowAt }: Tools) {
   const at = new Vector3();
   const push = new Vector3();
   const from = new Vector3();
@@ -63,23 +82,90 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     solid.emit(SOLID.pour, start, push);
   }
 
-  function shoot(slot: Slot, own: boolean): void {
-    flashes.show(slot);
+  function shoot(slot: Slot, weapon: Weapon, own: boolean): void {
     const angle = muzzle(slot, at);
-    glowing.emit(GLOWING.sparks, at, push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED));
-    if (own) shake.add(SHAKE.shot);
+    push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED);
+    if (weapon === "shooter") {
+      flashes.show(slot);
+      glowing.emit(GLOWING.sparks, at, push);
+      if (own) shake.add(SHAKE.shot);
+    } else if (weapon === "crossbow") {
+      solid.emit(SOLID.twang, at, push.multiplyScalar(0.4));
+      glowing.emit(GLOWING.sparks, at, push);
+      if (own) shake.add(SHAKE.bolt);
+    } else {
+      puffs.emit(PUFFS.blast, at, push.setY(2.2).multiplyScalar(0.5));
+      solid.emit(SOLID.drips, at, push);
+      if (own) shake.add(SHAKE.lob);
+    }
   }
 
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
     const killed = event.type === "killed";
     // Everything flies on in the direction of the shot.
     push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
-    solid.emit(killed ? SOLID.splat : SOLID.goo, above(event, SLUG_MIDDLE), push);
+    const crow = event.enemy === "crow" ? crowAt(event.id) : null;
+    if (crow) at.copy(crow);
+    else above(event, SLUG_MIDDLE);
+    if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
+    else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
-    numbers.add(event.damage, above(event, ABOVE_SLUG), killed);
+    numbers.add(event.damage, at.setY(at.y + ABOVE_SLUG - SLUG_MIDDLE), killed);
     if (!killed || !own) return;
     freeze();
     shake.add(SHAKE.kill);
+  }
+
+  function splash({ x, z, radius }: Extract<GameEvent, { type: "burst" }>, own: boolean): void {
+    above({ x, z }, SOIL);
+    solid.emit(SOLID.juice, at);
+    puffs.emit(PUFFS.wet, at);
+    const size = radius * STAIN.size;
+    stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: size, width: size, color: STAIN.color, strength: STAIN.strength, life: STAIN.life });
+    if (own) shake.add(SHAKE.burst);
+  }
+
+  function inDefense(event: DefenseEvent, own: boolean): void {
+    if ("square" in event) above(squareCenter(event.square), SOIL);
+    switch (event.type) {
+      case "hit":
+      case "killed":
+        strike(event, own);
+        break;
+      case "burst":
+        splash(event, own);
+        break;
+      case "turretShot": {
+        const angle = turretMuzzle(event.turret, at);
+        if (angle === null) break;
+        push.set(Math.cos(angle) * SPARK_SPEED, 0.3, Math.sin(angle) * SPARK_SPEED);
+        glowing.emit(GLOWING.sparks, at, push);
+        puffs.emit(PUFFS.click, at);
+        break;
+      }
+      case "crafted":
+        above(WORKBENCH, COUNTER_TOP);
+        solid.emit(SOLID.sawdust, at);
+        solid.emit(SOLID.confetti, at);
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "placed":
+        puffs.emit(PUFFS.thud, at);
+        solid.emit(SOLID.dirt, at);
+        break;
+      case "pickedUp":
+        puffs.emit(PUFFS.dust, at);
+        break;
+      case "repaired":
+        solid.emit(SOLID.rind, at.setY(WALL_MIDDLE));
+        glowing.emit(GLOWING.twinkle, at.setY(ABOVE_SLUG));
+        break;
+      case "broken":
+        puffs.emit(PUFFS.thud, at);
+        solid.emit(SOLID.chunks, at.setY(WALL_MIDDLE));
+        solid.emit(SOLID.splinters, at);
+        break;
+    }
   }
 
   function inField(event: FieldEvent): void {
@@ -146,11 +232,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   function toPlayer(event: PlayerEvent, own: boolean): void {
     switch (event.type) {
       case "shot":
-        shoot(event.slot, own);
-        break;
-      case "hit":
-      case "killed":
-        strike(event, own);
+        shoot(event.slot, event.weapon, own);
         break;
       case "empty":
         muzzle(event.slot, at);
@@ -171,13 +253,17 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "bought":
         solid.emit(SOLID.seeds, hands(event.slot, at));
         break;
+      case "boughtTech":
+        glowing.emit(GLOWING.ready, hands(event.slot, at));
+        break;
     }
   }
 
   return {
     /** Shows something that happened. `own` is for this player's own doing, which can also shake the view. */
     react(event: GameEvent, own: boolean): void {
-      if ("tile" in event) inField(event);
+      if (isDefense(event)) inDefense(event, own);
+      else if ("tile" in event) inField(event);
       else if ("stove" in event || "dish" in event) inKitchen(event);
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
@@ -186,6 +272,31 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     hurt(slot: Slot, own: boolean): void {
       solid.emit(SOLID.chips, hands(slot, at));
       if (own) shake.add(SHAKE.hurt);
+    },
+    /** Dust where a roll begins and ends. */
+    scuff(spot: Point): void {
+      puffs.emit(PUFFS.scuff, above(spot, SOIL));
+    },
+    /** Something arrived in someone's hands. */
+    twinkle: (spot: Vector3): void => {
+      glowing.emit(GLOWING.twinkle, spot);
+    },
+    /** Bits of pumpkin fly while a wall is chewed. */
+    chew: (spot: Point, seconds: number): void => {
+      if (Math.random() < BITES * seconds) solid.emit(SOLID.rind, above(spot, WALL_MIDDLE));
+    },
+    /** Water out of both ends of a turning pipe, some of it far and some of it near. */
+    spray: (spot: Vector3, angle: number, seconds: number): void => {
+      // At most one pair of drops for each tick of the rules, so a slow frame does not empty the pool.
+      const wanted = Math.min(SPRAYS * seconds, SPRAYS / TICK_HZ);
+      const pairs = Math.floor(wanted) + Number(Math.random() < wanted % 1);
+      for (let pair = 0; pair < pairs; pair += 1) {
+        for (const side of [-1, 1]) {
+          const [x, z] = [Math.sin(angle) * side, Math.cos(angle) * side];
+          const speed = NOZZLE.least + Math.random() * (NOZZLE.most - NOZZLE.least);
+          solid.emit(SOLID.mist, at.set(spot.x + x * NOZZLE.out, spot.y, spot.z + z * NOZZLE.out), push.set(x * speed, 0, z * speed));
+        }
+      }
     },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));

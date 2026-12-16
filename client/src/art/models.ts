@@ -1,4 +1,4 @@
-import { type AnimationClip, type BufferGeometry, Mesh, type Object3D, SkinnedMesh } from "three";
+import { type AnimationClip, type BufferGeometry, Float32BufferAttribute, Mesh, type Object3D, SkinnedMesh } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "./toon";
@@ -38,6 +38,13 @@ export function merge(geometries: readonly BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
+/** The files keep normals in single bytes to stay small. Pieces made in code have full ones, and only equals can be merged. */
+function unpackNormals(geometry: BufferGeometry): BufferGeometry {
+  const packed = geometry.getAttribute("normal");
+  const values = Array.from({ length: packed.count }, (_, index) => [packed.getX(index), packed.getY(index), packed.getZ(index)]).flat();
+  return geometry.setAttribute("normal", new Float32BufferAttribute(values, 3));
+}
+
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
 /** Loads every model the farm needs. About 4 MB in total. */
@@ -52,7 +59,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
     props
       .flatMap(({ scene }) => scene.children)
       .map((group) => {
-        const parts = meshesIn(group).map((mesh) => paint(mesh.geometry, propColor(group.name, materialName(mesh))));
+        const parts = meshesIn(group).map((mesh) => paint(unpackNormals(mesh.geometry), propColor(group.name, materialName(mesh))));
         return [group.name, merge(parts)];
       }),
   );

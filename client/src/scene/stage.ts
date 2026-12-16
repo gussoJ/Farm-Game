@@ -56,6 +56,8 @@ const LAMPS = [
   { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
   // Just in front of the torch at the well.
   { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
+  // In front of the workbench, beside its torch.
+  { x: -7.9, y: 2.3, z: 5.7, strength: 17 },
   // Between the two torches of the gateway.
   { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
   // In front of the counter, between its two torches.

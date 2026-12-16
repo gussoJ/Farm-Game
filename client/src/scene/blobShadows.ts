@@ -1,16 +1,20 @@
 import { CircleGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from "three";
 import type { Point } from "../../../shared/state";
-import { NIGHT_MAX_SLUGS, PLAYER_SLOTS } from "../../../shared/tuning";
+import { NIGHT_MAX_CROWS, NIGHT_MAX_SLUGS, PLAYER_SLOTS } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
 import { isOnField } from "./ground";
 
-const CAPACITY = NIGHT_MAX_SLUGS + PLAYER_SLOTS.length;
+/** Twice the crows, because some are still on their way out, and room for tomatoes in the air. */
+const CAPACITY = NIGHT_MAX_SLUGS + PLAYER_SLOTS.length + NIGHT_MAX_CROWS * 2 + 12;
 const DARKNESS = 0.5;
 /** Just above the grass, and above the furrows on the field, in meters. */
 const ON_GRASS = 0.03;
 const ON_SOIL = 0.16;
 
-/** Soft round patches under everyone who moves, for when real shadows are switched off. Nobody should seem to float. */
+/**
+ * Soft round patches. Everything that flies always has one, right below it, to show where it is.
+ * Everyone who walks gets one only when real shadows are switched off. Nobody should seem to float.
+ */
 export function createBlobShadows() {
   const disc = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
   const ink = new Color(PALETTE.mud).multiplyScalar(0.3);
@@ -20,22 +24,19 @@ export function createBlobShadows() {
   const mesh = new InstancedMesh(disc, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), CAPACITY);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
-  mesh.visible = false;
   const matrix = new Matrix4();
-  const put = (spot: Point, size: number) => {
-    if (mesh.count >= CAPACITY) return;
-    matrix.makeScale(size, 1, size).setPosition(spot.x, isOnField(spot, 0) ? ON_SOIL : ON_GRASS, spot.z);
-    mesh.setMatrixAt(mesh.count, matrix);
-    mesh.count += 1;
-  };
 
   return {
     mesh,
-    update(people: readonly Point[], slugs: readonly Point[]): void {
-      if (!mesh.visible) return;
+    /** Must run first each frame. */
+    clear(): void {
       mesh.count = 0;
-      for (const each of people) put(each, 0.62);
-      for (const each of slugs) put(each, 0.85);
+    },
+    put(spot: Point, size: number): void {
+      if (mesh.count >= CAPACITY) return;
+      matrix.makeScale(size, 1, size).setPosition(spot.x, isOnField(spot, 0) ? ON_SOIL : ON_GRASS, spot.z);
+      mesh.setMatrixAt(mesh.count, matrix);
+      mesh.count += 1;
       mesh.instanceMatrix.needsUpdate = true;
     },
   };

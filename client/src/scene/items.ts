@@ -4,10 +4,11 @@ import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
 
-/** Small things that move between hands, stoves, board, crate and van. */
+/** Small things that move between hands, stoves, board, crate, workbench and van. */
 const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
-  ...(["Pot", "WateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
+  ...(["Pot", "WateringCan", "BigWateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
+  ...(["Crossbow", "CarrotBolt", "Mortar", "TomatoShot", "WallWhole", "TurretHead", "SprinklerHead"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];
 

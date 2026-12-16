@@ -3,6 +3,7 @@ import type { DishCounts, Point, Pot } from "../../../shared/state";
 import { CHOP_SECONDS, KITCHEN } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { createCrate } from "./crate";
+import { popScale } from "./effects/feel";
 import { createFlames } from "./flames";
 import { hopMatrix, LANDED } from "./hop";
 import { createItems, DISH_ITEMS } from "./items";
@@ -23,6 +24,8 @@ export interface KitchenState {
   readonly crate: DishCounts;
   readonly chopping: Pot | null;
   readonly vanIsThere: boolean;
+  /** The farm has the Quick Stove. */
+  readonly isQuick: boolean;
   /** How bright lanterns are, from 0 to 1. */
   readonly lamps: number;
   /** The hands closest to a place, if anyone is near. */
@@ -38,9 +41,23 @@ export function createKitchen(models: Models) {
   const chopRing = createRing();
   const crate = createCrate();
   const board = new Vector3(KITCHEN.board.x, BOARD_TOP, KITCHEN.board.z);
-  group.add(set.mesh, items.group, flames.mesh, chopRing.mesh, ...stoves.map(({ ring }) => ring));
+  group.add(set.mesh, set.upgrade, items.group, flames.mesh, chopRing.mesh, ...stoves.map(({ ring }) => ring));
   let onBoard: Pot | null = null;
   let boardSize = 0;
+  /** Seconds since the stoves were upgraded, or null before that. What was there on joining is simply there. */
+  let upgraded: number | null = null;
+  let started = false;
+
+  function showUpgrade(isQuick: boolean, seconds: number): void {
+    set.upgrade.visible = isQuick;
+    if (!isQuick) upgraded = null;
+    else if (upgraded === null) upgraded = started ? 0 : 1;
+    else if (upgraded > 1) return;
+    started = true;
+    if (upgraded === null) return;
+    upgraded += seconds;
+    set.fitUpgrade(popScale(upgraded));
+  }
 
   return {
     group,
@@ -48,6 +65,8 @@ export function createKitchen(models: Models) {
     set,
     reset(): void {
       crate.reset();
+      started = false;
+      upgraded = null;
       for (const stove of stoves) stove.reset();
     },
     burn: (stove: number) => stoves[stove]?.burn(),
@@ -56,7 +75,8 @@ export function createKitchen(models: Models) {
       items.clear();
       flames.clear(seconds);
     },
-    update({ stoves: pots, crate: dishes, chopping, vanIsThere, lamps, handsNear }: KitchenState, seconds: number): void {
+    update({ stoves: pots, crate: dishes, chopping, vanIsThere, isQuick, lamps, handsNear }: KitchenState, seconds: number): void {
+      showUpgrade(isQuick, seconds);
       for (const { x, z } of TORCHES) flames.draw(x, TORCH_FIRE.y, z, TORCH_FIRE.height * (DAY_FIRE + (1 - DAY_FIRE) * lamps), TORCH_FIRE.width);
       stoves.forEach((stove, index) => {
         const spot = KITCHEN.stoves[index];

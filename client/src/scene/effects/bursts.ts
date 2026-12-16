@@ -1,6 +1,6 @@
 import { Color } from "three";
 import type { DishId } from "../../../../shared/state";
-import { PALETTE, SLUG_COLOR } from "../../art/palette";
+import { CROW_COLORS, PALETTE, SLUG_COLOR } from "../../art/palette";
 import type { Burst } from "./particles";
 
 /** Bright enough to glow where bloom is on, but not so bright that every color turns white. */
@@ -13,6 +13,9 @@ const between = (a: number, b: number, t: number) => new Color(a).lerp(new Color
 const WATER = [new Color(PALETTE.blue), between(PALETTE.blue, PALETTE.cream, 0.3)];
 const LEAVES = tint(PALETTE.leaf, PALETTE.grass, PALETTE.pine);
 const GOO = [new Color(SLUG_COLOR), between(SLUG_COLOR, PALETTE.cream, 0.35), between(SLUG_COLOR, PALETTE.red, 0.5)];
+const FEATHERS = tint(CROW_COLORS.feathers, CROW_COLORS.body, CROW_COLORS.feathers);
+const JUICE = [new Color(PALETTE.red), between(PALETTE.red, PALETTE.carrot, 0.35), between(PALETTE.red, PALETTE.mud, 0.35)];
+const RIND = tint(PALETTE.carrot, PALETTE.gold, PALETTE.carrot, PALETTE.leaf);
 
 /** Lit by the sun and the lamps, like everything else on the farm. */
 export const SOLID = {
@@ -26,6 +29,16 @@ export const SOLID = {
   chips: { colors: tint(PALETTE.red, PALETTE.cream), count: 8, from: 0.25, out: 1.8, up: 2.4, size: 0.07, life: 0.45, gravity: 9, kind: "lump" },
   coins: { colors: tint(PALETTE.gold), count: 10, from: 0.2, out: 1.4, up: 4.4, size: 0.11, life: 0.8, gravity: 9, kind: "leaf" },
   confetti: { colors: tint(PALETTE.gold, PALETTE.red, PALETTE.blue, PALETTE.grass, PALETTE.cream), count: 40, from: 0.4, out: 3, up: 6, size: 0.11, life: 1.6, gravity: 5, kind: "leaf" },
+  feathers: { colors: FEATHERS, count: 5, from: 0.15, out: 1.6, up: 1.6, size: 0.12, life: 0.9, gravity: 2.4, kind: "leaf" },
+  molt: { colors: FEATHERS, count: 24, from: 0.3, out: 2.6, up: 2.8, size: 0.15, life: 1.3, gravity: 2.4, kind: "leaf" },
+  juice: { colors: JUICE, count: 34, from: 0.3, out: 3.4, up: 4.2, size: 0.12, life: 0.7, gravity: 11, kind: "lump" },
+  drips: { colors: JUICE, count: 7, from: 0.1, out: 0.8, up: 1.2, size: 0.06, life: 0.4, gravity: 9, kind: "lump" },
+  chunks: { colors: RIND, count: 26, from: 0.5, out: 2.6, up: 4, size: 0.17, life: 0.95, gravity: 10, kind: "lump" },
+  splinters: { colors: tint(PALETTE.wood, PALETTE.soil, PALETTE.mud), count: 12, from: 0.4, out: 2.4, up: 3.6, size: 0.1, life: 0.8, gravity: 9, kind: "streak" },
+  rind: { colors: RIND, count: 3, from: 0.55, out: 1.1, up: 1.8, size: 0.08, life: 0.5, gravity: 9, kind: "lump" },
+  sawdust: { colors: tint(PALETTE.soil, PALETTE.gold), count: 18, from: 0.5, out: 1.6, up: 2.6, size: 0.06, life: 0.7, gravity: 7, kind: "leaf" },
+  twang: { colors: LEAVES, count: 5, from: 0.06, out: 0.8, up: 0.9, size: 0.08, life: 0.4, gravity: 4, kind: "leaf" },
+  mist: { colors: WATER, count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.05, life: 0.8, gravity: 7, kind: "streak" },
   seeds: { colors: tint(PALETTE.gold, PALETTE.cream), count: 8, from: 0.15, out: 0.7, up: 1.8, size: 0.06, life: 0.5, gravity: 8, kind: "lump" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
@@ -34,6 +47,10 @@ export const PUFFS = {
   dust: { colors: [between(PALETTE.soil, PALETTE.cream, 0.18)], count: 6, from: 0.3, out: 1.3, up: 0.6, size: 0.2, life: 0.5, gravity: -0.4, kind: "puff" },
   burp: { colors: [between(PALETTE.grass, PALETTE.cream, 0.35)], count: 4, from: 0.1, out: 0.5, up: 1.2, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
   click: { colors: tint(PALETTE.slate), count: 3, from: 0.05, out: 0.4, up: 0.6, size: 0.1, life: 0.35, gravity: -0.6, kind: "puff" },
+  scuff: { colors: [between(PALETTE.soil, PALETTE.cream, 0.4)], count: 7, from: 0.25, out: 1.5, up: 0.5, size: 0.19, life: 0.45, gravity: -0.3, kind: "puff" },
+  thud: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 10, from: 0.6, out: 1.7, up: 0.5, size: 0.24, life: 0.55, gravity: -0.4, kind: "puff" },
+  blast: { colors: tint(PALETTE.cream), count: 5, from: 0.08, out: 0.7, up: 0.7, size: 0.16, life: 0.4, gravity: -0.6, kind: "puff" },
+  wet: { colors: [between(PALETTE.red, PALETTE.cream, 0.35)], count: 7, from: 0.5, out: 1.8, up: 0.9, size: 0.3, life: 0.5, gravity: -0.2, kind: "puff" },
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.22), new Color(PALETTE.slate).multiplyScalar(0.3)], count: 16, from: 0.3, out: 1.3, up: 2.6, size: 0.34, life: 1.6, gravity: -1.4, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;

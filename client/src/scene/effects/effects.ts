@@ -4,6 +4,7 @@ import type { Point, Pot } from "../../../../shared/state";
 import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
+import { createDecals, splat } from "../decals";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
 import { createFlights } from "./flights";
@@ -13,7 +14,9 @@ import { createParticles } from "./particles";
 import { createReactions, type Surroundings } from "./reactions";
 import { createReviveRings, type Downed } from "./rings";
 
-const SOLID_PIECES = 360;
+const SOLID_PIECES = 480;
+/** Splashes of the mortar that can be seen at once. */
+const STAINS = 16;
 const GLOWING_PIECES = 160;
 const PUFF_PIECES = 60;
 const PUFF_OPACITY = 0.8;
@@ -24,7 +27,8 @@ const CHOPS = 5;
 interface Moment {
   readonly seconds: number;
   readonly actors: readonly (Downed & { readonly chopping: Pot | null })[];
-  readonly slugs: readonly (Point & { readonly eating: boolean })[];
+  /** Slugs and crows. */
+  readonly pests: readonly (Point & { readonly eating: boolean })[];
 }
 
 interface Options extends Surroundings {
@@ -61,7 +65,7 @@ function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: numbe
 }
 
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
-export function createEffects({ models, hands, muzzle, canShake, canFreeze }: Options) {
+export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, canShake, canFreeze }: Options) {
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
@@ -70,16 +74,17 @@ export function createEffects({ models, hands, muzzle, canShake, canFreeze }: Op
   const numbers = createNumbers();
   const flashes = createMuzzleFlashes(muzzle);
   const rings = createReviveRings();
+  const stains = createDecals(splat(), STAINS);
   const flights = createFlights(models, hands, (at) => {
     glowing.emit(GLOWING.twinkle, at);
   });
   const shake = createShake(canShake);
   const hitStop = createHitStop(canFreeze);
-  const frozen = [solid, puffs, glowing, numbers, flights];
+  const frozen = [solid, puffs, glowing, numbers, flights, stains];
   const group = new Group();
-  group.add(solid.mesh, puffs.mesh, glowing.mesh, numbers.mesh, rings.group, ...flashes.meshes, ...flights.meshes);
+  group.add(stains.mesh, solid.mesh, puffs.mesh, glowing.mesh, numbers.mesh, rings.group, ...flashes.meshes, ...flights.meshes);
   const reactions = createReactions({
-    ...{ solid, puffs, glowing, numbers, flashes, flights, shake, hands, muzzle },
+    ...{ solid, puffs, glowing, numbers, flashes, flights, stains, shake, hands, muzzle, turretMuzzle, crowAt },
     freeze: () => {
       hitStop.start();
     },
@@ -89,9 +94,9 @@ export function createEffects({ models, hands, muzzle, canShake, canFreeze }: Op
     ...reactions,
     group,
     /** Moves everything on. Returns how much time the slugs should see, which is none during a hit-stop. */
-    update({ seconds, actors, slugs }: Moment): number {
+    update({ seconds, actors, pests }: Moment): number {
       const passed = hitStop.pass(seconds);
-      for (const slug of slugs) if (slug.eating && Math.random() < NIBBLES * passed) reactions.nibble(slug);
+      for (const pest of pests) if (pest.eating && Math.random() < NIBBLES * passed) reactions.nibble(pest);
       for (const { chopping } of actors) if (chopping && Math.random() < CHOPS * passed) reactions.chop(chopping.dish);
       rings.update(actors, seconds);
       shake.update(seconds);
