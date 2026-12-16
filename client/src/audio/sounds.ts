@@ -82,8 +82,8 @@ export const SOUNDS = named({
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",
     level: -29,
     source: [
-      { wave: "sine", pitch: [190, 80], fall: 0.14 },
-      { wave: "noise", fall: 0.1, gain: 0.6, filter: { type: "low", at: 900 } },
+      { wave: "sine", pitch: [260, 120], fall: 0.13, gain: 0.7 },
+      { wave: "noise", fall: 0.12, gain: 0.9, filter: { type: "low", at: 1200 } },
       { wave: "noise", at: 0.04, fall: 0.025, gain: 0.5, filter: { type: "band", at: 2000, q: 1 }, scatter: { count: 8, over: 0.14, spread: 0.5 } },
     ],
   },
@@ -132,17 +132,18 @@ export const SOUNDS = named({
   // --- Fighting ---
   shot: {
     note: "A springy wooden thunk with a puff of air. A toy with a kick, not a gun.",
-    level: -23,
+    level: -26,
     voices: 4,
     source: [
-      { wave: "sine", pitch: [520, 120], fall: 0.14 },
-      { wave: "triangle", pitch: [300, 90], fall: 0.1, gain: 0.5 },
-      { wave: "noise", fall: 0.09, gain: 0.8, filter: { type: "band", at: [2600, 600], q: 0.8 } },
+      { wave: "triangle", pitch: [640, 170], fall: 0.16 },
+      { wave: "sine", pitch: [260, 95], fall: 0.12, gain: 0.5 },
+      { wave: "noise", fall: 0.12, gain: 1.1, filter: { type: "band", at: [2800, 700], q: 0.8 } },
+      { wave: "triangle", pitch: [980, 820], at: 0.004, fall: 0.06, gain: 0.3 },
     ],
   },
   empty: {
     note: "Two dry clicks. Nothing left to shoot.",
-    level: -30,
+    level: -31,
     source: [
       { wave: "noise", fall: 0.03, filter: { type: "band", at: 1900, q: 2.5 } },
       { wave: "triangle", pitch: 260, fall: 0.04, gain: 0.5 },
@@ -152,21 +153,21 @@ export const SOUNDS = named({
   },
   hit: {
     note: "A wet slap. It landed, and there is more slug to go.",
-    level: -27,
+    level: -29,
     source: [
-      { wave: "noise", fall: 0.09, filter: { type: "band", at: [1500, 500], q: 1 } },
-      { wave: "sine", pitch: [280, 120], fall: 0.09, gain: 0.8 },
-      { wave: "sine", pitch: [480, 900], at: 0.02, fall: 0.06, gain: 0.35 },
+      { wave: "noise", fall: 0.12, gain: 1.2, filter: { type: "band", at: [1700, 600], q: 1 } },
+      { wave: "sine", pitch: [330, 150], fall: 0.1, gain: 0.45 },
+      { wave: "sine", pitch: [520, 980], at: 0.02, fall: 0.08, gain: 0.45 },
     ],
   },
   killed: {
     note: "A fat, squelchy pop with a few drips. Worth the ammo.",
-    level: -22,
+    level: -24,
     source: [
-      { wave: "sine", pitch: [170, 760], fall: 0.16 },
-      { wave: "sine", pitch: [150, 55], fall: 0.18, gain: 0.8 },
-      { wave: "noise", fall: 0.2, gain: 0.8, filter: { type: "band", at: [600, 2400], q: 1.4 } },
-      { wave: "sine", pitch: [480, 1050], at: 0.08, fall: 0.06, gain: 0.5, scatter: { count: 7, over: 0.2, spread: 0.5 } },
+      { wave: "sine", pitch: [260, 980], fall: 0.2 },
+      { wave: "sine", pitch: [180, 80], fall: 0.16, gain: 0.35 },
+      { wave: "noise", attack: 0.008, fall: 0.26, gain: 1.1, filter: { type: "band", at: [700, 2600], q: 1.2 } },
+      { wave: "sine", pitch: [520, 1150], at: 0.09, fall: 0.07, gain: 0.5, scatter: { count: 8, over: 0.24, spread: 0.5 } },
     ],
   },
   downed: {
@@ -198,26 +199,26 @@ export const SOUNDS = named({
   // --- Walking ---
   stepGrass: {
     note: "A soft brush through grass. Felt more than heard.",
-    level: -44,
+    level: -42,
     source: [
-      { wave: "noise", attack: 0.02, fall: 0.11, gain: 0.7, filter: { type: "band", at: [1500, 2600], q: 0.5 } },
-      { wave: "sine", pitch: [120, 65], fall: 0.07, gain: 0.7 },
+      { wave: "noise", attack: 0.02, fall: 0.13, gain: 0.8, filter: { type: "band", at: [1400, 2400], q: 0.5 } },
+      { wave: "sine", pitch: [140, 75], fall: 0.07, gain: 0.3 },
     ],
   },
   stepSoil: {
     note: "A dull press into tilled soil.",
-    level: -44,
+    level: -42,
     source: [
-      { wave: "sine", pitch: [140, 60], fall: 0.1 },
+      { wave: "sine", pitch: [150, 70], fall: 0.09, gain: 0.5 },
       { wave: "noise", attack: 0.006, fall: 0.1, gain: 0.8, filter: { type: "low", at: 650 } },
       { wave: "noise", at: 0.02, fall: 0.02, gain: 0.3, filter: { type: "band", at: 1400, q: 1 }, scatter: { count: 5, over: 0.07, spread: 0.5 } },
     ],
   },
   stepPath: {
     note: "A firmer tap on packed dirt, with a little grit.",
-    level: -43,
+    level: -41,
     source: [
-      { wave: "sine", pitch: [210, 95], fall: 0.06 },
+      { wave: "sine", pitch: [230, 110], fall: 0.06, gain: 0.55 },
       { wave: "noise", fall: 0.045, gain: 0.8, filter: { type: "band", at: 1300, q: 0.8 } },
       { wave: "noise", at: 0.015, fall: 0.014, gain: 0.45, filter: { type: "band", at: 3000, q: 1 }, scatter: { count: 7, over: 0.07, spread: 0.4 } },
     ],
@@ -336,9 +337,9 @@ export const SOUNDS = named({
   },
   chopped: {
     note: "One last firm chop, and everything scraped into the bowl.",
-    level: -26,
+    level: -28,
     source: [
-      ...chopStroke(0.015, 260, 1.2),
+      ...chopStroke(0.015, 290, 0.8),
       { wave: "noise", at: 0.12, attack: 0.08, fall: 0.16, gain: 0.35, filter: { type: "band", at: [1800, 3000], q: 1 } },
       ...knock(420, 0.3, 0.4),
     ],
@@ -363,7 +364,7 @@ export const SOUNDS = named({
     level: -27,
     voices: 1,
     source: [
-      { wave: "saw", pitch: [62, 74, 92, 70, 84, 96], attack: 0.1, hold: 0.5, fall: 1.4, filter: { type: "low", at: [700, 900, 300], q: 1 }, vibrato: { hertz: 13, depth: 0.04 } },
+      { wave: "saw", pitch: [88, 104, 128, 100, 118, 134], attack: 0.1, hold: 0.5, fall: 1.4, filter: { type: "band", at: [420, 620, 300], q: 0.8 }, vibrato: { hertz: 13, depth: 0.04 } },
       { wave: "noise", attack: 0.15, hold: 0.4, fall: 1.3, gain: 0.35, filter: { type: "band", at: [500, 700, 350], q: 0.7 } },
     ],
   },
@@ -399,7 +400,7 @@ export const SOUNDS = named({
 export const LOOPS = named({
   chop: {
     note: "A knife working steadily on a board, never quite even.",
-    level: -28,
+    level: -30,
     seconds: 1.16,
     source: [...chopStroke(0.02, 300, 1), ...chopStroke(0.31, 285, 0.8), ...chopStroke(0.59, 310, 0.95), ...chopStroke(0.89, 290, 0.75)],
   },
