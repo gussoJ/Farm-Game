@@ -1,5 +1,5 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
-import type { GameEvent, Point, Slot } from "../../../shared/state";
+import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
@@ -72,20 +72,33 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
-/** Events from M3 that have no sound yet. */
-type Silent = "boughtTech" | "broken" | "burst" | "crafted" | "pickedUp" | "pinged" | "placed" | "repaired" | "rolled" | "sprinkled" | "turretShot";
-const hasSound = (type: GameEvent["type"]): type is Exclude<GameEvent["type"], Silent> => Object.hasOwn(SOUNDS, type);
+const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar" };
 
-/** Everything to play for one event. Each event has a sound of its own name, so a new one will not compile without it. */
+/** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
+function soundOf(event: GameEvent): SoundName {
+  switch (event.type) {
+    case "shot":
+      return SHOTS[event.weapon];
+    case "hit":
+      return event.enemy === "crow" ? "crowHit" : "hit";
+    case "killed":
+      return event.enemy === "crow" ? "crowKilled" : "killed";
+    case "pinged":
+      return event.kind === "enemy" ? "pingedDanger" : "pinged";
+    default:
+      return event.type;
+  }
+}
+
+/** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
-  const { type } = event;
-  if (!hasSound(type)) return [];
+  const name = soundOf(event);
   const others = "slot" in event && event.slot !== ears.slot;
-  const carries = SOUNDS[type].carries === true;
+  const carries = SOUNDS[name].carries === true;
   const mine = "slot" in event && !others;
   const place = placeOf(event, ears);
   const { gain, pan } = place ? placeFrom(ears.self, place, !mine && !carries) : { gain: 1, pan: 0 };
-  const cue: Cue = { name: type, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
+  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);

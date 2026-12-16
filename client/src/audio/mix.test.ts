@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loopChanges, makeRoom, placeFrom, varyPitch } from "./mix";
+import { isDoubled, loopChanges, makeRoom, placeFrom, varyPitch } from "./mix";
 
 const HERE = { x: 2, z: -1 };
 
@@ -62,4 +62,13 @@ test("a hidden tab silences every loop, and coming back starts only those still 
     stop: ["sizzle", "alarm"],
   });
   expect(loopChanges(new Set(), new Set(["alarm"]), true)).toEqual({ start: ["alarm"], stop: [] });
+});
+
+test("the same sound twice at the same moment plays once, unless the second one is closer", () => {
+  const playing = [{ gain: 0.5, at: 10 }];
+
+  expect(isDoubled(playing, 0.5, 10.01)).toBe(true);
+  expect(isDoubled(playing, 0.9, 10.01)).toBe(false);
+  expect(isDoubled(playing, 0.5, 10.2)).toBe(false);
+  expect(isDoubled([], 1, 0)).toBe(false);
 });

@@ -218,6 +218,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
+    audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);
     scene.render({
       seconds,
       self: self.slot,
