@@ -4,13 +4,14 @@ import { slugsForNight } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
-import { bareFarm } from "./testWorld";
+import { bareFarm, playerIn } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
   CROPS,
   DAY_SECONDS,
   DUSK_SECONDS,
+  FARM_HALF_SIZE,
   FREE_SEEDS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
@@ -51,7 +52,7 @@ function tiles(...planted: readonly [number, Tile][]): Tile[] {
 }
 
 function slug(changes: Partial<Slug> = {}): Slug {
-  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, ...changes };
+  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, ...changes };
 }
 
 function run(start: World, seconds: number): World {
@@ -214,13 +215,77 @@ test("however badly a night went, the morning brings enough ammo to win the next
   }
 });
 
+test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
+  const growing: Tile = { crop: "carrot", grown: 1, watered: true };
+  for (const planted of [4, 6, 12, 24]) {
+    const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
+    const dusk = world({
+      farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field },
+      one: { x: 11, z: 11 },
+      two: { x: -11, z: 11 },
+    });
+
+    const { farm } = run(dusk, NIGHT_SECONDS + 0.2);
+
+    expect(farm.phase).toBe("morning");
+    expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(planted / 3));
+  }
+});
+
+describe("a slug that has eaten", () => {
+  const planted: Tile = { crop: "carrot", grown: 1, watered: false };
+  const spot = tileCenter(TILE);
+  const farAway = { one: { x: 11, z: 11 }, two: { x: 11, z: 11 } };
+  const feast = (slugs: readonly Slug[]) =>
+    world({ farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs, tiles: tiles([TILE, planted], [TILE + 1, planted]) }, ...farAway });
+
+  test("leaves the other crops alone, crawls off the farm, and is gone", () => {
+    const fed = run(feast([slug({ ...spot })]), SLUG.eatSeconds + 0.1);
+    expect(fed.farm.slugs).toMatchObject([{ full: true }]);
+
+    const later = run(fed, (FARM_HALF_SIZE * 2) / SLUG.speed);
+    expect(later.farm.slugs).toEqual([]);
+    expect(later.farm.tiles.filter((tile) => tile.crop)).toHaveLength(1);
+    expect(later.farm.report.eaten).toBe(1);
+  });
+
+  test("no longer bites, but can still be shot", () => {
+    const leaving = slug({ ...spot, full: true });
+    const before = world({
+      farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs: [leaving] },
+      one: { ...spot },
+      two: { x: spot.x - 3, z: spot.z, angle: 0, tool: "shooter", firing: true },
+    });
+
+    const after = run(before, 1);
+
+    expect(playerIn(after, 0).hp).toBe(PLAYER_MAX_HP);
+    expect(after.farm.slugs[0]?.hp ?? 0).toBeLessThan(SLUG.hp);
+  });
+});
+
+test("a night nobody defends costs at most one crop for each slug, so the farm always survives it", () => {
+  const full: Tile = { crop: "carrot", grown: 1, watered: true };
+  const before = world({
+    farm: { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: slugsForNight(1), tiles: bareFarm().tiles.map(() => full) },
+    one: { x: 11, z: 11 },
+    two: { x: -11, z: 11 },
+  });
+
+  const { farm } = run(before, NIGHT_SECONDS + 0.1);
+
+  expect(farm.phase).toBe("morning");
+  expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(farm.tiles.length - slugsForNight(1) - BOTH_DOWN_CROPS_LOST);
+});
+
 describe("slugs", () => {
   const night = { phase: "night", secondsLeft: NIGHT_SECONDS } as const;
   const away = { x: 11, z: -11 };
 
   test("all of the night's slugs arrive, and later nights bring more", () => {
     const count = (day: number) => {
-      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day }, one: away, two: away });
+      const fullField = bareFarm().tiles.map(() => young);
+      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: fullField }, one: away, two: away });
       let now = run(duskEnd, 0.05);
       const seen = new Set<number>();
       for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {

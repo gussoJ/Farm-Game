@@ -8,6 +8,7 @@ const HEADLESS_NOISE = "GPU stall due to ReadPixels";
 
 /** The overlay shows new positions once a second, so wait a little longer than that before trusting it. */
 const OVERLAY_REFRESH_MS = 1200;
+const CAMERA_SETTLE_MS = 1500;
 
 /** Opens the title screen as a separate person and collects anything the console complains about. */
 async function visit(browser: Browser, path: string, name: string, problems: string[] = []): Promise<Page> {
@@ -131,11 +132,14 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   // Plant and water whatever is in reach, so the can is no longer full.
   await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
   const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
+  await one.mouse.move(width / 2 + 40, height / 2 + 40);
+  // The camera drifts toward the pointer. Once it rests, both clicks land on the same tile.
+  await one.waitForTimeout(CAMERA_SETTLE_MS);
   for (const tool of ["Digit1", "Digit2"]) {
     await one.keyboard.press(tool);
-    // The same spot both times, so the tile that was planted is the one that gets watered.
-    await one.mouse.click(width / 2 + 40, height / 2 + 40, { delay: 300 });
+    await one.mouse.down();
     await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(tool === "Digit1" ? "12" : "6");
+    await one.mouse.up();
   }
 
   await walkTo(one, { x: WELL.x + WELL_REACH * 0.8, z: WELL.z });

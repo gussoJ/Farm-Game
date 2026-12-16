@@ -48,6 +48,8 @@ export interface Slug extends Point {
   readonly hp: number;
   /** Seconds spent eating the crop underneath. */
   readonly eating: number;
+  /** Has eaten its one crop and is on its way off the farm. */
+  readonly full: boolean;
 }
 
 /** A dish in a player's hands, either chopped or cooked. */

@@ -1,8 +1,7 @@
 import { tileCenter } from "./field";
-import { slugInterval } from "./phases";
 import { nextRandom } from "./random";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, nearest, type Player, type Point, type Slug } from "./state";
-import { FARM_HALF_SIZE, SLUG } from "./tuning";
+import { FARM_HALF_SIZE, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, SLUG } from "./tuning";
 
 /** A random spot on the farm's edge. */
 function edgeSpot(random: number): readonly [spot: Point, random: number] {
@@ -18,13 +17,16 @@ function spawn(farm: Farm, seconds: number): Farm {
   const nextSlugIn = farm.nextSlugIn - seconds;
   if (nextSlugIn > 0) return { ...farm, nextSlugIn };
   const [spot, random] = edgeSpot(farm.random);
+  const slugsToCome = farm.slugsToCome - 1;
+  // Spreads the rest evenly over what is left of the spawning time.
+  const spawnTime = Math.max(0, farm.secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS));
   return {
     ...farm,
     random,
-    slugs: [...farm.slugs, { ...spot, id: farm.nextId, hp: SLUG.hp, eating: 0 }],
+    slugs: [...farm.slugs, { ...spot, id: farm.nextId, hp: SLUG.hp, eating: 0, full: false }],
     nextId: farm.nextId + 1,
-    slugsToCome: farm.slugsToCome - 1,
-    nextSlugIn: slugInterval(farm.day),
+    slugsToCome,
+    nextSlugIn: slugsToCome === 0 ? 0 : spawnTime / slugsToCome,
   };
 }
 
@@ -45,12 +47,28 @@ interface Moved {
   readonly events: readonly GameEvent[];
 }
 
-/** Heads for the nearest crop and eats it. With nothing left to eat, goes for the nearest player. */
+/** The closest point on the farm's edge. */
+function nearestExit({ x, z }: Point): Point {
+  const toSide = FARM_HALF_SIZE - Math.abs(x);
+  const toEnd = FARM_HALF_SIZE - Math.abs(z);
+  return toSide < toEnd ? { x: (Math.sign(x) || 1) * FARM_HALF_SIZE, z } : { x, z: (Math.sign(z) || 1) * FARM_HALF_SIZE };
+}
+
+/**
+ * Heads for the nearest crop, eats that one, and leaves. So a night never costs more crops than it had slugs.
+ * With nothing left to eat, goes for the nearest player.
+ */
 function stepSlug({ farm, events }: Moved, slug: Slug, standing: readonly Player[], seconds: number): Moved {
   const withSlug = (next: Slug): Farm => ({
     ...farm,
     slugs: farm.slugs.map((each) => (each.id === next.id ? next : each)),
   });
+  if (slug.full) {
+    const exit = nearestExit(slug);
+    const gone = distance(slug, exit) === 0;
+    const left = { ...farm, slugs: farm.slugs.filter((each) => each.id !== slug.id) };
+    return { farm: gone ? left : withSlug(crawl(slug, exit, seconds)), events };
+  }
   const crops = farm.tiles.flatMap((tile, index) => (tile.crop ? [{ ...tileCenter(index), index }] : []));
   const crop = nearest(slug, crops);
   if (!crop) {
@@ -61,7 +79,7 @@ function stepSlug({ farm, events }: Moved, slug: Slug, standing: readonly Player
 
   const eating = slug.eating + seconds;
   if (eating < SLUG.eatSeconds) return { farm: withSlug({ ...slug, eating }), events };
-  const fed = withSlug({ ...slug, eating: 0 });
+  const fed = withSlug({ ...slug, eating: 0, full: true });
   return {
     farm: {
       ...fed,
