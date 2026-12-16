@@ -3,12 +3,13 @@ import type { DishId } from "../../../shared/state";
 import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { wholeTurret } from "./buildPreview";
 
 /** Small things that move between hands, stoves, board, crate, workbench and van. */
 const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
   ...(["Pot", "WateringCan", "BigWateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
-  ...(["Crossbow", "CarrotBolt", "Mortar", "TomatoShot", "WallWhole", "TurretHead", "SprinklerHead"] as const),
+  ...(["Crossbow", "CarrotBolt", "Mortar", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];
 
@@ -21,7 +22,7 @@ export const DISH_ITEMS: Readonly<Record<DishId, { readonly chopped: ItemKind; r
 /** The surface of what simmers in a pot: eight-sided, like everything else here. */
 const surface = (color: number): BufferGeometry => paint(new CylinderGeometry(0.31, 0.31, 0.02, 8).toNonIndexed(), color);
 const geometryOf = (models: Models, kind: ItemKind): BufferGeometry =>
-  kind === "SoupTop" ? surface(PALETTE.carrot) : kind === "SauceTop" ? surface(PALETTE.red) : models.prop(kind);
+  kind === "SoupTop" ? surface(PALETTE.carrot) : kind === "SauceTop" ? surface(PALETTE.red) : kind === "Turret" ? wholeTurret(models) : models.prop(kind);
 
 /** Most of one kind at once: a full crate, both stoves and both pairs of hands. */
 const ROOM = 16;

@@ -28,12 +28,20 @@ const FOLLOW_RATE = 26;
 /** The ghost floats a little and comes down when placed, in meters. */
 const HOVER = { height: 0.09, sway: 0.035, rate: 3.2 } as const;
 
+const partsOf = (models: Models) => (name: string, x: number, y: number, z: number) => models.prop(name).clone().applyMatrix4(new Matrix4().makeTranslation(x, y, z));
+
+/** A turret in one piece, standing still. */
+export function wholeTurret(models: Models): BufferGeometry {
+  const part = partsOf(models);
+  return merge([part("TurretBase", 0, 0, 0), part("TurretBody", 0, 0.74, 0), part("TurretGun", 0, 1.1, 0.1), part("TurretHead", 0, 1.42, 0)]);
+}
+
 function ghosts(models: Models): Readonly<Record<Buildable, BufferGeometry>> {
-  const part = (name: string, x: number, y: number, z: number) => models.prop(name).clone().applyMatrix4(new Matrix4().makeTranslation(x, y, z));
+  const part = partsOf(models);
   const corner = -TILE_SIZE * 0.41;
   return {
     wall: models.prop("WallWhole"),
-    turret: merge([part("TurretBase", 0, 0, 0), part("TurretBody", 0, 0.74, 0), part("TurretGun", 0, 1.1, 0.1), part("TurretHead", 0, 1.42, 0)]),
+    turret: wholeTurret(models),
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
   };
 }
