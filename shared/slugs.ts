@@ -1,8 +1,7 @@
 import { tileCenter } from "./field";
-import { slugInterval } from "./phases";
 import { nextRandom } from "./random";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, nearest, type Player, type Point, type Slug } from "./state";
-import { FARM_HALF_SIZE, SLUG } from "./tuning";
+import { FARM_HALF_SIZE, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, SLUG } from "./tuning";
 
 /** A random spot on the farm's edge. */
 function edgeSpot(random: number): readonly [spot: Point, random: number] {
@@ -18,13 +17,16 @@ function spawn(farm: Farm, seconds: number): Farm {
   const nextSlugIn = farm.nextSlugIn - seconds;
   if (nextSlugIn > 0) return { ...farm, nextSlugIn };
   const [spot, random] = edgeSpot(farm.random);
+  const slugsToCome = farm.slugsToCome - 1;
+  // Spreads the rest evenly over what is left of the spawning time.
+  const spawnTime = Math.max(0, farm.secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS));
   return {
     ...farm,
     random,
     slugs: [...farm.slugs, { ...spot, id: farm.nextId, hp: SLUG.hp, eating: 0, full: false }],
     nextId: farm.nextId + 1,
-    slugsToCome: farm.slugsToCome - 1,
-    nextSlugIn: slugInterval(farm.day),
+    slugsToCome,
+    nextSlugIn: slugsToCome === 0 ? 0 : spawnTime / slugsToCome,
   };
 }
 

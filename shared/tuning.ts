@@ -165,9 +165,13 @@ export const NIGHT_BASE_SLUGS = 5;
 export const NIGHT_SLUGS_PER_DAY = 2;
 /** Most slugs in one night. */
 export const NIGHT_MAX_SLUGS = 24;
+/** Slugs come for the crops: at most this many for each one planted. Below 1, so part of the field always survives. */
+export const NIGHT_SLUGS_PER_CROP = 2 / 3;
+/** Fewest slugs in one night, however empty the field is. */
+export const NIGHT_MIN_SLUGS = 2;
 /** Slugs arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
 export const NIGHT_SPAWN_SECONDS = 140;
-/** Extra crops lost when both players are down. */
+/** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
 
 // --- Network ---

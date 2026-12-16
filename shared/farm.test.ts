@@ -215,6 +215,23 @@ test("however badly a night went, the morning brings enough ammo to win the next
   }
 });
 
+test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
+  const growing: Tile = { crop: "carrot", grown: 1, watered: true };
+  for (const planted of [4, 6, 12, 24]) {
+    const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
+    const dusk = world({
+      farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field },
+      one: { x: 11, z: 11 },
+      two: { x: -11, z: 11 },
+    });
+
+    const { farm } = run(dusk, NIGHT_SECONDS + 0.2);
+
+    expect(farm.phase).toBe("morning");
+    expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(planted / 3));
+  }
+});
+
 describe("a slug that has eaten", () => {
   const planted: Tile = { crop: "carrot", grown: 1, watered: false };
   const spot = tileCenter(TILE);
@@ -267,7 +284,8 @@ describe("slugs", () => {
 
   test("all of the night's slugs arrive, and later nights bring more", () => {
     const count = (day: number) => {
-      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day }, one: away, two: away });
+      const fullField = bareFarm().tiles.map(() => young);
+      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: fullField }, one: away, two: away });
       let now = run(duskEnd, 0.05);
       const seen = new Set<number>();
       for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {

@@ -4,7 +4,7 @@ import { type Farm, NO_CROPS, NO_DISHES, type Player } from "../../shared/state"
 import { playerIn, testWorld } from "../../shared/testWorld";
 import { KITCHEN } from "../../shared/tuning";
 import { promptFor } from "./prompts";
-import { suggestDish } from "./recipe";
+import { nextCrop, suggestDish } from "./recipe";
 
 const order = { soup: 1, sauce: 1, pie: 0 };
 const everything = { carrot: 9, tomato: 9, pumpkin: 9 };
@@ -37,6 +37,20 @@ describe("the suggested recipe", () => {
 
   test("is whatever pays best once the order is covered", () => {
     expect(suggestDish(viewWith({ order: NO_DISHES, crops: everything }))).toBe("pie");
+  });
+});
+
+describe("switching seeds", () => {
+  test("goes through the kinds you have and skips the ones you have run out of", () => {
+    const seeds = { carrot: 3, tomato: 0, pumpkin: 1 };
+
+    expect(nextCrop("carrot", seeds)).toBe("pumpkin");
+    expect(nextCrop("pumpkin", seeds)).toBe("carrot");
+  });
+
+  test("stays put when there is nothing else to switch to", () => {
+    expect(nextCrop("carrot", { ...NO_CROPS, carrot: 3 })).toBe("carrot");
+    expect(nextCrop("tomato", NO_CROPS)).toBe("tomato");
   });
 });
 

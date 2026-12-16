@@ -1,14 +1,23 @@
 import type { Action } from "../../shared/actions";
 import { isReady, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
-import { type CropId, type DishId, distance, nearest, type Player, type Point, type Tool } from "../../shared/state";
-import { AIM_HZ, CROPS, TILE_REACH } from "../../shared/tuning";
+import {
+  type CropCounts,
+  type CropId,
+  type DishId,
+  distance,
+  nearest,
+  NO_CROPS,
+  type Player,
+  type Point,
+  type Tool,
+} from "../../shared/state";
+import { AIM_HZ, TILE_REACH } from "../../shared/tuning";
 import { wouldWork } from "./net/farmClient";
 import { isAtBoard, type Prompt, promptFor } from "./prompts";
-import { nextDish, suggestDish } from "./recipe";
+import { nextCrop, nextDish, suggestDish } from "./recipe";
 
 export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
-export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 /** Smallest turn worth sending, in radians. */
 const AIM_STEP = 0.04;
 /** How long to wait for the server before trying the same tile again, in milliseconds. */
@@ -44,6 +53,7 @@ export function createControls({ canvas, send, groundAt }: Options) {
   let interactWanted = false;
   let tool: Tool = "seeds";
   let crop: CropId = "carrot";
+  let seeds: CropCounts = NO_CROPS;
   /** Picked by hand with Q. Null means the suggested one. */
   let chosenDish: DishId | null = null;
   let dish: DishId = "soup";
@@ -71,7 +81,7 @@ export function createControls({ canvas, send, groundAt }: Options) {
   const pick = (next: Tool) => {
     // Pressing the seeds key again moves on to the next kind of seed.
     if (next === tool) {
-      if (tool === "seeds") crop = CROP_IDS[(CROP_IDS.indexOf(crop) + 1) % CROP_IDS.length] ?? crop;
+      if (tool === "seeds") crop = nextCrop(crop, seeds);
       return;
     }
     shooting = false;
@@ -158,6 +168,7 @@ export function createControls({ canvas, send, groundAt }: Options) {
     },
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
+      ({ seeds } = view);
       const aim = pointer && groundAt(pointer.x, pointer.y);
       const angle = aim ? Math.atan2(aim.z - at.z, aim.x - at.x) : null;
       if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, now);

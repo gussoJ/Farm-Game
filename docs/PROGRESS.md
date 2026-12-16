@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-15. Current stage: M1, core loop.
+Last updated: 2026-12-15. Current stage: M2, cooking economy.
 
 ## Done
 
@@ -53,9 +53,17 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
 * Likely for M3: turretpack.
 * Quaternius's Google Drive can refuse scripted downloads for up to a day ("Quota exceeded"). Downloading by hand in a browser worked.
 
+## In progress: M2, cooking economy
+
+Branch `m2-cooking`, built on `m1-core-loop`.
+
+* Done, with tests: rules for three crops, three dishes, chopping, stoves, the crate, the van's falling pay, tips, the streak, orders and the seed shop. Farms saved in M1 are upgraded when opened. Controls for recipes (Q) and seeds (1 again).
+* Being built in separate branches, to be joined here: models, kitchen and van in the world, interface, effects, sound, settings and credits.
+* After that: independent reviews, a full play-through, deploy, pull request. Deploy the server and client together, because the messages changed.
+
 ## Next
 
-* M2, cooking economy.
+* M3, defense. A list of rules is drafted but nothing is merged.
 
 ## Decisions
 
@@ -78,6 +86,16 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
   * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12, and ammo up to 1.6 times the hits the coming night needs.
   * Anyone with the farm code can take a free seat. A returning player gets their old seat back if it is free.
 * 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. `DEV_NIGHT_SPEED` does the same for the night. Local only.
+
+* 2026-12-15, M2 rules the brief left open, checked by simulating pairs of players for 14 days:
+  * Orders grow from one to three dishes, because the 24 tiles cannot grow enough for more. Sauce joins on day 5 and pie on day 7.
+  * A new farm starts with 2 carrots, 30 money and a row of carrots one watering from ripe, so days 1 and 2 both have something to cook.
+  * Each slug eats one crop and then leaves. A night brings at most two slugs for every three crops planted, and the day count sets the upper limit. Without this, a pair with poor aim lost everything every night and never recovered.
+  * Both players going down costs up to 3 more crops, but never more than half of what is left.
+  * 4 free carrot seeds each morning if the farm has fewer. Ammo is still topped up each morning until M3 crafting.
+  * Whatever is still on a stove, in someone's hands or in the crate when the day ends is gone.
+  * Extra dishes beyond the order are paid too, but do not count toward the tip.
+* 2026-12-15, work on M2 is split between several agents, each in its own git worktree under `.claude/worktrees/` (ignored by git).
 
 ## Known issues
 
