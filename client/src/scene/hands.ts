@@ -13,7 +13,7 @@ type Offset = readonly [left: number, up: number, ahead: number];
 const DISH = { at: [0, 0.1, 0.56], lifted: [0, 0.82, 0.5], scale: 0.78, hands: 0.24 } as const;
 const CAN = { at: [-0.3, -0.5, 0.2], pouring: [-0.16, -0.2, 0.46], tilt: 0.85, handle: 0.5, scale: 0.95 } as const;
 /** The big one is wider, so it hangs further out and lower. */
-const BIG_CAN = { ...CAN, at: [-0.38, -0.72, 0.2], pouring: [-0.18, -0.36, 0.5], handle: 0.74 } as const;
+const BIG_CAN = { ...CAN, at: [-0.38, -0.66, 0.2], pouring: [-0.18, -0.3, 0.5], handle: 0.7, scale: 0.86 } as const;
 const BAG = { at: [0.17, -0.42, 0.33], scale: 0.85 } as const;
 /** The free hand while sowing: into the bag, then out over the soil. */
 const SOW = { bag: [0.08, 0.02, 0.36], out: [-0.34, -0.12, 0.5] } as const;

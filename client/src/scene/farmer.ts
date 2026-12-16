@@ -41,7 +41,7 @@ const ROLL_FADE = { in: 0.04, out: 0.16 } as const;
  * A downed farmer lies face down: how far they lean over in radians, how far the middle of the body is from the feet,
  * how far it lies above the ground in meters, how far the head is bent back to look ahead, and how quickly they drop.
  */
-const PRONE = { lean: 1.46, middle: 0.95, lift: 0.17, look: new Quaternion().setFromEuler(new Euler(-0.95, 0, 0)), rate: 7 } as const;
+const PRONE = { lean: 1.46, middle: 0.95, lift: 0.23, look: new Quaternion().setFromEuler(new Euler(-0.95, 0, 0)), rate: 7 } as const;
 /** Meters one pull of both arms covers, and the speed of the legs at that pace, as a share of a run. */
 const STROKE_METERS = 0.75;
 const CRAWL_LEGS = 0.62;

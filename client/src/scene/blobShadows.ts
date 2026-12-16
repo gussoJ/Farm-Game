@@ -4,8 +4,8 @@ import { NIGHT_MAX_CROWS, NIGHT_MAX_SLUGS, PLAYER_SLOTS } from "../../../shared/
 import { PALETTE } from "../art/palette";
 import { isOnField } from "./ground";
 
-/** Twice the crows, because some are still on their way out, and room for tomatoes in the air. */
-const CAPACITY = NIGHT_MAX_SLUGS + PLAYER_SLOTS.length + NIGHT_MAX_CROWS * 2 + 12;
+/** Crows have two each, and some are still on their way out. The rest is for tomatoes in the air. */
+const CAPACITY = NIGHT_MAX_SLUGS + PLAYER_SLOTS.length + NIGHT_MAX_CROWS * 4 + 12;
 const DARKNESS = 0.5;
 /** Just above the grass, and above the furrows on the field, in meters. */
 const ON_GRASS = 0.03;

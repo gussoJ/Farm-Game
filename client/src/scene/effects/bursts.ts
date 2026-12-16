@@ -38,7 +38,7 @@ export const SOLID = {
   rind: { colors: RIND, count: 3, from: 0.55, out: 1.1, up: 1.8, size: 0.08, life: 0.5, gravity: 9, kind: "lump" },
   sawdust: { colors: tint(PALETTE.soil, PALETTE.gold), count: 18, from: 0.5, out: 1.6, up: 2.6, size: 0.06, life: 0.7, gravity: 7, kind: "leaf" },
   twang: { colors: LEAVES, count: 5, from: 0.06, out: 0.8, up: 0.9, size: 0.08, life: 0.4, gravity: 4, kind: "leaf" },
-  mist: { colors: WATER, count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.05, life: 0.8, gravity: 7, kind: "streak" },
+  mist: { colors: [between(PALETTE.blue, PALETTE.cream, 0.45), between(PALETTE.blue, PALETTE.cream, 0.7)], count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.04, life: 0.8, gravity: 7, kind: "streak" },
   seeds: { colors: tint(PALETTE.gold, PALETTE.cream), count: 8, from: 0.15, out: 0.7, up: 1.8, size: 0.06, life: 0.5, gravity: 8, kind: "lump" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

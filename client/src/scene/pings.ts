@@ -10,7 +10,7 @@ import { drawPingSigns, PING_KINDS } from "./pingSigns";
 const SIZE = 1.5;
 const HEIGHT = 0.35;
 /** Higher above enemies and people, so the sign does not hide them. */
-const ABOVE_HEADS = 1.1;
+const ABOVE_HEADS = 0.75;
 /** Leaning back by the camera's own angle makes the sign face it. */
 const LEAN = -0.87;
 /** It drops in from this high, in meters, over this many seconds, and bounces. */

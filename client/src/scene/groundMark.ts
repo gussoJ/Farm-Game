@@ -1,5 +1,6 @@
 import { Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial } from "three";
 import type { Point } from "../../../shared/state";
+import { TILE_SIZE } from "../../../shared/tuning";
 import { isOnField } from "./ground";
 
 const EASE_RATE = 13;
@@ -58,7 +59,7 @@ const SHAPES = {
     float away = length(spot);
     float turn = atan(spot.y, spot.x) / 6.2831853 + clock * 0.008;
     float dash = smoothstep(0.28, 0.32, abs(fract(turn * 36.0) - 0.5) * 2.0);
-    float fill = (1.0 - smoothstep(size - 0.02, size, away)) * smoothstep(size * 0.45, size, away) * 0.16;
+    float fill = (1.0 - smoothstep(size - 0.02, size, away)) * smoothstep(size * 0.45, size, away) * 0.09;
     return max(smoothLine(away - size, 0.05) * dash, fill);
   `,
   /** The soil a sprinkler waters: a rounded square with little waves running outward. */
@@ -82,7 +83,7 @@ const SHAPES = {
     if (look < 0.5) {
       float corners = smoothstep(size * 0.42, size * 0.46, min(abs(spot.x), abs(spot.y)));
       float frame = smoothLine(box(spot, size - 0.06 * pulse, 0.16) + 0.05, 0.055);
-      return max(frame * corners, inside * 0.2);
+      return max(frame * corners, inside * 0.08);
     }
     if (look < 1.5) {
       float rise = fract(clock * 1.1) * 0.22 - 0.1;
@@ -135,12 +136,15 @@ export function createGroundMark(shape: MarkShape, reach: number, follow = Infin
       gl_FragColor = vec4(color, alpha);
     }
   `;
-  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, side: DoubleSide });
+  // The sign on a single square shows through whatever stands there, because it is about that thing.
+  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, depthTest: shape !== "square", side: DoubleSide });
   const mesh = new Mesh(plane, material);
   mesh.scale.set(reach, 1, reach);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
+  mesh.renderOrder = shape === "square" ? 4 : 2;
   mesh.visible = false;
+  // Some of a wide mark may lie on the field, wherever its middle is.
+  const isWide = reach > TILE_SIZE * 1.2;
 
   return {
     mesh,
@@ -151,7 +155,7 @@ export function createGroundMark(shape: MarkShape, reach: number, follow = Infin
       if (state) {
         const glide = mesh.visible && Number.isFinite(follow) ? 1 - Math.exp(-follow * seconds) : 1;
         const { position } = mesh;
-        position.set(position.x + (state.x - position.x) * glide, isOnField(state, 0.1) ? ON_SOIL : ON_GRASS, position.z + (state.z - position.z) * glide);
+        position.set(position.x + (state.x - position.x) * glide, isWide || isOnField(state, 0.1) ? ON_SOIL : ON_GRASS, position.z + (state.z - position.z) * glide);
         uniforms.size.value = state.size;
         uniforms.look.value = state.look ?? 0;
         uniforms.color.value.lerp(state.color, mesh.visible ? ease : 1);

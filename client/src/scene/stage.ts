@@ -53,15 +53,16 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
 const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
-  { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
+  // Inside the barn, so it shines out over the gate.
+  { x: 5.8, y: 3, z: -14, strength: 44 },
   // Just in front of the torch at the well.
   { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
   // In front of the workbench, beside its torch.
-  { x: -7.9, y: 2.3, z: 5.7, strength: 17 },
+  { x: -7.7, y: 4.6, z: 5.2, strength: 40 },
   // Between the two torches of the gateway.
   { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
-  // In front of the counter, between its two torches.
-  { x: 5.2, y: 2.5, z: -7.1, strength: 26 },
+  // In front of the counter, between its two torches, and high enough not to dazzle whoever cooks there.
+  { x: 5.2, y: 4.8, z: -7.2, strength: 58 },
 ] as const;
 
 export interface Pixel {

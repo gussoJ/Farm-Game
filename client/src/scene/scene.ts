@@ -253,6 +253,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     shadows.clear();
     crows.eachSpot((at) => {
       shadows.put(at, SHADOW.crow);
+      // Twice, so it is darker than a farmer's and easy to follow.
+      shadows.put(at, SHADOW.crow * 0.7);
     });
     for (const at of shots.lobbed()) shadows.put(at, SHADOW.tomato);
     if (walkersHaveShadows) return;

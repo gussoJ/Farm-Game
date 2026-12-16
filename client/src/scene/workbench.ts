@@ -1,13 +1,12 @@
-import { Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { BoxGeometry, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import type { Recipe, Slot } from "../../../shared/state";
 import { WORKBENCH } from "../../../shared/tuning";
-import type { Models } from "../art/models";
+import { merge, type Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
 import type { Outlined } from "./glow";
 import { easeOut } from "./hop";
 import type { ItemKind, Items } from "./items";
-import { boxAround } from "./kitchenSet";
 
 /** What was made rises from the bench, turns once for everyone to see, and flies into the maker's hands. In seconds and meters. */
 const SHOW = { rise: 0.35, hold: 0.6, fly: 0.32, height: 1.05, arc: 0.5, spin: 5.5 } as const;
@@ -19,6 +18,8 @@ const MADE: Readonly<Record<Recipe, { readonly item: ItemKind; readonly scale: n
   wall: { item: "WallWhole", scale: 0.6 },
 };
 const UP = new Vector3(0, 1, 0);
+/** The table and the wall of tools behind it, without the gaps between their planks. */
+const solid = () => merge([new BoxGeometry(2.2, 0.92, 1).translate(0, 0.46, 0), new BoxGeometry(2.28, 1.98, 0.34).translate(0, 0.99, -0.38)]);
 
 interface Options {
   readonly hands: (slot: Slot, target: Vector3) => Vector3;
@@ -31,7 +32,7 @@ export function createWorkbench(models: Models, { hands, onTaken }: Options) {
   mesh.position.set(WORKBENCH.x, 0, WORKBENCH.z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  const outline: Outlined = { geometry: boxAround(models.prop("Workbench")), matrix: new Matrix4().makeTranslation(WORKBENCH.x, 0, WORKBENCH.z) };
+  const outline: Outlined = { geometry: solid(), matrix: new Matrix4().makeTranslation(WORKBENCH.x, 0, WORKBENCH.z) };
   let made: { readonly recipe: Recipe; readonly slot: Slot; age: number } | null = null;
   let thump = 9;
   const at = new Vector3();

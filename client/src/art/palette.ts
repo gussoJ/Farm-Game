@@ -86,9 +86,9 @@ export const SLUG_COLORS = { body: SLUG_COLOR, saddle: 0xc44a68, foot: 0xffb8ac,
 /** How far the slug model is pulled wide, tall and long. */
 export const SLUG_SHAPE = [0.42, 0.34, 0.72] as const;
 
-/** Nearly black, with lighter wings so each beat shows against the dark. Painted on by tools/models/convert.mjs. */
+/** Dark plum, with lighter wings so each beat shows against the dark. Painted on by tools/models/convert.mjs. */
 export const CROW_COLORS = {
-  body: INK,
+  body: 0x4d3d4c,
   feathers: PALETTE.slate,
   eyes: PALETTE.cream,
   pupils: INK,

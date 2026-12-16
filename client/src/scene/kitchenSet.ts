@@ -69,7 +69,7 @@ function flags(): BufferGeometry {
 }
 
 /** A plain box as big as a model, for outlining things made of planks with gaps between them. */
-export function boxAround(geometry: BufferGeometry): BufferGeometry {
+function boxAround(geometry: BufferGeometry): BufferGeometry {
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox ?? { min: new Vector3(), max: new Vector3() };
   const size = new Vector3().subVectors(max, min);

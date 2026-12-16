@@ -14,7 +14,8 @@ type Click = BuildSpot["click"];
 const bright = (hex: number, by: number) => new Color(hex).multiplyScalar(by);
 const COLORS: Readonly<Record<Click, Color>> = {
   place: bright(PALETTE.cream, 1.2),
-  pickUp: bright(PALETTE.gold, 1.35),
+  // Nothing that can be built is blue, so the arrow shows on all of it.
+  pickUp: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.2).multiplyScalar(1.7),
   nothing: bright(PALETTE.red, 1.25),
 };
 /** The sign on the square, so nothing depends on telling colors apart. */

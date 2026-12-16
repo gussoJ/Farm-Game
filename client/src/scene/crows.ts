@@ -1,8 +1,9 @@
-import { AnimationMixer, type Bone, Group, LoopOnce, SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, type Bone, Color, Group, LoopOnce, type MeshToonMaterial, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point } from "../../../shared/state";
 import { CROW } from "../../../shared/tuning";
 import { type AnimatedModel, skinnedIn } from "../art/models";
+import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 
 export interface CrowState extends Point {
@@ -34,13 +35,26 @@ const FLASH = { seconds: 0.13, strength: 0.8 } as const;
 const JOLT = { meters: 0.35, rate: 7 } as const;
 const FALL = { gravity: 11, push: 2.2, hop: 2.6, spin: 5, seconds: 1.15, shrink: 0.35 } as const;
 
+/** A pale edge, so a dark bird stands out from dark ground at night. */
+const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.35), strength: 0.75 } as const;
+
+function rimmed(material: MeshToonMaterial): MeshToonMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms["rim"] = { value: new Color(RIM.color).multiplyScalar(RIM.strength) };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 rim;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += rim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);");
+  };
+  return material;
+}
+
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const was = new Vector3();
 const ease = (rate: number, seconds: number) => 1 - Math.exp(-rate * seconds);
 
 function createCrow(model: AnimatedModel, first: CrowState) {
   const root = clone(model.root);
-  const material = toonMaterial();
+  const material = rimmed(toonMaterial());
   for (const mesh of skinnedIn(root)) {
     mesh.material = material;
     // Its shadow is a patch right below, which says where it is better than a long slanted one.
