@@ -46,7 +46,7 @@ const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
 /** A small one of whatever is about to be built, carried like a dish. */
 export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; readonly scale: number }>> = {
   wall: { item: "WallWhole", scale: 0.4 },
-  turret: { item: "Turret", scale: 0.34 },
+  turret: { item: "Turret", scale: 0.24 },
   sprinkler: { item: "SprinklerHead", scale: 0.9 },
 };
 
