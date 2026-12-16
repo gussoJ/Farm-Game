@@ -128,10 +128,9 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, tool: pointing.tool, slot: self.slot, downed: self.hp === 0 }];
-    if (partner && partnerPose) {
-      actors.push({ ...partnerPose, tool: partner.tool, slot: partner.slot, downed: partner.hp === 0 });
-    }
+    const looks = ({ slot, hp, carrying, chopping }: Player) => ({ slot, downed: hp === 0, carrying, chopping });
+    const actors: Actor[] = [{ ...looks(self), ...at, angle, tool: pointing.tool }];
+    if (partner && partnerPose) actors.push({ ...looks(partner), ...partnerPose, tool: partner.tool });
 
     scene.render({
       seconds,
@@ -142,6 +141,10 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
       tiles: view.tiles,
       highlight: pointing.highlight,
+      target: pointing.target,
+      secondsLeft: client.secondsLeft(),
+      stoves: client.stoves(),
+      crate: view.crate,
     });
     hud?.update({
       status,

@@ -45,6 +45,8 @@ const LAMPS = [
   { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
   { x: -5.6, y: 1.5, z: -2.6, strength: 9 },
   { x: 5.3, y: 1.6, z: -1.4, strength: 11 },
+  // In front of the counter, between its two torches.
+  { x: 5.2, y: 2.5, z: -7.1, strength: 26 },
 ] as const;
 
 export interface Pixel {
@@ -152,6 +154,9 @@ export function createStage(canvas: HTMLCanvasElement) {
       hit.set(x, 1, z).project(camera);
       return { x: ((hit.x + 1) / 2) * window.innerWidth, y: ((1 - hit.y) / 2) * window.innerHeight };
     },
+
+    /** How bright lanterns are right now, from 0 to 1. */
+    lamps: () => lampLevel,
 
     render: (target: Point, aim: Point | null, phase: Phase, seconds: number): void => {
       const ease = 1 - Math.exp(-CAMERA_RATE * seconds);

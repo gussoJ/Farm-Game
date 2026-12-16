@@ -4,6 +4,7 @@ import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
+import type { Outlined } from "./glow";
 import { distanceToRoad } from "./road";
 
 interface Placement {
@@ -100,7 +101,7 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
   })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
-export function createScenery(models: Models): readonly Object3D[] {
+export function createScenery(models: Models): { readonly objects: readonly Object3D[]; readonly well: Outlined } {
   const single = (name: string, x: number, z: number, turn = 0, scale = 1) => {
     const mesh = new Mesh(models.prop(name), toonMaterial());
     mesh.position.set(x, 0, z);
@@ -126,14 +127,16 @@ export function createScenery(models: Models): readonly Object3D[] {
     return { ...spot, turn: hash(index, 42) * 6, scale: 0.8 + hash(index, 43) * 0.5 };
   }).filter((spot) => !(spot.z < -FENCE_LINE && Math.abs(spot.x - BARN_DOOR.x) < 4.5) && distanceToRoad(spot) > ROAD_CLEARANCE.low);
 
-  return [
-    single("Well", WELL.x, WELL.z, 0.5),
+  const well = single("Well", WELL.x, WELL.z, 0.5);
+  well.updateMatrix();
+  const objects = [
+    well,
     single("SmallBarn", BARN_DOOR.x, -17, 0),
     single("Silo", 12, -17.5, 0.4),
     single("Windmill", -11, -18, 0.5),
     // Solid things stay outside the fence, because nothing inside it stops a player except the well.
     single("WoodLog", -15.4, 7.6, 0.5),
-    single("TreeStump", 15, -8.6, 0.4),
+    single("TreeStump", 15.4, 8.8, 0.4),
     copies(models.prop("Fence"), fences(), true),
     ...trees.map((name, kind) => copies(models.prop(name), forest.filter((_, index) => index % trees.length === kind), true)),
     copies(models.prop("Bush_1"), bushes.filter((_, index) => index % 2 === 0), true),
@@ -143,4 +146,5 @@ export function createScenery(models: Models): readonly Object3D[] {
     copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
     grass,
   ];
+  return { objects, well: { geometry: well.geometry, matrix: well.matrix } };
 }

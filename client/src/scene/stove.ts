@@ -1,0 +1,86 @@
+import { Color, Vector3 } from "three";
+import type { DishId, Point, Pot } from "../../../shared/state";
+import { COOK_SECONDS, DONE_SECONDS, WARNING_SECONDS } from "../../../shared/tuning";
+import { hash } from "../art/noise";
+import { advance, easeOut, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
+import type { Flames } from "./flames";
+import { DISH_ITEMS, type Items } from "./items";
+import { createRing, potRing } from "./ring";
+
+/** Where a pot stands on the stove, and the fire below it, in meters above the ground. */
+const TOP = 0.88;
+const FIRE = { y: 0.74, radius: 0.43, count: 8, height: 0.5 } as const;
+const RING_HEIGHT = 2.2;
+const POT_SCALE = 0.95;
+const PIE_SCALE = 1.1;
+const GROW_RATE = 12;
+/** Fires catch slower than they go out of the way. */
+const FIRE_RATE = 5;
+/** A burnt pot shakes itself away over this many seconds. */
+const BURN_SECONDS = 0.7;
+const FRESH = new Color(1, 1, 1);
+const CHARRED = new Color(0.16, 0.12, 0.12);
+
+/** One stove: the fire, the pot on it, and the ring that says how it is doing. */
+export function createStove({ x, z }: Point) {
+  const ring = createRing();
+  const top = new Vector3(x, TOP, z);
+  const place = new Vector3();
+  const tint = new Color();
+  let dish: DishId | null = null;
+  let hop: Hop = LANDED;
+  let size = 0;
+  let fire = 0;
+  let burning = 0;
+  let lastSeconds = 0;
+  let started = false;
+
+  return {
+    ring: ring.mesh,
+    /** The dish was forgotten. Call before the next update, which no longer has a pot. */
+    burn(): void {
+      burning = BURN_SECONDS;
+    },
+    /** `hands` finds where new ingredients came from. `index` keeps the two fires from flickering alike. */
+    update(pot: Pot | null, hands: () => Vector3 | null, items: Items, flames: Flames, index: number, seconds: number): void {
+      if (pot && (pot.dish !== dish || pot.seconds < lastSeconds - 1 || size === 0)) {
+        // A pot that was already here on joining simply stands there.
+        hop = started ? hopFrom(hands()) : LANDED;
+        size = started ? 0.01 : 1;
+        dish = pot.dish;
+        burning = 0;
+      }
+      started = true;
+      lastSeconds = pot?.seconds ?? 0;
+      hop = advance(hop, seconds);
+      burning = Math.max(0, burning - seconds);
+      if (pot) size += (1 - size) * (1 - Math.exp(-GROW_RATE * seconds));
+      else size = burning > 0 ? Math.min(size, easeOut(burning / BURN_SECONDS)) : size * Math.exp(-GROW_RATE * 1.6 * seconds);
+      if (size < 0.02) size = 0;
+      fire += (Number(pot !== null) - fire) * (1 - Math.exp(-FIRE_RATE * seconds));
+
+      ring.update(pot && potRing(pot.seconds), x, RING_HEIGHT, z, seconds);
+      for (let flame = 0; flame < FIRE.count; flame += 1) {
+        const angle = ((flame + hash(flame, index + 60) * 0.5) / FIRE.count) * Math.PI * 2;
+        const height = FIRE.height * (0.8 + hash(flame, index + 70) * 0.45) * fire;
+        flames.draw(x + Math.cos(angle) * FIRE.radius, FIRE.y, z + Math.sin(angle) * FIRE.radius, height);
+      }
+      if (!dish || size === 0) return;
+
+      const late = pot ? Math.min(1, Math.max(0, (pot.seconds - COOK_SECONDS - DONE_SECONDS) / WARNING_SECONDS)) : 0;
+      tint.lerpColors(FRESH, CHARRED, burning > 0 ? 1 : late * 0.6);
+      const shake = burning > 0 || late > 0 ? Math.sin(lastSeconds * 40 + burning * 70) * 0.02 : 0;
+      place.copy(top).setX(x + shake);
+      const simmer = pot ? Math.sin(pot.seconds * 9) * 0.02 : 0;
+      if (dish === "pie") items.draw("DishPie", hopMatrix(LANDED, place, 0.4, PIE_SCALE * size), tint);
+      else {
+        items.draw("Pot", hopMatrix(LANDED, place, 0.5, POT_SCALE * size), tint);
+        place.y += 0.4 * POT_SCALE * size + simmer;
+        items.draw(dish === "soup" ? "SoupTop" : "SauceTop", hopMatrix(LANDED, place, (pot?.seconds ?? 0) * 0.8, POT_SCALE * size), tint);
+      }
+      // The chopped things tumble in while the pot grows around them.
+      if (pot && hop.from && hop.progress < 1) items.draw(DISH_ITEMS[dish].chopped, hopMatrix(hop, top, 0, 0.8 * (1 - hop.progress ** 3)));
+    },
+    dispose: ring.dispose,
+  };
+}

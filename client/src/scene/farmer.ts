@@ -1,9 +1,10 @@
 import { type AnimationAction, AnimationClip, AnimationMixer, LoopOnce, type Object3D, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { Slot, Tool } from "../../../shared/state";
+import type { Slot } from "../../../shared/state";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
 import { farmerColor } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { createHands, type HandsState } from "./hands";
 
 /** Speed at which the run cycles' feet stand still on the ground. Measured by tools/models/convert.mjs. */
 const STRIDE_SPEED = 3.15;
@@ -22,13 +23,11 @@ const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
 
 type Layer = "lower" | "upper";
 
-export interface FarmerState {
+export interface FarmerState extends HandsState {
   readonly x: number;
   readonly z: number;
   /** Aim direction in radians, as in the game rules. */
   readonly angle: number;
-  readonly tool: Tool;
-  readonly downed: boolean;
 }
 
 function half(clip: AnimationClip, layer: Layer): AnimationClip {
@@ -100,6 +99,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
     if (previous) next.crossFadeFrom(previous, FADE_SECONDS, false);
   }
 
+  const hands = createHands(root);
   let facing = Math.PI / 2;
   let last: { x: number; z: number } | null = null;
   let speed = 0;
@@ -107,11 +107,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
 
   return {
     root,
+    hands,
     /** A short upper-body movement on top of whatever the legs are doing. */
     gesture(name: "Interact" | "Gun_Shoot"): void {
       gestures.get(name)?.reset().setEffectiveWeight(3).setEffectiveTimeScale(name === "Interact" ? 2 : 1.6).fadeIn(0.06).play();
     },
-    update(state: FarmerState, seconds: number): void {
+    /** `source` is where food that appears in the hands came from. */
+    update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
       const { x, z, angle, tool, downed } = state;
       if (last && seconds > 0) {
         const dx = x - last.x;
@@ -122,7 +124,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
       }
       last = { x, z };
       const moving = speed > STILL_SPEED;
-      const aiming = tool === "shooter" && !downed;
+      const aiming = tool === "shooter" && !downed && !state.carrying && !state.chopping;
       const wanted = moving && !aiming ? heading : angle;
       if (!downed) facing += wrap(wanted - facing) * (1 - Math.exp(-TURN_RATE * seconds));
 
@@ -145,9 +147,12 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
         const current = actions[layer].get(playing[layer]);
         if (current && playing[layer] !== "Death") current.timeScale = playing[layer].startsWith("Run") ? pace : 1;
       }
+      hands.release();
       mixer.update(seconds);
+      hands.update(state, source, seconds);
     },
     reset(): void {
+      hands.reset();
       last = null;
       speed = 0;
     },

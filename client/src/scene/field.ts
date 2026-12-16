@@ -1,7 +1,6 @@
 import {
   BufferGeometry,
   Color,
-  DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
@@ -13,23 +12,16 @@ import {
   ShapeGeometry,
   Vector3,
 } from "three";
-import { growthStage, type GrowthStage, tileCenter } from "../../../shared/field";
+import { growthStage, tileCenter } from "../../../shared/field";
 import type { Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { createCrops, LOOK } from "./crops";
 
 const TILE_COUNT = FIELD_COLUMNS * FIELD_ROWS;
-const STAGES: readonly GrowthStage[] = [1, 2, 3, 4];
-/** Size and height of each stage, so each one is clearly bigger than the last and a ripe carrot pokes out. */
-const LOOK: Readonly<Record<GrowthStage, { readonly scale: number; readonly lift: number }>> = {
-  1: { scale: 1, lift: 0.04 },
-  2: { scale: 2.6, lift: 0.05 },
-  3: { scale: 2.1, lift: 0.06 },
-  4: { scale: 1.5, lift: 0.26 },
-};
 /** How quickly soil darkens and crops pop up, per second. */
 const CHANGE_RATE = 9;
 
@@ -87,16 +79,9 @@ export function createField(models: Models) {
   const group = new Group();
   const soil = new InstancedMesh(furrows(), toonMaterial(), TILE_COUNT);
   soil.receiveShadow = true;
-  const crops = STAGES.map((stage) => {
-    const mesh = new InstancedMesh(models.prop(`Carrot_${stage}`), toonMaterial(), TILE_COUNT);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    return { stage, mesh };
-  });
+  const crops = createCrops(models);
   const highlight = frame();
-  group.add(soil, ...crops.map(({ mesh }) => mesh), highlight);
+  group.add(soil, crops.group, highlight);
 
   const dry = new Color(PALETTE.soil);
   const wet = new Color(PALETTE.mud);
@@ -109,37 +94,34 @@ export function createField(models: Models) {
     soil.setColorAt(index, dry);
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, stage: 0, grown: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, look: "", grown: 0 };
   });
 
   return {
     group,
+    ripeAt: crops.ripeAt,
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
       const ease = 1 - Math.exp(-CHANGE_RATE * seconds);
-      const counts: Record<GrowthStage, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      crops.clear();
       current.forEach((tile, index) => {
         const drawn = tiles[index];
         if (!drawn) return;
         drawn.wetness += (Number(tile.watered) - drawn.wetness) * ease;
         soil.setColorAt(index, color.lerpColors(dry, wet, drawn.wetness));
         if (!tile.crop) {
-          drawn.stage = 0;
+          drawn.look = "";
           return;
         }
         const stage = growthStage(tile);
-        if (stage !== drawn.stage) Object.assign(drawn, { stage, grown: 0.55 });
+        const look = `${tile.crop}${stage}`;
+        if (look !== drawn.look) Object.assign(drawn, { look, grown: 0.55 });
         drawn.grown += (1 - drawn.grown) * ease;
-        const { scale, lift } = LOOK[stage];
+        const { scale, lift } = LOOK[tile.crop][stage];
         const size = scale * drawn.grown;
         matrix.compose(new Vector3(drawn.x, lift, drawn.z), drawn.turn, new Vector3(size, size, size));
-        crops[stage - 1]?.mesh.setMatrixAt(counts[stage], matrix);
-        counts[stage] += 1;
+        crops.draw(index, tile.crop, stage, matrix);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
-      for (const { stage, mesh } of crops) {
-        mesh.count = counts[stage];
-        mesh.instanceMatrix.needsUpdate = true;
-      }
       highlight.visible = highlighted !== null;
       if (highlighted !== null) {
         const { x, z } = tileCenter(highlighted);

@@ -3,6 +3,7 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "./toon";
 import { propColor } from "./palette";
+import { STAND_INS } from "../scene/standIns";
 
 export interface AnimatedModel {
   readonly root: Object3D;
@@ -58,7 +59,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   );
   return {
     prop: (name) => {
-      const geometry = painted.get(name);
+      const geometry = painted.get(name) ?? STAND_INS[name]?.();
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },

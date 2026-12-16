@@ -1,12 +1,13 @@
-import { Color, DynamicDrawUsage, Group, InstancedMesh, type Matrix4 } from "three";
+import { type BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, type Matrix4 } from "three";
 import type { DishId } from "../../../shared/state";
 import type { Models } from "../art/models";
-import { toonMaterial } from "../art/toon";
+import { PALETTE } from "../art/palette";
+import { paint, toonMaterial } from "../art/toon";
 
 /** Small things that move between hands, stoves, board, crate and van. */
 const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
-  ...(["Pot", "WateringCan", "SeedBag"] as const),
+  ...(["Pot", "WateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];
 
@@ -15,6 +16,11 @@ export const DISH_ITEMS: Readonly<Record<DishId, { readonly chopped: ItemKind; r
   sauce: { chopped: "ChoppedSauce", cooked: "DishSauce" },
   pie: { chopped: "ChoppedPie", cooked: "DishPie" },
 };
+
+/** The surface of what simmers in a pot: eight-sided, like everything else here. */
+const surface = (color: number): BufferGeometry => paint(new CylinderGeometry(0.31, 0.31, 0.02, 8).toNonIndexed(), color);
+const geometryOf = (models: Models, kind: ItemKind): BufferGeometry =>
+  kind === "SoupTop" ? surface(PALETTE.carrot) : kind === "SauceTop" ? surface(PALETTE.red) : models.prop(kind);
 
 /** Most of one kind at once: a full crate, both stoves and both pairs of hands. */
 const ROOM = 16;
@@ -26,7 +32,7 @@ export function createItems(models: Models) {
   const material = toonMaterial();
   const meshes = new Map(
     KINDS.map((kind) => {
-      const mesh = new InstancedMesh(models.prop(kind), material, ROOM);
+      const mesh = new InstancedMesh(geometryOf(models, kind), material, ROOM);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.setColorAt(0, PLAIN);
       mesh.castShadow = true;

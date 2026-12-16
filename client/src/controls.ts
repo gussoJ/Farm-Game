@@ -1,9 +1,9 @@
-import type { Action } from "../../shared/actions";
+import { type Action, type Interaction, interactionFor } from "../../shared/actions";
 import { isReady, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, nearest, type Player, type Point, type Tool } from "../../shared/state";
 import { AIM_HZ, CROPS, TILE_REACH } from "../../shared/tuning";
-import { wouldWork } from "./net/farmClient";
+import { worldOf, wouldWork } from "./net/farmClient";
 import { isAtBoard, type Prompt, promptFor } from "./prompts";
 import { nextDish, suggestDish } from "./recipe";
 
@@ -31,6 +31,8 @@ export interface Pointing {
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
   readonly prompt: Prompt | null;
+  /** What the interact key would do right now. */
+  readonly target: Interaction | null;
 }
 
 /** Mouse, tools and the interact key. Walking lives in input.ts. */
@@ -193,7 +195,8 @@ export function createControls({ canvas, send, groundAt }: Options) {
       // Holding the key keeps asking until something is in reach. A tap asks once.
       if (offered || !interactHeld) interactWanted = false;
       const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
-      return { aim, angle, tool, crop, recipe, highlight, prompt: promptFor(view, self, interact.tile, dish) };
+      const target = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
+      return { aim, angle, tool, crop, recipe, highlight, target, prompt: promptFor(view, self, interact.tile, dish) };
     },
   };
 }
