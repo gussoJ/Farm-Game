@@ -18,6 +18,7 @@ import {
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
+import { SAVED_IN_M2 } from "../../shared/savedInM2";
 import type { Player, World } from "../../shared/state";
 import { FarmServer } from "./farm";
 
@@ -287,6 +288,47 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   expect(saved.get("save")).toMatchObject({ farm: { version: 3, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
   expect(saved.get("save-before-version-3")).toEqual(before);
+});
+
+test("a farm saved in milestone 2 opens with everything it had, and the old save is kept", async () => {
+  const before = { farm: SAVED_IN_M2, seats: { 1: tokenOf("bob") } };
+  saved.set("save", before);
+  farm = await boot();
+
+  const [welcome] = join("bob", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  const { day, money, raises, seeds, crops, byproducts } = SAVED_IN_M2;
+  expect(welcome.slot).toBe(1);
+  expect(welcome.view).toMatchObject({ day, money, raises, seeds, crops, byproducts, structures: [], crows: [] });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 3, money } });
+  expect(saved.get("save-before-version-3")).toEqual(before);
+});
+
+test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+
+  say(ann, { type: "ping", t: 5 });
+  expect(ann.received.at(-1)).toEqual({ type: "pong", t: 5 });
+  say(ann, { type: "ping", x: 1, z: 9 });
+  vi.advanceTimersByTime(100);
+
+  const events = snapshots(bob).flatMap((snapshot) => snapshot.events ?? []);
+  expect(events).toEqual([{ type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 9 }]);
+});
+
+test("a player who drops out in the middle of a roll comes back standing still", () => {
+  const ann = join("ann");
+  join("bob");
+  say(ann, { type: "roll", x: 1, z: 0, seq: 1 });
+  vi.advanceTimersByTime(100);
+  leave(ann);
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, nextMove: null, input: { x: 0, z: 0 } });
 });
 
 test("a save from an unknown version is left alone", async () => {
