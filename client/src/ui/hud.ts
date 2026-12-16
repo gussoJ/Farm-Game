@@ -111,6 +111,7 @@ function createPartnerSign(code: string) {
   // In the morning the day cannot start alone, so the invitation stands right next to the Ready button.
   const placeInvite = onChange<boolean>((isMorning) => {
     (isMorning ? element("#invite-spot", HTMLElement) : sign).append(invite);
+    element("#copy", HTMLButtonElement).classList.toggle("primary", isMorning);
   });
   createInvite(code);
   return (state: HudState): void => {

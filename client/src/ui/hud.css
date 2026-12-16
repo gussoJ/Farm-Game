@@ -295,6 +295,7 @@
   margin-top: 8px;
   padding: 12px 24px 16px;
   text-align: center;
+  text-wrap: balance;
   opacity: 0;
   transform: translateY(-16px) scale(0.96);
   transition:
@@ -1006,6 +1007,17 @@
   background: var(--enamel);
 }
 
+/* Leaves more of the field in view on small laptops. */
+@media (max-width: 1200px) {
+  #right {
+    width: 232px;
+  }
+  #order-lines {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+
 /* Narrow windows: the corner signs share the top row, and the clock moves under them. */
 @media (max-width: 800px) {
   #left,
@@ -1060,6 +1072,14 @@
   }
   #order {
     margin-top: 72px;
+  }
+  /* The order card takes the right half, so the dials move to the left one and the hint goes below them. */
+  #stoves {
+    gap: 4px;
+    translate: -96px;
+  }
+  #guide {
+    margin-top: 192px;
   }
   #order .dish-name {
     display: none;

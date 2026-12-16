@@ -273,7 +273,11 @@
   background: var(--done);
 }
 
-#ready-note {
+#morning footer > * {
+  grid-row: 1;
+}
+#ready-note,
+#invite-spot {
   grid-column: 2;
 }
 #ready {
@@ -287,15 +291,16 @@
 #who[hidden] ~ #ready-note {
   grid-column: 1;
 }
-#who[hidden] ~ #invite-spot {
-  grid-column: 2;
-}
 
 /* Narrow windows: one column that scrolls, with Ready always in reach. */
 @media (max-width: 800px) {
   #morning {
     top: 168px;
     max-height: calc(100dvh - 184px);
+  }
+  #morning::before,
+  #morning::after {
+    display: none;
   }
   .pages {
     grid-template-columns: 1fr;
@@ -326,7 +331,7 @@
     padding: 12px;
   }
   #morning footer > * {
-    grid-column: 1 !important;
+    grid-area: auto / 1 !important;
   }
   #invite-spot #invite {
     justify-content: space-between;

@@ -132,6 +132,11 @@ button:disabled {
 .primary:hover:enabled {
   background: #ffd476;
 }
+.primary:disabled {
+  color: var(--cream);
+  background: var(--enamel-lit);
+  box-shadow: none;
+}
 .primary:active:enabled {
   box-shadow: 0 1px 0 #b98325;
 }
