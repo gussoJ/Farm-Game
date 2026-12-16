@@ -1,39 +1,68 @@
 # Progress
 
-Last updated: 2026-12-15. Current stage: M0, foundation.
+Last updated: 2026-12-15. Current stage: M1, core loop.
 
 ## Done
 
 * Brief saved to `docs/DESIGN.md`.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
+* M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M1 as of 2026-12-15.
+  * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
-## In progress: M0, foundation
+## In progress: M1, core loop
 
-Branch `m0-foundation`. Built, deployed and passing:
+Branch `m1-core-loop`, built on `m0-foundation`.
 
-* Live game: https://farm-game-62o.pages.dev (client, Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm).
-* `shared/` (tuning, message checks, movement), `server/` (20 Hz, sends changed players only), `client/` (Vite, Three.js, placeholder capsules).
-* The address bar holds the farm code (`?farm=CARROT`), so the address is the invite link. A third player is turned away and gets in by itself once a seat frees up.
-* F3 debug overlay: FPS, ping, messages sent per second, both positions.
-* `npm run check` runs types, lint, unit tests and the two-browser test locally. `npm run test:live` runs the two-browser test against the deployed game.
-* Independent code review done. Fixed: idle and silent players, message flooding, chosen connection ids, retrying a full farm, reconnect backoff, stuck keys after Cmd on a Mac.
-* Playtest on the live game, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
+Built, with tests:
 
-Still needed before M0 is finished:
+* Rules in `shared/`: day, dusk and night; plant, water, harvest and overnight growth; slugs; Seed Shooter; downing and reviving; both players down ends the night early.
+* Server: joining with a saved identity, seats that are remembered, saving at phase changes, every 30 seconds and when the last player leaves.
+* Client: lobby with code and invite link, predicted movement, smoothed partner and slugs, `?bot=1` test partner.
+* Art: Quaternius models recolored to one palette (`client/src/art/palette.ts`), cel shading, thin outlines, shadows, fog, glow, painted ground, woods, animated farmers and slugs, a mood for each phase.
+* Interface: enamel farm signs, a sun and moon clock arc, icons drawn from the game's models, self-hosted Baloo 2 and Figtree.
+* Independent code review done, findings fixed.
 
-* The M0 pull request on https://github.com/gussoJ/Farm-Game (public repo).
+Still needed before M1 is finished:
+
+* Something to hold while planting and watering, and a visible source for the night lights. Both need another pack (see Art sources).
+* Playtest by both players on the live site. Not tested by anyone yet: how movement and shooting feel, rejoining after losing Wi-Fi, and frame rate on a laptop with integrated graphics.
+
+Looks or feels cheap, found by studying screenshots (fixed ones removed):
+
+1. Empty hands while planting and watering.
+2. Night light has no visible lantern or torch.
+3. A downed player slides on their back instead of crawling. The character pack has no crawl animation.
+4. No sound at all (M4).
+5. No splash, dirt, muzzle flash or damage numbers (M4). Hit slugs flash white and play a death.
+6. The farm beyond the field is empty until the kitchen, crates and workbench arrive (M2, M3).
+7. All flowers are the same blue.
+8. Characters have fine detail that is lost from this height.
+9. The seed icon is thin next to the others.
+10. The windmill does not turn.
+
+## Art sources
+
+All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them into one folder and run `node tools/models/convert.mjs <folder>` to rebuild `client/public/assets/models` and the icons.
+
+* Used now: ultimatemodularcharacters (Farmer, and the SWAT pistol as the Seed Shooter), ultimatecrops, farmbuildings, ultimatenature, ultimatemonsters (PinkBlob is the slug).
+* Chosen for M3: Pigeon from ultimatemonsters, recolored, is the crow.
+* Wanted next: survival (WoodenTorch, FlareGun, Shovel) and fantasypropsmegakit (over 200 props including tools; contents not checked yet).
+* Likely for M2: sushirestaurantkit (kitchen), ultimatefood (dishes, CookingPot), cars or publictransport (a van; SUV or Ambulance recolored).
+* Likely for M3: turretpack.
+* Quaternius's Google Drive can refuse scripted downloads for up to a day ("Quota exceeded"). Downloading by hand in a browser worked.
 
 ## Next
 
-* M1, core loop.
+* M2, cooking economy.
 
 ## Decisions
 
 * 2026-12-15, name: "Farm Game" stays as the placeholder for now.
 * 2026-12-15, where: all sessions run locally on the Mac.
 * 2026-12-15, deploys: local `wrangler deploy`. The Cloudflare account exists.
-* 2026-12-15, art: Quaternius confirmed as the main art family. If a slug or crow model is missing, show the closest options before using one.
+* 2026-12-15, art: Quaternius confirmed as the main art family. No pack has a slug or a crow, so the user picked from renders: PinkBlob stretched and recolored for the slug, Pigeon recolored for the crow.
 * 2026-12-15, hosting: a standard Cloudflare Pages project, as the brief says. Cloudflare now steers new projects to Workers, so this needed `--force` once, at creation. Serving the client from the game's own Worker would mean one deploy and one address; worth considering later.
 * 2026-12-15, commits use the GitHub no-reply address, set in this repo's git config, because the repo is public. A fresh clone needs the same setting.
 * 2026-12-15, idle cutoff: a player who does not move for 10 minutes is disconnected and comes back with a key press. The free plan covers about 28 hours of open farm a day across all farms (13,000 GB-s at 128 MB), so one forgotten tab would use most of it. From M1 on, count shop and kitchen actions as activity too.
@@ -41,11 +70,20 @@ Still needed before M0 is finished:
 * 2026-12-15, TypeScript pinned to 6.0 because typescript-eslint does not support 7 yet.
 * 2026-12-15, packages the brief does not name but its tools need: typescript-eslint, @types/three, @cloudflare/workers-types, wrangler.
 
+* 2026-12-15, M1 rules the brief left open:
+  * The clock stops whenever only one player is connected. They can walk around, but not farm.
+  * Slugs bite players they touch (12 health a second). With no crops left, they go for the nearest player.
+  * Seeds, carrots and ammo are shared by the farm. Each player has their own watering can.
+  * A carrot shows four stages in two days: planted, first watering, next day, ready.
+  * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12, and ammo up to 1.6 times the hits the coming night needs.
+  * Anyone with the farm code can take a free seat. A returning player gets their old seat back if it is free.
+* 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. `DEV_NIGHT_SPEED` does the same for the night. Local only.
+
 ## Known issues
 
-* Other movement steps at 20 Hz with simple easing. Prediction and the 100 ms buffer come in M1.
-* A player whose connection dies without closing can hold their seat for up to 75 seconds. Their browser keeps retrying until it frees up. The player token in M1 should let them take it back at once.
+* Seats are not reserved. If someone else has the farm code, they can take the seat of a player who is away, and it stays theirs while they are connected.
+* A player who is downed and drops out stays downed on coming back, unless the server restarted in between.
 * The two-browser test reads positions from the F3 overlay, so it would not notice a character that fails to draw.
 * For a few seconds after a deploy, Cloudflare can still serve the old version.
-* Checked 2026-12-15 on the Mac this was started on: Node 22 and git are installed. The GitHub CLI (`gh`) is not installed. Wrangler is a project dependency and is signed in to Cloudflare.
-* quaternius.com answered a scripted request normally. kenney.nl refused one (HTTP 403), so the Kenney packs may have to be downloaded by hand. Actual pack downloads are untested for both.
+* Checked 2026-12-15 on the Mac this was started on: Node 22 and git are installed. The GitHub CLI (`gh`) is in `~/.local/bin` and signed in. Wrangler is a project dependency and is signed in to Cloudflare.
+* kenney.nl refuses scripted requests (HTTP 403), so the Kenney packs will have to be downloaded by hand.

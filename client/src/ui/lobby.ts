@@ -1,0 +1,73 @@
+import { cleanName } from "../../../shared/protocol";
+import { MAX_NAME_LENGTH } from "../../../shared/tuning";
+import { codeInAddress, randomFarmCode, readFarmCode } from "../farmCode";
+import { savedName } from "../identity";
+import type { Status } from "../net/connection";
+import { element, setText } from "./elements";
+
+export interface Entry {
+  readonly code: string;
+  readonly name: string;
+  readonly create: boolean;
+}
+
+/** The title screen: pick a name, then create a farm or join one. */
+export function createLobby(onEnter: (entry: Entry) => void) {
+  const form = element("#lobby", HTMLFormElement);
+  const name = element("#name", HTMLInputElement);
+  const code = element("#code", HTMLInputElement);
+  const create = element("#create", HTMLButtonElement);
+  const join = element("#join", HTMLButtonElement);
+  const message = element("#lobby-message", HTMLElement);
+
+  const invited = codeInAddress();
+  name.maxLength = MAX_NAME_LENGTH;
+  name.value = savedName();
+  code.value = invited ?? "";
+  // With an invite link, Enter should join that farm, not start a new one.
+  join.type = invited ? "submit" : "button";
+  create.type = invited ? "button" : "submit";
+
+  const busy = (working: boolean) => {
+    create.disabled = working;
+    join.disabled = working;
+  };
+  const enter = (creating: boolean) => {
+    const player = cleanName(name.value);
+    const farm = creating ? randomFarmCode() : readFarmCode(code.value);
+    if (!player) {
+      setText(message, "Type your name first");
+      name.focus();
+      return;
+    }
+    if (!farm) {
+      setText(message, "A farm code is six letters, like CARROT");
+      code.focus();
+      return;
+    }
+    busy(true);
+    setText(message, "Opening the gate");
+    onEnter({ code: farm, name: player, create: creating });
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+  });
+  create.addEventListener("click", () => {
+    enter(true);
+  });
+  join.addEventListener("click", () => {
+    enter(false);
+  });
+
+  return {
+    hide: () => (element("#title", HTMLElement).hidden = true),
+    /** Explains why the farm has not opened yet. */
+    show(status: Status): void {
+      if (status === "full") setText(message, "This farm already has two players. You will get in when a seat frees up");
+      if (status === "missing") {
+        setText(message, "No farm has this code. Check it with your partner");
+        busy(false);
+      }
+    },
+  };
+}

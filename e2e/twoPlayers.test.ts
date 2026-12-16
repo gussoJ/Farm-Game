@@ -1,16 +1,16 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
+import { PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
 
-/** A fresh farm for each test, so runs never meet each other. */
-function newFarmCode(): string {
-  return Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");
-}
+/** The overlay shows new positions once a second, so wait a little longer than that before trusting it. */
+const OVERLAY_REFRESH_MS = 1200;
 
-/** Opens the farm as a separate person and collects anything the console complains about. */
-async function join(browser: Browser, code: string, problems: string[]): Promise<Page> {
+/** Opens the title screen as a separate person and collects anything the console complains about. */
+async function visit(browser: Browser, path: string, name: string, problems: string[] = []): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on("pageerror", (error) => problems.push(error.message));
@@ -18,7 +18,23 @@ async function join(browser: Browser, code: string, problems: string[]): Promise
     if (!["error", "warning"].includes(message.type()) || message.text().includes(HEADLESS_NOISE)) return;
     problems.push(`${message.text()} ${message.location().url}`);
   });
-  await page.goto(`/?farm=${code}`);
+  await page.goto(path);
+  await page.getByLabel("Your name").fill(name);
+  return page;
+}
+
+async function createFarm(browser: Browser, problems?: string[]): Promise<Page> {
+  const page = await visit(browser, "/", "Ann", problems);
+  await page.getByRole("button", { name: "Create a farm" }).click();
+  await expect(page.locator("#status")).toHaveText("Waiting for your partner");
+  return page;
+}
+
+/** Follows the invite link, which is simply the other player's address. */
+async function followInvite(browser: Browser, host: Page, name: string, problems?: string[]): Promise<Page> {
+  const { pathname, search } = new URL(host.url());
+  const page = await visit(browser, pathname + search, name, problems);
+  await page.getByRole("button", { name: "Join a farm" }).click();
   return page;
 }
 
@@ -28,6 +44,34 @@ async function position(page: Page, who: "you" | "partner"): Promise<{ x: number
   return { x: x ?? NaN, z: z ?? NaN };
 }
 
+/** Walks straight to a spot by holding each key for as long as the distance takes, then corrects once. */
+async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await page.waitForTimeout(OVERLAY_REFRESH_MS);
+    const from = await position(page, "you");
+    for (const [gap, back, forward] of [
+      [goal.z - from.z, "KeyW", "KeyS"],
+      [goal.x - from.x, "KeyA", "KeyD"],
+    ] as const) {
+      if (Math.abs(gap) < 0.2) continue;
+      const key = gap < 0 ? back : forward;
+      await page.keyboard.down(key);
+      await page.waitForTimeout((Math.abs(gap) / PLAYER_SPEED) * 1000);
+      await page.keyboard.up(key);
+    }
+  }
+}
+
+async function openOverlay(page: Page): Promise<void> {
+  await page.keyboard.press("F3");
+  await expect(page.locator('[data-row="partner"]')).toContainText(",");
+}
+
+async function startDay(...pages: readonly Page[]): Promise<void> {
+  for (const page of pages) await page.getByRole("button", { name: "Ready", exact: true }).click();
+  for (const page of pages) await expect(page.locator("#clock")).toContainText("Day 1, daytime");
+}
+
 // The browser is shared between tests, so windows left open keep rendering and starve the next test.
 test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
@@ -35,15 +79,12 @@ test.afterEach(async ({ browser }) => {
 
 test("player 2 sees player 1 walk, and both agree where they stopped", async ({ browser }) => {
   const problems: string[] = [];
-  const code = newFarmCode();
-  const one = await join(browser, code, problems);
-  await expect(one.locator("#status")).toHaveText("Waiting for your partner");
-  const two = await join(browser, code, problems);
-  for (const page of [one, two]) {
-    await expect(page.locator("#status")).toHaveText("Your partner is here");
-    await page.keyboard.press("F3");
-    await expect(page.locator('[data-row="partner"]')).not.toContainText("away");
-  }
+  const one = await createFarm(browser, problems);
+  const two = await followInvite(browser, one, "Bob", problems);
+  await expect(one.locator("#status")).toHaveText("Bob is here");
+  await expect(two.locator("#status")).toHaveText("Ann is here");
+  await openOverlay(one);
+  await openOverlay(two);
   const start = await position(two, "partner");
 
   await one.keyboard.down("KeyD");
@@ -61,33 +102,106 @@ test("player 2 sees player 1 walk, and both agree where they stopped", async ({ 
   expect(problems).toEqual([]);
 });
 
-test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {
-  const code = newFarmCode();
-  const one = await join(browser, code, []);
-  const two = await join(browser, code, []);
-  await expect(two.locator("#status")).toHaveText("Your partner is here");
+test("a seed planted by one player uses up the farm's shared seeds for both", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await startDay(one, two);
+  await openOverlay(one);
+  const seeds = (page: Page) => page.locator("#tool-seeds output");
+  const before = Number(await seeds(two).innerText());
 
-  const three = await join(browser, code, []);
-  await expect(three.locator("#status")).toHaveText("This farm already has two players");
+  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
+  const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
+  await one.mouse.move(width / 2, height / 2);
+  await one.mouse.down();
+  await one.mouse.move(width / 2 + 60, height / 2 + 60, { steps: 10 });
+  await one.mouse.up();
+
+  await expect.poll(async () => Number(await seeds(two).innerText())).toBeLessThan(before);
+  await expect(seeds(one)).toHaveText(await seeds(two).innerText());
+});
+
+test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await startDay(one, two);
+  await openOverlay(one);
+  const water = one.locator("#tool-can output");
+
+  // Plant and water whatever is in reach, so the can is no longer full.
+  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
+  const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
+  for (const tool of ["Digit1", "Digit2"]) {
+    await one.keyboard.press(tool);
+    await one.mouse.move(width / 2, height / 2);
+    await one.mouse.down();
+    await one.mouse.move(width / 2 + 60, height / 2 + 60, { steps: 10 });
+    await one.mouse.up();
+    await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(tool === "Digit1" ? "12" : "6");
+  }
+
+  await walkTo(one, { x: WELL.x + WELL_REACH * 0.8, z: WELL.z });
+  await expect(one.locator("#prompt")).toHaveText("E: Refill the can");
+  await one.keyboard.press("KeyE");
+
+  await expect(water).toHaveText("6");
+});
+
+test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await expect(two.locator("#status")).toHaveText("Ann is here");
+
+  const three = await followInvite(browser, one, "Cat");
+  await expect(three.locator("#lobby-message")).toContainText("already has two players");
 
   await two.context().close();
-  await expect(one.locator("#status")).toHaveText("Waiting for your partner");
-  await expect(three.locator("#status")).toHaveText("Your partner is here");
+  await expect(three.locator("#status")).toHaveText("Ann is here");
+});
+
+test("a reload goes straight back to the same farm and the same seat", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await expect(one.locator("#status")).toHaveText("Bob is here");
+
+  await two.reload();
+
+  await expect(two.locator("#status")).toHaveText("Ann is here");
+  await expect(one.locator("#status")).toHaveText("Bob is here");
+});
+
+test("a code that nobody created is explained, and can be corrected", async ({ browser }) => {
+  const page = await visit(browser, "/?farm=QQQQQQ", "Ann");
+  await page.getByRole("button", { name: "Join a farm" }).click();
+
+  await expect(page.locator("#lobby-message")).toContainText("No farm has this code");
+  await expect(page.getByRole("button", { name: "Join a farm" })).toBeEnabled();
+});
+
+test("the bot joins as a partner, so one person can test alone", async ({ browser }) => {
+  const page = await visit(browser, "/?bot=1", "Ann");
+  await page.getByRole("button", { name: "Create a farm" }).click();
+  await expect(page.locator("#status")).toHaveText("Bot is here");
+
+  await page.getByRole("button", { name: "Ready", exact: true }).click();
+
+  await expect(page.locator("#clock")).toContainText("Day 1, daytime");
 });
 
 test("a player paused for being away comes back with a key press", async ({ browser }) => {
-  const page = await (await browser.newContext()).newPage();
+  const page = await visit(browser, "/", "Ann");
+  let pause = () => Promise.resolve();
   let pausedOnce = false;
   // Stands in for the server's idle cutoff, which takes ten minutes for real.
   await page.routeWebSocket(/parties/, (socket) => {
-    if (pausedOnce) {
-      socket.connectToServer();
-      return;
-    }
+    socket.connectToServer();
+    if (pausedOnce) return;
     pausedOnce = true;
-    void socket.close({ code: CLOSE_IDLE });
+    pause = () => socket.close({ code: CLOSE_IDLE });
   });
-  await page.goto(`/?farm=${newFarmCode()}`);
+  await page.getByRole("button", { name: "Create a farm" }).click();
+  await expect(page.locator("#status")).toHaveText("Waiting for your partner");
+  await pause();
   await expect(page.locator("#status")).toContainText("Press any key to come back");
 
   await page.keyboard.press("KeyW");

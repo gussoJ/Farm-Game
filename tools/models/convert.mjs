@@ -1,0 +1,70 @@
+// Turns Quaternius source files into the few small GLB files the game loads.
+//   node tools/models/convert.mjs <folder with the unzipped packs>
+// The packs are not in this repository. docs/PROGRESS.md says where to get them.
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+import { createServer } from "vite";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const output = path.resolve(here, "../../client/public/assets/models");
+const packs = process.argv[2] && path.resolve(process.argv[2]);
+if (!packs) throw new Error("Usage: node tools/models/convert.mjs <folder with the unzipped packs>");
+
+const files = (await readdir(packs, { recursive: true })).map((file) => path.join(packs, file));
+/** Finds a source file by the end of its path, so pack folder names do not matter. */
+function find(ending) {
+  const matches = files.filter((file) => file.endsWith(`/${ending}`) && !file.includes("Humanoid Rig"));
+  if (matches.length !== 1) throw new Error(`Expected one ${ending}, found ${matches.length}`);
+  return matches[0];
+}
+
+const props = [
+  ...["Carrot_1", "Carrot_2", "Carrot_3", "Carrot_4", "Carrot_Crop"],
+  ...["SmallBarn", "Well", "Fence", "Silo", "Windmill"],
+  ...["CommonTree_1", "CommonTree_2", "CommonTree_3", "BirchTree_2", "PineTree_2", "Bush_1", "Bush_2"],
+  ...["Grass_Short", "Flowers", "Rock_2", "Rock_Moss_4", "WoodLog", "TreeStump"],
+];
+const jobs = {
+  "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`) })) },
+  "farmer.glb": {
+    kind: "farmer",
+    file: find("Individual Characters/glTF/Farmer.gltf"),
+    shooter: find("Individual Characters/glTF/Swat.gltf"),
+    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve"],
+    strides: ["Run", "Run_Back", "Run_Left", "Run_Right"],
+  },
+  "slug.glb": {
+    kind: "slug",
+    file: find("Blob/glTF/PinkBlob.gltf"),
+    clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death"],
+  },
+};
+
+const server = await createServer({ root: here, configFile: false, logLevel: "error", server: { port: 0, host: "127.0.0.1", fs: { strict: false } } });
+await server.listen();
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  page.on("pageerror", (error) => console.error(error.message));
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/convert.html`);
+  await page.waitForFunction(() => "convert" in window && "drawIcons" in window);
+  await mkdir(output, { recursive: true });
+  for (const [name, job] of Object.entries(jobs)) {
+    const { data, notes } = await page.evaluate((each) => window.convert(each), job);
+    const bytes = Buffer.from(data, "base64");
+    await writeFile(path.join(output, name), bytes);
+    console.log(`${name}  ${(bytes.length / 1024).toFixed(0)} KB`);
+    for (const note of notes) console.log(`  ${note}`);
+  }
+  const icons = path.resolve(output, "../icons");
+  await mkdir(icons, { recursive: true });
+  for (const [name, data] of Object.entries(await page.evaluate((folder) => window.drawIcons(folder), output))) {
+    await writeFile(path.join(icons, `${name}.png`), Buffer.from(data, "base64"));
+    console.log(`${name}.png`);
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

@@ -1,8 +1,24 @@
 import type { Connection } from "partyserver";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CLOSE_BAD_MESSAGE, CLOSE_FARM_FULL, CLOSE_IDLE, type ClientMessage, type ServerMessage } from "../../shared/protocol";
-import { HEARTBEAT_MS, IDLE_LIMIT_MS, MAX_MESSAGES_PER_SECOND, SILENT_LIMIT_MS } from "../../shared/tuning";
-import { Farm } from "./farm";
+import {
+  CLOSE_BAD_MESSAGE,
+  CLOSE_FARM_FULL,
+  CLOSE_IDLE,
+  CLOSE_NO_FARM,
+  CLOSE_REPLACED,
+  type ClientMessage,
+  type ServerMessage,
+} from "../../shared/protocol";
+import {
+  HEARTBEAT_MS,
+  IDLE_LIMIT_MS,
+  JOIN_LIMIT_MS,
+  MAX_MESSAGES_PER_SECOND,
+  SAVE_EVERY_MS,
+  SILENT_LIMIT_MS,
+} from "../../shared/tuning";
+import type { World } from "../../shared/state";
+import { FarmServer } from "./farm";
 
 interface FakeConnection {
   readonly id: string;
@@ -14,21 +30,42 @@ interface FakeConnection {
 
 const connections = vi.hoisted(() => new Map<string, FakeConnection>());
 
-// PartyServer only runs inside Cloudflare, so this stands in for the three things Farm uses.
+// PartyServer only runs inside Cloudflare, so this stands in for the few things the farm uses.
 vi.mock("partyserver", () => ({
   Server: class {
+    constructor(
+      readonly ctx: unknown,
+      readonly env: unknown,
+    ) {}
     getConnection(id: string) {
       return connections.get(id);
-    }
-    broadcast(message: string, without: string[] = []) {
-      for (const [id, connection] of connections) if (!without.includes(id)) connection.send(message);
     }
   },
 }));
 
-let farm: Farm;
+const TOKENS = { ann: "a", bob: "b", cat: "c" } as const;
+type Who = keyof typeof TOKENS;
+const tokenOf = (who: Who) => `0000000${TOKENS[who]}-0000-4000-8000-000000000000`;
 
-function join(id: string): FakeConnection {
+let saved: Map<string, unknown>;
+let farm: FarmServer;
+let nextConnection = 0;
+
+async function boot(): Promise<FarmServer> {
+  const storage = {
+    get: (key: string) => Promise.resolve(structuredClone(saved.get(key))),
+    put: (key: string, value: unknown) => {
+      saved.set(key, structuredClone(value));
+      return Promise.resolve();
+    },
+  };
+  const server = new FarmServer({ storage } as never, {} as never);
+  await server.onStart();
+  return server;
+}
+
+function connect(): FakeConnection {
+  const id = `connection-${++nextConnection}`;
   const connection: FakeConnection = {
     id,
     received: [],
@@ -48,80 +85,174 @@ function say(connection: FakeConnection, message: ClientMessage): void {
   farm.onMessage(connection as unknown as Connection, JSON.stringify(message));
 }
 
+function join(who: Who, create = true): FakeConnection {
+  const connection = connect();
+  say(connection, { type: "join", token: tokenOf(who), name: who, create });
+  return connection;
+}
+
 function leave(connection: FakeConnection): void {
   connections.delete(connection.id);
   farm.onClose(connection as unknown as Connection);
 }
 
 /** Lets time pass while the given players keep sending heartbeats. */
-function wait(ms: number, heartbeats: readonly FakeConnection[]): void {
+function wait(ms: number, heartbeats: readonly FakeConnection[] = []): void {
   for (let passed = 0; passed < ms; passed += HEARTBEAT_MS) {
     for (const connection of heartbeats) say(connection, { type: "ping", t: 0 });
     vi.advanceTimersByTime(HEARTBEAT_MS);
   }
 }
 
-beforeEach(() => {
+function startDay(...players: readonly FakeConnection[]): void {
+  for (const player of players) say(player, { type: "ready", ready: true });
+  vi.advanceTimersByTime(100);
+}
+
+const slotOf = (connection: FakeConnection) => {
+  const [first] = connection.received;
+  return first?.type === "welcome" ? first.slot : null;
+};
+const snapshots = (connection: FakeConnection) =>
+  connection.received.flatMap((message) => (message.type === "snapshot" ? [message] : []));
+
+beforeEach(async () => {
   vi.useFakeTimers();
   connections.clear();
-  farm = new Farm(undefined as never, undefined as never);
+  saved = new Map();
+  farm = await boot();
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 test("seats two players, turns away a third, and reuses a freed seat", () => {
-  const one = join("one");
-  const two = join("two");
-  const three = join("three");
+  const ann = join("ann");
+  const bob = join("bob", false);
+  const cat = join("cat", false);
 
-  expect(one.received[0]).toMatchObject({ type: "welcome", slot: 0 });
-  expect(two.received[0]).toMatchObject({ type: "welcome", slot: 1 });
-  expect(three.closedWith).toBe(CLOSE_FARM_FULL);
+  expect([slotOf(ann), slotOf(bob)]).toEqual([0, 1]);
+  expect(cat.closedWith).toBe(CLOSE_FARM_FULL);
 
-  leave(one);
-  expect(two.received.at(-1)).toEqual({ type: "left", slot: 0 });
-  expect(join("four").received[0]).toMatchObject({ type: "welcome", slot: 0 });
+  leave(ann);
+  expect(snapshots(bob).at(-1)?.playersGone).toEqual([0]);
+  expect(slotOf(join("cat", false))).toBe(0);
+});
+
+test("a code nobody created is refused, and nothing is saved for it", () => {
+  expect(join("ann", false).closedWith).toBe(CLOSE_NO_FARM);
+  expect(saved.size).toBe(0);
+});
+
+test("the same player joining again takes their seat back at once, where they left off", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  startDay(ann, bob);
+  say(ann, { type: "move", x: 1, z: 0, seq: 1 });
+  vi.advanceTimersByTime(500);
+
+  const again = join("ann");
+
+  expect(ann.closedWith).toBe(CLOSE_REPLACED);
+  const [welcome] = again.received;
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.slot).toBe(0);
+  expect(welcome.view.players.find((player) => player.slot === 0)?.x).toBeGreaterThan(0);
+  expect(welcome.view.players).toHaveLength(2);
+});
+
+test("dropping out while downed does not heal a player who comes straight back", () => {
+  const ann = join("ann");
+  join("bob");
+  const hurt = farm as unknown as { world: World };
+  hurt.world = {
+    ...hurt.world,
+    farm: { ...hurt.world.farm, phase: "night", secondsLeft: 60 },
+    players: hurt.world.players.map((player) => (player.slot === 0 ? { ...player, hp: 0 } : player)),
+  };
+  leave(ann);
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.find((player) => player.slot === 0)?.hp).toBe(0);
 });
 
 test("only ticks while someone is on the farm", () => {
-  const one = join("one");
-  const two = join("two");
+  const ann = join("ann");
+  const bob = join("bob");
+  vi.advanceTimersByTime(JOIN_LIMIT_MS);
   expect(vi.getTimerCount()).toBe(1);
 
-  leave(one);
+  leave(ann);
   expect(vi.getTimerCount()).toBe(1);
-  leave(two);
+  leave(bob);
   expect(vi.getTimerCount()).toBe(0);
 });
 
 test("sends snapshots to both players while one moves, and nothing once they stop", () => {
-  const one = join("one");
-  const two = join("two");
+  const ann = join("ann");
+  const bob = join("bob");
 
-  say(one, { type: "move", x: 1, z: 0 });
+  say(ann, { type: "move", x: 1, z: 0, seq: 1 });
   vi.advanceTimersByTime(500);
-  expect(two.received.at(-1)).toMatchObject({ type: "snapshot", players: [{ slot: 0 }] });
+  expect(snapshots(bob).at(-1)?.players).toMatchObject([{ slot: 0, moveSeq: 1 }]);
 
-  say(one, { type: "move", x: 0, z: 0 });
-  const count = two.received.length;
+  say(ann, { type: "move", x: 0, z: 0, seq: 2 });
+  vi.advanceTimersByTime(100);
+  const count = bob.received.length;
   vi.advanceTimersByTime(500);
-  expect(two.received).toHaveLength(count);
+  expect(bob.received).toHaveLength(count);
+});
+
+test("a farm comes back after everyone leaves and the server restarts", async () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  startDay(ann, bob);
+  say(ann, { type: "move", x: 0, z: 1, seq: 1 });
+  vi.advanceTimersByTime(200);
+  say(ann, { type: "use", tool: "seeds", tile: 2 });
+  leave(ann);
+  leave(bob);
+
+  farm = await boot();
+  const [welcome] = join("bob", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.slot).toBe(1);
+  expect(welcome.view.phase).toBe("day");
+  expect(welcome.view.tiles[2]?.crop).toBe("carrot");
+});
+
+test("saves every thirty seconds during play, not every tick", () => {
+  const players = [join("ann"), join("bob")];
+  startDay(...players);
+  const put = vi.spyOn(saved, "set");
+
+  wait(SAVE_EVERY_MS * 2 + HEARTBEAT_MS, players);
+
+  expect(put).toHaveBeenCalledTimes(2);
+});
+
+test("a save from an unknown version is left alone", async () => {
+  saved.set("save", { farm: { version: 2 }, seats: {} });
+
+  await expect(boot()).rejects.toThrow("Unknown save version 2");
+  expect(saved.get("save")).toEqual({ farm: { version: 2 }, seats: {} });
 });
 
 test("frees the seat of a player who went silent, and keeps the one still there", () => {
-  const gone = join("gone");
-  const here = join("here");
+  const gone = join("ann");
+  const here = join("bob");
 
   wait(SILENT_LIMIT_MS + HEARTBEAT_MS, [here]);
 
   expect(gone.closedWith).toBe(CLOSE_IDLE);
   expect(here.closedWith).toBeNull();
-  expect(here.received).toContainEqual({ type: "left", slot: 0 });
 });
 
 test("disconnects a forgotten tab that only sends heartbeats, so the farm stops running", () => {
-  const forgotten = join("forgotten");
+  const forgotten = join("ann");
 
   wait(IDLE_LIMIT_MS - HEARTBEAT_MS, [forgotten]);
   expect(forgotten.closedWith).toBeNull();
@@ -131,10 +262,27 @@ test("disconnects a forgotten tab that only sends heartbeats, so the farm stops 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("cuts off a connection that floods the server", () => {
-  const flooder = join("flooder");
+test("a connection that never joins is closed", () => {
+  const silent = connect();
+  vi.advanceTimersByTime(JOIN_LIMIT_MS);
 
-  for (let sent = 0; sent < MAX_MESSAGES_PER_SECOND; sent += 1) say(flooder, { type: "ping", t: 0 });
+  expect(silent.closedWith).toBe(CLOSE_IDLE);
+});
+
+test("acting before joining, or joining twice, is refused", () => {
+  const early = connect();
+  say(early, { type: "ready", ready: true });
+  expect(early.closedWith).toBe(CLOSE_BAD_MESSAGE);
+
+  const ann = join("ann");
+  say(ann, { type: "join", token: tokenOf("cat"), name: "cat", create: false });
+  expect(ann.closedWith).toBe(CLOSE_BAD_MESSAGE);
+});
+
+test("cuts off a connection that floods the server", () => {
+  const flooder = join("ann");
+
+  for (let sent = 1; sent < MAX_MESSAGES_PER_SECOND; sent += 1) say(flooder, { type: "ping", t: 0 });
   expect(flooder.closedWith).toBeNull();
 
   say(flooder, { type: "ping", t: 0 });

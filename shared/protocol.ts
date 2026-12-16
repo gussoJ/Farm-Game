@@ -1,46 +1,54 @@
-import { MAX_MESSAGE_LENGTH, type PLAYER_SLOTS } from "./tuning";
-
-export type Slot = (typeof PLAYER_SLOTS)[number];
-export type Axis = -1 | 0 | 1;
-
-/** Which way a player is trying to walk. +x is right, +z is toward the camera. */
-export interface MoveInput {
-  readonly x: Axis;
-  readonly z: Axis;
-}
-
-export interface PlayerState {
-  readonly slot: Slot;
-  readonly x: number;
-  readonly z: number;
-}
+import type { Action } from "./actions";
+import type { Snapshot, View } from "./snapshot";
+import type { Axis, Slot, Tool } from "./state";
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from "./tuning";
 
 export type ClientMessage =
-  /** Sent only when the held keys change. */
-  ({ readonly type: "move" } & MoveInput) | { readonly type: "ping"; readonly t: number };
+  /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
+  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean }
+  | { readonly type: "ping"; readonly t: number }
+  | Action;
 
 export type ServerMessage =
   /** Full state, sent once on joining. */
-  | { readonly type: "welcome"; readonly slot: Slot; readonly players: readonly PlayerState[] }
-  /** Only the players that changed since the last snapshot. */
-  | { readonly type: "snapshot"; readonly players: readonly PlayerState[] }
-  | { readonly type: "left"; readonly slot: Slot }
+  | { readonly type: "welcome"; readonly slot: Slot; readonly view: View }
+  /** Only what changed since the last one. */
+  | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
 
-/** WebSocket close code for a farm that already has both players. */
+/** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
-/** WebSocket close code for a player who went quiet or stopped moving for too long. */
+/** Went quiet, or did nothing for too long. */
 export const CLOSE_IDLE = 4002;
-/** Standard WebSocket close code for a message that breaks the rules. */
+/** The same player joined again somewhere else. */
+export const CLOSE_REPLACED = 4003;
+/** Joined a code that nobody has created. */
+export const CLOSE_NO_FARM = 4004;
+/** Standard code for a message that breaks the rules. */
 export const CLOSE_BAD_MESSAGE = 1008;
 
 export function isFarmCode(value: string | null): value is string {
   return value !== null && /^[A-Z]{6}$/.test(value);
 }
 
-function isAxis(value: unknown): value is Axis {
-  return value === -1 || value === 0 || value === 1;
+/** Trims a typed name and drops control characters. Returns null if nothing usable is left. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.replace(/\p{C}/gu, "").trim();
+  return name.length > 0 && name.length <= MAX_NAME_LENGTH ? name : null;
 }
+
+/** Three decimals is under a millimeter, and keeps messages small. */
+export function encode(message: ServerMessage): string {
+  return JSON.stringify(message, (_key, value: unknown) =>
+    typeof value === "number" ? Math.round(value * 1000) / 1000 : value,
+  );
+}
+
+const isAxis = (value: unknown): value is Axis => value === -1 || value === 0 || value === 1;
+const isTool = (value: unknown): value is Tool => value === "seeds" || value === "can" || value === "shooter";
+const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** Checks an untrusted message. Returns null if anything about it is wrong. */
 export function parseClientMessage(raw: unknown): ClientMessage | null {
@@ -52,8 +60,31 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     return null;
   }
   if (typeof data !== "object" || data === null) return null;
-  const { type, x, z, t } = data as Record<string, unknown>;
-  if (type === "move" && isAxis(x) && isAxis(z)) return { type, x, z };
-  if (type === "ping" && typeof t === "number") return { type, t };
-  return null;
+  const { type, ...rest } = data as Record<string, unknown>;
+  const { x, z, seq, t, angle, tool, tile, down, ready, token, create } = rest;
+  switch (type) {
+    case "join": {
+      const name = cleanName(rest["name"]);
+      const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
+      return validToken && name !== null && isFlag(create) ? { type, token, name, create } : null;
+    }
+    case "ping":
+      return typeof t === "number" ? { type, t } : null;
+    case "move":
+      return isAxis(x) && isAxis(z) && isWhole(seq) ? { type, x, z, seq } : null;
+    case "aim":
+      return typeof angle === "number" && Math.abs(angle) <= Math.PI ? { type, angle } : null;
+    case "tool":
+      return isTool(tool) ? { type, tool } : null;
+    case "use":
+      return (tool === "seeds" || tool === "can") && isWhole(tile) ? { type, tool, tile } : null;
+    case "shoot":
+      return isFlag(down) ? { type, down } : null;
+    case "interact":
+      return isFlag(down) && (tile === null || isWhole(tile)) ? { type, down, tile } : null;
+    case "ready":
+      return isFlag(ready) ? { type, ready } : null;
+    default:
+      return null;
+  }
 }

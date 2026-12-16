@@ -1,4 +1,4 @@
-import type { Axis, MoveInput } from "../../shared/protocol";
+import type { Axis, MoveInput } from "../../shared/state";
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
 
