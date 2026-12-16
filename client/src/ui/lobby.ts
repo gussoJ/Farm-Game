@@ -23,10 +23,13 @@ export function createLobby(onEnter: (entry: Entry) => void) {
   const invited = codeInAddress();
   name.maxLength = MAX_NAME_LENGTH;
   name.value = savedName();
-  code.value = invited ?? "";
-  // With an invite link, Enter should join that farm, not start a new one.
-  join.type = invited ? "submit" : "button";
-  create.type = invited ? "button" : "submit";
+  const offer = (farm: string | null) => {
+    code.value = farm ?? "";
+    // With a farm to go to, Enter should join it, not start a new one.
+    join.type = farm ? "submit" : "button";
+    create.type = farm ? "button" : "submit";
+  };
+  offer(invited);
 
   const busy = (working: boolean) => {
     create.disabled = working;
@@ -61,6 +64,14 @@ export function createLobby(onEnter: (entry: Entry) => void) {
 
   return {
     hide: () => (element("#title", HTMLElement).hidden = true),
+    /** Opens the title again, ready to go back to the farm that was just left. */
+    reopen(farm: string): void {
+      offer(farm);
+      setText(message, "");
+      busy(false);
+      element("#title", HTMLElement).hidden = false;
+      join.focus();
+    },
     /** Explains why the farm has not opened yet. */
     show(status: Status): void {
       if (status === "full") setText(message, "This farm already has two players. You will get in when a seat frees up");

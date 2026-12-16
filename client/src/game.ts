@@ -28,7 +28,18 @@ interface Options {
   readonly onStatus: (status: Status) => void;
 }
 
-export function startGame({ code, identity, create, scene, canvas, withBot, onStatus }: Options): void {
+export interface Game {
+  /** Lets go of every held key and ignores the player until called again with false. The farm itself carries on. */
+  readonly setPaused: (paused: boolean) => void;
+  /** Leaves the farm and removes everything this game started. */
+  readonly stop: () => void;
+}
+
+export function startGame({ code, identity, create, scene, canvas, withBot, onStatus }: Options): Game {
+  const leaving = new AbortController();
+  const { signal } = leaving;
+  const hudElement = element("#hud", HTMLElement);
+  const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
   let status: Status = "connecting";
   let prediction: Prediction | null = null;
@@ -36,14 +47,14 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
   let slugTracks = new Map<number, Track>();
   let started = false;
 
-  const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: (event) => {
+  const client = joinFarm({ code, identity, create, signal, onStatus: changeStatus, onView: receive, onEvent: (event) => {
     scene.react(event);
   } });
   const movement = trackMovement((input) => {
     if (!prediction) return;
     client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
-  });
-  const controls = createControls({ canvas, send: client.send, groundAt: scene.groundAt });
+  }, signal);
+  const controls = createControls({ canvas, send: client.send, groundAt: scene.groundAt, signal });
   let hud: ReturnType<typeof createHud> | null = null;
 
   function changeStatus(next: Status): void {
@@ -60,7 +71,7 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       },
       onPick: controls.pick,
     });
-    if (withBot) startBot(code);
+    if (withBot) startBot(code, signal);
     last = performance.now();
     requestAnimationFrame(frame);
   }
@@ -74,7 +85,8 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       slugTracks = new Map();
       prediction = self ? createPrediction(self) : null;
       // Keys may already be held when a dropped connection comes back.
-      if (prediction) client.send({ type: "move", ...movement(), seq: prediction.setInput(movement(), now) });
+      const held = movement.direction();
+      if (prediction) client.send({ type: "move", ...held, seq: prediction.setInput(held, now) });
     }
     if (joined) clock.restart();
     clock.hear(view.tick, now);
@@ -109,11 +121,12 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
         partner: describe(client.partner()),
         slugs: String(client.view()?.slugs.length ?? 0),
       };
-    });
+    }, signal);
   }
 
   let last = 0;
   function frame(now: number): void {
+    if (signal.aborted) return;
     requestAnimationFrame(frame);
     const seconds = Math.min(MAX_FRAME_SECONDS, Math.max(0, now - last) / 1000);
     last = now;
@@ -155,4 +168,16 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
     });
   }
+
+  return {
+    setPaused(paused) {
+      movement.setPaused(paused);
+      controls.setPaused(paused);
+    },
+    stop() {
+      leaving.abort();
+      // The HUD cannot be stopped, so its buttons go, and a copy nothing has touched takes their place.
+      hudElement.replaceWith(unusedHud);
+    },
+  };
 }

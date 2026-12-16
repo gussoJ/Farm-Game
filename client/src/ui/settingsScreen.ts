@@ -1,0 +1,137 @@
+import { TOOLS } from "../controls";
+import type { Quality, SettingsStore } from "../settings";
+import { element, setText } from "./elements";
+import { openScreen } from "./screen";
+
+const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
+
+/** Everything a player can press today. When a new control starts working, add a line. */
+const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: string }[] = [
+  { keys: ["W", "A", "S", "D"], does: "Move" },
+  { keys: ["Mouse"], does: "Aim" },
+  { keys: ["Left click"], does: "Use a tool or shoot" },
+  { keys: ["E"], does: "Interact" },
+  { keys: TOOLS.map((_, index) => String(index + 1)), does: "Switch tools" },
+  { keys: ["1"], does: "Press again to switch seeds" },
+  { keys: ["Q"], does: "Switch recipe at the cutting board" },
+  { keys: ["Esc"], does: "Settings" },
+  { keys: ["F3"], does: "Debug numbers" },
+];
+
+interface Options {
+  readonly settings: SettingsStore;
+  /** Called when the screen opens and closes. */
+  readonly onToggle: (open: boolean) => void;
+  /** Called when the player asks to go back to the title. */
+  readonly onLeave: () => void;
+}
+
+/** The settings screen, on the title and in the game. */
+export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
+  const dialog = element("#settings", HTMLDialogElement);
+  const farmCode = element("#this-farm-code", HTMLElement);
+  const note = element("#invite-note", HTMLElement);
+  let farm: string | null = null;
+
+  const open = () => {
+    // Only on opening, so the sign does not change shape while it fades out.
+    setText(note, "");
+    setText(farmCode, farm ?? "");
+    element("#this-farm", HTMLElement).hidden = farm === null;
+    element("#still-running", HTMLElement).hidden = farm === null;
+    openScreen(dialog);
+    onToggle(true);
+  };
+
+  element("#open-settings", HTMLButtonElement).addEventListener("click", open);
+  dialog.addEventListener("close", () => {
+    onToggle(dialog.open);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Escape") return;
+    const closing = document.querySelector("dialog[open]") !== null;
+    // The browser closes an open screen by itself, but a held key must not open and close it over and over.
+    if (closing && !event.repeat) return;
+    event.preventDefault();
+    if (farm !== null && !closing && !event.repeat) open();
+  });
+  element("#copy-invite", HTMLButtonElement).addEventListener("click", () => {
+    navigator.clipboard.writeText(location.href).then(
+      () => {
+        setText(note, "Invite link copied");
+      },
+      () => {
+        setText(note, "The link could not be copied. Copy the address bar instead");
+      },
+    );
+  });
+  element("#leave-farm", HTMLButtonElement).addEventListener("click", onLeave);
+
+  listControls();
+  bindVolume("music", settings);
+  bindVolume("effects", settings);
+  bindShake(settings);
+  bindQuality(settings);
+  return {
+    /** Tells the screen which farm is open, or null on the title. */
+    setFarm: (code: string | null) => (farm = code),
+  };
+}
+
+function bindVolume(name: "music" | "effects", settings: SettingsStore): void {
+  const slider = element(`#${name}`, HTMLInputElement);
+  const level = element(`#${name}-level`, HTMLElement);
+  slider.addEventListener("input", () => {
+    settings.change({ [name]: slider.valueAsNumber });
+  });
+  settings.watch((now) => {
+    const percent = `${Math.round(now[name] * 100)}%`;
+    slider.value = String(now[name]);
+    slider.ariaValueText = percent;
+    slider.style.setProperty("--level", slider.value);
+    setText(level, percent);
+  });
+}
+
+function bindShake(settings: SettingsStore): void {
+  const toggle = element("#shake", HTMLInputElement);
+  const state = element("#shake-state", HTMLElement);
+  toggle.addEventListener("change", () => {
+    settings.change({ shake: toggle.checked });
+  });
+  settings.watch(({ shake }) => {
+    toggle.checked = shake;
+    setText(state, shake ? "On" : "Off");
+  });
+}
+
+function bindQuality(settings: SettingsStore): void {
+  for (const quality of QUALITIES) {
+    const choice = element(`#quality-${quality}`, HTMLInputElement);
+    choice.addEventListener("change", () => {
+      settings.change({ quality });
+    });
+    settings.watch((now) => {
+      choice.checked = now.quality === quality;
+    });
+  }
+}
+
+function listControls(): void {
+  const rows = CONTROLS.map(({ keys, does }) => {
+    const row = document.createElement("div");
+    const pressed = document.createElement("dt");
+    const result = document.createElement("dd");
+    const caps = keys.map((key) => {
+      const cap = document.createElement("kbd");
+      cap.textContent = key;
+      return cap;
+    });
+    // Spaces keep the keys apart for screen readers and when the line wraps.
+    pressed.append(...caps.flatMap((cap) => [cap, " "]));
+    result.textContent = does;
+    row.append(pressed, result);
+    return row;
+  });
+  element("#controls", HTMLElement).replaceChildren(...rows);
+}

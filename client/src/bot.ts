@@ -13,12 +13,13 @@ const CLOSE_ENOUGH = 1.2;
  * A simple partner for testing alone, switched on with `?bot=1`. It joins like any other player:
  * follows, waters nearby crops, shoots nearby slugs and revives. It has no special powers.
  */
-export function startBot(code: string): void {
+export function startBot(code: string, signal: AbortSignal): void {
   const bot = joinFarm({
     code,
     identity: { token: crypto.randomUUID(), name: "Bot" },
     create: false,
     onStatus: () => undefined,
+    signal,
   });
   let seq = 1_000_000;
   let walking: MoveInput = { x: 0, z: 0 };
@@ -45,9 +46,12 @@ export function startBot(code: string): void {
     bot.send({ type: "move", ...next, seq });
   };
 
-  setInterval(() => {
+  const thinking = setInterval(() => {
     think(bot, { hold, fire, walk });
   }, THINK_MS);
+  signal.addEventListener("abort", () => {
+    clearInterval(thinking);
+  });
 }
 
 interface Body {
