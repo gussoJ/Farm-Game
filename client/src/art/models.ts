@@ -40,7 +40,7 @@ export function merge(geometries: readonly BufferGeometry[]): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 3 MB in total. */
+/** Loads every model the farm needs. About 4 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [farmer, slug, crow, ...props] = await Promise.all(
