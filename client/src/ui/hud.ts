@@ -3,7 +3,9 @@ import type { Phase, Player, Tool } from "../../../shared/state";
 import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, PLAYER_MAX_HP } from "../../../shared/tuning";
 import { TOOLS } from "../controls";
 import type { Status } from "../net/connection";
+import type { Pixel } from "../scene/stage";
 import { element, setText } from "./elements";
+import { createPartnerArrow } from "./partnerArrow";
 
 /** Share of health below which a bar turns red. */
 const LOW_HEALTH = 0.35;
@@ -17,6 +19,8 @@ export interface HudState {
   readonly secondsLeft: number;
   readonly tool: Tool;
   readonly prompt: string;
+  /** Where the partner is on the screen, in pixels. */
+  readonly partnerAt: Pixel | null;
 }
 
 interface Options {
@@ -139,6 +143,7 @@ export function createHud({ code, onReady, onPick }: Options) {
   const drawHealth = createBar("#health");
   const drawPartnerHealth = createBar("#partner-health");
   const drawSky = createSky();
+  const drawArrow = createPartnerArrow();
   let isReady = false;
 
   part("hud").hidden = false;
@@ -177,6 +182,7 @@ export function createHud({ code, onReady, onPick }: Options) {
       parts.partnerBar.hidden = partner === undefined;
       if (partner) drawPartnerHealth(partner.hp);
       drawHealth(self.hp);
+      drawArrow(partner, state.partnerAt);
       drawSky(view.phase, secondsLeft);
       setText(parts.clock, `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : `\n${clockText(secondsLeft)}`}`);
       setText(parts.carrots, String(view.carrots));

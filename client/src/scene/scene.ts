@@ -47,6 +47,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models) {
   return {
     groundAt: stage.groundAt,
     leaveTitle: stage.leaveTitle,
+    screenAt: stage.screenAt,
 
     /** Shows something that just happened. */
     react(event: GameEvent): void {

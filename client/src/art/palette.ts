@@ -76,7 +76,8 @@ export function farmerColor(material: string, slot: Slot): number {
   return color;
 }
 
-export const SLUG_COLOR = 0xd19a5e;
+/** Nothing else on the farm is pink, so a slug stands out on grass, soil and in the dark. */
+export const SLUG_COLOR = 0xf0788c;
 
 export interface Mood {
   /** Background and fog. */

@@ -71,6 +71,8 @@ function woods(): readonly Placement[] {
   });
 }
 
+const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.abs(z)) > FENCE_LINE + 0.8;
+
 /** Scattered spots that keep clear of soil and paths. */
 function scatter(count: number, seed: number, reach: number, clearance: number): Placement[] {
   return Array.from({ length: count }, (_, index): Placement => ({
@@ -112,14 +114,15 @@ export function createScenery(models: Models): readonly Object3D[] {
     single("SmallBarn", BARN_DOOR.x, -17, 0),
     single("Silo", 12, -17.5, 0.4),
     single("Windmill", -11, -18, 0.5),
-    single("WoodLog", -10.6, 8.8, 0.9),
-    single("TreeStump", 10.4, -8.6, 0.4),
+    // Solid things stay outside the fence, because nothing inside it stops a player except the well.
+    single("WoodLog", -15.4, 7.6, 0.5),
+    single("TreeStump", 15, -8.6, 0.4),
     copies(models.prop("Fence"), fences(), true),
     ...trees.map((name, kind) => copies(models.prop(name), forest.filter((_, index) => index % trees.length === kind), true)),
     copies(models.prop("Bush_1"), bushes.filter((_, index) => index % 2 === 0), true),
     copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
-    copies(models.prop("Rock_2"), scatter(16, 60, 16, 1.3), true),
-    copies(models.prop("Rock_Moss_4"), [{ x: 10.8, z: 9.6, turn: 1 }, { x: -11, z: -10.4, turn: 2.2 }], true),
+    copies(models.prop("Rock_2"), scatter(60, 60, 17.5, 1.3).filter(isOutside), true),
+    copies(models.prop("Rock_Moss_4"), [{ x: 15.2, z: 3.4, turn: 1 }, { x: -15, z: -4.2, turn: 2.2 }], true),
     copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
     grass,
   ];

@@ -47,6 +47,11 @@ const LAMPS = [
   { x: 5.3, y: 1.6, z: -1.4, strength: 11 },
 ] as const;
 
+export interface Pixel {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** The renderer, camera and light. Knows nothing about farming. */
 export function createStage(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({ canvas, powerPreference: "high-performance" });
@@ -140,6 +145,12 @@ export function createStage(canvas: HTMLCanvasElement) {
       screen.set((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
       raycaster.setFromCamera(screen, camera);
       return raycaster.ray.intersectPlane(GROUND, hit) ? { x: hit.x, z: hit.z } : null;
+    },
+
+    /** Where a spot on the ground appears on the screen, in pixels. Off-screen spots land outside the window. */
+    screenAt: ({ x, z }: Point): Pixel => {
+      hit.set(x, 1, z).project(camera);
+      return { x: ((hit.x + 1) / 2) * window.innerWidth, y: ((1 - hit.y) / 2) * window.innerHeight };
     },
 
     render: (target: Point, aim: Point | null, phase: Phase, seconds: number): void => {

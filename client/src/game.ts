@@ -151,6 +151,7 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       secondsLeft: client.secondsLeft(),
       tool: pointing.tool,
       prompt: pointing.prompt,
+      partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
     });
   }
 }

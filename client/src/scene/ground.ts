@@ -10,6 +10,8 @@ const PAINTED_SIZE = 34;
 const PIXELS = 1024;
 const WORLD_SIZE = 180;
 const PATH_WIDTH = 0.75;
+/** Meters over which grass patches shrink away at the edge of the painted area. */
+const PATCH_FADE = 5;
 
 const FIELD_HALF = { x: (FIELD_COLUMNS * TILE_SIZE) / 2, z: (FIELD_ROWS * TILE_SIZE) / 2 };
 const FIELD_TOP = { x: FIELD_CENTER.x, z: FIELD_CENTER.z - FIELD_HALF.z - 1.1 };
@@ -72,15 +74,16 @@ function paintGround(): CanvasTexture {
     for (let column = 0; column < PIXELS; column += 1) {
       const point = { x: (column / PIXELS - 0.5) * PAINTED_SIZE, z: (row / PIXELS - 0.5) * PAINTED_SIZE };
       const wobble = (noise(point.x * 1.7, point.z * 1.7) - 0.5) * 0.7 + (noise(point.x * 6, point.z * 6) - 0.5) * 0.25;
-      const patch = noise(point.x * 0.35 + 9, point.z * 0.35) * 0.7 + noise(point.x * 1.3, point.z * 1.3 + 4) * 0.3;
-      // Patches fade out toward the edge, so the painted area has no visible border.
-      const border = Math.max(Math.abs(point.x), Math.abs(point.z)) > PAINTED_SIZE / 2 - 1;
+      const hills = noise(point.x * 0.35 + 9, point.z * 0.35) * 0.7 + noise(point.x * 1.3, point.z * 1.3 + 4) * 0.3;
+      // Patches shrink away toward the edge, so the painted area has no visible border.
+      const inside = PAINTED_SIZE / 2 - Math.max(Math.abs(point.x), Math.abs(point.z));
+      const patch = 0.5 + (hills - 0.5) * Math.min(1, inside / PATCH_FADE);
       const worn = Math.min(distanceToPath(point), distanceToField(point) + PATH_WIDTH * 0.55) + wobble;
       let tone: readonly [number, number, number] = paint.grass;
       if (worn < PATH_WIDTH - 0.22) tone = paint.dirt;
       else if (worn < PATH_WIDTH) tone = paint.dirtEdge;
-      else if (!border && patch > 0.62) tone = paint.light;
-      else if (!border && patch < 0.36) tone = paint.dark;
+      else if (patch > 0.62) tone = paint.light;
+      else if (patch < 0.36) tone = paint.dark;
       const at = (row * PIXELS + column) * 4;
       image.data.set([...tone, 255], at);
     }

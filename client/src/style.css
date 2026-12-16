@@ -345,6 +345,33 @@ h2 {
   }
 }
 
+/* Points to a partner who is out of view, in the color of their shirt. */
+#partner-arrow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  font: 700 16px/1 var(--lettering);
+  text-shadow: 0 1px 4px var(--enamel-deep);
+  pointer-events: none;
+}
+#partner-arrow svg {
+  width: 48px;
+  height: 48px;
+  fill: var(--carrot);
+  stroke: var(--cream);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+#partner-arrow[data-slot="1"] svg {
+  fill: #3f78b0;
+}
+#partner-arrow.down svg {
+  fill: var(--danger);
+}
+
 footer {
   position: fixed;
   bottom: 16px;
