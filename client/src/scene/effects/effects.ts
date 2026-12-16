@@ -1,6 +1,6 @@
 import { type BufferGeometry, Group, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import type { DishId, Point } from "../../../../shared/state";
+import type { Point, Pot } from "../../../../shared/state";
 import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
@@ -23,7 +23,7 @@ const CHOPS = 5;
 
 interface Moment {
   readonly seconds: number;
-  readonly actors: readonly (Downed & { readonly chopping: DishId | null })[];
+  readonly actors: readonly (Downed & { readonly chopping: Pot | null })[];
   readonly slugs: readonly (Point & { readonly eating: boolean })[];
 }
 
@@ -92,7 +92,7 @@ export function createEffects({ models, hands, muzzle, canShake, canFreeze }: Op
     update({ seconds, actors, slugs }: Moment): number {
       const passed = hitStop.pass(seconds);
       for (const slug of slugs) if (slug.eating && Math.random() < NIBBLES * passed) reactions.nibble(slug);
-      for (const { chopping } of actors) if (chopping && Math.random() < CHOPS * passed) reactions.chop(chopping);
+      for (const { chopping } of actors) if (chopping && Math.random() < CHOPS * passed) reactions.chop(chopping.dish);
       rings.update(actors, seconds);
       shake.update(seconds);
       flashes.update(seconds);

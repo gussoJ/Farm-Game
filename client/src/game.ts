@@ -21,11 +21,10 @@ import { createHud } from "./ui/hud";
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, chopping }: Player) => ({
-  ...{ slot, tool, hp },
+const looks = ({ slot, tool, hp, revive, carrying, chopping }: Player) => ({
+  ...{ slot, tool, hp, carrying, chopping },
   downed: hp === 0,
   revive: revive / REVIVE_SECONDS,
-  chopping: chopping?.dish ?? null,
 });
 
 interface Options {
@@ -208,6 +207,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
       tiles: view.tiles,
       highlight: pointing.highlight,
+      target: pointing.target,
+      secondsLeft: client.secondsLeft(),
+      stoves: client.stoves(),
+      crate: view.crate,
     });
     hud?.update({
       status,

@@ -1,7 +1,6 @@
 import {
   BufferGeometry,
   Color,
-  DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
@@ -14,23 +13,16 @@ import {
   Vector3,
 } from "three";
 import { growthStage, type GrowthStage, tileCenter } from "../../../shared/field";
-import type { Tile } from "../../../shared/state";
+import type { CropId, Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { createCrops, LOOK } from "./crops";
 import { popScale } from "./effects/feel";
 
 const TILE_COUNT = FIELD_COLUMNS * FIELD_ROWS;
-const STAGES: readonly GrowthStage[] = [1, 2, 3, 4];
-/** Size and height of each stage, so each one is clearly bigger than the last and a ripe carrot pokes out. */
-const LOOK: Readonly<Record<GrowthStage, { readonly scale: number; readonly lift: number }>> = {
-  1: { scale: 1, lift: 0.04 },
-  2: { scale: 2.6, lift: 0.05 },
-  3: { scale: 2.1, lift: 0.06 },
-  4: { scale: 1.5, lift: 0.26 },
-};
 /** How quickly soil darkens, per second. */
 const SOAK_RATE = 9;
 /** Share of the pop to skip when a plant only grew, because it was already there. */
@@ -92,16 +84,9 @@ export function createField(models: Models) {
   const group = new Group();
   const soil = new InstancedMesh(furrows(), toonMaterial(), TILE_COUNT);
   soil.receiveShadow = true;
-  const crops = STAGES.map((stage) => {
-    const mesh = new InstancedMesh(models.prop(`Carrot_${stage}`), toonMaterial(), TILE_COUNT);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    return { stage, mesh };
-  });
+  const crops = createCrops(models);
   const highlight = frame();
-  group.add(soil, ...crops.map(({ mesh }) => mesh), highlight);
+  group.add(soil, crops.group, highlight);
 
   const dry = new Color(PALETTE.soil);
   const wet = new Color(PALETTE.mud);
@@ -119,19 +104,20 @@ export function createField(models: Models) {
     soil.setColorAt(index, dry);
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, stage: 0, age: 0, shiver: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, look: "", age: 0, shiver: 0 };
   });
 
-  function placeCrop(drawn: (typeof tiles)[number], stage: GrowthStage, index: number): void {
-    const { scale: size, lift } = LOOK[stage];
+  function placeCrop(drawn: (typeof tiles)[number], crop: CropId, stage: GrowthStage, tile: number): void {
+    const { scale: size, lift } = LOOK[crop][stage];
     const { wide, tall } = popScale(drawn.age);
     lean.setFromAxisAngle(sideways, drawn.shiver > 0 ? Math.sin(time * SHIVER.rate) * SHIVER.turn : 0).multiply(drawn.turn);
     matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall, size * wide));
-    crops[stage - 1]?.mesh.setMatrixAt(index, matrix);
+    crops.draw(tile, crop, stage, matrix);
   }
 
   return {
     group,
+    ripeAt: crops.ripeAt,
     /** Something is eating this crop. Call every frame while it lasts. */
     shiver(tile: number): void {
       const drawn = tiles[tile];
@@ -140,28 +126,24 @@ export function createField(models: Models) {
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
       const ease = 1 - Math.exp(-SOAK_RATE * seconds);
       time += seconds;
-      const counts: Record<GrowthStage, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      crops.clear();
       current.forEach((tile, index) => {
         const drawn = tiles[index];
         if (!drawn) return;
         drawn.wetness += (Number(tile.watered) - drawn.wetness) * ease;
         soil.setColorAt(index, color.lerpColors(dry, wet, drawn.wetness));
         if (!tile.crop) {
-          drawn.stage = 0;
+          drawn.look = "";
           return;
         }
         const stage = growthStage(tile);
-        if (stage !== drawn.stage) Object.assign(drawn, { stage, age: drawn.stage === 0 ? 0 : GROWN_HEAD_START });
+        const look = `${tile.crop}${stage}`;
+        if (look !== drawn.look) Object.assign(drawn, { look, age: drawn.look === "" ? 0 : GROWN_HEAD_START });
         drawn.age += seconds;
         drawn.shiver -= seconds;
-        placeCrop(drawn, stage, counts[stage]);
-        counts[stage] += 1;
+        placeCrop(drawn, tile.crop, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
-      for (const { stage, mesh } of crops) {
-        mesh.count = counts[stage];
-        mesh.instanceMatrix.needsUpdate = true;
-      }
       highlight.visible = highlighted !== null;
       if (highlighted !== null) {
         const { x, z } = tileCenter(highlighted);
