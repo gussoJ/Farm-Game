@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
-import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
+import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH, WORKBENCH } from "../shared/tuning";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -155,6 +155,24 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   await one.keyboard.press("KeyE");
 
   await expect(water).toHaveText("6");
+});
+
+test("a crossbow one player makes costs the farm's shared carrots, and both can carry it", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await startDay(one, two);
+  await openOverlay(one);
+  const carrots = (page: Page) => page.locator("#stores").getByText(/^\d+$/).first();
+  await expect(carrots(two)).toHaveText("4");
+
+  await walkTo(one, { x: WORKBENCH.x + 1.6, z: WORKBENCH.z });
+  await expect(one.locator("#prompt")).toHaveText("E: Make a Carrot Crossbow for 4 carrots");
+  await one.keyboard.press("KeyE");
+
+  for (const page of [one, two]) {
+    await expect(carrots(page)).toHaveText("0");
+    await expect(page.getByRole("button", { name: /crossbow/i })).toBeVisible();
+  }
 });
 
 test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {
