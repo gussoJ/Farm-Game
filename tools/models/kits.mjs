@@ -3,19 +3,19 @@
 // and gives its size and the place of its base, both in meters.
 
 const upright = [-90, 0, 0];
-const STONES = [[-1, -0.1, -1], [1, 1, 1]];
-const RAMP = [[-0.3, -0.1, 0.6], [0.3, 0.7, 1.3]];
+const STONES = [[-1, -0.1, -1], [1, 0.69, 1]];
+const RIM = [[-1, 0.69, -1], [1, 1, 1]];
 const POST = [[2.7, -0.1, -0.1], [3, 1.2, 0.1]];
-const RAIL = [[-3, 0.1, -0.06], [3, 0.5, 0.06]];
+const COOP_WALLS = [[-0.95, 0.18, -0.9], [0.95, 1, 0.9]];
 
 /** Half a coconut, hollow side up. */
 const bowl = (outer, inner, size, at) => ({ from: "Coconut_Half", colors: { DarkBrown: outer, White: inner }, turn: upright, size, at });
-/** A coconut pressed flat: the surface of something liquid or a round slice. */
+/** A coconut pressed flat: the surface of something liquid, or a round slice. */
 const disc = (color, width, height, at, lean) => ({ from: "PalmTree_Crop", colors: { Coconuts: color }, size: [width, height, width], at, lean });
-/** One ramp of the chicken coop, laid flat: a plank with cleats. */
-const plank = (color, size, at, lean) => ({ from: "ChickenCoop", colors: { Brown: color }, keep: RAMP, turn: [48, 0, 0], size, at, lean });
+/** A fence post. Rough-hewn, so a row of them never looks stamped. */
 const post = (color, size, at, lean) => ({ from: "Fence", colors: { Brown: color }, keep: POST, size, at, lean });
-const rail = (color, size, at, lean) => ({ from: "Fence", colors: { Brown: color }, keep: RAIL, size, at, lean });
+/** The same post lying along x. */
+const plank = (color, size, at, lean) => ({ ...post(color, size, at, lean), turn: [0, 0, 90] });
 /** A section of bamboo: a hollow tub with a hoop at each end. */
 const tub = (color, hoops, size, at, lean) => ({ from: "Bamboo_Crop", colors: { Green: color, DarkGreen2: hoops }, size, at, lean });
 const carrot = (size, at, lean) => ({ from: "Carrot_Crop", colors: { LightOrange: "LightOrange", Green: "Green", DarkGreen2: "Green" }, size, at, lean });
@@ -24,34 +24,59 @@ const pumpkin = (body, stem, size, at, lean) => ({ from: "Pumpkin_Crop", colors:
 const tomato = (size, at, lean) => ({ from: "Tomato_Crop", colors: { Red: "Red", DarkGreen: "Green" }, size, at, lean });
 
 const corners = (x, z) => [[-x, -z], [x, -z], [-x, z], [x, z]];
+/** Three planks with a lighter face, and the knife's width left free on the right. */
+const board = (width, depth) => [
+  ...[-1, 0, 1].map((row) => plank("White", [width, 0.06, depth / 3 + 0.01], [0, 0, (row * depth) / 3])),
+  ...[-1, 1].map((side) => post("LightWood", [0.07, 0.075, depth + 0.02], [side * (width / 2 - 0.03), 0, 0])),
+];
+const BOARD_TOP = 0.055;
 
 export const kitchen = {
   Stove: [
-    { from: "Well", colors: { Grey: "Grey" }, keep: STONES, size: [1.3, 0.8, 1.3] },
-    disc("LightOrange", 0.86, 0.14, [0, 0.66, 0]),
-    ...corners(0.2, 0.2).map(([x, z]) => post("DarkWood", [0.1, 0.62, 0.1], [x * 1.7, 0.74, z * 1.7], [z * 340, 0, -x * 340])),
+    { from: "Well", colors: { Grey: "LightRed" }, keep: STONES, size: [1.2, 0.72, 1.0] },
+    { from: "Well", colors: { Grey: "Grey" }, keep: RIM, size: [1.2, 0.2, 1.0], at: [0, 0.68, 0] },
+    disc("LightOrange", 0.7, 0.12, [0, 0.78, 0]),
+    ...[-0.14, 0.14].map((z) => plank("Grey", [0.86, 0.05, 0.07], [0, 0.86, z])),
+    { from: "Coconut_Half", colors: { DarkBrown: "Grey", White: "LightOrange" }, size: [0.56, 0.44, 0.22], at: [0, 0.14, 0.4] },
+    tub("Grey", "Grey", [0.22, 1.5, 0.22], [0.42, 0.2, -0.36]),
   ],
-  Pot: [bowl("Grey", "Grey", [0.86, 0.46, 0.86]), disc("DarkWood", 0.7, 0.06, [0, 0.36, 0])],
+  Pot: [bowl("Grey", "Grey", [0.78, 0.46, 0.78]), disc("DarkWood", 0.64, 0.06, [0, 0.36, 0]), ...[-0.4, 0.4].map((x) => disc("Grey", 0.2, 0.08, [x, 0.36, 0]))],
   Counter: [
-    ...corners(0.78, 0.3).map(([x, z]) => post("Wood", [0.16, 0.86, 0.16], [x, 0, z])),
-    ...[-0.3, 0.3].map((z) => rail("Wood", [1.6, 0.14, 0.07], [0, 0.3, z])),
-    ...[-0.3, 0, 0.3].map((z) => rail("LightWood", [1.9, 0.1, 0.29], [0, 0.84, z])),
+    { from: "ChickenCoop", colors: { White: "White", LightRed: "LightRed", DarkRed: "DarkRed" }, keep: COOP_WALLS, size: [1.6, 0.84, 0.74] },
+    ...[-0.28, 0, 0.28].map((z) => plank("LightWood", [1.76, 0.1, 0.3], [0, 0.82, z])),
   ],
-  CuttingBoard: [plank("White", [0.78, 0.07, 0.5])],
+  CuttingBoard: [...board(0.74, 0.5), plank("Grey", [0.34, 0.03, 0.1], [-0.06, BOARD_TOP, 0.08], [0, 24, 0]), plank("Red", [0.2, 0.05, 0.07], [0.17, BOARD_TOP, -0.02], [0, 24, 0])],
   Crate: [
-    plank("LightWood", [0.9, 0.06, 0.66], [0, 0.02, 0]),
-    ...corners(0.48, 0.36).map(([x, z]) => post("Wood", [0.1, 0.52, 0.1], [x, 0, z])),
-    ...[0.04, 0.27].flatMap((y) => [
-      ...[-0.36, 0.36].map((z) => rail("LightWood", [0.98, 0.19, 0.05], [0, y, z])),
-      ...[-0.48, 0.48].map((x) => rail("LightWood", [0.74, 0.19, 0.05], [x, y, 0], [0, 90, 0])),
+    ...[-0.28, 0, 0.28].map((z) => plank("LightWood", [0.98, 0.06, 0.29], [0, 0.02, z])),
+    ...corners(0.5, 0.4).map(([x, z]) => post("Wood", [0.11, 0.5, 0.11], [x, 0, z])),
+    ...[0.04, 0.25].flatMap((y) => [
+      ...[-0.42, 0.42].map((z) => plank("LightWood", [1.04, 0.18, 0.05], [0, y, z])),
+      ...[-0.52, 0.52].map((x) => plank("LightWood", [0.84, 0.18, 0.05], [x, y, 0], [0, 90, 0])),
     ]),
   ],
-  DishSoup: [bowl("Wood", "LightOrange", [0.62, 0.28, 0.62]), disc("LightOrange", 0.54, 0.08, [0, 0.19, 0]), leaves([0.26, 0.16, 0.06], [0.04, 0.24, 0.02], [-50, 30, 0])],
-  DishSauce: [bowl("White", "Red", [0.68, 0.2, 0.68]), disc("Red", 0.58, 0.08, [0, 0.12, 0]), tomato([0.22, 0.17, 0.22], [0.06, 0.16, -0.02])],
-  DishPie: [bowl("White", "White", [0.74, 0.09, 0.74]), pumpkin("Yellow", null, [0.66, 0.2, 0.66], [0, 0.05, 0]), disc("LightOrange", 0.48, 0.08, [0, 0.19, 0]), leaves([0.2, 0.12, 0.05], [0, 0.25, 0], [-60, 0, 0])],
-  ChoppedSoup: [plank("White", [0.72, 0.06, 0.48]), ...[[-0.2, 0.08], [-0.06, -0.08], [0.1, 0.07], [0.22, -0.07]].map(([x, z], i) => disc("LightOrange", 0.2, 0.09, [x, 0.05, z], [0, i * 40, 14]))],
-  ChoppedSauce: [plank("White", [0.72, 0.06, 0.48]), ...[[-0.2, 0.06], [0.03, -0.07], [0.22, 0.08]].map(([x, z]) => bowl("Red", "LightOrange", [0.24, 0.13, 0.24], [x, 0.05, z]))],
-  ChoppedPie: [plank("White", [0.72, 0.06, 0.48]), bowl("LightOrange", "Yellow", [0.36, 0.2, 0.36], [-0.14, 0.05, 0]), ...[[0.15, 0.1], [0.22, -0.08]].map(([x, z]) => disc("LightOrange", 0.18, 0.09, [x, 0.05, z], [0, 0, 14]))],
+  DishSoup: [bowl("Wood", "LightOrange", [0.62, 0.28, 0.62]), disc("LightOrange", 0.54, 0.08, [0, 0.19, 0]), leaves([0.3, 0.2, 0.06], [0.04, 0.25, 0.04], [-60, 30, 0])],
+  DishSauce: [bowl("White", "Red", [0.68, 0.2, 0.68]), disc("Red", 0.58, 0.08, [0, 0.12, 0]), tomato([0.24, 0.18, 0.24], [0.06, 0.15, -0.02])],
+  DishPie: [
+    bowl("White", "White", [0.78, 0.09, 0.78]),
+    pumpkin("Yellow", null, [0.68, 0.2, 0.68], [0, 0.05, 0]),
+    disc("LightOrange", 0.52, 0.08, [0, 0.18, 0]),
+    ...[-0.12, 0.12].flatMap((off) => [plank("Yellow", [0.5, 0.04, 0.07], [0, 0.235, off]), plank("Yellow", [0.5, 0.04, 0.07], [off, 0.24, 0], [0, 90, 0])]),
+  ],
+  ChoppedSoup: [
+    ...board(0.72, 0.48),
+    carrot([0.16, 0.5, 0.16], [0.2, BOARD_TOP + 0.08, 0.09], [0, 0, 90]),
+    ...[[0.2, -0.12], [0.02, -0.1], [-0.16, -0.12]].map(([x, z], index) => disc("LightOrange", 0.17, 0.09, [x, BOARD_TOP, z], [0, index * 40, 12])),
+  ],
+  ChoppedSauce: [
+    ...board(0.72, 0.48),
+    tomato([0.26, 0.22, 0.26], [-0.2, BOARD_TOP, -0.04]),
+    ...[[0.06, 0.08], [0.22, -0.08]].flatMap(([x, z]) => [bowl("Red", "Red", [0.24, 0.12, 0.24], [x, BOARD_TOP, z]), disc("Yellow", 0.11, 0.05, [x, BOARD_TOP + 0.05, z])]),
+  ],
+  ChoppedPie: [
+    ...board(0.72, 0.48),
+    bowl("LightOrange", "Yellow", [0.4, 0.2, 0.4], [-0.12, BOARD_TOP, 0]),
+    ...[[0.2, 0.11], [0.22, -0.1]].map(([x, z]) => disc("LightOrange", 0.17, 0.09, [x, BOARD_TOP, z], [0, 0, 12])),
+  ],
 };
 
 export const tools = {
@@ -61,9 +86,14 @@ export const tools = {
     { from: "Corn_Crop", colors: { Yellow: "Yellow", DarkGreen2: "LightOrange" }, turn: [0, 0, 90], size: [0.28, 0.62, 0.28], at: [0, 1.5, 0] },
   ],
   WateringCan: [
-    tub("Cyan", "Grey", [0.38, 0.36, 0.38]),
-    tub("Cyan", "Grey", [0.09, 0.42, 0.09], [0, 0.12, 0.14], [50, 0, 0]),
-    { from: "Pumpkin_2", colors: { Green: "Grey" }, size: [0.4, 0.26, 0.12], at: [0, 0.32, 0], lean: [0, 90, 0] },
+    tub("Cyan", "Grey", [0.4, 0.36, 0.4]),
+    tub("Cyan", "Grey", [0.1, 0.44, 0.1], [0, 0.1, 0.14], [50, 0, 0]),
+    { from: "Pumpkin_2", colors: { Green: "Grey" }, size: [0.44, 0.3, 0.12], at: [0, 0.32, 0], lean: [0, 90, 0] },
   ],
-  SeedBag: [pumpkin("White", "Red", [0.44, 0.56, 0.4]), leaves([0.22, 0.16, 0.05], [0, 0.18, 0.2], [0, 0, 0])],
+  SeedBag: [
+    pumpkin("White", null, [0.48, 0.44, 0.42]),
+    tub("White", "Red", [0.34, 0.18, 0.32], [0, 0.34, 0]),
+    disc("Yellow", 0.27, 0.12, [0, 0.43, 0]),
+    leaves([0.24, 0.18, 0.05], [0, 0.12, 0.2]),
+  ],
 };
