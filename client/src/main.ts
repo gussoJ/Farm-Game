@@ -1,46 +1,87 @@
 import { loadModels } from "./art/models";
-import { codeInAddress, showCodeInAddress } from "./farmCode";
-import { startGame } from "./game";
+import { createAudio, type GameAudio } from "./audio/audio";
+import { codeInAddress, lastFarm, rememberFarm, showCodeInAddress } from "./farmCode";
+import { type Game, startGame } from "./game";
 import { identityFor, savedName } from "./identity";
 import { createScene, type GameScene } from "./scene/scene";
+import { createSettings, type SettingsStore } from "./settings";
 import "./style.css";
+import { createCredits } from "./ui/credits";
+import { prefersCalm } from "./ui/draw";
 import { element, setText } from "./ui/elements";
 import { createLobby, type Entry } from "./ui/lobby";
+import "./ui/screens.css";
+import { createSettingsScreen } from "./ui/settingsScreen";
 
 /** Remembers, for this tab only, which farm was open, so a reload goes straight back in. */
 const PLAYING_KEY = "farm-playing";
 
-function openTitle(canvas: HTMLCanvasElement, scene: GameScene): void {
+function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio, settings: SettingsStore): void {
   let onTitle = true;
   let last = performance.now();
+  let game: Game | null = null;
+  let farm = "";
   const drawTitle = (now: number) => {
     if (!onTitle) return;
-    scene.renderTitle(now, Math.max(0, now - last) / 1000);
+    scene.renderTitle(prefersCalm() ? 0 : now, Math.max(0, now - last) / 1000);
     last = now;
     requestAnimationFrame(drawTitle);
   };
   const lobby = createLobby(enter);
+  const settingsScreen = createSettingsScreen({ settings, onToggle: (open) => game?.setPaused(open), onLeave: leave });
+  createCredits();
 
   function enter({ code, name, create }: Entry): void {
-    startGame({
+    farm = code;
+    // A try that is still waiting for a free seat, for example.
+    game?.stop();
+    game = startGame({
       code,
       identity: identityFor(name),
       create,
       scene,
+      audio,
       canvas,
       withBot: new URL(location.href).searchParams.get("bot") === "1",
       onStatus: (status) => {
+        // Playing on here would change nothing on the farm, so it must not look as if it could.
+        if (status === "replaced" && !onTitle) leave();
         lobby.show(status);
-        if (status === "missing") sessionStorage.removeItem(PLAYING_KEY);
+        if (status === "missing") {
+          sessionStorage.removeItem(PLAYING_KEY);
+          if (lastFarm() === code) rememberFarm(null);
+          // Still on the title, where another code may be tried, so nothing of this try may stay behind.
+          if (onTitle) game?.stop();
+        }
         if (status !== "connected") return;
         // Comes round again after every reconnect, but the title only closes once.
-        if (onTitle) scene.leaveTitle();
-        onTitle = false;
+        if (onTitle) openFarm();
         sessionStorage.setItem(PLAYING_KEY, code);
+        rememberFarm(code);
         showCodeInAddress(code);
-        lobby.hide();
       },
     });
+  }
+
+  function openFarm(): void {
+    onTitle = false;
+    scene.leaveTitle();
+    lobby.hide();
+    closeScreens();
+    settingsScreen.setFarm(farm);
+  }
+
+  function leave(): void {
+    game?.stop();
+    game = null;
+    sessionStorage.removeItem(PLAYING_KEY);
+    closeScreens();
+    settingsScreen.setFarm(null);
+    scene.enterTitle();
+    onTitle = true;
+    last = performance.now();
+    requestAnimationFrame(drawTitle);
+    lobby.reopen(farm);
   }
 
   requestAnimationFrame(drawTitle);
@@ -50,14 +91,22 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene): void {
   }
 }
 
+/** A farm can open while someone is reading the credits, and it should not open behind them. */
+function closeScreens(): void {
+  for (const dialog of document.querySelectorAll("dialog")) dialog.close();
+}
+
 async function start(): Promise<void> {
   const canvas = element("#game", HTMLCanvasElement);
   const loading = element("#loading", HTMLElement);
+  const settings = createSettings();
+  const audio = createAudio(settings);
   try {
-    const scene = createScene(canvas, await loadModels());
-    openTitle(canvas, scene);
+    const scene = createScene(canvas, await loadModels(), settings);
+    openTitle(canvas, scene, audio, settings);
     loading.hidden = true;
     element("#title", HTMLElement).hidden = false;
+    element("#menu", HTMLElement).hidden = false;
   } catch (error) {
     console.error(error);
     setText(loading, "The farm could not be loaded. Check your connection and reload the page");

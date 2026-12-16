@@ -3,13 +3,16 @@ import { applyAction } from "./actions";
 import { slugsForNight } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
-import { newFarm, newPlayer, type Player, type Slug, type Tile, type World } from "./state";
+import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
+import { bareFarm, playerIn } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
   CROPS,
   DAY_SECONDS,
   DUSK_SECONDS,
+  FARM_HALF_SIZE,
+  FREE_SEEDS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
   PLAYER_MAX_HP,
@@ -18,6 +21,7 @@ import {
   SHOOTER,
   SLUG,
   START_AMMO,
+  START_CARROTS,
   START_SEEDS,
   TICK_HZ,
   WELL,
@@ -31,7 +35,7 @@ const young: Tile = { crop: "carrot", grown: 0, watered: false };
 function world(changes: { farm?: Partial<World["farm"]>; one?: Partial<Player>; two?: Partial<Player> } = {}): World {
   const spot = tileCenter(TILE);
   return {
-    farm: { ...newFarm(1), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm },
+    farm: { ...bareFarm(), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm },
     players: [
       { ...newPlayer(0, "One"), ...spot, ...changes.one },
       { ...newPlayer(1, "Two"), ...spot, ...changes.two },
@@ -42,13 +46,13 @@ function world(changes: { farm?: Partial<World["farm"]>; one?: Partial<Player>; 
 }
 
 function tiles(...planted: readonly [number, Tile][]): Tile[] {
-  const field = [...newFarm(1).tiles];
+  const field = [...bareFarm().tiles];
   for (const [index, tile] of planted) field[index] = tile;
   return field;
 }
 
 function slug(changes: Partial<Slug> = {}): Slug {
-  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, ...changes };
+  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, ...changes };
 }
 
 function run(start: World, seconds: number): World {
@@ -65,27 +69,27 @@ const player = (from: World, slot: number): Player => {
 
 describe("planting and watering", () => {
   test("planting uses one seed and fills the tile", () => {
-    const after = applyAction(world(), 0, { type: "use", tool: "seeds", tile: TILE });
+    const after = applyAction(world(), 0, { type: "use", tool: "seeds", tile: TILE, crop: "carrot" });
 
     expect(after.farm.tiles[TILE]).toEqual(young);
-    expect(after.farm.seeds).toBe(START_SEEDS - 1);
+    expect(after.farm.seeds.carrot).toBe(START_SEEDS - 1);
     expect(after.events).toEqual([{ type: "planted", slot: 0, tile: TILE }]);
   });
 
   test.each([
     ["the tile is taken", world({ farm: { tiles: tiles([TILE, young]) } })],
-    ["there are no seeds", world({ farm: { seeds: 0 } })],
+    ["there are no seeds", world({ farm: { seeds: NO_CROPS } })],
     ["the player is too far away", world({ one: { x: -11, z: -11 } })],
     ["the player is downed", world({ one: { hp: 0 } })],
     ["it is morning", world({ farm: { phase: "morning" } })],
   ])("planting does nothing when %s", (_why, before) => {
-    expect(applyAction(before, 0, { type: "use", tool: "seeds", tile: TILE })).toBe(before);
+    expect(applyAction(before, 0, { type: "use", tool: "seeds", tile: TILE, crop: "carrot" })).toBe(before);
   });
 
   test("a tile that does not exist is ignored", () => {
     const before = world();
     for (const tile of [-1, 9999, 1.5]) {
-      expect(applyAction(before, 0, { type: "use", tool: "seeds", tile })).toBe(before);
+      expect(applyAction(before, 0, { type: "use", tool: "seeds", tile, crop: "carrot" })).toBe(before);
     }
   });
 
@@ -104,32 +108,43 @@ describe("planting and watering", () => {
     expect(applyAction(empty, 0, { type: "use", tool: "can", tile: TILE })).toBe(empty);
 
     const atWell = world({ one: { ...WELL, water: 0 } });
-    const filled = applyAction(atWell, 0, { type: "interact", down: true, tile: null });
+    const filled = applyAction(atWell, 0, { type: "interact", down: true, tile: null, dish: null });
     expect(player(filled, 0).water).toBe(CAN_USES);
   });
 });
 
 describe("harvesting", () => {
   test("gives the carrot and its tops, and empties the tile", () => {
-    const after = applyAction(world({ farm: { tiles: tiles([TILE, ripe]) } }), 0, { type: "interact", down: true, tile: TILE });
+    const after = applyAction(world({ farm: { tiles: tiles([TILE, ripe]) } }), 0, { type: "interact", down: true, tile: TILE, dish: null });
 
-    expect(after.farm.carrots).toBe(1);
-    expect(after.farm.ammo).toBe(START_AMMO + CROPS.carrot.tops);
+    expect(after.farm.crops.carrot).toBe(START_CARROTS + 1);
+    expect(after.farm.byproducts.carrot).toBe(START_AMMO + CROPS.carrot.byproduct);
     expect(after.farm.tiles[TILE]?.crop).toBeNull();
   });
 
   test("two players grabbing the same carrot get one between them", () => {
-    const grab = { type: "interact", down: true, tile: TILE } as const;
+    const grab = { type: "interact", down: true, tile: TILE, dish: null } as const;
     const after = applyAction(applyAction(world({ farm: { tiles: tiles([TILE, ripe]) } }), 0, grab), 1, grab);
 
-    expect(after.farm.carrots).toBe(1);
+    expect(after.farm.crops.carrot).toBe(START_CARROTS + 1);
+  });
+
+  test("each crop gives itself and its own byproduct", () => {
+    const pumpkin: Tile = { crop: "pumpkin", grown: CROPS.pumpkin.days, watered: false };
+    const grab = { type: "interact", down: true, tile: TILE, dish: null } as const;
+
+    const after = applyAction(world({ farm: { tiles: tiles([TILE, pumpkin]) } }), 0, grab);
+
+    expect(after.farm.crops.pumpkin).toBe(1);
+    expect(after.farm.byproducts.pumpkin).toBe(CROPS.pumpkin.byproduct);
+    expect(after.events).toEqual([{ type: "harvested", slot: 0, tile: TILE, crop: "pumpkin" }]);
   });
 
   test("a carrot that is still growing stays in the ground", () => {
-    const after = applyAction(world({ farm: { tiles: tiles([TILE, young]) } }), 0, { type: "interact", down: true, tile: TILE });
+    const after = applyAction(world({ farm: { tiles: tiles([TILE, young]) } }), 0, { type: "interact", down: true, tile: TILE, dish: null });
 
     expect(after.farm.tiles[TILE]).toEqual(young);
-    expect(after.farm.carrots).toBe(0);
+    expect(after.farm.crops.carrot).toBe(START_CARROTS);
   });
 });
 
@@ -190,14 +205,77 @@ describe("the day", () => {
 
 test("however badly a night went, the morning brings enough ammo to win the next one with a third of shots missing", () => {
   for (const day of [1, 2, 5, 30]) {
-    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, ammo: 0, seeds: 0 } });
+    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, byproducts: NO_CROPS, seeds: NO_CROPS } });
 
     const { farm } = run(broke, 0.05);
 
     const hitsNeeded = (slugsForNight(farm.day) * SLUG.hp) / SHOOTER.damage;
-    expect((farm.ammo * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
-    expect(farm.seeds).toBe(START_SEEDS);
+    expect((total(farm.byproducts) * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
+    expect(farm.seeds.carrot).toBe(FREE_SEEDS);
   }
+});
+
+test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
+  const growing: Tile = { crop: "carrot", grown: 1, watered: true };
+  for (const planted of [4, 6, 12, 24]) {
+    const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
+    const dusk = world({
+      farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field },
+      one: { x: 11, z: 11 },
+      two: { x: -11, z: 11 },
+    });
+
+    const { farm } = run(dusk, NIGHT_SECONDS + 0.2);
+
+    expect(farm.phase).toBe("morning");
+    expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(planted / 3));
+  }
+});
+
+describe("a slug that has eaten", () => {
+  const planted: Tile = { crop: "carrot", grown: 1, watered: false };
+  const spot = tileCenter(TILE);
+  const farAway = { one: { x: 11, z: 11 }, two: { x: 11, z: 11 } };
+  const feast = (slugs: readonly Slug[]) =>
+    world({ farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs, tiles: tiles([TILE, planted], [TILE + 1, planted]) }, ...farAway });
+
+  test("leaves the other crops alone, crawls off the farm, and is gone", () => {
+    const fed = run(feast([slug({ ...spot })]), SLUG.eatSeconds + 0.1);
+    expect(fed.farm.slugs).toMatchObject([{ full: true }]);
+
+    const later = run(fed, (FARM_HALF_SIZE * 2) / SLUG.speed);
+    expect(later.farm.slugs).toEqual([]);
+    expect(later.farm.tiles.filter((tile) => tile.crop)).toHaveLength(1);
+    expect(later.farm.report.eaten).toBe(1);
+  });
+
+  test("no longer bites, but can still be shot", () => {
+    const leaving = slug({ ...spot, full: true });
+    const before = world({
+      farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs: [leaving] },
+      one: { ...spot },
+      two: { x: spot.x - 3, z: spot.z, angle: 0, tool: "shooter", firing: true },
+    });
+
+    const after = run(before, 1);
+
+    expect(playerIn(after, 0).hp).toBe(PLAYER_MAX_HP);
+    expect(after.farm.slugs[0]?.hp ?? 0).toBeLessThan(SLUG.hp);
+  });
+});
+
+test("a night nobody defends costs at most one crop for each slug, so the farm always survives it", () => {
+  const full: Tile = { crop: "carrot", grown: 1, watered: true };
+  const before = world({
+    farm: { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: slugsForNight(1), tiles: bareFarm().tiles.map(() => full) },
+    one: { x: 11, z: 11 },
+    two: { x: -11, z: 11 },
+  });
+
+  const { farm } = run(before, NIGHT_SECONDS + 0.1);
+
+  expect(farm.phase).toBe("morning");
+  expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(farm.tiles.length - slugsForNight(1) - BOTH_DOWN_CROPS_LOST);
 });
 
 describe("slugs", () => {
@@ -206,7 +284,8 @@ describe("slugs", () => {
 
   test("all of the night's slugs arrive, and later nights bring more", () => {
     const count = (day: number) => {
-      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day }, one: away, two: away });
+      const fullField = bareFarm().tiles.map(() => young);
+      const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: fullField }, one: away, two: away });
       let now = run(duskEnd, 0.05);
       const seen = new Set<number>();
       for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
@@ -247,7 +326,7 @@ describe("slugs", () => {
     const after = run(firing, shots * SHOOTER.cooldown + 0.5);
 
     expect(after.farm.slugs).toEqual([]);
-    expect(after.farm.ammo).toBeLessThanOrEqual(START_AMMO - shots);
+    expect(total(after.farm.byproducts)).toBeLessThanOrEqual(START_AMMO - shots);
   });
 
   test("a quick tap fires exactly one seed, even if it ends before the next tick", () => {
@@ -257,16 +336,16 @@ describe("slugs", () => {
     const after = run(tapped, 1);
 
     expect(after.events.filter((event) => event.type === "shot")).toHaveLength(1);
-    expect(after.farm.ammo).toBe(START_AMMO - 1);
+    expect(total(after.farm.byproducts)).toBe(START_AMMO - 1);
   });
 
   test("the shooter stays quiet without ammo", () => {
-    const before = world({ farm: { ...night, ammo: 0 }, two: away });
+    const before = world({ farm: { ...night, byproducts: NO_CROPS }, two: away });
 
     const after = run(applyAction(before, 0, { type: "shoot", down: true }), 1);
 
     expect(after.shots).toEqual([]);
-    expect(after.farm.ammo).toBe(0);
+    expect(total(after.farm.byproducts)).toBe(0);
   });
 });
 
@@ -276,22 +355,22 @@ describe("going down and getting back up", () => {
   test("a slug's bites bring a player down, and they stop shooting", () => {
     const before = world({ farm: { ...night, slugs: [slug()] }, one: { x: 0, z: 0, firing: true }, two: { x: 11, z: -11 } });
 
-    const after = run({ ...before, farm: { ...before.farm, ammo: 0 } }, PLAYER_MAX_HP / SLUG.biteDamage + 0.5);
+    const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, PLAYER_MAX_HP / SLUG.biteDamage + 0.5);
 
     expect(player(after, 0)).toMatchObject({ hp: 0, firing: false });
     expect(after.farm.phase).toBe("night");
   });
 
   test("holding interact next to a downed partner revives them after two seconds", () => {
-    const before = applyAction(world({ farm: night, two: { hp: 0 } }), 0, { type: "interact", down: true, tile: null });
+    const before = applyAction(world({ farm: night, two: { hp: 0 } }), 0, { type: "interact", down: true, tile: null, dish: null });
 
     expect(player(run(before, REVIVE_SECONDS - 0.2), 1).hp).toBe(0);
     expect(player(run(before, REVIVE_SECONDS + 0.1), 1).hp).toBe(REVIVED_HP);
   });
 
   test("letting go early starts the revive over", () => {
-    const holding = applyAction(world({ farm: night, two: { hp: 0 } }), 0, { type: "interact", down: true, tile: null });
-    const released = applyAction(run(holding, 1.5), 0, { type: "interact", down: false, tile: null });
+    const holding = applyAction(world({ farm: night, two: { hp: 0 } }), 0, { type: "interact", down: true, tile: null, dish: null });
+    const released = applyAction(run(holding, 1.5), 0, { type: "interact", down: false, tile: null, dish: null });
 
     expect(player(run(released, 0.1), 1).revive).toBe(0);
   });

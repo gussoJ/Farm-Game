@@ -1,6 +1,6 @@
 import { cleanName } from "../../../shared/protocol";
 import { MAX_NAME_LENGTH } from "../../../shared/tuning";
-import { codeInAddress, randomFarmCode, readFarmCode } from "../farmCode";
+import { codeInAddress, lastFarm, randomFarmCode, readFarmCode } from "../farmCode";
 import { savedName } from "../identity";
 import type { Status } from "../net/connection";
 import { element, setText } from "./elements";
@@ -23,10 +23,16 @@ export function createLobby(onEnter: (entry: Entry) => void) {
   const invited = codeInAddress();
   name.maxLength = MAX_NAME_LENGTH;
   name.value = savedName();
-  code.value = invited ?? "";
-  // With an invite link, Enter should join that farm, not start a new one.
-  join.type = invited ? "submit" : "button";
-  create.type = invited ? "button" : "submit";
+  const offer = (farm: string | null) => {
+    code.value = farm ?? "";
+    // With a farm to go to, Enter and the big button join it. Starting a new one would leave the partner waiting.
+    join.type = farm ? "submit" : "button";
+    create.type = farm ? "button" : "submit";
+    join.classList.toggle("primary", farm !== null);
+    create.classList.toggle("primary", farm === null);
+  };
+  offer(invited ?? lastFarm());
+  if (!invited && lastFarm()) setText(message, "Your last farm is filled in");
 
   const busy = (working: boolean) => {
     create.disabled = working;
@@ -61,9 +67,21 @@ export function createLobby(onEnter: (entry: Entry) => void) {
 
   return {
     hide: () => (element("#title", HTMLElement).hidden = true),
+    /** Opens the title again, ready to go back to the farm that was just left. */
+    reopen(farm: string): void {
+      offer(farm);
+      setText(message, "");
+      busy(false);
+      element("#title", HTMLElement).hidden = false;
+      join.focus();
+    },
     /** Explains why the farm has not opened yet. */
     show(status: Status): void {
-      if (status === "full") setText(message, "This farm already has two players. You will get in when a seat frees up");
+      if (status === "full") {
+        setText(message, "This farm already has two players. You will get in when a seat frees up");
+        busy(false);
+      }
+      if (status === "replaced") setText(message, "This farm was opened in another tab or window. Join to play here instead");
       if (status === "missing") {
         setText(message, "No farm has this code. Check it with your partner");
         busy(false);

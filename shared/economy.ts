@@ -1,0 +1,108 @@
+import { nextRandom } from "./random";
+import type { CropId, DishCounts, DishId, Farm, World } from "./state";
+import {
+  CROPS,
+  DAY_SECONDS,
+  DAYS_PER_EXTRA_DISH,
+  DISH_FROM_DAY,
+  DISHES,
+  MAX_ORDER,
+  MAX_RAISES,
+  MAX_SEEDS_PER_PURCHASE,
+  PAY_FALL_SECONDS,
+  PAY_FLOOR,
+  RAISE_SHARE,
+  STREAK_DAYS,
+  TIP_SHARE,
+  VAN_ARRIVES,
+} from "./tuning";
+
+export const DISH_IDS = Object.keys(DISHES) as readonly DishId[];
+
+/** Seconds until the van arrives. Negative once it is here. */
+export function secondsUntilVan(secondsLeft: number): number {
+  return VAN_ARRIVES - (DAY_SECONDS - secondsLeft);
+}
+
+export function vanIsHere({ phase, secondsLeft }: Pick<Farm, "phase" | "secondsLeft">): boolean {
+  return phase === "day" && secondsUntilVan(secondsLeft) <= 0;
+}
+
+/** The share of the price the van pays right now. */
+export function payRate(secondsLeft: number): number {
+  const late = Math.max(0, -secondsUntilVan(secondsLeft));
+  return Math.max(PAY_FLOOR, 1 - ((1 - PAY_FLOOR) * late) / PAY_FALL_SECONDS);
+}
+
+/** What a dish is worth at the full rate, raises included. */
+export function fullPrice({ raises }: Pick<Farm, "raises">, dish: DishId): number {
+  return DISHES[dish].price * (1 + raises * RAISE_SHARE);
+}
+
+/** Money for handing over a dish now. Nothing yet if the van is still on its way. */
+export function payNow(farm: Farm, dish: DishId): number {
+  return vanIsHere(farm) ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft)) : 0;
+}
+
+export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
+  return DISH_IDS.every((dish) => crate[dish] >= order[dish]);
+}
+
+function worth(farm: Farm, dishes: DishCounts): number {
+  return DISH_IDS.reduce((sum, dish) => sum + dishes[dish] * fullPrice(farm, dish), 0);
+}
+
+/** The van pulls up: everything already in the crate is paid in full, and a complete order earns a tip. */
+export function welcomeVan(world: World): World {
+  const { farm } = world;
+  const paid = Math.round(worth(farm, farm.crate));
+  const tip = isOrderMet(farm) ? Math.round(worth(farm, farm.order) * TIP_SHARE) : 0;
+  const { report } = farm;
+  return {
+    ...world,
+    farm: {
+      ...farm,
+      money: farm.money + paid + tip,
+      report: { ...report, earned: report.earned + paid, tips: report.tips + tip },
+    },
+    events: [...world.events, { type: "vanArrived", paid, tip }],
+  };
+}
+
+/** The van leaves: settles the order and the streak. A raise is kept forever. */
+export function sendVanOff(world: World): World {
+  const { farm } = world;
+  const orderMet = isOrderMet(farm);
+  const streak = orderMet ? farm.streak + 1 : 0;
+  const complete = streak >= STREAK_DAYS;
+  const raises = complete ? Math.min(MAX_RAISES, farm.raises + 1) : farm.raises;
+  const raised = raises > farm.raises;
+  return {
+    ...world,
+    farm: { ...farm, raises, streak: complete ? 0 : streak, report: { ...farm.report, orderMet, raised } },
+    events: [...world.events, { type: "vanLeft", orderMet, raised }],
+  };
+}
+
+/** The order for a day: a fair mix of every dish that could have been grown for by then. */
+export function orderFor(day: number, random: number): readonly [order: DishCounts, random: number] {
+  const size = Math.min(MAX_ORDER, Math.floor((day + DAYS_PER_EXTRA_DISH - 1) / DAYS_PER_EXTRA_DISH));
+  const menu = DISH_IDS.filter((dish) => day >= DISH_FROM_DAY[dish]);
+  const [value, next] = nextRandom(random);
+  const first = Math.floor(value * menu.length);
+  const picks = Array.from({ length: size }, (_, index) => menu[(first + index) % menu.length]);
+  const count = (dish: DishId) => picks.filter((pick) => pick === dish).length;
+  return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
+}
+
+export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: CropId, count: number): World {
+  const { farm } = world;
+  const price = CROPS[crop].seedPrice * count;
+  const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
+  if (farm.phase !== "morning" || !isFairCount || price > farm.money) return world;
+  return {
+    ...world,
+    farm: { ...farm, money: farm.money - price, seeds: { ...farm.seeds, [crop]: farm.seeds[crop] + count } },
+    events: [...world.events, { type: "bought", slot, crop, count }],
+  };
+}

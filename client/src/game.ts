@@ -1,11 +1,14 @@
+import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player } from "../../shared/state";
-import { INTERPOLATION_TICKS } from "../../shared/tuning";
+import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
+import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls } from "./controls";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
+import { createEarly } from "./net/early";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createPrediction, type Prediction } from "./net/prediction";
@@ -17,33 +20,79 @@ import { createHud } from "./ui/hud";
 /** Longest step one frame may cover, so a tab that was hidden does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
 
+/** Everything about a player that shows, except where they are. */
+const looks = ({ slot, tool, hp, revive, carrying, chopping }: Player) => ({
+  ...{ slot, tool, hp, carrying, chopping },
+  downed: hp === 0,
+  revive: revive / REVIVE_SECONDS,
+});
+
 interface Options {
   readonly code: string;
   readonly identity: Identity;
   readonly create: boolean;
   readonly scene: GameScene;
+  readonly audio: GameAudio;
   readonly canvas: HTMLCanvasElement;
   readonly withBot: boolean;
   /** Called with every status until the farm opens, then once more with "connected". */
   readonly onStatus: (status: Status) => void;
 }
 
-export function startGame({ code, identity, create, scene, canvas, withBot, onStatus }: Options): void {
+export interface Game {
+  /** Lets go of every held key and ignores the player until called again with false. The farm itself carries on. */
+  readonly setPaused: (paused: boolean) => void;
+  /** Leaves the farm and removes everything this game started. */
+  readonly stop: () => void;
+}
+
+export function startGame({ code, identity, create, scene, audio, canvas, withBot, onStatus }: Options): Game {
+  const leaving = new AbortController();
+  const { signal } = leaving;
+  const hudElement = element("#hud", HTMLElement);
+  const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
   let status: Status = "connecting";
   let prediction: Prediction | null = null;
   let partnerTrack: Track = createTrack();
   let slugTracks = new Map<number, Track>();
   let started = false;
+  let partnerBefore: Player | undefined;
 
-  const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: (event) => {
-    scene.react(event);
-  } });
+  const client = joinFarm({
+    code,
+    identity,
+    create,
+    signal,
+    onStatus: changeStatus,
+    onView: receive,
+    onEvent: (event) => {
+      const alreadyShown = early.confirm(event, performance.now());
+      scene.react(event, alreadyShown ? "confirmed" : "server");
+      if (!alreadyShown) audio.react(event, client.self()?.slot);
+      const view = client.view();
+      if (view) hud?.react(event, view);
+    },
+  });
+  const early = createEarly(client.ping);
   const movement = trackMovement((input) => {
     if (!prediction) return;
     client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
-  });
-  const controls = createControls({ canvas, send: client.send, groundAt: scene.groundAt });
+  }, signal);
+  /** Sends an action, and shows at once what the rules say it will do. */
+  const act = (action: Action) => {
+    // Nothing can be sent now, so nothing may look as if it worked.
+    if (status !== "connected") return;
+    const view = client.view();
+    const self = client.self();
+    const event = view && self && early.foresee(view, self, action, performance.now());
+    if (event) {
+      scene.react(event, "early");
+      audio.react(event, self.slot);
+    }
+    client.send(action);
+  };
+  const controls = createControls({ canvas, send: act, groundAt: scene.groundAt, signal });
   let hud: ReturnType<typeof createHud> | null = null;
 
   function changeStatus(next: Status): void {
@@ -57,12 +106,25 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       code,
       onReady: (ready) => {
         client.send({ type: "ready", ready });
+        if (ready) audio.ui("ready");
       },
       onPick: controls.pick,
+      onPickCrop: controls.pickCrop,
+      onPickDish: controls.pickDish,
+      onBuy: (crop, count) => {
+        client.send({ type: "buy", crop, count });
+      },
     });
-    if (withBot) startBot(code);
+    if (withBot) startBot(code, signal);
     last = performance.now();
     requestAnimationFrame(frame);
+  }
+
+  /** The server sends no event when the partner comes, goes or gets ready, so this compares. */
+  function hearPartner(now: Player | undefined): void {
+    if (!partnerBefore && now) audio.ui("partnerJoined");
+    else if (partnerBefore && !now) audio.ui("partnerLeft");
+    else if (!partnerBefore?.ready && now?.ready) audio.ui("ready");
   }
 
   function receive(view: View, joined: boolean): void {
@@ -72,10 +134,15 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
     if (joined) {
       partnerTrack = createTrack();
       slugTracks = new Map();
+      early.clear();
       prediction = self ? createPrediction(self) : null;
       // Keys may already be held when a dropped connection comes back.
-      if (prediction) client.send({ type: "move", ...movement(), seq: prediction.setInput(movement(), now) });
+      const held = movement.direction();
+      if (prediction) client.send({ type: "move", ...held, seq: prediction.setInput(held, now) });
     }
+    if (!joined) hearPartner(partner);
+    partnerBefore = partner;
+    audio.setPhase(view.phase);
     if (joined) clock.restart();
     clock.hear(view.tick, now);
     if (self) prediction?.reconcile(self);
@@ -109,18 +176,21 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
         partner: describe(client.partner()),
         slugs: String(client.view()?.slugs.length ?? 0),
       };
-    });
+    }, signal);
   }
 
   let last = 0;
   function frame(now: number): void {
+    if (signal.aborted) return;
     requestAnimationFrame(frame);
     const seconds = Math.min(MAX_FRAME_SECONDS, Math.max(0, now - last) / 1000);
     last = now;
     overlay.countFrame();
-    const view = client.view();
-    const self = client.self();
-    if (!view || !self || !prediction) return;
+    const known = client.view();
+    const knownSelf = client.self();
+    if (!known || !knownSelf || !prediction) return;
+    const view = early.apply(known, knownSelf, now);
+    const self = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
 
     const partner = client.partner();
     const at = prediction.step(now, seconds, walkingSpeed(self.hp));
@@ -128,13 +198,17 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, tool: pointing.tool, slot: self.slot, downed: self.hp === 0 }];
+    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, tool: partner.tool, slot: partner.slot, downed: partner.hp === 0 });
+      actors.push({ ...partnerPose, ...looks(partner) });
     }
 
+    audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
+    // Without a connection everything stands still, and so do its sounds.
+    audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     scene.render({
       seconds,
+      self: self.slot,
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
@@ -142,16 +216,38 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
       tiles: view.tiles,
       highlight: pointing.highlight,
+      target: pointing.target,
+      secondsLeft: view.secondsLeft,
+      stoves: view.stoves,
+      crate: view.crate,
     });
     hud?.update({
       status,
       view,
       self,
       partner,
-      secondsLeft: client.secondsLeft(),
+      secondsLeft: view.secondsLeft,
+      seconds,
+      stoves: view.stoves,
       tool: pointing.tool,
       prompt: pointing.prompt,
+      crop: pointing.crop,
+      recipe: pointing.recipe,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
+      screenAt: scene.screenAt,
     });
   }
+
+  return {
+    setPaused(paused) {
+      movement.setPaused(paused);
+      controls.setPaused(paused);
+    },
+    stop() {
+      leaving.abort();
+      audio.leave();
+      // The HUD cannot be stopped, so its buttons go, and a copy nothing has touched takes their place.
+      hudElement.replaceWith(unusedHud);
+    },
+  };
 }

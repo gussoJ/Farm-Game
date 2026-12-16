@@ -1,7 +1,7 @@
 const REFRESH_MS = 1000;
 
-/** F3 panel. `read` supplies the rows; frames per second are counted here. */
-export function createDebugOverlay(panel: HTMLElement, read: () => Readonly<Record<string, string>>) {
+/** F3 panel, until `signal` says the game is over. `read` supplies the rows; frames per second are counted here. */
+export function createDebugOverlay(panel: HTMLElement, read: () => Readonly<Record<string, string>>, signal: AbortSignal) {
   let frames = 0;
   let last = performance.now();
 
@@ -9,9 +9,9 @@ export function createDebugOverlay(panel: HTMLElement, read: () => Readonly<Reco
     if (event.code !== "F3") return;
     event.preventDefault();
     panel.hidden = !panel.hidden;
-  });
+  }, { signal });
 
-  setInterval(() => {
+  const refresh = setInterval(() => {
     const now = performance.now();
     const fps = (frames * 1000) / (now - last);
     frames = 0;
@@ -27,6 +27,9 @@ export function createDebugOverlay(panel: HTMLElement, read: () => Readonly<Reco
       }),
     );
   }, REFRESH_MS);
+  signal.addEventListener("abort", () => {
+    clearInterval(refresh);
+  });
 
   return { countFrame: () => (frames += 1) };
 }

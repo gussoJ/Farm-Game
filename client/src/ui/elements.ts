@@ -1,6 +1,6 @@
 /** Finds a required element, or fails loudly if index.html and the code have drifted apart. */
-export function element<T extends HTMLElement>(selector: string, type: new () => T): T {
-  const found = document.querySelector(selector);
+export function element<T extends Element>(selector: string, type: new () => T, within: ParentNode = document): T {
+  const found = within.querySelector(selector);
   if (!(found instanceof type)) throw new Error(`index.html is missing ${selector}`);
   return found;
 }

@@ -1,0 +1,65 @@
+import type { View } from "../../../shared/snapshot";
+import type { GameEvent } from "../../../shared/state";
+import { RAISE_SHARE } from "../../../shared/tuning";
+import { element, setText } from "./elements";
+import { completesOrder, streakText, tipFor } from "./order";
+import { vanIsHere } from "../../../shared/economy";
+
+/** How long news stays up, and how long it takes to fade. */
+const SHOWN_MS = 5000;
+const FADE_MS = 300;
+
+export interface News {
+  readonly title: string;
+  readonly detail: string;
+  /** Worth a celebration. */
+  readonly party: boolean;
+}
+
+/** The few moments worth stopping both players for. `view` already includes what the event changed. */
+export function newsFor(event: GameEvent, view: View): News | null {
+  switch (event.type) {
+    case "vanArrived": {
+      const { paid, tip } = event;
+      if (tip > 0) return { title: `Tip: ${tip}`, detail: `The van paid ${paid}, plus ${tip} for a full order on time.`, party: true };
+      const detail = paid > 0 ? `It paid ${paid}. The rest is worth less every second.` : "Dishes are worth less every second now.";
+      return { title: "The van is here", detail, party: false };
+    }
+    case "delivered": {
+      if (!completesOrder(view, event.dish)) return null;
+      const detail = vanIsHere(view) ? "Late, but it still counts." : `A tip of ${tipFor(view)} is waiting when the van comes.`;
+      return { title: "Full order!", detail, party: false };
+    }
+    case "vanLeft": {
+      if (event.raised) return { title: "Pay raise!", detail: `Every dish now pays ${Math.round(view.raises * RAISE_SHARE * 100)}% more, for good.`, party: true };
+      if (event.orderMet) return { title: "Full order", detail: `${streakText(view)}.`, party: false };
+      return { title: "The van left without the full order", detail: "Tomorrow is a new chance. Raises are never lost.", party: false };
+    }
+    default:
+      return null;
+  }
+}
+
+export function createNews() {
+  const sign = element("#news", HTMLElement);
+  const title = element("#news-title", HTMLElement);
+  const detail = element("#news-detail", HTMLElement);
+  let until = -Infinity;
+  return {
+    sign,
+    show(news: News): void {
+      setText(title, news.title);
+      setText(detail, news.detail);
+      sign.classList.toggle("party", news.party);
+      until = performance.now() + SHOWN_MS;
+    },
+    update(): void {
+      const left = until - performance.now();
+      sign.classList.toggle("shown", left > 0);
+      // Emptied once it is out of sight, so it cannot be read later as if it just happened.
+      if (left > -FADE_MS) return;
+      setText(title, "");
+      setText(detail, "");
+    },
+  };
+}

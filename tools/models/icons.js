@@ -1,6 +1,6 @@
 // Draws the HUD icons from the game's own models and colors, so they match the world.
 import * as THREE from "three";
-import { farmerColor } from "../../client/src/art/palette";
+import { farmerColor, PALETTE } from "../../client/src/art/palette";
 import { loadModels, materialName, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 
@@ -42,6 +42,65 @@ function sticker(source) {
   return canvas.toDataURL("image/png").split(",")[1];
 }
 
+const css = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
+
+function canvas2d(draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  draw(canvas.getContext("2d"));
+  return canvas;
+}
+
+/** A paper seed packet in the crop's color, with the crop pictured on the front. */
+function packet(picture, color) {
+  return canvas2d((context) => {
+    context.translate(SIZE / 2, SIZE / 2);
+    context.rotate(-0.1);
+    context.fillStyle = css(color);
+    context.beginPath();
+    context.roundRect(-46, -66, 92, 132, 8);
+    context.fill();
+    // The folded top.
+    context.fillStyle = "rgb(58 43 43 / 0.28)";
+    context.beginPath();
+    context.roundRect(-46, -66, 92, 24, [8, 8, 0, 0]);
+    context.fill();
+    context.fillStyle = CREAM;
+    context.beginPath();
+    context.ellipse(0, 12, 38, 42, 0, 0, Math.PI * 2);
+    context.fill();
+    context.drawImage(picture, -37, -25, 74, 74);
+  });
+}
+
+/** A gold coin with a raised rim and a wheat ear. */
+function coin() {
+  return canvas2d((context) => {
+    const disc = (radius, color, y = 0) => {
+      context.fillStyle = css(color);
+      context.beginPath();
+      context.ellipse(0, y, radius, radius, 0, 0, Math.PI * 2);
+      context.fill();
+    };
+    context.translate(SIZE / 2, SIZE / 2 - 3);
+    disc(62, PALETTE.soil, 7);
+    disc(62, PALETTE.gold);
+    disc(50, PALETTE.soil);
+    disc(50, PALETTE.gold, 4);
+    context.fillStyle = css(PALETTE.soil);
+    context.fillRect(-3, -22, 6, 60);
+    for (const [row, side] of [0, 1, 2].flatMap((each) => [[each, -1], [each, 1]])) {
+      context.beginPath();
+      context.ellipse(side * 13, -14 + row * 16, 6.5, 12, side * 0.6, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.beginPath();
+    context.ellipse(0, -30, 6.5, 12, 0, 0, Math.PI * 2);
+    context.fill();
+  });
+}
+
 window.drawIcons = async (folder) => {
   const models = await loadModels(`/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`);
   const shooter = merge(
@@ -57,13 +116,24 @@ window.drawIcons = async (folder) => {
   renderer.setSize(SIZE, SIZE);
   const icons = {
     carrot: [models.prop("Carrot_Crop"), { tilt: 0.2, turn: 0.5, roll: -0.7 }],
-    seeds: [models.prop("Carrot_1"), { tilt: 0.35, turn: 0.2, roll: 0 }],
+    tomato: [models.prop("Tomato_Crop"), { tilt: 0.5, turn: 0.3, roll: -0.12 }],
+    pumpkin: [models.prop("Pumpkin_Crop"), { tilt: 0.35, turn: 0.3, roll: -0.08 }],
+    soup: [models.prop("DishSoup"), { tilt: 0.75, turn: 0, roll: 0 }],
+    sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
+    pie: [models.prop("DishPie"), { tilt: 0.85, turn: 0.3, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
   };
-  return Object.fromEntries(
+  const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {
       render(renderer, geometry, pose);
-      return [name, sticker(renderer.domElement)];
+      return [name, canvas2d((context) => context.drawImage(renderer.domElement, 0, 0))];
     }),
   );
+  const flat = {
+    "seeds-carrot": packet(drawn.carrot, PALETTE.leaf),
+    "seeds-tomato": packet(drawn.tomato, PALETTE.blue),
+    "seeds-pumpkin": packet(drawn.pumpkin, PALETTE.wood),
+    coin: coin(),
+  };
+  return Object.fromEntries(Object.entries({ ...drawn, ...flat }).map(([name, canvas]) => [name, sticker(canvas)]));
 };

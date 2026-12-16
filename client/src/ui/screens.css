@@ -1,0 +1,475 @@
+/*
+ * Settings and credits: enamel signs let down over the farm on the same straps as the morning sign.
+ * Colors, buttons and lettering come from style.css. Text is sized in rem, so it follows the browser's text size.
+ */
+
+/* Bottom right: buttons on the title, and just the cog in a farm. */
+#menu {
+  position: fixed;
+  right: 16px;
+  bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+  max-width: calc(100vw - 32px);
+}
+#menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 20px;
+  font-size: 1.125rem;
+}
+#menu svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--cream);
+  transition: rotate var(--settle);
+}
+#menu .teeth {
+  stroke-width: 5;
+  stroke-dasharray: 1;
+}
+#menu .wheel {
+  stroke-width: 6;
+}
+#menu button:hover svg {
+  rotate: 45deg;
+}
+#title[hidden] ~ #menu #open-credits {
+  display: none;
+}
+#title[hidden] ~ #menu #open-settings {
+  justify-content: center;
+  width: 56px;
+  padding: 0;
+}
+#title[hidden] ~ #menu span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* The sign. It stays in place while its contents scroll inside the cream line. */
+.screen {
+  width: min(880px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 8px;
+  overflow: visible;
+  border: 0;
+  color: var(--cream);
+  font-size: 1rem;
+  opacity: 0;
+  translate: 0 -64px;
+  pointer-events: none;
+  /* Solid long before it settles, because a see-through sign over the lobby's sign is a muddle. */
+  transition:
+    opacity 100ms ease-out,
+    translate var(--settle),
+    display 240ms allow-discrete,
+    overlay 240ms allow-discrete;
+}
+.screen:not([open]) {
+  transition-duration: 200ms;
+}
+.screen[open] {
+  display: flex;
+  opacity: 1;
+  translate: 0;
+  pointer-events: auto;
+}
+.screen::before,
+.screen::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 4px);
+  width: 8px;
+  height: 100vh;
+  background: #6b4429;
+}
+.screen::before {
+  left: 64px;
+}
+.screen::after {
+  right: 64px;
+}
+.screen::backdrop {
+  background: rgb(16 40 34 / 60%);
+  opacity: 0;
+  transition:
+    opacity var(--settle),
+    display 240ms allow-discrete,
+    overlay 240ms allow-discrete;
+}
+.screen[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .screen[open] {
+    opacity: 0;
+    translate: 0 -64px;
+  }
+  .screen[open]::backdrop {
+    opacity: 0;
+  }
+}
+#credits {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.screen .scroll {
+  flex: 1;
+  display: grid;
+  gap: 16px 48px;
+  align-content: start;
+  min-width: 0;
+  padding: 0 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--enamel-lit) transparent;
+}
+/* Two columns while both fit their text, one when they do not. */
+#settings .scroll {
+  display: flex;
+  flex-wrap: wrap;
+}
+#settings .scroll > * {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+#settings #choices {
+  flex: 5 1 18rem;
+}
+#settings #keys {
+  flex: 6 1 22rem;
+}
+.screen header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 0 8px;
+  background: var(--enamel);
+  /* Text fades out as it scrolls under, instead of being cut off. */
+  box-shadow: 0 4px 8px 4px var(--enamel);
+}
+.screen h2 {
+  font-size: min(2.5rem, 14vw);
+}
+.screen h3,
+.screen legend,
+.screen label,
+.screen dt {
+  margin: 0;
+  padding: 0;
+  font: 700 1.125rem/1.5 var(--lettering);
+}
+.screen h3 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.screen button {
+  font-size: 1rem;
+}
+.screen .primary {
+  min-width: 120px;
+  font-size: 1.25rem;
+}
+
+/* Choices */
+#choices {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.volume,
+.toggle {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 16px;
+}
+.toggle {
+  grid-template-columns: 1fr auto auto;
+}
+.volume output,
+#shake-state {
+  font-weight: 700;
+}
+
+.screen input {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.screen input:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The groove matches the health bar. The knob's middle travels from 16 px in to 16 px short of the end. */
+.screen input[type="range"] {
+  --groove: linear-gradient(var(--gold) 0 0) 0 0 / calc(16px + (100% - 32px) * var(--level)) 100% no-repeat var(--enamel-deep);
+  --knob-ring: 0 0 0 3px var(--enamel), 0 4px 0 3px var(--enamel-deep);
+  grid-column: 1 / -1;
+  display: block;
+  width: calc(100% - 4px);
+  min-height: 48px;
+  margin: 0 2px;
+  background: none;
+  outline: none;
+}
+.screen input[type="range"]::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 8px;
+  background: var(--groove);
+  box-shadow: 0 0 0 2px var(--cream);
+}
+.screen input[type="range"]::-moz-range-track {
+  height: 12px;
+  border-radius: 8px;
+  background: var(--groove);
+  box-shadow: 0 0 0 2px var(--cream);
+}
+.screen input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: var(--knob-ring);
+  transition:
+    scale var(--settle),
+    background-color var(--settle);
+}
+.screen input[type="range"]::-moz-range-thumb {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: var(--knob-ring);
+  transition:
+    scale var(--settle),
+    background-color var(--settle);
+}
+.screen input[type="range"]:hover:enabled {
+  --knob-ring: 0 0 0 3px var(--enamel-lit), 0 4px 0 3px var(--enamel-deep);
+}
+.screen input[type="range"]:hover:enabled::-webkit-slider-thumb {
+  scale: 1.1;
+}
+.screen input[type="range"]:hover:enabled::-moz-range-thumb {
+  scale: 1.1;
+}
+.screen input[type="range"]:active:enabled::-webkit-slider-thumb {
+  scale: 0.94;
+  background: var(--gold);
+}
+.screen input[type="range"]:active:enabled::-moz-range-thumb {
+  scale: 0.94;
+  background: var(--gold);
+}
+.screen input[type="range"]:focus-visible {
+  --knob-ring: 0 0 0 3px var(--enamel), 0 0 0 6px var(--gold);
+}
+
+.screen input[type="checkbox"] {
+  position: relative;
+  width: 80px;
+  min-height: 40px;
+  border-radius: 20px;
+  background: var(--enamel-deep);
+  box-shadow: inset 0 0 0 2px var(--cream);
+  transition: background-color var(--settle);
+}
+.screen input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px 6px;
+  width: 28px;
+  border-radius: 50%;
+  background: var(--cream);
+  transition:
+    translate var(--settle),
+    scale var(--settle);
+}
+.screen input[type="checkbox"]:checked {
+  background: var(--gold);
+}
+.screen input[type="checkbox"]:checked::before {
+  translate: 40px;
+  box-shadow: 0 0 0 3px #b98325;
+}
+.screen input[type="checkbox"]:hover:enabled {
+  background: var(--enamel-lit);
+}
+.screen input[type="checkbox"]:checked:hover:enabled {
+  background: #ffd476;
+}
+.screen input[type="checkbox"]:active:enabled::before {
+  scale: 0.86;
+}
+
+/* Three buttons of which one stays pressed, marked like the tool in hand. */
+.screen fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.screen legend {
+  margin-bottom: 8px;
+}
+.screen fieldset label {
+  display: grid;
+  flex: 1 1 5rem;
+}
+.screen fieldset input,
+.screen fieldset span {
+  grid-area: 1 / 1;
+}
+.screen fieldset span {
+  place-self: center;
+  pointer-events: none;
+}
+.screen input[type="radio"] {
+  min-height: 48px;
+  background: var(--enamel-lit);
+  transition:
+    background-color var(--settle),
+    box-shadow var(--settle),
+    scale var(--settle);
+}
+.screen input[type="radio"]:hover:enabled {
+  background: #3a7a64;
+}
+.screen input[type="radio"]:active:enabled {
+  scale: 0.96;
+}
+.screen input[type="radio"]:checked {
+  background: var(--enamel-deep);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+#quality-hint {
+  flex-basis: 100%;
+}
+
+/* Controls */
+#controls {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 24px;
+  margin: 8px 0 0;
+}
+#controls div {
+  display: contents;
+}
+#controls dt {
+  line-height: 2;
+}
+.screen dd {
+  margin: 0;
+}
+.screen kbd {
+  display: inline-block;
+  min-width: 2rem;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 700 0.9375rem/1.75rem "Figtree", sans-serif;
+  text-align: center;
+  color: #23352d;
+  background: var(--cream);
+  box-shadow: 0 3px 0 #c3ab7e;
+}
+
+/* This farm */
+#this-farm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 48px;
+  padding-top: 16px;
+  border-top: 2px solid var(--enamel-lit);
+}
+#this-farm-code {
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+#this-farm .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#this-farm .about {
+  flex: 1 1 20rem;
+}
+/* As wide as the buttons, however long the message is. */
+#invite-note {
+  width: 0;
+  min-width: 100%;
+  min-height: 1.5em;
+}
+
+/* Credits */
+#credits dl {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+#credits dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  justify-content: space-between;
+}
+#credits a {
+  font-weight: 700;
+  color: var(--gold);
+  text-underline-offset: 4px;
+  border-radius: 4px;
+  transition: color var(--settle);
+}
+#credits a:hover {
+  color: var(--cream);
+}
+#credits a:active {
+  color: var(--carrot);
+}
+
+/* Too short for a header that stays put, which is also what zooming in does. */
+@media (max-height: 480px) {
+  .screen header {
+    position: static;
+  }
+}
+@media (max-width: 800px) {
+  /* Above the hotbar, which reaches almost to the edges here. */
+  #title[hidden] ~ #menu {
+    bottom: 136px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen::backdrop {
+    transition: none;
+  }
+}

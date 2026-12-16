@@ -1,0 +1,155 @@
+import { describe, expect, test } from "vitest";
+import type { Action } from "../../../shared/actions";
+import { tileCenter } from "../../../shared/field";
+import { viewOf } from "../../../shared/snapshot";
+import { EMPTY_TILE, type Farm, type GameEvent, NO_CROPS, type Player } from "../../../shared/state";
+import { playerIn, testWorld } from "../../../shared/testWorld";
+import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
+import { createEarly } from "./early";
+
+const RIPE = { crop: "carrot", grown: 9, watered: false } as const;
+const plant = (tile: number): Action => ({ type: "use", tool: "seeds", tile, crop: "carrot" });
+const harvest = (tile: number): Action => ({ type: "interact", down: true, tile, dish: null });
+
+/** A player standing next to the first tiles, with the server's view of the farm. */
+function start(farm: Partial<Farm> = {}, one: Partial<Player> = {}) {
+  const world = testWorld({ farm, one: { ...tileCenter(0), ...one } });
+  return { view: viewOf(world, 0), self: playerIn(world, 0), early: createEarly() };
+}
+const tilesWith = (index: number, tile: Farm["tiles"][number]) =>
+  testWorld().farm.tiles.map((each, at) => (at === index ? tile : each));
+
+describe("a player's own action", () => {
+  test("is shown at once, with everything it changes", () => {
+    const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 5 } });
+
+    const event = early.foresee(view, self, plant(0), 0);
+    const shown = early.apply(view, self, 10);
+
+    expect(event).toEqual({ type: "planted", slot: 0, tile: 0 });
+    expect(shown.tiles[0]?.crop).toBe("carrot");
+    expect(shown.seeds.carrot).toBe(4);
+  });
+
+  test("is not shown a second time when the server confirms it", () => {
+    const { view, self, early } = start();
+    const event = early.foresee(view, self, plant(0), 0);
+    if (!event) throw new Error("nothing was foreseen");
+
+    expect(early.confirm(event, 60)).toBe(true);
+    expect(early.confirm(event, 70)).toBe(false);
+    expect(early.apply(view, self, 80)).toBe(view);
+  });
+
+  test("is still recognized when the server answers two seconds late", () => {
+    const { view, self, early } = start();
+    const event = early.foresee(view, self, plant(0), 0);
+    if (!event) throw new Error("nothing was foreseen");
+
+    expect(early.apply(view, self, 1900).tiles[0]?.crop).toBe("carrot");
+    expect(early.confirm(event, 2000)).toBe(true);
+  });
+
+  test("is not mixed up with the same thing done by the partner or on another tile", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, plant(0), 0);
+
+    expect(early.confirm({ type: "planted", slot: 1, tile: 0 }, 50)).toBe(false);
+    expect(early.confirm({ type: "planted", slot: 0, tile: 1 }, 50)).toBe(false);
+  });
+
+  test("is taken back when the server never answers", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, plant(0), 0);
+
+    expect(early.apply(view, self, 5000)).toBe(view);
+  });
+
+  test("stays shown while walking out of reach", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, plant(0), 0);
+    const far = { ...self, x: 11 };
+    const later = { ...view, players: view.players.map((each) => (each.slot === 0 ? far : each)) };
+
+    const shown = early.apply(later, far, 60);
+
+    expect(shown.tiles[0]?.crop).toBe("carrot");
+    expect(shown.players.find(({ slot }) => slot === 0)?.x).toBe(11);
+  });
+
+  test("is foreseen from where the player stands now, not from where the last one was", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, plant(0), 0);
+    const moved = { ...self, ...tileCenter(19) };
+    const later = { ...view, players: view.players.map((each) => (each.slot === 0 ? moved : each)) };
+
+    expect(early.foresee(later, moved, plant(19), 900)).toEqual({ type: "planted", slot: 0, tile: 19 });
+    expect(early.foresee(later, moved, plant(1), 950)).toBeNull();
+  });
+
+  test("is taken back sooner on a quick connection, so a refusal does not linger", () => {
+    const { view, self } = start();
+    const early = createEarly(() => 60);
+    early.foresee(view, self, plant(0), 0);
+
+    expect(early.apply(view, self, 900).tiles[0]?.crop).toBe("carrot");
+    expect(early.apply(view, self, 1100)).toBe(view);
+  });
+
+  test("gives way when the partner took the same crop first", () => {
+    const { view, self, early } = start({ tiles: tilesWith(0, RIPE) });
+    early.foresee(view, self, harvest(0), 0);
+    const taken = { ...view, tiles: tilesWith(0, EMPTY_TILE) };
+
+    expect(early.apply(taken, self, 60).crops).toEqual(view.crops);
+  });
+});
+
+test("taking a dish is confirmed only by the stove it was taken from", () => {
+  const world = testWorld({
+    farm: { stoves: [{ dish: "soup", seconds: COOK_SECONDS + 1 }, { dish: "soup", seconds: COOK_SECONDS + 1 }] },
+    one: { x: KITCHEN.stoves[0].x, z: KITCHEN.stoves[0].z + 0.9 },
+  });
+  const early = createEarly();
+  early.foresee(viewOf(world, 0), playerIn(world, 0), { type: "interact", down: true, tile: null, dish: null }, 0);
+
+  expect(early.confirm({ type: "taken", slot: 0, stove: 1, dish: "soup" }, 50)).toBe(false);
+  expect(early.confirm({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 50)).toBe(true);
+});
+
+test("the last seed cannot be planted twice while waiting for the server", () => {
+  const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 1 } });
+
+  early.foresee(view, self, plant(0), 0);
+
+  expect(early.foresee(view, self, plant(1), 20)).toBeNull();
+});
+
+test("actions that change nothing worth showing are not guessed at", () => {
+  const { view, self, early } = start();
+
+  expect(early.foresee(view, self, { type: "aim", angle: 1 }, 0)).toBeNull();
+  expect(early.foresee(view, self, harvest(0), 0)).toBeNull();
+});
+
+describe("shooting", () => {
+  const pull: Action = { type: "shoot", down: true };
+  const typeOf = (event: GameEvent | null) => event?.type ?? null;
+
+  test("shows the first shot at once, and only when the weapon can fire", () => {
+    const ready = start();
+    const reloading = start({}, { cooldown: 0.2 });
+    const out = start({ byproducts: NO_CROPS });
+
+    expect(typeOf(ready.early.foresee(ready.view, ready.self, pull, 0))).toBe("shot");
+    expect(typeOf(reloading.early.foresee(reloading.view, reloading.self, pull, 0))).toBeNull();
+    expect(typeOf(out.early.foresee(out.view, out.self, pull, 0))).toBe("empty");
+  });
+
+  test("does not guess a second shot before the first is confirmed", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, pull, 0);
+
+    expect(early.foresee(view, self, pull, 40)).toBeNull();
+  });
+});

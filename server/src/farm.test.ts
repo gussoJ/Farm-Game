@@ -1,5 +1,5 @@
 import type { Connection } from "partyserver";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   CLOSE_BAD_MESSAGE,
   CLOSE_FARM_FULL,
@@ -17,7 +17,8 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
-import type { World } from "../../shared/state";
+import { SAVED_IN_M1 } from "../../shared/savedInM1";
+import type { Player, World } from "../../shared/state";
 import { FarmServer } from "./farm";
 
 interface FakeConnection {
@@ -178,6 +179,46 @@ test("dropping out while downed does not heal a player who comes straight back",
   expect(welcome.view.players.find((player) => player.slot === 0)?.hp).toBe(0);
 });
 
+describe("a player who drops out with a dish in hand", () => {
+  /** Puts the farm in the middle of a day, with a cooked pie in Ann's hands. */
+  function handAnnAPie(): void {
+    const inside = farm as unknown as { world: World };
+    const withPie = (player: Player): Player =>
+      player.slot === 0 ? { ...player, carrying: { dish: "pie", cooked: true } } : player;
+    inside.world = { ...inside.world, players: inside.world.players.map(withPie) };
+  }
+  function annsHands(connection: FakeConnection): unknown {
+    const [welcome] = connection.received;
+    if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+    return welcome.view.players.find((player) => player.slot === 0)?.carrying;
+  }
+
+  test("still has it when coming back the same day", () => {
+    const players = [join("ann"), join("bob")] as const;
+    startDay(...players);
+    handAnnAPie();
+    leave(players[0]);
+
+    expect(annsHands(join("ann"))).toEqual({ dish: "pie", cooked: true });
+  });
+
+  test("comes back with empty hands once that day is over", () => {
+    const players = [join("ann"), join("bob")] as const;
+    startDay(...players);
+    handAnnAPie();
+    leave(players[0]);
+    const cat = join("cat");
+    const inside = farm as unknown as { world: World };
+    inside.world = { ...inside.world, farm: { ...inside.world.farm, secondsLeft: 0.01 } };
+    wait(200, [players[1], cat]);
+    inside.world = { ...inside.world, farm: { ...inside.world.farm, day: 4, phase: "day", secondsLeft: 100 } };
+    wait(200, [players[1], cat]);
+    leave(cat);
+
+    expect(annsHands(join("ann"))).toBeNull();
+  });
+});
+
 test("only ticks while someone is on the farm", () => {
   const ann = join("ann");
   const bob = join("bob");
@@ -211,7 +252,7 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   startDay(ann, bob);
   say(ann, { type: "move", x: 0, z: 1, seq: 1 });
   vi.advanceTimersByTime(200);
-  say(ann, { type: "use", tool: "seeds", tile: 2 });
+  say(ann, { type: "use", tool: "seeds", tile: 2, crop: "carrot" });
   leave(ann);
   leave(bob);
 
@@ -234,11 +275,25 @@ test("saves every thirty seconds during play, not every tick", () => {
   expect(put).toHaveBeenCalledTimes(2);
 });
 
-test("a save from an unknown version is left alone", async () => {
-  saved.set("save", { farm: { version: 2 }, seats: {} });
+test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the new form", async () => {
+  const before = { farm: SAVED_IN_M1, seats: { 0: tokenOf("ann") } };
+  saved.set("save", before);
+  farm = await boot();
 
-  await expect(boot()).rejects.toThrow("Unknown save version 2");
-  expect(saved.get("save")).toEqual({ farm: { version: 2 }, seats: {} });
+  const [welcome] = join("ann", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view).toMatchObject({ day: 5, crops: { carrot: 9 }, seeds: { carrot: 7 } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 2, crops: { carrot: 9 } } });
+  // The old save stays, in case the new version of the game has to be taken back.
+  expect(saved.get("save-before-version-2")).toEqual(before);
+});
+
+test("a save from an unknown version is left alone", async () => {
+  saved.set("save", { farm: { version: 99 }, seats: {} });
+
+  await expect(boot()).rejects.toThrow("Unknown save version 99");
+  expect(saved.get("save")).toEqual({ farm: { version: 99 }, seats: {} });
 });
 
 test("frees the seat of a player who went silent, and keeps the one still there", () => {

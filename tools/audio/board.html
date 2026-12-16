@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/assets/icons/carrot.png" />
+    <title>Sound board</title>
+    <style>
+      @font-face { font-family: "Baloo 2"; src: url("/assets/fonts/Baloo2.woff2"); font-weight: 400 800; }
+      @font-face { font-family: Figtree; src: url("/assets/fonts/Figtree.woff2"); font-weight: 300 900; }
+      :root { --enamel: #1f4a3d; --enamel-deep: #173a30; --enamel-lit: #2f6653; --cream: #fff0d2; --gold: #f3c052; }
+      body { margin: 0; padding: 32px 24px 64px; background: var(--enamel-deep); color: var(--cream); font: 16px/1.5 Figtree, sans-serif; }
+      header, table { max-width: 1120px; margin: 0 auto; }
+      h1 { margin: 0; font: 700 40px/1.1 "Baloo 2", sans-serif; }
+      header p { max-width: 68ch; margin: 8px 0 24px; }
+      table { width: 100%; border-collapse: collapse; }
+      th { padding: 8px; text-align: left; font-weight: 600; font-size: 14px; }
+      td { padding: 8px; border-top: 1px solid var(--enamel-lit); vertical-align: middle; }
+      td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      td.note { width: 34%; }
+      button { min-width: 152px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--enamel-lit); color: var(--cream); font: 600 16px "Baloo 2", sans-serif; cursor: pointer; }
+      button:hover { background: #3b7a64; }
+      button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+      button[aria-pressed="true"] { background: var(--gold); color: var(--enamel-deep); }
+      canvas { display: block; width: 260px; height: 56px; border-radius: 4px; background: #0f2a22; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Sound board</h1>
+      <p>
+        Each button plays a sound the way the game does, so its pitch changes a little every time. Chop, sizzle and alarm
+        keep going until you press them again: leave them running and fire a few shots to check that the alarm still cuts through.
+      </p>
+      <p id="status" role="status">Measuring every sound</p>
+    </header>
+    <table>
+      <thead>
+        <tr>
+          <th>Sound</th><th>How it should feel</th><th>Shape, and pitch from low to high</th>
+          <th class="number">Loudness</th><th class="number">Average (RMS)</th><th class="number">Peak</th><th class="number">Length</th><th class="number">Strongest pitch</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <script type="module" src="./board.js"></script>
+  </body>
+</html>

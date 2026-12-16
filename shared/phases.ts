@@ -1,28 +1,32 @@
+import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { nextRandom } from "./random";
-import { EMPTY_REPORT, EMPTY_TILE, type Farm, type Tile, type World } from "./state";
+import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, total, type World } from "./state";
 import {
   CROPS,
   DAY_SECONDS,
   DUSK_SECONDS,
+  FREE_SEEDS,
   MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
   NIGHT_MAX_SLUGS,
   NIGHT_SECONDS,
+  NIGHT_MIN_SLUGS,
+  NIGHT_SLUGS_PER_CROP,
   NIGHT_SLUGS_PER_DAY,
-  NIGHT_SPAWN_SECONDS,
   PLAYER_MAX_HP,
   SHOOTER,
   SLUG,
-  START_SEEDS,
 } from "./tuning";
 
+/** The most slugs a night can bring. */
 export function slugsForNight(day: number): number {
   return Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (day - 1));
 }
 
-/** Seconds between arrivals on the given night. */
-export function slugInterval(day: number): number {
-  return NIGHT_SPAWN_SECONDS / slugsForNight(day);
+/** How many slugs tonight's field attracts. A farm that is struggling gets a night it can handle. */
+function slugsTonight({ day, tiles }: Farm): number {
+  const planted = tiles.filter((tile) => tile.crop).length;
+  return Math.min(slugsForNight(day), Math.max(NIGHT_MIN_SLUGS, Math.floor(planted * NIGHT_SLUGS_PER_CROP)));
 }
 
 function ammoForNight(day: number): number {
@@ -33,7 +37,7 @@ export function startDayIfReady(world: World): World {
   if (!world.players.every((player) => player.ready)) return world;
   return {
     ...world,
-    farm: { ...world.farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT },
+    farm: { ...world.farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES },
     players: world.players.map((player) => ({ ...player, ready: false })),
   };
 }
@@ -56,7 +60,10 @@ function trample(farm: Farm, count: number): Farm {
 
 /** Dawn. The farm is never lost: a bad night only costs crops. */
 export function endNight(world: World, cropsTrampled: number): World {
-  const farm = trample(world.farm, cropsTrampled);
+  const planted = world.farm.tiles.filter((tile) => tile.crop).length;
+  const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
+  const [order, random] = orderFor(farm.day + 1, farm.random);
+  const missingAmmo = Math.max(0, ammoForNight(farm.day + 1) - total(farm.byproducts));
   return {
     ...world,
     farm: {
@@ -67,8 +74,10 @@ export function endNight(world: World, cropsTrampled: number): World {
       tiles: farm.tiles.map(overnight),
       slugs: [],
       slugsToCome: 0,
-      seeds: Math.max(farm.seeds, START_SEEDS),
-      ammo: Math.max(farm.ammo, ammoForNight(farm.day + 1)),
+      seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },
+      byproducts: { ...farm.byproducts, carrot: farm.byproducts.carrot + missingAmmo },
+      order,
+      random,
     },
     players: world.players.map((player) => ({
       ...player,
@@ -83,13 +92,26 @@ export function endNight(world: World, cropsTrampled: number): World {
   };
 }
 
+/** The day is over: the van leaves, and whatever is still in the kitchen is gone. */
+function endDay(world: World): World {
+  const settled = sendVanOff(world);
+  return {
+    ...settled,
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES },
+    players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
+  };
+}
+
 export function stepClock(world: World, seconds: number): World {
   const { farm } = world;
   const secondsLeft = farm.secondsLeft - seconds;
-  if (secondsLeft > 0) return { ...world, farm: { ...farm, secondsLeft } };
+  if (secondsLeft > 0) {
+    const later = { ...world, farm: { ...farm, secondsLeft } };
+    return !vanIsHere(farm) && vanIsHere(later.farm) ? welcomeVan(later) : later;
+  }
   switch (farm.phase) {
     case "day":
-      return { ...world, farm: { ...farm, phase: "dusk", secondsLeft: DUSK_SECONDS } };
+      return endDay(world);
     case "dusk":
       return {
         ...world,
@@ -97,7 +119,7 @@ export function stepClock(world: World, seconds: number): World {
           ...farm,
           phase: "night",
           secondsLeft: NIGHT_SECONDS,
-          slugsToCome: slugsForNight(farm.day),
+          slugsToCome: slugsTonight(farm),
           nextSlugIn: 0,
         },
       };

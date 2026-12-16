@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-15. Current stage: M1, core loop.
+Last updated: 2026-12-16. Current stage: M2, cooking economy.
 
 ## Done
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-15. Current stage: M1, core loop.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M1 as of 2026-12-15.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M2 as of 2026-12-16.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -26,7 +26,7 @@ Built, with tests:
 
 Still needed before M1 is finished:
 
-* Something to hold while planting and watering, and a visible source for the night lights. Both need another pack (see Art sources).
+* Done in M2: something to hold while planting and watering, and torches for the night lights.
 * Playtest by both players on the live site. Not tested by anyone yet: how movement and shooting feel, rejoining after losing Wi-Fi, and frame rate on a laptop with integrated graphics.
 
 Looks or feels cheap, found by studying screenshots (fixed ones removed):
@@ -48,14 +48,35 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
 
 * Used now: ultimatemodularcharacters (Farmer, and the SWAT pistol as the Seed Shooter), ultimatecrops, farmbuildings, ultimatenature, ultimatemonsters (PinkBlob is the slug).
 * Chosen for M3: Pigeon from ultimatemonsters, recolored, is the crow.
-* Wanted next: survival (WoodenTorch, FlareGun, Shovel) and fantasypropsmegakit (over 200 props including tools; contents not checked yet).
-* Likely for M2: sushirestaurantkit (kitchen), ultimatefood (dishes, CookingPot), cars or publictransport (a van; SUV or Ambulance recolored).
+* Kitchen, dishes, torches and held tools are put together from pieces of those packs. The recipes are in `tools/models/kits.mjs`.
+* The van is Ambulance.fbx from publictransport, repainted. For the converter, put it in any `FBX` folder next to the other packs.
+* Weakest models so far: the seed bag and the chopped pumpkin.
 * Likely for M3: turretpack.
-* Quaternius's Google Drive can refuse scripted downloads for up to a day ("Quota exceeded"). Downloading by hand in a browser worked.
+* Quaternius's Google Drive refused scripted downloads for about a day ("Quota exceeded"), then worked again for single files.
+
+## In progress: M2, cooking economy
+
+Branch `m2-cooking`, built on `m1-core-loop`.
+
+Built and joined, with tests:
+
+* Rules: three crops, three dishes, chopping, stoves, the crate, the van's falling pay, tips, the streak, orders and the seed shop. Farms saved in M1 are upgraded when opened, and the old save is kept under `save-before-version-2`.
+* World: open-air kitchen, stoves with fires and rings, food and tools in the farmers' hands, the crate filling up, the van's round, tomatoes and pumpkins, a line around whatever E would use.
+* Interface: order card, purse, stove dials, recipe picker, seed shop, morning summary, first-day hints, settings, credits. Leaving a farm stops everything it started.
+* Feel: particles, flashes, pops, damage numbers, a short freeze on kills, subtle shake, wind, fireflies. A player's own actions show and sound at once (`client/src/net/early.ts`) instead of after the server's answer.
+* Sound: every event, made by code in `client/src/audio/`, no files. To hear each one: `npx vite tools/audio`, then open http://localhost:5180/board.html. Any single sound can be replaced by a file later.
+* Quality setting: low has no outlines, glow or cast shadows; medium has no glow.
+
+Still needed before M2 is finished:
+
+* Done: two code reviews and an 11-day play-test by an agent, with the bugs and the confusing first-day moments fixed.
+* Left from that play-test, to be done along with M3 and M4: the news sign can cover your own farmer, signs pile up on very small screens, text at 200% does not enlarge the HUD, soup and pie icons are easy to mix up, the slug is too smooth, the order card is big, the barn path and the van's gateway look open but are not, a downed player slides.
+* Playtest by both players. Nobody has heard the sounds yet; they were only measured.
+* Music for day and night. The user picks it. Its place is ready in `client/src/audio/music.ts`.
 
 ## Next
 
-* M2, cooking economy.
+* M3, defense. A list of rules is drafted but nothing is merged.
 
 ## Decisions
 
@@ -78,6 +99,16 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
   * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12, and ammo up to 1.6 times the hits the coming night needs.
   * Anyone with the farm code can take a free seat. A returning player gets their old seat back if it is free.
 * 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. `DEV_NIGHT_SPEED` does the same for the night. Local only.
+
+* 2026-12-15, M2 rules the brief left open, checked by simulating pairs of players for 14 days:
+  * Orders grow from one to three dishes, because the 24 tiles cannot grow enough for more. Sauce joins on day 5 and pie on day 7.
+  * A new farm starts with 4 carrots, 30 money and a row of carrots one watering from ripe, so days 1 and 2 both have something to cook.
+  * Each slug eats one crop and then leaves. A night brings at most two slugs for every three crops planted, and the day count sets the upper limit. Without this, a pair with poor aim lost everything every night and never recovered.
+  * Both players going down costs up to 3 more crops, but never more than half of what is left.
+  * 4 free carrot seeds each morning if the farm has fewer. Ammo is still topped up each morning until M3 crafting.
+  * Whatever is still on a stove, in someone's hands or in the crate when the day ends is gone.
+  * Extra dishes beyond the order are paid too, but do not count toward the tip.
+* 2026-12-15, work on M2 is split between several agents, each in its own git worktree under `.claude/worktrees/` (ignored by git).
 
 ## Known issues
 

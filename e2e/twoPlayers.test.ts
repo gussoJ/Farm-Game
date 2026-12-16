@@ -1,13 +1,14 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
-import { PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
+import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
 
 /** The overlay shows new positions once a second, so wait a little longer than that before trusting it. */
 const OVERLAY_REFRESH_MS = 1200;
+const CAMERA_SETTLE_MS = 1500;
 
 /** Opens the title screen as a separate person and collects anything the console complains about. */
 async function visit(browser: Browser, path: string, name: string, problems: string[] = []): Promise<Page> {
@@ -118,7 +119,11 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
   await one.mouse.up();
 
   await expect.poll(async () => Number(await seeds(two).innerText())).toBeLessThan(before);
-  await expect(seeds(one)).toHaveText(await seeds(two).innerText());
+  // Several seeds can go in, and each count arrives a moment apart, so wait until both have settled on the same one.
+  await expect.poll(async () => (await seeds(one).innerText()) === (await seeds(two).innerText())).toBe(true);
+  const settled = await seeds(two).innerText();
+  await one.waitForTimeout(OVERLAY_REFRESH_MS);
+  expect([await seeds(one).innerText(), await seeds(two).innerText()]).toEqual([settled, settled]);
 });
 
 test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
@@ -131,13 +136,14 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   // Plant and water whatever is in reach, so the can is no longer full.
   await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
   const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
+  await one.mouse.move(width / 2 + 40, height / 2 + 40);
+  // The camera drifts toward the pointer. Once it rests, both clicks land on the same tile.
+  await one.waitForTimeout(CAMERA_SETTLE_MS);
   for (const tool of ["Digit1", "Digit2"]) {
     await one.keyboard.press(tool);
-    await one.mouse.move(width / 2, height / 2);
     await one.mouse.down();
-    await one.mouse.move(width / 2 + 60, height / 2 + 60, { steps: 10 });
-    await one.mouse.up();
     await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(tool === "Digit1" ? "12" : "6");
+    await one.mouse.up();
   }
 
   await walkTo(one, { x: WELL.x + WELL_REACH * 0.8, z: WELL.z });
@@ -207,4 +213,37 @@ test("a player paused for being away comes back with a key press", async ({ brow
   await page.keyboard.press("KeyW");
 
   await expect(page.locator("#status")).toHaveText("Waiting for your partner");
+});
+
+test("two players cook the first day's soup together and put it in the crate", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const cook = await createFarm(browser);
+  const runner = await followInvite(browser, cook, "Bob");
+  await startDay(cook, runner);
+  await openOverlay(cook);
+  await openOverlay(runner);
+  const inFrontOf = ({ x, z }: { x: number; z: number }) => ({ x, z: z + 1 });
+  const stove = inFrontOf(KITCHEN.stoves[0]);
+  // The partner waits by the stove from the start, so the soup cannot burn while they walk over.
+  await walkTo(runner, stove);
+
+  await walkTo(cook, inFrontOf(KITCHEN.board));
+  await expect(cook.locator("#prompt")).toContainText("Chop for Carrot Soup");
+  await cook.keyboard.down("KeyE");
+  // The sign keeps its last words while it fades, so this looks at whether it is up.
+  await expect(cook.locator("#prompt")).not.toHaveClass(/shown/, { timeout: CHOP_SECONDS * 1000 + 5000 });
+  await cook.keyboard.up("KeyE");
+  await walkTo(cook, stove);
+  await expect(cook.locator("#prompt")).toContainText("Put it on the stove");
+  await cook.keyboard.press("KeyE");
+
+  // The partner takes it off the stove, which proves both players share one kitchen.
+  await expect(runner.locator("#prompt")).toContainText("Take the Carrot Soup", { timeout: COOK_SECONDS * 1000 + 5000 });
+  await runner.keyboard.press("KeyE");
+  await walkTo(runner, { x: stove.x, z: stove.z + 1 });
+  await walkTo(runner, inFrontOf(KITCHEN.crate));
+  await expect(runner.locator("#prompt")).toContainText("Put it in the crate");
+  await runner.keyboard.press("KeyE");
+
+  await expect(runner.locator("#prompt")).not.toHaveClass(/shown/);
 });

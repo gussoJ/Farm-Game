@@ -2,10 +2,16 @@ import type { Axis, MoveInput } from "../../shared/state";
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
 
-/** Tracks WASD and reports only real changes. Returns a reader for the current direction. */
-export function trackMovement(onChange: (input: MoveInput) => void): () => MoveInput {
+/** Letters typed into a field are words, not commands. */
+export function isTyping({ target }: Event): boolean {
+  return (target as Partial<Element> | null)?.matches?.("input, textarea, select") === true;
+}
+
+/** Tracks WASD and reports only real changes, until `signal` says the game is over. */
+export function trackMovement(onChange: (input: MoveInput) => void, signal: AbortSignal) {
   const held = new Set<string>();
   let current: MoveInput = { x: 0, z: 0 };
+  let paused = false;
 
   const axis = (negative: string, positive: string): Axis => {
     if (held.has(negative) === held.has(positive)) return 0;
@@ -17,26 +23,34 @@ export function trackMovement(onChange: (input: MoveInput) => void): () => MoveI
     current = next;
     onChange(next);
   };
+  const letGo = () => {
+    held.clear();
+    update();
+  };
 
   window.addEventListener("keydown", (event) => {
-    if (event.metaKey) {
-      // macOS hides key releases while Cmd is down, so a held key would stick.
-      held.clear();
-      update();
+    // macOS hides key releases while Cmd is down, so a held key would stick.
+    if (event.metaKey || paused) {
+      letGo();
       return;
     }
-    if (!MOVE_KEYS.has(event.code) || event.ctrlKey) return;
+    if (!MOVE_KEYS.has(event.code) || event.ctrlKey || isTyping(event)) return;
     held.add(event.code);
     update();
-  });
+  }, { signal });
   window.addEventListener("keyup", (event) => {
     held.delete(event.code);
     update();
-  });
+  }, { signal });
   // Key releases are lost when the window is not focused, so let go of everything.
-  window.addEventListener("blur", () => {
-    held.clear();
-    update();
-  });
-  return () => current;
+  window.addEventListener("blur", letGo, { signal });
+
+  return {
+    direction: () => current,
+    /** While paused, keys do nothing and held ones are let go. */
+    setPaused(next: boolean): void {
+      paused = next;
+      letGo();
+    },
+  };
 }

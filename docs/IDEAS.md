@@ -7,3 +7,5 @@ Good ideas go here instead of into the build. Nothing on this list gets built un
 * Gamepad support.
 * Solo days.
 * Cosmetic hats.
+* An "end the day" button that both players press, for days when all the work is done early. From the M2 play-test.
+* Arrows toward slugs that are off screen or under a sign. From the M2 play-test.
