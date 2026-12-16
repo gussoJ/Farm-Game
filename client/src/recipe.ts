@@ -7,7 +7,7 @@ import { CROPS, DISHES } from "../../shared/tuning";
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 
 /** Dishes of one kind that are delivered, cooking, or in someone's hands. */
-function underWay({ crate, stoves, players }: View, dish: DishId): number {
+export function underWay({ crate, stoves, players }: View, dish: DishId): number {
   const onStoves = stoves.filter((pot) => pot?.dish === dish).length;
   const inHands = players.filter(({ carrying, chopping }) => (carrying ?? chopping)?.dish === dish).length;
   return crate[dish] + onStoves + inHands;

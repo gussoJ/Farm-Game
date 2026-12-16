@@ -71,6 +71,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       const alreadyShown = early.confirm(event, performance.now());
       scene.react(event, alreadyShown ? "confirmed" : "server");
       if (!alreadyShown) audio.react(event, client.self()?.slot);
+      const view = client.view();
+      if (view) hud?.react(event, view);
     },
   });
   const movement = trackMovement((input) => {
@@ -105,6 +107,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
         if (ready) audio.ui("ready");
       },
       onPick: controls.pick,
+      onPickCrop: controls.pickCrop,
+      onPickDish: controls.pickDish,
+      onBuy: (crop, count) => {
+        client.send({ type: "buy", crop, count });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
@@ -218,10 +225,14 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       self,
       partner,
       secondsLeft: client.secondsLeft(),
+      seconds,
+      stoves: client.stoves(),
       tool: pointing.tool,
       prompt: pointing.prompt,
       crop: pointing.crop,
+      recipe: pointing.recipe,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
+      screenAt: scene.screenAt,
     });
   }
 

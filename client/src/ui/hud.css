@@ -1,0 +1,1144 @@
+/* Everything on screen while playing. The farm stays clickable under it: only real buttons catch the mouse. */
+#hud {
+  pointer-events: none;
+}
+#hud button,
+#morning {
+  pointer-events: auto;
+}
+#left,
+#overhead,
+#right {
+  position: fixed;
+  top: 16px;
+  display: grid;
+  gap: 16px;
+}
+#left {
+  left: 16px;
+  justify-items: start;
+  width: 280px;
+}
+#right {
+  right: 16px;
+  width: 264px;
+}
+#overhead {
+  left: 50%;
+  justify-items: center;
+  gap: 8px;
+  translate: -50%;
+}
+
+/* Partner */
+#farm {
+  display: grid;
+  gap: 8px;
+  max-width: 100%;
+}
+#farm.down {
+  background: #8f2f1c;
+  box-shadow:
+    inset 0 0 0 3px #8f2f1c,
+    inset 0 0 0 5px var(--cream),
+    0 6px 0 #5e1b0e,
+    0 12px 24px rgb(16 40 34 / 35%);
+}
+#status {
+  font-weight: 600;
+  line-height: 1.3;
+}
+#invite {
+  display: grid;
+  gap: 8px;
+}
+#farm-code {
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+.bar {
+  height: 12px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--enamel-deep);
+  box-shadow: 0 0 0 2px var(--cream);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--gold);
+  transform-origin: left;
+  transition:
+    transform var(--settle),
+    background-color var(--settle);
+}
+.bar.low span {
+  background: var(--danger);
+}
+
+/* What to do next, for a new pair */
+#guide {
+  max-width: 100%;
+  padding: 16px 20px;
+}
+#guide h3 {
+  font-size: 22px;
+  color: var(--gold);
+}
+#guide p {
+  line-height: 1.7;
+}
+#guide kbd {
+  margin: 0 2px;
+}
+
+/* The sun crosses by day, the moon by night. */
+#sky {
+  width: 240px;
+  text-align: center;
+}
+#sky svg {
+  display: block;
+  overflow: visible;
+}
+#sky path {
+  fill: none;
+  stroke-width: 8;
+}
+#sky .track {
+  stroke: var(--enamel);
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+#sky .day {
+  stroke: var(--gold);
+}
+#sky .dusk {
+  stroke: var(--carrot);
+}
+#sky .night {
+  stroke: var(--night);
+}
+#orb circle {
+  fill: var(--gold);
+  stroke: var(--enamel);
+  stroke-width: 4;
+  transition: fill 600ms ease;
+}
+#sky #orb .moon {
+  fill: var(--cream);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+#sky.moonlit #orb circle {
+  fill: #33518f;
+}
+#sky.moonlit #orb .moon {
+  opacity: 1;
+}
+#clock {
+  margin-top: -44px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: pre-line;
+  text-shadow:
+    0 0 6px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep),
+    0 -1px 0 var(--enamel-deep),
+    1px 0 0 var(--enamel-deep),
+    -1px 0 0 var(--enamel-deep);
+}
+
+/* Two round dials under the clock, like a range cooker seen from across the farm. */
+#stoves {
+  display: flex;
+  gap: 24px;
+  height: 0;
+  opacity: 0;
+  transform: translateY(-16px);
+  /* Takes no room while hidden, so news can sit right under the clock and off the farmer. */
+  transition:
+    opacity 200ms ease,
+    height var(--settle),
+    transform var(--settle);
+}
+#stoves.shown {
+  height: 112px;
+  opacity: 1;
+  transform: none;
+}
+#stoves li {
+  align-content: start;
+  padding-top: 8px;
+  display: grid;
+  justify-items: center;
+  width: 88px;
+}
+#stoves .face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
+  transition: background-color var(--settle);
+}
+#stoves .face svg,
+#stoves .face img {
+  grid-area: 1 / 1;
+}
+#stoves img {
+  width: 48px;
+  height: 48px;
+}
+#stoves .face > svg:first-child {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  rotate: -90deg;
+}
+.rail,
+.level {
+  stroke-width: 8;
+}
+.rail {
+  stroke: var(--enamel-deep);
+}
+.level {
+  stroke: var(--cream);
+}
+#stoves .label {
+  position: relative;
+  margin-top: -8px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font: 700 16px/24px var(--lettering);
+  white-space: nowrap;
+  background: var(--enamel-deep);
+}
+#stoves .smoke {
+  display: none;
+}
+#stoves [data-stage="empty"] {
+  opacity: 0.7;
+}
+#stoves [data-stage="empty"] img {
+  display: none;
+}
+#stoves [data-stage="done"] .face {
+  background: #2f6b34;
+}
+#stoves [data-stage="done"] .level {
+  stroke: var(--done);
+}
+#stoves [data-stage="done"] .label {
+  color: var(--ink);
+  background: var(--done);
+}
+#stoves [data-stage="warning"] {
+  animation: alarm 320ms ease-in-out infinite alternate;
+}
+#stoves [data-stage="warning"] .face {
+  background: #9c3f12;
+  box-shadow:
+    0 0 0 4px var(--warning),
+    0 8px 0 4px #6d2a0a;
+}
+#stoves [data-stage="warning"] .level {
+  stroke: var(--warning);
+}
+#stoves [data-stage="warning"] .label {
+  color: #3a1d0c;
+  background: var(--warning);
+}
+#stoves [data-stage="burnt"] .face {
+  background: #3a2b2b;
+}
+#stoves [data-stage="burnt"] img {
+  filter: brightness(0.25);
+}
+#stoves [data-stage="burnt"] .smoke {
+  display: block;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  fill: #8b8489;
+  stroke: #3a2b2b;
+  stroke-width: 3;
+  animation: puff 1600ms ease-out infinite;
+}
+@keyframes alarm {
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes puff {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-40px) scale(1.2);
+  }
+}
+
+/* The moments worth stopping for */
+#news {
+  display: grid;
+  justify-items: center;
+  max-width: min(400px, calc(100vw - 32px));
+  margin-top: 8px;
+  padding: 12px 24px 16px;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateY(-16px) scale(0.96);
+  transition:
+    opacity 200ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#news.shown {
+  opacity: 1;
+  transform: none;
+}
+#news-title {
+  font: 800 28px/1.2 var(--lettering);
+}
+#news.party {
+  color: #3a1d0c;
+  background: var(--gold);
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    inset 0 0 0 5px #3a1d0c,
+    0 6px 0 #b98325,
+    0 12px 24px rgb(16 40 34 / 35%);
+}
+.flying-coin {
+  position: fixed;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  transform-origin: 0 0;
+}
+
+/* Money and crops */
+#purse {
+  display: grid;
+  gap: 8px;
+  padding: 14px 20px;
+}
+.money {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+}
+.money .coin {
+  width: 40px;
+  height: 40px;
+}
+#gain {
+  margin-left: auto;
+  font-size: 24px;
+  color: var(--gold);
+  opacity: 0;
+}
+#stores {
+  display: flex;
+  justify-content: space-between;
+  font-size: 20px;
+  font-weight: 800;
+}
+#stores li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#stores img {
+  width: 32px;
+  height: 32px;
+}
+#stores .none img,
+.none img {
+  opacity: 0.45;
+}
+
+/* The order: the one cream sign in a set of green ones. */
+#order {
+  position: relative;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow:
+    0 6px 0 var(--plate-edge),
+    0 12px 24px rgb(16 40 34 / 45%);
+  transition:
+    opacity 240ms ease,
+    transform var(--settle);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+/* Pine edge line, and the two screws that hold the plate. */
+#order::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 12px 12px, var(--plate-edge) 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--plate-edge) 3.5px, transparent 4px);
+  pointer-events: none;
+}
+#order h3 {
+  padding-top: 12px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.order-lines {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.order-lines li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 72px;
+}
+.order-lines img {
+  width: 56px;
+  height: 56px;
+}
+.order-lines .dish-name {
+  font: 700 15px/1.05 var(--lettering);
+  text-align: center;
+}
+.ticks {
+  display: flex;
+  gap: 4px;
+}
+.tick {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.tick svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.tick.done {
+  background: #3f7a35;
+  border-color: #3f7a35;
+}
+.tick.done svg {
+  opacity: 1;
+}
+.tick.fresh {
+  animation: pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.order-lines .extra {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #3a1d0c;
+  background: var(--gold);
+}
+.extra:empty {
+  display: none;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+  }
+  50% {
+    transform: scale(1.35);
+  }
+}
+#order-lines {
+  padding: 8px 16px 12px;
+}
+.stamp {
+  width: max-content;
+  padding: 2px 12px 0;
+  border: 4px solid currentColor;
+  border-radius: 10px;
+  font: 800 26px/1.2 var(--lettering);
+  color: var(--stamp);
+}
+#order-stamp {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  background: rgb(255 240 210 / 88%);
+  transform: translateX(-50%) rotate(-9deg);
+  animation: slam 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) rotate(2deg) scale(1.9);
+  }
+}
+
+/* The road the van comes down. Once it is here, the same strip drains as the pay falls. */
+#van {
+  position: relative;
+  padding: 0 20px 12px;
+}
+#van-road {
+  position: relative;
+  height: 60px;
+  border-bottom: 14px solid var(--ink);
+  border-radius: 0 0 7px 7px;
+}
+#van-road::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px -8px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--cream) 0 10px, transparent 10px 20px);
+}
+#van-ride {
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: calc(100% - 77px);
+}
+#van-ride img {
+  width: 77px;
+  height: 56px;
+}
+#van-gauge,
+#van-pay {
+  display: none;
+}
+#van-when {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-weight: 700;
+}
+#van-time {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+#van-tip {
+  font-size: 14px;
+  line-height: 1.3;
+}
+#order[data-van="here"] #van-road {
+  height: 80px;
+}
+#order[data-van="here"] #van-road::after,
+#order[data-van="here"] #van-tip {
+  display: none;
+}
+#order[data-van="here"] #van-gauge {
+  position: absolute;
+  inset: auto 3px -11px;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--gold);
+  transform-origin: left;
+}
+#order[data-van="here"] #van-pay {
+  position: absolute;
+  top: 0;
+  left: 20px;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+#van-percent {
+  font: 800 46px/0.9 var(--lettering);
+}
+
+.streak {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 8px;
+}
+.rosettes {
+  display: flex;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.rosettes svg {
+  width: 28px;
+  height: 35px;
+  fill: none;
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+.rosettes svg.won {
+  --tails: var(--carrot);
+  --petals: var(--gold);
+  --star: #7a4410;
+  --won: none;
+  opacity: 1;
+}
+.raise {
+  color: var(--gold);
+  line-height: 1.2;
+}
+.streak-text {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.raise[hidden] + .streak-text {
+  grid-row: 1 / 3;
+}
+#order .streak {
+  position: relative;
+  padding: 8px 16px 10px;
+  border-radius: 0 0 12px 12px;
+  color: var(--cream);
+  background: var(--enamel);
+  margin: 0 5px 5px;
+}
+
+/* After the van has gone, the day's result is only a footnote. */
+#settled {
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px;
+  opacity: 0.92;
+}
+#settled-result {
+  font: 700 20px/1.2 var(--lettering);
+}
+#settled.met #settled-result {
+  color: var(--gold);
+}
+
+#debug {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  font-size: 14px;
+}
+
+/* Arrows: to the partner in the color of their shirt, and in gold to the next thing to do. */
+.pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  font: 700 16px/1 var(--lettering);
+  text-shadow: 0 1px 4px var(--enamel-deep);
+}
+.pointer svg {
+  width: 48px;
+  height: 48px;
+  fill: var(--carrot);
+  stroke: var(--cream);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.pointer[data-slot="1"] svg {
+  fill: #3f78b0;
+}
+#partner-arrow.down svg {
+  fill: var(--danger);
+}
+#goal svg {
+  fill: var(--gold);
+  stroke: var(--enamel-deep);
+  animation: nudge 600ms ease-in-out infinite alternate;
+}
+@keyframes nudge {
+  to {
+    scale: 1.15;
+  }
+}
+
+/* Bottom: prompt, health, and whatever the hands can use right now */
+#bottom {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  translate: -50%;
+}
+#hud[data-phase="morning"] #bottom {
+  display: none;
+}
+#prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 24px 8px 8px;
+  border-radius: 28px;
+  font: 700 20px/1.2 var(--lettering);
+  background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prompt.shown {
+  opacity: 1;
+  transform: none;
+}
+#prompt-how {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+#prompt .key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+#prompt kbd {
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+}
+#prompt kbd::before {
+  content: "E";
+}
+#prompt svg {
+  position: absolute;
+  inset: -4px;
+  display: none;
+  fill: none;
+  rotate: -90deg;
+}
+#prompt .rail,
+#prompt .level {
+  stroke-width: 5;
+}
+#prompt .level {
+  stroke: var(--gold);
+}
+#prompt[data-kind="hold"] {
+  gap: 16px;
+}
+#prompt[data-kind="hold"] .key {
+  margin-left: 4px;
+}
+#prompt[data-kind="hold"] svg {
+  display: block;
+}
+#prompt[data-kind="hold"] kbd {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 16px;
+  box-shadow: none;
+}
+#prompt[data-kind="hold"] #prompt-text::before {
+  content: "Hold";
+  margin-right: 8px;
+  padding: 2px 8px 0;
+  border-radius: 8px;
+  font-size: 16px;
+  color: #3a1d0c;
+  background: var(--gold);
+}
+#prompt[data-kind="hint"] {
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 2px dashed rgb(255 240 210 / 45%);
+  font: 600 16px/1.3 "Figtree", sans-serif;
+  background: rgb(23 58 48 / 88%);
+  box-shadow: none;
+}
+#prompt[data-kind="hint"] .key {
+  display: none;
+}
+#health {
+  width: 272px;
+}
+
+#tray {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  min-height: 86px;
+}
+#tray > * {
+  transition:
+    opacity 160ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+#hotbar {
+  display: flex;
+  gap: 16px;
+}
+#hotbar button {
+  position: relative;
+  background: var(--enamel);
+}
+#hotbar button:hover {
+  background: var(--enamel-lit);
+}
+#hotbar > button {
+  width: 80px;
+  height: 80px;
+  padding: 8px;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--enamel-lit),
+    0 6px 0 var(--enamel-deep);
+}
+#hotbar > button[aria-pressed="true"] {
+  transform: translateY(-8px);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 6px var(--gold),
+    0 14px 0 var(--enamel-deep);
+}
+#hotbar > button img {
+  width: 52px;
+  height: 52px;
+  margin: 4px auto 0;
+}
+#hotbar kbd {
+  position: absolute;
+  top: -8px;
+  left: -6px;
+}
+#hotbar output {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font: 800 22px/1 "Figtree", sans-serif;
+  text-shadow:
+    0 0 4px var(--enamel-deep),
+    0 0 4px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep);
+}
+#hotbar .none output {
+  color: var(--danger);
+}
+#other-seeds {
+  display: grid;
+  gap: 8px;
+  margin-left: -8px;
+}
+#other-seeds button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 64px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  font: 800 16px/1 "Figtree", sans-serif;
+  box-shadow: 0 4px 0 var(--enamel-deep);
+}
+#other-seeds .next {
+  order: -1;
+}
+#other-seeds img {
+  height: 28px;
+}
+
+#hands {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px 12px 16px;
+}
+#hands-icons {
+  display: flex;
+}
+#hands-icons img {
+  width: 72px;
+  height: 72px;
+}
+#hands-icons.chopped img {
+  width: 48px;
+  height: 48px;
+}
+#hands-icons.chopped img + img {
+  margin-left: -12px;
+}
+#hands strong {
+  display: block;
+  font: 800 22px/1.2 var(--lettering);
+}
+#hands-next {
+  font-weight: 700;
+  color: var(--gold);
+}
+.aside {
+  font-size: 14px;
+  line-height: 1.4;
+}
+#hands .aside {
+  opacity: 0.85;
+}
+
+#recipes {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+#recipe-list {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+#recipe-list li {
+  position: relative;
+}
+#recipe-list button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 144px;
+  height: 128px;
+  padding: 12px 8px 8px;
+  border-radius: 16px;
+  background: var(--enamel);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--enamel-lit),
+    0 6px 0 var(--enamel-deep);
+}
+#recipe-list button[aria-pressed="true"] {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 6px var(--gold),
+    0 10px 0 var(--enamel-deep);
+}
+#recipe-list .dish {
+  width: 48px;
+  height: 48px;
+}
+#recipe-list .dish-name {
+  font-size: 18px;
+  line-height: 1.1;
+}
+#recipe-list .impossible .dish {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.needs {
+  display: flex;
+  gap: 8px;
+}
+.need {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 15px/1 "Figtree", sans-serif;
+}
+.need img {
+  width: 24px;
+  height: 24px;
+}
+.need.short {
+  color: var(--danger);
+}
+#recipe-list .tag {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 700 14px/22px var(--lettering);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--cream);
+  translate: -50%;
+}
+.tag:empty {
+  display: none;
+}
+#recipes .aside {
+  padding: 4px 12px;
+  border-radius: 14px;
+  font-weight: 700;
+  background: var(--enamel);
+}
+
+/* Leaves more of the field in view on small laptops. */
+@media (max-width: 1200px) {
+  #right {
+    width: 232px;
+  }
+  #order-lines {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+
+/* Narrow windows: the corner signs share the top row, and the clock moves under them. */
+@media (max-width: 800px) {
+  #left,
+  #right {
+    top: 8px;
+    gap: 8px;
+  }
+  #left {
+    left: 8px;
+    width: calc(50vw - 12px);
+    font-size: 14px;
+  }
+  #right {
+    right: 8px;
+    width: calc(50vw - 12px);
+    max-width: 264px;
+  }
+  #farm,
+  #guide {
+    padding: 12px;
+  }
+  #purse {
+    gap: 4px;
+    padding: 12px;
+  }
+  .money {
+    font-size: 24px;
+  }
+  .money .coin {
+    width: 28px;
+    height: 28px;
+  }
+  #stores {
+    font-size: 16px;
+  }
+  #stores li {
+    gap: 2px;
+  }
+  #stores img {
+    width: 22px;
+    height: 22px;
+  }
+  #overhead {
+    top: 96px;
+  }
+  #sky {
+    width: 168px;
+  }
+  #clock {
+    margin-top: -32px;
+    font-size: 17px;
+  }
+  #order {
+    margin-top: 72px;
+  }
+  /* The order card takes the right half, so the dials move to the left one and the hint goes below them. */
+  #stoves {
+    gap: 4px;
+    translate: -96px;
+  }
+  #guide {
+    margin-top: 192px;
+  }
+  #order .dish-name {
+    display: none;
+  }
+  #order-lines {
+    padding: 8px;
+  }
+  .order-lines li {
+    width: auto;
+  }
+  #order-lines img {
+    width: 40px;
+    height: 40px;
+  }
+  #order-stamp {
+    top: 44px;
+    font-size: 20px;
+  }
+  #van {
+    padding: 0 12px 8px;
+  }
+  #van-when,
+  #van-tip {
+    font-size: 13px;
+  }
+  #van-time {
+    font-size: 20px;
+  }
+  #van-percent {
+    font-size: 32px;
+  }
+  #order[data-van="here"] #van-pay {
+    left: 12px;
+  }
+  #order .streak {
+    grid-template-columns: 1fr;
+    padding: 8px;
+  }
+  #order .rosettes {
+    grid-row: auto;
+  }
+  #recipe-list {
+    gap: 4px;
+  }
+  #recipe-list button {
+    width: min(144px, calc(33vw - 12px));
+  }
+  #recipe-list .dish-name {
+    font-size: 15px;
+  }
+  #recipe-list .tag {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .needs {
+    gap: 4px;
+  }
+  #hands {
+    width: calc(100vw - 16px);
+    max-width: 440px;
+  }
+}

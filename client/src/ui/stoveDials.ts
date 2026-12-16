@@ -1,0 +1,90 @@
+import { stoveStage, type StoveStage } from "../../../shared/kitchen";
+import { distance, type DishId, type Phase, type Player, type Pot } from "../../../shared/state";
+import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
+import { DISH_NAMES } from "../names";
+import { copyOf, iconOf, onChange } from "./draw";
+import { element, setText } from "./elements";
+
+/** This close to a stove, its own ring over the pot is in plain view. In meters. */
+const IN_SIGHT = 3.5;
+/** How long a burnt dish keeps smoking on its dial. */
+const SMOKE_MS = 8000;
+const SAFE_SECONDS = DONE_SECONDS + WARNING_SECONDS;
+
+export interface Dial {
+  readonly stage: StoveStage | "empty";
+  /** From 0 to 1. Fills while cooking, then empties toward the moment the dish burns. */
+  readonly ring: number;
+  readonly label: string;
+}
+
+export function dialFor(pot: Pot | null, justBurnt: boolean): Dial {
+  if (!pot) return justBurnt ? { stage: "burnt", ring: 0, label: "Burnt" } : { stage: "empty", ring: 0, label: "Free" };
+  const stage = stoveStage(pot.seconds);
+  const beforeItBurns = (COOK_SECONDS + SAFE_SECONDS - pot.seconds) / SAFE_SECONDS;
+  switch (stage) {
+    case "cooking":
+      return { stage, ring: pot.seconds / COOK_SECONDS, label: `${Math.ceil(COOK_SECONDS - pot.seconds)} s` };
+    case "done":
+      return { stage, ring: beforeItBurns, label: "Done" };
+    case "warning":
+      return { stage, ring: beforeItBurns, label: "Take it off!" };
+    case "burnt":
+      return { stage, ring: 0, label: "Burnt" };
+  }
+}
+
+/** Away from the kitchen, for anything on a stove. Next to it, only for trouble, which must never go unseen. */
+export function showDials(dials: readonly Dial[], player: Player): boolean {
+  if (dials.some(({ stage }) => stage === "warning" || stage === "burnt")) return true;
+  const isAway = KITCHEN.stoves.every((stove) => distance(player, stove) > IN_SIGHT);
+  return isAway && dials.some(({ stage }) => stage !== "empty");
+}
+
+function createDial(list: HTMLElement) {
+  const dial = copyOf("#stove-dial");
+  const dish = element("img", HTMLImageElement, dial);
+  const label = element(".label", HTMLElement, dial);
+  const level = element(".level", SVGElement, dial);
+  list.append(dial);
+  const drawDish = onChange<DishId>((id) => Object.assign(dish, { src: iconOf(id), alt: DISH_NAMES[id] }));
+  const drawRing = onChange<string>((ring) => {
+    level.setAttribute("stroke-dasharray", `${ring} 1`);
+  });
+  const drawStage = onChange<string>((stage) => (dial.dataset["stage"] = stage));
+  return (id: DishId | null, { stage, ring, label: words }: Dial): void => {
+    if (id) drawDish(id);
+    drawStage(stage);
+    drawRing(ring.toFixed(3));
+    setText(label, words);
+  };
+}
+
+export function createStoveDials() {
+  const list = element("#stoves", HTMLElement);
+  const alarm = element("#alarm", HTMLElement);
+  const stoves = KITCHEN.stoves.map(() => ({ draw: createDial(list), dish: null as DishId | null, smokesUntil: 0 }));
+
+  return {
+    /** The server empties the stove in the same message that says the dish burnt, so the smoke is remembered here. */
+    burn(index: number): void {
+      const stove = stoves[index];
+      if (stove) stove.smokesUntil = performance.now() + SMOKE_MS;
+    },
+    update(pots: readonly (Pot | null)[], self: Player, phase: Phase): void {
+      const now = performance.now();
+      const dials = stoves.map((stove, index) => {
+        const pot = pots[index] ?? null;
+        stove.dish = pot?.dish ?? stove.dish;
+        if (pot) stove.smokesUntil = 0;
+        const dial = dialFor(pot, now < stove.smokesUntil);
+        stove.draw(stove.dish, dial);
+        return dial;
+      });
+      list.classList.toggle("shown", phase === "day" && showDials(dials, self));
+      const trouble = dials.findIndex(({ stage }) => stage === "warning" || stage === "burnt");
+      const dish = stoves[trouble]?.dish;
+      setText(alarm, dish ? `${DISH_NAMES[dish]} ${dials[trouble]?.stage === "burnt" ? "burnt" : "is about to burn"}` : "");
+    },
+  };
+}

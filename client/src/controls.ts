@@ -170,6 +170,9 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
       pick("seeds");
       crop = next;
     },
+    pickDish: (next: DishId): void => {
+      chosenDish = next;
+    },
     /** Sends everything again after a reconnect, because the server starts from scratch. */
     resend(): void {
       shooting = false;
