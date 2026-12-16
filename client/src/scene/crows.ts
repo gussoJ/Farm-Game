@@ -223,6 +223,10 @@ type Crow = ReturnType<typeof createCrow>;
 /** Every crow in the air, on a crop, falling or on its way out. */
 export function createCrows(model: AnimatedModel) {
   const group = new Group();
+  // Never shown. It keeps the shader on the graphics card, as in slugs.ts.
+  const understudy = createCrow(model, { id: 0, x: 0, z: 0, height: 0, eating: false, full: false, scared: false, slowed: false });
+  understudy.holder.visible = false;
+  group.add(understudy.holder);
   const alive = new Map<number, Crow>();
   const going = new Set<Crow>();
 

@@ -225,6 +225,10 @@ export function createSlugs(models: Models, slime: Decals) {
   const group = new Group();
   group.add(sauce.mesh);
   const alive = new Map<number, Slug>();
+  // Never shown. While it is here the graphics card keeps the shader, so the first slug of a night does not stutter.
+  const understudy = createSlug(model, geometry, slime);
+  understudy.holder.visible = false;
+  group.add(understudy.holder);
   /** Dying, or sinking into the ground. */
   const going = new Set<Slug>();
 

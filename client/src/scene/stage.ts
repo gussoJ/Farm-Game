@@ -177,6 +177,13 @@ export function createStage(canvas: HTMLCanvasElement) {
       resize();
     },
     add: (...objects: Object3D[]) => scene.add(...objects),
+    /** Builds the shaders of everything in the scene, hidden or not, so nothing stutters when it first shows. */
+    prepare(): void {
+      // Shaders depend on what they draw into.
+      renderer.setRenderTarget(composer.readBuffer);
+      renderer.compile(scene, camera);
+      renderer.setRenderTarget(null);
+    },
 
     /** Where a spot on the screen touches the ground. */
     groundAt: (clientX: number, clientY: number): Point | null => {

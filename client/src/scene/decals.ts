@@ -11,7 +11,8 @@ const SPREAD_SECONDS = 0.12;
 /** Any number that glow.ts does not use for its line. */
 const STENCIL = 2;
 const UP = new Vector3(0, 1, 0);
-const RIM = 26;
+const RIM = 54;
+const LOBES = 9;
 
 /** Corners of flat triangles that face up, as x and z. */
 type Flat = readonly (readonly [x: number, z: number])[];
@@ -25,9 +26,13 @@ function blob(x: number, z: number, radius: number, corners: number, rough: (cor
   return Array.from({ length: corners }, (_, index) => [[x, z], corner(index + 1), corner(index)] as const).flat();
 }
 
-/** A burst of juice about 1 m in radius: long and short tongues, and some drops that flew further. */
+/** A burst of juice about 1 m in radius, and some drops that flew further. */
 export function splat(): BufferGeometry {
-  const tongue = (corner: number) => (corner % 2 === 0 ? 0.72 + hash(corner, 41) * 0.42 : 0.56 + hash(corner, 42) * 0.12);
+  // Round lobes of different lengths, like something wet that hit the ground.
+  const tongue = (corner: number) => {
+    const lobe = (corner / RIM) * LOBES;
+    return 0.7 + Math.sin((lobe % 1) * Math.PI) ** 0.7 * (0.12 + hash(Math.floor(lobe), 41) * 0.34);
+  };
   const drops = Array.from({ length: 9 }, (_, index) => {
     const angle = ((index + hash(index, 43) * 0.7) / 9) * Math.PI * 2;
     const away = 1.08 + hash(index, 44) * 0.3;

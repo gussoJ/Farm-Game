@@ -56,6 +56,7 @@ const place = new Vector3();
 const turn = new Quaternion();
 const euler = new Euler();
 const size = new Vector3();
+const outline = new Matrix4();
 
 /** Walls, turrets and sprinklers, one draw for each part. Filled afresh each frame. */
 export function createStructures(models: Models, { chewed, spray }: Options) {
@@ -190,7 +191,7 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
       const isSprinkler = state.kind === "sprinkler";
       const kind = state.kind === "wall" ? wallLook(thing.hp) : isSprinkler ? "Sprinkler" : "TurretBase";
       const corner = isSprinkler ? CORNER : 0;
-      return { geometry: models.prop(kind), matrix: new Matrix4().makeRotationY(thing.turn).setPosition(at.x - corner, 0, at.z - corner) };
+      return { geometry: models.prop(kind), matrix: outline.makeRotationY(thing.turn).setPosition(at.x - corner, 0, at.z - corner) };
     },
     update(structures: readonly Structure[], slugs: readonly Point[], lamps: number, seconds: number): void {
       clock += seconds;

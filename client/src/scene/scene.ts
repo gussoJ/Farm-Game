@@ -137,6 +137,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     stage.setQuality(quality);
     walkersHaveShadows = quality !== "low";
   });
+  stage.prepare();
 
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
