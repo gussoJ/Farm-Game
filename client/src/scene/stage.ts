@@ -54,15 +54,15 @@ const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
   // Inside the barn, so it shines out over the gate.
-  { x: 5.8, y: 3, z: -14, strength: 44 },
+  { x: 5.8, y: 3, z: -14, strength: 32 },
   // Just in front of the torch at the well.
   { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
   // In front of the workbench, beside its torch.
-  { x: -7.7, y: 4.6, z: 5.2, strength: 40 },
+  { x: -7.7, y: 4.6, z: 5.2, strength: 27 },
   // Between the two torches of the gateway.
   { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
   // In front of the counter, between its two torches, and high enough not to dazzle whoever cooks there.
-  { x: 5.2, y: 4.8, z: -7.2, strength: 58 },
+  { x: 5.2, y: 4.8, z: -7.2, strength: 40 },
 ] as const;
 
 export interface Pixel {
