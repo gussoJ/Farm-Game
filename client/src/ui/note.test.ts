@@ -1,0 +1,81 @@
+import { describe, expect, test } from "vitest";
+import { squareAt, squareCenter, tileCenter } from "../../../shared/field";
+import { viewOf } from "../../../shared/snapshot";
+import { type Buildable, type Farm, NO_CROPS, type Player } from "../../../shared/state";
+import { canPickUp, canPlace } from "../../../shared/structures";
+import { aStructure, playerIn, testWorld } from "../../../shared/testWorld";
+import { GRID, WALL, WELL } from "../../../shared/tuning";
+import { noteFor } from "./note";
+
+const free = squareAt({ x: -5.5, z: 8 }) ?? -1;
+const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
+const soil = squareAt(tileCenter(0)) ?? -1;
+const stock = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
+
+function note(item: Buildable, square: number, { farm = {}, self = {}, partner = {}, alone = false }: { farm?: Partial<Farm>; self?: Partial<Player>; partner?: Partial<Player>; alone?: boolean } = {}) {
+  const full = testWorld({ farm: { ...stock, ...farm }, one: { ...nextToIt, ...self }, two: { x: 8, z: 8, ...partner } });
+  const world = alone ? { ...full, players: full.players.slice(0, 1) } : full;
+  const me = playerIn(world, 0);
+  const click = canPlace(world, me, item, square) ? "place" : canPickUp(world, me, square) ? "pickUp" : "nothing";
+  return noteFor(viewOf(world, 0), me, item, { item, square, click });
+}
+
+describe("with something to build in hand", () => {
+  test("says what a click places and how many are left", () => {
+    expect(note("wall", free)).toEqual({ click: true, text: "Place the Pumpkin Wall", left: 2 });
+    expect(note("sprinkler", soil, { self: tileCenter(1) })).toMatchObject({ click: true, text: "Place the Sprinkler", left: 1 });
+  });
+
+  test("says what a click picks up, whatever is in hand", () => {
+    const structures = [aStructure({ square: free, kind: "turret" })];
+    expect(note("wall", free, { farm: { structures } })).toMatchObject({ click: true, text: "Pick up the Scarecrow Turret" });
+  });
+
+  test("warns that a damaged wall falls apart", () => {
+    const structures = [aStructure({ square: free, hp: WALL.hp - 1 })];
+    expect(note("wall", free, { farm: { structures } })).toMatchObject({ click: true, text: "Tear down the damaged wall. Nothing is left of it" });
+  });
+
+  test.each([
+    ["too far", () => note("wall", free, { self: { x: 8, z: -2 } }), "Too far away. Walk closer"],
+    ["a thing out of reach", () => note("wall", free, { self: { x: 8, z: -2 }, farm: { structures: [aStructure({ square: free })] } }), "Too far away. Walk closer"],
+    ["on the field", () => note("wall", soil, { self: tileCenter(1) }), "Keep the field free for crops"],
+    ["a sprinkler on grass", () => note("sprinkler", free), "Sprinklers go on the field"],
+    ["on the well", () => note("turret", squareAt(WELL) ?? -1, { self: { x: WELL.x + 1.5, z: WELL.z } }), "There is no room here"],
+    ["on a person", () => note("wall", free, { partner: squareCenter(free) }), "Someone is standing there"],
+    ["nothing left", () => note("wall", free, { farm: { walls: 0 } }), "None left to place. Click one to move it"],
+    ["a turret at night", () => note("turret", free, { farm: { phase: "night" } }), "Only walls can be moved at night"],
+    ["without a partner", () => note("wall", free, { alone: true }), "Building waits for your partner"],
+  ])("explains a click that does nothing: %s", (_, ask, text) => {
+    expect(ask()).toMatchObject({ click: false, text });
+  });
+
+  test("never says there is no room where the rules would allow it from closer by", () => {
+    for (let square = 0; square < GRID.columns * GRID.rows; square += 1) {
+      const result = note("wall", square, { self: { x: 11, z: 11 } });
+      if (result?.text !== "Too far away. Walk closer") continue;
+      const world = testWorld({ farm: stock, one: { x: 11, z: 11 }, two: { x: 8, z: 8 } });
+      expect(canPlace(world, { ...playerIn(world, 0), ...squareCenter(square) }, "wall", square)).toBe(true);
+    }
+  });
+
+  test("is quiet in the morning, for a downed player, and with food in hand", () => {
+    expect(note("wall", free, { farm: { phase: "morning" } })).toBeNull();
+    expect(note("wall", free, { self: { hp: 0 } })).toBeNull();
+    expect(note("wall", free, { self: { carrying: { dish: "soup", cooked: true } } })).toBeNull();
+  });
+});
+
+describe("with a weapon in hand", () => {
+  const ask = (tool: "shooter" | "crossbow" | "mortar", byproducts: Farm["byproducts"]) => {
+    const world = testWorld({ farm: { byproducts, weapons: { crossbow: 1, mortar: 1 } } });
+    return noteFor(viewOf(world, 0), playerIn(world, 0), tool, null);
+  };
+
+  test("names the ammo that has run out, and stays quiet while there is some", () => {
+    expect(ask("crossbow", { ...NO_CROPS, tomato: 5 })?.text).toBe("Out of carrot tops. Press 3 for another weapon");
+    expect(ask("mortar", { ...NO_CROPS, carrot: 5 })?.text).toContain("Out of tomato vines");
+    expect(ask("shooter", NO_CROPS)?.text).toContain("Every harvest leaves some");
+    expect(ask("shooter", { ...NO_CROPS, pumpkin: 1 })).toBeNull();
+  });
+});

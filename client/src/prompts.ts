@@ -74,7 +74,7 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   const cost = craftCost(view, recipe);
   if (!cost) return hint(`The ${name} is as good as it gets`);
   if (!canAfford(view, recipe)) return hint(`${name} needs ${listCrops(cost)}`);
-  return tap(level > 0 ? `Improve the ${name}` : `Make a ${name}`);
+  return tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`);
 }
 
 /** What to show above the hotbar, given where the player stands. */

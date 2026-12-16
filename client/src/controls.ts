@@ -1,5 +1,5 @@
 import { type Action, type Interaction, interactionFor } from "../../shared/actions";
-import { isAtWorkbench } from "../../shared/crafting";
+import { craftCost, isAtWorkbench } from "../../shared/crafting";
 import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import {
@@ -22,7 +22,6 @@ import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
 import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
 import { isBuildable, nextTool, slotOf, TOOL_SLOTS, type ToolSlot } from "./toolbelt";
 
-export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
 /** Smallest turn worth sending, in radians. */
 const AIM_STEP = 0.04;
 /** Smallest change in distance worth sending while the mortar is in hand, in meters. Nothing else cares how far. */
@@ -305,11 +304,15 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
         // The key was already let go, so a tap must not leave the server thinking it is held.
         if (!interactHeld) send({ ...interact, down: false });
       }
-      craft = !offered && canCraftHere(view, self) ? (chosenRecipe ?? suggestRecipe(view)) : null;
+      const isAtBench = canCraftHere(view, self);
+      // Walking away, or a weapon that is as good as it gets, goes back to the suggestion.
+      if (!isAtBench || (chosenRecipe && !craftCost(view, chosenRecipe))) chosenRecipe = null;
+      craft = !offered && isAtBench ? (chosenRecipe ?? suggestRecipe(view)) : null;
       const canCraft = craft !== null && wouldWork(view, self, { type: "craft", recipe: craft });
       if (interactWanted && craft && canCraft) {
         send({ type: "craft", recipe: craft });
-        chosenRecipe = null;
+        // Stays on what was just made, so pressing twice never spends crops on something else.
+        chosenRecipe = craft;
       }
       // Holding the key keeps asking until something is in reach. A tap asks once.
       if (offered || canCraft || !interactHeld) interactWanted = false;

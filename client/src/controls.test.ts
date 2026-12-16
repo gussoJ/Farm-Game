@@ -87,7 +87,7 @@ describe("on the farm", () => {
 
   test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
     const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9 }, weapons: { crossbow: 0, mortar: 0 } });
-    expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow" } });
+    expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });
 
     keys.press("KeyQ");
     expect(frame().craft).toBe("mortar");
@@ -96,5 +96,7 @@ describe("on the farm", () => {
     frame();
 
     expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
+    // Pressing once more must not spend crops on something nobody asked for.
+    expect(frame().craft).toBe("mortar");
   });
 });

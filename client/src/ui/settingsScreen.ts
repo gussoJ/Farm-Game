@@ -1,4 +1,3 @@
-import { TOOLS } from "../controls";
 import type { Quality, SettingsStore } from "../settings";
 import { element, setText } from "./elements";
 import { openScreen } from "./screen";
@@ -9,11 +8,13 @@ const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
 const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: string }[] = [
   { keys: ["W", "A", "S", "D"], does: "Move" },
   { keys: ["Mouse"], does: "Aim" },
-  { keys: ["Left click"], does: "Use a tool or shoot" },
-  { keys: ["E"], does: "Interact" },
-  { keys: TOOLS.map((_, index) => String(index + 1)), does: "Switch tools" },
-  { keys: ["1"], does: "Press again to switch seeds" },
-  { keys: ["Q"], does: "Switch recipe at the cutting board" },
+  { keys: ["Left click"], does: "Use a tool, shoot, build or pick up" },
+  { keys: ["Space"], does: "Roll, safe from bites" },
+  { keys: ["E"], does: "Interact. Hold to chop or mend" },
+  { keys: ["F"], does: "Show your partner a spot" },
+  { keys: ["1", "2", "3", "4"], does: "Seeds, water, weapon, build" },
+  { keys: ["1", "3", "4"], does: "Press again for the next one" },
+  { keys: ["Q"], does: "Switch recipe at the cutting board and the workbench" },
   { keys: ["Esc"], does: "Settings" },
   { keys: ["F3"], does: "Debug numbers" },
 ];

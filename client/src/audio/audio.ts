@@ -1,10 +1,11 @@
-import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared/state";
+import type { Crow, GameEvent, Phase, Player, Point, Pot, Slot, Slug } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
 import { cuesFor } from "./cues";
 import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
 import { placeFrom } from "./mix";
 import { createMusic } from "./music";
+import { calling, nightLoops } from "./night";
 import { createPlayer } from "./player";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
 
@@ -42,6 +43,12 @@ export function createAudio(settings: SettingsStore) {
   let partner: Point | null = null;
   let phase: Phase | null = null;
   let pots: readonly (Pot | null)[] = [];
+  let flock: readonly Crow[] = [];
+  const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
+    for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
+      player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
+    }
+  };
 
   listenToButtons(player.play);
 
@@ -67,14 +74,20 @@ export function createAudio(settings: SettingsStore) {
     /** Call every frame. Keeps the chopping, sizzling and alarm loops in step with the stoves and both players. */
     setKitchen(stoves: readonly (Pot | null)[], players: readonly Player[]): void {
       pots = smoothed(pots, stoves);
-      for (const [name, at] of Object.entries(kitchenLoops(pots, players)) as [LoopName, Point | null][]) {
-        player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
-      }
+      setLoops(kitchenLoops(pots, players));
     },
 
-    /** Silences the kitchen and forgets the farm, so the next one starts fresh. */
+    /** Call every frame. Crows call as they come in, beat their wings close by, and slugs can be heard chewing on a wall. */
+    setNight(slugs: readonly Slug[], crows: readonly Crow[]): void {
+      for (const crow of calling(flock, crows)) player.play("crowCall", placeFrom(self, crow, true));
+      flock = crows;
+      setLoops(nightLoops(slugs, crows, self));
+    },
+
+    /** Silences the kitchen and the night, and forgets the farm, so the next one starts fresh. */
     leave(): void {
       this.setKitchen([], []);
+      this.setNight([], []);
       phase = null;
       partner = null;
       music.setPhase(null);
