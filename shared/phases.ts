@@ -9,15 +9,16 @@ import {
   CROWS_FROM_DAY,
   DAY_SECONDS,
   DAYS_PER_EXTRA_CROW,
+  DAYS_PER_EXTRA_IN_WAVE,
   DUSK_SECONDS,
   FREE_SEEDS,
+  MAX_SLUG_WAVE,
   MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
   NIGHT_CROW_SHARE,
   NIGHT_DAYS_PER_TIER,
   NIGHT_ENEMIES_PER_CROP,
   NIGHT_MAX_CROWS,
-  NIGHT_MAX_SLUGS,
   NIGHT_MIN_ENEMIES,
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
@@ -36,30 +37,33 @@ export function slugHp(farm: Pick<Farm, "day" | "tech">): number {
   return Math.min(SLUG.maxHp, SLUG.hp + SLUG.hpPerDay * (nightLevel(farm) - 1));
 }
 
-export interface Wave {
+/** Meters per second of the slugs that come tonight. */
+export function slugSpeed(farm: Pick<Farm, "day" | "tech">): number {
+  return Math.min(SLUG.maxSpeed, SLUG.speed + SLUG.speedPerDay * (nightLevel(farm) - 1));
+}
+
+/** How many slugs arrive at about the same time tonight. */
+export function slugWave(farm: Pick<Farm, "day" | "tech">): number {
+  return Math.min(MAX_SLUG_WAVE, 1 + Math.floor((nightLevel(farm) - 1) / DAYS_PER_EXTRA_IN_WAVE));
+}
+
+export interface Enemies {
   readonly slugs: number;
   readonly crows: number;
 }
 
-/** The most enemies a night can bring, however much is planted. */
-export function biggestWave(farm: Pick<Farm, "day" | "tech">): Wave {
+/** Who comes tonight, given how many crops are planted. A farm that is struggling gets a night it can handle. */
+export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number): Enemies {
   const level = nightLevel(farm);
-  const slugs = Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1));
-  if (farm.day < CROWS_FROM_DAY) return { slugs, crows: 0 };
-  return { slugs, crows: Math.min(NIGHT_MAX_CROWS, 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW)) };
-}
-
-/** What tonight's field attracts. A farm that is struggling gets a night it can handle. */
-function waveTonight(farm: Farm): Wave {
-  const most = biggestWave(farm);
-  const planted = farm.tiles.filter((tile) => tile.crop).length;
   const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
-  const crows = Math.min(most.crows, Math.max(1, Math.floor(hungry * NIGHT_CROW_SHARE)));
-  return { slugs: Math.min(most.slugs, hungry - crows), crows };
+  const mostCrows = farm.day < CROWS_FROM_DAY ? 0 : 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW);
+  const crows = Math.min(mostCrows, NIGHT_MAX_CROWS, Math.max(1, Math.floor(hungry * NIGHT_CROW_SHARE)));
+  return { slugs: Math.min(NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1), hungry - crows), crows };
 }
 
+/** Enough for the busiest night this farm could have, with a full field. */
 function ammoForNight(farm: Farm): number {
-  const { slugs, crows } = biggestWave(farm);
+  const { slugs, crows } = enemiesTonight(farm, farm.tiles.length);
   const hits = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
   return Math.ceil(hits * MORNING_AMMO_MARGIN);
 }
@@ -150,7 +154,7 @@ export function stepClock(world: World, seconds: number): World {
     case "day":
       return endDay(world);
     case "dusk": {
-      const { slugs, crows } = waveTonight(farm);
+      const { slugs, crows } = enemiesTonight(farm, farm.tiles.filter((tile) => tile.crop).length);
       const arrivals = { slugsToCome: slugs, nextSlugIn: 0, crowsToCome: crows, nextCrowIn: nextArrival(NIGHT_SECONDS, crows + 1) };
       return { ...world, farm: { ...farm, ...arrivals, phase: "night", secondsLeft: NIGHT_SECONDS } };
     }

@@ -1,7 +1,8 @@
 import { tileCenter } from "./field";
+import { clampToFarm } from "./movement";
 import { nextRandom } from "./random";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, type Point } from "./state";
-import { FARM_HALF_SIZE, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS } from "./tuning";
+import { FARM_HALF_SIZE, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, PAIR_SPREAD, WAVE_GAP_SECONDS } from "./tuning";
 
 /** What is left of a night after moving some enemies. */
 export interface Moved {
@@ -18,9 +19,19 @@ export function edgeSpot(random: number): readonly [spot: Point, random: number]
   return [side < 0.5 ? { x: edge, z: offset } : { x: offset, z: edge }, next];
 }
 
-/** Seconds until the next arrival, which spreads the rest evenly over what is left of the spawning time. */
-export function nextArrival(secondsLeft: number, toCome: number): number {
-  return toCome === 0 ? 0 : Math.max(0, secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS)) / toCome;
+/** Seconds until the next arrival. Waves are spread evenly over what is left of the spawning time. */
+export function nextArrival(secondsLeft: number, toCome: number, waveSize = 1): number {
+  if (toCome === 0) return 0;
+  if (toCome % waveSize !== 0) return WAVE_GAP_SECONDS;
+  return (Math.max(0, secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS)) * waveSize) / toCome;
+}
+
+/** A spot on the edge near where the one before it came from. */
+export function besideOnEdge(leader: Point, random: number): readonly [spot: Point, random: number] {
+  const [value, next] = nextRandom(random);
+  const { x, z } = nearestExit(leader);
+  const offset = (value * 2 - 1) * PAIR_SPREAD;
+  return [Math.abs(x) === FARM_HALF_SIZE ? { x, z: clampToFarm(z + offset) } : { x: clampToFarm(x + offset), z }, next];
 }
 
 /** The closest point on the farm's edge, or `beyond` meters outside it. */

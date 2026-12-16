@@ -113,7 +113,7 @@ export const MAX_SEEDS_PER_PURCHASE = 24;
 /** Money on a new farm. */
 export const START_MONEY = 30;
 /** Carrot tops on a new farm. */
-export const START_AMMO = 40;
+export const START_AMMO = 50;
 /**
  * Each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless.
  * Two players often shoot the same slug, so even good aim wastes about half the seeds.
@@ -190,8 +190,8 @@ export const CROSSBOW = {
   /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts. */
   levels: [
     { cost: { carrot: 4 }, damage: 12, cooldown: 0.6 },
-    { cost: { carrot: 6 }, damage: 16, cooldown: 0.5 },
-    { cost: { carrot: 8 }, damage: 24, cooldown: 0.5 },
+    { cost: { carrot: 6 }, damage: 15, cooldown: 0.5 },
+    { cost: { carrot: 8 }, damage: 20, cooldown: 0.45 },
   ],
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
@@ -202,9 +202,9 @@ export const MORTAR = {
   flightSeconds: 0.8,
   /** One entry per level, as above. `splash`: how far the burst reaches, in meters. `slowSeconds`: how long it slows what it hits. */
   levels: [
-    { cost: { tomato: 4 }, damage: 10, cooldown: 1.4, splash: 1.6, slowSeconds: 3 },
-    { cost: { tomato: 6 }, damage: 15, cooldown: 1.2, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 22, cooldown: 1.2, splash: 2.4, slowSeconds: 5 },
+    { cost: { tomato: 4 }, damage: 16, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
+    { cost: { tomato: 6 }, damage: 22, cooldown: 1.3, splash: 2, slowSeconds: 4 },
+    { cost: { tomato: 8 }, damage: 30, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
   ],
 } as const;
 /** Speed of a slowed enemy, as a share of its usual speed. */
@@ -240,9 +240,9 @@ export const SPRINKLER_REACH = 1;
 /** The Scarecrow Turret. Shoots the nearest slug in range and ignores crows. Needs no ammo. */
 export const TURRET = {
   /** Health removed per hit. */
-  damage: 4,
+  damage: 5,
   /** Seconds between shots. */
-  cooldown: 1,
+  cooldown: 0.8,
   /** Shot speed in meters per second. */
   speed: 18,
   /** How far it sees and shoots, in meters. */
@@ -256,11 +256,15 @@ export const SLUG = {
   /** Health on the first night. */
   hp: 20,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 1,
+  hpPerDay: 5,
   /** Most health a slug can have. */
-  maxHp: 45,
-  /** Meters per second. */
+  maxHp: 80,
+  /** Meters per second on the first night. */
   speed: 0.9,
+  /** Extra speed each following night. */
+  speedPerDay: 0.06,
+  /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
+  maxSpeed: 1.6,
   /** Seconds to eat one crop. */
   eatSeconds: 5,
   /** Distance from the middle at which shots hit it and it can bite, in meters. */
@@ -273,7 +277,7 @@ export const SLUG = {
 export const CROW = {
   hp: 10,
   /** Meters per second. */
-  speed: 3,
+  speed: 4,
   /** Seconds to eat one crop. */
   eatSeconds: 3,
   /** Distance from the middle at which shots hit it, in meters. Generous, because it moves fast. */
@@ -295,14 +299,12 @@ export const CROW = {
 export const NIGHT_BASE_SLUGS = 5;
 /** Extra slugs each following night. */
 export const NIGHT_SLUGS_PER_DAY = 2;
-/** Most slugs in one night. */
-export const NIGHT_MAX_SLUGS = 24;
 /** First night with crows. Every later night has some, because turrets cannot hit them. */
 export const CROWS_FROM_DAY = 3;
 /** Days it takes for the crows to grow by one. */
 export const DAYS_PER_EXTRA_CROW = 2;
 /** Most crows in one night. */
-export const NIGHT_MAX_CROWS = 6;
+export const NIGHT_MAX_CROWS = 5;
 /** Most of a night's enemies that can be crows, as a share. */
 export const NIGHT_CROW_SHARE = 0.4;
 /** Enemies come for the crops: at most this many for each one planted. Each eats one, so part of the field always survives. */
@@ -313,6 +315,14 @@ export const NIGHT_MIN_ENEMIES = 2;
 export const NIGHT_DAYS_PER_TIER = 2;
 /** Enemies arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
 export const NIGHT_SPAWN_SECONDS = 140;
+/** Slugs come in waves. Days it takes for the waves to grow by one slug. */
+export const DAYS_PER_EXTRA_IN_WAVE = 2;
+/** Most slugs in one wave. */
+export const MAX_SLUG_WAVE = 5;
+/** Seconds between two slugs of the same wave. */
+export const WAVE_GAP_SECONDS = 0.8;
+/** A wave is made of pairs, each from one side. How far apart a pair can be, in meters. */
+export const PAIR_SPREAD = 1.5;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
 

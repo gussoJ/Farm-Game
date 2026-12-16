@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { biggestWave, slugHp } from "./phases";
+import { enemiesTonight, slugHp } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
@@ -206,7 +206,7 @@ test("however badly a night went, the morning brings enough ammo to win the next
 
     const { farm } = run(broke, 0.05);
 
-    const { slugs, crows } = biggestWave(farm);
+    const { slugs, crows } = enemiesTonight(farm, farm.tiles.length);
     const hitsNeeded = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
     expect((total(farm.byproducts) * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
     expect(farm.seeds.carrot).toBe(FREE_SEEDS);
