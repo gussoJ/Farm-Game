@@ -2,6 +2,11 @@ import type { Axis, MoveInput } from "../../shared/state";
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
 
+/** Letters typed into a field are words, not commands. */
+export function isTyping({ target }: Event): boolean {
+  return (target as Partial<Element> | null)?.matches?.("input, textarea, select") === true;
+}
+
 /** Tracks WASD and reports only real changes, until `signal` says the game is over. */
 export function trackMovement(onChange: (input: MoveInput) => void, signal: AbortSignal) {
   const held = new Set<string>();
@@ -29,7 +34,7 @@ export function trackMovement(onChange: (input: MoveInput) => void, signal: Abor
       letGo();
       return;
     }
-    if (!MOVE_KEYS.has(event.code) || event.ctrlKey) return;
+    if (!MOVE_KEYS.has(event.code) || event.ctrlKey || isTyping(event)) return;
     held.add(event.code);
     update();
   }, { signal });

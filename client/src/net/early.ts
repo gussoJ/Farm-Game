@@ -4,8 +4,13 @@ import type { GameEvent, Player, Point, World } from "../../../shared/state";
 import { flightDistance, isWeapon } from "../../../shared/weapons";
 import { worldOf } from "./farmClient";
 
-/** How long to believe in an action the server has not answered, in milliseconds. Long enough for a bad connection, or it would show twice. */
-const WAIT_MS = 4000;
+/**
+ * How long to believe in an action the server has not answered, in milliseconds. Too short and a slow answer shows twice.
+ * Too long and something the server refused lingers on screen.
+ */
+const WAIT_MS = { least: 1000, most: 4000 } as const;
+/** How many round trips an answer may take. */
+const WAIT_PINGS = 4;
 
 interface Guess {
   readonly action: Action;
@@ -16,7 +21,9 @@ interface Guess {
 }
 
 function isSame(a: GameEvent | undefined, b: GameEvent): boolean {
-  if (a?.type !== b.type || ("slot" in a && "slot" in b && a.slot !== b.slot)) return false;
+  if (a?.type !== b.type) return false;
+  if ("slot" in a && "slot" in b && a.slot !== b.slot) return false;
+  if ("stove" in a && "stove" in b && a.stove !== b.stove) return false;
   return !("tile" in a && "tile" in b) || a.tile === b.tile;
 }
 
@@ -34,12 +41,13 @@ function firstShot(world: World, { slot }: Player, action: Action): GameEvent | 
 
 /**
  * Shows a player's own actions before the server's answer, by asking the shared rules what they will do.
- * The server stays in charge: what it refuses is dropped again.
+ * The server stays in charge: what it refuses is dropped again. `ping` is the round trip in milliseconds, if known.
  */
-export function createEarly() {
+export function createEarly(ping: () => number | null = () => null) {
   let guesses: readonly Guess[] = [];
   const forgetOld = (now: number) => {
-    if (guesses.some(({ madeAt }) => now - madeAt > WAIT_MS)) guesses = guesses.filter(({ madeAt }) => now - madeAt <= WAIT_MS);
+    const wait = Math.min(WAIT_MS.most, Math.max(WAIT_MS.least, (ping() ?? WAIT_MS.most) * WAIT_PINGS));
+    if (guesses.some(({ madeAt }) => now - madeAt > wait)) guesses = guesses.filter(({ madeAt }) => now - madeAt <= wait);
   };
 
   /** Does every unanswered action on top of what the server last said. */
@@ -55,7 +63,7 @@ export function createEarly() {
     /** Call when sending an action. Returns what it will cause, to be shown now, if anything. */
     foresee(view: View, self: Player, action: Action, now: number): GameEvent | null {
       forgetOld(now);
-      const before = replay(view, self);
+      const before = moveTo(replay(view, self), self.slot, self);
       const after = applyAction(before, self.slot, action);
       const caused = after.events.length > before.events.length ? after.events.at(-1) : firstShot(after, self, action);
       const isSecondShot = caused?.type === "shot" && guesses.some(({ event }) => event.type === "shot");

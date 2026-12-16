@@ -170,7 +170,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   return {
     groundAt: stage.groundAt,
-    leaveTitle: stage.leaveTitle,
+    leaveTitle(): void {
+      kitchen.reset();
+      stage.leaveTitle();
+    },
     screenAt: stage.screenAt,
 
     /** Clears away the farm that was just left, so the title has the stage to itself. */
@@ -241,6 +244,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
       glow.update(null, seconds);
+      // Lets whatever was still flying when a farm was left come down.
+      effects.update({ seconds, actors: [], slugs: [] });
       stage.renderOrbit(now, seconds);
     },
   };

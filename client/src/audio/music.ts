@@ -52,7 +52,8 @@ export function createMusic(settings: SettingsStore) {
     crossfade();
   }
 
-  function setPhase(next: Phase): void {
+  /** Null means no farm is open, and then nothing plays. */
+  function setPhase(next: Phase | null): void {
     if (next === phase) return;
     phase = next;
     crossfade();

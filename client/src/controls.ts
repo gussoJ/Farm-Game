@@ -14,6 +14,7 @@ import {
 } from "../../shared/state";
 import { AIM_HZ, TILE_REACH } from "../../shared/tuning";
 import { worldOf, wouldWork } from "./net/farmClient";
+import { isTyping } from "./input";
 import { isAtBoard, type Prompt, promptFor } from "./prompts";
 import { nextCrop, nextDish, suggestDish } from "./recipe";
 
@@ -122,7 +123,7 @@ export function createControls({ canvas, send, groundAt, signal }: Options) {
     releaseAll();
   }, { signal });
   window.addEventListener("keydown", (event) => {
-    if (paused || event.repeat || event.metaKey || event.ctrlKey) return;
+    if (paused || event.repeat || event.metaKey || event.ctrlKey || isTyping(event)) return;
     const picked = /^Digit[1-3]$/.test(event.code) ? TOOLS[Number(event.code.slice(-1)) - 1] : undefined;
     if (picked) pick(picked);
     if (event.code === "KeyQ") chosenDish = nextDish(dish);

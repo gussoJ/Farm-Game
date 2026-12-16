@@ -41,6 +41,16 @@ export function showDials(dials: readonly Dial[], player: Player): boolean {
   return isAway && dials.some(({ stage }) => stage !== "empty");
 }
 
+/** What to say out loud about every dish that is burning or burnt. */
+export function alarmFor(stoves: readonly { readonly dish: DishId | null; readonly dial: Dial }[]): string {
+  return stoves
+    .flatMap(({ dish, dial: { stage } }) => {
+      if (!dish || (stage !== "warning" && stage !== "burnt")) return [];
+      return `${DISH_NAMES[dish]} ${stage === "burnt" ? "burnt" : "is about to burn"}.`;
+    })
+    .join(" ");
+}
+
 function createDial(list: HTMLElement) {
   const dial = copyOf("#stove-dial");
   const dish = element("img", HTMLImageElement, dial);
@@ -82,9 +92,7 @@ export function createStoveDials() {
         return dial;
       });
       list.classList.toggle("shown", phase === "day" && showDials(dials, self));
-      const trouble = dials.findIndex(({ stage }) => stage === "warning" || stage === "burnt");
-      const dish = stoves[trouble]?.dish;
-      setText(alarm, dish ? `${DISH_NAMES[dish]} ${dials[trouble]?.stage === "burnt" ? "burnt" : "is about to burn"}` : "");
+      setText(alarm, alarmFor(stoves.flatMap(({ dish }, index) => (dials[index] ? [{ dish, dial: dials[index] }] : []))));
     },
   };
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { newPlayer, type Pot } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
-import { dialFor, showDials } from "./stoveDials";
+import { alarmFor, dialFor, showDials } from "./stoveDials";
 
 const pot = (seconds: number): Pot => ({ dish: "soup", seconds });
 const burnsAt = COOK_SECONDS + DONE_SECONDS + WARNING_SECONDS;
@@ -37,4 +37,14 @@ test("the dials show away from the kitchen, and next to a stove only when someth
   expect(showDials(cooking, cook)).toBe(false);
   expect(showDials(burning, cook)).toBe(true);
   expect(showDials([dialFor(null, false), dialFor(null, false)], farmer)).toBe(false);
+});
+
+test("the alarm names every dish in trouble, so a second one is not missed while the first still smokes", () => {
+  const warning = dialFor(pot(COOK_SECONDS + DONE_SECONDS + 1), false);
+  const burnt = dialFor(null, true);
+  const fine = dialFor(pot(1), false);
+
+  expect(alarmFor([{ dish: "soup", dial: burnt }, { dish: "pie", dial: fine }])).toBe("Carrot Soup burnt.");
+  expect(alarmFor([{ dish: "soup", dial: burnt }, { dish: "pie", dial: warning }])).toBe("Carrot Soup burnt. Pumpkin Pie is about to burn.");
+  expect(alarmFor([{ dish: "soup", dial: fine }, { dish: null, dial: fine }])).toBe("");
 });

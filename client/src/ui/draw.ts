@@ -20,8 +20,12 @@ export function copyOf(template: string): HTMLElement {
   return element("*", HTMLElement, content);
 }
 
+let calm: MediaQueryList | undefined;
+
+/** Asked every frame, so the question is put to the browser only once. Its answer stays up to date. */
 export function prefersCalm(): boolean {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+  calm ??= matchMedia("(prefers-reduced-motion: reduce)");
+  return calm.matches;
 }
 
 /** Plays a one-off movement, unless the player asked for less motion. */

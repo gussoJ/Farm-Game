@@ -52,7 +52,6 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const hudElement = element("#hud", HTMLElement);
   const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
-  const early = createEarly();
   let status: Status = "connecting";
   let prediction: Prediction | null = null;
   let partnerTrack: Track = createTrack();
@@ -75,12 +74,15 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       if (view) hud?.react(event, view);
     },
   });
+  const early = createEarly(client.ping);
   const movement = trackMovement((input) => {
     if (!prediction) return;
     client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
   }, signal);
   /** Sends an action, and shows at once what the rules say it will do. */
   const act = (action: Action) => {
+    // Nothing can be sent now, so nothing may look as if it worked.
+    if (status !== "connected") return;
     const view = client.view();
     const self = client.self();
     const event = view && self && early.foresee(view, self, action, performance.now());
@@ -202,8 +204,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }
 
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
-    // Without a connection the stoves here would cook on by themselves.
-    audio.setKitchen(client.stoves(), status === "connected" ? view.players : []);
+    // Without a connection everything stands still, and so do its sounds.
+    audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     scene.render({
       seconds,
       self: self.slot,
@@ -215,8 +217,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       tiles: view.tiles,
       highlight: pointing.highlight,
       target: pointing.target,
-      secondsLeft: client.secondsLeft(),
-      stoves: client.stoves(),
+      secondsLeft: view.secondsLeft,
+      stoves: view.stoves,
       crate: view.crate,
     });
     hud?.update({
@@ -224,9 +226,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       view,
       self,
       partner,
-      secondsLeft: client.secondsLeft(),
+      secondsLeft: view.secondsLeft,
       seconds,
-      stoves: client.stoves(),
+      stoves: view.stoves,
       tool: pointing.tool,
       prompt: pointing.prompt,
       crop: pointing.crop,
