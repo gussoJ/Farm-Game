@@ -1,0 +1,92 @@
+import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared/state";
+import type { SettingsStore } from "../settings";
+import { cuesFor } from "./cues";
+import { createFootsteps } from "./footsteps";
+import { kitchenLoops, smoothed } from "./kitchen";
+import { placeFrom } from "./mix";
+import { createMusic } from "./music";
+import { createPlayer } from "./player";
+import { LOOPS, type LoopName, type SoundName } from "./sounds";
+
+/** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
+const DUSK_BELL_WAIT = 1.4;
+
+/** The enabled button a pointer is on, if any. */
+function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
+  const button = target instanceof Element ? target.closest("button") : null;
+  return button?.disabled ? null : button;
+}
+
+/** Gives every button in the page a sound, including ones added later. */
+function listenToButtons(play: (name: SoundName) => void): void {
+  let hovered: HTMLButtonElement | null = null;
+  document.addEventListener("pointerover", ({ target, pointerType }) => {
+    const button = buttonAt(target);
+    if (button && button !== hovered && pointerType === "mouse") play("hover");
+    hovered = button;
+  });
+  document.addEventListener("pointerdown", ({ target }) => {
+    if (buttonAt(target)) play("press");
+  });
+  document.addEventListener("click", ({ target, detail }) => {
+    // No clicks counted means the keyboard pressed it, so no pointer went down.
+    if (detail === 0 && buttonAt(target)) play("press");
+  });
+}
+
+export function createAudio(settings: SettingsStore) {
+  const music = createMusic(settings);
+  const player = createPlayer(settings, music.open);
+  const step = createFootsteps();
+  let self: Point = { x: 0, z: 0 };
+  let partner: Point | null = null;
+  let phase: Phase | null = null;
+  let pots: readonly (Pot | null)[] = [];
+
+  listenToButtons(player.play);
+
+  return {
+    /** Plays what just happened on the farm. */
+    react(event: GameEvent, slot: Slot | undefined): void {
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner })) player.play(name, placement, wait);
+    },
+
+    /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
+    setPhase(next: Phase): void {
+      if (next === phase) return;
+      if (phase !== null && next !== "day") player.play(next, undefined, next === "dusk" ? DUSK_BELL_WAIT : 0);
+      phase = next;
+      music.setPhase(next);
+    },
+
+    /** Plays one sound by name, for things that happen on this screen and not out on the farm. */
+    ui(name: SoundName): void {
+      player.play(name);
+    },
+
+    /** Call every frame. Keeps the chopping, sizzling and alarm loops in step with the stoves and both players. */
+    setKitchen(stoves: readonly (Pot | null)[], players: readonly Player[]): void {
+      pots = smoothed(pots, stoves);
+      for (const [name, at] of Object.entries(kitchenLoops(pots, players)) as [LoopName, Point | null][]) {
+        player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
+      }
+    },
+
+    /** Silences the kitchen and forgets the farm, so the next one starts fresh. */
+    leave(): void {
+      this.setKitchen([], []);
+      phase = null;
+      partner = null;
+    },
+
+    /** Call every frame with where both players are. Also makes your footsteps. */
+    listenAt(you: Point & { readonly downed: boolean }, other: Point | null): void {
+      self = you;
+      partner = other;
+      const landed = step(you);
+      if (landed && !you.downed) player.play(landed);
+    },
+  };
+}
+
+export type GameAudio = ReturnType<typeof createAudio>;

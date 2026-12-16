@@ -1,0 +1,69 @@
+import { expect, test } from "vitest";
+import type { GameEvent } from "../../../shared/state";
+import { KITCHEN, WELL } from "../../../shared/tuning";
+import { cuesFor, type Ears } from "./cues";
+
+const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 } };
+const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
+function first(event: GameEvent, from = ears) {
+  const [cue] = cuesFor(event, from);
+  if (!cue) throw new Error(`${event.type} made no sound`);
+  return cue;
+}
+
+test("your own actions are at full volume wherever they land", () => {
+  expect(first({ type: "shot", slot: 0, x: 0, z: 0, angle: 0 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
+  expect(first({ type: "killed", slug: 1, slot: 0, x: 8, z: 0 }).gain).toBe(1);
+  expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
+});
+
+test("the partner's actions come from where the partner is, and never match your own", () => {
+  const far = first({ type: "empty", slot: 1 });
+  const close = first({ type: "empty", slot: 1 }, { ...ears, partner: ears.self });
+
+  expect(far.pan).toBeGreaterThan(0.3);
+  expect(far.gain).toBeLessThan(0.5);
+  expect(close.gain).toBeLessThan(1);
+});
+
+test("a slug's meal is heard from its tile, fainter from across the farm", () => {
+  const near = first({ type: "eaten", tile: 0 }, { ...ears, self: { x: -3, z: 0 } });
+  const far = first({ type: "eaten", tile: 0 }, { ...ears, self: { x: 11, z: -11 } });
+
+  expect(near.gain).toBeGreaterThan(far.gain * 2);
+  expect(far.pan).toBeLessThan(0);
+});
+
+test("a partner going down and a dish about to burn are never faint", () => {
+  const corner = { ...ears, self: { x: -12, z: 12 }, partner: { x: 12, z: -12 } };
+
+  for (const event of [{ type: "downed", slot: 1 }, { type: "done", stove: 1 }, { type: "burnt", stove: 0 }] as const) {
+    expect(first(event, corner)).toMatchObject({ gain: 1 });
+    expect(first(event, corner).pan).toBeGreaterThan(0);
+  }
+});
+
+test("wells, boards, stoves and the crate sound from where they stand", () => {
+  const at = (x: number) => ({ ...ears, slot: 1, self: { x, z: 0 } }) as const;
+
+  expect(first({ type: "refilled", slot: 0 }, at(WELL.x)).pan).toBeCloseTo(0);
+  expect(first({ type: "chopped", slot: 0, dish: "soup" }, at(KITCHEN.board.x)).pan).toBeCloseTo(0);
+  expect(first({ type: "taken", slot: 0, stove: 1, dish: "soup" }, at(KITCHEN.stoves[1].x)).pan).toBeCloseTo(0);
+  expect(first({ type: "delivered", slot: 0, dish: "soup", paid: 0 }, at(KITCHEN.crate.x)).pan).toBeCloseTo(0);
+});
+
+test("coins are heard only when money comes in", () => {
+  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 0 })).toEqual(["delivered"]);
+  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 14 })).toEqual(["delivered", "coins"]);
+  expect(names({ type: "vanArrived", paid: 0, tip: 0 })).toEqual(["vanArrived"]);
+  expect(names({ type: "vanArrived", paid: 60, tip: 0 })).toEqual(["vanArrived", "coins"]);
+});
+
+test("a tip and a raise are celebrated, after what caused them", () => {
+  const tipped = cuesFor({ type: "vanArrived", paid: 60, tip: 12 }, ears);
+
+  expect(tipped.map(({ name }) => name)).toEqual(["vanArrived", "coins", "celebration"]);
+  expect(tipped.map(({ wait }) => wait)).toEqual(tipped.map(({ wait }) => wait).sort((a, b) => a - b));
+  expect(names({ type: "vanLeft", orderMet: true, raised: false })).toEqual(["vanLeft"]);
+  expect(names({ type: "vanLeft", orderMet: true, raised: true })).toEqual(["vanLeft", "celebration"]);
+});
