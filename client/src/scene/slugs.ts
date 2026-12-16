@@ -33,7 +33,7 @@ const FULL_EFFORT = 0.5;
 /** A slug that leaves the farm, or that the morning sends away, sinks into the ground. */
 const SINK_SECONDS = 0.4;
 /** A shiny trail: one drop for every so many meters, dropped behind the middle, fading over some seconds. */
-const SLIME = { every: 0.28, behind: 0.5, length: 0.3, width: 0.2, strength: 0.5, life: 6, color: new Color(SLUG_COLORS.foot).lerp(new Color(PALETTE.cream), 0.55) } as const;
+const SLIME = { every: 0.28, behind: 0.5, length: 0.3, width: 0.2, strength: 0.38, life: 6, color: new Color(SLUG_COLORS.foot).lerp(new Color(PALETTE.cream), 0.55) } as const;
 /** Covered in tomato: how far the skin turns red, and the size of the mess on its back. */
 const SAUCE = { skin: new Color(1, 0.45, 0.4), wide: 0.74, tall: 0.72, long: 0.98, up: 0.36, rate: 9 } as const;
 const PLAIN = new Color(1, 1, 1);

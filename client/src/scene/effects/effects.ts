@@ -104,6 +104,10 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, can
       for (const part of frozen) part.update(passed);
       return passed;
     },
+    /** Wipes every stain off the ground at once, when a farm is left. */
+    wipe(): void {
+      stains.update(Infinity);
+    },
     /** How far to nudge the view, in meters. */
     shake: shake.offset,
   };

@@ -51,7 +51,7 @@ const SHAPES = {
     float notch = smoothstep(0.1, 0.14, abs(fract(turn * 10.0) - 0.5) * 2.0);
     float inner = smoothLine(away - size, 0.055) * notch + smoothLine(away - size + 0.14, 0.02);
     float cross = min(segment(vec2(-0.2, 0.0), vec2(0.2, 0.0)), segment(vec2(0.0, -0.2), vec2(0.0, 0.2)));
-    float fill = (1.0 - smoothstep(size - 0.05, size, away)) * (0.1 + 0.14 * away / size);
+    float fill = (1.0 - smoothstep(size - 0.05, size, away)) * (0.03 + 0.1 * away / size);
     return max(max(inner, smoothLine(cross, 0.035)), fill);
   `,
   /** How far a turret reaches: long dashes. */

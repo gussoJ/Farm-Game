@@ -283,6 +283,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       }
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
+      effects.wipe();
       for (const part of [structures, preview, pings, workbench, aimMark]) part.reset();
       shadows.clear();
       stage.enterTitle();
