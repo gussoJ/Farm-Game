@@ -1,7 +1,7 @@
 import { orderFor } from "./economy";
 import {
   CAN_USES,
-  type CROPS,
+  CROPS,
   type DISHES,
   FIELD_COLUMNS,
   FIELD_ROWS,
@@ -12,6 +12,7 @@ import {
   START_AMMO,
   START_CARROTS,
   START_MONEY,
+  START_PLANTED,
   START_SEEDS,
 } from "./tuning";
 
@@ -198,7 +199,9 @@ export function newFarm(seed: number): Farm {
     order,
     crate: NO_DISHES,
     stoves: COLD_STOVES,
-    tiles: Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, () => EMPTY_TILE),
+    tiles: Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) =>
+      index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
+    ),
     slugs: [],
     slugsToCome: 0,
     nextSlugIn: 0,

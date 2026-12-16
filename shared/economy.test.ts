@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { orderFor, payRate, vanIsHere } from "./economy";
-import type { DishCounts, Farm } from "./state";
+import { isReady } from "./field";
+import { type DishCounts, type Farm, newFarm, total } from "./state";
 import { run, testWorld } from "./testWorld";
 import {
   CROPS,
   DAY_SECONDS,
   DISH_FROM_DAY,
   DISHES,
+  FIELD_COLUMNS,
+  FIELD_ROWS,
   FREE_SEEDS,
   KITCHEN,
   MAX_ORDER,
@@ -140,6 +143,31 @@ describe("orders", () => {
       previous = total;
     }
     expect(previous).toBe(MAX_ORDER);
+  });
+
+  test("never ask for more than three quarters of what the whole field can grow", () => {
+    const tiles = FIELD_COLUMNS * FIELD_ROWS;
+    // A crop that takes three days keeps three tiles busy for each one harvested per day.
+    const tilesFor = (order: DishCounts) =>
+      (Object.keys(order) as (keyof DishCounts)[]).reduce((sum, dish) => {
+        const perDish = (Object.entries(DISHES[dish].needs) as [keyof typeof CROPS, number][]).reduce(
+          (tilesUsed, [crop, count]) => tilesUsed + CROPS[crop].days * count,
+          0,
+        );
+        return sum + order[dish] * perDish;
+      }, 0);
+
+    for (let day = 1; day <= 60; day += 1) {
+      for (let random = 0; random < 20; random += 1) expect(tilesFor(orderFor(day, random)[0])).toBeLessThanOrEqual(tiles * 0.75);
+    }
+  });
+
+  test("a new pair can fill every order of the first week with carrots alone until other dishes join", () => {
+    let farm = newFarm(1);
+    expect(total(farm.order)).toBe(1);
+    // Day 1: water the row that is already growing. Day 2: harvest it.
+    farm = run(testWorld({ farm: { ...farm, phase: "night", secondsLeft: 0.01, tiles: farm.tiles.map((tile) => (tile.crop ? { ...tile, watered: true } : tile)) } }), 0.1).farm;
+    expect(farm.tiles.filter(isReady).length).toBeGreaterThanOrEqual(farm.order.soup * DISHES.soup.needs.carrot);
   });
 
   test("never ask for a dish before its crop can be grown, and ask for each dish eventually", () => {

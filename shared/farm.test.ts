@@ -3,7 +3,8 @@ import { applyAction } from "./actions";
 import { slugsForNight } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
-import { newFarm, newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
+import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
+import { bareFarm } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
@@ -33,7 +34,7 @@ const young: Tile = { crop: "carrot", grown: 0, watered: false };
 function world(changes: { farm?: Partial<World["farm"]>; one?: Partial<Player>; two?: Partial<Player> } = {}): World {
   const spot = tileCenter(TILE);
   return {
-    farm: { ...newFarm(1), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm },
+    farm: { ...bareFarm(), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm },
     players: [
       { ...newPlayer(0, "One"), ...spot, ...changes.one },
       { ...newPlayer(1, "Two"), ...spot, ...changes.two },
@@ -44,7 +45,7 @@ function world(changes: { farm?: Partial<World["farm"]>; one?: Partial<Player>; 
 }
 
 function tiles(...planted: readonly [number, Tile][]): Tile[] {
-  const field = [...newFarm(1).tiles];
+  const field = [...bareFarm().tiles];
   for (const [index, tile] of planted) field[index] = tile;
   return field;
 }

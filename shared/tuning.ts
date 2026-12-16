@@ -71,8 +71,10 @@ export const CAN_USES = 6;
 export const START_SEEDS = 12;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
-/** Carrots on a new farm. Enough for the first two days' orders, before anything has grown. */
-export const START_CARROTS = 4;
+/** Carrots on a new farm. Exactly the first day's order. */
+export const START_CARROTS = 2;
+/** Carrots already growing on a new farm, one watering away from ready, so day two has a harvest. */
+export const START_PLANTED = 6;
 /** Most seeds one purchase can ask for. */
 export const MAX_SEEDS_PER_PURCHASE = 24;
 /** Money on a new farm. */
@@ -124,10 +126,10 @@ export const STREAK_DAYS = 3;
 export const RAISE_SHARE = 0.1;
 /** Most raises a farm can earn. */
 export const MAX_RAISES = 5;
-/** Most dishes in one order. */
-export const MAX_ORDER = 8;
+/** Most dishes in one order. The field cannot grow enough for more. */
+export const MAX_ORDER = 3;
 /** Days it takes for the order to grow by one dish. */
-export const DAYS_PER_EXTRA_DISH = 2;
+export const DAYS_PER_EXTRA_DISH = 3;
 /** First day each dish can be ordered. Leaves time to grow what it needs. */
 export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 
