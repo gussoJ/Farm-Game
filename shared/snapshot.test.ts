@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
-import { applyAction } from "./actions";
-import { tileCenter } from "./field";
+import { type Action, applyAction } from "./actions";
+import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { nearest, newFarm, newPlayer, type World } from "./state";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ } from "./tuning";
+import { distance, nearest, newFarm, newPlayer, type World } from "./state";
+import { aStructure } from "./testWorld";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
@@ -108,4 +109,80 @@ test("a whole day of cooking reaches the client too, with stoves never more than
 
   expect([...seen]).toEqual(expect.arrayContaining(["chopped", "cooking", "done", "taken", "delivered", "vanArrived", "vanLeft"]));
   expect(world.farm.money).toBeGreaterThan(start.farm.money);
+});
+
+test("a defended night reaches the client too: weapons, walls, turrets, crows, repairs, rolls and pings", () => {
+  const post = squareAt({ x: -5.6, z: -3 }) ?? 0;
+  const wall = squareAt({ x: 0, z: -3 }) ?? 0;
+  let world: World = {
+    ...start,
+    farm: {
+      ...start.farm,
+      day: 12,
+      byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
+      weapons: { crossbow: 2, mortar: 1 },
+      tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
+      walls: 3,
+      tiles: start.farm.tiles.map((tile) => ({ ...tile, crop: "pumpkin" })),
+      structures: [aStructure({ id: 900, square: wall, hp: 40 }), aStructure({ id: 901, kind: "turret", square: post, hp: 0 })],
+    },
+  };
+  let view = viewOf(world, 0);
+  const seen = new Set<string>();
+
+  for (let tick = 1; tick <= (DUSK_SECONDS + NIGHT_SECONDS + 1) * TICK_HZ; tick += 1) {
+    const before = { ...world, events: [] };
+    world = before;
+    // Player 1 stands in the field with a weapon in each hand, so to speak. Player 2 looks after the wall.
+    const spot = { x: -1.5, z: -1.6 };
+    world = { ...world, players: world.players.map((each) => ({ ...each, ...(each.slot === 0 ? spot : { x: 1.2, z: -1.6 }), hp: 100 })) };
+    const target = nearest(spot, [...world.farm.slugs, ...world.farm.crows]);
+    if (tick % 200 === 0) world = applyAction(world, 0, { type: "tool", tool: tick % 400 ? "mortar" : "crossbow" });
+    if (target) {
+      world = applyAction(world, 0, { type: "aim", angle: Math.atan2(target.z - spot.z, target.x - spot.x), distance: distance(spot, target) });
+      world = applyAction(world, 0, { type: "shoot", down: tick % 10 !== 0 });
+      world = applyAction(world, 0, { type: "ping", x: target.x, z: target.z });
+    }
+    if (tick % 300 === 0) world = applyAction(world, 1, { type: "roll", x: 1, z: 0, seq: tick });
+    if (tick % 500 === 400) world = applyAction(world, 1, { type: "pickUp", square: wall });
+    if (tick % 500 === 401) world = applyAction(world, 1, { type: "place", item: "wall", square: wall });
+    world = applyAction(world, 1, { type: "interact", down: true, tile: null, dish: null });
+    world = stepWorld(world, 1 / TICK_HZ);
+
+    for (const event of world.events) seen.add(event.type);
+    const snapshot = diff(before, world, tick);
+    if (snapshot) view = applySnapshot(view, snapshot);
+    expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(world));
+  }
+
+  expect(world.farm.phase).toBe("morning");
+  const expected = ["shot", "burst", "turretShot", "hit", "killed", "pinged", "rolled", "pickedUp", "placed", "repaired"];
+  expect([...seen]).toEqual(expect.arrayContaining(expected));
+});
+
+test("buying, crafting and sprinkling reach the client as well", () => {
+  const morning: World = {
+    ...start,
+    farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, crops: { carrot: 9, tomato: 9, pumpkin: 9 } },
+    players: start.players.map((player) => ({ ...player, x: WORKBENCH.x, z: WORKBENCH.z + 1 })),
+  };
+  const actions: readonly Action[] = [
+    { type: "buyTech", tech: "turret" },
+    { type: "ready", ready: true },
+    { type: "craft", recipe: "wall" },
+    { type: "craft", recipe: "mortar" },
+  ];
+  let world = morning;
+  let view = viewOf(world, 0);
+
+  for (const action of actions) {
+    const before = { ...world, events: [] };
+    world = applyAction(applyAction(before, 0, action), 1, action);
+    world = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(before, world, 1);
+    if (snapshot) view = applySnapshot(view, snapshot);
+    expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(world));
+  }
+
+  expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2, weapons: { mortar: 1 }, phase: "day" });
 });
