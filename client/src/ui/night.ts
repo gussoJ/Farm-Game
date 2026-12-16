@@ -1,7 +1,5 @@
-import { slugWave } from "../../../shared/phases";
 import type { View } from "../../../shared/snapshot";
 import { distance, type Player, type Point } from "../../../shared/state";
-import { DAWN_AFTER_LAST, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, WAVE_GAP_SECONDS } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -19,18 +17,12 @@ export interface NightNews {
 
 const count = (many: number, name: string): string => `${many} ${name}${many === 1 ? "" : "s"}`;
 
-/** When the last wave of a night has come, in seconds left. The server never says, but the rules do. */
-function lastArrival(view: View): number {
-  return NIGHT_SECONDS - NIGHT_SPAWN_SECONDS - (slugWave(view) - 1) * WAVE_GAP_SECONDS;
-}
-
 /** How the night is ending. Null while more are on their way. */
 export function nightNews(view: View): NightNews | null {
-  const { phase, secondsLeft, slugs, crows } = view;
-  if (phase !== "night") return null;
+  const { phase, slugs, crows, slugsToCome, crowsToCome } = view;
+  if (phase !== "night" || slugsToCome + crowsToCome > 0) return null;
   const enemies = [...slugs, ...crows];
-  if (enemies.length === 0) return secondsLeft <= DAWN_AFTER_LAST ? { kind: "dawn", text: "All clear. Dawn is near" } : null;
-  if (secondsLeft > lastArrival(view)) return null;
+  if (enemies.length === 0) return { kind: "dawn", text: "All clear. Dawn is near" };
   if (enemies.every(({ full }) => full)) return { kind: "leaving", text: enemies.length === 1 ? "The last one is leaving" : "The last ones are leaving" };
   const kinds = [...(slugs.length > 0 ? [count(slugs.length, "slug")] : []), ...(crows.length > 0 ? [count(crows.length, "crow")] : [])];
   return { kind: "left", text: `${kinds.join(" and ")} left` };

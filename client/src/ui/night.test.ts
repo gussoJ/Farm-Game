@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
 import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
-import { DAWN_AFTER_LAST, NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
+import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { lastEnemies, nightNews } from "./night";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "night", secondsLeft: 20, ...farm } }), 0);
@@ -12,7 +12,8 @@ describe("the end of a night", () => {
   test("is counted only once the last wave has come", () => {
     const slugs = [aSlug(), aSlug({ id: 4 })];
 
-    expect(nightNews(viewWith({ slugs, secondsLeft: NIGHT_SECONDS }))).toBeNull();
+    expect(nightNews(viewWith({ slugs, slugsToCome: 1 }))).toBeNull();
+    expect(nightNews(viewWith({ slugs, crowsToCome: 1 }))).toBeNull();
     expect(nightNews(viewWith({ slugs, crows: [aCrow()] }))).toEqual({ kind: "left", text: "2 slugs and 1 crow left" });
     expect(nightNews(viewWith({ crows: [aCrow()] }))?.text).toBe("1 crow left");
   });
@@ -23,8 +24,8 @@ describe("the end of a night", () => {
   });
 
   test("promises dawn once everyone is gone, and not in a lull between two waves", () => {
-    expect(nightNews(viewWith({ secondsLeft: DAWN_AFTER_LAST }))?.kind).toBe("dawn");
-    expect(nightNews(viewWith({ secondsLeft: 100 }))).toBeNull();
+    expect(nightNews(viewWith({}))?.kind).toBe("dawn");
+    expect(nightNews(viewWith({ slugsToCome: 2 }))).toBeNull();
     expect(nightNews(viewWith({ phase: "day" }))).toBeNull();
   });
 

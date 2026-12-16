@@ -72,8 +72,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     onEvent: (event) => {
       const alreadyShown = early.confirm(event, performance.now());
       scene.react(event, alreadyShown ? "confirmed" : "server");
-      if (!alreadyShown) audio.react(event, client.self()?.slot);
       const view = client.view();
+      if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? []);
       const slot = client.self()?.slot;
       if (view && slot !== undefined) hud?.react(event, view, slot);
     },
@@ -89,7 +89,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const event = view && self && early.foresee(view, self, action, performance.now());
     if (event) {
       scene.react(event, "early");
-      audio.react(event, self.slot);
+      audio.react(event, self.slot, view.players);
     }
     client.send(action);
   };

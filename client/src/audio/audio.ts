@@ -54,8 +54,9 @@ export function createAudio(settings: SettingsStore) {
 
   return {
     /** Plays what just happened on the farm. */
-    react(event: GameEvent, slot: Slot | undefined): void {
-      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner })) player.play(name, placement, wait);
+    react(event: GameEvent, slot: Slot | undefined, players: readonly Player[]): void {
+      const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */

@@ -3,7 +3,7 @@ import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
 import { cuesFor, type Ears } from "./cues";
 
-const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 } };
+const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
 function first(event: GameEvent, from = ears) {
   const [cue] = cuesFor(event, from);
@@ -83,6 +83,13 @@ test("a ping is never faint, and one about danger sounds different", () => {
   expect(first({ ...ping, kind: "stove" })).toMatchObject({ name: "pinged", gain: 1 });
   expect(first({ ...ping, kind: "enemy" })).toMatchObject({ name: "pingedDanger", gain: 1 });
   expect(first({ ...ping, kind: "place" }).pan).toBeGreaterThan(0);
+});
+
+test("whatever a downed player points at is a call for help, and sounds like one", () => {
+  const ping = { type: "pinged", slot: 1, id: null, x: 12, z: -12, kind: "place" } as const;
+
+  expect(first(ping, { ...ears, downed: [1] }).name).toBe("pingedDanger");
+  expect(first(ping, { ...ears, downed: [0] }).name).toBe("pinged");
 });
 
 test("a turret is heard from where it stands, and a wall that breaks from anywhere", () => {

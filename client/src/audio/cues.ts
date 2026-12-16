@@ -15,6 +15,8 @@ export interface Ears {
   readonly slot: Slot | undefined;
   readonly self: Point;
   readonly partner: Point | null;
+  /** Everyone who is down. */
+  readonly downed: readonly Slot[];
 }
 
 export interface Cue extends Placement {
@@ -75,7 +77,7 @@ const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1,
 const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar" };
 
 /** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
-function soundOf(event: GameEvent): SoundName {
+function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   switch (event.type) {
     case "shot":
       return SHOTS[event.weapon];
@@ -84,7 +86,7 @@ function soundOf(event: GameEvent): SoundName {
     case "killed":
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
-      return event.kind === "enemy" ? "pingedDanger" : "pinged";
+      return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     default:
       return event.type;
   }
@@ -92,7 +94,7 @@ function soundOf(event: GameEvent): SoundName {
 
 /** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
-  const name = soundOf(event);
+  const name = soundOf(event, ears);
   const others = "slot" in event && event.slot !== ears.slot;
   const carries = SOUNDS[name].carries === true;
   const mine = "slot" in event && !others;
