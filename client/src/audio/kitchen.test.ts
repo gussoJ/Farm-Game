@@ -23,12 +23,13 @@ test("a stove sizzles until its dish is done, then waits quietly", () => {
   expect(kitchenLoops([null, pot(COOK_SECONDS)], [ann, bob])).toEqual({ chop: null, sizzle: null, alarm: null });
 });
 
-test("the alarm runs for exactly the warning window", () => {
+test("the alarm starts with the warning, and runs until the server takes the burnt dish away", () => {
   const alarmAt = (seconds: number) => kitchenLoops([pot(seconds), null], [ann, bob]).alarm;
 
   expect(alarmAt(WARNING_STARTS - 0.01)).toBeNull();
   expect(alarmAt(WARNING_STARTS)).toEqual(KITCHEN.stoves[0]);
-  expect(alarmAt(WARNING_STARTS + WARNING_SECONDS)).toBeNull();
+  // The clock here can run a little ahead of the server's. Stopping early would make the alarm stutter.
+  expect(alarmAt(WARNING_STARTS + WARNING_SECONDS + 0.1)).toEqual(KITCHEN.stoves[0]);
 });
 
 test("one stove can sizzle while the other raises the alarm", () => {

@@ -10,14 +10,15 @@ export function kitchenLoops(
 ): Readonly<Record<LoopName, Point | null>> {
   // Without both players the farm stands still, and a frozen pot must not beep until someone comes back.
   if (players.length < PLAYER_SLOTS.length) return { chop: null, sizzle: null, alarm: null };
-  const stoveAt = (stage: StoveStage): Point | null =>
+  const stoveAt = (...stages: readonly StoveStage[]): Point | null =>
     KITCHEN.stoves.find((_, index) => {
       const pot = stoves[index];
-      return pot && stoveStage(pot.seconds) === stage;
+      return pot && stages.includes(stoveStage(pot.seconds));
     }) ?? null;
   return {
     chop: players.some((player) => player.chopping) ? KITCHEN.board : null,
     sizzle: stoveAt("cooking"),
-    alarm: stoveAt("warning"),
+    // A pot that is still there has not burnt yet. The clock here can just run a little ahead of the server's.
+    alarm: stoveAt("warning", "burnt"),
   };
 }
