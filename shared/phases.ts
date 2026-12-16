@@ -54,7 +54,7 @@ function waveTonight(farm: Farm): Wave {
   const most = biggestWave(farm);
   const planted = farm.tiles.filter((tile) => tile.crop).length;
   const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
-  const crows = Math.min(most.crows, Math.ceil(hungry * NIGHT_CROW_SHARE));
+  const crows = Math.min(most.crows, Math.max(1, Math.floor(hungry * NIGHT_CROW_SHARE)));
   return { slugs: Math.min(most.slugs, hungry - crows), crows };
 }
 

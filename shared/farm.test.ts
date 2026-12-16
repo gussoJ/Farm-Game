@@ -4,7 +4,7 @@ import { biggestWave, slugHp } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
-import { bareFarm, playerIn } from "./testWorld";
+import { aSlug, bareFarm, playerIn } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
@@ -50,10 +50,6 @@ function tiles(...planted: readonly [number, Tile][]): Tile[] {
   const field = [...bareFarm().tiles];
   for (const [index, tile] of planted) field[index] = tile;
   return field;
-}
-
-function slug(changes: Partial<Slug> = {}): Slug {
-  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, slowed: 0, ...changes };
 }
 
 function run(start: World, seconds: number): World {
@@ -242,7 +238,7 @@ describe("a slug that has eaten", () => {
     world({ farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs, tiles: tiles([TILE, planted], [TILE + 1, planted]) }, ...farAway });
 
   test("leaves the other crops alone, crawls off the farm, and is gone", () => {
-    const fed = run(feast([slug({ ...spot })]), SLUG.eatSeconds + 0.1);
+    const fed = run(feast([aSlug({ ...spot })]), SLUG.eatSeconds + 0.1);
     expect(fed.farm.slugs).toMatchObject([{ full: true }]);
 
     const later = run(fed, (FARM_HALF_SIZE * 2) / SLUG.speed);
@@ -252,7 +248,7 @@ describe("a slug that has eaten", () => {
   });
 
   test("no longer bites, but can still be shot", () => {
-    const leaving = slug({ ...spot, full: true });
+    const leaving = aSlug({ ...spot, full: true });
     const before = world({
       farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs: [leaving] },
       one: { ...spot },
@@ -304,7 +300,7 @@ describe("slugs", () => {
   test("a slug walks to the nearest crop and eats it in five seconds", () => {
     const start = { ...tileCenter(TILE), x: tileCenter(TILE).x - 2 };
     const before = world({
-      farm: { ...night, tiles: tiles([TILE, young]), slugs: [slug(start)] },
+      farm: { ...night, tiles: tiles([TILE, young]), slugs: [aSlug(start)] },
       one: away,
       two: away,
     });
@@ -318,7 +314,7 @@ describe("slugs", () => {
 
   test("seeds use ammo, hurt the slug, and kill it after enough hits", () => {
     const before = world({
-      farm: { ...night, slugs: [slug({ x: 4, z: -8 })] },
+      farm: { ...night, slugs: [aSlug({ x: 4, z: -8 })] },
       one: { x: 0, z: -8, angle: 0, tool: "shooter" },
       two: away,
     });
@@ -355,7 +351,7 @@ describe("going down and getting back up", () => {
   const night = { phase: "night", secondsLeft: NIGHT_SECONDS } as const;
 
   test("a slug's bites bring a player down, and they stop shooting", () => {
-    const before = world({ farm: { ...night, slugs: [slug()] }, one: { x: 0, z: 0, firing: true }, two: { x: 11, z: -11 } });
+    const before = world({ farm: { ...night, slugs: [aSlug()] }, one: { x: 0, z: 0, firing: true }, two: { x: 11, z: -11 } });
 
     const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, PLAYER_MAX_HP / SLUG.biteDamage + 0.5);
 

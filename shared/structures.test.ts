@@ -1,0 +1,232 @@
+import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
+import { squareAt, squareCenter, tileCenter } from "./field";
+import type { Buildable, Farm, Player, World } from "./state";
+import { inStock } from "./structures";
+import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { GRID, KITCHEN, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
+
+const squareOn = (x: number, z: number) => {
+  const square = squareAt({ x, z });
+  if (square === null) throw new Error("not on the grid");
+  return square;
+};
+/** Free ground behind the field. */
+const SQUARE = squareOn(0, -3);
+const spot = squareCenter(SQUARE);
+const beside = { x: spot.x + TILE_SIZE, z: spot.z };
+const away = { x: 11, z: 11 };
+const owning: Partial<Farm> = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 2, turret: 2 } };
+const place = (item: Buildable, square = SQUARE) => ({ type: "place", item, square }) as const;
+const builder = (farm: Partial<Farm> = {}, one: Partial<Player> = {}) =>
+  testWorld({ farm: { ...owning, ...farm }, one: { ...beside, ...one }, two: away });
+
+describe("building", () => {
+  test.each(["wall", "turret"] as const)("a %s goes from stock onto a free square", (item) => {
+    const before = builder();
+
+    const after = applyAction(before, 0, place(item));
+
+    expect(after.farm.structures).toMatchObject([{ kind: item, square: SQUARE, hp: item === "wall" ? WALL.hp : 0 }]);
+    expect(inStock(after.farm, item)).toBe(1);
+    expect(after.events).toEqual([{ type: "placed", slot: 0, item, square: SQUARE }]);
+  });
+
+  test("a sprinkler goes on soil, and everything else next to it", () => {
+    const soil = squareOn(tileCenter(4).x, tileCenter(4).z);
+
+    expect(applyAction(builder(), 0, place("sprinkler", soil)).farm.structures).toHaveLength(1);
+    expect(applyAction(builder(), 0, place("wall", soil)).farm.structures).toEqual([]);
+    expect(applyAction(builder(), 0, place("turret", soil)).farm.structures).toEqual([]);
+    expect(applyAction(builder(), 0, place("sprinkler")).farm.structures).toEqual([]);
+  });
+
+  test.each<[string, World, number?]>([
+    ["none are left", builder({ walls: 0 })],
+    ["the square is taken", builder({ structures: [aStructure({ square: SQUARE, kind: "turret" })] })],
+    ["it is out of reach", builder({}, away)],
+    ["someone stands there", testWorld({ farm: owning, one: beside, two: spot })],
+    ["the player's own foot is on it", builder({}, { x: spot.x + TILE_SIZE / 2 + PLAYER_RADIUS - 0.01, z: spot.z })],
+    ["the well is there", builder({}, { x: WELL.x + 2, z: WELL.z }), squareOn(WELL.x, WELL.z)],
+    ["the kitchen is there", builder({}, { x: KITCHEN.board.x, z: KITCHEN.board.z + 1 }), squareOn(KITCHEN.board.x, KITCHEN.board.z)],
+    ["it is morning", builder({ phase: "morning" })],
+    ["the player is downed", builder({}, { hp: 0 })],
+    ["the square does not exist", builder(), GRID.columns * GRID.rows],
+    ["the square is no number", builder(), NaN],
+  ])("nothing is built when %s", (_why, before, square = SQUARE) => {
+    expect(applyAction(before, 0, place("wall", square))).toBe(before);
+  });
+
+  test("a wall can be put up in the middle of a night, a turret cannot", () => {
+    const night = builder(QUIET_NIGHT);
+
+    expect(applyAction(night, 0, place("wall")).farm.structures).toHaveLength(1);
+    expect(applyAction(night, 0, place("turret"))).toBe(night);
+  });
+
+  test("a turret or sprinkler can be picked up by day and put somewhere else", () => {
+    const built = applyAction(builder(), 0, place("turret"));
+
+    const lifted = applyAction(built, 0, { type: "pickUp", square: SQUARE });
+
+    expect(lifted.farm.structures).toEqual([]);
+    expect(inStock(lifted.farm, "turret")).toBe(2);
+    expect(lifted.events.at(-1)).toEqual({ type: "pickedUp", slot: 0, item: "turret", square: SQUARE });
+
+    const night = { ...built, farm: { ...built.farm, ...QUIET_NIGHT } };
+    expect(applyAction(night, 0, { type: "pickUp", square: SQUARE })).toBe(night);
+  });
+
+  test("a whole wall goes back in stock, a damaged one falls apart", () => {
+    const withWall = (hp: number) => builder({ ...QUIET_NIGHT, structures: [aStructure({ square: SQUARE, hp })] });
+    const pickUp = { type: "pickUp", square: SQUARE } as const;
+
+    expect(applyAction(withWall(WALL.hp), 0, pickUp).farm).toMatchObject({ walls: 3, structures: [] });
+    expect(applyAction(withWall(WALL.hp - 1), 0, pickUp).farm).toMatchObject({ walls: 2, structures: [] });
+    const empty = builder();
+    expect(applyAction(empty, 0, pickUp)).toBe(empty);
+  });
+
+  test.each([
+    ["wall", TILE_SIZE / 2],
+    ["turret", TURRET.halfWidth],
+  ] as const)("a %s stops players", (kind, half) => {
+    const start = builder({ structures: [aStructure({ kind, square: SQUARE })] });
+
+    const after = run(applyAction(start, 0, { type: "move", x: -1, z: 0, seq: 1 }), 2);
+
+    expect(playerIn(after, 0).x).toBeCloseTo(spot.x + half + PLAYER_RADIUS, 2);
+  });
+
+  test("a player walled in on every side can always pull a wall down", () => {
+    const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dz) => squareOn(spot.x + dx * TILE_SIZE, spot.z + dz * TILE_SIZE)));
+    const ring = around.filter((square) => square !== SQUARE).map((square, index) => aStructure({ id: 20 + index, square, hp: 50 }));
+    const trapped = builder({ ...QUIET_NIGHT, structures: ring }, spot);
+
+    const freed = applyAction(trapped, 0, { type: "pickUp", square: squareOn(spot.x, spot.z - TILE_SIZE) });
+    const out = run(applyAction(freed, 0, { type: "move", x: 0, z: -1, seq: 1 }), 1);
+
+    expect(playerIn(run(applyAction(trapped, 0, { type: "move", x: 0, z: -1, seq: 1 }), 1), 0).z).toBeGreaterThan(spot.z - TILE_SIZE);
+    expect(playerIn(out, 0).z).toBeLessThan(spot.z - TILE_SIZE);
+  });
+});
+
+describe("repairing a wall", () => {
+  const hold = { type: "interact", down: true, tile: null, dish: null } as const;
+  const damaged = (hp: number, seeds: number) =>
+    builder({ ...QUIET_NIGHT, structures: [aStructure({ square: SQUARE, hp })], byproducts: { carrot: 9, tomato: 9, pumpkin: seeds } });
+
+  test("uses one pumpkin seed at a time for as long as interact is held", () => {
+    const after = run(applyAction(damaged(50, 10), 0, hold), 2 * WALL.repairSeconds + 0.1);
+
+    expect(after.farm.structures[0]?.hp).toBe(50 + 2 * WALL.repairHp);
+    expect(after.farm.byproducts).toEqual({ carrot: 9, tomato: 9, pumpkin: 8 });
+    expect(after.events.filter((event) => event.type === "repaired")).toHaveLength(2);
+  });
+
+  test("stops when the wall is whole, the seeds run out, or the key is let go", () => {
+    const whole = run(applyAction(damaged(WALL.hp - 1, 10), 0, hold), 3);
+    expect(whole.farm).toMatchObject({ structures: [{ hp: WALL.hp }], byproducts: { pumpkin: 9 } });
+    expect(playerIn(whole, 0).repairing).toBeNull();
+
+    const out = run(applyAction(damaged(10, 1), 0, hold), 3);
+    expect(out.farm).toMatchObject({ structures: [{ hp: 10 + WALL.repairHp }], byproducts: { pumpkin: 0 } });
+
+    const released = applyAction(run(applyAction(damaged(10, 5), 0, hold), 0.3), 0, { ...hold, down: false });
+    expect(run(released, 1).farm.structures[0]?.hp).toBe(10);
+  });
+
+  test("pressing again does not start the count over", () => {
+    let now = damaged(50, 10);
+    for (let tick = 0; tick < TICK_HZ; tick += 1) now = run(applyAction(now, 0, hold), 1 / TICK_HZ);
+
+    expect(now.farm.structures[0]?.hp).toBeGreaterThan(50);
+  });
+
+  test("does nothing for a wall that is whole, or without pumpkin seeds", () => {
+    for (const before of [damaged(WALL.hp, 5), damaged(50, 0)]) {
+      expect(applyAction(before, 0, hold)).toBe(before);
+    }
+  });
+});
+
+describe("a wall in a slug's way", () => {
+  const planted = testWorld().farm.tiles.map((tile, index) => (index === 2 ? { ...tile, crop: "carrot" as const } : tile));
+  const target = tileCenter(2);
+  const wallSquare = squareOn(target.x, target.z - TILE_SIZE);
+  const slug = aSlug({ x: target.x, z: target.z - 2 * TILE_SIZE - 0.5 });
+  const siege = (walls: Farm["structures"], slugs = [slug]) =>
+    testWorld({ farm: { ...QUIET_NIGHT, tiles: planted, structures: walls, slugs }, one: away, two: away });
+
+  test("holds it up until it has chewed through, and then it goes on", () => {
+    const wall = aStructure({ square: wallSquare });
+    const chewing = run(siege([wall]), 5);
+    expect(chewing.farm.structures[0]?.hp).toBeLessThan(WALL.hp);
+    expect(chewing.farm.slugs[0]?.z).toBeLessThan(squareCenter(wallSquare).z - TILE_SIZE / 2 - SLUG.clearance + 0.05);
+
+    const through = run(chewing, WALL.hp / WALL.chewDamage + (3 * TILE_SIZE) / SLUG.speed + SLUG.eatSeconds);
+    expect(through.farm.structures).toEqual([]);
+    expect(through.events).toContainEqual({ type: "broken", square: wallSquare });
+    expect(through.farm.report.eaten).toBe(1);
+  });
+
+  test("falls faster to two slugs than to one", () => {
+    const left = (count: number) => {
+      const slugs = Array.from({ length: count }, (_, index) => ({ ...slug, id: 10 + index }));
+      return run(siege([aStructure({ square: wallSquare })], slugs), 6).farm.structures[0]?.hp ?? 0;
+    };
+
+    expect(left(2)).toBeLessThan(left(1));
+  });
+
+  test("built right on top of a slug does not hold it forever", () => {
+    const on = { ...slug, ...squareCenter(wallSquare) };
+
+    expect(run(siege([aStructure({ square: wallSquare })], [on]), 40).farm.report.eaten).toBe(1);
+  });
+
+  test("means nothing to a crow", () => {
+    const crow = aCrow({ x: target.x, z: -11 });
+    const start = testWorld({
+      farm: { ...QUIET_NIGHT, tiles: planted, structures: [aStructure({ square: wallSquare })], crows: [crow] },
+      one: away,
+      two: away,
+    });
+
+    const after = run(start, 10);
+
+    expect(after.farm).toMatchObject({ report: { eaten: 1 }, structures: [{ hp: WALL.hp }] });
+  });
+});
+
+describe("the Scarecrow Turret", () => {
+  const post = { kind: "turret", square: SQUARE } as const;
+  const guarded = (farm: Partial<Farm>) =>
+    testWorld({ farm: { ...QUIET_NIGHT, structures: [aStructure(post)], ...farm }, one: away, two: away });
+
+  test("shoots the nearest slug in range, again and again, without ammo", () => {
+    const slugs = [aSlug({ id: 10, x: spot.x - 3, z: spot.z, slowed: 60 }), aSlug({ id: 11, x: spot.x + 4.5, z: spot.z, slowed: 60 })];
+
+    const after = run(guarded({ slugs }), 2.5 * TURRET.cooldown);
+
+    const hits = after.events.filter((event) => event.type === "hit");
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    for (const hit of hits) expect(hit).toMatchObject({ enemy: "slug", id: 10, slot: null, damage: TURRET.damage });
+    expect(after.farm.byproducts).toEqual(guarded({}).farm.byproducts);
+  });
+
+  test("leaves slugs alone that are too far away", () => {
+    const far = aSlug({ x: spot.x, z: spot.z - TURRET.range - 1, slowed: 60 });
+
+    expect(run(guarded({ slugs: [far] }), 1).events).toEqual([]);
+  });
+
+  test("never hits a crow, not even one in front of a slug", () => {
+    const crows = [aCrow({ x: spot.x + 2, z: spot.z, full: true, slowed: 9 })];
+    expect(run(guarded({ crows }), 1).events).toEqual([]);
+
+    const slugs = [aSlug({ id: 10, x: spot.x + 4, z: spot.z, slowed: 60 })];
+    const after = run(guarded({ crows, slugs }), 0.6);
+    expect(after.events.filter((event) => event.type === "hit")).toMatchObject([{ enemy: "slug" }]);
+  });
+});

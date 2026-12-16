@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { movePlayers, rollDirection, walk } from "./movement";
 import { newPlayer, type Player } from "./state";
-import { playerIn, run, testWorld } from "./testWorld";
-import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SLUG, TICK_HZ } from "./tuning";
+import { aSlug, playerIn, run, testWorld } from "./testWorld";
+import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, TICK_HZ } from "./tuning";
 
 const origin = { x: 0, z: 0 };
 const TICK = 1 / TICK_HZ;
@@ -105,7 +105,7 @@ describe("the dodge-roll", () => {
   });
 
   test("dodges bites for as long as it lasts", () => {
-    const slugs = Array.from({ length: 30 }, (_, index) => ({ id: index, x: open.x + index * 0.1, z: open.z, hp: SLUG.hp, eating: 0, full: false, slowed: 0 }));
+    const slugs = Array.from({ length: 30 }, (_, index) => (aSlug({ id: index, x: open.x + index * 0.1, z: open.z })));
     const night = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs }, one: open, two: { x: 11, z: 11 } });
 
     const rolled = run(applyAction(night, 0, roll), (ROLL.ticks - 1) * TICK);

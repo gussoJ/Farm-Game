@@ -1,0 +1,194 @@
+import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
+import { craftCost } from "./crafting";
+import { type CraftedWeapon, NO_CROPS, type Player, total, type World } from "./state";
+import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { CROSSBOW, CROW, MORTAR, SHOOTER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
+
+const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
+const plenty = { carrot: 50, tomato: 50, pumpkin: 50 };
+const craft = (recipe: "crossbow" | "mortar" | "wall") => ({ type: "craft", recipe }) as const;
+
+describe("the workbench", () => {
+  test("turns whole crops into a weapon that both players can hold", () => {
+    const after = applyAction(testWorld({ farm: { crops: plenty }, one: atBench }), 0, craft("crossbow"));
+
+    expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0 });
+    expect(after.farm.crops).toEqual({ ...plenty, carrot: plenty.carrot - CROSSBOW.levels[0].cost.carrot });
+    expect(after.events).toEqual([{ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }]);
+    for (const slot of [0, 1] as const) {
+      expect(playerIn(applyAction(after, slot, { type: "tool", tool: "crossbow" }), slot).tool).toBe("crossbow");
+    }
+  });
+
+  test.each(["crossbow", "mortar"] as const)("upgrades the %s to its last level, and then takes no more crops", (weapon: CraftedWeapon) => {
+    const table = weapon === "crossbow" ? CROSSBOW : MORTAR;
+    let now = testWorld({ farm: { crops: plenty }, one: atBench });
+    for (const [index, { cost }] of table.levels.entries()) {
+      const before = now;
+      expect(craftCost(before.farm, weapon)).toEqual({ ...NO_CROPS, ...cost });
+      now = applyAction(before, 0, craft(weapon));
+      expect(now.farm.weapons[weapon]).toBe(index + 1);
+      expect(total(before.farm.crops) - total(now.farm.crops)).toBe(total(cost));
+    }
+
+    expect(craftCost(now.farm, weapon)).toBeNull();
+    expect(applyAction(now, 0, craft(weapon))).toBe(now);
+  });
+
+  test("makes one wall from one pumpkin", () => {
+    const after = applyAction(testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: 1 } }, one: atBench }), 0, craft("wall"));
+
+    expect(after.farm).toMatchObject({ walls: 1, crops: { pumpkin: 1 - WALL.cost.pumpkin } });
+    expect(applyAction(after, 0, craft("wall"))).toBe(after);
+  });
+
+  test("two players cannot both spend the same crops", () => {
+    const start = testWorld({ farm: { crops: { ...NO_CROPS, carrot: 4 } }, one: atBench, two: atBench });
+
+    const after = applyAction(applyAction(start, 0, craft("crossbow")), 1, craft("crossbow"));
+
+    expect(after.farm).toMatchObject({ weapons: { crossbow: 1 }, crops: { carrot: 0 } });
+  });
+
+  test.each<[string, World]>([
+    ["it is morning", testWorld({ farm: { crops: plenty, phase: "morning" }, one: atBench })],
+    ["it is out of reach", testWorld({ farm: { crops: plenty } })],
+    ["a crop is missing", testWorld({ farm: { crops: { ...plenty, carrot: 3 } }, one: atBench })],
+    ["the player is downed", testWorld({ farm: { crops: plenty }, one: { ...atBench, hp: 0 } })],
+    ["the player's hands are full", testWorld({ farm: { crops: plenty }, one: { ...atBench, carrying: { dish: "soup", cooked: true } } })],
+    ["the partner is away", { ...testWorld({ farm: { crops: plenty }, one: atBench }), players: testWorld({ one: atBench }).players.slice(0, 1) }],
+  ])("does nothing when %s", (_why, before) => {
+    expect(applyAction(before, 0, craft("crossbow"))).toBe(before);
+  });
+});
+
+describe("shooting", () => {
+  const origin = { x: 0, z: -2.5, angle: 0 };
+  const away = { x: -11, z: 11 };
+  const ammo = { carrot: 10, tomato: 10, pumpkin: 10 };
+  /** Player one ready to shoot to the right, with every weapon at `level`. */
+  const armed = (one: Partial<Player>, farm: Partial<World["farm"]> = {}, level = 1) =>
+    testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: level, mortar: level }, byproducts: ammo, ...farm }, one: { ...origin, ...one }, two: away });
+  const tap = (world: World) => applyAction(applyAction(world, 0, { type: "shoot", down: true }), 0, { type: "shoot", down: false });
+  const row = [3, 4.5, 6].map((x, index) => aSlug({ id: 10 + index, x, z: origin.z }));
+
+  test("a weapon the farm does not have cannot be held or fired", () => {
+    const before = testWorld({ farm: QUIET_NIGHT });
+    expect(applyAction(before, 0, { type: "tool", tool: "mortar" })).toBe(before);
+
+    const cheating = testWorld({ farm: QUIET_NIGHT, one: { tool: "mortar" } });
+    expect(applyAction(cheating, 0, { type: "shoot", down: true })).toBe(cheating);
+  });
+
+  test("a tool that is not a weapon does not shoot", () => {
+    const before = armed({ tool: "can" });
+    expect(applyAction(before, 0, { type: "shoot", down: true })).toBe(before);
+  });
+
+  test.each([
+    ["shooter", "carrot"],
+    ["crossbow", "carrot"],
+    ["mortar", "tomato"],
+  ] as const)("the %s uses one %s byproduct per shot", (tool, crop) => {
+    const byproducts = { ...ammo, [crop]: 11 };
+
+    const after = run(tap(armed({ tool, aimDistance: 5 }, { byproducts })), 0.1);
+
+    expect(after.farm.byproducts).toEqual({ ...byproducts, [crop]: 10 });
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", slot: 0, weapon: tool }));
+  });
+
+  test.each([
+    ["crossbow", { carrot: 0, tomato: 9, pumpkin: 9 }],
+    ["mortar", { carrot: 9, tomato: 0, pumpkin: 9 }],
+  ] as const)("the %s takes only its own ammo, and says so when that is gone", (tool, byproducts) => {
+    const after = applyAction(armed({ tool }, { byproducts }), 0, { type: "shoot", down: true });
+
+    expect(after.events).toEqual([{ type: "empty", slot: 0 }]);
+    expect(run(after, 1).farm.byproducts).toEqual(byproducts);
+  });
+
+  test("a seed stops in the first slug, a bolt goes through all of them, once each", () => {
+    const hurt = (tool: "shooter" | "crossbow") => {
+      const after = run(tap(armed({ tool }, { slugs: row })), 0.6);
+      return after.events.flatMap((event) => (event.type === "hit" ? [event.id] : []));
+    };
+
+    expect(hurt("shooter")).toEqual([10]);
+    expect(hurt("crossbow")).toEqual([10, 11, 12]);
+  });
+
+  test("better bolts hurt more", () => {
+    const damage = (level: number) => {
+      const after = run(tap(armed({ tool: "crossbow" }, { slugs: [aSlug({ x: 3, z: origin.z, hp: 100 })] }, level)), 0.5);
+      return 100 - (after.farm.slugs[0]?.hp ?? 0);
+    };
+
+    expect([1, 2, 3].map(damage)).toEqual(CROSSBOW.levels.map((level) => level.damage));
+  });
+
+  test("a mortar shot flies over slugs, bursts where the player aimed, and slows what it hits", () => {
+    const slugs = [aSlug({ id: 10, x: 2.5, z: origin.z }), aSlug({ id: 11, x: 6, z: origin.z }), aSlug({ id: 12, x: 6, z: origin.z + 1 })];
+    const aimed = applyAction(armed({ tool: "mortar" }, { slugs }), 0, { type: "aim", angle: 0, distance: 6 });
+
+    const flying = run(tap(aimed), MORTAR.flightSeconds - 0.1);
+    expect(flying.farm.slugs.every(({ hp }) => hp === SLUG.hp)).toBe(true);
+
+    const after = run(flying, 0.2);
+    const burst = after.events.find((event) => event.type === "burst");
+    expect(burst?.x).toBeCloseTo(6);
+    const hpOf = (id: number) => after.farm.slugs.find((slug) => slug.id === id);
+    expect(hpOf(10)).toMatchObject({ hp: SLUG.hp, slowed: 0 });
+    for (const id of [11, 12]) {
+      expect(hpOf(id)?.hp).toBe(SLUG.hp - MORTAR.levels[0].damage);
+      expect(hpOf(id)?.slowed).toBeGreaterThan(MORTAR.levels[0].slowSeconds - 0.2);
+    }
+  });
+
+  test.each([
+    [0, 0],
+    [1e9, MORTAR.range],
+  ])("a mortar aimed %d meters away lands %d meters away", (distance, meters) => {
+    const aimed = applyAction(armed({ tool: "mortar" }), 0, { type: "aim", angle: 0, distance });
+
+    const burst = run(tap(aimed), 1).events.find((event) => event.type === "burst");
+
+    expect(burst?.x).toBeCloseTo(meters);
+  });
+
+  test("a slowed slug crawls at a fraction of its speed until it wears off", () => {
+    const target = { x: 11, z: origin.z };
+    const crawled = (slowed: number) => {
+      const start = testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ ...origin, slowed })] }, one: target, two: target });
+      return (run(start, 2).farm.slugs[0]?.x ?? 0) - origin.x;
+    };
+
+    expect(crawled(5)).toBeCloseTo(crawled(0) * SLOWED_SPEED);
+    expect(crawled(1)).toBeGreaterThan(crawled(5));
+  });
+
+  test("crows are hit at any height, by seeds, bolts and bursts", () => {
+    for (const tool of ["shooter", "crossbow", "mortar"] as const) {
+      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, full: true, slowed: 9 })];
+      const after = run(tap(armed({ tool, aimDistance: 5 }, { crows })), 0.9);
+
+      expect(after.events).toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));
+    }
+  });
+
+  test("a shot waits for the end of a roll", () => {
+    const rolling = applyAction(armed({ tool: "shooter" }), 0, { type: "roll", x: 0, z: -1, seq: 1 });
+
+    const shotAt = (seconds: number) => run(tap(rolling), seconds).events.filter((event) => event.type === "shot").length;
+
+    expect(shotAt(0.2)).toBe(0);
+    expect(shotAt(0.5)).toBe(1);
+  });
+
+  test("a new farm starts with only the Seed Shooter, and enough to shoot with", () => {
+    const fresh = testWorld({ one: { tool: "shooter" } });
+    expect(total(fresh.farm.byproducts)).toBe(START_AMMO);
+    expect(run(tap(fresh), 0.1).events).toContainEqual(expect.objectContaining({ type: "shot", weapon: "shooter", distance: SHOOTER.range }));
+  });
+});
