@@ -26,7 +26,6 @@ function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
   const closer = { ...self, ...squareCenter(square) };
   const standing = view.structures.find((each) => each.square === square);
   const isOnSoil = tileAt(squareCenter(square)) !== null;
-  if (view.players.length < PLAYER_SLOTS.length) return "Building waits for your partner";
   if (standing && canPickUp(world, closer, square)) return "Too far away. Walk closer";
   if (view.phase === "night" && (standing?.kind ?? item) !== "wall") return "Only walls can be moved at night";
   if (inStock(view, item) === 0) return "None left to place. Click one to move it";
@@ -38,10 +37,11 @@ function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
 
 function buildNote(view: View, self: Player, item: Tool & BuildSpot["item"], spot: BuildSpot | null): Note {
   const left = inStock(view, item);
+  if (view.players.length < PLAYER_SLOTS.length) return { click: false, text: "Building waits for your partner", left };
   if (!spot) return { click: false, text: "Point at a square close to you", left };
   const standing = view.structures.find((each) => each.square === spot.square);
   if (spot.click === "place") return { click: true, text: `Place the ${BUILD_NAMES[item]}`, left };
-  if (spot.click === "nothing" || !standing || view.players.length < PLAYER_SLOTS.length) return { click: false, text: whyNot(view, self, spot), left };
+  if (spot.click === "nothing" || !standing) return { click: false, text: whyNot(view, self, spot), left };
   const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
   return { click: true, text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
 }
