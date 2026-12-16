@@ -1,0 +1,395 @@
+import type { Layer } from "./synth";
+
+// Every sound in the game. To replace one with a recording, such as a Kenney file, put the file in
+// client/public/assets/sounds and change that entry's `source` to its address, for example
+//   source: "/assets/sounds/handleCoins.ogg",
+// Its volume is matched to `level` by itself, so nothing else needs to change.
+
+export interface Sound {
+  /** How it should feel. Shown on the sound board. */
+  readonly note: string;
+  /** Loudness in decibels, as the ear hears it. 0 is the loudest there is, and 10 less sounds about half as loud. */
+  readonly level: number;
+  /** Most copies that may sound at once. */
+  readonly voices?: number;
+  /** Heard at full volume from anywhere on the farm, for things nobody may miss. */
+  readonly carries?: boolean;
+  /** Layers to generate it from, or the address of a file. */
+  readonly source: readonly Layer[] | string;
+}
+
+export interface Loop extends Sound {
+  /** Length of one round. Only for generated loops: a file loops at its own length. */
+  readonly seconds: number;
+}
+
+/** Checks a table without losing the names in it. */
+const named = <Name extends string, Entry extends Sound>(table: Readonly<Record<Name, Entry>>) => table;
+
+/** Something struck that rings: a few clean tones, the higher ones dying first. */
+const ring = (pitch: number, fall: number, at = 0, gain = 1): readonly Layer[] => [
+  { wave: "sine", pitch, at, gain, fall },
+  { wave: "sine", pitch: pitch * 2, at, gain: gain * 0.35, fall: fall * 0.6 },
+  { wave: "sine", pitch: pitch * 3.01, at, gain: gain * 0.14, fall: fall * 0.35 },
+];
+
+/** A soft round note, like a wooden marimba bar. */
+const note = (pitch: number, at: number, fall = 0.3, gain = 1): readonly Layer[] => [
+  { wave: "triangle", pitch, at, gain, fall, attack: 0.004 },
+  { wave: "sine", pitch: pitch * 4, at, gain: gain * 0.12, fall: 0.05 },
+];
+
+/** A knuckle or tool on wood. */
+const knock = (pitch: number, at: number, gain = 1): readonly Layer[] => [
+  { wave: "sine", pitch: [pitch * 1.3, pitch], at, gain, fall: 0.07 },
+  { wave: "triangle", pitch: pitch * 2.7, at, gain: gain * 0.3, fall: 0.04 },
+  { wave: "noise", at, gain: gain * 0.5, fall: 0.025, filter: { type: "band", at: pitch * 6, q: 1 } },
+];
+
+/** One syllable of a rooster: a reedy voice through a small beak. */
+const crow = (at: number, hold: number, fall: number, pitch: readonly number[]): readonly Layer[] => [
+  { wave: "saw", pitch, at, attack: 0.025, hold, fall, filter: { type: "band", at: 1350, q: 1.4 }, vibrato: { hertz: 21, depth: 0.02 } },
+  { wave: "saw", pitch, at, attack: 0.025, hold, fall, gain: 0.35, filter: { type: "band", at: 2600, q: 2 }, vibrato: { hertz: 21, depth: 0.02 } },
+  { wave: "triangle", pitch, at, attack: 0.02, hold, fall, gain: 0.3, vibrato: { hertz: 21, depth: 0.02 } },
+];
+
+/** Two horn notes a third apart, as on an old delivery van. */
+const toot = (at: number, hold: number): readonly Layer[] =>
+  [349, 440].flatMap((pitch): readonly Layer[] => [
+    { wave: "saw", pitch: [pitch * 0.97, pitch, pitch, pitch, pitch], at, attack: 0.02, hold, fall: 0.12, filter: { type: "low", at: 1500, q: 0.9 } },
+    { wave: "triangle", pitch, at, attack: 0.02, hold, fall: 0.12, gain: 0.5 },
+  ]);
+
+/** One swell of hot fat. Several at uneven moments make the sizzle breathe. */
+const hiss = (at: number, center: number, gain: number): Layer => ({
+  wave: "noise",
+  at,
+  gain,
+  attack: 0.5,
+  hold: 0.5,
+  fall: 1.6,
+  filter: { type: "band", at: center, q: 0.6 },
+});
+
+const chopStroke = (at: number, pitch: number, gain: number): readonly Layer[] => [
+  ...knock(pitch, at, gain),
+  { wave: "noise", at: at - 0.012, gain: gain * 0.35, fall: 0.03, filter: { type: "band", at: 3400, q: 0.8 } },
+];
+
+export const SOUNDS = named({
+  // --- Farming ---
+  planted: {
+    note: "A seed pressed into loose soil: a soft pat, then crumbs.",
+    level: -29,
+    source: [
+      { wave: "sine", pitch: [190, 80], fall: 0.14 },
+      { wave: "noise", fall: 0.1, gain: 0.6, filter: { type: "low", at: 900 } },
+      { wave: "noise", at: 0.04, fall: 0.025, gain: 0.5, filter: { type: "band", at: 2000, q: 1 }, scatter: { count: 8, over: 0.14, spread: 0.5 } },
+    ],
+  },
+  watered: {
+    note: "A tip of the can: a light shower on soil with a few drops.",
+    level: -28,
+    source: [
+      { wave: "noise", attack: 0.05, hold: 0.14, fall: 0.35, gain: 0.5, filter: { type: "band", at: [3000, 1700], q: 0.6 } },
+      { wave: "noise", attack: 0.06, hold: 0.1, fall: 0.25, gain: 0.35, filter: { type: "low", at: 700 } },
+      { wave: "sine", pitch: [620, 1250], at: 0.06, fall: 0.06, gain: 0.3, scatter: { count: 10, over: 0.4, spread: 0.6 } },
+    ],
+  },
+  harvested: {
+    note: "The best sound on the farm: a pop out of the ground and two happy notes.",
+    level: -24,
+    source: [
+      { wave: "sine", pitch: [150, 620], fall: 0.13, gain: 1.1 },
+      { wave: "noise", fall: 0.09, gain: 0.6, filter: { type: "low", at: 1300 } },
+      { wave: "noise", at: 0.02, fall: 0.03, gain: 0.35, filter: { type: "band", at: 3200, q: 0.8 }, scatter: { count: 7, over: 0.12, spread: 0.4 } },
+      ...note(659, 0.07, 0.22, 0.5),
+      ...note(880, 0.15, 0.4, 0.55),
+    ],
+  },
+  refilled: {
+    note: "Well water glugging into the can, higher as it fills.",
+    level: -26,
+    source: [
+      { wave: "noise", attack: 0.08, hold: 0.45, fall: 0.3, gain: 0.5, filter: { type: "band", at: [600, 1700], q: 1 } },
+      ...[0, 1, 2, 3].map((part): Layer => {
+        const pitch = 240 * 1.28 ** part;
+        return { wave: "sine", pitch: [pitch, pitch * 1.9], at: part * 0.16, fall: 0.1, gain: 0.6, scatter: { count: 3, over: 0.16, spread: 0.2 } };
+      }),
+      { wave: "sine", pitch: [880, 1500], at: 0.78, fall: 0.1, gain: 0.45 },
+    ],
+  },
+  eaten: {
+    note: "Crunch, crunch, gone. A slug finished a crop, and it should sting a little.",
+    level: -25,
+    source: [
+      ...[0, 0.17].map((at): Layer => ({ wave: "noise", at, fall: 0.035, filter: { type: "band", at: 1500, q: 1.2 }, scatter: { count: 9, over: 0.09, spread: 0.6 } })),
+      { wave: "sine", pitch: [330, 110], at: 0.33, fall: 0.16, gain: 0.8 },
+      { wave: "triangle", pitch: [392, 311], at: 0.36, attack: 0.02, fall: 0.4, gain: 0.45 },
+    ],
+  },
+
+  // --- Fighting ---
+  shot: {
+    note: "A springy wooden thunk with a puff of air. A toy with a kick, not a gun.",
+    level: -23,
+    voices: 4,
+    source: [
+      { wave: "sine", pitch: [520, 120], fall: 0.14 },
+      { wave: "triangle", pitch: [300, 90], fall: 0.1, gain: 0.5 },
+      { wave: "noise", fall: 0.09, gain: 0.8, filter: { type: "band", at: [2600, 600], q: 0.8 } },
+    ],
+  },
+  empty: {
+    note: "Two dry clicks. Nothing left to shoot.",
+    level: -30,
+    source: [
+      { wave: "noise", fall: 0.03, filter: { type: "band", at: 1900, q: 2.5 } },
+      { wave: "triangle", pitch: 260, fall: 0.04, gain: 0.5 },
+      { wave: "noise", at: 0.075, fall: 0.04, filter: { type: "band", at: 1250, q: 2.5 } },
+      { wave: "triangle", pitch: 190, at: 0.075, fall: 0.05, gain: 0.5 },
+    ],
+  },
+  hit: {
+    note: "A wet slap. It landed, and there is more slug to go.",
+    level: -27,
+    source: [
+      { wave: "noise", fall: 0.09, filter: { type: "band", at: [1500, 500], q: 1 } },
+      { wave: "sine", pitch: [280, 120], fall: 0.09, gain: 0.8 },
+      { wave: "sine", pitch: [480, 900], at: 0.02, fall: 0.06, gain: 0.35 },
+    ],
+  },
+  killed: {
+    note: "A fat, squelchy pop with a few drips. Worth the ammo.",
+    level: -22,
+    source: [
+      { wave: "sine", pitch: [170, 760], fall: 0.16 },
+      { wave: "sine", pitch: [150, 55], fall: 0.18, gain: 0.8 },
+      { wave: "noise", fall: 0.2, gain: 0.8, filter: { type: "band", at: [600, 2400], q: 1.4 } },
+      { wave: "sine", pitch: [480, 1050], at: 0.08, fall: 0.06, gain: 0.5, scatter: { count: 7, over: 0.2, spread: 0.5 } },
+    ],
+  },
+  downed: {
+    note: "A thud and three sinking notes. Somebody needs help now.",
+    level: -20,
+    carries: true,
+    source: [
+      { wave: "sine", pitch: [150, 45], fall: 0.3, gain: 1.2 },
+      { wave: "noise", fall: 0.18, gain: 0.6, filter: { type: "low", at: 600 } },
+      ...note(440, 0.12, 0.35, 0.8),
+      ...note(392, 0.3, 0.35, 0.8),
+      { wave: "triangle", pitch: [311, 311, 294], at: 0.48, attack: 0.01, hold: 0.15, fall: 0.7, gain: 0.9, vibrato: { hertz: 5, depth: 0.02 } },
+    ],
+  },
+  revived: {
+    note: "Back on your feet: a warm run upward.",
+    level: -21,
+    carries: true,
+    source: [
+      { wave: "noise", attack: 0.2, fall: 0.3, gain: 0.12, filter: { type: "band", at: [700, 2600], q: 0.8 } },
+      ...note(392, 0, 0.3, 0.8),
+      ...note(523, 0.1, 0.3, 0.8),
+      ...note(659, 0.2, 0.35, 0.8),
+      ...note(784, 0.3, 0.8, 0.9),
+      { wave: "triangle", pitch: 392, at: 0.3, attack: 0.02, fall: 0.8, gain: 0.5 },
+    ],
+  },
+
+  // --- Walking ---
+  stepGrass: {
+    note: "A soft brush through grass. Felt more than heard.",
+    level: -44,
+    source: [
+      { wave: "noise", attack: 0.02, fall: 0.11, gain: 0.7, filter: { type: "band", at: [1500, 2600], q: 0.5 } },
+      { wave: "sine", pitch: [120, 65], fall: 0.07, gain: 0.7 },
+    ],
+  },
+  stepSoil: {
+    note: "A dull press into tilled soil.",
+    level: -44,
+    source: [
+      { wave: "sine", pitch: [140, 60], fall: 0.1 },
+      { wave: "noise", attack: 0.006, fall: 0.1, gain: 0.8, filter: { type: "low", at: 650 } },
+      { wave: "noise", at: 0.02, fall: 0.02, gain: 0.3, filter: { type: "band", at: 1400, q: 1 }, scatter: { count: 5, over: 0.07, spread: 0.5 } },
+    ],
+  },
+  stepPath: {
+    note: "A firmer tap on packed dirt, with a little grit.",
+    level: -43,
+    source: [
+      { wave: "sine", pitch: [210, 95], fall: 0.06 },
+      { wave: "noise", fall: 0.045, gain: 0.8, filter: { type: "band", at: 1300, q: 0.8 } },
+      { wave: "noise", at: 0.015, fall: 0.014, gain: 0.45, filter: { type: "band", at: 3000, q: 1 }, scatter: { count: 7, over: 0.07, spread: 0.4 } },
+    ],
+  },
+
+  // --- Buttons and company ---
+  hover: {
+    note: "Barely there: a fingertip on wood.",
+    level: -44,
+    voices: 2,
+    source: [
+      { wave: "triangle", pitch: 740, fall: 0.04 },
+      { wave: "noise", fall: 0.012, gain: 0.4, filter: { type: "band", at: 2200, q: 1 } },
+    ],
+  },
+  press: {
+    note: "A wooden key going down.",
+    level: -33,
+    voices: 2,
+    source: [...knock(330, 0), { wave: "triangle", pitch: [620, 520], fall: 0.07, gain: 0.35 }],
+  },
+  ready: {
+    note: "Two sure notes: I am in.",
+    level: -27,
+    source: [...note(523, 0, 0.25), ...note(784, 0.11, 0.5), ...ring(1568, 0.4, 0.11, 0.12)],
+  },
+  partnerJoined: {
+    note: "Two knocks at the gate and a bright hello.",
+    level: -26,
+    source: [...knock(210, 0), ...knock(225, 0.14), ...note(587, 0.34, 0.3, 0.8), ...note(880, 0.46, 0.6, 0.8)],
+  },
+  partnerLeft: {
+    note: "The gate latch, and the same two notes going down.",
+    level: -28,
+    source: [...note(880, 0, 0.3, 0.7), ...note(587, 0.13, 0.5, 0.8), ...knock(170, 0.4, 0.9)],
+  },
+
+  // --- Time of day. The names match the phases. ---
+  morning: {
+    note: "A rooster somewhere behind the barn.",
+    level: -26,
+    voices: 1,
+    source: [
+      ...crow(0, 0.05, 0.1, [520, 720, 640]),
+      ...crow(0.19, 0.02, 0.08, [600, 660]),
+      ...crow(0.32, 0.09, 0.14, [680, 900, 800]),
+      ...crow(0.6, 0.42, 0.55, [760, 1010, 1000, 960, 820, 600, 480]),
+    ],
+  },
+  dusk: {
+    note: "One soft bell across the fields, and its echo. Time to head back.",
+    level: -26,
+    voices: 1,
+    source: [1, 0.35].flatMap((gain, strike): readonly Layer[] => [
+      ...ring(392, 2.6, strike * 1.3, gain),
+      { wave: "sine", pitch: 196, at: strike * 1.3, attack: 0.02, fall: 3, gain: gain * 0.5 },
+      { wave: "sine", pitch: 466, at: strike * 1.3, fall: 1.6, gain: gain * 0.3 },
+      { wave: "noise", at: strike * 1.3, fall: 0.03, gain: gain * 0.2, filter: { type: "band", at: 1200, q: 1 } },
+    ]),
+  },
+  night: {
+    note: "Two low notes rubbing against each other. Something is in the grass.",
+    level: -24,
+    voices: 1,
+    source: [
+      { wave: "sine", pitch: [110, 42], fall: 0.7, gain: 1 },
+      ...[98, 103.8, 196, 207.7].map((pitch): Layer => ({
+        wave: "saw", pitch: [pitch, pitch, pitch * 0.94], attack: 0.5, hold: 0.3, fall: 2, gain: 0.4, filter: { type: "low", at: [350, 1300, 300], q: 1 },
+      })),
+      ...[622, 659].map((pitch): Layer => ({
+        wave: "triangle", pitch: [pitch, pitch, pitch * 0.94], at: 0.35, attack: 0.5, hold: 0.1, fall: 1.4, gain: 0.16, vibrato: { hertz: 6, depth: 0.02 },
+      })),
+    ],
+  },
+
+  // --- Kitchen and money ---
+  ding: {
+    note: "The bell on a kitchen counter. Come and get it.",
+    level: -22,
+    carries: true,
+    source: [...ring(1319, 1.1), ...ring(1323, 1.1, 0, 0.5), { wave: "noise", fall: 0.012, gain: 0.3, filter: { type: "band", at: 2600, q: 1 } }],
+  },
+  burnt: {
+    note: "A sad poof of smoke, and a note that gives up.",
+    level: -23,
+    carries: true,
+    source: [
+      { wave: "noise", attack: 0.025, hold: 0.05, fall: 0.6, filter: { type: "low", at: [2200, 900, 250], q: 0.8 } },
+      { wave: "sine", pitch: [210, 55], fall: 0.3, gain: 0.9 },
+      { wave: "triangle", pitch: [370, 349, 233], at: 0.12, attack: 0.02, hold: 0.1, fall: 0.5, gain: 0.45 },
+    ],
+  },
+  delivered: {
+    note: "A dish set down in the crate: wood, china, done.",
+    level: -25,
+    source: [
+      ...knock(150, 0, 1.2),
+      ...ring(1480, 0.16, 0.03, 0.3),
+      ...note(523, 0.09, 0.25, 0.6),
+      ...note(659, 0.18, 0.45, 0.7),
+    ],
+  },
+  vanHorn: {
+    note: "Toot, toot: a friendly old van at the gate.",
+    level: -20,
+    carries: true,
+    voices: 1,
+    source: [...toot(0, 0.07), ...toot(0.24, 0.3)],
+  },
+  celebration: {
+    note: "The tip or the streak came in: a quick run up, a chord, and glitter.",
+    level: -21,
+    voices: 1,
+    source: [
+      ...note(523, 0, 0.25, 0.7),
+      ...note(659, 0.08, 0.25, 0.7),
+      ...note(784, 0.16, 0.25, 0.7),
+      ...[523, 659, 784, 1047].flatMap((pitch) => note(pitch, 0.26, 1, 0.55)),
+      { wave: "sine", pitch: 2093, at: 0.28, fall: 0.14, gain: 0.14, scatter: { count: 14, over: 0.7, spread: 0.6 } },
+    ],
+  },
+  seedsBought: {
+    note: "A paper packet shaken once, and a coin on the counter.",
+    level: -28,
+    source: [
+      { wave: "noise", fall: 0.03, gain: 0.8, filter: { type: "band", at: 3000, q: 0.9 }, scatter: { count: 16, over: 0.2, spread: 0.5 } },
+      ...ring(1175, 0.25, 0.2, 0.5),
+      ...ring(1568, 0.4, 0.27, 0.5),
+    ],
+  },
+  noMoney: {
+    note: "Two low wooden thuds. No, but no hard feelings.",
+    level: -28,
+    voices: 1,
+    source: [...knock(196, 0), ...note(233, 0, 0.14, 0.7), ...knock(155, 0.14), ...note(185, 0.14, 0.22, 0.7)],
+  },
+});
+
+export const LOOPS = named({
+  chop: {
+    note: "A knife working steadily on a board, never quite even.",
+    level: -28,
+    seconds: 1.16,
+    source: [...chopStroke(0.02, 300, 1), ...chopStroke(0.31, 285, 0.8), ...chopStroke(0.59, 310, 0.95), ...chopStroke(0.89, 290, 0.75)],
+  },
+  sizzle: {
+    note: "A pan at work: a low hiss that breathes, with small spits.",
+    level: -36,
+    seconds: 4,
+    source: [
+      ...[0, 0.9, 1.7, 2.5, 3.2].map((at, index) => hiss(at, [4200, 3400, 4600, 3700, 4000][index] ?? 4000, 0.6)),
+      { wave: "noise", fall: 0.012, gain: 1.2, filter: { type: "band", at: 3000, q: 1.5 }, scatter: { count: 90, over: 4, spread: 0.7 } },
+      { wave: "sine", pitch: [240, 420], fall: 0.05, gain: 0.25, scatter: { count: 26, over: 4, spread: 0.5 } },
+    ],
+  },
+  alarm: {
+    note: "Beep beep. It cuts through a fight, and stops the moment you get there.",
+    level: -19,
+    seconds: 0.72,
+    source: [0, 0.16].flatMap((at): readonly Layer[] => [
+      { wave: "triangle", pitch: 1047, at, attack: 0.006, hold: 0.07, fall: 0.06 },
+      { wave: "sine", pitch: 2093, at, attack: 0.006, hold: 0.07, fall: 0.05, gain: 0.35 },
+      { wave: "sine", pitch: 523, at, attack: 0.006, hold: 0.07, fall: 0.06, gain: 0.4 },
+    ]),
+  },
+  coins: {
+    note: "Coins tumbling into the till for as long as the number climbs.",
+    level: -30,
+    seconds: 0.42,
+    source: [1319, 1568, 1397, 1760, 1480].flatMap((pitch, index) => ring(pitch, 0.12, index * 0.083 + (index % 2) * 0.012, 0.8 + (index % 3) * 0.1)),
+  },
+});
+
+export type SoundName = keyof typeof SOUNDS;
+export type LoopName = keyof typeof LOOPS;
