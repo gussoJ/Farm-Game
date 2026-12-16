@@ -17,7 +17,7 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
-import type { World } from "../../shared/state";
+import { newFarm, type World } from "../../shared/state";
 import { FarmServer } from "./farm";
 
 interface FakeConnection {
@@ -211,7 +211,7 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   startDay(ann, bob);
   say(ann, { type: "move", x: 0, z: 1, seq: 1 });
   vi.advanceTimersByTime(200);
-  say(ann, { type: "use", tool: "seeds", tile: 2 });
+  say(ann, { type: "use", tool: "seeds", tile: 2, crop: "carrot" });
   leave(ann);
   leave(bob);
 
@@ -234,11 +234,23 @@ test("saves every thirty seconds during play, not every tick", () => {
   expect(put).toHaveBeenCalledTimes(2);
 });
 
-test("a save from an unknown version is left alone", async () => {
-  saved.set("save", { farm: { version: 2 }, seats: {} });
+test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the new form", async () => {
+  const { seeds, crops, byproducts, ...rest } = newFarm(4);
+  saved.set("save", { farm: { ...rest, version: 1, day: 3, seeds: 5, carrots: 8, ammo: 20 }, seats: { 0: tokenOf("ann") } });
+  farm = await boot();
 
-  await expect(boot()).rejects.toThrow("Unknown save version 2");
-  expect(saved.get("save")).toEqual({ farm: { version: 2 }, seats: {} });
+  const [welcome] = join("ann", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view).toMatchObject({ day: 3, crops: { carrot: 8 }, seeds: { carrot: 5 } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 2, crops: { carrot: 8 } } });
+});
+
+test("a save from an unknown version is left alone", async () => {
+  saved.set("save", { farm: { version: 99 }, seats: {} });
+
+  await expect(boot()).rejects.toThrow("Unknown save version 99");
+  expect(saved.get("save")).toEqual({ farm: { version: 99 }, seats: {} });
 });
 
 test("frees the seat of a player who went silent, and keeps the one still there", () => {

@@ -1,6 +1,6 @@
 import type { Action } from "./actions";
 import type { Snapshot, View } from "./snapshot";
-import type { Axis, Slot, Tool } from "./state";
+import { type Axis, type CropId, type DishId, NO_CROPS, NO_DISHES, type Slot, type Tool } from "./state";
 import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from "./tuning";
 
 export type ClientMessage =
@@ -48,6 +48,8 @@ export function encode(message: ServerMessage): string {
 const isAxis = (value: unknown): value is Axis => value === -1 || value === 0 || value === 1;
 const isTool = (value: unknown): value is Tool => value === "seeds" || value === "can" || value === "shooter";
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+const isCrop = (value: unknown): value is CropId => typeof value === "string" && Object.hasOwn(NO_CROPS, value);
+const isDish = (value: unknown): value is DishId => typeof value === "string" && Object.hasOwn(NO_DISHES, value);
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** Checks an untrusted message. Returns null if anything about it is wrong. */
@@ -61,7 +63,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
   if (typeof data !== "object" || data === null) return null;
   const { type, ...rest } = data as Record<string, unknown>;
-  const { x, z, seq, t, angle, tool, tile, down, ready, token, create } = rest;
+  const { x, z, seq, t, angle, tool, tile, down, ready, token, create, crop, dish, count } = rest;
   switch (type) {
     case "join": {
       const name = cleanName(rest["name"]);
@@ -77,13 +79,19 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case "tool":
       return isTool(tool) ? { type, tool } : null;
     case "use":
-      return (tool === "seeds" || tool === "can") && isWhole(tile) ? { type, tool, tile } : null;
+      if (!isWhole(tile)) return null;
+      if (tool === "seeds") return isCrop(crop) ? { type, tool, tile, crop } : null;
+      return tool === "can" ? { type, tool, tile } : null;
     case "shoot":
       return isFlag(down) ? { type, down } : null;
     case "interact":
-      return isFlag(down) && (tile === null || isWhole(tile)) ? { type, down, tile } : null;
+      return isFlag(down) && (tile === null || isWhole(tile)) && (dish === null || isDish(dish))
+        ? { type, down, tile, dish }
+        : null;
     case "ready":
       return isFlag(ready) ? { type, ready } : null;
+    case "buy":
+      return isCrop(crop) && isWhole(count) ? { type, crop, count } : null;
     default:
       return null;
   }

@@ -1,5 +1,23 @@
-import { distance, type GameEvent, mapChanged, nearest, type Player, type Shot, type Slug, type World } from "./state";
+import {
+  type CropCounts,
+  type CropId,
+  distance,
+  type GameEvent,
+  mapChanged,
+  nearest,
+  type Player,
+  type Shot,
+  type Slug,
+  total,
+  type World,
+} from "./state";
 import { PLAYER_MAX_HP, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP, SHOOTER, SLUG } from "./tuning";
+
+/** Uses up one piece of whatever there is most of. */
+function spendAmmo(byproducts: CropCounts): CropCounts {
+  const [most] = (Object.entries(byproducts) as [CropId, number][]).sort(([, a], [, b]) => b - a);
+  return most ? { ...byproducts, [most[0]]: most[1] - 1 } : byproducts;
+}
 
 function pullTriggers(world: World, seconds: number): World {
   let { farm } = world;
@@ -7,11 +25,11 @@ function pullTriggers(world: World, seconds: number): World {
   const events = [...world.events];
   const players = mapChanged(world.players, (player) => {
     const cooldown = Math.max(0, player.cooldown - seconds);
-    if (!(player.firing || player.tapped) || cooldown > 0 || farm.ammo === 0) {
+    if (!(player.firing || player.tapped) || cooldown > 0 || total(farm.byproducts) === 0) {
       return cooldown === player.cooldown ? player : { ...player, cooldown };
     }
     const { slot, x, z, angle } = player;
-    farm = { ...farm, ammo: farm.ammo - 1 };
+    farm = { ...farm, byproducts: spendAmmo(farm.byproducts) };
     shots.push({ slot, x, z, angle, range: SHOOTER.range });
     events.push({ type: "shot", slot, x, z, angle });
     return { ...player, tapped: false, cooldown: SHOOTER.cooldown };
@@ -63,7 +81,7 @@ function bite(world: World, seconds: number): World {
     const hp = Math.max(0, player.hp - biting * SLUG.biteDamage * seconds);
     if (hp > 0) return { ...player, hp };
     events.push({ type: "downed", slot: player.slot });
-    return { ...player, hp, firing: false, tapped: false, reviving: false };
+    return { ...player, hp, firing: false, tapped: false, reviving: false, chopping: null };
   });
   return players === world.players ? world : { ...world, players, events: [...world.events, ...events] };
 }
