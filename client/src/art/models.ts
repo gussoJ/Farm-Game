@@ -43,16 +43,18 @@ const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene,
 /** Loads every model the farm needs. About 3 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
-  const [props, farmer, slug, crow] = await Promise.all(
-    ["props.glb", "farmer.glb", "slug.glb", "crow.glb"].map((file) => loader.loadAsync(file)),
+  const [farmer, slug, crow, ...props] = await Promise.all(
+    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!props || !farmer || !slug || !crow) throw new Error("A model file is missing");
+  if (!farmer || !slug || !crow) throw new Error("A model file is missing");
 
   const painted = new Map(
-    props.scene.children.map((group) => {
-      const parts = meshesIn(group).map((mesh) => paint(mesh.geometry, propColor(group.name, materialName(mesh))));
-      return [group.name, merge(parts)];
-    }),
+    props
+      .flatMap(({ scene }) => scene.children)
+      .map((group) => {
+        const parts = meshesIn(group).map((mesh) => paint(mesh.geometry, propColor(group.name, materialName(mesh))));
+        return [group.name, merge(parts)];
+      }),
   );
   return {
     prop: (name) => {

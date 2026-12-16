@@ -41,6 +41,7 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
   Brown: "wood",
   Wood: "wood",
   LightWood: "soil",
+  DarkWood: "mud",
   Berry: "red",
   Cyan: "blue",
   Yellow: "gold",

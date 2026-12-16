@@ -41,8 +41,8 @@ function swell(geometry, factor) {
   return geometry;
 }
 
-/** One mesh per model, with one part per material. */
-async function prop({ name, file, fruit }) {
+/** The triangles of an FBX file in meters, by material. Triangles do not share points. */
+async function partsOf(file) {
   const root = await new FBXLoader().loadAsync(urlOf(file));
   root.scale.multiplyScalar(FBX_SCALE);
   root.updateMatrixWorld(true);
@@ -62,16 +62,74 @@ async function prop({ name, file, fruit }) {
       parts.set(material, [...(parts.get(material) ?? []), part]);
     }
   }
-  if (fruit && !parts.has(fruit.material)) throw new Error(`${name} has no ${fruit.material} fruit`);
+  return new Map([...parts].map(([material, geometries]) => [material, mergeGeometries(geometries)]));
+}
+
+/** One mesh per model, with one part per material. */
+function assemble(name, parts) {
   const group = new THREE.Group();
   group.name = name;
-  for (const [material, geometries] of parts) {
-    const part = mergeGeometries(geometries);
-    const mesh = new THREE.Mesh(mergeVertices(fruit?.material === material ? swell(part, fruit.size) : part), named(material));
+  for (const [material, geometry] of parts) {
+    const mesh = new THREE.Mesh(mergeVertices(geometry), named(material));
     mesh.name = `${name}_${material}`;
     group.add(mesh);
   }
   return group;
+}
+
+async function prop({ name, file, fruit }) {
+  const parts = await partsOf(file);
+  if (fruit) {
+    if (!parts.has(fruit.material)) throw new Error(`${name} has no ${fruit.material} fruit`);
+    swell(parts.get(fruit.material), fruit.size);
+  }
+  return assemble(name, parts);
+}
+
+/** Keeps only the triangles whose middle lies inside a box. */
+function inside(geometry, [low, high]) {
+  const box = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
+  const { position, normal } = geometry.attributes;
+  const corner = (index) => new THREE.Vector3().fromBufferAttribute(position, index);
+  const kept = Array.from({ length: position.count }, (_, index) => index).filter((index) => {
+    const first = index - (index % 3);
+    return box.containsPoint(corner(first).add(corner(first + 1)).add(corner(first + 2)).divideScalar(3));
+  });
+  const result = new THREE.BufferGeometry();
+  for (const [key, source] of Object.entries({ position, normal })) {
+    const values = kept.flatMap((index) => [source.getX(index), source.getY(index), source.getZ(index)]);
+    result.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
+  }
+  return result;
+}
+
+const turned = (degrees) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...degrees.map(THREE.MathUtils.degToRad)));
+
+/** One piece of a kit: turned upright, sized in meters, leaned over, then put in place by the middle of its base. */
+async function piece({ file, colors, keep, turn = [0, 0, 0], size, lean = [0, 0, 0], at = [0, 0, 0] }) {
+  const parts = [...(await partsOf(file))]
+    .filter(([material]) => colors[material])
+    .map(([material, geometry]) => [colors[material], (keep ? inside(geometry, keep) : geometry).applyMatrix4(turned(turn))]);
+  const box = new THREE.Box3();
+  for (const [, geometry] of parts) box.union(new THREE.Box3().setFromBufferAttribute(geometry.attributes.position));
+  if (box.isEmpty()) throw new Error(`Nothing left of ${file}`);
+  const full = box.getSize(new THREE.Vector3());
+  const middle = box.getCenter(new THREE.Vector3());
+  const place = new THREE.Matrix4()
+    .makeTranslation(...at)
+    .multiply(turned(lean))
+    .multiply(new THREE.Matrix4().makeScale(size[0] / full.x, size[1] / full.y, size[2] / full.z))
+    .multiply(new THREE.Matrix4().makeTranslation(-middle.x, -box.min.y, -middle.z));
+  return parts.map(([material, geometry]) => [material, geometry.applyMatrix4(place)]);
+}
+
+/** A new model put together from pieces of the packs' models. */
+async function kit({ name, pieces }) {
+  const parts = new Map();
+  for (const each of pieces) {
+    for (const [material, geometry] of await piece(each)) parts.set(material, [...(parts.get(material) ?? []), geometry]);
+  }
+  return assemble(name, new Map([...parts].map(([material, geometries]) => [material, mergeGeometries(geometries)])));
 }
 
 /** Drops animation tracks that never differ from the resting pose. Most do not, and they are most of the file. */
@@ -194,7 +252,7 @@ async function build(job) {
   if (job.kind === "slug") return monster({ ...job, name: "Slug" });
   if (job.kind === "crow") return crow(job);
   const scene = new THREE.Scene();
-  for (const model of job.models) scene.add(await prop(model));
+  for (const model of job.models) scene.add(await (model.pieces ? kit(model) : prop(model)));
   return { scene, animations: [], notes: [`${job.models.length} models`] };
 }
 
