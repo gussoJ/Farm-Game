@@ -1,3 +1,4 @@
+import { orderFor } from "./economy";
 import { EMPTY_REPORT, type Farm, newFarm, NO_CROPS, type Report, type Slug, type Tile } from "./state";
 
 /** What milestone 1 saved. Never change this: real farms on the server still look like it. */
@@ -19,9 +20,12 @@ interface FarmV1 {
 }
 
 function fromV1({ seeds, carrots, ammo, report, slugs, version, ...kept }: FarmV1): Farm {
+  const [order, random] = orderFor(kept.day, kept.random);
   return {
     ...newFarm(kept.random),
     ...kept,
+    order,
+    random,
     slugs: slugs.map((slug) => ({ ...slug, full: false })),
     seeds: { ...NO_CROPS, carrot: seeds },
     crops: { ...NO_CROPS, carrot: carrots },

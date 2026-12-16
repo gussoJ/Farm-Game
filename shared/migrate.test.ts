@@ -1,25 +1,9 @@
 import { expect, test } from "vitest";
 import { upgradeFarm } from "./migrate";
+import { orderFor } from "./economy";
+import { SAVED_IN_M1 } from "./savedInM1";
 import { newFarm } from "./state";
 import { run, testWorld } from "./testWorld";
-
-/** Exactly what milestone 1 saved, written out by hand so it can never change along with the code. */
-const SAVED_IN_M1 = {
-  version: 1,
-  day: 5,
-  phase: "night",
-  secondsLeft: 61.5,
-  seeds: 7,
-  carrots: 9,
-  ammo: 33,
-  tiles: Array.from({ length: 24 }, (_, index) => ({ crop: index < 3 ? "carrot" : null, grown: index === 0 ? 2 : 0, watered: index === 1 })),
-  slugs: [{ id: 12, x: 3, z: -4, hp: 15, eating: 0 }],
-  slugsToCome: 4,
-  nextSlugIn: 9.5,
-  report: { harvested: 2, eaten: 1, trampled: 0 },
-  nextId: 13,
-  random: 987654,
-};
 
 test("a farm saved in milestone 1 keeps everything it had", () => {
   const farm = upgradeFarm(SAVED_IN_M1);
@@ -48,6 +32,24 @@ test("an upgraded farm has everything a new one has, and can be played on", () =
   const away = { x: 11, z: 11 };
   const next = run(testWorld({ farm, one: away, two: away }), 62);
   expect(next.farm).toMatchObject({ phase: "morning", day: 6 });
+});
+
+test.each(["morning", "day", "dusk", "night"])("a farm saved during the %s opens, saves, opens again and plays on", (phase) => {
+  const saved = { ...SAVED_IN_M1, phase, secondsLeft: phase === "morning" ? 0 : 30 };
+
+  const reopened = upgradeFarm(JSON.parse(JSON.stringify(upgradeFarm(saved))));
+
+  expect(reopened).toEqual(upgradeFarm(saved));
+  const ready = { x: 11, z: 11, ready: true };
+  const later = run(testWorld({ farm: reopened, one: ready, two: ready }), 5);
+  expect(later.farm.day).toBeGreaterThanOrEqual(SAVED_IN_M1.day);
+  expect(later.farm.crops.carrot).toBe(SAVED_IN_M1.carrots);
+});
+
+test("an upgraded farm gets an order that fits its day", () => {
+  const farm = upgradeFarm({ ...SAVED_IN_M1, day: 12 });
+
+  expect(farm.order).toEqual(orderFor(12, SAVED_IN_M1.random)[0]);
 });
 
 test("a current farm is left exactly as it is", () => {

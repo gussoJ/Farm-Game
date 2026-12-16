@@ -18,6 +18,7 @@ interface Options {
 }
 
 export interface FarmClient extends Connection {
+  /** The farm right now, with the clock and stoves running on between messages. */
   readonly view: () => View | null;
   readonly self: () => Player | undefined;
   readonly partner: () => Player | undefined;
@@ -25,6 +26,16 @@ export interface FarmClient extends Connection {
   readonly secondsLeft: () => number;
   /** The stoves right now, with cooking times that keep counting between messages. */
   readonly stoves: () => readonly (Pot | null)[];
+}
+
+/** The farm `seconds` after the last message. It stands still in the morning and while a player is missing. */
+export function viewAfter(view: View, seconds: number): View {
+  if (view.players.length < PLAYER_SLOTS.length || view.phase === "morning") return view;
+  return {
+    ...view,
+    secondsLeft: Math.max(0, view.secondsLeft - seconds),
+    stoves: view.stoves.map((pot) => pot && { ...pot, seconds: pot.seconds + seconds }),
+  };
 }
 
 /** Joins a farm and keeps a complete, current copy of it. */
@@ -54,23 +65,15 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent }: 
     },
   });
 
-  /** Seconds of farm time since the last clock message. The farm stands still in the morning and without a partner. */
-  const sinceTimed = ({ players, phase }: View): number => {
-    const running = players.length === PLAYER_SLOTS.length && phase !== "morning";
-    return running ? (performance.now() - timedAt) / 1000 : 0;
-  };
+  const now = (): View | null => view && viewAfter(view, (performance.now() - timedAt) / 1000);
 
   return {
     ...connection,
-    view: () => view,
+    view: now,
     self: () => view?.players.find((player) => player.slot === slot),
     partner: () => view?.players.find((player) => player.slot !== slot),
-    secondsLeft: () => (view ? Math.max(0, view.secondsLeft - sinceTimed(view)) : 0),
-    stoves: () => {
-      if (!view) return [];
-      const passed = sinceTimed(view);
-      return view.stoves.map((pot) => pot && { ...pot, seconds: pot.seconds + passed });
-    },
+    secondsLeft: () => now()?.secondsLeft ?? 0,
+    stoves: () => now()?.stoves ?? [],
   };
 }
 

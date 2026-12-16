@@ -98,7 +98,8 @@ export function orderFor(day: number, random: number): readonly [order: DishCoun
 export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: CropId, count: number): World {
   const { farm } = world;
   const price = CROPS[crop].seedPrice * count;
-  if (farm.phase !== "morning" || count < 1 || count > MAX_SEEDS_PER_PURCHASE || price > farm.money) return world;
+  const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
+  if (farm.phase !== "morning" || !isFairCount || price > farm.money) return world;
   return {
     ...world,
     farm: { ...farm, money: farm.money - price, seeds: { ...farm.seeds, [crop]: farm.seeds[crop] + count } },

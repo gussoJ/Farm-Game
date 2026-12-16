@@ -58,7 +58,7 @@ export class FarmServer extends Server<Env> {
   /** Null until someone creates this farm. */
   private world: World | null = null;
   private seats: Seats = {};
-  /** Players who dropped out, so reconnecting does not heal them or move them. Not saved. */
+  /** Players who dropped out during this phase, so reconnecting does not heal them or empty their hands. Not saved. */
   private readonly away = new Map<string, Player>();
   private tickCount = 0;
   /** The last world players were told about. */
@@ -69,7 +69,10 @@ export class FarmServer extends Server<Env> {
   override async onStart(): Promise<void> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
     if (!save) return;
-    this.world = { farm: upgradeFarm(save.farm), players: [], shots: [], events: [] };
+    const farm = upgradeFarm(save.farm);
+    // Keeps the old save, so the game can go back to its previous version without losing farms.
+    if (farm !== save.farm) await this.ctx.storage.put(`save-before-version-${farm.version}`, save);
+    this.world = { farm, players: [], shots: [], events: [] };
     this.seats = save.seats;
   }
 
@@ -132,12 +135,8 @@ export class FarmServer extends Server<Env> {
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
     const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
-    const returning = this.away.get(token);
+    const player: Player = { ...(this.away.get(token) ?? newPlayer(slot, name)), slot, name };
     this.away.delete(token);
-    // Everyone wakes up healthy in the morning, including someone who dropped out while downed.
-    const kept = world.farm.phase === "morning" ? undefined : returning;
-    const carrying = world.farm.phase === "day" ? (kept?.carrying ?? null) : null;
-    const player: Player = { ...(kept ?? newPlayer(slot, name)), carrying, slot, name };
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
     this.change({ ...world, players: [...world.players, player] });
@@ -168,6 +167,8 @@ export class FarmServer extends Server<Env> {
 
   /** Makes `next` the current world and tells every player what is different since the last time. */
   private change(next: World): void {
+    // What someone held or suffered belongs to the phase they left in.
+    if (this.published?.farm.phase !== next.farm.phase) this.away.clear();
     const snapshot = this.published && diff(this.published, next, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
@@ -205,8 +206,8 @@ export class FarmServer extends Server<Env> {
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
     const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, chopping: null, ready: false } as const;
-    this.away.set(session.token, { ...leaving, ...idle });
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
+    this.away.set(session.token, { ...leaving, ...idle });
     if (this.world.players.length > 0) return;
     // An empty farm must not keep ticking: running time counts against the free plan.
     clearInterval(this.timer ?? null);

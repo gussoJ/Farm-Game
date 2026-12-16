@@ -162,7 +162,7 @@ describe("orders", () => {
     }
   });
 
-  test("a new pair can fill every order of the first week with carrots alone until other dishes join", () => {
+  test("the row a new farm starts with is enough for the second day's order", () => {
     let farm = newFarm(1);
     expect(total(farm.order)).toBe(1);
     // Day 1: water the row that is already growing. Day 2: harvest it.
@@ -182,6 +182,13 @@ describe("orders", () => {
       }
     }
     expect([...seen].sort()).toEqual(["pie", "sauce", "soup"]);
+  });
+
+  test("never ask for a dish sooner than its crop can ripen when bought on the second morning", () => {
+    for (const dish of ["sauce", "pie"] as const) {
+      const slowest = Math.max(...(Object.keys(DISHES[dish].needs) as (keyof typeof CROPS)[]).map((crop) => CROPS[crop].days));
+      expect(DISH_FROM_DAY[dish]).toBeGreaterThanOrEqual(2 + slowest);
+    }
   });
 
   test("a new one is ready each morning, and stays the same all day", () => {
@@ -211,6 +218,11 @@ describe("the morning shop", () => {
 
     expect(after.farm.money).toBe(0);
     expect(after.farm.seeds.pumpkin).toBe(1);
+  });
+
+  test.each([0, -1, 1.5, NaN, Infinity, 1000])("refuses to sell %d seeds", (count) => {
+    const before = morning(1_000_000);
+    expect(applyAction(before, 0, { type: "buy", crop: "carrot", count })).toBe(before);
   });
 
   test("is closed once the day starts", () => {
