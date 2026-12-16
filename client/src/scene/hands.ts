@@ -7,7 +7,8 @@ import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 /** Everything here is measured from the chest, in meters: to the farmer's left, up, and ahead. */
 type Offset = readonly [left: number, up: number, ahead: number];
 
-const DISH = { at: [0, -0.06, 0.47], scale: 0.78, hands: 0.24 } as const;
+/** Held out and high, so the food still shows over the hat when the farmer walks away from the camera. */
+const DISH = { at: [0, 0.1, 0.56], scale: 0.78, hands: 0.24 } as const;
 const CAN = { at: [-0.3, -0.5, 0.2], pouring: [-0.16, -0.2, 0.46], tilt: 0.85, handle: 0.5, scale: 0.95 } as const;
 const BAG = { at: [0.17, -0.42, 0.33], scale: 0.85 } as const;
 /** The free hand while sowing: into the bag, then out over the soil. */

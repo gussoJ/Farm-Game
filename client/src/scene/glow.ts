@@ -1,17 +1,34 @@
-import { BackSide, BufferGeometry, Color, type Matrix4, Mesh, ShaderMaterial } from "three";
+import {
+  AlwaysStencilFunc,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  type Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  NotEqualStencilFunc,
+  ReplaceStencilOp,
+  ShaderMaterial,
+} from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { PALETTE } from "../art/palette";
 
 /** Width of the line around the thing in reach, in meters, and how much of that comes and goes. */
-const WIDTH = 0.055;
-const BREATH = 0.016;
+const WIDTH = 0.062;
+const BREATH = 0.014;
 const BREATHS_PER_SECOND = 1.1;
 const EASE_RATE = 14;
 /** A little brighter than cream, but not so bright that it blooms. */
-const BRIGHTNESS = 1.15;
+const BRIGHTNESS = 1.2;
+/** Keeps the line above the ground, where a plain wider copy would sink into it. */
+const GROUND = 0.03;
+/** After everything solid, so the mask knows what is in front. */
+const ORDER = 5;
 
 /** Something that can be outlined. */
 export interface Outlined {
+  /** A closed shape, without gaps to look through. */
   readonly geometry: BufferGeometry;
   readonly matrix: Matrix4;
 }
@@ -21,6 +38,7 @@ const vertexShader = /* glsl */ `
   void main() {
     vec4 place = modelMatrix * vec4(position, 1.0);
     place.xyz += normalize(mat3(modelMatrix) * normal) * width;
+    place.y = max(place.y, ${GROUND.toFixed(2)});
     gl_Position = projectionMatrix * viewMatrix * place;
   }
 `;
@@ -44,36 +62,58 @@ function shell(geometry: BufferGeometry): BufferGeometry {
 /** A light line around whatever the interact key would use. */
 export function createGlow() {
   const shells = new Map<BufferGeometry, BufferGeometry>();
+  // Marks where the thing itself is, so the line is only drawn around it and never across it.
+  const mask = new Mesh<BufferGeometry, MeshBasicMaterial>(
+    new BufferGeometry(),
+    new MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      depthTest: false,
+      side: DoubleSide,
+      stencilWrite: true,
+      stencilRef: 1,
+      stencilFunc: AlwaysStencilFunc,
+      stencilZPass: ReplaceStencilOp,
+    }),
+  );
   const uniforms = { width: { value: 0 }, color: { value: new Color(PALETTE.cream).multiplyScalar(BRIGHTNESS) } };
-  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: BackSide });
-  const mesh = new Mesh<BufferGeometry, ShaderMaterial>(new BufferGeometry(), material);
-  mesh.matrixAutoUpdate = false;
-  mesh.frustumCulled = false;
-  mesh.visible = false;
+  const line = new Mesh<BufferGeometry, ShaderMaterial>(
+    new BufferGeometry(),
+    new ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc }),
+  );
+  const group = new Group();
+  group.add(mask, line);
+  group.matrixAutoUpdate = false;
+  group.visible = false;
+  for (const [index, mesh] of [mask, line].entries()) {
+    mesh.renderOrder = ORDER + index;
+    mesh.frustumCulled = false;
+  }
   let shown: BufferGeometry | null = null;
   let strength = 0;
   let clock = 0;
 
   return {
-    mesh,
+    group,
     update(target: Outlined | null, seconds: number): void {
       clock += seconds;
-      const moved = target !== null && (target.geometry !== shown || target.matrix.elements[12] !== mesh.matrix.elements[12]);
-      if (moved) {
+      if (target && (target.geometry !== shown || !target.matrix.equals(group.matrix))) {
         shown = target.geometry;
         const outline = shells.get(shown) ?? shell(shown);
         shells.set(shown, outline);
-        mesh.geometry = outline;
+        mask.geometry = outline;
+        line.geometry = outline;
+        group.matrix.copy(target.matrix);
+        group.matrixWorldNeedsUpdate = true;
         strength = 0;
       }
-      if (target) mesh.matrix.copy(target.matrix);
-      mesh.matrixWorldNeedsUpdate = true;
       strength += (Number(target !== null) - strength) * (1 - Math.exp(-EASE_RATE * seconds));
-      mesh.visible = strength > 0.03;
+      group.visible = strength > 0.03;
       uniforms.width.value = strength * (WIDTH + Math.sin(clock * Math.PI * 2 * BREATHS_PER_SECOND) * BREATH);
     },
     dispose(): void {
-      material.dispose();
+      mask.material.dispose();
+      line.material.dispose();
       for (const outline of shells.values()) outline.dispose();
     },
   };

@@ -12,9 +12,9 @@ import { createStove } from "./stove";
 
 const BOARD_TOP = 0.93;
 const CHOP_RING_HEIGHT = 1.95;
-const TORCH_FIRE = { y: 1.56, height: 0.62 } as const;
+const TORCH_FIRE = { y: 1.5, height: 0.9, width: 1.25 } as const;
 /** Torches burn low by day. */
-const DAY_FIRE = 0.55;
+const DAY_FIRE = 0.8;
 /** Each cut makes the food jump a little. */
 const CHOPS_PER_SECOND = 3.2;
 
@@ -53,7 +53,7 @@ export function createKitchen(models: Models) {
       flames.clear(seconds);
     },
     update({ stoves: pots, crate: dishes, chopping, vanIsThere, lamps, handsNear }: KitchenState, seconds: number): void {
-      for (const { x, z } of TORCHES) flames.draw(x, TORCH_FIRE.y, z, TORCH_FIRE.height * (DAY_FIRE + (1 - DAY_FIRE) * lamps));
+      for (const { x, z } of TORCHES) flames.draw(x, TORCH_FIRE.y, z, TORCH_FIRE.height * (DAY_FIRE + (1 - DAY_FIRE) * lamps), TORCH_FIRE.width);
       stoves.forEach((stove, index) => {
         const spot = KITCHEN.stoves[index];
         stove.update(pots[index] ?? null, () => (spot ? handsNear(spot) : null), items, flames, index, seconds);

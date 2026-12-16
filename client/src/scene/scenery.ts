@@ -5,7 +5,7 @@ import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
 import type { Outlined } from "./glow";
-import { distanceToRoad } from "./road";
+import { distanceToRoad, roadAt } from "./road";
 
 interface Placement {
   readonly x: number;
@@ -22,7 +22,9 @@ const FENCES_PER_SIDE = 5;
 const GATEWAY_HALF = (FENCE_LINE * 2) / FENCES_PER_SIDE / 2;
 const GATEWAY_Z = -FENCE_LINE + GATEWAY_HALF * 2;
 /** Trees, bushes and rocks keep this far from the middle of the van's road, in meters. */
-const ROAD_CLEARANCE = { tree: 3.6, low: 2.7 } as const;
+const ROAD_CLEARANCE = { tree: 3.6, low: 2.7, grass: 1.9 } as const;
+/** The shares of the road that can be seen from inside the fence. */
+const ROAD_IN_VIEW = [0.25, 0.75] as const;
 
 /** Whether the right-hand fence is open here, so the crate can be loaded into the van. */
 export const isGateway = (z: number): boolean => Math.abs(z - GATEWAY_Z) <= GATEWAY_HALF;
@@ -67,7 +69,7 @@ function fences(): Placement[] {
 
 /** A ring of woods around the farm. Kept off the near side, where trees would block the view. */
 export function woods(): readonly Placement[] {
-  return Array.from({ length: 150 }, (_, index): Placement => {
+  const ring = Array.from({ length: 150 }, (_, index): Placement => {
     const angle = hash(index, 1) * Math.PI * 2;
     const distance = 17.5 + hash(index, 2) * 17;
     return {
@@ -77,13 +79,22 @@ export function woods(): readonly Placement[] {
       scale: 1.15 + hash(index, 4) * 0.6,
     };
   }).filter(({ x, z }) => {
-    if (distanceToRoad({ x, z }) < ROAD_CLEARANCE.tree) return false;
     const blocksView = z > 6 && Math.abs(x) < 22;
     const nearBarn = z < -12 && x > -1 && x < 17 && z > -24;
     const nearWindmill = Math.hypot(x + 11, z + 18) < 4;
     const insideFence = Math.abs(x) < FENCE_LINE + 2 && Math.abs(z) < FENCE_LINE + 2;
     return !blocksView && !nearBarn && !nearWindmill && !insideFence;
   });
+  return [...ring, ...besideRoad(26, 100, ROAD_CLEARANCE.tree, 8)].filter((tree) => distanceToRoad(tree) > ROAD_CLEARANCE.tree);
+}
+
+/** Scattered spots along the near part of the van's road, outside the fence, at most `reach` meters from its middle. */
+function besideRoad(count: number, seed: number, clearance: number, reach: number): Placement[] {
+  return Array.from({ length: count }, (_, index): Placement => {
+    const { x, z, heading } = roadAt(ROAD_IN_VIEW[0] + hash(index, seed) * (ROAD_IN_VIEW[1] - ROAD_IN_VIEW[0]));
+    const out = (clearance + hash(index, seed + 1) * (reach - clearance)) * (hash(index, seed + 2) < 0.3 ? -1 : 1);
+    return { x: x + Math.cos(heading) * out, z: z - Math.sin(heading) * out, turn: hash(index, seed + 3) * Math.PI * 2, scale: 0.75 + hash(index, seed + 4) * 0.6 };
+  }).filter((spot) => spot.x > FENCE_LINE + 1.5 && distanceToRoad(spot) > clearance);
 }
 
 const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.abs(z)) > FENCE_LINE + 0.8;
@@ -113,13 +124,13 @@ export function createScenery(models: Models): { readonly objects: readonly Obje
   };
   const trees = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "BirchTree_2", "PineTree_2"];
   const forest = woods();
-  const grass = copies(models.prop("Grass_Short"), scatter(GRASS_COUNT, 20, 16.5, 0.95), false);
+  const grass = copies(models.prop("Grass_Short"), [...scatter(GRASS_COUNT, 20, 16.5, 0.95), ...besideRoad(320, 110, ROAD_CLEARANCE.grass, 10)], false);
   // Drawn last and left out of the depth buffer, so hundreds of blades do not each get an outline.
   (grass.material as ReturnType<typeof toonMaterial>).depthWrite = false;
   grass.renderOrder = 1;
 
   const edge = FENCE_LINE + 1.6;
-  const bushes = Array.from({ length: 26 }, (_, index): Placement => {
+  const hedge = Array.from({ length: 26 }, (_, index): Placement => {
     const along = (hash(index, 40) * 2 - 1) * (FENCE_LINE + 2);
     const side = index % 3;
     const out = edge + hash(index, 41) * 1.4;
@@ -127,11 +138,13 @@ export function createScenery(models: Models): { readonly objects: readonly Obje
     return { ...spot, turn: hash(index, 42) * 6, scale: 0.8 + hash(index, 43) * 0.5 };
   }).filter((spot) => !(spot.z < -FENCE_LINE && Math.abs(spot.x - BARN_DOOR.x) < 4.5) && distanceToRoad(spot) > ROAD_CLEARANCE.low);
 
+  const bushes = [...hedge, ...besideRoad(26, 120, ROAD_CLEARANCE.low, 9)];
+
   const well = single("Well", WELL.x, WELL.z, 0.5);
   well.updateMatrix();
   const objects = [
     well,
-    single("SmallBarn", BARN_DOOR.x, -17, 0),
+    single("OpenBarn", BARN_DOOR.x, -16.4, 0),
     single("Silo", 12, -17.5, 0.4),
     single("Windmill", -11, -18, 0.5),
     // Solid things stay outside the fence, because nothing inside it stops a player except the well.
@@ -141,9 +154,9 @@ export function createScenery(models: Models): { readonly objects: readonly Obje
     ...trees.map((name, kind) => copies(models.prop(name), forest.filter((_, index) => index % trees.length === kind), true)),
     copies(models.prop("Bush_1"), bushes.filter((_, index) => index % 2 === 0), true),
     copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
-    copies(models.prop("Rock_2"), scatter(60, 60, 17.5, 1.3).filter(isOutside), true),
+    copies(models.prop("Rock_2"), [...scatter(60, 60, 17.5, 1.3).filter(isOutside), ...besideRoad(16, 130, ROAD_CLEARANCE.low, 8)], true),
     copies(models.prop("Rock_Moss_4"), [{ x: 15.2, z: 3.4, turn: 1 }, { x: -15, z: -4.2, turn: 2.2 }], true),
-    copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
+    copies(models.prop("Flowers"), [...scatter(FLOWER_COUNT, 80, 16, 1), ...besideRoad(30, 140, ROAD_CLEARANCE.grass, 8)].map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
     grass,
   ];
   return { objects, well: { geometry: well.geometry, matrix: well.matrix } };

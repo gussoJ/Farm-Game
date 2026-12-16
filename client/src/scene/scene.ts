@@ -59,7 +59,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models) {
   const glow = createGlow();
   const farmers = PLAYER_SLOTS.map((slot) => ({ slot, farmer: createFarmer(models.farmer, slot) }));
   stage.add(...createGround(), createRoad(), ...scenery.objects, field.group, slugs.group, seeds.mesh);
-  stage.add(kitchen.group, van.group, glow.mesh);
+  stage.add(kitchen.group, van.group, glow.group);
   for (const { farmer } of farmers) {
     farmer.root.visible = false;
     stage.add(farmer.root);

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import { KITCHEN } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { hash } from "../art/noise";
@@ -66,6 +66,14 @@ function flags(): BufferGeometry {
   return geometry;
 }
 
+/** A plain box as big as a model, for outlining things made of planks with gaps between them. */
+function boxAround(geometry: BufferGeometry): BufferGeometry {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox ?? { min: new Vector3(), max: new Vector3() };
+  const size = new Vector3().subVectors(max, min);
+  return new BoxGeometry(size.x, size.y, size.z).translate((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
+}
+
 /** Everything in the kitchen that never moves, in one draw. */
 export function createKitchenSet(models: Models) {
   const { board, stoves, crate } = KITCHEN;
@@ -87,13 +95,13 @@ export function createKitchenSet(models: Models) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
-  const outlined = (name: string, place: Placement): Outlined => ({ geometry: models.prop(name), matrix: matrixOf(place) });
+  const stove = models.prop("Stove");
   return {
     mesh,
     /** What to outline when the interact key would use it. */
-    board: outlined("Counter", counter),
-    stoves: stoves.map((stove) => outlined("Stove", stove)),
-    crate: outlined("Crate", { ...crate, scale: CRATE_SCALE }),
+    board: { geometry: boxAround(models.prop("Counter")), matrix: matrixOf(counter) },
+    stoves: stoves.map((spot): Outlined => ({ geometry: stove, matrix: matrixOf(spot) })),
+    crate: { geometry: boxAround(models.prop("Crate")), matrix: matrixOf({ ...crate, scale: CRATE_SCALE }) },
     dispose(): void {
       mesh.geometry.dispose();
       mesh.material.dispose();

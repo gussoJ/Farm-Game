@@ -60,7 +60,7 @@ function strip(halfWidth: number, height: number, hex: number): { positions: num
   return {
     positions: rim,
     colors: spots.flatMap(() => [...color.toArray(), ...color.toArray()]),
-    indices: Array.from({ length: SAMPLES }, (_, index) => index * 2).flatMap((at) => [at, at + 1, at + 2, at + 1, at + 3, at + 2]),
+    indices: Array.from({ length: SAMPLES }, (_, index) => index * 2).flatMap((at) => [at, at + 2, at + 1, at + 1, at + 2, at + 3]),
   };
 }
 

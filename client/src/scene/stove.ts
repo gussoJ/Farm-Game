@@ -9,9 +9,11 @@ import { createRing, potRing } from "./ring";
 
 /** Where a pot stands on the stove, and the fire below it, in meters above the ground. */
 const TOP = 0.9;
-const FIRE = { y: 0.74, radius: 0.43, count: 8, height: 0.5 } as const;
+const FIRE = { y: 0.78, radius: 0.4, count: 11, height: 0.52 } as const;
 const RING_HEIGHT = 2.2;
 const POT_SCALE = 0.95;
+/** Just above the dark inside of the pot. */
+const FILL_LINE = 0.45;
 const PIE_SCALE = 1.1;
 const GROW_RATE = 12;
 /** Fires catch slower than they go out of the way. */
@@ -71,11 +73,11 @@ export function createStove({ x, z }: Point) {
       tint.lerpColors(FRESH, CHARRED, burning > 0 ? 1 : late * 0.6);
       const shake = burning > 0 || late > 0 ? Math.sin(lastSeconds * 40 + burning * 70) * 0.02 : 0;
       place.copy(top).setX(x + shake);
-      const simmer = pot ? Math.sin(pot.seconds * 9) * 0.02 : 0;
+      const simmer = pot ? Math.sin(pot.seconds * 9) * 0.012 : 0;
       if (dish === "pie") items.draw("DishPie", hopMatrix(LANDED, place, 0.4, PIE_SCALE * size), tint);
       else {
         items.draw("Pot", hopMatrix(LANDED, place, 0.5, POT_SCALE * size), tint);
-        place.y += 0.4 * POT_SCALE * size + simmer;
+        place.y += FILL_LINE * POT_SCALE * size + simmer;
         items.draw(dish === "soup" ? "SoupTop" : "SauceTop", hopMatrix(LANDED, place, (pot?.seconds ?? 0) * 0.8, POT_SCALE * size), tint);
       }
       // The chopped things tumble in while the pot grows around them.

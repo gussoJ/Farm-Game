@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping,
   Color,
+  DepthStencilFormat,
   DepthTexture,
   DirectionalLight,
   Fog,
@@ -13,6 +14,7 @@ import {
   PointLight,
   Raycaster,
   Scene,
+  UnsignedInt248Type,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -83,7 +85,9 @@ export function createStage(canvas: HTMLCanvasElement) {
   scene.add(sun, sun.target, fill, ...lamps.map(({ light }) => light));
 
   const camera = new PerspectiveCamera(45, 1, 1, 90);
-  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1, UnsignedInt248Type), stencilBuffer: true });
+  // The line around things in reach needs to know where they are, which takes a stencil next to the depth.
+  if (target.depthTexture) target.depthTexture.format = DepthStencilFormat;
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new OutlinePass(camera));

@@ -1,4 +1,4 @@
-import { Color, Mesh, PlaneGeometry, ShaderMaterial } from "three";
+import { AlwaysDepth, Color, Mesh, PlaneGeometry, ShaderMaterial } from "three";
 import { stoveStage } from "../../../shared/kitchen";
 import { COOK_SECONDS } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
@@ -11,13 +11,15 @@ export interface RingState {
   readonly look: RingLook;
 }
 
-const SIZE = 1.15;
+const SIZE = 1.02;
 /** Leaning back by the camera's own angle makes the ring face it. */
 const LEAN = -0.87;
+/** Brighter than the palette, because the final tone curve dims everything, but too dark to bloom. */
+const bright = (hex: number, by: number) => new Color(hex).multiplyScalar(by);
 const COLORS: Readonly<Record<RingLook, Color>> = {
-  busy: new Color(PALETTE.gold),
-  done: new Color(PALETTE.leaf).lerp(new Color(PALETTE.grass), 0.35),
-  warning: new Color(PALETTE.carrot),
+  busy: bright(PALETTE.gold, 1.35),
+  done: bright(PALETTE.grass, 1.25),
+  warning: bright(PALETTE.carrot, 1.5),
 };
 /** The mark in the middle, so the ring does not rely on color alone: none, a check, or an exclamation mark. */
 const MARKS: Readonly<Record<RingLook, number>> = { busy: 0, done: 1, warning: 2 };
@@ -36,7 +38,6 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform float fill;
   uniform float mark;
-  uniform float strength;
   uniform vec3 color;
   uniform vec3 plate;
   uniform vec3 light;
@@ -52,17 +53,20 @@ const fragmentShader = /* glsl */ `
     float away = length(spot);
     float soft = fwidth(away) + 0.001;
     float disc = 1.0 - smoothstep(0.98 - soft, 0.98, away);
-    float band = smoothstep(0.6 - soft, 0.6, away) * (1.0 - smoothstep(0.86 - soft, 0.86, away));
+    float rim = smoothstep(0.88 - soft, 0.88, away);
+    float band = smoothstep(0.5 - soft, 0.5, away) * (1.0 - smoothstep(0.8 - soft, 0.8, away));
     // Clockwise from the top.
     float turn = atan(spot.x, spot.y) / 6.2831853;
     turn = turn < 0.0 ? turn + 1.0 : turn;
     float arc = fill >= 1.0 ? 1.0 : 1.0 - smoothstep(fill - 0.004, fill + 0.004, turn);
-    vec3 shade = mix(plate, mix(plate * 1.9, color, arc), band);
-    float check = min(line(vec2(-0.26, 0.0), vec2(-0.07, -0.2)), line(vec2(-0.07, -0.2), vec2(0.28, 0.2)));
-    float alarm = min(line(vec2(0.0, 0.33), vec2(0.0, -0.02)), line(vec2(0.0, -0.29), vec2(0.0, -0.3)));
+    vec3 shade = mix(plate, mix(plate * 2.4, color, arc), band);
+    shade = mix(shade, light, rim);
+    float check = min(line(vec2(-0.2, 0.0), vec2(-0.05, -0.16)), line(vec2(-0.05, -0.16), vec2(0.23, 0.17)));
+    float alarm = min(line(vec2(0.0, 0.26), vec2(0.0, -0.02)), line(vec2(0.0, -0.23), vec2(0.0, -0.24)));
     float sign = mark < 0.5 ? 1.0 : mark < 1.5 ? check : alarm;
-    shade = mix(light, shade, smoothstep(0.085 - soft, 0.085, sign));
-    gl_FragColor = vec4(shade, disc * strength * mix(0.82, 1.0, band));
+    shade = mix(light, shade, smoothstep(0.08 - soft, 0.08, sign));
+    if (disc < 0.5) discard;
+    gl_FragColor = vec4(shade, disc);
   }
 `;
 
@@ -81,16 +85,17 @@ export function createRing() {
   const uniforms = {
     fill: { value: 0 },
     mark: { value: 0 },
-    strength: { value: 0 },
     color: { value: color },
-    plate: { value: new Color(PALETTE.mud).multiplyScalar(0.45) },
-    light: { value: new Color(PALETTE.cream) },
+    plate: { value: bright(PALETTE.pine, 0.35) },
+    light: { value: bright(PALETTE.cream, 1.2) },
   };
-  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthTest: false, depthWrite: false });
+  // Always in front, and still in the depth buffer, so the outlines of things behind it do not show through.
+  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthFunc: AlwaysDepth });
   const mesh = new Mesh(plane, material);
   mesh.rotation.x = LEAN;
   mesh.renderOrder = 10;
   mesh.visible = false;
+  let size = 0;
   let alarm = 0;
   let clock = 0;
 
@@ -98,9 +103,9 @@ export function createRing() {
     mesh,
     update(state: RingState | null, x: number, y: number, z: number, seconds: number): void {
       const ease = 1 - Math.exp(-EASE_RATE * seconds);
-      const { strength, fill, mark } = uniforms;
-      strength.value += (Number(state !== null) - strength.value) * ease;
-      mesh.visible = strength.value > 0.01;
+      const { fill, mark } = uniforms;
+      size += (Number(state !== null) - size) * ease;
+      mesh.visible = size > 0.02;
       if (state) {
         // A new dish starts empty. Anything else glides, so a correction from the server does not show.
         fill.value = state.fill < fill.value - 0.3 ? state.fill : fill.value + (state.fill - fill.value) * ease;
@@ -112,8 +117,7 @@ export function createRing() {
       clock += seconds;
       const beat = Math.abs(Math.sin(clock * Math.PI * ALARM.beats)) * ALARM.size * alarm;
       mesh.position.set(x, y, z);
-      // Grows in from half its size, with each change of state.
-      mesh.scale.setScalar((0.5 + 0.5 * strength.value) * (1 + beat));
+      mesh.scale.setScalar(size * (1 + beat));
     },
     dispose: () => {
       material.dispose();
