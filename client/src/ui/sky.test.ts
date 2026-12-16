@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { DAY_SECONDS, NIGHT_SECONDS } from "../../../shared/tuning";
-import { clockText, cycleProgress } from "./hud";
+import { clockText, cycleProgress } from "./sky";
 
 test("the sun starts at one end of the arc and the night finishes at the other", () => {
   expect(cycleProgress("morning", 0)).toBe(0);

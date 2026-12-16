@@ -1,0 +1,77 @@
+import type { View } from "../../../shared/snapshot";
+import { CROP_NAMES } from "../names";
+import { CROP_IDS } from "../controls";
+import { icon, play, prefersCalm } from "./draw";
+import { element, setText } from "./elements";
+
+/** How quickly the number catches up. Higher is faster. */
+const COUNT_RATE = 6;
+const COINS = 7;
+const COIN_MS = 700;
+const COIN_GAP_MS = 60;
+
+/** One frame of the number catching up with the real amount. */
+export function countToward(shown: number, amount: number, seconds: number): number {
+  const next = shown + (amount - shown) * (1 - Math.exp(-COUNT_RATE * seconds));
+  return Math.abs(amount - next) < 0.5 ? amount : next;
+}
+
+/** The money, and the crops in store. Both belong to the farm, not to one player. */
+export function createPurse() {
+  const hud = element("#hud", HTMLElement);
+  const coin = element("#purse .coin", HTMLImageElement);
+  const money = element("#money", HTMLElement);
+  const gain = element("#gain", HTMLElement);
+  const stores = CROP_IDS.map((crop) => {
+    const item = document.createElement("li");
+    const count = document.createElement("span");
+    item.append(icon(crop, CROP_NAMES[crop].many), count);
+    element("#stores", HTMLElement).append(item);
+    return { crop, item, count };
+  });
+  let amount: number | null = null;
+  let shown = 0;
+
+  function earn(extra: number): void {
+    setText(gain, `+${extra}`);
+    play(gain, [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0, transform: "translateY(-16px)" }], 1600);
+    play(coin, [{ transform: "none" }, { transform: "scale(1.25) rotate(-12deg)", offset: 0.3 }, { transform: "none" }], 400);
+  }
+
+  return {
+    update(view: View, seconds: number): void {
+      if (amount === null) shown = view.money;
+      else if (view.money > amount) earn(view.money - amount);
+      amount = view.money;
+      shown = prefersCalm() ? amount : countToward(shown, amount, seconds);
+      setText(money, String(Math.round(shown)));
+      for (const { crop, item, count } of stores) {
+        setText(count, String(view.crops[crop]));
+        item.classList.toggle("none", view.crops[crop] === 0);
+      }
+    },
+
+    /** Coins fly from the news into the purse. */
+    shower(from: HTMLElement): void {
+      if (prefersCalm()) return;
+      const start = from.getBoundingClientRect();
+      const end = coin.getBoundingClientRect();
+      for (let index = 0; index < COINS; index += 1) {
+        const left = start.left + (start.width * (index + 0.5)) / COINS;
+        const flying = icon("coin");
+        flying.className = "flying-coin";
+        flying.style.left = `${left}px`;
+        flying.style.top = `${start.bottom}px`;
+        hud.append(flying);
+        const frames = [
+          { opacity: 0, transform: "scale(0.6)" },
+          { opacity: 1, transform: "translateY(28px) scale(1)", offset: 0.35 },
+          { opacity: 1, transform: `translate(${end.left - left}px, ${end.top - start.bottom}px) scale(0.8)` },
+        ];
+        play(flying, frames, COIN_MS, index * COIN_GAP_MS)?.addEventListener("finish", () => {
+          flying.remove();
+        });
+      }
+    },
+  };
+}

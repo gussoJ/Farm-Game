@@ -38,6 +38,8 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
 
   const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: (event) => {
     scene.react(event);
+    const view = client.view();
+    if (view) hud?.react(event, view);
   } });
   const movement = trackMovement((input) => {
     if (!prediction) return;
@@ -59,6 +61,11 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
         client.send({ type: "ready", ready });
       },
       onPick: controls.pick,
+      onPickCrop: controls.pickCrop,
+      onPickDish: controls.pickDish,
+      onBuy: (crop, count) => {
+        client.send({ type: "buy", crop, count });
+      },
     });
     if (withBot) startBot(code);
     last = performance.now();
@@ -149,10 +156,14 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       self,
       partner,
       secondsLeft: client.secondsLeft(),
+      seconds,
+      stoves: client.stoves(),
       tool: pointing.tool,
       prompt: pointing.prompt,
       crop: pointing.crop,
+      recipe: pointing.recipe,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
+      screenAt: scene.screenAt,
     });
   }
 }

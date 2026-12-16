@@ -1,0 +1,283 @@
+/* The morning sign hangs from two straps and swings once as it lands. */
+#morning {
+  position: fixed;
+  top: 136px;
+  left: 50%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(912px, calc(100vw - 32px));
+  max-height: calc(100dvh - 160px);
+  margin-left: max(-456px, calc(16px - 50vw));
+  padding: 8px;
+  border-radius: 24px;
+  transform-origin: 50% -136px;
+  animation: hang 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#morning::before,
+#morning::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: calc(100% - 4px);
+  width: 8px;
+  height: 100vh;
+  background: #6b4429;
+}
+#morning::before {
+  left: 64px;
+}
+#morning::after {
+  right: 64px;
+}
+@keyframes hang {
+  from {
+    transform: translateY(-420px) rotate(-2deg);
+  }
+  60% {
+    transform: translateY(8px) rotate(0.6deg);
+  }
+}
+.pages {
+  display: grid;
+  grid-template-columns: 296px 1fr;
+  gap: 24px;
+  padding: 16px;
+  overflow-y: auto;
+}
+#ledger {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+#ledger section {
+  display: grid;
+  gap: 8px;
+}
+#morning h3 {
+  color: var(--gold);
+}
+
+#welcome ol {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+#welcome li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#welcome img {
+  width: 40px;
+  height: 40px;
+}
+
+#yesterday {
+  position: relative;
+}
+#verdict {
+  position: absolute;
+  top: -48px;
+  right: 0;
+  font-size: 20px;
+  color: var(--danger);
+  rotate: 6deg;
+}
+#verdict.met {
+  color: var(--gold);
+}
+#yesterday dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+  font-weight: 600;
+}
+#yesterday dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 22px;
+  font-weight: 800;
+}
+#yesterday dd img {
+  width: 24px;
+  height: 24px;
+}
+#report {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+#today .order-lines {
+  justify-content: start;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--cream);
+}
+
+#shop {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--enamel-deep);
+}
+#shop header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#shop header p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+#shop header img {
+  width: 24px;
+  height: 24px;
+}
+#shop-money {
+  font-size: 22px;
+  font-weight: 800;
+}
+#packets li {
+  display: grid;
+  grid-template-columns: 56px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 2px solid var(--enamel-lit);
+}
+#packets li > img {
+  width: 56px;
+  height: 56px;
+}
+.crop-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.crop-name::first-letter {
+  text-transform: uppercase;
+}
+.about p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.uses {
+  display: flex;
+}
+.uses img {
+  width: 28px;
+  height: 28px;
+}
+.have {
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.have strong {
+  font-size: 20px;
+}
+.buy {
+  display: flex;
+  gap: 8px;
+}
+.buy button {
+  display: grid;
+  justify-items: center;
+  width: 72px;
+  padding: 6px 4px;
+  font-size: 16px;
+  line-height: 1.2;
+  box-shadow: 0 4px 0 #234f40;
+}
+.buy button:active:enabled {
+  box-shadow: 0 1px 0 #234f40;
+}
+.buy button:disabled {
+  box-shadow: none;
+}
+.price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 800 16px/1.2 "Figtree", sans-serif;
+}
+.price img {
+  width: 18px;
+  height: 18px;
+}
+#soon {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--cream);
+}
+#purchases {
+  display: grid;
+  align-content: start;
+  min-height: 72px;
+  font-size: 15px;
+}
+.shirt {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px solid var(--cream);
+  border-radius: 50%;
+  background: var(--carrot);
+}
+.shirt[data-slot="1"] {
+  background: #3f78b0;
+}
+
+#morning footer {
+  display: grid;
+  grid-template-columns: 1fr auto 240px;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 16px 12px;
+  border-top: 2px solid var(--enamel-lit);
+}
+#who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-weight: 700;
+}
+#who li {
+  display: flex;
+  align-items: center;
+}
+.state {
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--enamel-deep);
+}
+.ready .state {
+  color: var(--ink);
+  background: var(--done);
+}
+
+@media (max-width: 800px) {
+  .pages {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}

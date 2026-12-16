@@ -1,12 +1,23 @@
 import type { View } from "../../../shared/snapshot";
-import { type CropId, type Phase, type Player, type Tool, total } from "../../../shared/state";
-import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, PLAYER_MAX_HP } from "../../../shared/tuning";
-import { TOOLS } from "../controls";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Tool } from "../../../shared/state";
+import { PLAYER_MAX_HP } from "../../../shared/tuning";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
+import { onChange } from "./draw";
 import { element, setText } from "./elements";
+import { createGuide } from "./guide";
+import { createHands } from "./hands";
+import { createHotbar } from "./hotbar";
+import { createMorning } from "./morning";
+import { createNews, newsFor } from "./news";
+import { createOrderCard } from "./orderCard";
 import { createPartnerArrow } from "./partnerArrow";
+import { createPromptSign } from "./promptSign";
+import { createPurse } from "./purse";
+import { createRecipePicker } from "./recipePicker";
+import { createSky } from "./sky";
+import { createStoveDials } from "./stoveDials";
 
 /** Share of health below which a bar turns red. */
 const LOW_HEALTH = 0.35;
@@ -18,39 +29,27 @@ export interface HudState {
   readonly self: Player;
   readonly partner: Player | undefined;
   readonly secondsLeft: number;
+  /** Since the last frame. */
+  readonly seconds: number;
+  /** With cooking times that are right for this very frame. */
+  readonly stoves: readonly (Pot | null)[];
   readonly tool: Tool;
   readonly prompt: Prompt | null;
   readonly crop: CropId;
+  /** The recipe on offer, while standing at the cutting board. */
+  readonly recipe: DishId | null;
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
+  readonly screenAt: (spot: Point) => Pixel;
 }
 
 interface Options {
   readonly code: string;
   readonly onReady: (ready: boolean) => void;
   readonly onPick: (tool: Tool) => void;
-}
-
-const CYCLE: readonly { readonly phase: Phase; readonly seconds: number }[] = [
-  { phase: "day", seconds: DAY_SECONDS },
-  { phase: "dusk", seconds: DUSK_SECONDS },
-  { phase: "night", seconds: NIGHT_SECONDS },
-];
-const CYCLE_SECONDS = CYCLE.reduce((sum, { seconds }) => sum + seconds, 0);
-const PHASE_NAMES: Readonly<Record<Phase, string>> = { morning: "morning", day: "daytime", dusk: "dusk", night: "night" };
-
-/** How far through the whole day and night it is, from 0 to 1. */
-export function cycleProgress(phase: Phase, secondsLeft: number): number {
-  const at = CYCLE.findIndex((each) => each.phase === phase);
-  const current = CYCLE[at];
-  if (!current) return 0;
-  const before = CYCLE.slice(0, at).reduce((sum, { seconds }) => sum + seconds, 0);
-  return (before + current.seconds - Math.min(current.seconds, secondsLeft)) / CYCLE_SECONDS;
-}
-
-export function clockText(seconds: number): string {
-  const whole = Math.ceil(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  readonly onPickCrop: (crop: CropId) => void;
+  readonly onPickDish: (dish: DishId) => void;
+  readonly onBuy: (crop: CropId, count: number) => void;
 }
 
 function statusText({ status, partner }: HudState): string {
@@ -71,88 +70,21 @@ function statusText({ status, partner }: HudState): string {
   }
 }
 
-function reportText({ day, report }: View): string {
-  if (day === 1) return "Plant carrots and water them. When night falls, keep the slugs off.";
-  const lost = report.eaten + report.trampled;
-  const harvest = report.harvested === 0 ? "No carrots harvested" : `${report.harvested} carrots harvested`;
-  return `${harvest} and ${lost === 0 ? "none" : lost} lost yesterday. Everything you watered grew overnight.`;
-}
-
-function readyText({ self, partner }: HudState): string {
-  if (!partner) return "The day starts when you are both here.";
-  if (self.ready) return `Waiting for ${partner.name}`;
-  return partner.ready ? `${partner.name} is ready` : "The day starts when you are both ready.";
-}
-
 function createBar(selector: string) {
   const bar = element(selector, HTMLElement);
   const level = element(`${selector} span`, HTMLElement);
-  let drawn = -1;
-  return (hp: number): void => {
-    const rounded = Math.ceil(hp);
-    if (rounded === drawn) return;
-    drawn = rounded;
-    const share = rounded / PLAYER_MAX_HP;
+  return onChange<number>((hp) => {
+    const share = hp / PLAYER_MAX_HP;
     level.style.transform = `scaleX(${share})`;
     bar.classList.toggle("low", share <= LOW_HEALTH);
-    if (bar.role === "meter") {
-      bar.ariaValueMax = String(PLAYER_MAX_HP);
-      bar.ariaValueNow = String(rounded);
-    }
-  };
-}
-
-/** The arc over the clock. Colored stretches show how long day, dusk and night last. */
-function createSky() {
-  const sky = element("#sky", HTMLElement);
-  const orb = sky.querySelector("#orb");
-  let start = 0;
-  for (const { phase, seconds } of CYCLE) {
-    const share = seconds / CYCLE_SECONDS;
-    const stretch = sky.querySelector(`.${phase}`);
-    stretch?.setAttribute("stroke-dasharray", `${share} 1`);
-    stretch?.setAttribute("stroke-dashoffset", String(-start));
-    start += share;
-  }
-  return (phase: Phase, secondsLeft: number): void => {
-    const angle = Math.PI * (1 - cycleProgress(phase, secondsLeft));
-    orb?.setAttribute("transform", `translate(${(120 + Math.cos(angle) * 104).toFixed(1)} ${(84 - Math.sin(angle) * 68).toFixed(1)})`);
-    sky.classList.toggle("moonlit", phase === "night");
-  };
-}
-
-export function createHud({ code, onReady, onPick }: Options) {
-  const part = (id: string) => element(`#${id}`, HTMLElement);
-  const parts = {
-    status: part("status"),
-    clock: part("clock"),
-    carrots: part("carrots"),
-    prompt: part("prompt"),
-    invite: part("invite"),
-    partnerBar: part("partner-health"),
-    morning: part("morning"),
-    title: part("morning-title"),
-    report: part("report"),
-    note: part("ready-note"),
-  };
-  const ready = element("#ready", HTMLButtonElement);
-  const copy = element("#copy", HTMLButtonElement);
-  const tools = TOOLS.map((tool) => ({
-    tool,
-    button: element(`#tool-${tool}`, HTMLButtonElement),
-    count: element(`#tool-${tool} output`, HTMLElement),
-  }));
-  const drawHealth = createBar("#health");
-  const drawPartnerHealth = createBar("#partner-health");
-  const drawSky = createSky();
-  const drawArrow = createPartnerArrow();
-  let isReady = false;
-
-  part("hud").hidden = false;
-  setText(part("farm-code"), code);
-  ready.addEventListener("click", () => {
-    onReady(!isReady);
+    bar.ariaValueMax = String(PLAYER_MAX_HP);
+    bar.ariaValueNow = String(hp);
   });
+}
+
+function createInvite(code: string): void {
+  const copy = element("#copy", HTMLButtonElement);
+  setText(element("#farm-code", HTMLElement), code);
   copy.addEventListener("click", () => {
     navigator.clipboard.writeText(location.href).then(
       () => {
@@ -166,48 +98,87 @@ export function createHud({ code, onReady, onPick }: Options) {
       setText(copy, "Copy invite link");
     }, COPIED_MS);
   });
-  for (const { tool, button } of tools) {
-    button.addEventListener("click", () => {
-      onPick(tool);
-      // Keeps Space and Enter for the game instead of pressing this button again.
-      button.blur();
-    });
-  }
+}
+
+/** The partner's sign in the corner, or the way to invite one. */
+function createPartnerSign(code: string) {
+  const status = element("#status", HTMLElement);
+  const invite = element("#invite", HTMLElement);
+  const bar = element("#partner-health", HTMLElement);
+  const drawHealth = createBar("#partner-health");
+  const drawArrow = createPartnerArrow();
+  createInvite(code);
+  return (state: HudState): void => {
+    const { partner } = state;
+    setText(status, statusText(state));
+    invite.hidden = partner !== undefined;
+    bar.hidden = partner === undefined;
+    if (partner) drawHealth(Math.ceil(partner.hp));
+    drawArrow(partner, state.partnerAt);
+  };
+}
+
+/** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, or the recipes. */
+function createTray({ onPick, onPickCrop, onPickDish }: Options) {
+  const tray = element("#tray", HTMLElement);
+  const drawTools = createHotbar({ onPick, onPickCrop });
+  const drawHands = createHands();
+  const drawRecipes = createRecipePicker(onPickDish);
+  const drawFace = onChange<string>((face) => {
+    for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
+  });
+  return ({ view, self, tool, crop, recipe }: HudState): void => {
+    if (self.carrying) drawHands(self.carrying);
+    // The suggestion moves on as soon as chopping starts, but the board still holds this dish.
+    else if (recipe) drawRecipes(view, self.chopping?.dish ?? recipe);
+    else drawTools(view, self, tool, crop);
+    drawFace(self.carrying ? "hands" : recipe ? "recipes" : "tools");
+  };
+}
+
+export function createHud(options: Options) {
+  const hud = element("#hud", HTMLElement);
+  const drawPartner = createPartnerSign(options.code);
+  const drawSky = createSky();
+  const drawOrder = createOrderCard();
+  const drawPrompt = createPromptSign();
+  const drawHealth = createBar("#health");
+  const drawTray = createTray(options);
+  const stoves = createStoveDials();
+  const purse = createPurse();
+  const guide = createGuide();
+  const news = createNews();
+  const morning = createMorning(options);
+  const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
+  hud.hidden = false;
 
   return {
+    /** Shows something that just happened. `view` already includes it. */
+    react(event: GameEvent, view: View): void {
+      if (event.type === "burnt") stoves.burn(event.stove);
+      if (event.type === "bought") morning.bought(event, view.players);
+      if (event.type === "killed") guide.fought();
+      const item = newsFor(event, view);
+      if (!item) return;
+      news.show(item);
+      if (item.party) purse.shower(news.sign);
+    },
+
+    /** Runs once a frame. Everything below touches the page only where a value changed. */
     update(state: HudState): void {
       const { view, self, partner, secondsLeft } = state;
-      const morning = view.phase === "morning";
-      isReady = self.ready;
-      setText(parts.status, statusText(state));
-      parts.invite.hidden = partner !== undefined;
-      parts.partnerBar.hidden = partner === undefined;
-      if (partner) drawPartnerHealth(partner.hp);
-      drawHealth(self.hp);
-      drawArrow(partner, state.partnerAt);
-      drawSky(view.phase, secondsLeft);
-      setText(parts.clock, `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : `\n${clockText(secondsLeft)}`}`);
-      setText(parts.carrots, String(view.crops.carrot));
-      setText(parts.prompt, state.prompt ? `${state.prompt.usable ? "E: " : ""}${state.prompt.text}` : "");
-
-      const counts: Readonly<Record<Tool, number>> = {
-        seeds: view.seeds[state.crop],
-        can: self.water,
-        shooter: total(view.byproducts),
-      };
-      for (const { tool, button, count } of tools) {
-        const pressed = String(tool === state.tool);
-        if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
-        setText(count, String(counts[tool]));
-      }
-
-      parts.morning.hidden = !morning;
-      if (!morning) return;
-      setText(parts.title, `Day ${view.day}`);
-      setText(parts.report, reportText(view));
-      setText(parts.note, readyText(state));
-      setText(ready, self.ready ? "Not ready yet" : "Ready");
-      ready.disabled = !partner;
+      drawPhase(view.phase);
+      drawPartner(state);
+      drawSky(view.day, view.phase, secondsLeft);
+      stoves.update(state.stoves, self, view.phase);
+      news.update();
+      purse.update(view, state.seconds);
+      drawOrder(view, secondsLeft);
+      guide.update(view, self, state.tool, state.screenAt);
+      drawPrompt(state.prompt);
+      drawHealth(Math.ceil(self.hp));
+      drawTray(state);
+      morning.update(view, self, partner);
     },
   };
 }
