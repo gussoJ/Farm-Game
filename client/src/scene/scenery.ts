@@ -1,9 +1,10 @@
 import { type BufferGeometry, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
-import { FARM_HALF_SIZE, WELL } from "../../../shared/tuning";
+import { FARM_HALF_SIZE, KITCHEN, WELL } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
+import { distanceToRoad } from "./road";
 
 interface Placement {
   readonly x: number;
@@ -14,8 +15,16 @@ interface Placement {
 }
 
 const FENCE_LENGTH = 5.89;
-const FENCE_LINE = FARM_HALF_SIZE + 0.7;
+export const FENCE_LINE = FARM_HALF_SIZE + 0.7;
 const FENCES_PER_SIDE = 5;
+/** Half the width of the opening beside the pickup crate, in meters. It takes out half of two fence sections. */
+const GATEWAY_HALF = (FENCE_LINE * 2) / FENCES_PER_SIDE / 2;
+const GATEWAY_Z = -FENCE_LINE + GATEWAY_HALF * 2;
+/** Trees, bushes and rocks keep this far from the middle of the van's road, in meters. */
+const ROAD_CLEARANCE = { tree: 3.6, low: 2.7 } as const;
+
+/** Whether the right-hand fence is open here, so the crate can be loaded into the van. */
+export const isGateway = (z: number): boolean => Math.abs(z - GATEWAY_Z) <= GATEWAY_HALF;
 const GRASS_COUNT = 900;
 const FLOWER_COUNT = 90;
 
@@ -41,10 +50,14 @@ function fences(): Placement[] {
   const length = (FENCE_LINE * 2) / FENCES_PER_SIDE;
   return Array.from({ length: FENCES_PER_SIDE }, (_, index) => (index + 0.5) * length - FENCE_LINE).flatMap((along) => {
     const stretch = length / FENCE_LENGTH;
+    const beside = [-length / 4, length / 4].map((step) => along + step);
+    const right: Placement[] = beside.some(isGateway)
+      ? beside.filter((z) => !isGateway(z)).map((z) => ({ x: FENCE_LINE, z, turn: Math.PI / 2, stretch: stretch / 2 }))
+      : [{ x: FENCE_LINE, z: along, turn: Math.PI / 2, stretch }];
     const sides: Placement[] = [
       { x: along, z: FENCE_LINE, stretch },
-      { x: FENCE_LINE, z: along, turn: Math.PI / 2, stretch },
       { x: -FENCE_LINE, z: along, turn: Math.PI / 2, stretch },
+      ...right,
     ];
     // The back fence is open where the path leads to the barn.
     return Math.abs(along - BARN_DOOR.x) < length / 2 ? sides : [...sides, { x: along, z: -FENCE_LINE, stretch }];
@@ -52,7 +65,7 @@ function fences(): Placement[] {
 }
 
 /** A ring of woods around the farm. Kept off the near side, where trees would block the view. */
-function woods(): readonly Placement[] {
+export function woods(): readonly Placement[] {
   return Array.from({ length: 150 }, (_, index): Placement => {
     const angle = hash(index, 1) * Math.PI * 2;
     const distance = 17.5 + hash(index, 2) * 17;
@@ -63,6 +76,7 @@ function woods(): readonly Placement[] {
       scale: 1.15 + hash(index, 4) * 0.6,
     };
   }).filter(({ x, z }) => {
+    if (distanceToRoad({ x, z }) < ROAD_CLEARANCE.tree) return false;
     const blocksView = z > 6 && Math.abs(x) < 22;
     const nearBarn = z < -12 && x > -1 && x < 17 && z > -24;
     const nearWindmill = Math.hypot(x + 11, z + 18) < 4;
@@ -73,6 +87,9 @@ function woods(): readonly Placement[] {
 
 const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.abs(z)) > FENCE_LINE + 0.8;
 
+/** Behind and between the counter and the crate, where the ground is trodden. */
+const isInKitchen = ({ x, z }: Placement): boolean => x > 1.8 && x < KITCHEN.crate.x + 1 && z > -9.6 && z < -6;
+
 /** Scattered spots that keep clear of soil and paths. */
 function scatter(count: number, seed: number, reach: number, clearance: number): Placement[] {
   return Array.from({ length: count }, (_, index): Placement => ({
@@ -80,7 +97,7 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
     z: (hash(index, seed + 1) * 2 - 1) * reach,
     turn: hash(index, seed + 2) * Math.PI * 2,
     scale: 0.6 + hash(index, seed + 3) * 0.5,
-  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
+  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
 export function createScenery(models: Models): readonly Object3D[] {
@@ -107,7 +124,7 @@ export function createScenery(models: Models): readonly Object3D[] {
     const out = edge + hash(index, 41) * 1.4;
     const spot = side === 0 ? { x: -out, z: along } : side === 1 ? { x: out, z: along } : { x: along, z: -out };
     return { ...spot, turn: hash(index, 42) * 6, scale: 0.8 + hash(index, 43) * 0.5 };
-  }).filter(({ x, z }) => !(z < -FENCE_LINE && Math.abs(x - BARN_DOOR.x) < 4.5));
+  }).filter((spot) => !(spot.z < -FENCE_LINE && Math.abs(spot.x - BARN_DOOR.x) < 4.5) && distanceToRoad(spot) > ROAD_CLEARANCE.low);
 
   return [
     single("Well", WELL.x, WELL.z, 0.5),

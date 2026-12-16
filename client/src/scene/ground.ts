@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, Mesh, MeshToonMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import type { Point } from "../../../shared/state";
-import { FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, TILE_SIZE, WELL } from "../../../shared/tuning";
 import { noise } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
@@ -17,12 +17,20 @@ const FIELD_HALF = { x: (FIELD_COLUMNS * TILE_SIZE) / 2, z: (FIELD_ROWS * TILE_S
 const FIELD_TOP = { x: FIELD_CENTER.x, z: FIELD_CENTER.z - FIELD_HALF.z - 1.1 };
 export const BARN_DOOR = { x: 6, z: -13 } as const;
 
-/** Where people walk every day: well to field, and field to barn. */
+/** The gateway in the fence, where the van stops beside the crate. */
+const GATEWAY = { x: 14, z: KITCHEN.crate.z } as const;
+
+/** Where people walk every day: well to field, field to kitchen, all around the counter, to the barn and to the van. */
 const PATHS: readonly (readonly [Point, Point])[] = [
   [WELL, { x: -4.6, z: FIELD_TOP.z }],
   [{ x: -4.6, z: FIELD_TOP.z }, { x: 5, z: FIELD_TOP.z }],
-  [{ x: 5, z: FIELD_TOP.z }, { x: 6, z: -7 }],
-  [{ x: 6, z: -7 }, BARN_DOOR],
+  [{ x: 5, z: FIELD_TOP.z }, { x: 5.4, z: -6.8 }],
+  [{ x: 2.6, z: -7.3 }, { x: 10, z: -6.7 }],
+  [{ x: 3, z: -8.5 }, { x: 8.6, z: -8.5 }],
+  [{ x: 8.6, z: -8.5 }, { x: 7, z: -10.6 }],
+  [{ x: 7, z: -10.6 }, BARN_DOOR],
+  [{ x: 10, z: -6.9 }, GATEWAY],
+  [{ x: 10, z: -7.9 }, { x: GATEWAY.x, z: GATEWAY.z - 0.6 }],
 ];
 
 function distanceToSegment({ x, z }: Point, [from, to]: readonly [Point, Point]): number {
@@ -48,6 +56,12 @@ export function isOnField({ x, z }: Point, margin: number): boolean {
 
 const mix = (a: number, b: number, t: number) => new Color(a).lerp(new Color(b), t);
 
+/** Worn ground, and the thin grass along its edge. The van's road uses the same two. */
+export const EARTH = {
+  dirt: mix(PALETTE.soil, PALETTE.cream, 0.28).getHex(),
+  edge: mix(PALETTE.soil, PALETTE.grass, 0.3).getHex(),
+} as const;
+
 /** Paints grass in three close greens, with worn dirt where people walk. Never one flat color. */
 function paintGround(): CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -61,8 +75,8 @@ function paintGround(): CanvasTexture {
   const tones = {
     light: mix(PALETTE.grass, PALETTE.gold, 0.16),
     dark: mix(PALETTE.grass, PALETTE.leaf, 0.35),
-    dirt: mix(PALETTE.soil, PALETTE.cream, 0.28),
-    dirtEdge: mix(PALETTE.soil, PALETTE.grass, 0.3),
+    dirt: new Color(EARTH.dirt),
+    dirtEdge: new Color(EARTH.edge),
   };
   const bytes = (color: Color) => {
     const hex = color.getHex(SRGBColorSpace);
