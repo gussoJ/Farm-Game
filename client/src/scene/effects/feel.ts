@@ -67,9 +67,11 @@ export function createPain(): (hp: number, seconds: number) => boolean {
   };
 }
 
+const SETTLED = { wide: 1, tall: 1 } as const;
+
 /** Squash and stretch for something that just appeared: shoots up thin, lands wide, settles. */
 export function popScale(age: number): { readonly wide: number; readonly tall: number } {
-  if (age >= POP_SECONDS) return { wide: 1, tall: 1 };
+  if (age >= POP_SECONDS) return SETTLED;
   const t = age / POP_SECONDS;
   const swing = Math.exp(-5 * t) * Math.cos(t * Math.PI * 2.6) * (1 - t * t);
   return { wide: 1 - swing * 0.55, tall: 1 - swing };

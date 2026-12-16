@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, Mesh, MeshToonMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import type { Point } from "../../../shared/state";
-import { FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, TILE_SIZE, WELL, WORKBENCH } from "../../../shared/tuning";
 import { noise } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
@@ -20,7 +20,7 @@ export const BARN_DOOR = { x: 6, z: -13 } as const;
 /** The gateway in the fence, where the van stops beside the crate. */
 const GATEWAY = { x: 14, z: KITCHEN.crate.z } as const;
 
-/** Where people walk every day: well to field, field to kitchen, all around the counter, to the barn and to the van. */
+/** Where people walk every day: well to field, field to kitchen, all around the counter, to the barn, to the van, and to the workbench. */
 const PATHS: readonly (readonly [Point, Point])[] = [
   [WELL, { x: -4.6, z: FIELD_TOP.z }],
   [{ x: -4.6, z: FIELD_TOP.z }, { x: 5, z: FIELD_TOP.z }],
@@ -32,6 +32,10 @@ const PATHS: readonly (readonly [Point, Point])[] = [
   [{ x: 7, z: -10.6 }, BARN_DOOR],
   [{ x: 10, z: -6.9 }, GATEWAY],
   [{ x: 10, z: -7.9 }, { x: GATEWAY.x, z: GATEWAY.z - 0.6 }],
+  [{ x: -4.8, z: FIELD_TOP.z }, { x: -5.6, z: 2.2 }],
+  [{ x: -5.6, z: 2.2 }, { x: -7, z: WORKBENCH.z + 1.1 }],
+  [{ x: -7, z: WORKBENCH.z + 1.1 }, { x: -9.8, z: WORKBENCH.z + 1.2 }],
+  [{ x: -7.4, z: WORKBENCH.z + 0.3 }, { x: -9.6, z: WORKBENCH.z + 0.2 }],
 ];
 
 function distanceToSegment({ x, z }: Point, [from, to]: readonly [Point, Point]): number {

@@ -7,7 +7,7 @@ import { type Covered, pointTo } from "./partnerArrow";
 import { createPointers } from "./pointers";
 
 /** How long a ping stays up, in milliseconds. */
-const SHOWN_MS = 5000;
+export const SHOWN_MS = 5000;
 /** Half as wide as the longest marker, so it stays clear of the signs. In rem, because its words follow the browser's text size. */
 const ROOM_REM = 4.5;
 

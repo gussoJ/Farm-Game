@@ -1,0 +1,100 @@
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import type { Buildable, CraftedWeapon, Tool } from "../../../shared/state";
+import type { ItemKind, Items } from "./items";
+
+/** In meters, as in hands.ts: to the farmer's left, up, and ahead. */
+type Offset = readonly [left: number, up: number, ahead: number];
+
+interface Grip {
+  readonly item: ItemKind;
+  /** What lies in it, ready to fly, and how long the next one takes to appear, in seconds. */
+  readonly load: { readonly item: ItemKind; readonly at: Offset; readonly scale: number; readonly seconds: number };
+  /** The right hand's grip, from the chest. Everything below is measured from there, along the weapon. */
+  readonly at: Offset;
+  readonly left: Offset;
+  readonly muzzle: Offset;
+  readonly scale: number;
+  /** How far up it points, in radians. */
+  readonly pitch: number;
+  /** A shot throws it back this far and turns it up this much, and then it takes this many seconds to settle. */
+  readonly recoil: { readonly back: number; readonly up: number; readonly seconds: number };
+}
+
+/** The crafted weapons, which take two hands. The Seed Shooter is part of the farmer's own model. */
+const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
+  crossbow: {
+    item: "Crossbow",
+    load: { item: "CarrotBolt", at: [0, 0.23, 0.36], scale: 1, seconds: 0.28 },
+    at: [-0.1, -0.12, 0.3],
+    left: [0, -0.06, 0.4],
+    muzzle: [0, 0.12, 0.95],
+    scale: 0.92,
+    pitch: 0.04,
+    recoil: { back: 0.16, up: 0.14, seconds: 0.26 },
+  },
+  mortar: {
+    item: "Mortar",
+    load: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95, seconds: 0.75 },
+    at: [-0.16, -0.16, 0.26],
+    left: [0.04, -0.16, 0.34],
+    muzzle: [0, 0.04, 0.72],
+    scale: 1,
+    pitch: 0.5,
+    recoil: { back: 0.3, up: 0.35, seconds: 0.5 },
+  },
+};
+/** A small one of whatever is about to be built, carried like a dish. */
+export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; readonly scale: number }>> = {
+  wall: { item: "WallWhole", scale: 0.4 },
+  turret: { item: "TurretHead", scale: 0.6 },
+  sprinkler: { item: "SprinklerHead", scale: 0.9 },
+};
+
+export const isCrafted = (tool: Tool): tool is CraftedWeapon => tool === "crossbow" || tool === "mortar";
+
+/** A big weapon in both hands. `locate` turns an offset from the chest into a place in the world. */
+export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
+  const grip = new Vector3();
+  const turn = new Quaternion();
+  const euler = new Euler();
+  const part = new Vector3();
+  const size = new Vector3();
+  const matrix = new Matrix4();
+  let weapon: CraftedWeapon = "crossbow";
+  let recoil = 0;
+  /** Seconds since the last shot. */
+  let rest = Infinity;
+
+  const along = ([left, up, ahead]: Offset, into: Vector3): Vector3 =>
+    into.set(left, up, ahead).multiplyScalar(GRIPS[weapon].scale).applyQuaternion(turn).add(grip);
+
+  return {
+    kick: (): void => {
+      recoil = 1;
+      rest = 0;
+    },
+    /** Puts the weapon where it belongs this frame, and the hands on it. */
+    aim(tool: CraftedWeapon, yaw: number, hands: { readonly left: Vector3; readonly right: Vector3 }, seconds: number): void {
+      if (tool !== weapon) rest = Infinity;
+      weapon = tool;
+      const { at, left, pitch, recoil: kick } = GRIPS[weapon];
+      rest += seconds;
+      recoil = Math.max(0, recoil - seconds / kick.seconds);
+      // Thrown back at once, then slowly brought forward again.
+      const thrown = recoil * recoil;
+      turn.setFromEuler(euler.set(-pitch - kick.up * thrown, yaw, 0, "YXZ"));
+      locate([at[0], at[1], at[2] - kick.back * thrown], grip);
+      hands.right.copy(grip);
+      along(left, hands.left);
+    },
+    muzzle: (into: Vector3): Vector3 => along(GRIPS[weapon].muzzle, into),
+    /** `shown` can still be the weapon before this one, shrinking away. */
+    draw(items: Items, shown: ItemKind, grown: number): void {
+      const { item, load, scale } = GRIPS[weapon];
+      items.draw(shown, matrix.compose(grip, turn, size.setScalar(scale * grown)));
+      if (shown !== item) return;
+      const loaded = Math.min(1, Math.max(0, rest / load.seconds - 1) * 5);
+      if (loaded > 0) items.draw(load.item, matrix.compose(along(load.at, part), turn, size.setScalar(scale * load.scale * loaded * grown)));
+    },
+  };
+}

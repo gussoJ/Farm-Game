@@ -1,7 +1,8 @@
 import { type Object3D, Quaternion, Vector3 } from "three";
 
-/** Elbows point down, outward and a little back. */
+/** Elbows point down, outward and a little back. On the ground there is no room below, so they stick out. */
 const ELBOW = { out: 0.7, down: 1, back: 0.35 } as const;
+const PRONE_ELBOW = { out: 1, down: -0.25, back: 0.5 } as const;
 
 const shoulder = new Vector3();
 const elbow = new Vector3();
@@ -43,7 +44,8 @@ export function createArm(root: Object3D, side: "L" | "R") {
       lower.quaternion.copy(animated.lower);
     },
     /** Moves the wrist to `target`, or as close as the arm allows. `yaw` is the way the body faces. */
-    reach(target: Vector3, yaw: number, weight: number): void {
+    reach(target: Vector3, yaw: number, weight: number, isProne = false): void {
+      const pole = isProne ? PRONE_ELBOW : ELBOW;
       animated.upper.copy(upper.quaternion);
       animated.lower.copy(lower.quaternion);
       if (weight < 0.001) return;
@@ -56,9 +58,9 @@ export function createArm(root: Object3D, side: "L" | "R") {
       const gap = Math.min(Math.max(toward.length(), Math.abs(top - bottom) + 0.01), (top + bottom) * 0.995);
       toward.normalize();
       bend.set(
-        Math.cos(yaw) * ELBOW.out * outward - Math.sin(yaw) * ELBOW.back,
-        -ELBOW.down,
-        -Math.sin(yaw) * ELBOW.out * outward - Math.cos(yaw) * ELBOW.back,
+        Math.cos(yaw) * pole.out * outward - Math.sin(yaw) * pole.back,
+        -pole.down,
+        -Math.sin(yaw) * pole.out * outward - Math.cos(yaw) * pole.back,
       );
       bend.addScaledVector(toward, -bend.dot(toward)).normalize();
       const along = (top * top + gap * gap - bottom * bottom) / (2 * gap);
