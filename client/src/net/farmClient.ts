@@ -3,7 +3,7 @@ import { applyAction } from "../../../shared/actions";
 import { applySnapshot, type View } from "../../../shared/snapshot";
 import { type GameEvent, newFarm, type Player, type Slot, type World } from "../../../shared/state";
 import { heatPot } from "../../../shared/tech";
-import { PLAYER_SLOTS } from "../../../shared/tuning";
+import { PLAYER_SLOTS, QUIET_LIMIT_MS } from "../../../shared/tuning";
 import { connect, type Connection, type Identity, type Status } from "./connection";
 
 const BLANK_FARM = newFarm(0);
@@ -27,9 +27,11 @@ export interface FarmClient extends Connection {
   readonly partner: () => Player | undefined;
 }
 
+const isRunning = ({ players, phase }: View): boolean => players.length === PLAYER_SLOTS.length && phase !== "morning";
+
 /** The farm `seconds` after the last message. It stands still in the morning and while a player is missing. */
 export function viewAfter(view: View, seconds: number): View {
-  if (view.players.length < PLAYER_SLOTS.length || view.phase === "morning") return view;
+  if (!isRunning(view)) return view;
   return {
     ...view,
     secondsLeft: Math.max(0, view.secondsLeft - seconds),
@@ -49,8 +51,9 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
     code,
     identity,
     create,
+    quietLimit: () => (view && isRunning(view) ? QUIET_LIMIT_MS.running : QUIET_LIMIT_MS.standing),
     onStatus: (status) => {
-      if (status !== "connected") lostAt ??= performance.now();
+      lostAt = status === "connected" ? null : (lostAt ?? performance.now());
       onStatus(status);
     },
     signal,

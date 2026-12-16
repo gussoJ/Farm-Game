@@ -1,9 +1,11 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Tool } from "../../../shared/state";
-import { PLAYER_MAX_HP } from "../../../shared/tuning";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, TechId, Tool } from "../../../shared/state";
+import { KITCHEN, PLAYER_MAX_HP } from "../../../shared/tuning";
+import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
+import type { ToolSlot } from "../toolbelt";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import { createGuide } from "./guide";
@@ -12,7 +14,7 @@ import { createHotbar } from "./hotbar";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createOrderCard } from "./orderCard";
-import { createPartnerArrow } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, pointTo } from "./partnerArrow";
 import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
@@ -38,6 +40,10 @@ export interface HudState {
   readonly crop: CropId;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
+  /** What the workbench offers, while standing at it. */
+  readonly craft: Recipe | null;
+  /** What a click would build or pick up, while something to build is in hand. */
+  readonly build: BuildSpot | null;
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
   readonly screenAt: (spot: Point) => Pixel;
@@ -50,6 +56,11 @@ interface Options {
   readonly onPickCrop: (crop: CropId) => void;
   readonly onPickDish: (dish: DishId) => void;
   readonly onBuy: (crop: CropId, count: number) => void;
+  /** Presses one of the keys 1 to 4. */
+  readonly onPickSlot: (slot: ToolSlot) => void;
+  /** Picks what the workbench makes next. */
+  readonly onPickRecipe: (recipe: Recipe) => void;
+  readonly onBuyTech: (tech: TechId) => void;
 }
 
 function statusText({ status, partner }: HudState): string {
@@ -101,7 +112,7 @@ function createInvite(code: string): void {
 }
 
 /** The partner's sign in the corner, or the way to invite one. */
-function createPartnerSign(code: string) {
+function createPartnerSign(code: string, signs: () => readonly Covered[]) {
   const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
@@ -122,7 +133,7 @@ function createPartnerSign(code: string) {
     invite.hidden = partner !== undefined;
     bar.hidden = partner === undefined;
     if (partner) drawHealth(Math.ceil(partner.hp));
-    drawArrow(partner, state.partnerAt);
+    drawArrow(partner, state.view.phase === "morning" ? null : state.partnerAt, signs());
   };
 }
 
@@ -146,7 +157,8 @@ function createTray({ onPick, onPickCrop, onPickDish }: Options) {
 
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
-  const drawPartner = createPartnerSign(options.code);
+  const signs = createSignMap();
+  const drawPartner = createPartnerSign(options.code, signs);
   const drawSky = createSky();
   const drawOrder = createOrderCard();
   const drawPrompt = createPromptSign();
@@ -178,11 +190,12 @@ export function createHud(options: Options) {
       drawPhase(view.phase);
       drawPartner(state);
       drawSky(view.day, view.phase, secondsLeft);
-      stoves.update(state.stoves, self, view.phase);
+      const isInView = (spot: Point) => pointTo(state.screenAt(spot), window.innerWidth, window.innerHeight, signs()) === null;
+      stoves.update(state.stoves, KITCHEN.stoves.every(isInView), view.phase);
       news.update();
       purse.update(view, state.seconds);
       drawOrder(view, secondsLeft);
-      guide.update(view, self, state.tool, state.screenAt);
+      guide.update(view, self, state.tool, state.screenAt, signs());
       drawPrompt(state.prompt);
       drawHealth(Math.ceil(self.hp));
       drawTray(state);

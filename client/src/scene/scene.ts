@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type DishCounts, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Tile } from "../../../shared/state";
+import { COLD_STOVES, type DishCounts, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, PLAYER_SLOTS } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
@@ -34,6 +34,16 @@ export interface Actor extends FarmerState {
  */
 export type EventSource = "server" | "early" | "confirmed";
 
+export interface CrowState extends Point {
+  readonly id: number;
+  /** Meters above the ground. */
+  readonly height: number;
+  readonly eating: boolean;
+  readonly full: boolean;
+  readonly scared: boolean;
+  readonly slowed: boolean;
+}
+
 export interface Frame {
   readonly seconds: number;
   /** Which of the actors is this player. */
@@ -43,6 +53,15 @@ export interface Frame {
   readonly aim: Point | null;
   readonly actors: readonly Actor[];
   readonly slugs: readonly SlugState[];
+  readonly crows: readonly CrowState[];
+  readonly structures: readonly Structure[];
+  /** Levels of the crafted weapons, 0 for none. */
+  readonly weapons: Farm["weapons"];
+  readonly tech: Farm["tech"];
+  /** Where the thing in hand would go, while building. */
+  readonly build: Pointing["build"];
+  /** How far away this player points, in meters. The mortar lands there. */
+  readonly aimDistance: number;
   readonly tiles: readonly Tile[];
   /** The tile that a click would affect, if any. */
   readonly highlight: number | null;

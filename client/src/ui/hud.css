@@ -493,9 +493,13 @@
   font: 800 26px/1.2 var(--lettering);
   color: var(--stamp);
 }
+/* Takes the place of the title, so it never hides a dish or its count. */
+#order:has(#order-stamp:not([hidden])) h2 {
+  visibility: hidden;
+}
 #order-stamp {
   position: absolute;
-  top: 56px;
+  top: 10px;
   left: 50%;
   background: rgb(255 240 210 / 88%);
   transform: translateX(-50%) rotate(-9deg);

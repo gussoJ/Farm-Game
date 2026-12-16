@@ -26,6 +26,10 @@ const BURP_REACH = 0.5;
 export interface SlugState extends Point {
   readonly id: number;
   readonly eating: boolean;
+  /** Has eaten, and is on its way out. */
+  readonly full: boolean;
+  /** Covered in tomato. */
+  readonly slowed: boolean;
 }
 
 /** Swaps the original pink for the slug color, and leaves the whites and pupils of the eyes alone. */

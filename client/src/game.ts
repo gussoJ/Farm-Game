@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
-import type { Player } from "../../shared/state";
+import type { Player, Point } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
@@ -57,7 +57,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let status: Status = "connecting";
   let walker: Walker | null = null;
   let partnerTrack: Track = createTrack();
-  let slugTracks = new Map<number, Track>();
+  /** Slugs and crows never share an id. */
+  let enemyTracks = new Map<number, Track>();
   let started = false;
   let partnerBefore: Player | undefined;
 
@@ -119,6 +120,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onBuy: (crop, count) => {
         client.send({ type: "buy", crop, count });
       },
+      onPickSlot: controls.pickSlot,
+      onPickRecipe: controls.pickRecipe,
+      onBuyTech: (tech) => {
+        client.send({ type: "buyTech", tech });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
@@ -138,7 +144,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const partner = client.partner();
     if (joined) {
       partnerTrack = createTrack();
-      slugTracks = new Map();
+      enemyTracks = new Map();
       early.clear();
       walker = self ? createWalker(self, now, act) : null;
       // Keys may already be held when a dropped connection comes back.
@@ -153,12 +159,12 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const slug of view.slugs) {
-      const track = slugTracks.get(slug.id) ?? createTrack();
-      track.push(view.tick, { ...slug, angle: 0 });
-      tracked.set(slug.id, track);
+    for (const { id, x, z } of [...view.slugs, ...view.crows]) {
+      const track = enemyTracks.get(id) ?? createTrack();
+      track.push(view.tick, { x, z, angle: 0 });
+      tracked.set(id, track);
     }
-    slugTracks = tracked;
+    enemyTracks = tracked;
   }
 
   const overlay = createOverlay();
@@ -207,6 +213,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       actors.push({ ...partnerPose, ...looks(partner) });
     }
 
+    const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
@@ -217,7 +224,17 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       focus: at,
       aim: pointing.aim,
       actors,
-      slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
+      slugs: view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, eating: slug.eating > 0, full: slug.full, slowed: slug.slowed > 0 })),
+      crows: view.crows.map((crow) => ({
+        ...spotOf(crow),
+        ...{ id: crow.id, height: crow.height, full: crow.full },
+        ...{ eating: crow.eating > 0, scared: crow.scared > 0, slowed: crow.slowed > 0 },
+      })),
+      structures: view.structures,
+      weapons: view.weapons,
+      tech: view.tech,
+      build: pointing.build,
+      aimDistance: self.aimDistance,
       tiles: view.tiles,
       highlight: pointing.highlight,
       target: pointing.target,
@@ -237,6 +254,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       prompt: pointing.prompt,
       crop: pointing.crop,
       recipe: pointing.recipe,
+      craft: pointing.craft,
+      build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,
     });

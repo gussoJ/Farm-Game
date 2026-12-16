@@ -21,6 +21,8 @@ export interface Prompt {
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
 const tap = (text: string): Prompt => ({ text, hold: false, usable: true, progress: 0 });
 
+export const TOO_FAR = hint("Too far away. Walk closer");
+
 export function isAtBoard(view: View, player: Player): boolean {
   return view.phase === "day" && distance(player, KITCHEN.board) <= KITCHEN_REACH;
 }

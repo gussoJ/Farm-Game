@@ -46,6 +46,8 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   element("#open-settings", HTMLButtonElement).addEventListener("click", open);
   dialog.addEventListener("close", () => {
     onToggle(dialog.open);
+    // In the game, Space and Enter belong to the farm again, not to the button that opened this.
+    if (farm !== null && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Escape") return;

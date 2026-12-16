@@ -19,26 +19,41 @@ interface Case {
   partner?: Partial<Player>;
   tool?: Tool;
   hasFought?: boolean;
+  hasWalked?: boolean;
+  slot?: 0 | 1;
 }
-function hint({ farm = {}, self = {}, partner = {}, tool = "seeds", hasFought = false }: Case) {
+function hint({ farm = {}, self = {}, partner = {}, tool = "seeds", hasFought = false, hasWalked = true, slot = 0 }: Case) {
   const spot = { x: SPAWN_X[0], z: -2.5 };
-  const world = testWorld({ farm: { tiles: start.tiles, order, ...farm }, one: { ...spot, ...self }, two: partner });
-  return hintFor(viewOf(world, 0), playerIn(world, 0), tool, hasFought);
+  const me = { ...spot, ...self };
+  const world = testWorld({ farm: { tiles: start.tiles, order, ...farm }, one: slot === 0 ? me : partner, two: slot === 0 ? partner : me });
+  return hintFor(viewOf(world, 0), playerIn(world, slot), tool, { fought: hasFought, walked: hasWalked });
 }
 
 describe("the first day", () => {
-  test("starts with the row that is already growing", () => {
-    expect(hint({})).toMatchObject({ title: "Water the carrots", detail: "Press [2], then click each plant." });
+  test("starts with how to walk", () => {
+    expect(hint({ hasWalked: false })?.detail).toContain("[W] [A] [S] [D]");
+  });
+
+  test("gives the two players different jobs", () => {
+    expect(hint({})).toMatchObject({ title: "Cook the first order", goal: KITCHEN.board });
+    expect(hint({ slot: 1 })).toMatchObject({ title: "Water the carrots", detail: "Press [2], then click each plant." });
+  });
+
+  test("says nothing that could make someone let go of the chopping", () => {
+    expect(hint({ self: { chopping: { dish: "soup", seconds: 1 } } })?.title).toBe("Keep holding [E]");
   });
 
   test("sends a player with an empty can to the well", () => {
-    expect(hint({ self: { water: 0 } })).toMatchObject({ title: "Fill your can", goal: { x: WELL.x, z: WELL.z } });
+    expect(hint({ slot: 1, self: { water: 0 } })).toMatchObject({ title: "Fill your can", goal: { x: WELL.x, z: WELL.z } });
   });
 
-  test("then asks to plant more, then to cook", () => {
-    expect(hint({ farm: { tiles: watered } })?.title).toBe("Plant more carrots");
-    expect(hint({ farm: { tiles: planted } })).toMatchObject({ title: "Cook the first order", goal: KITCHEN.board });
-    expect(hint({ farm: { tiles: watered, seeds: NO_CROPS } })?.title).toBe("Cook the first order");
+  test("then leads each of them on to what the other one started with", () => {
+    const crate = { ...NO_DISHES, soup: 1 };
+    expect(hint({ farm: { crate } })?.title).toBe("Water the carrots");
+    expect(hint({ farm: { crate, tiles: watered } })?.title).toBe("Plant more carrots");
+    expect(hint({ slot: 1, farm: { tiles: watered } })?.title).toBe("Plant more carrots");
+    const done = planted.map((tile) => (tile.crop ? { ...tile, watered: true } : tile));
+    expect(hint({ slot: 1, farm: { tiles: done } })).toMatchObject({ title: "Cook the first order", goal: KITCHEN.board });
   });
 
   test("leads a dish from the board to the stove to the crate", () => {
@@ -64,8 +79,8 @@ describe("the first day", () => {
   });
 
   test("gives no arrow to something already in reach", () => {
-    expect(hint({ self: tileCenter(0) })?.goal).toBeNull();
-    expect(hint({ self: { x: 8, z: 8 } })?.goal).not.toBeNull();
+    expect(hint({ slot: 1, self: tileCenter(0) })?.goal).toBeNull();
+    expect(hint({ slot: 1, self: { x: 8, z: 8 } })?.goal).not.toBeNull();
   });
 });
 
@@ -95,10 +110,14 @@ describe("the second day", () => {
   });
 });
 
-test("nothing is explained in the morning, to a downed player, or before the partner is here", () => {
+test("says why nothing moves while the partner is gone, on any day", () => {
+  const alone = { ...testWorld({ farm: { day: 9 } }), players: testWorld().players.slice(0, 1) };
+
+  expect(hintFor(viewOf(alone, 0), playerIn(alone, 0), "seeds", { walked: true, fought: true })?.title).toBe("Time is stopped");
+});
+
+test("nothing is explained in the morning or to a downed player", () => {
   expect(hint({ farm: { phase: "morning" } })).toBeNull();
   expect(hint({ self: { hp: 0 } })).toBeNull();
-  const alone = { ...testWorld(), players: testWorld().players.slice(0, 1) };
-  expect(hintFor(viewOf(alone, 0), playerIn(alone, 0), "seeds", false)).toBeNull();
   expect(hint({ farm: { tiles: start.tiles.map(() => EMPTY_TILE), seeds: NO_CROPS, crate: { ...NO_DISHES, soup: 1 } } })).toBeNull();
 });

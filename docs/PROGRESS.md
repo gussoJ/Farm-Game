@@ -8,7 +8,7 @@ Last updated: 2026-12-16. Current stage: M2, cooking economy.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M1 as of 2026-12-15.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M2 as of 2026-12-16.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -69,8 +69,8 @@ Built and joined, with tests:
 
 Still needed before M2 is finished:
 
-* Fix what the code review and the play-test find.
-* Deploy server and client together, because the messages changed. Tabs still open on the old version need a reload.
+* Done: two code reviews and an 11-day play-test by an agent, with the bugs and the confusing first-day moments fixed.
+* Left from that play-test, to be done along with M3 and M4: the news sign can cover your own farmer, signs pile up on very small screens, text at 200% does not enlarge the HUD, soup and pie icons are easy to mix up, the slug is too smooth, the order card is big, the barn path and the van's gateway look open but are not, a downed player slides.
 * Playtest by both players. Nobody has heard the sounds yet; they were only measured.
 * Music for day and night. The user picks it. Its place is ready in `client/src/audio/music.ts`.
 
@@ -102,7 +102,7 @@ Still needed before M2 is finished:
 
 * 2026-12-15, M2 rules the brief left open, checked by simulating pairs of players for 14 days:
   * Orders grow from one to three dishes, because the 24 tiles cannot grow enough for more. Sauce joins on day 5 and pie on day 7.
-  * A new farm starts with 2 carrots, 30 money and a row of carrots one watering from ripe, so days 1 and 2 both have something to cook.
+  * A new farm starts with 4 carrots, 30 money and a row of carrots one watering from ripe, so days 1 and 2 both have something to cook.
   * Each slug eats one crop and then leaves. A night brings at most two slugs for every three crops planted, and the day count sets the upper limit. Without this, a pair with poor aim lost everything every night and never recovered.
   * Both players going down costs up to 3 more crops, but never more than half of what is left.
   * 4 free carrot seeds each morning if the farm has fewer. Ammo is still topped up each morning until M3 crafting.

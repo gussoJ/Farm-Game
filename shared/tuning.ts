@@ -104,8 +104,8 @@ export const CAN_USES = 6;
 export const START_SEEDS = 12;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
-/** Carrots on a new farm. Exactly the first day's order. */
-export const START_CARROTS = 2;
+/** Carrots on a new farm. Enough for the first day's order, and to try again if the first soup burns. */
+export const START_CARROTS = 4;
 /** Carrots already growing on a new farm, one watering away from ready, so day two has a harvest. */
 export const START_PLANTED = 6;
 /** Most seeds one purchase can ask for. */
@@ -333,6 +333,8 @@ export const BOTH_DOWN_CROPS_LOST = 3;
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */
 export const HEARTBEAT_MS = 5000;
+/** Milliseconds of silence before a client says the connection is lost. While time runs, the server speaks every second. */
+export const QUIET_LIMIT_MS = { running: 3000, standing: 7500 } as const;
 /** Aim updates per second at most. */
 export const AIM_HZ = 10;
 /** How far in the past others are drawn, in server ticks, so there is always a next position to move toward. 2 ticks is 100 ms. */

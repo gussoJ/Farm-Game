@@ -22,9 +22,14 @@ interface Options {
   readonly create: boolean;
   readonly onMessage: (message: ServerMessage) => void;
   readonly onStatus: (status: Status) => void;
+  /** How long the server may stay silent before something must be wrong, in milliseconds. */
+  readonly quietLimit: () => number;
   /** Hangs up for good. */
   readonly signal: AbortSignal;
 }
+
+/** How often to check whether the server has gone silent, in milliseconds. */
+const LISTEN_EVERY_MS = 500;
 
 export interface Connection {
   /** Sends if connected. Anything sent while offline is dropped, because joining again resets it. */
@@ -43,7 +48,7 @@ const FINAL: Readonly<Partial<Record<number, Status>>> = {
   [CLOSE_REPLACED]: "replaced",
 };
 
-export function connect({ code, identity, create, onMessage, onStatus, signal }: Options): Connection {
+export function connect({ code, identity, create, onMessage, onStatus, quietLimit, signal }: Options): Connection {
   const server = import.meta.env.VITE_SERVER_URL;
   if (!server) throw new Error("VITE_SERVER_URL is not set, so there is no game server to join");
 
@@ -53,6 +58,9 @@ export function connect({ code, identity, create, onMessage, onStatus, signal }:
   let joinedAt = Infinity;
   let sent = 0;
   let ping: number | null = null;
+  let heardAt = 0;
+  /** The connection looks open, but nothing comes through. Browsers can take minutes to notice. */
+  let isQuiet = false;
 
   const send = (message: ClientMessage) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -68,6 +76,11 @@ export function connect({ code, identity, create, onMessage, onStatus, signal }:
     }, { signal });
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(String(event.data)) as ServerMessage;
+      heardAt = performance.now();
+      if (isQuiet) {
+        isQuiet = false;
+        onStatus("connected");
+      }
       if (message.type === "pong") ping = performance.now() - message.t;
       onMessage(message);
       if (message.type === "welcome") {
@@ -77,6 +90,7 @@ export function connect({ code, identity, create, onMessage, onStatus, signal }:
     }, { signal });
     socket.addEventListener("close", (event) => {
       ping = null;
+      isQuiet = false;
       const final = FINAL[event.code];
       if (final) {
         onStatus(final);
@@ -103,8 +117,15 @@ export function connect({ code, identity, create, onMessage, onStatus, signal }:
   const heartbeat = setInterval(() => {
     send({ type: "ping", t: performance.now() });
   }, HEARTBEAT_MS);
+  const listening = setInterval(() => {
+    const isJoined = socket.readyState === WebSocket.OPEN && joinedAt !== Infinity;
+    if (!isJoined || isQuiet || performance.now() - heardAt < quietLimit()) return;
+    isQuiet = true;
+    onStatus("connecting");
+  }, LISTEN_EVERY_MS);
   signal.addEventListener("abort", () => {
     clearInterval(heartbeat);
+    clearInterval(listening);
     clearTimeout(retry);
     const last = socket;
     // Closing a socket that is still opening logs an error, so let it open first.

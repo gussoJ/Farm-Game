@@ -17,9 +17,9 @@ interface Look {
 
 /** Size and height of each stage, so each one is clearly bigger than the last and a ripe carrot pokes out. */
 export const LOOK: Readonly<Record<CropId, Readonly<Record<GrowthStage, Look>>>> = {
-  carrot: { 1: { scale: 1, lift: 0.04 }, 2: { scale: 2.6, lift: 0.05 }, 3: { scale: 2.1, lift: 0.06 }, 4: { scale: 1.5, lift: 0.26 } },
-  tomato: { 1: { scale: 1.8, lift: 0.04 }, 2: { scale: 1.05, lift: 0.04 }, 3: { scale: 0.8, lift: 0.04 }, 4: { scale: 0.88, lift: 0.04 } },
-  pumpkin: { 1: { scale: 1.3, lift: 0.04 }, 2: { scale: 1.3, lift: 0.06 }, 3: { scale: 1.2, lift: 0.08 }, 4: { scale: 1.05, lift: 0.09 } },
+  carrot: { 1: { scale: 1.5, lift: 0.04 }, 2: { scale: 2.6, lift: 0.05 }, 3: { scale: 2.1, lift: 0.06 }, 4: { scale: 1.5, lift: 0.26 } },
+  tomato: { 1: { scale: 2.5, lift: 0.04 }, 2: { scale: 1.05, lift: 0.04 }, 3: { scale: 0.8, lift: 0.04 }, 4: { scale: 0.88, lift: 0.04 } },
+  pumpkin: { 1: { scale: 1.8, lift: 0.04 }, 2: { scale: 1.3, lift: 0.06 }, 3: { scale: 1.2, lift: 0.08 }, 4: { scale: 1.05, lift: 0.09 } },
 };
 
 /** Every plant on the field, one draw per kind and stage in use. Filled afresh each frame. */
