@@ -1,0 +1,198 @@
+import { Vector3 } from "three";
+import { tileCenter } from "../../../../shared/field";
+import type { DishId, GameEvent, Point, Slot } from "../../../../shared/state";
+import { KITCHEN, SHOOTER, WELL } from "../../../../shared/tuning";
+import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
+import type { createShake } from "./feel";
+import type { createFlights } from "./flights";
+import type { createMuzzleFlashes } from "./muzzle";
+import type { createNumbers } from "./numbers";
+import type { Particles } from "./particles";
+
+/** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
+const SHAKE = { shot: 0.3, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+/** Heights in meters. */
+const SOIL = 0.12;
+const SLUG_MIDDLE = 0.45;
+const ABOVE_SLUG = 1.05;
+const COUNTER_TOP = 1.1;
+const ABOVE_POT = 1.4;
+const WELL_RIM = 1;
+/** How long poured water is in the air, in seconds. */
+const POUR_SECONDS = 0.28;
+/** Speed of sparks leaving the barrel, and of what a hit throws onward, in meters per second. */
+const SPARK_SPEED = 4;
+const HIT_PUSH = 1.4;
+const KILL_PUSH = 1.8;
+
+export interface Surroundings {
+  /** Puts the middle of a farmer's hands into `target`. */
+  readonly hands: (slot: Slot, target: Vector3) => Vector3;
+  /** Puts the end of a farmer's weapon into `target`, and returns where it points. */
+  readonly muzzle: (slot: Slot, target: Vector3) => number;
+}
+
+interface Tools extends Surroundings {
+  readonly solid: Particles;
+  readonly puffs: Particles;
+  readonly glowing: Particles;
+  readonly numbers: ReturnType<typeof createNumbers>;
+  readonly flashes: ReturnType<typeof createMuzzleFlashes>;
+  readonly flights: ReturnType<typeof createFlights>;
+  readonly shake: ReturnType<typeof createShake>;
+  /** Holds everything still for a moment. */
+  readonly freeze: () => void;
+}
+
+type FieldEvent = Extract<GameEvent, { tile: number }>;
+type KitchenEvent = Extract<GameEvent, { dish: DishId } | { stove: number }>;
+type VanEvent = Extract<GameEvent, { type: "vanArrived" | "vanLeft" }>;
+type PlayerEvent = Exclude<GameEvent, FieldEvent | KitchenEvent | VanEvent>;
+
+/** Decides what each event looks like. */
+export function createReactions({ solid, puffs, glowing, numbers, flashes, flights, shake, freeze, hands, muzzle }: Tools) {
+  const at = new Vector3();
+  const push = new Vector3();
+  const from = new Vector3();
+  const above = ({ x, z }: Point, y: number): Vector3 => at.set(x, y, z);
+
+  /** Throws water so that it goes from `start` to `end` in `POUR_SECONDS`. */
+  function pour(start: Vector3, end: Vector3): void {
+    push.copy(end).sub(start).divideScalar(POUR_SECONDS);
+    push.y += (SOLID.pour.gravity * POUR_SECONDS) / 2;
+    solid.emit(SOLID.pour, start, push);
+  }
+
+  function shoot(slot: Slot, own: boolean): void {
+    flashes.show(slot);
+    const angle = muzzle(slot, at);
+    glowing.emit(GLOWING.sparks, at, push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED));
+    if (own) shake.add(SHAKE.shot);
+  }
+
+  function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
+    const killed = event.type === "killed";
+    // Everything flies on in the direction of the shot.
+    push.set(event.x, 0, event.z).sub(hands(event.slot, from)).setY(0).setLength(killed ? KILL_PUSH : HIT_PUSH);
+    solid.emit(killed ? SOLID.splat : SOLID.goo, above(event, SLUG_MIDDLE), push);
+    glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
+    // shortcut: one weapon, one damage. Put `damage` on the event when M3 adds more weapons.
+    numbers.add(SHOOTER.damage, above(event, ABOVE_SLUG), killed);
+    if (!killed || !own) return;
+    freeze();
+    shake.add(SHAKE.kill);
+  }
+
+  function inField(event: FieldEvent): void {
+    above(tileCenter(event.tile), SOIL);
+    switch (event.type) {
+      case "planted":
+        solid.emit(SOLID.dirt, at);
+        puffs.emit(PUFFS.dust, at);
+        break;
+      case "watered":
+        solid.emit(SOLID.splash, at);
+        pour(hands(event.slot, from), at);
+        break;
+      case "harvested":
+        flights.add(event.crop, event.slot, event.tile);
+        solid.emit(SOLID.dirt, at);
+        solid.emit(SOLID.leaves, at);
+        break;
+      case "eaten":
+        solid.emit(SOLID.leaves, at);
+        solid.emit(SOLID.dirt, at);
+        puffs.emit(PUFFS.burp, at.setY(ABOVE_SLUG));
+        break;
+    }
+  }
+
+  function inKitchen(event: KitchenEvent): void {
+    const stove = "stove" in event ? KITCHEN.stoves[event.stove] : undefined;
+    if (stove) above(stove, ABOVE_POT);
+    switch (event.type) {
+      case "chopped":
+        solid.emit(CHOPPED[event.dish], above(KITCHEN.board, COUNTER_TOP));
+        solid.emit(SOLID.leaves, at);
+        break;
+      case "cooking":
+      case "taken":
+        puffs.emit(PUFFS.steam, at);
+        break;
+      case "done":
+        puffs.emit(PUFFS.steam, at);
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "burnt":
+        puffs.emit(PUFFS.smoke, at);
+        shake.add(SHAKE.burnt);
+        break;
+      case "delivered":
+        above(KITCHEN.crate, COUNTER_TOP);
+        if (event.paid > 0) solid.emit(SOLID.coins, at);
+        else puffs.emit(PUFFS.dust, at);
+        glowing.emit(GLOWING.twinkle, at);
+        break;
+    }
+  }
+
+  function atVan(event: VanEvent): void {
+    above(KITCHEN.crate, COUNTER_TOP);
+    const isPaid = event.type === "vanArrived" ? event.paid > 0 : event.raised;
+    if (isPaid) solid.emit(SOLID.coins, at);
+    if (event.type === "vanLeft" && event.orderMet) solid.emit(SOLID.confetti, at);
+    puffs.emit(PUFFS.dust, at.setY(SOIL));
+  }
+
+  function toPlayer(event: PlayerEvent, own: boolean): void {
+    switch (event.type) {
+      case "shot":
+        shoot(event.slot, own);
+        break;
+      case "hit":
+      case "killed":
+        strike(event, own);
+        break;
+      case "empty":
+        muzzle(event.slot, at);
+        puffs.emit(PUFFS.click, at);
+        break;
+      case "refilled":
+        pour(above(WELL, WELL_RIM), hands(event.slot, from));
+        solid.emit(SOLID.splash, from);
+        break;
+      case "downed":
+        solid.emit(SOLID.chips, hands(event.slot, at));
+        puffs.emit(PUFFS.dust, at.setY(SOIL));
+        if (own) shake.add(SHAKE.downed);
+        break;
+      case "revived":
+        glowing.emit(GLOWING.revived, hands(event.slot, at).setY(SOIL));
+        break;
+      case "bought":
+        solid.emit(SOLID.seeds, hands(event.slot, at));
+        break;
+    }
+  }
+
+  return {
+    /** Shows something that happened. `own` is for this player's own doing, which can also shake the view. */
+    react(event: GameEvent, own: boolean): void {
+      if ("tile" in event) inField(event);
+      else if ("stove" in event || "dish" in event) inKitchen(event);
+      else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
+      else toPlayer(event, own);
+    },
+    /** A player was bitten. */
+    hurt(slot: Slot, own: boolean): void {
+      solid.emit(SOLID.chips, hands(slot, at));
+      if (own) shake.add(SHAKE.hurt);
+    },
+    nibble(slug: Point): void {
+      solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));
+    },
+    chop(dish: DishId): void {
+      solid.emit(CHOPPED[dish], above(KITCHEN.board, COUNTER_TOP));
+    },
+  };
+}

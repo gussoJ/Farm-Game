@@ -3,7 +3,9 @@ import { FARM_HALF_SIZE, WELL } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
+import { createFireflies } from "./effects/fireflies";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
+import { blow, createWindmill, swaying } from "./wind";
 
 interface Placement {
   readonly x: number;
@@ -83,22 +85,31 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
   })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
-export function createScenery(models: Models): readonly Object3D[] {
-  const single = (name: string, x: number, z: number, turn = 0, scale = 1) => {
-    const mesh = new Mesh(models.prop(name), toonMaterial());
-    mesh.position.set(x, 0, z);
-    mesh.rotation.y = turn;
-    mesh.scale.setScalar(scale);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  };
+/** Stands something in its place, with shadows. */
+function placed(root: Object3D, x: number, z: number, turn: number): Object3D {
+  root.position.set(x, 0, z);
+  root.rotation.y = turn;
+  root.traverse((each) => {
+    each.castShadow = true;
+    each.receiveShadow = true;
+  });
+  return root;
+}
+
+export function createScenery(models: Models) {
+  const single = (name: string, x: number, z: number, turn = 0) =>
+    placed(new Mesh(models.prop(name), toonMaterial()), x, z, turn);
+  const windmill = createWindmill(models.prop("Windmill"));
+  const fireflies = createFireflies();
   const trees = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "BirchTree_2", "PineTree_2"];
   const forest = woods();
   const grass = copies(models.prop("Grass_Short"), scatter(GRASS_COUNT, 20, 16.5, 0.95), false);
   // Drawn last and left out of the depth buffer, so hundreds of blades do not each get an outline.
-  (grass.material as ReturnType<typeof toonMaterial>).depthWrite = false;
+  grass.material = swaying(toonMaterial());
+  grass.material.depthWrite = false;
   grass.renderOrder = 1;
+  const flowers = copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false);
+  flowers.material = swaying(toonMaterial());
 
   const edge = FENCE_LINE + 1.6;
   const bushes = Array.from({ length: 26 }, (_, index): Placement => {
@@ -109,11 +120,11 @@ export function createScenery(models: Models): readonly Object3D[] {
     return { ...spot, turn: hash(index, 42) * 6, scale: 0.8 + hash(index, 43) * 0.5 };
   }).filter(({ x, z }) => !(z < -FENCE_LINE && Math.abs(x - BARN_DOOR.x) < 4.5));
 
-  return [
+  const objects: readonly Object3D[] = [
     single("Well", WELL.x, WELL.z, 0.5),
     single("SmallBarn", BARN_DOOR.x, -17, 0),
     single("Silo", 12, -17.5, 0.4),
-    single("Windmill", -11, -18, 0.5),
+    placed(windmill.root, -11, -18, 0.5),
     // Solid things stay outside the fence, because nothing inside it stops a player except the well.
     single("WoodLog", -15.4, 7.6, 0.5),
     single("TreeStump", 15, -8.6, 0.4),
@@ -123,7 +134,17 @@ export function createScenery(models: Models): readonly Object3D[] {
     copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
     copies(models.prop("Rock_2"), scatter(60, 60, 17.5, 1.3).filter(isOutside), true),
     copies(models.prop("Rock_Moss_4"), [{ x: 15.2, z: 3.4, turn: 1 }, { x: -15, z: -4.2, turn: 2.2 }], true),
-    copies(models.prop("Flowers"), scatter(FLOWER_COUNT, 80, 16, 1).map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false),
+    flowers,
     grass,
+    fireflies.points,
   ];
+  return {
+    objects,
+    /** Wind in the grass and the windmill, and fireflies after dark. */
+    update(isNight: boolean, seconds: number): void {
+      blow(seconds);
+      windmill.turn(seconds);
+      fireflies.update(isNight, seconds);
+    },
+  };
 }

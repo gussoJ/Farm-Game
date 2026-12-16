@@ -3,6 +3,7 @@ import { codeInAddress, showCodeInAddress } from "./farmCode";
 import { startGame } from "./game";
 import { identityFor, savedName } from "./identity";
 import { createScene, type GameScene } from "./scene/scene";
+import { createSettings } from "./settings";
 import "./style.css";
 import { element, setText } from "./ui/elements";
 import { createLobby, type Entry } from "./ui/lobby";
@@ -54,7 +55,7 @@ async function start(): Promise<void> {
   const canvas = element("#game", HTMLCanvasElement);
   const loading = element("#loading", HTMLElement);
   try {
-    const scene = createScene(canvas, await loadModels());
+    const scene = createScene(canvas, await loadModels(), createSettings());
     openTitle(canvas, scene);
     loading.hidden = true;
     element("#title", HTMLElement).hidden = false;

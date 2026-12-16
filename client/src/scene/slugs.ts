@@ -1,4 +1,4 @@
-import { AnimationMixer, Color, Group, LoopOnce, SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, type BufferGeometry, Color, Group, LoopOnce, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point } from "../../../shared/state";
 import { type AnimatedModel, merge, skinnedIn } from "../art/models";
@@ -9,7 +9,19 @@ import { toonMaterial } from "../art/toon";
 const SHAPE = new Vector3(0.42, 0.34, 0.72);
 const TURN_RATE = 6;
 const FLASH_SECONDS = 0.12;
+/** White, but short of the brightness that glows. */
+const FLASH_STRENGTH = 0.75;
 const DEATH_SECONDS = 0.45;
+/** Share of the death left when the body starts to shrink away. */
+const SHRINK_SHARE = 0.45;
+/** How far a hit shoves a slug, in meters, and how quickly it slides back. Only the picture moves. */
+const KNOCKBACK = 0.2;
+const KNOCKBACK_RATE = 9;
+/** A fed slug swells up, wobbles and settles again. */
+const BURP_SECONDS = 0.9;
+const BURP_WOBBLES = 3;
+/** Furthest a slug can be from the crop it just finished, in meters. */
+const BURP_REACH = 0.5;
 
 export interface SlugState extends Point {
   readonly id: number;
@@ -31,13 +43,13 @@ function recolor(geometry: SkinnedMesh["geometry"]): void {
   }
 }
 
-function createSlug(model: AnimatedModel) {
+function createSlug(model: AnimatedModel, geometry: BufferGeometry) {
   const root = clone(model.root);
   const parts = skinnedIn(root);
   const [first] = parts;
   if (!first) throw new Error("The slug model has no parts");
   const material = toonMaterial();
-  const mesh = new SkinnedMesh(merge(parts.map((part) => part.geometry)), material);
+  const mesh = new SkinnedMesh(geometry, material);
   first.parent?.add(mesh);
   mesh.bind(first.skeleton, first.bindMatrix);
   mesh.castShadow = true;
@@ -60,13 +72,40 @@ function createSlug(model: AnimatedModel) {
   walk.timeScale = 0.8;
   let last: Point | null = null;
   let flash = 0;
+  /** 1 just after a hit, fading to 0. */
+  let jolt = 0;
+  let joltAngle = 0;
+  let burp = 0;
+  /** Seconds until it is gone, once it has been killed. */
+  let dying: number | null = null;
+
+  /** Pressed flat by a hit, blown up by a meal, and gone at the end of a death. */
+  function shape(): void {
+    const t = (burp / BURP_SECONDS) * Math.PI;
+    const full = Math.sin(t) * (0.16 + 0.1 * Math.sin(t * 2 * BURP_WOBBLES));
+    const left = dying === null ? 1 : Math.min(1, dying / DEATH_SECONDS / SHRINK_SHARE);
+    const wide = (1 + jolt * 0.22 + full) * left;
+    holder.scale.set(SHAPE.x * wide, SHAPE.y * (1 - jolt * 0.3 + full * 1.6) * left, SHAPE.z * wide);
+    if (!last) return;
+    const shove = jolt * KNOCKBACK;
+    holder.position.set(last.x + Math.cos(joltAngle) * shove, 0.02, last.z + Math.sin(joltAngle) * shove);
+  }
 
   return {
     holder,
-    flash: (): void => {
+    at: (): Point | null => last,
+    isGone: (): boolean => dying === 0,
+    /** Flashes, flattens and shoves the slug away along `angle`. */
+    hit(angle: number): void {
       flash = FLASH_SECONDS;
+      jolt = 1;
+      joltAngle = angle;
+    },
+    burp(): void {
+      burp = BURP_SECONDS;
     },
     die(): void {
+      dying = DEATH_SECONDS;
       walk.stop();
       bite.stop();
       death.reset().play();
@@ -78,18 +117,22 @@ function createSlug(model: AnimatedModel) {
         holder.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-TURN_RATE * seconds));
       }
       last = { x, z };
-      holder.position.set(x, 0.02, z);
       const ease = 1 - Math.exp(-10 * seconds);
       bite.weight += (Number(eating) - bite.weight) * ease;
       walk.weight = 1 - bite.weight;
     },
     animate(seconds: number): void {
       flash = Math.max(0, flash - seconds);
-      material.emissive.setScalar(flash / FLASH_SECONDS);
+      material.emissive.setScalar((flash / FLASH_SECONDS) * FLASH_STRENGTH);
+      jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-KNOCKBACK_RATE * seconds);
+      burp = Math.max(0, burp - seconds);
+      if (dying !== null) dying = Math.max(0, dying - seconds);
+      shape();
       mixer.update(seconds);
     },
     dispose(): void {
-      mesh.geometry.dispose();
+      // Every slug has its own bones on the graphics card. The shape is shared.
+      mesh.skeleton.dispose();
       material.dispose();
     },
   };
@@ -98,10 +141,12 @@ function createSlug(model: AnimatedModel) {
 type Slug = ReturnType<typeof createSlug>;
 
 export function createSlugs(model: AnimatedModel) {
-  for (const mesh of skinnedIn(model.root)) recolor(mesh.geometry);
+  const originals = skinnedIn(model.root).map((mesh) => mesh.geometry);
+  for (const each of originals) recolor(each);
+  const geometry = merge(originals);
   const group = new Group();
   const alive = new Map<number, Slug>();
-  const dying = new Map<Slug, number>();
+  const dying = new Set<Slug>();
 
   function remove(slug: Slug): void {
     group.remove(slug.holder);
@@ -110,15 +155,23 @@ export function createSlugs(model: AnimatedModel) {
 
   return {
     group,
-    hit: (id: number) => alive.get(id)?.flash(),
+    /** `angle` is the direction the shot was flying in. */
+    hit: (id: number, angle: number) => alive.get(id)?.hit(angle),
+    /** Whoever just finished a crop at this spot looks pleased about it. */
+    burp(spot: Point): void {
+      for (const slug of alive.values()) {
+        const at = slug.at();
+        if (at && Math.hypot(at.x - spot.x, at.z - spot.z) < BURP_REACH) slug.burp();
+      }
+    },
     /** Plays the death before removing it. Slugs that leave without this simply vanish, as at dawn. */
-    kill(id: number): void {
+    kill(id: number, angle: number): void {
       const slug = alive.get(id);
       if (!slug) return;
       alive.delete(id);
-      slug.flash();
+      slug.hit(angle);
       slug.die();
-      dying.set(slug, DEATH_SECONDS);
+      dying.add(slug);
     },
     update(states: readonly SlugState[], seconds: number): void {
       const present = new Set(states.map((state) => state.id));
@@ -130,19 +183,16 @@ export function createSlugs(model: AnimatedModel) {
       for (const state of states) {
         let slug = alive.get(state.id);
         if (!slug) {
-          slug = createSlug(model);
+          slug = createSlug(model, geometry);
           alive.set(state.id, slug);
           group.add(slug.holder);
         }
         slug.update(state, seconds);
         slug.animate(seconds);
       }
-      for (const [slug, left] of dying) {
+      for (const slug of dying) {
         slug.animate(seconds);
-        if (left > seconds) {
-          dying.set(slug, left - seconds);
-          continue;
-        }
+        if (!slug.isGone()) continue;
         dying.delete(slug);
         remove(slug);
       }
