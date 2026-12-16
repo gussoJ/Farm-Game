@@ -2,10 +2,8 @@ import { copyOf, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
 
-export type PointerSpot = Pointer;
-
 export interface PointerLook {
-  readonly pointer: PointerSpot;
+  readonly pointer: Pointer;
   readonly icon?: string;
   readonly text?: string;
   /** Whose color it wears. */
@@ -14,7 +12,7 @@ export interface PointerLook {
 }
 
 /** Moves an arrow and turns its shape. */
-export function placePointer(arrow: HTMLElement, shape: SVGElement, { x, y, turn }: PointerSpot): void {
+export function placePointer(arrow: HTMLElement, shape: SVGElement, { x, y, turn }: Pointer): void {
   arrow.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -50%)`;
   shape.style.transform = `rotate(${turn.toFixed(0)}deg)`;
 }
@@ -25,6 +23,7 @@ function createPointer(template: string) {
   const picture = arrow.querySelector("img");
   const words = arrow.querySelector<HTMLElement>(".words");
   element("#hud", HTMLElement).append(arrow);
+  const drawSlot = onChange<string>((slot) => (arrow.dataset["slot"] = slot));
   const drawIcon = onChange<string>((name) => {
     if (picture) picture.src = iconOf(name);
   });
@@ -34,7 +33,7 @@ function createPointer(template: string) {
     placePointer(arrow, shape, look.pointer);
     if (look.icon) drawIcon(look.icon);
     if (words) setText(words, look.text ?? "");
-    arrow.dataset["slot"] = String(look.slot ?? "");
+    drawSlot(String(look.slot ?? ""));
     arrow.classList.toggle("danger", look.danger === true);
   };
 }

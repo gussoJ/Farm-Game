@@ -1,7 +1,7 @@
 import type { Player } from "../../../shared/state";
 import type { Pixel } from "../scene/stage";
 import { element, setText } from "./elements";
-import { placePointer, type PointerSpot } from "./pointers";
+import { placePointer } from "./pointers";
 
 /** How far an arrow stays from the window's edge, in pixels. */
 const MARGIN = 56;
@@ -77,7 +77,7 @@ export function createPartnerArrow() {
   const arrow = element("#partner-arrow", HTMLElement);
   const name = element("#partner-arrow span", HTMLElement);
   const shape = element("#partner-arrow svg", SVGElement);
-  return (partner: Player | undefined, pointer: PointerSpot | null): void => {
+  return (partner: Player | undefined, pointer: Pointer | null): void => {
     arrow.hidden = pointer === null;
     if (!pointer || !partner) return;
     setText(name, partner.name);

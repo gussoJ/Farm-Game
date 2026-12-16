@@ -86,8 +86,12 @@
     1px 0 0 var(--enamel-deep),
     -1px 0 0 var(--enamel-deep);
   opacity: 0;
-  transition: opacity 240ms ease;
+  visibility: hidden;
+  transition:
+    opacity 240ms ease,
+    visibility 240ms;
 }
 #night-note.shown {
   opacity: 1;
+  visibility: visible;
 }

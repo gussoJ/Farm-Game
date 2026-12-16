@@ -4,7 +4,8 @@ import { distance, type Player, type Point } from "../../../shared/state";
 import { DAWN_AFTER_LAST, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, WAVE_GAP_SECONDS } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
-import { createPointers, type PointerSpot } from "./pointers";
+import type { Pointer } from "./partnerArrow";
+import { createPointers } from "./pointers";
 
 /** With more enemies than this, there is always one to find without help. */
 const FEW = 3;
@@ -58,7 +59,7 @@ export function createNight() {
   const say = onChange<string>((kind) => {
     setText(said, kind === "none" ? "" : sign.textContent);
   });
-  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => PointerSpot | null): void => {
+  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
     const news = nightNews(view);
     sign.classList.toggle("shown", news !== null);
     if (news) setText(sign, news.text);

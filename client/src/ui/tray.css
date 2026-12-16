@@ -34,14 +34,17 @@
   background: var(--enamel);
   box-shadow: 0 4px 0 var(--enamel-deep);
   opacity: 0;
+  visibility: hidden;
   transform: translateY(8px);
   transition:
     opacity 160ms ease,
+    visibility 160ms,
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #prompt.shown,
 #note.shown {
   opacity: 1;
+  visibility: visible;
   transform: none;
 }
 #note {

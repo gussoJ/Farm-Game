@@ -17,7 +17,7 @@ import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
 import { createOrderCard } from "./orderCard";
-import { createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
@@ -172,20 +172,45 @@ function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }
   };
 }
 
-export function createHud(options: Options) {
-  const hud = element("#hud", HTMLElement);
-  const signs = createSignMap(", #stoves.shown");
-  /** Without the dials themselves, or they would hide the stoves and so never go away. */
-  const signsBesideDials = createSignMap();
-  const drawPartner = createPartnerSign(options.code);
-  const drawSky = createSky();
-  const drawNight = createNight();
-  const drawOrder = createOrderCard();
+/** Everything at the bottom: what E and the mouse do here, the player's own body, and the tray. */
+function createBottom(options: Options) {
   const drawPrompt = createPromptSign();
   const drawNote = createNote();
   const drawHealth = createBar("#health");
   const drawRoll = createRollSign();
   const drawTray = createTray(options);
+  return (state: HudState): void => {
+    const { view, self, tool, build, prompt } = state;
+    drawPrompt(prompt);
+    drawNote(noteFor(view, self, tool, build), prompt !== null);
+    drawHealth(Math.ceil(self.hp));
+    drawRoll(self);
+    drawTray(state);
+  };
+}
+
+/** Finds out what can be seen on the farm, and where to put an arrow to what cannot. */
+function createLookout() {
+  const signs = createSignMap(", #stoves.shown");
+  /** Without the dials themselves, or they would hide the stoves and so never go away. */
+  const signsBesideDials = createSignMap();
+  const arrowTo = (at: Pixel, around: readonly Covered[]) => pointTo(at, window.innerWidth, window.innerHeight, around);
+  return {
+    signs,
+    /** Null for a place in plain view. */
+    arrowTo: (at: Pixel) => arrowTo(at, signs()),
+    seesStoves: (screenAt: HudState["screenAt"]) => KITCHEN.stoves.every((stove) => arrowTo(screenAt(stove), signsBesideDials()) === null),
+  };
+}
+
+export function createHud(options: Options) {
+  const hud = element("#hud", HTMLElement);
+  const lookout = createLookout();
+  const drawPartner = createPartnerSign(options.code);
+  const drawSky = createSky();
+  const drawNight = createNight();
+  const drawOrder = createOrderCard();
+  const drawBottom = createBottom(options);
   const stoves = createStoveDials();
   const purse = createPurse();
   const guide = createGuide();
@@ -211,29 +236,21 @@ export function createHud(options: Options) {
 
     /** Runs once a frame. Everything below touches the page only where a value changed. */
     update(state: HudState): void {
-      const { view, self, partner, secondsLeft } = state;
+      const { view, self, partner, secondsLeft, screenAt } = state;
       const isMorning = view.phase === "morning";
-      const toEdge = (at: Pixel) => pointTo(at, window.innerWidth, window.innerHeight, signs());
-      /** Null for a spot that can be seen. */
-      const pointAt = (spot: Point) => (isMorning ? null : toEdge(state.screenAt(spot)));
+      const pointAt = (spot: Point) => (isMorning ? null : lookout.arrowTo(screenAt(spot)));
       drawPhase(view.phase);
-      const pingedBy = pings.update(view, state.screenAt, signs());
+      const pingedBy = pings.update(view, screenAt, lookout.signs());
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
-      drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : toEdge(state.partnerAt));
+      drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
       drawNight(view, self, partner, pointAt);
-      const seesStoves = KITCHEN.stoves.every((stove) => pointTo(state.screenAt(stove), window.innerWidth, window.innerHeight, signsBesideDials()) === null);
-      stoves.update(state.stoves, seesStoves, view.phase);
+      stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds);
       drawOrder(view, secondsLeft);
-      guide.update(view, self, state.tool, state.screenAt, pointAt);
-      const note = noteFor(view, self, state.tool, state.build);
-      drawPrompt(state.prompt);
-      drawNote(note, state.prompt !== null);
-      drawHealth(Math.ceil(self.hp));
-      drawRoll(self);
-      drawTray(state);
+      guide.update(view, self, state.tool, screenAt, pointAt);
+      drawBottom(state);
       morning.update(view, self, partner);
     },
   };

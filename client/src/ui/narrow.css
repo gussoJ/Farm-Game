@@ -160,12 +160,16 @@
   .slot {
     flex: 1;
     flex-direction: column-reverse;
+    gap: 14px;
     min-width: 0;
     max-width: 8rem;
   }
   #hotbar .slot > button,
   #hotbar #tool-weapon {
     width: 100%;
+  }
+  #hotbar .slot > button[aria-pressed="true"] {
+    transform: translateY(-3px);
   }
   .others {
     grid-auto-flow: column;

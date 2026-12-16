@@ -13,7 +13,8 @@ import { onChange, play } from "./draw";
 import { element } from "./elements";
 import { type Hint, hint } from "./hint";
 import { createMemory, hasSwitched, type Learned, skillIn } from "./learned";
-import { placePointer, type PointerSpot } from "./pointers";
+import type { Pointer } from "./partnerArrow";
+import { placePointer } from "./pointers";
 
 /** Planting is understood after one canful of new plants. */
 const ENOUGH_PLANTED = START_PLANTED + CAN_USES;
@@ -130,7 +131,7 @@ export function createGuide() {
       const skill = skillIn(event, self);
       if (skill) memory.add(skill);
     },
-    update(view: View, self: Player, tool: Tool, screenAt: (spot: Point) => Pixel, pointAt: (spot: Point) => PointerSpot | null): void {
+    update(view: View, self: Player, tool: Tool, screenAt: (spot: Point) => Pixel, pointAt: (spot: Point) => Pointer | null): void {
       start ??= { x: self.x, z: self.z };
       if (distance(start, self) > WALKED) memory.add("walk");
       if (hasSwitched(tool)) memory.add("switch");
