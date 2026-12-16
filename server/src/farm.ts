@@ -1,5 +1,6 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
+import { upgradeFarm } from "../../shared/migrate";
 import {
   CLOSE_BAD_MESSAGE,
   CLOSE_FARM_FULL,
@@ -12,7 +13,7 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
-import { type Farm, newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
+import { newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
 import {
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
@@ -31,7 +32,8 @@ export interface Env extends Cloudflare.Env {
 }
 
 interface Save {
-  readonly farm: Farm;
+  /** Written as the current version, but may be read back as an older one. */
+  readonly farm: unknown;
   readonly seats: Seats;
 }
 
@@ -67,9 +69,7 @@ export class FarmServer extends Server<Env> {
   override async onStart(): Promise<void> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
     if (!save) return;
-    // Refusing to load keeps the saved farm safe. Guessing could overwrite it.
-    if ((save.farm.version as number) !== 1) throw new Error(`Unknown save version ${save.farm.version}`);
-    this.world = { farm: save.farm, players: [], shots: [], events: [] };
+    this.world = { farm: upgradeFarm(save.farm), players: [], shots: [], events: [] };
     this.seats = save.seats;
   }
 
@@ -136,7 +136,8 @@ export class FarmServer extends Server<Env> {
     this.away.delete(token);
     // Everyone wakes up healthy in the morning, including someone who dropped out while downed.
     const kept = world.farm.phase === "morning" ? undefined : returning;
-    const player: Player = { ...(kept ?? newPlayer(slot, name)), slot, name };
+    const carrying = world.farm.phase === "day" ? (kept?.carrying ?? null) : null;
+    const player: Player = { ...(kept ?? newPlayer(slot, name)), carrying, slot, name };
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
     this.change({ ...world, players: [...world.players, player] });
@@ -203,7 +204,7 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, ready: false } as const;
+    const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, chopping: null, ready: false } as const;
     this.away.set(session.token, { ...leaving, ...idle });
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     if (this.world.players.length > 0) return;

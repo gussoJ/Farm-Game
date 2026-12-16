@@ -4,10 +4,10 @@ import { tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { nearest, newFarm, newPlayer, type World } from "./state";
-import { DUSK_SECONDS, NIGHT_SECONDS, TICK_HZ } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ } from "./tuning";
 
 const start: World = {
-  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, ammo: 500 },
+  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
   players: [newPlayer(0, "One"), newPlayer(1, "Two")],
   shots: [],
   events: [],
@@ -44,7 +44,7 @@ test("a client that only gets the differences always matches the server, through
     const tile = Math.floor(tick / 2) % world.farm.tiles.length;
     // Player 1 hops between tiles planting and watering, and shoots at the nearest slug. Player 2 wanders.
     world = { ...world, players: world.players.map((each) => (each.slot === 0 ? { ...each, ...tileCenter(tile) } : each)) };
-    world = applyAction(world, 0, { type: "use", tool: tick % 2 ? "seeds" : "can", tile });
+    world = applyAction(world, 0, tick % 2 ? { type: "use", tool: "seeds", tile, crop: "carrot" } : { type: "use", tool: "can", tile });
     const target = nearest(tileCenter(tile), world.farm.slugs);
     if (target) {
       const angle = Math.atan2(target.z - tileCenter(tile).z, target.x - tileCenter(tile).x);
@@ -70,4 +70,42 @@ test("a player leaving is part of the difference", () => {
 
   expect(snapshot?.playersGone).toEqual([1]);
   expect(snapshot && applySnapshot(viewOf(start, 0), snapshot).players).toEqual(after.players);
+});
+
+test("a whole day of cooking reaches the client too, with stoves never more than a second behind", () => {
+  const { board, stoves, crate } = KITCHEN;
+  const kitchen = { x: (board.x + stoves[0].x) / 2, z: board.z + 0.9 };
+  let world: World = {
+    ...start,
+    farm: { ...start.farm, phase: "day", secondsLeft: DAY_SECONDS, crops: { carrot: 40, tomato: 0, pumpkin: 0 } },
+    players: [
+      { ...newPlayer(0, "Cook"), ...kitchen },
+      { ...newPlayer(1, "Runner"), x: stoves[0].x, z: stoves[0].z + 0.9 },
+    ],
+  };
+  let view = viewOf(world, 0);
+  const seen = new Set<string>();
+
+  for (let tick = 1; tick <= (DAY_SECONDS + 1) * TICK_HZ; tick += 1) {
+    const before = { ...world, events: [] };
+    world = before;
+    // The cook holds interact all day. The runner carries finished dishes between the stove and the crate.
+    const hands = world.players[1]?.carrying;
+    const spot = hands ? crate : stoves[0];
+    world = { ...world, players: world.players.map((each) => (each.slot === 1 ? { ...each, x: spot.x, z: spot.z + 0.9 } : each)) };
+    world = applyAction(world, 0, { type: "interact", down: true, tile: null, dish: "soup" });
+    if (tick % 10 === 0) world = applyAction(world, 1, { type: "interact", down: true, tile: null, dish: null });
+    world = stepWorld(world, 1 / TICK_HZ);
+
+    for (const event of world.events) seen.add(event.type);
+    const snapshot = diff(before, world, tick);
+    if (snapshot) view = applySnapshot(view, snapshot);
+    const lag = world.farm.stoves.map((pot, index) => (pot?.seconds ?? 0) - (view.stoves[index]?.seconds ?? 0));
+    expect(Math.max(...lag)).toBeLessThanOrEqual(1.01);
+    const clean = (each: typeof view) => ({ ...each, tick: 0, secondsLeft: 0, stoves: each.stoves.map((pot) => pot?.dish ?? null) });
+    expect(clean(view)).toEqual(clean(viewOf(world, 0)));
+  }
+
+  expect([...seen]).toEqual(expect.arrayContaining(["chopped", "cooking", "done", "taken", "delivered", "vanArrived", "vanLeft"]));
+  expect(world.farm.money).toBeGreaterThan(start.farm.money);
 });

@@ -1,8 +1,9 @@
 import type { View } from "../../../shared/snapshot";
-import type { Phase, Player, Tool } from "../../../shared/state";
+import { type CropId, type Phase, type Player, type Tool, total } from "../../../shared/state";
 import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, PLAYER_MAX_HP } from "../../../shared/tuning";
 import { TOOLS } from "../controls";
 import type { Status } from "../net/connection";
+import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import { element, setText } from "./elements";
 import { createPartnerArrow } from "./partnerArrow";
@@ -18,7 +19,8 @@ export interface HudState {
   readonly partner: Player | undefined;
   readonly secondsLeft: number;
   readonly tool: Tool;
-  readonly prompt: string;
+  readonly prompt: Prompt | null;
+  readonly crop: CropId;
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
 }
@@ -185,10 +187,14 @@ export function createHud({ code, onReady, onPick }: Options) {
       drawArrow(partner, state.partnerAt);
       drawSky(view.phase, secondsLeft);
       setText(parts.clock, `Day ${view.day}, ${PHASE_NAMES[view.phase]}${morning ? "" : `\n${clockText(secondsLeft)}`}`);
-      setText(parts.carrots, String(view.carrots));
-      setText(parts.prompt, self.hp === 0 ? "You are down. Your partner can help you up" : state.prompt);
+      setText(parts.carrots, String(view.crops.carrot));
+      setText(parts.prompt, state.prompt ? `${state.prompt.usable ? "E: " : ""}${state.prompt.text}` : "");
 
-      const counts: Readonly<Record<Tool, number>> = { seeds: view.seeds, can: self.water, shooter: view.ammo };
+      const counts: Readonly<Record<Tool, number>> = {
+        seeds: view.seeds[state.crop],
+        can: self.water,
+        shooter: total(view.byproducts),
+      };
       for (const { tool, button, count } of tools) {
         const pressed = String(tool === state.tool);
         if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
