@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
@@ -29,7 +31,9 @@ function watchLeftovers(): void {
       if (String(url).includes("/parties/")) sockets.add(this);
     }
   };
-  const { setInterval: every, clearInterval: stop, requestAnimationFrame: next } = window;
+  const every = window.setInterval.bind(window);
+  const stop = window.clearInterval.bind(window);
+  const next = window.requestAnimationFrame.bind(window);
   window.setInterval = ((run: TimerHandler, ms?: number) => {
     const id = every(run, ms);
     timers.add(id);
