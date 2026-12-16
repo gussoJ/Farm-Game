@@ -2,14 +2,18 @@ import { DISH_IDS, isOrderMet } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
-import { distance, nearest, type Player, type Point, type Tile, type Tool } from "../../../shared/state";
-import { CAN_USES, KITCHEN, PLAYER_SLOTS, START_PLANTED, TILE_REACH, WELL } from "../../../shared/tuning";
+import { distance, type GameEvent, nearest, type Player, type Point, type Tile, type Tool } from "../../../shared/state";
+import { CAN_USES, KITCHEN, PLAYER_SLOTS, START_PLANTED, WELL } from "../../../shared/tuning";
+import { isWeapon } from "../../../shared/weapons";
 import { DISH_NAMES } from "../names";
 import { underWay } from "../recipe";
 import type { Pixel } from "../scene/stage";
+import { defenseHint } from "./defenseHints";
 import { onChange, play } from "./draw";
 import { element } from "./elements";
-import { type Covered, pointTo } from "./partnerArrow";
+import { type Hint, hint } from "./hint";
+import { createMemory, hasSwitched, type Learned, skillIn } from "./learned";
+import { placePointer, type PointerSpot } from "./pointers";
 
 /** Planting is understood after one canful of new plants. */
 const ENOUGH_PLANTED = START_PLANTED + CAN_USES;
@@ -19,25 +23,6 @@ const ABOVE_GOAL = 72;
 const ROOM_ABOVE = 40;
 /** Having gone this far, in meters, a player knows how to walk. */
 const WALKED = 1;
-
-/** What a player has shown they can do. */
-export interface Learned {
-  readonly walked: boolean;
-  readonly fought: boolean;
-}
-
-export interface Hint {
-  readonly title: string;
-  /** Keys stand in square brackets. */
-  readonly detail: string;
-  /** Where to go, while it is out of reach. */
-  readonly goal: Point | null;
-}
-
-/** An arrow to something a player can already touch would only be in the way. */
-function hint(self: Player, title: string, detail: string, goal?: Point): Hint {
-  return { title, detail, goal: goal && distance(self, goal) > TILE_REACH ? goal : null };
-}
 
 function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolean): Point | undefined {
   return nearest(self, tiles.flatMap((tile, index) => (fits(tile) ? [tileCenter(index)] : [])));
@@ -84,30 +69,36 @@ function secondDay(view: View, self: Player): Hint | null {
 }
 
 /** The next thing a new pair has not done yet. Read from the farm itself, so it is right after a reload too. */
-export function hintFor(view: View, self: Player, tool: Tool, { walked, fought }: Learned): Hint | null {
-  if (view.phase !== "morning" && view.players.length < PLAYER_SLOTS.length) {
-    return hint(self, "Time is stopped", "The farm waits until your partner is here.");
-  }
-  if (view.day > 2 || self.hp === 0 || view.players.length < PLAYER_SLOTS.length) return null;
+function firstSteps(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
+  if (view.day > 2 || self.hp === 0) return null;
   // Said while it happens, because any other advice would tempt them to let go.
   if (self.chopping) return hint(self, "Keep holding [E]", "Let go and the chopping stops.");
   switch (view.phase) {
     case "morning":
       return null;
     case "day":
-      if (view.day === 1 && !walked) return hint(self, "Walk around", "Use [W] [A] [S] [D]. Aim with the mouse.");
+      if (view.day === 1 && !learned.has("walk")) return hint(self, "Walk around", "Use [W] [A] [S] [D]. Aim with the mouse.");
       return kitchenHint(view, self) ?? (view.day === 1 ? firstDay(view, self) : secondDay(view, self));
     case "dusk":
-      return view.day > 1 || tool === "shooter" ? null : hint(self, "Night is coming", "Press [3] for the Seed Shooter.");
+      return view.day > 1 || isWeapon(tool) ? null : hint(self, "Night is coming", "Press [3] for the Seed Shooter.");
     case "night":
-      if (view.day > 1 || fought) return null;
-      return hint(self, "Guard the plants", tool === "shooter" ? "Aim at a slug and hold the mouse button." : "Press [3] for the Seed Shooter.");
+      if (view.day > 1 || learned.has("fight")) return null;
+      return hint(self, "Guard the plants", isWeapon(tool) ? "Aim at a slug and hold the mouse button." : "Press [3] for the Seed Shooter.");
   }
+}
+
+/** The one thing worth saying right now. */
+export function hintFor(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
+  if (view.phase !== "morning" && view.players.length < PLAYER_SLOTS.length) {
+    return hint(self, "Time is stopped", "The farm waits until your partner is here.");
+  }
+  if (view.players.length < PLAYER_SLOTS.length) return null;
+  return firstSteps(view, self, tool, learned) ?? defenseHint(view, self, tool, learned);
 }
 
 /** Turns "Press [E] here" into text with a key cap in it. */
 function withKeys(text: string): (string | Node)[] {
-  return text.split(/\[(.)\]/).map((piece, index) => {
+  return text.split(/\[(\w+)\]/).map((piece, index) => {
     if (index % 2 === 0) return piece;
     const key = document.createElement("kbd");
     key.textContent = piece;
@@ -122,7 +113,7 @@ export function createGuide() {
   const detail = element("#guide-detail", HTMLElement);
   const arrow = element("#goal", HTMLElement);
   const shape = element("#goal svg", SVGElement);
-  let learned: Learned = { walked: false, fought: false };
+  const memory = createMemory();
   let start: Point | null = null;
 
   const draw = onChange<string | null>((text) => {
@@ -134,22 +125,23 @@ export function createGuide() {
   });
 
   return {
-    fought: (): void => {
-      learned = { ...learned, fought: true };
+    /** Learns from what happens that a hint is no longer needed. */
+    react(event: GameEvent, self: Player["slot"]): void {
+      const skill = skillIn(event, self);
+      if (skill) memory.add(skill);
     },
-    update(view: View, self: Player, tool: Tool, screenAt: (spot: Point) => Pixel, signs: readonly Covered[]): void {
+    update(view: View, self: Player, tool: Tool, screenAt: (spot: Point) => Pixel, pointAt: (spot: Point) => PointerSpot | null): void {
       start ??= { x: self.x, z: self.z };
-      if (!learned.walked && distance(start, self) > WALKED) learned = { ...learned, walked: true };
-      const next = hintFor(view, self, tool, learned);
+      if (distance(start, self) > WALKED) memory.add("walk");
+      if (hasSwitched(tool)) memory.add("switch");
+      const next = hintFor(view, self, tool, memory.get());
       draw(next && `${next.title}\n${next.detail}`);
       arrow.hidden = !next?.goal;
       if (!next?.goal) return;
       const at = screenAt(next.goal);
       const isRoomAbove = at.y - ABOVE_GOAL > ROOM_ABOVE;
       const close = isRoomAbove ? { x: at.x, y: at.y - ABOVE_GOAL, turn: 90 } : { x: at.x, y: at.y + ABOVE_GOAL, turn: -90 };
-      const { x, y, turn } = pointTo(at, window.innerWidth, window.innerHeight, signs) ?? close;
-      arrow.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -50%)`;
-      shape.style.transform = `rotate(${turn.toFixed(0)}deg)`;
+      placePointer(arrow, shape, pointAt(next.goal) ?? close);
     },
   };
 }

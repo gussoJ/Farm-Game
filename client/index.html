@@ -13,6 +13,7 @@
 
     <main id="title" hidden>
       <h1>Farm Game</h1>
+      <p id="needs-keys" class="sign">This game needs a keyboard and a mouse. Open this page on a computer to play.</p>
       <form id="lobby" class="sign" novalidate>
         <label for="name">Your name</label>
         <input id="name" autocomplete="nickname" />
@@ -82,77 +83,116 @@
           <span class="tag" aria-hidden="true"></span>
         </li>
       </template>
+      <template id="ping">
+        <div class="pointer ping" aria-hidden="true" hidden>
+          <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
+          <span class="words"></span>
+        </div>
+      </template>
+      <template id="enemy-arrow">
+        <div class="pointer enemy" aria-hidden="true" hidden>
+          <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
+          <img alt="" />
+        </div>
+      </template>
+      <template id="upgrade">
+        <li>
+          <img alt="" />
+          <div class="about">
+            <h4 class="tech-name"></h4>
+            <p><span class="does"></span> You have <strong class="owned"></strong>.</p>
+          </div>
+          <div class="buy">
+            <button><span class="words"></span><span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span></span></button>
+          </div>
+        </li>
+      </template>
       <template id="packet">
         <li>
           <img alt="" />
           <div class="about">
-            <h4 class="crop-name"></h4>
-            <p><span class="grows"></span><span class="uses"></span></p>
+            <div class="packet-name"><h4 class="crop-name"></h4><span class="uses"></span></div>
+            <p class="grows"></p>
           </div>
-          <p class="have">You have <strong class="owned"></strong></p>
+          <p class="have"><span class="unseen">You have </span><strong class="owned"></strong></p>
           <div class="buy"></div>
         </li>
       </template>
 
-      <div id="left">
-        <section id="farm" class="sign">
-          <p id="status" role="status"></p>
-          <div id="partner-health" class="bar" role="meter" aria-label="Your partner's health" aria-valuemin="0"><span></span></div>
-          <div id="invite">
-            <p>Farm code <strong id="farm-code"></strong></p>
-            <button id="copy">Copy invite link</button>
-          </div>
-        </section>
-        <section id="guide" class="sign" aria-label="What to do next" hidden>
-          <h2 id="guide-title"></h2>
-          <p id="guide-detail"></p>
-        </section>
-      </div>
-
-      <div id="overhead">
-        <section id="sky">
-          <svg viewBox="0 0 240 92" aria-hidden="true">
-            <path class="track" d="M16 84A104 68 0 0 1 224 84" />
-            <path class="phase day" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
-            <path class="phase dusk" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
-            <path class="phase night" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
-            <g id="orb">
-              <circle r="13" />
-              <path class="moon" d="M5 -9A10.5 10.5 0 1 0 5 9A8.5 8.5 0 0 1 5 -9Z" />
-            </g>
-          </svg>
-          <p id="clock"></p>
-        </section>
-        <ul id="stoves" aria-label="Stoves"></ul>
-        <div id="news" class="sign" role="status">
-          <strong id="news-title"></strong>
-          <span id="news-detail"></span>
-        </div>
-        <p id="alarm" class="unseen" role="alert"></p>
-      </div>
-
-      <div id="right">
-        <section id="purse" class="sign" aria-label="Shared money and crops">
-          <p class="money"><img class="coin" src="/assets/icons/coin.png" alt="Money" /><span id="money"></span><span id="gain" aria-hidden="true"></span></p>
-          <ul id="stores"></ul>
-        </section>
-        <section id="order" aria-labelledby="order-title" hidden>
-          <h2 id="order-title">Today's order</h2>
-          <ul id="order-lines" class="order-lines"></ul>
-          <p id="order-stamp" class="stamp" hidden>Full order</p>
-          <div id="van">
-            <div id="van-road" aria-hidden="true">
-              <span id="van-gauge"></span>
-              <div id="van-ride"><img src="/assets/icons/van.svg" alt="" /></div>
+      <div id="top">
+        <div id="left">
+          <section id="farm" class="sign">
+            <p id="status" role="status"></p>
+            <div id="partner-health" class="bar" role="meter" aria-label="Your partner's health" aria-valuemin="0"><span></span></div>
+            <div id="invite">
+              <p>Farm code <strong id="farm-code"></strong></p>
+              <button id="copy">Copy invite link</button>
             </div>
-            <p id="van-pay"><strong id="van-percent"></strong><span id="van-note"></span></p>
-            <p id="van-when"><span id="van-label"></span><strong id="van-time"></strong></p>
-            <p id="van-tip"></p>
-          </div>
-        </section>
-        <section id="settled" class="sign" aria-label="Today's order" hidden>
-          <p id="settled-result"></p>
-        </section>
+          </section>
+          <section id="guide" class="sign" aria-label="What to do next" hidden>
+            <h2 id="guide-title"></h2>
+            <p id="guide-detail"></p>
+          </section>
+        </div>
+
+        <div id="overhead">
+          <section id="sky">
+            <svg viewBox="0 0 240 92" aria-hidden="true">
+              <path class="track" d="M16 84A104 68 0 0 1 224 84" />
+              <path class="phase day" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+              <path class="phase dusk" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+              <path class="phase night" d="M16 84A104 68 0 0 1 224 84" pathLength="1" />
+              <g id="orb">
+                <circle r="13" />
+                <path class="moon" d="M5 -9A10.5 10.5 0 1 0 5 9A8.5 8.5 0 0 1 5 -9Z" />
+              </g>
+            </svg>
+            <p id="clock"></p>
+            <p id="night-note"></p>
+            <div id="news" class="sign" role="status">
+              <strong id="news-title"></strong>
+              <span id="news-detail"></span>
+            </div>
+          </section>
+          <ul id="stoves" aria-label="Stoves"></ul>
+          <p id="alarm" class="unseen" role="alert"></p>
+          <p id="ping-said" class="unseen" role="alert"></p>
+          <p id="night-said" class="unseen" role="status"></p>
+        </div>
+
+        <div id="right">
+          <section id="purse" class="sign" aria-label="Shared money and crops">
+            <p class="money"><img class="coin" src="/assets/icons/coin.png" alt="Money" /><span id="money"></span><span id="gain" aria-hidden="true"></span></p>
+            <ul id="stores"></ul>
+          </section>
+          <section id="order" aria-labelledby="order-title" hidden>
+            <div class="fold whole">
+              <div id="order-whole">
+                <h2 id="order-title">Today's order</h2>
+                <ul id="order-lines" class="order-lines"></ul>
+                <p id="order-stamp" class="stamp" hidden>Full order</p>
+                <div id="van">
+                  <div id="van-road" aria-hidden="true">
+                    <span id="van-gauge"></span>
+                    <div id="van-ride"><img src="/assets/icons/van.svg" alt="" /></div>
+                  </div>
+                  <p id="van-pay"><strong id="van-percent"></strong><span id="van-note"></span></p>
+                  <p id="van-when"><span id="van-label"></span><strong id="van-time"></strong></p>
+                  <p id="van-tip"></p>
+                </div>
+              </div>
+            </div>
+            <div class="fold short" aria-hidden="true">
+              <div id="order-brief">
+                <ul id="brief-lines"></ul>
+                <p><img src="/assets/icons/van.svg" alt="" /><strong id="brief-when"></strong></p>
+              </div>
+            </div>
+          </section>
+          <section id="settled" class="sign" aria-label="Today's order" hidden>
+            <p id="settled-result"></p>
+          </section>
+        </div>
       </div>
 
       <aside id="debug" class="sign" hidden></aside>
@@ -190,12 +230,24 @@
           </div>
           <section id="shop" aria-labelledby="shop-title">
             <header>
-              <h3 id="shop-title">Seeds for sale</h3>
+              <h3 id="shop-title">Shop</h3>
               <p>Shared purse <img src="/assets/icons/coin.png" alt="" /><strong id="shop-money"></strong></p>
             </header>
-            <ul id="packets"></ul>
-            <p id="soon"></p>
-            <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
+            <div class="shelves">
+              <section aria-labelledby="seeds-title">
+                <h4 id="seeds-title">Seeds</h4>
+                <ul id="packets"></ul>
+              </section>
+              <section aria-labelledby="upgrades-title">
+                <h4 id="upgrades-title">Farm upgrades</h4>
+                <ul id="upgrades"></ul>
+              </section>
+              <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
+            </div>
+            <div id="notices">
+              <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
+              <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
+            </div>
           </section>
         </div>
         <footer>
@@ -215,15 +267,34 @@
       </div>
 
       <div id="bottom">
-        <p id="prompt">
-          <span class="key" aria-hidden="true"
-            ><svg viewBox="0 0 48 48">
-              <circle class="rail" cx="24" cy="24" r="21" />
-              <circle class="level" cx="24" cy="24" r="21" pathLength="1" stroke-dasharray="0 1" /></svg
-            ><kbd></kbd></span
-          ><span id="prompt-how"></span><span id="prompt-text"></span>
-        </p>
-        <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
+        <div id="signs">
+          <p id="note">
+            <svg class="mouse" viewBox="0 0 28 40" aria-hidden="true">
+              <path class="button" d="M13 2.5A10.5 10.5 0 0 0 3 13v4h10z" />
+              <rect x="3" y="2.5" width="22" height="35" rx="11" />
+              <path d="M3 17h22M14 2.5V17" />
+            </svg>
+            <span id="note-how" class="unseen"></span><span id="note-text"></span><span id="note-left"></span>
+          </p>
+          <p id="prompt">
+            <span class="key" aria-hidden="true"
+              ><svg viewBox="0 0 48 48">
+                <circle class="rail" cx="24" cy="24" r="21" />
+                <circle class="level" cx="24" cy="24" r="21" pathLength="1" stroke-dasharray="0 1" /></svg
+              ><kbd></kbd></span
+            ><span id="prompt-how"></span><span id="prompt-text"></span>
+          </p>
+        </div>
+        <div id="body">
+          <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
+          <div id="roll" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <circle class="rail" cx="24" cy="24" r="20" />
+              <circle class="level" cx="24" cy="24" r="20" pathLength="1" />
+              <path class="turn" d="M15.5 27a9 9 0 1 0 1.7-9.2M16 12.5v6h6" />
+            </svg>
+          </div>
+        </div>
         <div id="tray">
           <div id="hotbar" data-face="tools">
             <div class="slot">
@@ -251,8 +322,15 @@
             </div>
           </div>
           <div id="recipes" data-face="recipes" hidden>
-            <ul id="recipe-list" aria-label="Recipes"></ul>
+            <ul id="recipe-list" class="cards" aria-label="Recipes"></ul>
             <p class="aside"><kbd>Q</kbd> Next recipe</p>
+          </div>
+          <div id="bench" data-face="bench" hidden>
+            <ul id="bench-list" class="cards" aria-label="Workbench"></ul>
+            <div class="aside">
+              <p id="bench-gain"></p>
+              <p><kbd>Q</kbd> Next. Whole crops spent here cannot be cooked.</p>
+            </div>
           </div>
         </div>
       </div>

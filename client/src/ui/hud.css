@@ -17,11 +17,11 @@
 #left {
   left: 16px;
   justify-items: start;
-  width: 280px;
+  width: min(17.5rem, 30vw);
 }
 #right {
   right: 16px;
-  width: 264px;
+  width: var(--right);
 }
 #overhead {
   left: 50%;
@@ -83,7 +83,7 @@
   padding: 16px 20px;
 }
 #guide h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.2;
   color: var(--gold);
@@ -97,8 +97,16 @@
 
 /* The sun crosses by day, the moon by night. */
 #sky {
+  position: relative;
   width: 240px;
   text-align: center;
+}
+#sky > :not(#news) {
+  transition: opacity 200ms ease;
+}
+/* News hangs in front of the clock for a moment, where it covers nothing of the farm. */
+#sky:has(> #news.shown) > :not(#news) {
+  opacity: 0;
 }
 #sky svg {
   display: block;
@@ -141,7 +149,7 @@
 }
 #clock {
   margin-top: -44px;
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.1;
   white-space: pre-line;
@@ -160,7 +168,6 @@
   height: 0;
   opacity: 0;
   transform: translateY(-16px);
-  /* Takes no room while hidden, so news can sit right under the clock and off the farmer. */
   transition:
     opacity 200ms ease,
     height var(--settle),
@@ -218,7 +225,7 @@
   margin-top: -8px;
   padding: 0 10px;
   border-radius: 12px;
-  font: 700 16px/24px var(--lettering);
+  font: 700 1rem/1.5rem var(--lettering);
   white-space: nowrap;
   background: var(--enamel-deep);
 }
@@ -291,14 +298,20 @@
 
 /* The moments worth stopping for */
 #news {
+  position: absolute;
+  z-index: 1;
+  top: -4px;
+  left: 50%;
   display: grid;
   justify-items: center;
-  max-width: min(400px, calc(100vw - 32px));
-  margin-top: 8px;
-  padding: 12px 24px 16px;
+  width: max-content;
+  max-width: min(26rem, 44vw);
+  padding: 10px 24px 12px;
   text-align: center;
   text-wrap: balance;
+  line-height: 1.35;
   opacity: 0;
+  translate: -50%;
   transform: translateY(-16px) scale(0.96);
   transition:
     opacity 200ms ease,
@@ -309,7 +322,7 @@
   transform: none;
 }
 #news-title {
-  font: 800 28px/1.2 var(--lettering);
+  font: 800 1.625rem/1.15 var(--lettering);
 }
 #news.party {
   color: #3a1d0c;
@@ -339,7 +352,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 800;
   line-height: 1;
 }
@@ -349,14 +362,14 @@
 }
 #gain {
   margin-left: auto;
-  font-size: 24px;
+  font-size: 1.5rem;
   color: var(--gold);
   opacity: 0;
 }
 #stores {
   display: flex;
   justify-content: space-between;
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
 }
 #stores li {
@@ -390,6 +403,76 @@
     transform: translateY(-24px);
   }
 }
+/* Read once, the card folds into one row, so the van parked behind it can be seen. */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fold > div {
+  position: relative;
+  min-height: 0;
+  transition:
+    opacity 200ms ease,
+    overflow 280ms allow-discrete;
+}
+#order.brief .whole,
+#order:not(.brief) .short {
+  grid-template-rows: 0fr;
+}
+#order.brief .whole > div,
+#order:not(.brief) .short > div {
+  overflow: hidden;
+  opacity: 0;
+}
+#order-brief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding-inline: 14px;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+#order-brief > * {
+  padding-block: 11px;
+}
+#brief-lines,
+#brief-lines li,
+#order-brief p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#brief-lines {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+#brief-lines li {
+  gap: 3px;
+}
+#brief-lines img {
+  width: 28px;
+  height: 28px;
+}
+#order-brief p img {
+  width: 34px;
+  height: 25px;
+}
+#order-brief .tick {
+  width: 18px;
+  height: 18px;
+}
+#order-brief .tick svg {
+  width: 14px;
+  height: 14px;
+}
+#order.brief::before {
+  background: none;
+}
+
 /* Pine edge line, and the two screws that hold the plate. */
 #order::before {
   content: "";
@@ -404,7 +487,7 @@
 }
 #order h2 {
   padding-top: 12px;
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1.2;
   text-align: center;
 }
@@ -426,7 +509,7 @@
   height: 56px;
 }
 .order-lines .dish-name {
-  font: 700 15px/1.05 var(--lettering);
+  font: 700 0.9375rem/1.05 var(--lettering);
   text-align: center;
 }
 .ticks {
@@ -466,7 +549,7 @@
   right: 0;
   padding: 0 6px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 800;
   color: #3a1d0c;
   background: var(--gold);
@@ -490,7 +573,7 @@
   padding: 2px 12px 0;
   border: 4px solid currentColor;
   border-radius: 10px;
-  font: 800 26px/1.2 var(--lettering);
+  font: 800 1.625rem/1.2 var(--lettering);
   color: var(--stamp);
 }
 /* Takes the place of the title, so it never hides a dish or its count. */
@@ -552,12 +635,12 @@
   font-weight: 700;
 }
 #van-time {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1;
 }
 #van-tip {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.3;
 }
 #order[data-van="here"] #van-road {
@@ -582,12 +665,12 @@
   left: 20px;
   display: grid;
   gap: 2px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.1;
 }
 #van-percent {
-  font: 800 46px/0.9 var(--lettering);
+  font: 800 2.875rem/0.9 var(--lettering);
 }
 
 .streak {
@@ -620,7 +703,7 @@
   line-height: 1.2;
 }
 .streak-text {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.25;
 }
 .raise[hidden] + .streak-text {
@@ -643,7 +726,7 @@
   opacity: 0.92;
 }
 #settled-result {
-  font: 700 20px/1.2 var(--lettering);
+  font: 700 1.25rem/1.2 var(--lettering);
 }
 #settled.met #settled-result {
   color: var(--gold);
@@ -653,502 +736,19 @@
   position: fixed;
   bottom: 16px;
   left: 16px;
-  font-size: 14px;
-}
-
-/* Arrows: to the partner in the color of their shirt, and in gold to the next thing to do. */
-.pointer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: grid;
-  justify-items: center;
-  font: 700 16px/1 var(--lettering);
-  text-shadow: 0 1px 4px var(--enamel-deep);
-}
-.pointer svg {
-  width: 48px;
-  height: 48px;
-  fill: var(--carrot);
-  stroke: var(--cream);
-  stroke-width: 5;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-.pointer[data-slot="1"] svg {
-  fill: #3f78b0;
-}
-#partner-arrow.down svg {
-  fill: var(--danger);
-}
-#goal svg {
-  fill: var(--gold);
-  stroke: var(--enamel-deep);
-  animation: nudge 600ms ease-in-out infinite alternate;
-}
-@keyframes nudge {
-  to {
-    scale: 1.15;
-  }
-}
-
-/* Bottom: prompt, health, and whatever the hands can use right now */
-#bottom {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  translate: -50%;
-}
-#hud[data-phase="morning"] #bottom {
-  display: none;
-}
-#prompt {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 24px 8px 8px;
-  border-radius: 28px;
-  font: 700 20px/1.2 var(--lettering);
-  background: var(--enamel);
-  box-shadow: 0 4px 0 var(--enamel-deep);
-  opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 160ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-#prompt.shown {
-  opacity: 1;
-  transform: none;
-}
-#prompt-how {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-#prompt .key {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-}
-#prompt kbd {
-  width: 28px;
-  height: 28px;
-  font-size: 18px;
-}
-#prompt kbd::before {
-  content: "E";
-}
-#prompt svg {
-  position: absolute;
-  inset: -4px;
-  display: none;
-  fill: none;
-  rotate: -90deg;
-}
-#prompt .rail,
-#prompt .level {
-  stroke-width: 5;
-}
-#prompt .level {
-  stroke: var(--gold);
-}
-#prompt[data-kind="hold"] {
-  gap: 16px;
-}
-#prompt[data-kind="hold"] .key {
-  margin-left: 4px;
-}
-#prompt[data-kind="hold"] svg {
-  display: block;
-}
-#prompt[data-kind="hold"] kbd {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-size: 16px;
-  box-shadow: none;
-}
-#prompt[data-kind="hold"] #prompt-text::before {
-  content: "Hold";
-  margin-right: 8px;
-  padding: 2px 8px 0;
-  border-radius: 8px;
-  font-size: 16px;
-  color: #3a1d0c;
-  background: var(--gold);
-}
-#prompt[data-kind="hint"] {
-  min-height: 40px;
-  padding: 8px 20px;
-  border: 2px dashed rgb(255 240 210 / 45%);
-  font: 600 16px/1.3 "Figtree", sans-serif;
-  background: rgb(23 58 48 / 88%);
-  box-shadow: none;
-}
-#prompt[data-kind="hint"] .key {
-  display: none;
-}
-#health {
-  width: 272px;
-}
-
-#tray {
-  display: grid;
-  justify-items: center;
-  align-items: end;
-  min-height: 86px;
-}
-#tray > * {
-  transition:
-    opacity 160ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  @starting-style {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
-#hotbar {
-  display: flex;
-  gap: 16px;
-}
-.slot {
-  display: flex;
-  gap: 8px;
-}
-#hotbar button {
-  position: relative;
-  background: var(--enamel);
-}
-#hotbar button:hover {
-  background: var(--enamel-lit);
-}
-#hotbar .slot > button {
-  width: 80px;
-  height: 80px;
-  padding: 8px;
-  border-radius: 16px;
-  box-shadow:
-    inset 0 0 0 3px var(--enamel),
-    inset 0 0 0 5px var(--enamel-lit),
-    0 6px 0 var(--enamel-deep);
-}
-#hotbar .slot > button[aria-pressed="true"] {
-  transform: translateY(-8px);
-  box-shadow:
-    inset 0 0 0 3px var(--enamel),
-    inset 0 0 0 6px var(--gold),
-    0 14px 0 var(--enamel-deep);
-}
-#hotbar .slot > button img {
-  width: 52px;
-  height: 52px;
-  margin: 4px auto 0;
-}
-#hotbar kbd {
-  position: absolute;
-  top: -8px;
-  left: -6px;
-}
-#hotbar output {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  font: 800 22px/1 "Figtree", sans-serif;
-  text-shadow:
-    0 0 4px var(--enamel-deep),
-    0 0 4px var(--enamel-deep),
-    0 2px 0 var(--enamel-deep);
-}
-#hotbar .none output {
-  color: var(--danger);
-}
-.others {
-  display: grid;
-  align-content: center;
-  gap: 8px;
-}
-.others button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 64px;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 10px 0 6px;
-  border-radius: 10px;
-  font: 800 16px/1 "Figtree", sans-serif;
-  box-shadow: 0 4px 0 var(--enamel-deep);
-}
-#hotbar .next {
-  order: -1;
-}
-#hotbar .others img {
-  height: 28px;
-}
-
-#hands {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 24px 12px 16px;
-}
-#hands-icons {
-  display: flex;
-}
-#hands-icons img {
-  width: 72px;
-  height: 72px;
-}
-#hands-icons.chopped img {
-  width: 48px;
-  height: 48px;
-}
-#hands-icons.chopped img + img {
-  margin-left: -12px;
-}
-#hands strong {
-  display: block;
-  font: 800 22px/1.2 var(--lettering);
-}
-#hands-next {
-  font-weight: 700;
-  color: var(--gold);
-}
-.aside {
-  font-size: 14px;
-  line-height: 1.4;
-}
-#hands .aside {
-  opacity: 0.85;
-}
-
-#recipes {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
-#recipe-list {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-#recipe-list li {
-  position: relative;
-}
-#recipe-list button {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  width: 144px;
-  height: 128px;
-  padding: 12px 8px 8px;
-  border-radius: 16px;
-  background: var(--enamel);
-  box-shadow:
-    inset 0 0 0 3px var(--enamel),
-    inset 0 0 0 5px var(--enamel-lit),
-    0 6px 0 var(--enamel-deep);
-}
-#recipe-list button[aria-pressed="true"] {
-  transform: translateY(-4px);
-  box-shadow:
-    inset 0 0 0 3px var(--enamel),
-    inset 0 0 0 6px var(--gold),
-    0 10px 0 var(--enamel-deep);
-}
-#recipe-list .dish {
-  width: 48px;
-  height: 48px;
-}
-#recipe-list .dish-name {
-  font-size: 18px;
-  line-height: 1.1;
-}
-#recipe-list .impossible .dish {
-  opacity: 0.45;
-  filter: grayscale(0.7);
-}
-.needs {
-  display: flex;
-  gap: 8px;
-}
-.need {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font: 700 15px/1 "Figtree", sans-serif;
-}
-.need img {
-  width: 24px;
-  height: 24px;
-}
-.need.short {
-  color: var(--danger);
-}
-#recipe-list .tag {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  padding: 0 10px;
-  border-radius: 8px;
-  font: 700 14px/22px var(--lettering);
-  white-space: nowrap;
-  color: var(--ink);
-  background: var(--cream);
-  translate: -50%;
-}
-.tag:empty {
-  display: none;
-}
-#recipes .aside {
-  padding: 4px 12px;
-  border-radius: 14px;
-  font-weight: 700;
-  background: var(--enamel);
+  font-size: 0.875rem;
 }
 
 /* Leaves more of the field in view on small laptops. */
-@media (max-width: 1200px) {
-  #right {
-    width: 232px;
+:root {
+  --right: min(17.5rem, 30vw);
+}
+@media (max-width: 75em) {
+  :root {
+    --right: min(15.5rem, 30vw);
   }
   #order-lines {
     gap: 4px;
     padding-inline: 8px;
-  }
-}
-
-/* Narrow windows: the corner signs share the top row, and the clock moves under them. */
-@media (max-width: 800px) {
-  #left,
-  #right {
-    top: 8px;
-    gap: 8px;
-  }
-  #left {
-    left: 8px;
-    width: calc(50vw - 12px);
-    font-size: 14px;
-  }
-  #right {
-    right: 8px;
-    width: calc(50vw - 12px);
-    max-width: 264px;
-  }
-  #farm,
-  #guide {
-    padding: 12px;
-  }
-  #purse {
-    gap: 4px;
-    padding: 12px;
-  }
-  .money {
-    font-size: 24px;
-  }
-  .money .coin {
-    width: 28px;
-    height: 28px;
-  }
-  #stores {
-    font-size: 16px;
-  }
-  #stores li {
-    gap: 2px;
-  }
-  #stores img {
-    width: 22px;
-    height: 22px;
-  }
-  #overhead {
-    top: 96px;
-  }
-  #sky {
-    width: 168px;
-  }
-  #clock {
-    margin-top: -32px;
-    font-size: 17px;
-  }
-  #order {
-    margin-top: 72px;
-  }
-  /* The order card takes the right half, so the dials move to the left one and the hint goes below them. */
-  #stoves {
-    gap: 4px;
-    translate: -96px;
-  }
-  #guide {
-    margin-top: 192px;
-  }
-  #order .dish-name {
-    display: none;
-  }
-  #order-lines {
-    padding: 8px;
-  }
-  .order-lines li {
-    width: auto;
-  }
-  #order-lines img {
-    width: 40px;
-    height: 40px;
-  }
-  #order-stamp {
-    top: 44px;
-    font-size: 20px;
-  }
-  #van {
-    padding: 0 12px 8px;
-  }
-  #van-when,
-  #van-tip {
-    font-size: 13px;
-  }
-  #van-time {
-    font-size: 20px;
-  }
-  #van-percent {
-    font-size: 32px;
-  }
-  #order[data-van="here"] #van-pay {
-    left: 12px;
-  }
-  #order .streak {
-    grid-template-columns: 1fr;
-    padding: 8px;
-  }
-  #order .rosettes {
-    grid-row: auto;
-  }
-  #recipe-list {
-    gap: 4px;
-  }
-  #recipe-list button {
-    width: min(144px, calc(33vw - 12px));
-  }
-  #recipe-list .dish-name {
-    font-size: 15px;
-  }
-  #recipe-list .tag {
-    padding: 0 6px;
-    font-size: 12px;
-  }
-  .needs {
-    gap: 4px;
-  }
-  #hands {
-    width: calc(100vw - 16px);
-    max-width: 440px;
   }
 }

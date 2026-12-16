@@ -74,7 +74,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       scene.react(event, alreadyShown ? "confirmed" : "server");
       if (!alreadyShown) audio.react(event, client.self()?.slot);
       const view = client.view();
-      if (view) hud?.react(event, view);
+      const slot = client.self()?.slot;
+      if (view && slot !== undefined) hud?.react(event, view, slot);
     },
   });
   const early = createEarly(client.ping);

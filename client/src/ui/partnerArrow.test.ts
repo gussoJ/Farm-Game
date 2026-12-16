@@ -37,6 +37,20 @@ describe("with signs on the screen", () => {
     expect(pointer?.y).toBeGreaterThan(400);
   });
 
+  test("slips along the edge instead when that is closer than going around a wide sign", () => {
+    const pointer = pointTo({ x: 1000, y: 900 }, 800, 600, [{ ...tray, right: 640 }]);
+
+    expect(pointer?.y).toBeGreaterThan(tray.top);
+    expect(pointer?.x).toBeGreaterThan(640);
+    expect(pointer?.turn).toBe(45);
+  });
+
+  test("keeps a marker with words on it clear of the signs by as much as it needs", () => {
+    const pointer = pointTo({ x: 2000, y: 550 }, 800, 600, [{ left: 700, top: 300, right: 790, bottom: 400 }], 70);
+
+    expect((pointer?.x ?? 0) <= 630 || (pointer?.y ?? 0) >= 470 || (pointer?.y ?? 0) <= 230).toBe(true);
+  });
+
   test("someone standing under a sign is not in view, so they get an arrow too", () => {
     expect(pointTo({ x: 400, y: 550 }, 800, 600, [tray])?.y).toBeLessThan(tray.top);
     expect(pointTo({ x: 400, y: 450 }, 800, 600, [tray])).toBeNull();

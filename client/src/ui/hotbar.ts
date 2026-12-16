@@ -77,13 +77,13 @@ interface Other<T> {
 }
 
 /** Small buttons next to a slot, for everything else behind the same key. The one that comes next is on top. */
-function createOthers<T extends string>(selector: string, items: readonly T[], iconName: (item: T) => string, onPick: (item: T) => void) {
+function createOthers<T extends string>(selector: string, items: readonly T[], pictures: (item: T) => readonly HTMLElement[], onPick: (item: T) => void) {
   const list = element(selector, HTMLElement);
   const buttons = new Map(
     items.map((item) => {
       const button = document.createElement("button");
       const count = document.createElement("span");
-      button.append(icon(iconName(item)), count);
+      button.append(...pictures(item), count);
       onGameClick(button, () => {
         onPick(item);
       });
@@ -106,6 +106,15 @@ function createOthers<T extends string>(selector: string, items: readonly T[], i
   };
 }
 
+/** A weapon that takes only one kind of ammo wears it as a badge. */
+function toolPictures(tool: Tool): readonly HTMLElement[] {
+  const [only, ...more] = isWeapon(tool) ? ammoOf(tool) : [];
+  if (!only || more.length > 0) return [icon(tool)];
+  const badge = icon(`ammo-${only}`);
+  badge.className = "badge";
+  return [icon(tool), badge];
+}
+
 /** Key 3 or 4: one thing large, with how much is left of it, and the others beside it. */
 function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpty: string, { onPick, onPickSlot }: Options) {
   const button = element(`#tool-${slot}`, HTMLButtonElement);
@@ -115,7 +124,7 @@ function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpt
   onGameClick(button, () => {
     onPickSlot(slot);
   });
-  const drawOthers = createOthers(`#other-${slot}s`, tools, (tool) => tool, onPick);
+  const drawOthers = createOthers(`#other-${slot}s`, tools, toolPictures, onPick);
   const drawShown = onChange<Tool | null>((tool) => {
     button.disabled = tool === null;
     picture.hidden = tool === null;
@@ -147,7 +156,7 @@ function createSeedSlot({ onPickSlot, onPickCrop }: Options) {
     onPickSlot("seeds");
   });
   const drawCrop = onChange<CropId>((crop) => (picture.src = iconOf(`seeds-${crop}`)));
-  const drawOthers = createOthers("#other-seeds", CROP_IDS, (crop) => `seeds-${crop}`, onPickCrop);
+  const drawOthers = createOthers("#other-seeds", CROP_IDS, (crop) => [icon(`seeds-${crop}`)], onPickCrop);
   return ({ seeds }: View, held: Tool, crop: CropId): void => {
     drawCrop(crop);
     setPressed(button, held === "seeds");

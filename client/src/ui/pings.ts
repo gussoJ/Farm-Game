@@ -2,10 +2,14 @@ import type { View } from "../../../shared/snapshot";
 import type { GameEvent, PingKind, Point, Slot } from "../../../shared/state";
 import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { element, setText } from "./elements";
-import { createPointers, type PointerSpot } from "./pointers";
+import type { Pixel } from "../scene/stage";
+import { type Covered, pointTo } from "./partnerArrow";
+import { createPointers } from "./pointers";
 
 /** How long a ping stays up, in milliseconds. */
 const SHOWN_MS = 5000;
+/** Half as wide as the longest marker, in pixels, so it stays clear of the signs. */
+const ROOM = 72;
 
 type Pinged = Extract<GameEvent, { type: "pinged" }>;
 
@@ -68,10 +72,10 @@ export function createPings() {
       });
     },
     /** Returns whose marker is up, because it points to about the same place as the arrow to that player. */
-    update(view: View, pointAt: (spot: Point) => PointerSpot | null): readonly Slot[] {
+    update(view: View, screenAt: (spot: Point) => Pixel, signs: readonly Covered[]): readonly Slot[] {
       if (pings.length > 0) pings = followPings(pings, view, performance.now());
       const shown = pings.flatMap((ping) => {
-        const pointer = pointAt(ping);
+        const pointer = view.phase === "morning" ? null : pointTo(screenAt(ping), window.innerWidth, window.innerHeight, signs, ROOM);
         return pointer ? [{ ...ping, pointer }] : [];
       });
       draw(shown);

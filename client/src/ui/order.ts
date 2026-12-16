@@ -38,6 +38,15 @@ export function vanStatus(phase: Phase, secondsLeft: number): VanStatus {
   return { kind: "coming", seconds, progress: 1 - seconds / VAN_ARRIVES };
 }
 
+/** The van's last stretch, in seconds. The whole card comes back for it, as a reminder. */
+const ALMOST_HERE = 30;
+
+/** Changes whenever something on the card is worth another look. The clock and the falling pay are not, because they never rest. */
+export function orderNews(view: View, van: VanStatus): string {
+  const isClose = van.kind === "coming" && van.seconds <= ALMOST_HERE;
+  return JSON.stringify([orderLines(view), van.kind, isClose, view.streak, view.raises]);
+}
+
 /** The tip for having the whole order in the crate as the van arrives. Asks the real rule, so the two cannot disagree. */
 export function tipFor(view: View): number {
   return welcomeVan(worldOf({ ...view, crate: view.order })).farm.report.tips - view.report.tips;

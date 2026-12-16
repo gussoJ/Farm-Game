@@ -22,7 +22,6 @@ import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
 import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
 import { isBuildable, nextTool, slotOf, TOOL_SLOTS, type ToolSlot } from "./toolbelt";
 
-export const TOOLS: readonly Tool[] = ["seeds", "can", "shooter"];
 /** Smallest turn worth sending, in radians. */
 const AIM_STEP = 0.04;
 /** Smallest change in distance worth sending while the mortar is in hand, in meters. Nothing else cares how far. */
