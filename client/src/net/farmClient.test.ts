@@ -1,9 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
-import { viewAfter, wouldWork } from "./farmClient";
+import { fakeSockets, restoreSockets, sockets } from "../testSocket";
+import { fakeWindow } from "../testWindow";
+import { joinFarm, viewAfter, wouldWork } from "./farmClient";
 
 const atStove = { x: KITCHEN.stoves[0].x, z: KITCHEN.stoves[0].z + 0.9 };
 const view = (farm: Partial<Farm>) => viewOf(testWorld({ farm, one: atStove }), 0);
@@ -33,5 +35,36 @@ describe("the farm between two messages from the server", () => {
     const still = { ...before, players: before.players.slice(0, players) };
 
     expect(viewAfter(still, 5)).toBe(still);
+  });
+});
+
+describe("without a connection", () => {
+  beforeEach(fakeSockets);
+  afterEach(restoreSockets);
+
+  test("the clock and the stoves stop, so nothing seems to burn, and run on after rejoining", () => {
+    fakeWindow();
+    const farm = view({ secondsLeft: 100, stoves: [{ dish: "soup", seconds: 5 }, null] });
+    const client = joinFarm({
+      code: "CARROT",
+      identity: { token: "t", name: "Ann" },
+      create: false,
+      onStatus: () => undefined,
+      signal: new AbortController().signal,
+    });
+    sockets[0]?.accept();
+    sockets[0]?.hear({ type: "welcome", slot: 0, view: farm });
+    vi.advanceTimersByTime(2000);
+    expect(client.view()?.stoves[0]?.seconds).toBeCloseTo(7);
+
+    sockets[0]?.drop(1006);
+    vi.advanceTimersByTime(60_000);
+    expect(client.view()?.stoves[0]?.seconds).toBeCloseTo(7);
+    expect(client.view()?.secondsLeft).toBeCloseTo(98);
+
+    sockets.at(-1)?.accept();
+    sockets.at(-1)?.hear({ type: "welcome", slot: 0, view: farm });
+    vi.advanceTimersByTime(1000);
+    expect(client.view()?.stoves[0]?.seconds).toBeCloseTo(6);
   });
 });

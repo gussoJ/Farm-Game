@@ -46,6 +46,11 @@ export function createCrate() {
   const turnOf = (index: number) => hash(index, 91) * Math.PI * 2;
 
   return {
+    /** Forgets the last farm, so what lies in the next one is simply there. */
+    reset(): void {
+      lying = null;
+      leaving = [];
+    },
     /** `hands` finds where a new dish came from: the hands of whoever stands closest. */
     update(crate: DishCounts, vanIsThere: boolean, hands: () => Vector3 | null, items: Items, seconds: number): void {
       // Whatever lay here before joining is simply there.

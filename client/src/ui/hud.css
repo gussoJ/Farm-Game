@@ -82,8 +82,10 @@
   max-width: 100%;
   padding: 16px 20px;
 }
-#guide h3 {
+#guide h2 {
   font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--gold);
 }
 #guide p {
@@ -400,10 +402,10 @@
     radial-gradient(circle at calc(100% - 12px) 12px, var(--plate-edge) 3.5px, transparent 4px);
   pointer-events: none;
 }
-#order h3 {
+#order h2 {
   padding-top: 12px;
   font-size: 22px;
-  font-weight: 800;
+  line-height: 1.2;
   text-align: center;
 }
 .order-lines {

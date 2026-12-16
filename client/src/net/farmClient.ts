@@ -1,7 +1,7 @@
 import type { Action } from "../../../shared/actions";
 import { applyAction } from "../../../shared/actions";
 import { applySnapshot, type View } from "../../../shared/snapshot";
-import { type GameEvent, newFarm, type Player, type Pot, type Slot, type World } from "../../../shared/state";
+import { type GameEvent, newFarm, type Player, type Slot, type World } from "../../../shared/state";
 import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { connect, type Connection, type Identity, type Status } from "./connection";
 
@@ -24,10 +24,6 @@ export interface FarmClient extends Connection {
   readonly view: () => View | null;
   readonly self: () => Player | undefined;
   readonly partner: () => Player | undefined;
-  /** Seconds left in the phase right now. */
-  readonly secondsLeft: () => number;
-  /** The stoves right now, with cooking times that keep counting between messages. */
-  readonly stoves: () => readonly (Pot | null)[];
 }
 
 /** The farm `seconds` after the last message. It stands still in the morning and while a player is missing. */
@@ -45,18 +41,24 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
   let view: View | null = null;
   let slot: Slot | null = null;
   let timedAt = 0;
+  /** When the connection was lost. The farm stands still here until the server is heard again. */
+  let lostAt: number | null = null;
 
   const connection = connect({
     code,
     identity,
     create,
-    onStatus,
+    onStatus: (status) => {
+      if (status !== "connected") lostAt ??= performance.now();
+      onStatus(status);
+    },
     signal,
     onMessage: (message) => {
       if (message.type === "pong") return;
       if (message.type === "welcome") {
         ({ slot, view } = message);
         timedAt = performance.now();
+        lostAt = null;
         onView?.(view, true);
         return;
       }
@@ -68,15 +70,13 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
     },
   });
 
-  const now = (): View | null => view && viewAfter(view, (performance.now() - timedAt) / 1000);
+  const now = (): View | null => view && viewAfter(view, ((lostAt ?? performance.now()) - timedAt) / 1000);
 
   return {
     ...connection,
     view: now,
     self: () => view?.players.find((player) => player.slot === slot),
     partner: () => view?.players.find((player) => player.slot !== slot),
-    secondsLeft: () => now()?.secondsLeft ?? 0,
-    stoves: () => now()?.stoves ?? [],
   };
 }
 

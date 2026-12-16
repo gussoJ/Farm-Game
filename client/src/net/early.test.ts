@@ -4,6 +4,7 @@ import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, type GameEvent, NO_CROPS, type Player } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
+import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
 
 const RIPE = { crop: "carrot", grown: 9, watered: false } as const;
@@ -76,6 +77,25 @@ describe("a player's own action", () => {
     expect(shown.players.find(({ slot }) => slot === 0)?.x).toBe(11);
   });
 
+  test("is foreseen from where the player stands now, not from where the last one was", () => {
+    const { view, self, early } = start();
+    early.foresee(view, self, plant(0), 0);
+    const moved = { ...self, ...tileCenter(19) };
+    const later = { ...view, players: view.players.map((each) => (each.slot === 0 ? moved : each)) };
+
+    expect(early.foresee(later, moved, plant(19), 900)).toEqual({ type: "planted", slot: 0, tile: 19 });
+    expect(early.foresee(later, moved, plant(1), 950)).toBeNull();
+  });
+
+  test("is taken back sooner on a quick connection, so a refusal does not linger", () => {
+    const { view, self } = start();
+    const early = createEarly(() => 60);
+    early.foresee(view, self, plant(0), 0);
+
+    expect(early.apply(view, self, 900).tiles[0]?.crop).toBe("carrot");
+    expect(early.apply(view, self, 1100)).toBe(view);
+  });
+
   test("gives way when the partner took the same crop first", () => {
     const { view, self, early } = start({ tiles: tilesWith(0, RIPE) });
     early.foresee(view, self, harvest(0), 0);
@@ -83,6 +103,18 @@ describe("a player's own action", () => {
 
     expect(early.apply(taken, self, 60).crops).toEqual(view.crops);
   });
+});
+
+test("taking a dish is confirmed only by the stove it was taken from", () => {
+  const world = testWorld({
+    farm: { stoves: [{ dish: "soup", seconds: COOK_SECONDS + 1 }, { dish: "soup", seconds: COOK_SECONDS + 1 }] },
+    one: { x: KITCHEN.stoves[0].x, z: KITCHEN.stoves[0].z + 0.9 },
+  });
+  const early = createEarly();
+  early.foresee(viewOf(world, 0), playerIn(world, 0), { type: "interact", down: true, tile: null, dish: null }, 0);
+
+  expect(early.confirm({ type: "taken", slot: 0, stove: 1, dish: "soup" }, 50)).toBe(false);
+  expect(early.confirm({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 50)).toBe(true);
 });
 
 test("the last seed cannot be planted twice while waiting for the server", () => {

@@ -46,6 +46,10 @@ export function createKitchen(models: Models) {
     group,
     items,
     set,
+    reset(): void {
+      crate.reset();
+      for (const stove of stoves) stove.reset();
+    },
     burn: (stove: number) => stoves[stove]?.burn(),
     /** Must run first each frame. Everyone who draws a small item does so after this. */
     begin(seconds: number): void {

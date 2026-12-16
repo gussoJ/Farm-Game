@@ -12,6 +12,8 @@ const FADE_SECONDS = 0.18;
 const TURN_RATE = 14;
 /** Moving slower than this counts as standing, in meters per second. */
 const STILL_SPEED = 0.4;
+/** Further than this in one frame is a correction, not a step, in meters. */
+const JUMP = 1.2;
 /** A slightly bigger head and hat read better from above. */
 const HEAD_SCALE = 1.28;
 /** The whole farmer, a touch larger than life for the same reason. */
@@ -167,12 +169,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
     /** `source` is where food that appears in the hands came from. */
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
       const { x, z, angle, tool, downed } = state;
-      if (last && seconds > 0) {
-        const dx = x - last.x;
-        const dz = z - last.z;
+      const dx = last ? x - last.x : 0;
+      const dz = last ? z - last.z : 0;
+      const gap = Math.hypot(dx, dz);
+      if (seconds > 0 && gap < JUMP) {
         // Smoothed, so one uneven frame does not flip the animation.
-        speed += (Math.hypot(dx, dz) / seconds - speed) * Math.min(1, seconds * 20);
-        if (Math.hypot(dx, dz) > 0.001) heading = Math.atan2(dz, dx);
+        speed += (gap / seconds - speed) * Math.min(1, seconds * 20);
+        if (gap > 0.001) heading = Math.atan2(dz, dx);
       }
       last = { x, z };
       const moving = speed > STILL_SPEED;

@@ -39,6 +39,14 @@ export function createStove({ x, z }: Point) {
 
   return {
     ring: ring.mesh,
+    /** Forgets the last farm, so a pot in the next one simply stands there. */
+    reset(): void {
+      dish = null;
+      size = 0;
+      fire = 0;
+      burning = 0;
+      started = false;
+    },
     /** The dish was forgotten. Call before the next update, which no longer has a pot. */
     burn(): void {
       burning = BURN_SECONDS;

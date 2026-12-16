@@ -1,42 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CLOSE_IDLE } from "../../../shared/protocol";
 import { HEARTBEAT_MS, RECONNECT_MAX_MS } from "../../../shared/tuning";
+import { fakeSockets, restoreSockets, sockets } from "../testSocket";
 import { fakeWindow } from "../testWindow";
 import { connect } from "./connection";
 
-let sockets: FakeSocket[] = [];
-
-class FakeSocket extends EventTarget {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  readyState = FakeSocket.CONNECTING;
-  readonly send = vi.fn();
-  readonly close = vi.fn();
-  constructor() {
-    super();
-    sockets = [...sockets, this];
-  }
-  accept(): void {
-    this.readyState = FakeSocket.OPEN;
-    this.dispatchEvent(new Event("open"));
-  }
-  drop(code: number): void {
-    this.readyState = 3;
-    this.dispatchEvent(Object.assign(new Event("close"), { code }));
-  }
-}
-
-beforeEach(() => {
-  sockets = [];
-  vi.useFakeTimers();
-  vi.stubGlobal("WebSocket", FakeSocket);
-  vi.stubEnv("VITE_SERVER_URL", "ws://test");
-});
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
+beforeEach(fakeSockets);
+afterEach(restoreSockets);
 
 function setUp() {
   const keys = fakeWindow();

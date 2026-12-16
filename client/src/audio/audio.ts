@@ -77,6 +77,7 @@ export function createAudio(settings: SettingsStore) {
       this.setKitchen([], []);
       phase = null;
       partner = null;
+      music.setPhase(null);
     },
 
     /** Call every frame with where both players are. Also makes your footsteps. */

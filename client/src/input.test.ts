@@ -33,3 +33,12 @@ test("once the game is left, keys are not heard any more", () => {
 
   expect(moved).not.toHaveBeenCalled();
 });
+
+test("typing a name does not walk the farmer around", () => {
+  const { keys, moved } = setUp();
+
+  keys.type("KeyW");
+  keys.type("KeyA");
+
+  expect(moved).not.toHaveBeenCalled();
+});
