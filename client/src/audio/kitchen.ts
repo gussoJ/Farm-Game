@@ -1,0 +1,23 @@
+import { type StoveStage, stoveStage } from "../../../shared/kitchen";
+import type { Player, Point, Pot } from "../../../shared/state";
+import { KITCHEN, PLAYER_SLOTS } from "../../../shared/tuning";
+import type { LoopName } from "./sounds";
+
+/** Where each kitchen loop should be heard from right now, or null for silence. */
+export function kitchenLoops(
+  stoves: readonly (Pot | null)[],
+  players: readonly Player[],
+): Readonly<Record<LoopName, Point | null>> {
+  // Without both players the farm stands still, and a frozen pot must not beep until someone comes back.
+  if (players.length < PLAYER_SLOTS.length) return { chop: null, sizzle: null, alarm: null };
+  const stoveAt = (stage: StoveStage): Point | null =>
+    KITCHEN.stoves.find((_, index) => {
+      const pot = stoves[index];
+      return pot && stoveStage(pot.seconds) === stage;
+    }) ?? null;
+  return {
+    chop: players.some((player) => player.chopping) ? KITCHEN.board : null,
+    sizzle: stoveAt("cooking"),
+    alarm: stoveAt("warning"),
+  };
+}

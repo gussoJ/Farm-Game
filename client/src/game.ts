@@ -2,6 +2,7 @@ import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player } from "../../shared/state";
 import { INTERPOLATION_TICKS } from "../../shared/tuning";
+import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls } from "./controls";
 import { trackMovement } from "./input";
@@ -22,22 +23,25 @@ interface Options {
   readonly identity: Identity;
   readonly create: boolean;
   readonly scene: GameScene;
+  readonly audio: GameAudio;
   readonly canvas: HTMLCanvasElement;
   readonly withBot: boolean;
   /** Called with every status until the farm opens, then once more with "connected". */
   readonly onStatus: (status: Status) => void;
 }
 
-export function startGame({ code, identity, create, scene, canvas, withBot, onStatus }: Options): void {
+export function startGame({ code, identity, create, scene, audio, canvas, withBot, onStatus }: Options): void {
   const clock = createServerClock();
   let status: Status = "connecting";
   let prediction: Prediction | null = null;
   let partnerTrack: Track = createTrack();
   let slugTracks = new Map<number, Track>();
   let started = false;
+  let partnerBefore: Player | undefined;
 
   const client = joinFarm({ code, identity, create, onStatus: changeStatus, onView: receive, onEvent: (event) => {
     scene.react(event);
+    audio.react(event, client.self()?.slot);
   } });
   const movement = trackMovement((input) => {
     if (!prediction) return;
@@ -57,12 +61,20 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       code,
       onReady: (ready) => {
         client.send({ type: "ready", ready });
+        if (ready) audio.ui("ready");
       },
       onPick: controls.pick,
     });
     if (withBot) startBot(code);
     last = performance.now();
     requestAnimationFrame(frame);
+  }
+
+  /** The server sends no event when the partner comes, goes or gets ready, so this compares. */
+  function hearPartner(now: Player | undefined): void {
+    if (!partnerBefore && now) audio.ui("partnerJoined");
+    else if (partnerBefore && !now) audio.ui("partnerLeft");
+    else if (!partnerBefore?.ready && now?.ready) audio.ui("ready");
   }
 
   function receive(view: View, joined: boolean): void {
@@ -76,6 +88,9 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       // Keys may already be held when a dropped connection comes back.
       if (prediction) client.send({ type: "move", ...movement(), seq: prediction.setInput(movement(), now) });
     }
+    if (!joined) hearPartner(partner);
+    partnerBefore = partner;
+    audio.setPhase(view.phase);
     if (joined) clock.restart();
     clock.hear(view.tick, now);
     if (self) prediction?.reconcile(self);
@@ -133,6 +148,9 @@ export function startGame({ code, identity, create, scene, canvas, withBot, onSt
       actors.push({ ...partnerPose, tool: partner.tool, slot: partner.slot, downed: partner.hp === 0 });
     }
 
+    audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
+    // Without a connection the stoves here would cook on by themselves.
+    audio.setKitchen(client.stoves(), status === "connected" ? view.players : []);
     scene.render({
       seconds,
       phase: view.phase,

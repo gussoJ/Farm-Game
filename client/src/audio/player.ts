@@ -19,6 +19,9 @@ interface Voice {
   readonly gain: number;
 }
 
+/** Too close to hear the difference, so not worth telling the audio hardware about. */
+const isSameSpot = (a: Placement, b: Placement): boolean => Math.abs(a.gain - b.gain) < 0.01 && Math.abs(a.pan - b.pan) < 0.01;
+
 async function recording(address: string): Promise<Float32Array> {
   const response = await fetch(address);
   if (!response.ok) throw new Error(`${address} answered ${response.status}`);
@@ -76,7 +79,7 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     if (context.state !== "running") void context.resume();
   }
 
-  function start(name: SoundName | LoopName, { gain, pan }: Placement, loop: boolean): Voice | null {
+  function start(name: SoundName | LoopName, { gain, pan }: Placement, loop: boolean, wait = 0): Voice | null {
     const buffer = buffers.get(name);
     if (!output || !buffer) return null;
     const { context, effects } = output;
@@ -85,7 +88,7 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     const side = new StereoPannerNode(context, { pan });
     if (loop) volume.gain.setTargetAtTime(gain, context.currentTime, FADE);
     source.connect(volume).connect(side).connect(effects);
-    source.start();
+    source.start(context.currentTime + wait);
     return { source, volume, side, gain };
   }
 
@@ -117,32 +120,34 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     if (name in LOOPS) syncLoops();
   });
 
-  return {
-    play(name: SoundName, placement = HERE): void {
-      // A new output is still starting up, but will play this. One that was paused would save it all up for later.
-      if (!output || (output.context.state !== "running" && output.context.currentTime > 0)) return;
-      const playing = voices.get(name) ?? [];
-      const room = makeRoom(playing.map(({ gain }) => gain), placement.gain, SOUNDS[name].voices ?? USUAL_VOICES);
-      const voice = room.play ? start(name, placement, false) : null;
-      if (!voice) return;
-      const replaced = room.stop === null ? undefined : playing[room.stop];
-      if (replaced) stop(replaced);
-      voices.set(name, [...playing.filter((each) => each !== replaced), voice]);
-      voice.source.addEventListener("ended", () => {
-        voices.set(name, (voices.get(name) ?? []).filter((each) => each !== voice));
-      });
-    },
+  function play(name: SoundName, placement = HERE, wait = 0): void {
+    // A new output is still starting up, but will play this. One that was paused would save it all up for later.
+    if (!output || (output.context.state !== "running" && output.context.currentTime > 0)) return;
+    const playing = voices.get(name) ?? [];
+    const room = makeRoom(playing.map(({ gain }) => gain), placement.gain, SOUNDS[name].voices ?? USUAL_VOICES);
+    const voice = room.play ? start(name, placement, false, wait) : null;
+    if (!voice) return;
+    const replaced = room.stop === null ? undefined : playing[room.stop];
+    if (replaced) stop(replaced);
+    voices.set(name, [...playing.filter((each) => each !== replaced), voice]);
+    voice.source.addEventListener("ended", () => {
+      voices.set(name, (voices.get(name) ?? []).filter((each) => each !== voice));
+    });
+  }
 
-    /** Safe to call every frame: a loop that is already on only moves. */
-    loop(name: LoopName, on: boolean, placement = HERE): void {
-      if (on) wanted.set(name, placement);
-      else wanted.delete(name);
-      syncLoops();
-      const voice = loops.get(name);
-      if (!voice) return;
-      const now = voice.source.context.currentTime;
-      voice.volume.gain.setTargetAtTime(placement.gain, now, FADE);
-      voice.side.pan.setTargetAtTime(placement.pan, now, FADE);
-    },
-  };
+  /** Safe to call every frame: a loop that is already on only moves. Null turns it off. */
+  function loop(name: LoopName, placement: Placement | null): void {
+    const before = wanted.get(name) ?? null;
+    if (before === placement || (before && placement && isSameSpot(before, placement))) return;
+    if (placement) wanted.set(name, placement);
+    else wanted.delete(name);
+    syncLoops();
+    const voice = loops.get(name);
+    if (!voice || !placement) return;
+    const now = voice.source.context.currentTime;
+    voice.volume.gain.setTargetAtTime(placement.gain, now, FADE);
+    voice.side.pan.setTargetAtTime(placement.pan, now, FADE);
+  }
+
+  return { play, loop };
 }

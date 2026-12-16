@@ -294,7 +294,7 @@ export const SOUNDS = named({
   },
 
   // --- Kitchen and money ---
-  ding: {
+  done: {
     note: "The bell on a kitchen counter. Come and get it.",
     level: -22,
     carries: true,
@@ -320,12 +320,52 @@ export const SOUNDS = named({
       ...note(659, 0.18, 0.45, 0.7),
     ],
   },
-  vanHorn: {
+  vanArrived: {
     note: "Toot, toot: a friendly old van at the gate.",
     level: -20,
     carries: true,
     voices: 1,
     source: [...toot(0, 0.07), ...toot(0.24, 0.3)],
+  },
+  coins: {
+    note: "A short run of coins into the till, climbing with the number.",
+    level: -27,
+    source: [1047, 1175, 1319, 1397, 1568, 1760, 1976, 2093].flatMap((pitch, index) =>
+      ring(pitch, index === 7 ? 0.4 : 0.14, index * 0.075 + (index % 2) * 0.012, 0.7 + (index % 3) * 0.12),
+    ),
+  },
+  chopped: {
+    note: "One last firm chop, and everything scraped into the bowl.",
+    level: -26,
+    source: [
+      ...chopStroke(0.015, 260, 1.2),
+      { wave: "noise", at: 0.12, attack: 0.08, fall: 0.16, gain: 0.35, filter: { type: "band", at: [1800, 3000], q: 1 } },
+      ...knock(420, 0.3, 0.4),
+    ],
+  },
+  cooking: {
+    note: "The pan lands on the stove and the fat wakes up.",
+    level: -25,
+    source: [
+      ...knock(190, 0, 0.9),
+      ...ring(740, 0.2, 0.004, 0.35),
+      { wave: "noise", at: 0.05, attack: 0.04, hold: 0.05, fall: 0.9, gain: 0.8, filter: { type: "band", at: [4200, 3200], q: 0.7 } },
+      { wave: "noise", at: 0.1, fall: 0.012, gain: 0.9, filter: { type: "band", at: 2800, q: 1.5 }, scatter: { count: 14, over: 0.6, spread: 0.6 } },
+    ],
+  },
+  taken: {
+    note: "A warm dish lifted off in time. Relief.",
+    level: -27,
+    source: [...ring(988, 0.22, 0, 0.5), ...knock(240, 0.01, 0.5), ...note(659, 0.07, 0.25, 0.6), ...note(784, 0.16, 0.4, 0.6)],
+  },
+  vanLeft: {
+    note: "The van coughs, pulls away and is gone down the lane.",
+    level: -27,
+    voices: 1,
+    source: [
+      { wave: "saw", pitch: [62, 74, 92, 70, 84, 96], attack: 0.1, hold: 0.5, fall: 1.4, filter: { type: "low", at: [700, 900, 300], q: 1 }, vibrato: { hertz: 13, depth: 0.04 } },
+      { wave: "noise", attack: 0.15, hold: 0.4, fall: 1.3, gain: 0.35, filter: { type: "band", at: [500, 700, 350], q: 0.7 } },
+    ],
   },
   celebration: {
     note: "The tip or the streak came in: a quick run up, a chord, and glitter.",
@@ -339,7 +379,7 @@ export const SOUNDS = named({
       { wave: "sine", pitch: 2093, at: 0.28, fall: 0.14, gain: 0.14, scatter: { count: 14, over: 0.7, spread: 0.6 } },
     ],
   },
-  seedsBought: {
+  bought: {
     note: "A paper packet shaken once, and a coin on the counter.",
     level: -28,
     source: [
@@ -376,18 +416,13 @@ export const LOOPS = named({
   alarm: {
     note: "Beep beep. It cuts through a fight, and stops the moment you get there.",
     level: -19,
+    carries: true,
     seconds: 0.72,
     source: [0, 0.16].flatMap((at): readonly Layer[] => [
       { wave: "triangle", pitch: 1047, at, attack: 0.006, hold: 0.07, fall: 0.06 },
       { wave: "sine", pitch: 2093, at, attack: 0.006, hold: 0.07, fall: 0.05, gain: 0.35 },
       { wave: "sine", pitch: 523, at, attack: 0.006, hold: 0.07, fall: 0.06, gain: 0.4 },
     ]),
-  },
-  coins: {
-    note: "Coins tumbling into the till for as long as the number climbs.",
-    level: -30,
-    seconds: 0.42,
-    source: [1319, 1568, 1397, 1760, 1480].flatMap((pitch, index) => ring(pitch, 0.12, index * 0.083 + (index % 2) * 0.012, 0.8 + (index % 3) * 0.1)),
   },
 });
 

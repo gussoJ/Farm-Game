@@ -38,26 +38,26 @@ export function createMusic(settings: SettingsStore) {
     return gain;
   }
 
-  document.addEventListener("visibilitychange", crossfade);
+  /** Starts both tracks, silent until their phase. Called once the browser allows sound. */
+  function open(context: AudioContext): void {
+    const volume = new GainNode(context, { gain: 0 });
+    volume.connect(context.destination);
+    settings.watch(({ music }) => {
+      volume.gain.setTargetAtTime(volumeCurve(music), context.currentTime, CROSSFADE / 10);
+    });
+    playing = (["calm", "tense"] as const).flatMap((track) => {
+      const address = TRACKS[track];
+      return address === null ? [] : [{ track, gain: play(context, address, volume) }];
+    });
+    crossfade();
+  }
 
-  return {
-    /** Starts both tracks, silent until their phase. Called once the browser allows sound. */
-    open(context: AudioContext): void {
-      const volume = new GainNode(context, { gain: 0 });
-      volume.connect(context.destination);
-      settings.watch(({ music }) => {
-        volume.gain.setTargetAtTime(volumeCurve(music), context.currentTime, CROSSFADE / 10);
-      });
-      playing = (["calm", "tense"] as const).flatMap((track) => {
-        const address = TRACKS[track];
-        return address === null ? [] : [{ track, gain: play(context, address, volume) }];
-      });
-      crossfade();
-    },
-    setPhase(next: Phase): void {
-      if (next === phase) return;
-      phase = next;
-      crossfade();
-    },
-  };
+  function setPhase(next: Phase): void {
+    if (next === phase) return;
+    phase = next;
+    crossfade();
+  }
+
+  document.addEventListener("visibilitychange", crossfade);
+  return { open, setPhase };
 }

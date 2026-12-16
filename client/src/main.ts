@@ -1,8 +1,10 @@
 import { loadModels } from "./art/models";
+import { createAudio, type GameAudio } from "./audio/audio";
 import { codeInAddress, showCodeInAddress } from "./farmCode";
 import { startGame } from "./game";
 import { identityFor, savedName } from "./identity";
 import { createScene, type GameScene } from "./scene/scene";
+import { createSettings } from "./settings";
 import "./style.css";
 import { element, setText } from "./ui/elements";
 import { createLobby, type Entry } from "./ui/lobby";
@@ -10,7 +12,7 @@ import { createLobby, type Entry } from "./ui/lobby";
 /** Remembers, for this tab only, which farm was open, so a reload goes straight back in. */
 const PLAYING_KEY = "farm-playing";
 
-function openTitle(canvas: HTMLCanvasElement, scene: GameScene): void {
+function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio): void {
   let onTitle = true;
   let last = performance.now();
   const drawTitle = (now: number) => {
@@ -27,6 +29,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene): void {
       identity: identityFor(name),
       create,
       scene,
+      audio,
       canvas,
       withBot: new URL(location.href).searchParams.get("bot") === "1",
       onStatus: (status) => {
@@ -53,9 +56,10 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene): void {
 async function start(): Promise<void> {
   const canvas = element("#game", HTMLCanvasElement);
   const loading = element("#loading", HTMLElement);
+  const audio = createAudio(createSettings());
   try {
     const scene = createScene(canvas, await loadModels());
-    openTitle(canvas, scene);
+    openTitle(canvas, scene, audio);
     loading.hidden = true;
     element("#title", HTMLElement).hidden = false;
   } catch (error) {

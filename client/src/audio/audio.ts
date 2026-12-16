@@ -1,15 +1,15 @@
-import { tileCenter } from "../../../shared/field";
-import type { GameEvent, Phase, Point, Slot } from "../../../shared/state";
-import { WELL } from "../../../shared/tuning";
+import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
+import { cuesFor } from "./cues";
 import { createFootsteps } from "./footsteps";
-import { type Placement, placeFrom } from "./mix";
+import { kitchenLoops } from "./kitchen";
+import { placeFrom } from "./mix";
 import { createMusic } from "./music";
 import { createPlayer } from "./player";
-import { type LoopName, type SoundName, SOUNDS } from "./sounds";
+import { LOOPS, type LoopName, type SoundName } from "./sounds";
 
-/** How loud the partner's actions are next to your own, even side by side. */
-const PARTNER_GAIN = 0.6;
+/** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
+const DUSK_BELL_WAIT = 1.4;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -42,44 +42,32 @@ export function createAudio(settings: SettingsStore) {
   let partner: Point | null = null;
   let phase: Phase | null = null;
 
-  const placed = (at: Point | null | undefined, fades = true): Placement | undefined =>
-    at ? placeFrom(self, at, fades) : undefined;
-
-  /** Where an event happened. The ones without a place happen to a player. */
-  function placeOf(event: GameEvent, mine: boolean): Point | null {
-    if ("x" in event) return event;
-    if ("tile" in event) return tileCenter(event.tile);
-    if (event.type === "refilled") return WELL;
-    return mine ? self : partner;
-  }
-
   listenToButtons(player.play);
 
   return {
-    /** Every game event has a sound of the same name, so a new event will not compile until it has one too. */
-    react(event: GameEvent, selfSlot: Slot | undefined): void {
-      const mine = "slot" in event && event.slot === selfSlot;
-      const clear = mine || SOUNDS[event.type].carries === true;
-      const spot = placed(placeOf(event, mine), !clear);
-      const partners = "slot" in event && !clear;
-      player.play(event.type, spot && partners ? { ...spot, gain: spot.gain * PARTNER_GAIN } : spot);
+    /** Plays what just happened on the farm. */
+    react(event: GameEvent, slot: Slot | undefined): void {
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner })) player.play(name, placement, wait);
     },
 
-    /** Call whenever the phase is known. Plays only when it changes, so joining mid-night is quiet. */
+    /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
     setPhase(next: Phase): void {
-      if (phase !== null && next !== phase && next !== "day") player.play(next);
+      if (next === phase) return;
+      if (phase !== null && next !== "day") player.play(next, undefined, next === "dusk" ? DUSK_BELL_WAIT : 0);
       phase = next;
       music.setPhase(next);
     },
 
-    /** Plays one sound by name. Give a place for something that happens out on the farm. */
-    ui(name: SoundName, at?: Point): void {
-      player.play(name, placed(at, SOUNDS[name].carries !== true));
+    /** Plays one sound by name, for things that happen on this screen and not out on the farm. */
+    ui(name: SoundName): void {
+      player.play(name);
     },
 
-    /** Starts or stops a loop. Safe to call every frame, and with a place it follows the player around. */
-    loop(name: LoopName, on: boolean, at?: Point): void {
-      player.loop(name, on, placed(at));
+    /** Call every frame. Keeps the chopping, sizzling and alarm loops in step with the stoves and both players. */
+    setKitchen(stoves: readonly (Pot | null)[], players: readonly Player[]): void {
+      for (const [name, at] of Object.entries(kitchenLoops(stoves, players)) as [LoopName, Point | null][]) {
+        player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
+      }
     },
 
     /** Call every frame with where both players are. Also makes your footsteps. */
