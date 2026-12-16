@@ -104,6 +104,9 @@ const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.a
 /** Behind and between the counter and the crate, where the ground is trodden. */
 const isInKitchen = ({ x, z }: Placement): boolean => x > 1.8 && x < KITCHEN.crate.x + 1 && z > -9.6 && z < -6;
 
+/** The open barn has a wooden floor, and nothing grows through that. */
+const isInBarn = ({ x, z }: Placement): boolean => Math.abs(x - BARN_DOOR.x) < 3.2 && z < -13 && z > -19.8;
+
 /** Scattered spots that keep clear of soil and paths. */
 function scatter(count: number, seed: number, reach: number, clearance: number): Placement[] {
   return Array.from({ length: count }, (_, index): Placement => ({
@@ -111,7 +114,7 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
     z: (hash(index, seed + 1) * 2 - 1) * reach,
     turn: hash(index, seed + 2) * Math.PI * 2,
     scale: 0.6 + hash(index, seed + 3) * 0.5,
-  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
+  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && !isInBarn(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
 /** Stands something in its place, with shadows. */

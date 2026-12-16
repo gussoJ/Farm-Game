@@ -107,3 +107,15 @@ export const tools = {
     leaves([0.34, 0.26, 0.07], [0, 0.1, 0.23], [-14, 0, 0]),
   ],
 };
+
+/** An ambulance, repainted. The camera mostly sees the roof, so that is where the sign goes. */
+export const van = {
+  Van: [
+    {
+      from: "Ambulance",
+      colors: { White: "Red", Red: "White", Material: "Grey", Windows: "Grey", Bumper: "Grey", Lights: "Yellow", Grey: "Grey" },
+      size: [2.18, 2.24, 4.4],
+    },
+    carrot([0.72, 2.5, 0.72], [0, 2.5, 0.75], [-90, 0, 0]),
+  ],
+};

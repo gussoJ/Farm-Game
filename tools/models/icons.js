@@ -121,7 +121,6 @@ window.drawIcons = async (folder) => {
     soup: [models.prop("DishSoup"), { tilt: 0.75, turn: 0, roll: 0 }],
     sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
     pie: [models.prop("DishPie"), { tilt: 0.85, turn: 0.3, roll: 0 }],
-    seeds: [models.prop("Carrot_1"), { tilt: 0.35, turn: 0.2, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
   };
   const drawn = Object.fromEntries(

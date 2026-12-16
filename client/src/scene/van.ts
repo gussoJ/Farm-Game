@@ -1,8 +1,9 @@
-import { Group } from "three";
+import { Group, Mesh } from "three";
 import type { Phase } from "../../../shared/state";
 import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, VAN_ARRIVES } from "../../../shared/tuning";
+import type { Models } from "../art/models";
+import { toonMaterial } from "../art/toon";
 import { PARKED_AT, roadAt } from "./road";
-import { createVanObject } from "./standIns";
 
 /** Seconds from the woods to the crate, and again from the crate to the woods. */
 export const DRIVE_SECONDS = 7;
@@ -64,9 +65,11 @@ export function vanAt(time: number): VanSpot | null {
   return leaving < 1 ? { share: PARKED_AT + (1 - PARKED_AT) * leaving ** 2, bounce: 0, push: Math.min(1, leaving * 5) * (1 - leaving) } : null;
 }
 
-export function createVan() {
+export function createVan(models: Models) {
   const group = new Group();
-  const body = createVanObject();
+  const body = new Mesh(models.prop("Van"), toonMaterial());
+  body.castShadow = true;
+  body.receiveShadow = true;
   group.add(body);
   let shown: number | null = null;
 

@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
-import { kitchen, tools } from "./kits.mjs";
+import { kitchen, tools, van } from "./kits.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const output = path.resolve(here, "../../client/public/assets/models");
@@ -39,6 +39,7 @@ const kits = (models) => ({
 const jobs = {
   "kitchen.glb": kits(kitchen),
   "tools.glb": kits(tools),
+  "van.glb": kits(van),
   "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
   "farmer.glb": {
     kind: "farmer",

@@ -226,7 +226,8 @@ test("two players cook the first day's soup together and put it in the crate", a
   await walkTo(cook, inFrontOf(KITCHEN.board));
   await expect(cook.locator("#prompt")).toContainText("Chop for Carrot Soup");
   await cook.keyboard.down("KeyE");
-  await expect(cook.locator("#prompt")).not.toContainText("Chop", { timeout: CHOP_SECONDS * 1000 + 5000 });
+  // The sign keeps its last words while it fades, so this looks at whether it is up.
+  await expect(cook.locator("#prompt")).not.toHaveClass(/shown/, { timeout: CHOP_SECONDS * 1000 + 5000 });
   await cook.keyboard.up("KeyE");
   await walkTo(cook, stove);
   await expect(cook.locator("#prompt")).toContainText("Put it on the stove");
@@ -240,5 +241,5 @@ test("two players cook the first day's soup together and put it in the crate", a
   await expect(runner.locator("#prompt")).toContainText("Put it in the crate");
   await runner.keyboard.press("KeyE");
 
-  await expect(runner.locator("#prompt")).not.toContainText("crate");
+  await expect(runner.locator("#prompt")).not.toHaveClass(/shown/);
 });

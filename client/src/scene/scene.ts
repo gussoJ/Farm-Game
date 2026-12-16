@@ -73,7 +73,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const slugs = createSlugs(models.slug);
   const seeds = createSeeds();
   const kitchen = createKitchen(models);
-  const van = createVan();
+  const van = createVan(models);
   const glow = createGlow();
   const shadows = createBlobShadows();
   const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0), 1: createFarmer(models.farmer, 1) };
