@@ -4,13 +4,14 @@ import { slugsForNight } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
-import { bareFarm } from "./testWorld";
+import { bareFarm, playerIn } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
   CROPS,
   DAY_SECONDS,
   DUSK_SECONDS,
+  FARM_HALF_SIZE,
   FREE_SEEDS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
@@ -51,7 +52,7 @@ function tiles(...planted: readonly [number, Tile][]): Tile[] {
 }
 
 function slug(changes: Partial<Slug> = {}): Slug {
-  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, ...changes };
+  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, ...changes };
 }
 
 function run(start: World, seconds: number): World {
@@ -212,6 +213,52 @@ test("however badly a night went, the morning brings enough ammo to win the next
     expect((total(farm.byproducts) * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
     expect(farm.seeds.carrot).toBe(FREE_SEEDS);
   }
+});
+
+describe("a slug that has eaten", () => {
+  const planted: Tile = { crop: "carrot", grown: 1, watered: false };
+  const spot = tileCenter(TILE);
+  const farAway = { one: { x: 11, z: 11 }, two: { x: 11, z: 11 } };
+  const feast = (slugs: readonly Slug[]) =>
+    world({ farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs, tiles: tiles([TILE, planted], [TILE + 1, planted]) }, ...farAway });
+
+  test("leaves the other crops alone, crawls off the farm, and is gone", () => {
+    const fed = run(feast([slug({ ...spot })]), SLUG.eatSeconds + 0.1);
+    expect(fed.farm.slugs).toMatchObject([{ full: true }]);
+
+    const later = run(fed, (FARM_HALF_SIZE * 2) / SLUG.speed);
+    expect(later.farm.slugs).toEqual([]);
+    expect(later.farm.tiles.filter((tile) => tile.crop)).toHaveLength(1);
+    expect(later.farm.report.eaten).toBe(1);
+  });
+
+  test("no longer bites, but can still be shot", () => {
+    const leaving = slug({ ...spot, full: true });
+    const before = world({
+      farm: { phase: "night", secondsLeft: 170, slugsToCome: 0, slugs: [leaving] },
+      one: { ...spot },
+      two: { x: spot.x - 3, z: spot.z, angle: 0, tool: "shooter", firing: true },
+    });
+
+    const after = run(before, 1);
+
+    expect(playerIn(after, 0).hp).toBe(PLAYER_MAX_HP);
+    expect(after.farm.slugs[0]?.hp ?? 0).toBeLessThan(SLUG.hp);
+  });
+});
+
+test("a night nobody defends costs at most one crop for each slug, so the farm always survives it", () => {
+  const full: Tile = { crop: "carrot", grown: 1, watered: true };
+  const before = world({
+    farm: { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: slugsForNight(1), tiles: bareFarm().tiles.map(() => full) },
+    one: { x: 11, z: 11 },
+    two: { x: -11, z: 11 },
+  });
+
+  const { farm } = run(before, NIGHT_SECONDS + 0.1);
+
+  expect(farm.phase).toBe("morning");
+  expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(farm.tiles.length - slugsForNight(1) - BOTH_DOWN_CROPS_LOST);
 });
 
 describe("slugs", () => {

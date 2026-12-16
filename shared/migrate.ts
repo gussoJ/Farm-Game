@@ -10,7 +10,7 @@ interface FarmV1 {
   readonly carrots: number;
   readonly ammo: number;
   readonly tiles: readonly Tile[];
-  readonly slugs: readonly Slug[];
+  readonly slugs: readonly Omit<Slug, "full">[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
   readonly report: Pick<Report, "harvested" | "eaten" | "trampled">;
@@ -18,10 +18,11 @@ interface FarmV1 {
   readonly random: number;
 }
 
-function fromV1({ seeds, carrots, ammo, report, version, ...kept }: FarmV1): Farm {
+function fromV1({ seeds, carrots, ammo, report, slugs, version, ...kept }: FarmV1): Farm {
   return {
     ...newFarm(kept.random),
     ...kept,
+    slugs: slugs.map((slug) => ({ ...slug, full: false })),
     seeds: { ...NO_CROPS, carrot: seeds },
     crops: { ...NO_CROPS, carrot: carrots },
     byproducts: { ...NO_CROPS, carrot: ammo },

@@ -76,7 +76,7 @@ function bite(world: World, seconds: number): World {
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
     if (player.hp === 0) return player;
-    const biting = world.farm.slugs.filter((slug) => distance(slug, player) <= SLUG.radius).length;
+    const biting = world.farm.slugs.filter((slug) => !slug.full && distance(slug, player) <= SLUG.radius).length;
     if (biting === 0) return player;
     const hp = Math.max(0, player.hp - biting * SLUG.biteDamage * seconds);
     if (hp > 0) return { ...player, hp };
