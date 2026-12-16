@@ -40,6 +40,15 @@ describe("a player's own action", () => {
     expect(early.apply(view, self, 80)).toBe(view);
   });
 
+  test("is still recognized when the server answers two seconds late", () => {
+    const { view, self, early } = start();
+    const event = early.foresee(view, self, plant(0), 0);
+    if (!event) throw new Error("nothing was foreseen");
+
+    expect(early.apply(view, self, 1900).tiles[0]?.crop).toBe("carrot");
+    expect(early.confirm(event, 2000)).toBe(true);
+  });
+
   test("is not mixed up with the same thing done by the partner or on another tile", () => {
     const { view, self, early } = start();
     early.foresee(view, self, plant(0), 0);

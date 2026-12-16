@@ -1,4 +1,5 @@
 import { type BufferGeometry, Group, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry } from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { DishId, Point } from "../../../../shared/state";
 import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
@@ -32,27 +33,40 @@ interface Options extends Surroundings {
   readonly canFreeze: () => boolean;
 }
 
-/** A rough little lump, so nothing thrown up looks like a ball. Each split of `detail` makes it rounder. */
-function lump(detail: number): BufferGeometry {
-  const geometry = new IcosahedronGeometry(1, detail);
-  const position = geometry.getAttribute("position");
-  for (let index = 0; index < position.count; index += 1) {
-    const [x, y, z] = [position.getX(index), position.getY(index), position.getZ(index)];
-    // Corners that meet must move together, so the size depends on where they are.
-    const size = 0.65 + 0.6 * hash(Math.round(x * 9) + Math.round(y * 9) * 7, Math.round(z * 9));
-    position.setXYZ(index, x * size, y * size, z * size);
-  }
+/** A rough little lump, so nothing thrown up looks like a ball. */
+function lump(): BufferGeometry {
+  const geometry = new IcosahedronGeometry(1, 0);
+  // Corners that meet must move together, so the size depends on where they are.
+  swell(geometry, (x, y, z) => 0.65 + 0.6 * hash(Math.round(x * 9) + Math.round(y * 9) * 7, Math.round(z * 9)));
   geometry.computeVertexNormals();
   return paint(geometry, 0xffffff);
 }
 
+/** A soft, bulging bit of cloud. */
+function wisp(): BufferGeometry {
+  const faceted = new IcosahedronGeometry(1, 2).deleteAttribute("normal").deleteAttribute("uv");
+  const geometry = mergeVertices(faceted);
+  swell(geometry, (x, y, z) => 0.95 + 0.16 * Math.sin(x * 4 + 1) * Math.sin(y * 5) + 0.12 * Math.sin(z * 4 + x * 2));
+  geometry.computeVertexNormals();
+  return paint(geometry, 0xffffff);
+}
+
+function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: number) => number): void {
+  const position = geometry.getAttribute("position");
+  for (let index = 0; index < position.count; index += 1) {
+    const [x, y, z] = [position.getX(index), position.getY(index), position.getZ(index)];
+    const size = sizeAt(x, y, z);
+    position.setXYZ(index, x * size, y * size, z * size);
+  }
+}
+
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
 export function createEffects({ models, hands, muzzle, canShake, canFreeze }: Options) {
-  const solid = createParticles(lump(0), toonMaterial(), SOLID_PIECES);
-  // See-through things are drawn after the farm, and stay out of the depth buffer so they get no dark outline.
-  const cloud = Object.assign(toonMaterial(), { transparent: true, opacity: PUFF_OPACITY, depthWrite: false });
-  const puffs = createParticles(lump(1), cloud, PUFF_PIECES);
-  const glowing = createParticles(new OctahedronGeometry(1, 0), new MeshBasicMaterial({ transparent: true, depthWrite: false }), GLOWING_PIECES);
+  // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
+  const loose = { transparent: true, depthWrite: false };
+  const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
+  const puffs = createParticles(wisp(), Object.assign(toonMaterial(), loose, { opacity: PUFF_OPACITY }), PUFF_PIECES);
+  const glowing = createParticles(new OctahedronGeometry(1, 0), new MeshBasicMaterial(loose), GLOWING_PIECES);
   const numbers = createNumbers();
   const flashes = createMuzzleFlashes(muzzle);
   const rings = createReviveRings();

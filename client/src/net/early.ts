@@ -3,8 +3,8 @@ import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, World } from "../../../shared/state";
 import { worldOf } from "./farmClient";
 
-/** How long to believe in an action the server has not answered, in milliseconds. */
-const WAIT_MS = 1000;
+/** How long to believe in an action the server has not answered, in milliseconds. Long enough for a bad connection, or it would show twice. */
+const WAIT_MS = 4000;
 
 interface Guess {
   readonly action: Action;
