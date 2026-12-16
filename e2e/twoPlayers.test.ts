@@ -1,9 +1,13 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
+import { PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
+
+/** The overlay shows new positions once a second, so wait a little longer than that before trusting it. */
+const OVERLAY_REFRESH_MS = 1200;
 
 /** Opens the title screen as a separate person and collects anything the console complains about. */
 async function visit(browser: Browser, path: string, name: string, problems: string[] = []): Promise<Page> {
@@ -38,6 +42,24 @@ async function position(page: Page, who: "you" | "partner"): Promise<{ x: number
   const text = await page.locator(`[data-row="${who}"]`).innerText();
   const [x, z] = text.replace(who, "").split(",").map(Number);
   return { x: x ?? NaN, z: z ?? NaN };
+}
+
+/** Walks straight to a spot by holding each key for as long as the distance takes, then corrects once. */
+async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await page.waitForTimeout(OVERLAY_REFRESH_MS);
+    const from = await position(page, "you");
+    for (const [gap, back, forward] of [
+      [goal.z - from.z, "KeyW", "KeyS"],
+      [goal.x - from.x, "KeyA", "KeyD"],
+    ] as const) {
+      if (Math.abs(gap) < 0.2) continue;
+      const key = gap < 0 ? back : forward;
+      await page.keyboard.down(key);
+      await page.waitForTimeout((Math.abs(gap) / PLAYER_SPEED) * 1000);
+      await page.keyboard.up(key);
+    }
+  }
 }
 
 async function openOverlay(page: Page): Promise<void> {
@@ -100,6 +122,32 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
 
   await expect.poll(async () => Number(await seeds(two).innerText())).toBeLessThan(before);
   await expect(seeds(one)).toHaveText(await seeds(two).innerText());
+});
+
+test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await startDay(one, two);
+  await openOverlay(one);
+  const water = one.locator("#tool-can output");
+
+  // Plant and water whatever is in reach, so the can is no longer full.
+  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
+  const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
+  for (const tool of ["Digit1", "Digit2"]) {
+    await one.keyboard.press(tool);
+    await one.mouse.move(width / 2, height / 2);
+    await one.mouse.down();
+    await one.mouse.move(width / 2 + 60, height / 2 + 60, { steps: 10 });
+    await one.mouse.up();
+    await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(tool === "Digit1" ? "12" : "6");
+  }
+
+  await walkTo(one, { x: WELL.x + WELL_REACH * 0.8, z: WELL.z });
+  await expect(one.locator("#prompt")).toHaveText("E: Refill the can");
+  await one.keyboard.press("KeyE");
+
+  await expect(water).toHaveText("6");
 });
 
 test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {

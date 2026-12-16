@@ -25,8 +25,9 @@ import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
   readonly Farm: DurableObjectNamespace<FarmServer>;
-  /** Local testing only: how many times faster day and dusk pass. Never set on the live server. */
+  /** Local testing only: how many times faster day and dusk, or the night, pass. Never set on the live server. */
   readonly DEV_DAY_SPEED?: string;
+  readonly DEV_NIGHT_SPEED?: string;
 }
 
 interface Save {
@@ -176,9 +177,9 @@ export class FarmServer extends Server<Env> {
   }
 
   private fastForward(world: World): World {
-    const speed = Number(this.env.DEV_DAY_SPEED ?? 1);
     const { farm } = world;
-    if (speed <= 1 || world.players.length < 2 || (farm.phase !== "day" && farm.phase !== "dusk")) return world;
+    const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
+    if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
     return { ...world, farm: { ...farm, secondsLeft: Math.max(0.01, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
   }
 

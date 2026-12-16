@@ -33,6 +33,7 @@ export function createControls({ canvas, send, groundAt }: Options) {
   /** Pressed since the last frame, so a click shorter than a frame still counts. */
   let clicked = false;
   let interactHeld = false;
+  /** Pressed and not answered yet. Outlives the key itself, so a tap shorter than a frame still counts. */
   let interactWanted = false;
   let tool: Tool = "seeds";
   let shooting = false;
@@ -64,7 +65,6 @@ export function createControls({ canvas, send, groundAt }: Options) {
   const releaseInteract = () => {
     if (!interactHeld) return;
     interactHeld = false;
-    interactWanted = false;
     send({ type: "interact", down: false, tile: null });
   };
   const releaseAll = () => {
@@ -174,9 +174,12 @@ export function createControls({ canvas, send, groundAt }: Options) {
       const interact = { type: "interact", down: true, tile: ripeTile(view, at, hovered) } as const;
       const offered = wouldWork(view, self, interact);
       if (interactWanted && offered) {
-        interactWanted = false;
         send(interact);
+        // The key was already let go, so a tap must not leave the server thinking it is held.
+        if (!interactHeld) send({ ...interact, down: false });
       }
+      // Holding the key keeps asking until something is in reach. A tap asks once.
+      if (offered || !interactHeld) interactWanted = false;
       return { aim, angle, tool, highlight, prompt: offered ? promptFor(view, self, interact.tile) : "" };
     },
   };

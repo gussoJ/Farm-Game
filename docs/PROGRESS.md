@@ -64,7 +64,7 @@ All CC0, from https://quaternius.com. The zips are not in the repo. Unzip them i
   * A carrot shows four stages in two days: planted, first watering, next day, ready.
   * Temporary until the M2 shop and M3 crafting: each morning tops seeds up to 12, and ammo up to 1.6 times the hits the coming night needs.
   * Anyone with the farm code can take a free seat. A returning player gets their old seat back if it is free.
-* 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. Local only.
+* 2026-12-15, testing nights quickly: `npx wrangler dev --config server/wrangler.jsonc --var DEV_DAY_SPEED:25` makes day and dusk pass 25 times faster. `DEV_NIGHT_SPEED` does the same for the night. Local only.
 
 ## Known issues
 

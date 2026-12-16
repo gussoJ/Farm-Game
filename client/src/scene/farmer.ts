@@ -1,4 +1,4 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, LoopOnce, type Object3D, SkinnedMesh } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, LoopOnce, type Object3D, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Slot, Tool } from "../../../shared/state";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -15,6 +15,7 @@ const STILL_SPEED = 0.4;
 const HEAD_SCALE = 1.28;
 /** The whole farmer, a touch larger than life for the same reason. */
 const BODY_SCALE = 1.18;
+const SHOOTER_SCALE = 1.7;
 
 /** Bones that walk. Everything else can aim or work at the same time. */
 const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
@@ -60,6 +61,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot) {
   const body = assemble(root, slot, (material) => !isShooter(material));
   const shooter = assemble(root, slot, isShooter);
   for (const mesh of originals) mesh.removeFromParent();
+  // Grows around the grip, so it stays in the hand.
+  shooter.geometry.computeBoundingBox();
+  const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
+  shooter.geometry.translate(-grip.x, -grip.y, -grip.z).scale(SHOOTER_SCALE, SHOOTER_SCALE, SHOOTER_SCALE).translate(grip.x, grip.y, grip.z);
   root.getObjectByName("Head")?.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);
 
