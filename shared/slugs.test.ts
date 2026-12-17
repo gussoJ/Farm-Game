@@ -52,13 +52,23 @@ describe("a slug", () => {
   });
 
   test("when greedy, ignores a player right beside it", () => {
-    const after = run(night([aSlug()], { x: 1.5, z: 0 }), 5);
+    const crop = tileCenter(0);
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const after = run(night([aSlug({ x: crop.x - 4, z: crop.z })], { x: crop.x - 4, z: crop.z + 1.5 }, tiles), 2);
 
     expect(playerIn(after, 0).hp).toBe(PLAYER_MAX_HP);
     expect(after.events.filter((event) => event.type === "windup")).toEqual([]);
   });
 
-  test("when bold, winds up, lunges three meters along a lane fixed early, then lies flat", () => {
+  test("when greedy, lunges at a player standing in its way to its crop", () => {
+    const crop = tileCenter(0);
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const blocked = night([aSlug({ x: crop.x - 4, z: crop.z })], { x: crop.x - 2.8, z: crop.z }, tiles);
+
+    expect(film(blocked, 2).flatMap((frame) => frame.events).filter((event) => event.type === "windup")).toHaveLength(1);
+  });
+
+  test("when bold, winds up, lunges its full length along a lane fixed early, then lies flat", () => {
     const frames = film(night([aSlug({ temper: "bold" })], { x: 2, z: 0 }), SLUG.windupSeconds + SLUG.lungeSeconds + 0.2);
     const acts = frames.map((frame) => slugIn(frame).act);
 
@@ -67,6 +77,12 @@ describe("a slug", () => {
     expect(slugIn(last(frames)).x).toBeCloseTo(SLUG.lungeMeters, 0);
     expect(acts.at(-1)).toBe("recover");
     expect(Math.abs(PLAYER_MAX_HP - playerIn(last(frames), 0).hp - SLUG.lungeDamage)).toBeLessThan(SLUG.lungeDamage / 4);
+  });
+
+  test("aims where a walking player will be when it lands, not where they are", () => {
+    const walking = night([aSlug({ temper: "bold", act: "windup", since: 0 })], { x: 2, z: 0, velocity: { x: 0, z: 4 } });
+
+    expect(slugIn(run(walking, 0.05)).angle).toBeGreaterThan(0.3);
   });
 
   test("misses a player who steps out of its lane after the aim is fixed", () => {
@@ -80,9 +96,9 @@ describe("a slug", () => {
   });
 
   test("cannot hurt a player in the middle of a roll", () => {
-    const lunging = night([aSlug({ act: "lunge", angle: 0 })], { x: 1, z: 0, roll: 1 });
+    const lunging = night([aSlug({ act: "lunge", angle: 0 })], { x: 1, z: 0, roll: 1, input: { x: 0, z: 1 } });
 
-    expect(playerIn(run(lunging, 0.25), 0).hp).toBe(PLAYER_MAX_HP);
+    expect(playerIn(run(lunging, 0.2), 0).hp).toBe(PLAYER_MAX_HP);
   });
 
   test("is stunned out of its windup by a bolt, but not by a seed", () => {

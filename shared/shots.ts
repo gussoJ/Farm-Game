@@ -1,7 +1,7 @@
 import { strikeEnemy } from "./hits";
-import { distance, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
+import { distance, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
 import { CROW, OBSTACLES, SLUG } from "./tuning";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */

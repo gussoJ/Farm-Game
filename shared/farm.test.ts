@@ -380,7 +380,7 @@ describe("going down and getting back up", () => {
   test("a bold slug's lunges bring a player down, and they stop shooting", () => {
     const before = world({ farm: { ...night, slugs: [aSlug({ temper: "bold" })] }, one: { x: 1.5, z: 0, firing: true }, two: { x: 11, z: -11 } });
 
-    const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, 30);
+    const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, 10);
 
     expect(player(after, 0)).toMatchObject({ hp: 0, firing: false });
     expect(after.farm.phase).toBe("night");

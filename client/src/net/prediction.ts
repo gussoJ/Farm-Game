@@ -73,6 +73,8 @@ export function createPrediction(start: Player, startedAt: number) {
     return { state, drawn: lerp(state, stepPlayer(state, solids), (now - t) / TICK_MS) };
   }
 
+  let largest = 0;
+
   return {
     /** Adds a move or dodge pressed at `now`. */
     plan(move: Move, now: number): void {
@@ -94,6 +96,7 @@ export function createPrediction(start: Player, startedAt: number) {
       const after = replay(now, solids, firing).drawn;
       const dx = before.x - after.x;
       const dz = before.z - after.z;
+      largest = Math.max(largest, Math.hypot(dx, dz));
       offset = Math.hypot(offset.x + dx, offset.z + dz) > SNAP_DISTANCE ? { x: 0, z: 0 } : { x: offset.x + dx, z: offset.z + dz };
     },
 
@@ -108,6 +111,13 @@ export function createPrediction(start: Player, startedAt: number) {
 
     /** Size of the correction still being blended away, in meters. */
     error: (): number => Math.hypot(offset.x, offset.z),
+
+    /** The largest correction the server's word made since the last call, in meters. For the F3 panel. */
+    largestCorrection: (): number => {
+      const seen = largest;
+      largest = 0;
+      return seen;
+    },
   };
 }
 

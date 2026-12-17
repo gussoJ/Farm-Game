@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
 import { type CraftedWeapon, NO_CROPS, type Player, total, type World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROSSBOW, CROW, MORTAR, SHOOTER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
+import { CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
 const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
 const plenty = { carrot: 50, tomato: 50, pumpkin: 50 };
@@ -79,6 +79,21 @@ describe("shooting", () => {
 
     const cheating = testWorld({ farm: QUIET_NIGHT, one: { tool: "mortar" } });
     expect(applyAction(cheating, 0, { type: "shoot", down: true })).toBe(cheating);
+  });
+
+  test("held, the Seed Shooter fires at exactly its rhythm, a shot every 6 ticks", () => {
+    const held = applyAction(armed({ tool: "shooter" }), 0, { type: "shoot", down: true });
+
+    const shots = run(held, 3).events.filter(({ type }) => type === "shot");
+
+    expect(shots).toHaveLength(Math.floor(3 / SHOOTER.cooldown));
+  });
+
+  test("a click just before the weapon is ready fires when it is, an earlier one does not", () => {
+    const shotsAfter = (cooldown: number) => run(tap(armed({ tool: "shooter", cooldown })), 0.4).events.filter(({ type }) => type === "shot");
+
+    expect(shotsAfter(SHOT_BUFFER)).toHaveLength(1);
+    expect(shotsAfter(SHOT_BUFFER + 0.1)).toHaveLength(0);
   });
 
   test("a tool that is not a weapon does not shoot", () => {

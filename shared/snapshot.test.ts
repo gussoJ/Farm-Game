@@ -4,7 +4,7 @@ import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, nearest, newFarm, newPlayer, type World } from "./state";
-import { aStructure } from "./testWorld";
+import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
@@ -63,6 +63,19 @@ test("a client that only gets the differences always matches the server, through
 
   expect(world.farm.phase).toBe("morning");
   expect([...seen]).toEqual(expect.arrayContaining(["planted", "watered", "shot", "hit", "killed"]));
+});
+
+test("an enemy that only moved is sent as a few numbers, and the client counts its time in the act itself", () => {
+  const before = testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ x: -10, z: 9, slowed: 2 })], crows: [aCrow({ id: 2, x: -15, z: 0 })] }, one: { x: 11, z: -11 }, two: { x: 11, z: -11 } });
+  const after = stepWorld(before, 1 / TICK_HZ);
+
+  const snapshot = diff(before, after, 1);
+
+  expect(snapshot).toMatchObject({ aged: 1 / TICK_HZ, moved: [expect.any(Array), expect.any(Array)] });
+  expect(snapshot?.slugs).toBeUndefined();
+  expect(snapshot?.crows).toBeUndefined();
+  const view = applySnapshot(viewOf(before, 0), snapshot ?? { tick: 1 });
+  expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(after));
 });
 
 test("a player leaving is part of the difference", () => {
