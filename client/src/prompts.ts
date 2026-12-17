@@ -24,6 +24,8 @@ export interface Prompt {
   readonly left?: number;
   /** What it is about, so the sign can stand next to it. Missing for the player's own business. */
   readonly at?: Point;
+  /** Worth doing this very moment, before the chance is gone. */
+  readonly urgent?: boolean;
 }
 
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
@@ -58,7 +60,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "bell":
       return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "finish":
-      return tap("Finish it");
+      return { ...tap("Finish it"), urgent: true };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
