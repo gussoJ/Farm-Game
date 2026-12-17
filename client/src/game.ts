@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
-import type { Player, Point } from "../../shared/state";
+import type { Player, Point, Tool } from "../../shared/state";
 import { inStock, solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
@@ -13,6 +13,7 @@ import { createEarly } from "./net/early";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
+import { createPain } from "./scene/effects/feel";
 import type { Actor, GameScene } from "./scene/scene";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
@@ -63,6 +64,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let enemyTracks = new Map<number, Track>();
   let started = false;
   let partnerBefore: Player | undefined;
+  let toolBefore: Tool | null = null;
+  const feels = createPain();
 
   const client = joinFarm({
     code,
@@ -123,12 +126,12 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onPickCrop: controls.pickCrop,
       onPickDish: controls.pickDish,
       onBuy: (crop, count) => {
-        client.send({ type: "buy", crop, count });
+        act({ type: "buy", crop, count });
       },
       onPickSlot: controls.pickSlot,
       onPickRecipe: controls.pickRecipe,
       onBuyTech: (tech) => {
-        client.send({ type: "buyTech", tech });
+        act({ type: "buyTech", tech });
       },
     });
     if (withBot) startBot(code, signal);
@@ -210,6 +213,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const partner = client.partner();
     const at = walker.frame(now, { speed: walkingSpeed(self.hp), solids: solidsOf(view) });
     const pointing = controls.update(view, self, at, now);
+    if (toolBefore !== null && pointing.tool !== toolBefore) audio.ui("switched");
+    toolBefore = pointing.tool;
+    if (feels(self.hp, seconds) && self.hp > 0) audio.ui("bitten");
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;

@@ -137,6 +137,7 @@ Still needed before M3 is finished:
   * While no enemy is on the farm, the next ones come within 5 seconds. Simulated pairs lose no more crops than before.
   * Slugs go around turrets, unless there is no room.
   * A slug that has eaten goes home, and chews its way out if it has been walled in. Worth watching in a playtest.
+* 2026-12-16, icons: drawn from the game's own models (`tools/models/icons.mjs`) instead of Kenney's, because kenney.nl refuses scripts and these match the world. Kenney's sounds are not used either, for the same reason: every sound is made by code.
 * Taking a deployed version back: farms saved by the newer version cannot be read by the older one. The save from before the upgrade is kept on the server as `save-before-version-N`. Going back from M3 to M2 would mean copying `save-before-version-3` over `save` for each farm, and losing what was played since.
 
 ## Music

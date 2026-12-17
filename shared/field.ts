@@ -1,5 +1,5 @@
 import type { Point, Tile } from "./state";
-import { CROPS, FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, GRID, TILE_SIZE } from "./tuning";
+import { CROPS, FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, GRID, STAGE_SHARES, TILE_SIZE } from "./tuning";
 
 /** How many looks a crop has, from just planted to ready. */
 export type GrowthStage = 1 | 2 | 3 | 4;
@@ -51,7 +51,7 @@ export function isReady(tile: Tile): boolean {
 export function growthStage(tile: Tile): GrowthStage {
   if (!tile.crop) return 1;
   if (isReady(tile)) return 4;
-  const share = (tile.grown + (tile.watered ? 0.5 : 0)) / CROPS[tile.crop].days;
-  if (share >= 0.5) return 3;
-  return share >= 0.25 ? 2 : 1;
+  const share = (tile.grown + (tile.watered ? STAGE_SHARES.watering : 0)) / CROPS[tile.crop].days;
+  if (share >= STAGE_SHARES.third) return 3;
+  return share >= STAGE_SHARES.second ? 2 : 1;
 }

@@ -566,11 +566,17 @@ export const SOUNDS = named({
       ...note(1047, 0.42, 0.8, 0.5),
     ],
   },
-  noMoney: {
-    note: "Two low wooden thuds. No, but no hard feelings.",
+  switched: {
+    note: "Something wooden taken off its hook.",
+    level: -36,
+    voices: 2,
+    source: [...knock(440, 0, 0.6), ...knock(262, 0.045, 0.5)],
+  },
+  bitten: {
+    note: "A dull bump and a short drop. Ouch, but nobody is hurt.",
     level: -28,
     voices: 1,
-    source: [...knock(196, 0), ...note(233, 0, 0.14, 0.7), ...knock(155, 0.14), ...note(185, 0.14, 0.22, 0.7)],
+    source: [...knock(147, 0), { wave: "triangle", pitch: [392, 208], fall: 0.16, gain: 0.8 }, ...note(156, 0.03, 0.18, 0.5)],
   },
 });
 

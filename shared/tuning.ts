@@ -11,6 +11,7 @@ export const PLAYER_SLOTS = [0, 1] as const;
 export const PLAYER_SPEED = 4.5;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
+export const SPAWN_Z = -2.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
@@ -53,6 +54,8 @@ export const FIELD_COLUMNS = 6;
 export const FIELD_ROWS = 4;
 /** Width of one soil tile in meters. */
 export const TILE_SIZE = 1.4;
+/** Shares of its days at which a crop shows its third and second stage. Today's watering counts as half a day. */
+export const STAGE_SHARES = { third: 0.5, second: 0.25, watering: 0.5 } as const;
 /** Middle of the field. */
 export const FIELD_CENTER = { x: 0, z: 2 } as const;
 /** The squares things can be built on. They are as big as soil tiles, and the field is part of them. */
@@ -293,6 +296,9 @@ export const CROW = {
   /** How far outside the farm it waits, in meters. */
   hideDistance: 4,
 } as const;
+
+/** Pointing this close to a crow aims at the crow, in meters. Wide enough to lead a shot. */
+export const CROW_AIM_REACH = 1.6;
 
 // --- Nights ---
 /** Slugs on the first night. */

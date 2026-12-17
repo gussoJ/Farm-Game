@@ -31,6 +31,39 @@ describe("a player's own action", () => {
     expect(shown.seeds.carrot).toBe(4);
   });
 
+  describe("that goes on while the key is held", () => {
+    const board = { ...KITCHEN.board, tool: "shooter" } as const;
+    const chop = { type: "interact", down: true, tile: null, dish: "soup" } as const;
+    const crops = { ...NO_CROPS, carrot: 9 };
+
+    test("starts at once, and stops at once when the key is let go", () => {
+      const { view, self, early } = start({ crops }, board);
+
+      expect(early.foresee(view, self, chop, 0)).toBeNull();
+      expect(playerIn({ ...testWorld(), players: early.apply(view, self, 10).players }, 0).chopping).toMatchObject({ dish: "soup" });
+
+      early.foresee(view, self, { ...chop, down: false }, 50);
+      expect(early.apply(view, self, 60).players[0]?.chopping).toBeNull();
+    });
+
+    test("is dropped if the server never starts it", () => {
+      const { view, self, early } = start({ crops }, board);
+      early.foresee(view, self, chop, 0);
+
+      expect(early.apply(view, self, 9000).players[0]?.chopping).toBeNull();
+    });
+
+    test("leaves the rest to the server once it has started", () => {
+      const { view, self, early } = start({ crops }, board);
+      early.foresee(view, self, chop, 0);
+      const busy = { ...self, chopping: { dish: "soup", seconds: 1 } } as const;
+
+      expect(early.apply({ ...view, players: [busy] }, busy, 100).players[0]?.chopping?.seconds).toBe(1);
+      // It ends on the server, and must not flare up again here.
+      expect(early.apply(view, self, 200).players[0]?.chopping).toBeNull();
+    });
+  });
+
   test("is not shown a second time when the server confirms it", () => {
     const { view, self, early } = start();
     const event = early.foresee(view, self, plant(0), 0);
