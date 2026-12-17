@@ -14,8 +14,8 @@ const TURN_RATE = 6;
 const FLASH_SECONDS = 0.12;
 /** White, but short of the brightness that glows. */
 const FLASH_STRENGTH = 0.75;
-/** A death: seconds in all, share spent swelling up, how flat the splat gets, share left when it starts to fade, and the size of the goo stain in meters. */
-const DEATH = { seconds: 0.7, swell: 0.12, flat: 0.12, fade: 0.55, stain: 1.3 } as const;
+/** A death: seconds in all, share spent swelling up, how flat the splat gets, and share left when it starts to fade. */
+const DEATH = { seconds: 0.7, swell: 0.12, flat: 0.12, fade: 0.55 } as const;
 /** Hits at least this hard play the flinch as well. */
 const HEAVY_HIT = 0.5;
 /** How quickly the drawn pose follows the act, per second. Fast, but never a jump. */
@@ -206,7 +206,6 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       walk.stop();
       bite.stop();
       flinch.stop();
-      if (last) slime.add({ ...last, angle: Math.random() * Math.PI, length: DEATH.stain, width: DEATH.stain * 0.8, color: SLIME.color, strength: 0.6, life: SLIME.life });
     },
     update(state: SlugState, seconds: number): void {
       const meters = last ? Math.hypot(state.x - last.x, state.z - last.z) : 0;
