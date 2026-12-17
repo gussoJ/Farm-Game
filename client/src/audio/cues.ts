@@ -73,7 +73,6 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "delivered":
       return KITCHEN.crate;
     case "refilled":
-    case "bellRung":
       return WELL;
     case "empty":
     case "downed":
@@ -103,26 +102,6 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
-    // shortcut: stand-in sounds for the phase 1 enemy events, until p1-characters gives each its own.
-    case "windup":
-    case "nightKind":
-    case "waveComing":
-      return "pingedDanger";
-    case "lunged":
-      return "rolled";
-    case "interrupted":
-      return "hit";
-    case "hurt":
-      return "bitten";
-    case "marked":
-    case "dived":
-    case "escaped":
-    case "waveCame":
-      return "crowCall";
-    case "stole":
-      return "eaten";
-    case "dropped":
-      return "harvested";
     // shortcut: the bell borrows the ping until it has a sound of its own.
     case "bellRung":
       return "pinged";

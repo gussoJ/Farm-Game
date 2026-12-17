@@ -1,9 +1,10 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import type { DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
+import type { CropId, DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
 import { KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
+import type { KickedUp } from "../farmer";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -12,7 +13,7 @@ import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 
 /** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
-const SHAKE = { shot: 0.3, bolt: 0.42, lob: 0.5, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+const SHAKE = { shot: 0.16, bolt: 0.4, lob: 0.62, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
 const SLUG_MIDDLE = 0.45;
@@ -25,6 +26,12 @@ const WALL_MIDDLE = 0.5;
 const STAIN = { color: new Color(PALETTE.red), size: 0.86, strength: 0.85, life: 9 } as const;
 /** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
 const BITES = 7;
+/** Drops a second off a flying tomato. */
+const DRIPS = 26;
+/** Waist height of a rolling farmer, where the safe trail is drawn, in meters. */
+const DODGE_HEIGHT = 0.6;
+/** A sprint's puff is a smaller scuff. */
+const SPRINT_DUST = { ...PUFFS.scuff, count: 2, size: 0.15, out: 0.6, life: 0.35 } as const;
 const SPRAYS = 46;
 /** How far apart a sprinkler's two nozzles are from its middle, and how fast the water leaves, in meters and meters per second. */
 const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
@@ -85,13 +92,12 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   function shoot(slot: Slot, weapon: Weapon, own: boolean): void {
     const angle = muzzle(slot, at);
     push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED);
+    flashes.show(slot, weapon);
     if (weapon === "shooter") {
-      flashes.show(slot);
       glowing.emit(GLOWING.sparks, at, push);
       if (own) shake.add(SHAKE.shot);
     } else if (weapon === "crossbow") {
       solid.emit(SOLID.twang, at, push.multiplyScalar(0.4));
-      glowing.emit(GLOWING.sparks, at, push);
       if (own) shake.add(SHAKE.bolt);
     } else {
       puffs.emit(PUFFS.blast, at, push.setY(2.2).multiplyScalar(0.5));
@@ -268,14 +274,27 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
     },
+    /** A crow let go of a stolen crop, which flies back to `slot`, bursting free of feathers. */
+    rescue(crop: CropId, slot: Slot, from: Vector3): void {
+      flights.add(crop, slot, from);
+      solid.emit(SOLID.feathers, from);
+      glowing.emit(GLOWING.ready, from);
+    },
+    /** A crow tore a crop out of its tile. */
+    snatch(tile: number): void {
+      above(tileCenter(tile), SOIL);
+      solid.emit(SOLID.leaves, at);
+      solid.emit(SOLID.dirt, at);
+    },
     /** A player was bitten. */
     hurt(slot: Slot, own: boolean): void {
       solid.emit(SOLID.chips, hands(slot, at));
       if (own) shake.add(SHAKE.hurt);
     },
-    /** Dust where a roll begins and ends. */
-    scuff(spot: Point): void {
-      puffs.emit(PUFFS.scuff, above(spot, SOIL));
+    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt. */
+    scuff(spot: Point, kind: KickedUp): void {
+      if (kind === "trail") glowing.emit(GLOWING.dodge, above(spot, DODGE_HEIGHT));
+      else puffs.emit(kind === "dust" ? SPRINT_DUST : PUFFS.scuff, above(spot, SOIL));
     },
     /** Something arrived in someone's hands. */
     twinkle: (spot: Vector3): void => {
@@ -297,6 +316,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
           solid.emit(SOLID.mist, at.set(spot.x + x * NOZZLE.out, spot.y, spot.z + z * NOZZLE.out), push.set(x * speed, 0, z * speed));
         }
       }
+    },
+    /** Pulp drips off a tomato in flight, so its arc can be followed. */
+    drip: (spot: Vector3, seconds: number): void => {
+      if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
     },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));
