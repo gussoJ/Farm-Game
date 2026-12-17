@@ -132,6 +132,12 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
 }
 
 /** What to show above the hotbar, given where the player stands. */
+/** Farm work that can wait. In a fight its sign would only be in the way. */
+const isChore = ({ kind }: Interaction): boolean => kind === "harvest" || kind === "refill";
+const FIGHT_NEAR = 8;
+const isInAFight = (view: View, player: Player): boolean =>
+  [...view.slugs, ...view.crows].some((enemy) => !enemy.full && distance(enemy, player) < FIGHT_NEAR);
+
 export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {
   if (player.hp === 0) return hint("You are down. Your partner can help you up");
   if (player.chopping) {
@@ -140,6 +146,7 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
+  if (use && isChore(use) && isInAFight(view, player)) return null;
   if (use) {
     const at = placeOf(view, player, use);
     return { ...describe(view, player, use), ...(at && { at: { x: at.x, z: at.z } }) };

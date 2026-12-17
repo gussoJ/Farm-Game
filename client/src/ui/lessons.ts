@@ -41,6 +41,11 @@ function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolea
   return nearest(self, tiles.flatMap((tile, index) => (fits(tile) ? [tileCenter(index)] : [])));
 }
 
+/** With a hungry enemy this close, only the fight is worth a lesson. */
+const FIGHT_NEAR = 8;
+const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build"];
+const IN_A_FIGHT: readonly Lesson[] = ["revive", "dodge", "shoot"];
+
 const hungry = (view: View) => [...view.slugs, ...view.crows].filter(({ full }) => !full);
 
 const RULES: Readonly<Record<Lesson, Rule>> = {
@@ -107,7 +112,9 @@ export function lessonFor(view: View, self: Player, { tool, learned }: LessonCon
   if (view.phase === "morning") return null;
   if (self.hp === 0) return learned.has("ping") ? null : line("ping", "F", "Call your partner for help");
   const open = PRIORITY.filter((lesson) => !learned.has(lesson));
-  const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open;
+  const isFight = hungry(view).some((enemy) => distance(enemy, self) < FIGHT_NEAR);
+  const fitting = isFight ? IN_A_FIGHT : view.phase === "night" ? AT_NIGHT : PRIORITY;
+  const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open.filter((lesson) => fitting.includes(lesson));
   for (const lesson of allowed) {
     const found = RULES[lesson](view, self, tool);
     if (found) return found;

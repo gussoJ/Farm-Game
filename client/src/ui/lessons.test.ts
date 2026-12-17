@@ -154,3 +154,18 @@ describe("the bell", () => {
     expect(lessonIn({ type: "bellRung", slot: 1 }, 0)).toBe("bell");
   });
 });
+
+describe("lessons keep out of the way", () => {
+  const night = { phase: "night", secondsLeft: 100 } as const;
+
+  test("teach no farm work at night", () => {
+    const tiles = testWorld().farm.tiles.map(() => ripe);
+    expect(lesson({ farm: { ...night, tiles }, learned: everything(["harvest", "walk", "sprint"]) })).toBeNull();
+  });
+
+  test("teach only the fight while an enemy is near, by day too", () => {
+    const tiles = testWorld().farm.tiles.map(() => ripe);
+    const slugs = [aSlug({ x: 4, z: 0 })];
+    expect(lesson({ farm: { phase: "day", secondsLeft: 100, tiles, slugs }, learned: everything(["harvest", "dodge"]) })).toBeNull();
+  });
+});

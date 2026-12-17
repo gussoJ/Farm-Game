@@ -16,6 +16,8 @@ export const OVER_THING = 0.08;
 const MEETING_MS = 4000;
 /** Having gone this far, in meters, a player knows how to walk. */
 const WALKED = 1;
+/** A lesson shown this long without being done goes away, in milliseconds. */
+const LESSON_MS = 20_000;
 
 /** Puts a sign just above a spot, kept inside the window. Returns how far it had to be moved to stay in, in pixels. */
 export function placeAbove(sign: HTMLElement, at: Pixel, lift: number): Pixel {
@@ -101,6 +103,26 @@ export function createTeacher() {
   const drawLesson = createLessonSign();
   const drawMeeting = createMeetingSign();
   let start: Point | null = null;
+  /** The lesson on screen, since when, and in which phase it came. */
+  let shown: { lesson: string; phase: string; ms: number; last: number } | null = null;
+  /** Lessons leave after a while or with their phase, done or not, so none nags. */
+  const pick = (lesson: LessonLine | null, view: View): LessonLine | null => {
+    const now = performance.now();
+    if (shown && (shown.phase !== view.phase || shown.ms > LESSON_MS)) {
+      memory.skip(shown.lesson, view.day);
+      shown = null;
+      return null;
+    }
+    if (!lesson) {
+      // Time off screen does not count.
+      if (shown) shown.last = now;
+      return null;
+    }
+    if (shown?.lesson !== lesson.lesson) shown = { lesson: lesson.lesson, phase: view.phase, ms: 0, last: now };
+    shown.ms += now - shown.last;
+    shown.last = now;
+    return lesson;
+  };
   return {
     react(event: GameEvent, self: Slot): void {
       const lesson = lessonIn(event, self);
@@ -110,12 +132,13 @@ export function createTeacher() {
     update(state: WorldSignState, sprinting: boolean): void {
       const { view, self, tool, isBusy } = state;
       start ??= { x: self.x, z: self.z };
-      if (Math.hypot(self.x - start.x, self.z - start.z) > WALKED) memory.add("walk");
+      if (Math.hypot(self.x - start.x, self.z - start.z) > WALKED || self.input.x !== 0 || self.input.z !== 0) memory.add("walk");
       if (sprinting) memory.add("sprint");
       const { met, showing } = drawMeeting(memory.get(), state);
       if (met) memory.add(met);
-      const lesson = isBusy || showing ? null : lessonFor(view, self, { tool, learned: memory.get() });
-      drawLesson(lesson, state);
+      const learned = new Set([...memory.get(), ...memory.resting(view.day)]);
+      const lesson = isBusy || showing ? null : lessonFor(view, self, { tool, learned });
+      drawLesson(pick(lesson, view), state);
     },
   };
 }
