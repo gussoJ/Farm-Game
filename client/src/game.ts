@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import type { GameEvent, Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, rollStage, shoved } from "../../shared/movement";
+import { isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
@@ -278,6 +278,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (!known || !knownSelf || !walker) return;
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
+    walker.wet(puddlesOf(view.patches));
     const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
