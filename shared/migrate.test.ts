@@ -4,8 +4,10 @@ import { orderFor } from "./economy";
 import { squareAt, tileCenter } from "./field";
 import { SAVED_IN_M1 } from "./savedInM1";
 import { SAVED_IN_M2 } from "./savedInM2";
+import { BUILT_IN_M3 } from "./builtInM3";
 import { SAVED_IN_M3 } from "./savedInM3";
-import { EMPTY_TILE, newFarm } from "./state";
+import { type Buildable, EMPTY_TILE, newFarm } from "./state";
+import { inStock } from "./structures";
 import { run, testWorld } from "./testWorld";
 import { TILE_COUNT } from "./tuning";
 
@@ -114,4 +116,15 @@ test("a current farm is left exactly as it is", () => {
 
 test.each([[{ version: 99 }], [{}], [null], ["farm"]])("refuses to guess about %j", (saved) => {
   expect(() => upgradeFarm(saved)).toThrow("Unknown save version");
+});
+
+test("a real milestone 3 farm loses nothing it built: what no longer fits is back in stock", () => {
+  const farm = upgradeFarm(BUILT_IN_M3);
+  const count = (kind: Buildable) => farm.structures.filter((each) => each.kind === kind).length + inStock(farm, kind);
+
+  expect(farm.tech).toEqual(BUILT_IN_M3.tech);
+  expect(count("turret")).toBe(2);
+  expect(inStock(farm, "turret")).toBe(2);
+  expect(count("sprinkler")).toBe(1);
+  expect(count("wall")).toBe(BUILT_IN_M3.walls + 1);
 });

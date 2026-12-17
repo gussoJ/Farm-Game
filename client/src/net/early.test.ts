@@ -53,6 +53,14 @@ describe("a player's own action", () => {
       expect(early.apply(view, self, 9000).players[0]?.chopping).toBeNull();
     });
 
+    test("is dropped within a second if the server refuses it, as when the partner took the board first", () => {
+      const { view, self, early } = start({ crops }, board);
+      early.foresee(view, self, chop, 0);
+
+      expect(early.apply(view, self, 900).players[0]?.chopping).not.toBeNull();
+      expect(early.apply(view, self, 1100).players[0]?.chopping).toBeNull();
+    });
+
     test("leaves the rest to the server once it has started", () => {
       const { view, self, early } = start({ crops }, board);
       early.foresee(view, self, chop, 0);

@@ -59,13 +59,13 @@ function isPartners(partner: Player | undefined, index: number): boolean {
   return pointed === index || distance(tileCenter(index), partner) <= PARTNERS_REACH;
 }
 
-/** Harvests, waters and sows near the partner, nearest first. */
+/** Harvests, waters and sows near the partner, nearest first. While the partner cooks, anywhere in the field. */
 function farm(view: View, self: Player, partner: Player | undefined, partnerSowed: boolean): Intent | null {
   if (view.phase !== "day" && view.phase !== "dusk") return null;
-  const near = partner ?? self;
+  const isCooking = partner !== undefined && view.phase === "day" && distance(partner, KITCHEN.board) <= KITCHEN_AWAY;
   const tiles = view.tiles
     .map((tile, index) => ({ ...tileCenter(index), tile, index }))
-    .filter((each) => distance(each, near) <= WORK_RADIUS && !isPartners(partner, each.index));
+    .filter((each) => (isCooking || distance(each, partner ?? self) <= WORK_RADIUS) && !isPartners(partner, each.index));
   const ripe = nearest(self, tiles.filter(({ tile }) => isReady(tile)));
   if (ripe) return { kind: "go", to: ripe, then: { type: "interact", down: true, tile: ripe.index, dish: null } };
   const thirsty = nearest(self, tiles.filter(({ tile }) => tile.crop && !tile.watered && !isReady(tile)));
@@ -96,6 +96,8 @@ export function decide(view: View, self: Player, partner: Player | undefined, di
   if (partner?.hp === 0) return { kind: "revive", partner };
   const job = fight(view, self) ?? kitchen(view, self, partner) ?? farm(view, self, partner, partnerSowed);
   if (job) return job;
+  // Standing by a partner who cooks only gets in the way.
+  if (partner && view.phase === "day" && distance(partner, KITCHEN.board) <= KITCHEN_AWAY) return { kind: "wait" };
   return partner && distance(self, partner) > FOLLOW_DISTANCE ? { kind: "go", to: partner } : { kind: "wait" };
 }
 
