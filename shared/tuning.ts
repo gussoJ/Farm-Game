@@ -281,7 +281,7 @@ export const MORTAR = {
   levels: [
     { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
     { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 22, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
+    { cost: { tomato: 8 }, damage: 25, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
   ],
   /** Poise removed per hit. */
   poise: 14,
@@ -302,13 +302,15 @@ export const BLUNDERBUSS = {
   poise: 6,
   /** Share that gets through armor: big seeds, close up. */
   armored: 0.3,
-  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. */
+  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
   levels: [
-    { cost: { pumpkin: 2 }, damage: 6, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
-    { cost: { pumpkin: 3 }, damage: 6, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
-    { cost: { pumpkin: 4 }, damage: 6, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
+    { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
+    { cost: { pumpkin: 3 }, damage: 4, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
+    { cost: { pumpkin: 4 }, damage: 5, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
+export const PULP_SLOW = 0.25;
 /** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
 export const HEAVY_WALK = 0.9;
 /** Speed of a slowed enemy, as a share of its usual speed. */
@@ -345,8 +347,8 @@ export const SPRINKLER_REACH = 1;
 export const TURRET = {
   /** Health removed per hit. */
   damage: 6,
-  /** Poise removed per hit. */
-  poise: 1,
+  /** Poise removed per hit: none, or turrets alone would keep slugs staggered and win the night by themselves. */
+  poise: 0,
   /** Share that gets through armor. */
   armored: 0.1,
   /** Seconds between shots. */

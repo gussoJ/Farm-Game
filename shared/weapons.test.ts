@@ -101,12 +101,12 @@ describe("shooting", () => {
     expect(applyAction(before, 0, { type: "shoot", down: true })).toBe(before);
   });
 
-  test("the Seed Shooter never runs out", () => {
-    const empty = { carrot: 0, tomato: 0, pumpkin: 0 };
+  test("the Seed Shooter never runs dry and spends nothing, so the grown ammo is kept for the crossbow and mortar", () => {
+    const byproducts = { carrot: 0, tomato: 0, pumpkin: 0 };
 
-    const after = run(tap(armed({ tool: "shooter" }, { byproducts: empty })), 0.1);
+    const after = run(tap(armed({ tool: "shooter", aimDistance: 5 }, { byproducts })), 0.1);
 
-    expect(after.farm.byproducts).toEqual(empty);
+    expect(after.farm.byproducts).toEqual(byproducts);
     expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", slot: 0, weapon: "shooter" }));
   });
 

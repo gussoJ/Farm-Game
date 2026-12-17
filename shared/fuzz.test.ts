@@ -263,8 +263,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  // shortcut: phase 2 events not built yet are left out; remove each from PENDING as it is built.
-  // Beetles, spitters and elites come after the third day; nights.test.ts and the enemies' own tests cover them.
+  // Random presses almost never time a dodge, finish a staggered enemy or own a level 3 crossbow; hits.test.ts and past.test.ts cover those.
+  // Beetles, spitters and elites come after the third day; their own tests cover them.
   const PENDING = new Set(["staggered", "finish", "perfectDodge", "ricochet", "scraped", "crashed", "raised", "slammed", "swelled", "splashed", "jammed", "called"]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });

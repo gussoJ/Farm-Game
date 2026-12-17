@@ -25,13 +25,9 @@ const TURRET_GUN: Gun = { ...DIRECT, ...TURRET };
 /** The only byproduct each crafted weapon takes. The Seed Shooter never runs out. */
 export const AMMO: Readonly<Record<CraftedWeapon, CropId>> = { crossbow: "carrot", mortar: "tomato", blunderbuss: "pumpkin" };
 /** Weapons that slow the walk. */
-const HEAVY: ReadonlySet<Tool> = new Set<Tool>(["mortar", "blunderbuss"]);
-
 export function isWeapon(tool: Tool): tool is Weapon {
   return tool === "shooter" || tool === "crossbow" || tool === "mortar" || tool === "blunderbuss";
 }
-
-export const isHeavy = (tool: Tool): boolean => HEAVY.has(tool);
 
 /** How a weapon shoots at the farm's current level, or null if nobody has crafted it. */
 export function gunOf(weapon: Weapon, { weapons }: Pick<Farm, "weapons">): Gun | null {

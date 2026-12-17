@@ -20,18 +20,17 @@ function jammed(moved: Moved, lob: Lob): Moved {
   return { ...moved, farm: { ...moved.farm, structures }, events: [...moved.events, ...events] };
 }
 
-/** Globs and clods fly on and land; puddles and pulp grow older and dry up. */
+/** Globs and clods fly on and land. Puddles dry up with pulp, in hits.ts. */
 export function stepLobs(moved: Moved, seconds: number): Moved {
   const { lobs, patches } = moved.farm;
-  if (lobs.length === 0 && patches.length === 0) return moved;
+  if (lobs.length === 0) return moved;
   const flown = lobs.map((lob) => ({ ...lob, since: lob.since + seconds }));
   const landed = flown.filter((lob) => lob.since >= lob.seconds - 1e-9);
   const puddles: Patch[] = landed
     .filter((lob) => lob.kind === "glob")
     .map((lob, index) => ({ id: moved.farm.nextId + index, kind: "spit", ...lob.to, radius: SPITTER.globRadius, since: 0, seconds: SPITTER.puddleSeconds }));
-  const aged = patches.map((patch) => ({ ...patch, since: patch.since + seconds })).filter((patch) => patch.since < patch.seconds - 1e-9);
   const events: GameEvent[] = landed.map((lob) => ({ type: "splashed", id: lob.id, kind: lob.kind, ...lob.to }));
-  const farm = { ...moved.farm, lobs: flown.filter((lob) => !landed.includes(lob)), patches: [...aged, ...puddles], nextId: moved.farm.nextId + puddles.length };
+  const farm = { ...moved.farm, lobs: flown.filter((lob) => !landed.includes(lob)), patches: [...patches, ...puddles], nextId: moved.farm.nextId + puddles.length };
   const next = { farm, events: [...moved.events, ...events], hazards: [...moved.hazards, ...landed.map(landing)] };
   return landed.reduce(jammed, next);
 }

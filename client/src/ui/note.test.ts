@@ -77,6 +77,7 @@ describe("with a weapon in hand", () => {
     expect(ask("crossbow", { ...NO_CROPS, tomato: 5 })?.text).toBe("Out of carrot tops. Press 3 for another weapon");
     expect(ask("mortar", { ...NO_CROPS, carrot: 5 })?.text).toContain("Out of tomato vines");
     expect(ask("shooter", NO_CROPS)).toBeNull();
+    expect(ask("shooter", { ...NO_CROPS, pumpkin: 1 })).toBeNull();
   });
 });
 
