@@ -1,6 +1,6 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
-import type { Buildable, Player, Tool } from "../../../shared/state";
+import { type Buildable, distance, type Player, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
 import { CROWS_FROM_DAY, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
 import { BUILD_NAMES, listCrops, RECIPE_NAMES, WEAPON_NAMES } from "../names";
@@ -9,6 +9,9 @@ import { BUILDABLES } from "../toolbelt";
 import { type Hint, hint } from "./hint";
 import { ammoName } from "./hotbar";
 import type { Learned } from "./learned";
+
+/** Close enough that rolling away from a slug makes sense, in meters. */
+const SLUG_CLOSE = 3;
 
 const WHERE: Readonly<Record<Buildable, string>> = {
   wall: "Click free ground where slugs come from. They have to chew through it.",
@@ -44,14 +47,22 @@ function crowHint(view: View, self: Player, learned: Learned): Hint | null {
     : hint(self, "Crows come tonight", "They fly over walls, and turrets cannot hit them.");
 }
 
+/** For someone who has been bitten, and is about to be again. */
+function rollHint(view: View, self: Player, learned: Learned): Hint | null {
+  const isInDanger = self.hp < PLAYER_MAX_HP && view.slugs.some((slug) => !slug.full && distance(slug, self) < SLUG_CLOSE);
+  if (!isInDanger || learned.has("roll")) return null;
+  return hint(self, "Get away from slugs", "Press [Space] to roll. Nothing can bite you while you do.");
+}
+
 /** Hints about defending the farm. Each comes up on whatever day it first matters, the most urgent one first. */
 export function defenseHint(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
   if (view.phase === "morning") return null;
   const isDark = view.phase === "night";
   if (self.hp === 0) return learned.has("ping") ? null : hint(self, "Call your partner", "Press [F] to show where you are.");
-  if (isDark && self.hp < PLAYER_MAX_HP && !learned.has("roll")) {
-    return hint(self, "Get away from slugs", "Press [Space] to roll. Nothing can bite you while you do.");
-  }
+  // Their sign already says who needs help, and nothing else matters until then.
+  if (view.players.some(({ slot, hp }) => slot !== self.slot && hp === 0)) return null;
+  const roll = rollHint(view, self, learned);
+  if (roll) return roll;
   const place = placeHint(view, self, tool, learned);
   if (view.phase === "day") return place;
   const pointing = isDark && view.day > 1 && !learned.has("ping");

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_CROPS, type Player, type Tool } from "../../../shared/state";
-import { aCrow, aStructure, playerIn, testWorld } from "../../../shared/testWorld";
+import { aCrow, aSlug, aStructure, playerIn, testWorld } from "../../../shared/testWorld";
 import { CROWS_FROM_DAY, WORKBENCH } from "../../../shared/tuning";
 import { defenseHint } from "./defenseHints";
 import { createMemory, hasSwitched, parseLearned, type Skill, skillIn } from "./learned";
@@ -9,11 +9,12 @@ import { createMemory, hasSwitched, parseLearned, type Skill, skillIn } from "./
 interface Case {
   farm?: Partial<Farm>;
   self?: Partial<Player>;
+  partner?: Partial<Player>;
   tool?: Tool;
   knows?: readonly Skill[];
 }
-function hint({ farm = {}, self = {}, tool = "shooter", knows = [] }: Case) {
-  const world = testWorld({ farm: { day: 2, phase: "dusk", crops: NO_CROPS, ...farm }, one: self });
+function hint({ farm = {}, self = {}, partner = {}, tool = "shooter", knows = [] }: Case) {
+  const world = testWorld({ farm: { day: 2, phase: "dusk", crops: NO_CROPS, ...farm }, one: self, two: partner });
   return defenseHint(viewOf(world, 0), playerIn(world, 0), tool, new Set(knows));
 }
 const noTech = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
@@ -58,9 +59,22 @@ describe("building", () => {
 describe("at night", () => {
   const night = { phase: "night", day: CROWS_FROM_DAY } as const;
 
+  const bitten = { x: 0, z: 0, hp: 90 };
+  const close = { ...night, walls: 1, slugs: [aSlug({ x: 1.5 })] };
+
   test("a first bite comes before everything else", () => {
-    expect(hint({ farm: { ...night, walls: 1 }, self: { hp: 90 } })?.detail).toContain("[Space]");
-    expect(hint({ farm: { ...night, walls: 1 }, self: { hp: 90 }, knows: ["roll"] })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: close, self: bitten })?.detail).toContain("[Space]");
+    expect(hint({ farm: close, self: bitten, knows: ["roll"] })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("rolling is explained only while a hungry slug is close", () => {
+    expect(hint({ farm: { ...close, slugs: [aSlug({ x: 6 })] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: { ...close, slugs: [aSlug({ x: 1.5, full: true })] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: { ...close, slugs: [] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("nothing competes with a partner who needs help", () => {
+    expect(hint({ farm: close, self: bitten, partner: { hp: 0 } })).toBeNull();
   });
 
   test("a downed player learns to call for help", () => {
