@@ -24,7 +24,7 @@ const slugIn = (world: World): Slug => {
 /** Every tick of the next `seconds`. */
 function film(start: World, seconds: number): readonly World[] {
   const frames = [start];
-  for (let tick = 0; tick < seconds * TICK_HZ; tick += 1) frames.push(stepWorld(frames.at(-1) ?? start, 1 / TICK_HZ));
+  for (let tick = 0; tick < seconds * TICK_HZ; tick += 1) frames.push(stepWorld({ ...(frames.at(-1) ?? start), events: [] }, 1 / TICK_HZ));
   return frames;
 }
 const last = (frames: readonly World[]): World => frames.at(-1) ?? testWorld();

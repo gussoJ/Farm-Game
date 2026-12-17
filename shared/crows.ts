@@ -80,10 +80,10 @@ const dive: ActStep = (moved, crow, seconds) => {
   const spot = moveToward(crow, crop, CROW.diveSpeed * seconds);
   const height = left === 0 ? 0 : crow.height * (distance(spot, crop) / left);
   const next = { ...crow, ...spot, height };
-  if (isHome(next, crop)) return withCrow(moved, become(next, "peck"));
   const isLow = distance(spot, crop) <= CROW.diveSpeed * CROW.diveLowSeconds;
   const hazard = { ...spot, radius: CROW.diveRadius, damage: CROW.diveDamage, by: crow.id, angle: crow.angle };
-  return withCrow(isLow ? { ...moved, hazards: [...moved.hazards, hazard] } : moved, next);
+  const hurting = isLow ? { ...moved, hazards: [...moved.hazards, hazard] } : moved;
+  return withCrow(hurting, isHome(next, crop) ? become(next, "peck") : next);
 };
 
 const peck: ActStep = (moved, crow) => {
