@@ -5,7 +5,7 @@ import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId } from "./state";
 import { heatPot, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, TECH, WARNING_SECONDS, WELL } from "./tuning";
+import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, WARNING_SECONDS, WELL } from "./tuning";
 
 const none = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
 const IDS = Object.keys(TECH) as TechId[];
@@ -110,7 +110,7 @@ describe("the sprinkler", () => {
 
     const next = run({ ...day, farm: { ...day.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
     expect(next.farm.tiles[7]).toEqual({ ...growing, grown: 1 });
-    expect(next.farm.tiles[8]).toEqual(growing);
+    expect(next.farm.tiles[8]).toEqual({ ...growing, dry: true });
   });
 
   test("also waters what is planted there later that day, but bare soil is dry again by morning", () => {
@@ -122,6 +122,6 @@ describe("the sprinkler", () => {
 
     const next = run({ ...planted, farm: { ...planted.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
     expect(next.farm.tiles[2]?.grown).toBe(1);
-    expect(next.farm.tiles[3]).toEqual(EMPTY_TILE);
+    expect(next.farm.tiles[3]).toEqual({ ...EMPTY_TILE, soil: SOIL.start + SOIL.rest });
   });
 });

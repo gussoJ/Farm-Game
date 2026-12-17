@@ -1,10 +1,10 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { planNight } from "./nights";
 import { nextRandom } from "./random";
-import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, total, type World } from "./state";
+import { cleared, dawnTiles } from "./soil";
+import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, total, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
-  CROPS,
   CROW,
   CROWS_FROM_DAY,
   DAWN_AFTER_LAST,
@@ -75,19 +75,13 @@ export function startDayIfReady(world: World): World {
   };
 }
 
-function overnight(tile: Tile): Tile {
-  if (!tile.watered) return tile;
-  if (!tile.crop) return EMPTY_TILE;
-  return { ...tile, grown: Math.min(tile.grown + 1, CROPS[tile.crop].days), watered: false };
-}
-
 /** Empties up to `count` random planted tiles. */
 function trample(farm: Farm, count: number): Farm {
   const planted = farm.tiles.flatMap((tile, index) => (tile.crop ? [index] : []));
   if (count === 0 || planted.length === 0) return farm;
   const [value, random] = nextRandom(farm.random);
   const unlucky = planted[Math.floor(value * planted.length)];
-  const tiles = farm.tiles.map((tile, index) => (index === unlucky ? EMPTY_TILE : tile));
+  const tiles = farm.tiles.map((tile, index) => (index === unlucky ? cleared(tile) : tile));
   const report = { ...farm.report, trampled: farm.report.trampled + 1 };
   return trample({ ...farm, random, tiles, report }, count - 1);
 }
@@ -96,7 +90,8 @@ function trample(farm: Farm, count: number): Farm {
 export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
-  const [order, random] = orderFor(farm.day + 1, farm.random);
+  const [order, ordered] = orderFor(farm.day + 1, farm.random);
+  const { tiles, random } = dawnTiles({ tiles: farm.tiles, random: ordered });
   const missingAmmo = Math.max(0, ammoForNight({ ...farm, day: farm.day + 1 }) - total(farm.byproducts));
   return {
     ...world,
@@ -105,7 +100,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       day: farm.day + 1,
       phase: "morning",
       secondsLeft: 0,
-      tiles: farm.tiles.map(overnight),
+      tiles,
       slugs: [],
       slugsToCome: 0,
       crows: [],

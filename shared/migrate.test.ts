@@ -8,7 +8,7 @@ import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
 import { EMPTY_TILE, newFarm, NO_FINE } from "./state";
 import { run, testWorld } from "./testWorld";
-import { TILE_COUNT } from "./tuning";
+import { SOIL, TILE_COUNT } from "./tuning";
 
 const away = { x: 11, z: 11 };
 
@@ -57,8 +57,10 @@ describe("a farm saved in milestone 3", () => {
   test("keeps its 24 tiles in plots A and B, and gets two empty plots more", () => {
     expect(farm.tiles).toHaveLength(TILE_COUNT);
     expect(farm.tiles[1]).toEqual({ ...EMPTY_TILE, ...SAVED_IN_M3.tiles[1] });
-    expect(farm.tiles[7]).toEqual({ ...EMPTY_TILE, ...SAVED_IN_M3.tiles[7] });
-    expect(farm.tiles.slice(24).every((tile) => tile === EMPTY_TILE)).toBe(true);
+    // Saved at night: it went without water.
+    expect(farm.tiles[7]).toEqual({ ...EMPTY_TILE, ...SAVED_IN_M3.tiles[7], dry: true });
+    // Rested through the night it was saved in.
+    expect(farm.tiles.slice(24).every((tile) => tile.crop === null && tile.soil === SOIL.start + SOIL.rest)).toBe(true);
   });
 
   test("saved at night, it wakes up the next morning with the night's growth and no enemies", () => {

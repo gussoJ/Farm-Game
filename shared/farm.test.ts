@@ -189,7 +189,7 @@ describe("the day", () => {
     const after = run(before, 0.1);
 
     expect(after.farm.tiles[0]).toMatchObject({ crop: "carrot", grown: 1, watered: false });
-    expect(after.farm.tiles[1]).toEqual(young);
+    expect(after.farm.tiles[1]).toEqual({ ...young, dry: true });
     expect(player(after, 0).hp).toBe(PLAYER_MAX_HP);
   });
 
