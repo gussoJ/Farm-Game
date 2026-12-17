@@ -26,8 +26,8 @@ describe("the workbench", () => {
   test("compares a weapon with its next level in plain words", () => {
     const [crossbow, mortar] = cards({ weapons: { crossbow: 1, mortar: 1 } });
 
-    expect(crossbow).toMatchObject({ have: "Level 1", gain: "Level 2: 15 damage instead of 12 and faster shots." });
-    expect(mortar?.gain).toBe("Level 2: 22 damage instead of 16, faster shots, a wider burst and 4 seconds of slowing instead of 3.");
+    expect(crossbow).toMatchObject({ have: "Level 1", gain: "Level 2: 11 damage instead of 9 and faster shots." });
+    expect(mortar?.gain).toBe("Level 2: 16 damage instead of 12, faster shots, a wider burst and 4 seconds of slowing instead of 3.");
   });
 
   test("marks a recipe that takes what the order still needs", () => {
