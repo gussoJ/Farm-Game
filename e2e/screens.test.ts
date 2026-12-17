@@ -213,7 +213,7 @@ test("the credits close with Escape, give focus back, and open their links safel
   await opener.click();
   const links = page.getByRole("dialog", { name: "Credits" }).getByRole("link");
 
-  await expect(links).toHaveText(["Quaternius", "Baloo 2", "Figtree", "three.js", "PartyServer", "ZzFX"]);
+  await expect(links).toHaveText(["Quaternius", "Menu Music", "Creepy Forest", "Baloo 2", "Figtree", "three.js", "PartyServer", "ZzFX"]);
   for (const link of await links.all()) {
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
