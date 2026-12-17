@@ -8,7 +8,41 @@ export const TICK_HZ = 20;
 /** Two players share a farm. The slot also decides the outfit color. */
 export const PLAYER_SLOTS = [0, 1] as const;
 /** Walking speed in meters per second. */
-export const PLAYER_SPEED = 4.5;
+export const PLAYER_SPEED = 4.8;
+/** Sprinting speed (Shift) in meters per second. */
+export const SPRINT_SPEED = 7;
+/** Most change in speed in one tick, in meters per second. Full walking speed in 0.08 s: crisp, but not robotic. */
+export const SPEED_CHANGE_PER_TICK = (PLAYER_SPEED / 0.08) / 20;
+/** Sprinting and dodging spend stamina. Shooting does not. */
+export const STAMINA = {
+  max: 100,
+  /** Spent per second of sprinting. */
+  sprint: 16,
+  /** Comes back per second, once rested. */
+  regain: 34,
+  /** Ticks without spending before it comes back. Half a second. */
+  rest: 10,
+} as const;
+/** Getting hit. */
+export const HIT = {
+  /** Meters a hit pushes the player away from what hit. */
+  knock: 0.6,
+  /** Share of the knockback still to come that each tick pushes. A shove that eases off. */
+  knockShare: 0.5,
+  /** Less knockback left than this, in meters, is pushed at once. */
+  knockEnd: 0.03,
+  /** Ticks after a hit in which nothing else can hit. Half a second. */
+  safeTicks: 10,
+} as const;
+/** Lag compensation: how many ticks late a player sees enemies. */
+export const LAG = {
+  /** More than this is not believed. 0.4 seconds. */
+  most: 8,
+  /** Ticks per tick that the lag used may change, so nobody can switch it up and down at will. 2 ticks a second. */
+  rate: 0.1,
+  /** How slowly the measurement forgets a large value, per message. Jitter makes single measurements low. */
+  forget: 0.05,
+} as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
 export const SPAWN_Z = -2.5;
@@ -29,16 +63,21 @@ export const REVIVED_HP = 50;
 export const TILE_REACH = 2.4;
 /** Gap left when a player walks into something, in meters. Wider than the rounding in messages, so nobody ends up inside. */
 export const CONTACT_GAP = 0.001;
-/** The dodge-roll. */
+/** The dodge. Whole ticks, so the client knows exactly where it goes and ends. */
 export const ROLL = {
-  /** How long it lasts, in server ticks. Whole ticks, so the client knows exactly where it ends. Nothing can bite meanwhile. */
-  ticks: 6,
-  /** Meters per second. Covers 3 meters in all. */
-  speed: 10,
-  /** Seconds from the start of one roll to the start of the next. */
-  cooldown: 1.2,
-  /** The server accepts a roll this many seconds early, so a message that traveled a little faster is not refused. */
-  leniency: 0.2,
+  /** Meters covered in each tick: fast out, soft end. 3.9 meters in 10 ticks (0.5 s). */
+  steps: [0.6, 0.6, 0.58, 0.54, 0.48, 0.42, 0.34, 0.16, 0.1, 0.08],
+  ticks: 10,
+  /** Fastest meters per second, at its start. For the picture. */
+  speed: 12,
+  /** Nothing can hurt during these ticks of it, 0.3 s. */
+  safe: { from: 1, to: 6 },
+  /** From this tick on it is recovery: slow, no shooting, and a dodge pressed now is remembered. */
+  recovery: 8,
+  /** Stamina it costs. */
+  cost: 34,
+  /** The server allows this much less stamina than the cost, because client and server can be a tick apart. */
+  leniency: 3,
 } as const;
 /** Seconds between two pings from the same player. */
 export const PING_COOLDOWN = 0.8;
