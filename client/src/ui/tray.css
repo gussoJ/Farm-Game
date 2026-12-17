@@ -270,9 +270,9 @@
 #hotbar .slot > #tool-weapon {
   width: 4.75rem;
 }
-/* A number only where it matters: on the slot in hand, and the ammo. */
+/* A number only where it matters: on the slot in hand, and the ammo. Other weapons always show, as there is no other way to see they are owned. */
 #hotbar .slot > button:not([aria-pressed="true"], #tool-weapon) output,
-.slot:not(:has(> button[aria-pressed="true"])) > .others {
+.slot:not(:has(> button[aria-pressed="true"])) > .others:not(#other-weapons) {
   display: none;
 }
 /* Nothing to place: a dent where a tool would be. */
@@ -594,4 +594,8 @@
   opacity: 1;
   visibility: visible;
   translate: -50% 0;
+}
+/* While a lesson says the next step next to the stove or crate, the hands sign does not say it twice. */
+#hud:has(#lesson.shown) #hands-next {
+  display: none;
 }

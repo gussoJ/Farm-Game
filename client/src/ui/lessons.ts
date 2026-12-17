@@ -1,4 +1,5 @@
 import { canAfford } from "../../../shared/crafting";
+import { vanHasLeft } from "../../../shared/bell";
 import { isOrderMet } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
@@ -12,7 +13,7 @@ import { suggestRecipe, underWay } from "../recipe";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
-export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "craft", "build", "shoot", "dodge", "ping", "revive"] as const;
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
 /** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
@@ -90,6 +91,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     return isWeapon(tool) ? line("shoot", "Click", "Hold to shoot") : line("shoot", "3", "Take the Seed Shooter");
   },
   dodge: (view, self) => (hungry(view).some((enemy) => distance(enemy, self) < DODGE_CLOSE) ? line("dodge", "Space", "Dodge out of the way") : null),
+  bell: (view) => (vanHasLeft(view) ? line("bell", "E", "Ring for the evening", spot(WELL)) : null),
   ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
   revive(view, self) {
     const down = view.players.find(({ slot, hp }) => slot !== self.slot && hp === 0);
@@ -98,7 +100,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
 };
 
 /** Urgent ones first, then the story of day 1. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping"];
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "bell", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
@@ -129,6 +131,7 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
 export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   if (event.type === "crafted") return "craft";
   if (event.type === "placed") return "build";
+  if (event.type === "bellRung") return "bell";
   // `slot` is the one who got up, so the other one did the helping.
   if (event.type === "revived") return event.slot === self ? null : "revive";
   return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;

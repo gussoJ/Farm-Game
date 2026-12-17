@@ -1,63 +1,24 @@
-import { CanvasTexture, Color, Mesh, MeshToonMaterial, PlaneGeometry, SRGBColorSpace } from "three";
-import type { Point } from "../../../shared/state";
-import { FIELD_CENTER, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, TILE_SIZE, WELL, WORKBENCH } from "../../../shared/tuning";
-import { noise } from "../art/noise";
+import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2 } from "three";
+import { ENTRANCES, FENCE_LINE, WORLD_BOUNDS } from "../../../shared/world";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
+import { ZONE_AREAS } from "./land";
+import { PATHS, WORN_AREAS } from "./layout";
 
-/** Width of the painted area in meters. Beyond it the ground is plain grass in the fog. */
-const PAINTED_SIZE = 34;
-const PIXELS = 1024;
-const WORLD_SIZE = 180;
-const PATH_WIDTH = 0.75;
-/** Meters over which grass patches shrink away at the edge of the painted area. */
-const PATCH_FADE = 5;
+export { distanceToPath, isOnField } from "./layout";
 
-const FIELD_HALF = { x: (FIELD_COLUMNS * TILE_SIZE) / 2, z: (FIELD_ROWS * TILE_SIZE) / 2 };
-const FIELD_TOP = { x: FIELD_CENTER.x, z: FIELD_CENTER.z - FIELD_HALF.z - 1.1 };
-export const BARN_DOOR = { x: 6, z: -13 } as const;
-
-/** The gateway in the fence, where the van stops beside the crate. */
-const GATEWAY = { x: 14, z: KITCHEN.crate.z } as const;
-
-/** Where people walk every day: well to field, field to kitchen, all around the counter, to the barn, to the van, and to the workbench. */
-const PATHS: readonly (readonly [Point, Point])[] = [
-  [WELL, { x: -4.6, z: FIELD_TOP.z }],
-  [{ x: -4.6, z: FIELD_TOP.z }, { x: 5, z: FIELD_TOP.z }],
-  [{ x: 5, z: FIELD_TOP.z }, { x: 5.4, z: -6.8 }],
-  [{ x: 2.6, z: -7.3 }, { x: 10, z: -6.7 }],
-  [{ x: 2.8, z: -7.9 }, { x: 9, z: -7.7 }],
-  [{ x: 3, z: -8.7 }, { x: 8.6, z: -8.5 }],
-  [{ x: 8.6, z: -8.5 }, { x: 7, z: -10.6 }],
-  [{ x: 7, z: -10.6 }, BARN_DOOR],
-  [{ x: 10, z: -6.9 }, GATEWAY],
-  [{ x: 10, z: -7.9 }, { x: GATEWAY.x, z: GATEWAY.z - 0.6 }],
-  [{ x: -4.8, z: FIELD_TOP.z }, { x: -5.6, z: 2.2 }],
-  [{ x: -5.6, z: 2.2 }, { x: -7, z: WORKBENCH.z + 1.1 }],
-  [{ x: -7, z: WORKBENCH.z + 1.1 }, { x: -9.8, z: WORKBENCH.z + 1.2 }],
-  [{ x: -7.4, z: WORKBENCH.z + 0.3 }, { x: -9.6, z: WORKBENCH.z + 0.2 }],
-];
-
-function distanceToSegment({ x, z }: Point, [from, to]: readonly [Point, Point]): number {
-  const dx = to.x - from.x;
-  const dz = to.z - from.z;
-  const t = Math.min(1, Math.max(0, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(x - from.x - dx * t, z - from.z - dz * t);
-}
-
-/** Meters to the closest worn path. */
-export function distanceToPath(point: Point): number {
-  return Math.min(...PATHS.map((path) => distanceToSegment(point, path)));
-}
-
-/** Meters outside the field's edge. Zero or less is on it. */
-function distanceToField({ x, z }: Point): number {
-  return Math.max(Math.abs(x - FIELD_CENTER.x) - FIELD_HALF.x, Math.abs(z - FIELD_CENTER.z) - FIELD_HALF.z);
-}
-
-export function isOnField({ x, z }: Point, margin: number): boolean {
-  return Math.abs(x - FIELD_CENTER.x) < FIELD_HALF.x + margin && Math.abs(z - FIELD_CENTER.z) < FIELD_HALF.z + margin;
-}
+/** The painted rectangle, in meters. Beyond it the ground carries on as woodland floor. */
+const PAINTED = { minX: -54, maxX: 54, minZ: -48, maxZ: 42 } as const;
+const WIDTH = PAINTED.maxX - PAINTED.minX;
+const DEPTH = PAINTED.maxZ - PAINTED.minZ;
+/** Pixels per meter of the path map. Edges are drawn sharp in the shader, so this can stay coarse. */
+const PATH_PIXELS = 8;
+/** The ground reaches this far, in meters, so it always meets the fog. */
+const GROUND_SIZE = 400;
+/** Path edges are drawn several times, wider and fainter, so the shader has a slope to cut along. */
+const SOFT_EDGE = [0.9, 0.5, 0.2, 0] as const;
+/** Meters over which one kind of land blends into the next. */
+const ZONE_BLUR = 3;
 
 const mix = (a: number, b: number, t: number) => new Color(a).lerp(new Color(b), t);
 
@@ -67,65 +28,182 @@ export const EARTH = {
   edge: mix(PALETTE.soil, PALETTE.grass, 0.3).getHex(),
 } as const;
 
-/** Paints grass in three close greens, with worn dirt where people walk. Never one flat color. */
-function paintGround(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = PIXELS;
-  canvas.height = PIXELS;
-  const context = canvas.getContext("2d");
+function canvas(width: number, height: number): CanvasRenderingContext2D {
+  const element = document.createElement("canvas");
+  element.width = width;
+  element.height = height;
+  const context = element.getContext("2d");
   if (!context) throw new Error("This browser cannot draw the ground");
-  const image = context.createImageData(PIXELS, PIXELS);
-
-  const grass = new Color(PALETTE.grass);
-  const tones = {
-    light: mix(PALETTE.grass, PALETTE.gold, 0.16),
-    dark: mix(PALETTE.grass, PALETTE.leaf, 0.35),
-    dirt: new Color(EARTH.dirt),
-    dirtEdge: new Color(EARTH.edge),
-  };
-  const bytes = (color: Color) => {
-    const hex = color.getHex(SRGBColorSpace);
-    return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
-  };
-  const paint = { grass: bytes(grass), light: bytes(tones.light), dark: bytes(tones.dark), dirt: bytes(tones.dirt), dirtEdge: bytes(tones.dirtEdge) };
-
-  for (let row = 0; row < PIXELS; row += 1) {
-    for (let column = 0; column < PIXELS; column += 1) {
-      const point = { x: (column / PIXELS - 0.5) * PAINTED_SIZE, z: (row / PIXELS - 0.5) * PAINTED_SIZE };
-      const wobble = (noise(point.x * 1.7, point.z * 1.7) - 0.5) * 0.7 + (noise(point.x * 6, point.z * 6) - 0.5) * 0.25;
-      const hills = noise(point.x * 0.35 + 9, point.z * 0.35) * 0.7 + noise(point.x * 1.3, point.z * 1.3 + 4) * 0.3;
-      // Patches shrink away toward the edge, so the painted area has no visible border.
-      const inside = PAINTED_SIZE / 2 - Math.max(Math.abs(point.x), Math.abs(point.z));
-      const patch = 0.5 + (hills - 0.5) * Math.min(1, inside / PATCH_FADE);
-      const worn = Math.min(distanceToPath(point), distanceToField(point) + PATH_WIDTH * 0.55) + wobble;
-      let tone: readonly [number, number, number] = paint.grass;
-      if (worn < PATH_WIDTH - 0.22) tone = paint.dirt;
-      else if (worn < PATH_WIDTH) tone = paint.dirtEdge;
-      else if (patch > 0.62) tone = paint.light;
-      else if (patch < 0.36) tone = paint.dark;
-      const at = (row * PIXELS + column) * 4;
-      image.data.set([...tone, 255], at);
-    }
-  }
-  context.putImageData(image, 0, 0);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, width, height);
+  // Meters, with the painted rectangle's corner at the origin.
+  context.setTransform(width / WIDTH, 0, 0, height / DEPTH, (-PAINTED.minX * width) / WIDTH, (-PAINTED.minZ * height) / DEPTH);
+  return context;
 }
 
-export function createGround(): readonly Mesh[] {
-  const { gradientMap } = toonMaterial();
-  const near = new Mesh(
-    new PlaneGeometry(PAINTED_SIZE, PAINTED_SIZE),
-    new MeshToonMaterial({ gradientMap, map: paintGround() }),
-  );
-  const far = new Mesh(new PlaneGeometry(WORLD_SIZE, WORLD_SIZE), new MeshToonMaterial({ gradientMap, color: PALETTE.grass }));
-  // Low enough that the two surfaces can never flicker against each other.
-  far.position.y = -0.06;
-  for (const mesh of [near, far]) {
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.receiveShadow = true;
+function texture(context: CanvasRenderingContext2D): CanvasTexture {
+  const map = new CanvasTexture(context.canvas);
+  map.wrapS = map.wrapT = ClampToEdgeWrapping;
+  map.minFilter = map.magFilter = LinearFilter;
+  map.generateMipmaps = false;
+  // Rows run with z, as painted.
+  map.flipY = false;
+  return map;
+}
+
+/** Where people walk, as a soft white line on black. */
+function paintPaths(): CanvasTexture {
+  const context = canvas(WIDTH * PATH_PIXELS, DEPTH * PATH_PIXELS);
+  context.globalCompositeOperation = "lighter";
+  context.lineCap = context.lineJoin = "round";
+  for (const extra of SOFT_EDGE) {
+    for (const { points, width, faint } of PATHS) {
+      context.strokeStyle = `rgba(255, 0, 0, ${faint ? 0.17 : 0.25})`;
+      context.lineWidth = width + extra;
+      context.beginPath();
+      for (const { x, z } of points) context.lineTo(x, z);
+      context.stroke();
+    }
+    context.fillStyle = "rgba(255, 0, 0, 0.25)";
+    for (const { x, z, halfWidth, halfDepth } of WORN_AREAS) {
+      context.beginPath();
+      context.roundRect(x - halfWidth - extra / 2, z - halfDepth - extra / 2, halfWidth * 2 + extra, halfDepth * 2 + extra, 0.8 + extra / 2);
+      context.fill();
+    }
   }
-  return [near, far];
+  return texture(context);
+}
+
+/** What kind of land each place is: red for long wild grass, green for woodland floor, blue for the barn yard. */
+function paintZones(): CanvasTexture {
+  const context = canvas(WIDTH, DEPTH);
+  context.filter = `blur(${ZONE_BLUR / 2}px)`;
+  context.fillStyle = "#0f0";
+  context.fillRect(PAINTED.minX, PAINTED.minZ, WIDTH, DEPTH);
+  context.fillStyle = "#000";
+  context.fillRect(WORLD_BOUNDS.minX + 13.5, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX - 16, PAINTED.maxZ - WORLD_BOUNDS.minZ);
+  context.fillStyle = "#f00";
+  for (const area of [ZONE_AREAS.east, ZONE_AREAS.south]) context.fillRect(area.minX + 1.5, area.minZ + 1.2, area.maxX - area.minX, area.maxZ - area.minZ + 12);
+  context.fillStyle = "#00f";
+  context.fillRect(-26, ZONE_AREAS.north.minZ + 2, 48, FENCE_LINE.north - ZONE_AREAS.north.minZ - 4);
+  return texture(context);
+}
+
+const NOISE = /* glsl */ `
+  vec2 slope(vec2 cell) {
+    float angle = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+    return vec2(cos(angle), sin(angle));
+  }
+  // Gradient noise: smooth, with no square cells showing through.
+  float bumps(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(slope(cell), f);
+    float b = dot(slope(cell + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+    float c = dot(slope(cell + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+    float d = dot(slope(cell + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+  float hills(vec2 p) {
+    return bumps(p) + 0.5 * bumps(mat2(0.8, -0.6, 0.6, 0.8) * p * 2.03 + 17.0) + 0.25 * bumps(mat2(0.8, 0.6, -0.6, 0.8) * p * 4.1 - 9.0);
+  }
+  // A sharp step with an edge one pixel wide, so painted shapes stay crisp without stair steps.
+  float cut(float edge, float value) {
+    float width = max(fwidth(value), 1e-4);
+    return smoothstep(edge - width, edge + width, value);
+  }
+`;
+
+const PAINT = /* glsl */ `
+  vec2 spot = vGround;
+  vec2 mapAt = (spot - groundCorner) / groundSize;
+  float worn = texture2D(pathMap, mapAt).r;
+  vec3 land = texture2D(zoneMap, mapAt).rgb;
+  float meadow = hills(spot * 0.11);
+  float fine = hills(spot * 0.9);
+  vec3 grass = mix(grassColor, grassLight, cut(0.22, meadow + fine * 0.06));
+  grass = mix(grass, grassDark, cut(0.2, -meadow + fine * 0.06));
+  float wild = land.r * (0.75 + 0.25 * cut(0.0, hills(spot * 0.21 + 5.0)));
+  grass = mix(grass, mix(wildColor, grassLight, cut(0.25, fine)), wild);
+  vec3 floorColor = mix(forestColor, forestDark, cut(0.1, hills(spot * 0.35 - 3.0) + fine * 0.15));
+  grass = mix(grass, floorColor, land.g);
+  grass = mix(grass, yardColor, land.b * cut(-0.15, hills(spot * 0.3 + 2.0)));
+  float trodden = worn + fine * 0.16 + bumps(spot * 3.1) * 0.06;
+  vec3 dirt = mix(dirtColor, dirtDark, cut(0.3, hills(spot * 0.6 + 7.0)) * 0.6);
+  vec3 ground = mix(grass, dirtEdge, cut(0.46, trodden));
+  ground = mix(ground, dirt, cut(0.66, trodden));
+  diffuseColor.rgb *= ground;
+`;
+
+/** A soft red glow on the land near each way in, for the wave that is about to come through it. */
+const DANGER = /* glsl */ `
+  #include <emissivemap_fragment>
+  for (int way = 0; way < ${ENTRANCES.length}; way++) {
+    float near = 1.0 - smoothstep(1.5, 7.5, distance(vGround, wayOut[way]));
+    float ripple = 0.85 + 0.15 * sin(dangerTime * 3.0 + distance(vGround, wayOut[way]) * 1.3);
+    totalEmissiveRadiance += dangerColor * danger[way] * near * near * ripple;
+  }
+`;
+
+export interface Ground {
+  readonly mesh: Mesh;
+  /** How strongly each way in glows red, from 0 to 1, in the order of ENTRANCES. */
+  readonly danger: Float32Array;
+  readonly tick: (seconds: number) => void;
+}
+
+/** Ground for the whole world: painted grass, worn paths, wild meadows, woodland floor, with no end in sight. */
+export function createGround(): Ground {
+  const material: MeshToonMaterial = toonMaterial();
+  material.vertexColors = false;
+  const danger = new Float32Array(ENTRANCES.length);
+  const time = { value: 0 };
+  const colors = {
+    grassColor: PALETTE.grass,
+    grassLight: mix(PALETTE.grass, PALETTE.gold, 0.16).getHex(),
+    grassDark: mix(PALETTE.grass, PALETTE.leaf, 0.35).getHex(),
+    wildColor: mix(PALETTE.grass, PALETTE.gold, 0.34).getHex(),
+    forestColor: mix(PALETTE.leaf, PALETTE.pine, 0.45).getHex(),
+    forestDark: mix(PALETTE.pine, PALETTE.mud, 0.35).getHex(),
+    yardColor: mix(PALETTE.grass, PALETTE.soil, 0.3).getHex(),
+    dirtColor: EARTH.dirt,
+    dirtDark: mix(EARTH.dirt, PALETTE.soil, 0.45).getHex(),
+    dirtEdge: EARTH.edge,
+  };
+  const uniforms = {
+    ...Object.fromEntries(Object.entries(colors).map(([name, hex]) => [name, { value: new Color(hex) }])),
+    pathMap: { value: paintPaths() },
+    zoneMap: { value: paintZones() },
+    groundCorner: { value: new Vector2(PAINTED.minX, PAINTED.minZ) },
+    groundSize: { value: new Vector2(WIDTH, DEPTH) },
+    // Halfway out to where pests gather, so the glow sits on the land beyond the gap.
+    wayOut: { value: ENTRANCES.map(({ x, z, spawn }) => new Vector2((x * 2 + spawn.x) / 3, (z * 2 + spawn.z) / 3)) },
+    danger: { value: danger },
+    dangerTime: time,
+    dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.9) },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    const declared = Object.keys(colors).map((name) => `uniform vec3 ${name};`).join("\n");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform vec3 dangerColor;\n${NOISE}`,
+      )
+      .replace("#include <map_fragment>", PAINT)
+      .replace("#include <emissivemap_fragment>", DANGER);
+  };
+  const mesh = new Mesh(new PlaneGeometry(GROUND_SIZE, GROUND_SIZE).rotateX(-Math.PI / 2), material);
+  mesh.receiveShadow = true;
+  return {
+    mesh,
+    danger,
+    tick: (seconds) => {
+      time.value += seconds;
+    },
+  };
 }

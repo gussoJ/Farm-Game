@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { ladderFor, newScaler, samplesFor, type Scaler, scalerStep, START_WAIT } from "./resolution";
+import { describe, expect, test } from "vitest";
+import { ladderFor, newScaler, qualityFor, samplesFor, type Scaler, scalerStep, START_WAIT } from "./resolution";
 
 const SMOOTH = 1 / 60;
 const SLOW = 1 / 25;
@@ -121,4 +121,21 @@ test("sharp screens need fewer edge samples, and the weaker settings need fewer 
   expect(samplesFor("medium", 1.5)).toBe(0);
   expect(samplesFor("low", 1.25)).toBe(2);
   expect(samplesFor("low", 2)).toBe(0);
+});
+
+describe("the first graphics setting", () => {
+  test("is low when nothing but the processor draws", () => {
+    expect(qualityFor("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)")).toBe("low");
+  });
+
+  test("is medium on graphics built into an older laptop or a phone", () => {
+    expect(qualityFor("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("medium");
+    expect(qualityFor("Mali-G78")).toBe("medium");
+  });
+
+  test("leaves strong graphics alone", () => {
+    expect(qualityFor("ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)")).toBeNull();
+    expect(qualityFor("ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBeNull();
+    expect(qualityFor("ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)")).toBeNull();
+  });
 });

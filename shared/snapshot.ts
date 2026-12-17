@@ -1,4 +1,30 @@
-import type { Crow, Farm, GameEvent, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import { WAVE_WARNING_SECONDS } from "./tuning";
+
+/** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
+export interface NightView {
+  readonly kind: NightKind;
+  readonly waves: number;
+  readonly next: number;
+  /** Where the next wave comes in. Empty once every wave has come. */
+  readonly from: readonly EntranceId[];
+  /** The next wave comes within WAVE_WARNING_SECONDS. */
+  readonly warning: boolean;
+}
+
+function nightView(night: Night | null): NightView | null {
+  if (!night) return null;
+  const coming = night.waves[night.next];
+  const { kind, next } = night;
+  return { kind, waves: night.waves.length, next, from: coming?.from ?? [], warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
+}
+
+/** The countdown changes every tick, but the screen only changes with these. */
+function nightChanged(before: Night | null, after: Night | null): boolean {
+  if (before === after) return false;
+  const [old, now] = [nightView(before), nightView(after)];
+  return old?.kind !== now?.kind || old?.waves !== now?.waves || old?.next !== now?.next || old?.warning !== now?.warning;
+}
 
 /** The parts of a farm that change rarely, plus the clock, which is sent once a second. Clients count down in between. */
 type Header = Pick<
@@ -22,7 +48,10 @@ type Header = Pick<
   | "slugsToCome"
   | "crowsToCome"
   | "bell"
->;
+> & {
+  /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
+  readonly night: NightView | null;
+};
 
 /** What a client knows about the farm. */
 export interface View extends Header {
@@ -62,7 +91,7 @@ function header(farm: Farm): Header {
   const { weapons, tech, walls, slugsToCome, crowsToCome, bell } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
-    ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell },
+    ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
   };
 }
 
@@ -86,7 +115,8 @@ function headerChanged(before: Farm, after: Farm): boolean {
     ...(["slugsToCome", "crowsToCome", "bell"] as const),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
-  return newSecond || stovesChanged(before.stoves, after.stoves) || keys.some((key) => before[key] !== after[key]);
+  const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
+  return newSecond || changed || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */

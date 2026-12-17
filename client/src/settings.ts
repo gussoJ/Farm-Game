@@ -33,22 +33,48 @@ export function parseSettings(saved: string | null): Settings {
   };
 }
 
+/** The settings a saved text names, with their checked values. */
+function pickChosen(saved: string, settings: Settings): Partial<Settings> {
+  try {
+    const data: unknown = JSON.parse(saved);
+    if (typeof data !== "object" || data === null) return {};
+    return Object.fromEntries(Object.entries(settings).filter(([key]) => key in data));
+  } catch {
+    return {};
+  }
+}
+
 export interface SettingsStore {
   readonly get: () => Settings;
   readonly change: (part: Partial<Settings>) => void;
+  /** Like change, but only for what the player has never chosen, and not saved, so it is a guess until they choose. */
+  readonly suggest: (part: Partial<Settings>) => void;
   /** Calls `listener` now and after every change. */
   readonly watch: (listener: (settings: Settings) => void) => void;
 }
 
 export function createSettings(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): SettingsStore {
-  let current = parseSettings(storage.getItem(KEY));
+  const saved = storage.getItem(KEY);
+  let current = parseSettings(saved);
+  // Only what the player chose is saved, so a guess is never mistaken for a choice.
+  let chosen: Partial<Settings> = saved ? pickChosen(saved, current) : {};
   const listeners: ((settings: Settings) => void)[] = [];
+  const tell = () => {
+    for (const listener of listeners) listener(current);
+  };
   return {
     get: () => current,
     change: (part) => {
       current = { ...current, ...part };
-      storage.setItem(KEY, JSON.stringify(current));
-      for (const listener of listeners) listener(current);
+      chosen = { ...chosen, ...part };
+      storage.setItem(KEY, JSON.stringify(chosen));
+      tell();
+    },
+    suggest: (part) => {
+      const open = Object.fromEntries(Object.entries(part).filter(([key]) => !(key in chosen)));
+      if (Object.keys(open).length === 0) return;
+      current = { ...current, ...open };
+      tell();
     },
     watch: (listener) => {
       listeners.push(listener);
