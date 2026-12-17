@@ -50,8 +50,9 @@ export function fullPrice({ raises }: Pick<Farm, "raises">, dish: DishId): numbe
 }
 
 /** Money for handing over a dish now. Nothing if the van is still on its way, or gone. */
-export function payNow(farm: Farm, dish: DishId): number {
-  return vanIsHere(farm) && farm.report.orderMet === null ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
+export function payNow(farm: Farm, dish: DishId, bonus = 0): number {
+  const isOpen = vanIsHere(farm) && farm.report.orderMet === null;
+  return isOpen ? Math.round(fullPrice(farm, dish) * (1 + bonus) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
 }
 
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
@@ -65,7 +66,7 @@ function worth(farm: Farm, dishes: DishCounts): number {
 /** The van pulls up: everything already in the crate is paid in full, and a complete order earns a tip. */
 export function welcomeVan(world: World): World {
   const { farm } = world;
-  const paid = Math.round(worth(farm, farm.crate));
+  const paid = Math.round(worth(farm, farm.crate) + farm.crateBonus);
   const tip = isOrderMet(farm) ? Math.round(worth(farm, farm.order) * TIP_SHARE) : 0;
   const { report } = farm;
   return {
@@ -73,6 +74,7 @@ export function welcomeVan(world: World): World {
     farm: {
       ...farm,
       money: farm.money + paid + tip,
+      crateBonus: 0,
       report: { ...report, earned: report.earned + paid, tips: report.tips + tip },
     },
     events: [...world.events, { type: "vanArrived", paid, tip }],

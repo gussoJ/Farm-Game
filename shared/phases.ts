@@ -71,7 +71,7 @@ export function startDayIfReady(world: World): World {
   const { farm, events } = sprinkle(world.farm);
   return {
     ...world,
-    farm: { ...farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES },
+    farm: { ...farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES, crateBonus: 0 },
     players: world.players.map((player) => ({ ...player, ready: false })),
     events: [...world.events, ...events],
   };
@@ -139,7 +139,7 @@ function endDay(world: World): World {
   const announced = { type: "nightKind", kind: tonight.kind, from: tonight.waves[0]?.from ?? [] } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, finds: [], tonight, random },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
     events: [...settled.events, announced],
   };

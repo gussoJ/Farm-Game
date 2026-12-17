@@ -1,4 +1,5 @@
-import { payNow } from "./economy";
+import { fullPrice, payNow, vanIsHere } from "./economy";
+import { type Spent, spend, type Store } from "./quality";
 import {
   type CropCounts,
   type CropId,
@@ -35,8 +36,16 @@ export function hasCropsFor(crops: CropCounts, dish: DishId): boolean {
   return needsOf(dish).every(([crop, count]) => crops[crop] >= count);
 }
 
-function spendCrops(crops: CropCounts, dish: DishId): CropCounts {
-  return needsOf(dish).reduce<CropCounts>((left, [crop, count]) => ({ ...left, [crop]: left[crop] - count }), crops);
+/** Takes a dish's crops: the best while the order still wants this dish, else the plainest. */
+function spendCrops(farm: Store & Pick<Farm, "crate" | "order">, dish: DishId): Spent {
+  const best = farm.crate[dish] < farm.order[dish];
+  const needs = needsOf(dish);
+  const spent = needs.reduce<Spent>((left, [crop, count]) => {
+    const taken = spend(left, crop, count, best);
+    return { ...taken, bonus: left.bonus + taken.bonus };
+  }, { crops: farm.crops, fine: farm.fine, bonus: 0 });
+  // The dish's bonus is the average over its crops, so a dish of golden crops pays double.
+  return { ...spent, bonus: spent.bonus / needs.reduce((sum, [, count]) => sum + count, 0) };
 }
 
 const isNear = (player: Player, spot: { readonly x: number; readonly z: number }) =>
@@ -85,14 +94,14 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
       return finish({ chopping: { dish: use.dish, seconds: 0 }, firing: false, tapped: false }, {});
     case "cook": {
       if (!carrying) return world;
-      const stoves = replace(farm.stoves, use.stove, { dish: carrying.dish, seconds: 0 });
+      const stoves = replace(farm.stoves, use.stove, { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0 });
       return finish({ carrying: null }, { stoves }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
     }
     case "take": {
       const pot = farm.stoves[use.stove];
       if (!pot) return world;
       return finish(
-        { carrying: { dish: pot.dish, cooked: true }, firing: false, tapped: false },
+        { carrying: { dish: pot.dish, cooked: true, bonus: pot.bonus ?? 0 }, firing: false, tapped: false },
         { stoves: replace(farm.stoves, use.stove, null) },
         { type: "taken", slot, stove: use.stove, dish: pot.dish },
       );
@@ -100,11 +109,15 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
     case "deliver": {
       if (!carrying) return world;
       const { dish } = carrying;
-      const paid = payNow(farm, dish);
+      const bonus = carrying.bonus ?? 0;
+      const paid = payNow(farm, dish, bonus);
+      // Before the van comes, the crate is paid as it arrives, quality included.
+      const owed = vanIsHere(farm) ? 0 : fullPrice(farm, dish) * bonus;
       return finish(
         { carrying: null },
         {
           crate: { ...farm.crate, [dish]: farm.crate[dish] + 1 },
+          crateBonus: farm.crateBonus + owed,
           money: farm.money + paid,
           report: { ...farm.report, earned: farm.report.earned + paid },
         },
@@ -116,20 +129,21 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
 
 /** Keeps chopping for whoever still holds interact at the board. The crops are used up only at the end. */
 function chop(world: World, seconds: number): World {
-  let { crops } = world.farm;
+  let store: Store = world.farm;
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
     if (!player.chopping) return player;
     const { dish } = player.chopping;
-    if (player.hp === 0 || !isNear(player, KITCHEN.board) || !hasCropsFor(crops, dish)) return { ...player, chopping: null };
+    if (player.hp === 0 || !isNear(player, KITCHEN.board) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
     const progress = player.chopping.seconds + seconds;
     if (progress < CHOP_SECONDS) return { ...player, chopping: { dish, seconds: progress } };
-    crops = spendCrops(crops, dish);
+    const { bonus, ...left } = spendCrops({ ...world.farm, ...store }, dish);
+    store = left;
     events.push({ type: "chopped", slot: player.slot, dish });
-    return { ...player, chopping: null, carrying: { dish, cooked: false } };
+    return { ...player, chopping: null, carrying: { dish, cooked: false, bonus } };
   });
   if (players === world.players) return world;
-  const farm = crops === world.farm.crops ? world.farm : { ...world.farm, crops };
+  const farm = store === world.farm ? world.farm : { ...world.farm, ...store };
   return { ...world, farm, players, events: [...world.events, ...events] };
 }
 
