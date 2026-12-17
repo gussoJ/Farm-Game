@@ -1,0 +1,91 @@
+import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
+import { vanHasLeft } from "./bell";
+import { tileBehind } from "./world";
+import { tileCenter } from "./field";
+import type { Farm } from "./state";
+import { playerIn, run, testWorld } from "./testWorld";
+import { BELL_SECONDS, CAN_USES, DAY_SECONDS, KITCHEN, VAN_ARRIVES, WELL } from "./tuning";
+
+const AFTER_VAN = DAY_SECONDS - VAN_ARRIVES - 5;
+const press = { type: "interact", down: true, tile: null, dish: null } as const;
+const letGo = { type: "interact", down: false, tile: null, dish: null } as const;
+const atWell = { x: WELL.x + 1.5, z: WELL.z };
+const orderDone: Partial<Farm> = { order: { soup: 1, sauce: 0, pie: 0 }, crate: { soup: 1, sauce: 0, pie: 0 } };
+
+describe("the van", () => {
+  test("leaves as soon as the whole order is in the crate, and settles it once", () => {
+    const here = run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone, streak: 1 } }), 0.1);
+
+    expect(vanHasLeft(here.farm)).toBe(true);
+    expect(here.farm.report.orderMet).toBe(true);
+    expect(here.farm.streak).toBe(2);
+    expect(here.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
+    const dusk = run({ ...here, farm: { ...here.farm, secondsLeft: 0.01 } }, 0.1);
+    expect(dusk.farm.streak).toBe(2);
+  });
+
+  test("waits until the day ends while the order is not complete", () => {
+    const waiting = run(testWorld({ farm: { secondsLeft: AFTER_VAN, order: { soup: 2, sauce: 0, pie: 0 }, crate: orderDone.crate } }), 0.1);
+
+    expect(vanHasLeft(waiting.farm)).toBe(false);
+  });
+});
+
+describe("the bell at the well", () => {
+  const left = () => run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone }, one: atWell }), 0.1);
+
+  test("held for a second by either player once the van has left, it starts dusk", () => {
+    const ringing = applyAction(left(), 0, press);
+
+    const almost = run(ringing, BELL_SECONDS - 0.1);
+    expect(almost.farm.phase).toBe("day");
+    const rung = run(almost, 0.2);
+    expect(rung.farm.phase).toBe("dusk");
+  });
+
+  test("letting go too early stops it", () => {
+    const ringing = run(applyAction(left(), 0, press), BELL_SECONDS / 2);
+
+    const later = run(applyAction(ringing, 0, letGo), BELL_SECONDS);
+
+    expect(later.farm).toMatchObject({ phase: "day", bell: null });
+  });
+
+  test("does nothing while the van is still to come or still waiting", () => {
+    const early = testWorld({ farm: { secondsLeft: DAY_SECONDS - 10, ...orderDone }, one: atWell });
+
+    expect(run(applyAction(early, 0, press), BELL_SECONDS + 0.2).farm.phase).toBe("day");
+  });
+
+  test("does nothing from far away", () => {
+    const far = { ...left(), players: left().players.map((each) => ({ ...each, ...KITCHEN.board, z: KITCHEN.board.z + 1 })) };
+
+    expect(run(applyAction(far, 0, press), BELL_SECONDS + 0.2).farm.phase).toBe("day");
+  });
+
+  test("a can that is not full is refilled first", () => {
+    const thirsty = { ...left(), players: left().players.map((each) => ({ ...each, water: 0 })) };
+
+    const refilled = applyAction(thirsty, 0, press);
+
+    expect(playerIn(refilled, 0).water).toBe(CAN_USES);
+    expect(refilled.farm.bell).toBeNull();
+  });
+});
+
+describe("the watering can", () => {
+  test("holds ten pours, and each also waters the tile behind the one pointed at", () => {
+    const tiles = testWorld().farm.tiles.map((tile, index) => (index === 5 || index === 6 ? { ...tile, crop: "carrot" as const } : tile));
+    const from = { x: tileCenter(5).x - 1.5, z: tileCenter(5).z };
+    const world = testWorld({ farm: { tiles }, one: { ...from, tool: "can" } });
+
+    const poured = applyAction(world, 0, { type: "use", tool: "can", tile: 5 });
+
+    expect(CAN_USES).toBe(10);
+    expect(tileBehind(from, 5)).toBe(6);
+    expect(poured.farm.tiles[5]?.watered).toBe(true);
+    expect(poured.farm.tiles[6]?.watered).toBe(true);
+    expect(playerIn(poured, 0).water).toBe(CAN_USES - 1);
+  });
+});

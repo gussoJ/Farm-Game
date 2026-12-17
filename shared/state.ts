@@ -325,6 +325,8 @@ export type GameEvent =
   | { readonly type: "delivered"; readonly slot: Slot; readonly dish: DishId; readonly paid: number }
   | { readonly type: "vanArrived"; readonly paid: number; readonly tip: number }
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
+  /** Someone rang the well's bell, so dusk starts now. */
+  | { readonly type: "bellRung"; readonly slot: Slot }
   | { readonly type: "bought"; readonly slot: Slot; readonly crop: CropId; readonly count: number }
   | { readonly type: "boughtTech"; readonly slot: Slot; readonly tech: TechId }
   /** `level` is the weapon's new level, and always 1 for a wall. */

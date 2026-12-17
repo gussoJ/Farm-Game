@@ -1,3 +1,4 @@
+import { stepDay } from "./bell";
 import { stepCombat } from "./combat";
 import { stepKitchen } from "./kitchen";
 import { movePlayers } from "./movement";
@@ -20,7 +21,7 @@ export function stepWorld(world: World, seconds: number): World {
   if (moved.players.length < PLAYER_SLOTS.length) return moved;
   if (moved.farm.phase === "morning") return startDayIfReady(moved);
 
-  const worked = moved.farm.phase === "night" ? stepNight(moved, seconds) : stepKitchen(moved, seconds);
+  const worked = moved.farm.phase === "night" ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
   const fought = stepCombat(worked, seconds);
   if (fought.players.every((player) => player.hp === 0)) return endNight(fought, BOTH_DOWN_CROPS_LOST);
   return stepClock(fought, seconds);
