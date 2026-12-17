@@ -1,0 +1,584 @@
+/* Bottom: prompt, health, and whatever the hands can use right now */
+#bottom {
+  position: fixed;
+  right: 0;
+  bottom: 16px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  /* Centered by its margins, because "left: 50%" would leave its signs only half the window to spread out in. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
+}
+#hud[data-phase="morning"] #bottom {
+  display: none;
+}
+/* The two signs share one spot. With both up, the one about the mouse moves over the one about the E key. */
+#signs {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  min-height: 56px;
+}
+#signs > p {
+  grid-area: 1 / 1;
+  max-width: 100%;
+  text-wrap: balance;
+}
+#prompt,
+#note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 24px 8px 8px;
+  border-radius: 28px;
+  font: 700 1.25rem/1.2 var(--lettering);
+  background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition:
+    opacity 160ms ease,
+    visibility 160ms,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#prompt.shown,
+#note.shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+#note {
+  padding-left: 20px;
+}
+#note.shown.raised {
+  transform: translateY(-4.25rem);
+}
+.mouse {
+  flex: none;
+  width: 22px;
+  height: 32px;
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 3;
+}
+.mouse .button {
+  fill: var(--gold);
+  stroke: none;
+}
+.bang {
+  display: none;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: #3a1d0c;
+  stroke: #3a1d0c;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bang path + path {
+  stroke: var(--warning);
+}
+#note[data-kind="warning"] {
+  padding-left: 16px;
+  color: #3a1d0c;
+  background: var(--warning);
+  box-shadow: 0 4px 0 #b3560f;
+}
+#note[data-kind="warning"] .bang {
+  display: block;
+}
+#note[data-kind="warning"] .mouse {
+  display: none;
+}
+#prompt-left img {
+  display: inline-block;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: -0.25rem 0.375rem -0.25rem -0.25rem;
+  vertical-align: middle;
+}
+#signs .left:not(:empty) {
+  padding: 2px 10px 0;
+  border-radius: 8px;
+  font-size: 1rem;
+  white-space: nowrap;
+  background: var(--enamel-deep);
+}
+#prompt-how {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+#prompt .key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+#prompt kbd {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 1.125rem;
+}
+#prompt kbd::before {
+  content: "E";
+}
+#prompt svg {
+  position: absolute;
+  inset: -4px;
+  display: none;
+  fill: none;
+  rotate: -90deg;
+}
+#prompt .rail,
+#prompt .level {
+  stroke-width: 5;
+}
+#prompt .level {
+  stroke: var(--gold);
+}
+#prompt[data-kind="hold"] {
+  gap: 16px;
+}
+#prompt[data-kind="hold"] .key {
+  margin-left: 4px;
+}
+#prompt[data-kind="hold"] svg {
+  display: block;
+}
+#prompt[data-kind="hold"] kbd {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 1rem;
+  box-shadow: none;
+}
+#prompt[data-kind="hold"] #prompt-text::before {
+  content: "Hold";
+  margin-right: 8px;
+  padding: 2px 8px 0;
+  border-radius: 8px;
+  font-size: 1rem;
+  color: #3a1d0c;
+  background: var(--gold);
+}
+#prompt[data-kind="hint"],
+#note[data-kind="hint"] {
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 2px dashed rgb(255 240 210 / 45%);
+  font: 600 1rem/1.3 "Figtree", sans-serif;
+  background: rgb(23 58 48 / 88%);
+  box-shadow: none;
+}
+#prompt[data-kind="hint"] .key,
+#note[data-kind="hint"] .mouse {
+  display: none;
+}
+
+#body {
+  position: relative;
+}
+#health {
+  width: 272px;
+}
+/* Fills up after a roll. Gone as soon as the next one is possible. */
+#roll {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--enamel);
+  opacity: 0;
+  translate: 0 -50%;
+  transition: opacity 200ms ease;
+}
+#roll.shown {
+  opacity: 1;
+  transition-duration: 80ms;
+}
+#roll svg {
+  display: block;
+  fill: none;
+}
+#roll circle {
+  stroke-width: 6;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+#roll .level {
+  stroke: var(--gold);
+}
+#roll .turn {
+  stroke: var(--cream);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#tray {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  min-height: 5.375rem;
+}
+#tray > * {
+  transition:
+    opacity 160ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+#hotbar {
+  display: flex;
+  gap: 16px;
+}
+.slot {
+  display: flex;
+  gap: 8px;
+}
+#hotbar button {
+  position: relative;
+  background: var(--enamel);
+}
+#hotbar button:hover {
+  background: var(--enamel-lit);
+}
+/* Sized like its numbers, so they never grow over the pictures. */
+#hotbar .slot > button {
+  width: 5rem;
+  height: 5rem;
+  padding: 0.5rem;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--enamel-lit),
+    0 6px 0 var(--enamel-deep);
+}
+#hotbar .slot > button[aria-pressed="true"] {
+  transform: translateY(-8px);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 6px var(--gold),
+    0 14px 0 var(--enamel-deep);
+}
+#hotbar .slot > button > img {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: 0.25rem auto 0;
+}
+#hotbar .slot > #tool-weapon {
+  width: 6.75rem;
+}
+/* Nothing to place: a dent where a tool would be. */
+#hotbar #tool-build:disabled {
+  opacity: 1;
+  background: rgb(31 74 61 / 55%);
+  box-shadow: inset 0 0 0 2px rgb(255 240 210 / 22%);
+}
+#tool-build:disabled kbd {
+  opacity: 0.6;
+}
+
+#hotbar kbd {
+  position: absolute;
+  top: -8px;
+  left: -6px;
+}
+#hotbar output {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font: 800 1.375rem/1 "Figtree", sans-serif;
+  text-shadow:
+    0 0 4px var(--enamel-deep),
+    0 0 4px var(--enamel-deep),
+    0 2px 0 var(--enamel-deep);
+}
+#hotbar .none output {
+  color: var(--danger);
+}
+/* What the weapon in hand shoots, on a plate of its own: one kind along the bottom, several in a column. */
+#hotbar #tool-weapon output {
+  inset: auto 0.5rem 0.5rem;
+  border-radius: 8px;
+  font-size: 1.25rem;
+  background: var(--enamel-deep);
+}
+#tool-weapon output span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.5rem 0 0.25rem;
+}
+#tool-weapon output img {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+#hotbar #tool-weapon > img {
+  width: 2.875rem;
+  height: 2.875rem;
+  margin-top: -0.75rem;
+}
+#hotbar #tool-weapon:not(:has([data-kinds="1"])) > img {
+  margin: 0 auto 0 -0.125rem;
+}
+#hotbar #tool-weapon output:not([data-kinds="1"]) {
+  inset: 0.5rem 0.5rem 0.5rem auto;
+  display: grid;
+  align-content: space-evenly;
+  width: 3.375rem;
+  font-size: 0.9375rem;
+}
+#tool-weapon output:not([data-kinds="1"]) span {
+  padding: 0 0.3125rem 0 0.125rem;
+}
+#tool-weapon output:not([data-kinds="1"]) img {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* None left is normal for things that are standing on the farm. */
+#hotbar #tool-build.none output {
+  color: var(--cream);
+}
+.others {
+  display: grid;
+  align-content: center;
+  gap: 0.5rem;
+}
+.others button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 4rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.625rem 0 0.375rem;
+  border-radius: 10px;
+  font: 800 1rem/1 "Figtree", sans-serif;
+  box-shadow: 0 4px 0 var(--enamel-deep);
+}
+#hotbar .next {
+  order: -1;
+}
+#hotbar #other-weapons button {
+  width: 5.25rem;
+}
+#hotbar .others img {
+  height: 1.75rem;
+}
+#hotbar .others .badge {
+  height: 1.375rem;
+  margin: 0.5rem auto 0 -0.75rem;
+}
+#hotbar .others .badge:has(+ .badge) {
+  margin-right: 0;
+}
+
+#hands {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px 12px 16px;
+}
+#hands-icons {
+  display: flex;
+}
+#hands-icons img {
+  width: 72px;
+  height: 72px;
+}
+#hands-icons.chopped img {
+  width: 48px;
+  height: 48px;
+}
+#hands-icons.chopped img + img {
+  margin-left: -12px;
+}
+#hands strong {
+  display: block;
+  font: 800 1.375rem/1.2 var(--lettering);
+}
+#hands-next {
+  font-weight: 700;
+  color: var(--gold);
+}
+.aside {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+#hands .aside {
+  opacity: 0.85;
+}
+
+#recipes {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.cards {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cards li {
+  position: relative;
+}
+.cards button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 9rem;
+  height: 100%;
+  min-height: 128px;
+  padding: 12px 8px 10px;
+  border-radius: 16px;
+  background: var(--enamel);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 5px var(--enamel-lit),
+    0 6px 0 var(--enamel-deep);
+}
+.cards button[aria-pressed="true"] {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 3px var(--enamel),
+    inset 0 0 0 6px var(--gold),
+    0 10px 0 var(--enamel-deep);
+}
+.cards .dish {
+  width: 48px;
+  height: 48px;
+}
+.cards small {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.cards .dish-name {
+  font-size: 1.125rem;
+  line-height: 1.1;
+}
+.cards .impossible .dish {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.needs {
+  display: flex;
+  align-self: end;
+  gap: 8px;
+}
+.need {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 0.9375rem/1 "Figtree", sans-serif;
+}
+.need img {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.need.short {
+  color: var(--danger);
+}
+.cards .tag {
+  position: absolute;
+  bottom: calc(100% - 10px);
+  left: 50%;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 700 0.875rem/1.375rem var(--lettering);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--cream);
+  translate: -50%;
+}
+.cards .finished .needs {
+  align-items: center;
+  gap: 6px;
+  font: 700 1rem/1.2 var(--lettering);
+  color: var(--gold);
+}
+.cards .finished .tick {
+  color: var(--gold);
+  background: var(--gold);
+}
+.cards .finished .tick svg {
+  stroke: var(--ink);
+  opacity: 1;
+}
+.cards .finished .tag {
+  color: #3a1d0c;
+  background: var(--gold);
+}
+.tag:empty,
+.cards .warning:empty {
+  display: none;
+}
+/* On the lower edge of the card, where the cost is. */
+.cards .warning {
+  position: absolute;
+  top: calc(100% - 12px);
+  left: 50%;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 700 0.875rem/1.375rem var(--lettering);
+  white-space: nowrap;
+  color: #3a1d0c;
+  background: var(--warning);
+  translate: -50%;
+}
+#bench {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+#bench .cards button {
+  width: 10.5rem;
+  padding-top: 16px;
+}
+#bench .cards {
+  margin-top: 12px;
+}
+#bench .aside {
+  max-width: min(42rem, calc(100vw - 32px));
+  padding: 8px 20px;
+  border-radius: 16px;
+  text-align: center;
+  text-wrap: balance;
+  background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
+}
+#bench-gain {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+#recipes .aside {
+  padding: 4px 12px;
+  border-radius: 14px;
+  font-weight: 700;
+  background: var(--enamel);
+}
+
+/* Keeps the three cards beside the order card. */
+@media (max-width: 75em) {
+  #bench .cards button {
+    width: 9.25rem;
+    padding-inline: 4px;
+  }
+}

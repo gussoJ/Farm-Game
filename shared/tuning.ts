@@ -26,6 +26,23 @@ export const REVIVE_REACH = 1.6;
 export const REVIVED_HP = 50;
 /** How far a player can plant, water or harvest, in meters to the middle of the tile. */
 export const TILE_REACH = 2.4;
+/** Gap left when a player walks into something, in meters. Wider than the rounding in messages, so nobody ends up inside. */
+export const CONTACT_GAP = 0.001;
+/** The dodge-roll. */
+export const ROLL = {
+  /** How long it lasts, in server ticks. Whole ticks, so the client knows exactly where it ends. Nothing can bite meanwhile. */
+  ticks: 6,
+  /** Meters per second. Covers 3 meters in all. */
+  speed: 10,
+  /** Seconds from the start of one roll to the start of the next. */
+  cooldown: 1.2,
+  /** The server accepts a roll this many seconds early, so a message that traveled a little faster is not refused. */
+  leniency: 0.2,
+} as const;
+/** Seconds between two pings from the same player. */
+export const PING_COOLDOWN = 0.8;
+/** How close to something a ping must be to mean it, in meters. */
+export const PING_RADIUS = 1.3;
 
 // --- Farm ---
 /** Distance in meters from the farm center to each edge. */
@@ -38,14 +55,30 @@ export const FIELD_ROWS = 4;
 export const TILE_SIZE = 1.4;
 /** Middle of the field. */
 export const FIELD_CENTER = { x: 0, z: 2 } as const;
+/** The squares things can be built on. They are as big as soil tiles, and the field is part of them. */
+export const GRID = {
+  columns: 16,
+  rows: 17,
+  /** Columns to the left of the field. */
+  left: 5,
+  /** Rows behind the field. */
+  back: 8,
+} as const;
+/** How far a player can build, repair or pick something up, in meters to the middle of the square. */
+export const BUILD_REACH = 3;
 /** Where the well stands. */
 export const WELL = { x: -7.5, z: -4 } as const;
-/** Things players cannot walk through, as boxes around a middle point. */
+/** Where the workbench stands. */
+export const WORKBENCH = { x: -8.5, z: 4.5 } as const;
+/** How close a player must be to craft, in meters. */
+export const WORKBENCH_REACH = 2.2;
+/** Things nothing on the ground can go through, as boxes around a middle point. Keep them 0.7 meters apart, so slugs fit in between. */
 export const OBSTACLES = [
   { ...WELL, halfWidth: 0.9, halfDepth: 0.9 },
   // The kitchen counter, with the board and both stoves in one row, and the pickup crate.
   { x: 5.2, z: -8.4, halfWidth: 2.7, halfDepth: 0.45 },
   { x: 9.8, z: -7.6, halfWidth: 0.6, halfDepth: 0.5 },
+  { ...WORKBENCH, halfWidth: 1.1, halfDepth: 0.5 },
 ] as const;
 /** How close a player must be to refill at the well, in meters. */
 export const WELL_REACH = 2.2;
@@ -80,9 +113,12 @@ export const MAX_SEEDS_PER_PURCHASE = 24;
 /** Money on a new farm. */
 export const START_MONEY = 30;
 /** Carrot tops on a new farm. */
-export const START_AMMO = 40;
-/** Until M3 crafting, each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless. */
-export const MORNING_AMMO_MARGIN = 1.6;
+export const START_AMMO = 50;
+/**
+ * Each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless.
+ * Two players often shoot the same slug, so even good aim wastes about half the seeds.
+ */
+export const MORNING_AMMO_MARGIN = 2.5;
 
 // --- Cooking ---
 /** `needs`: crops per dish. `price`: what the van pays at the full rate. */
@@ -133,7 +169,8 @@ export const DAYS_PER_EXTRA_DISH = 3;
 /** First day each dish can be ordered. Leaves time to grow what it needs. */
 export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 
-// --- Seed Shooter ---
+// --- Weapons ---
+/** The starter weapon. Any byproduct is ammo. */
 export const SHOOTER = {
   /** Health removed per hit. */
   damage: 5,
@@ -144,18 +181,117 @@ export const SHOOTER = {
   /** How far a seed flies, in meters. */
   range: 9,
 } as const;
+/** Bolts go through every enemy in their way. Carrot tops are ammo. */
+export const CROSSBOW = {
+  /** Bolt speed in meters per second. */
+  speed: 22,
+  /** How far a bolt flies, in meters. */
+  range: 12,
+  /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts. */
+  levels: [
+    { cost: { carrot: 4 }, damage: 12, cooldown: 0.6 },
+    { cost: { carrot: 6 }, damage: 15, cooldown: 0.5 },
+    { cost: { carrot: 8 }, damage: 20, cooldown: 0.45 },
+  ],
+} as const;
+/** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
+export const MORTAR = {
+  /** Farthest landing spot, in meters. */
+  range: 10,
+  /** Seconds in the air, however far it goes. */
+  flightSeconds: 0.8,
+  /** One entry per level, as above. `splash`: how far the burst reaches, in meters. `slowSeconds`: how long it slows what it hits. */
+  levels: [
+    { cost: { tomato: 4 }, damage: 16, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
+    { cost: { tomato: 6 }, damage: 22, cooldown: 1.3, splash: 2, slowSeconds: 4 },
+    { cost: { tomato: 8 }, damage: 30, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
+  ],
+} as const;
+/** Speed of a slowed enemy, as a share of its usual speed. */
+export const SLOWED_SPEED = 0.45;
 
-// --- Slugs ---
+// --- Pumpkin Walls ---
+export const WALL = {
+  /** Whole crops per wall. */
+  cost: { pumpkin: 1 },
+  hp: 100,
+  /** Health one slug chews off each second. */
+  chewDamage: 8,
+  /** Seconds of holding interact per repair. Each repair uses one pumpkin seed. */
+  repairSeconds: 0.5,
+  /** Health given back by each repair. */
+  repairHp: 10,
+} as const;
+
+// --- Tech tier 1, bought with money in the morning ---
+/** `price`: money for one. `limit`: the most a farm can own. */
+export const TECH = {
+  bigCan: { price: 80, limit: 1 },
+  quickStove: { price: 150, limit: 1 },
+  sprinkler: { price: 200, limit: 2 },
+  turret: { price: 150, limit: 2 },
+} as const;
+/** How many times more water the Big Watering Can holds. */
+export const BIG_CAN_FACTOR = 2;
+/** How many times faster the Quick Stove cooks. A finished dish still waits as long as ever. */
+export const QUICK_STOVE_SPEED = 1.25;
+/** Tiles a sprinkler reaches in every direction. 1 makes a 3x3 area. */
+export const SPRINKLER_REACH = 1;
+/** The Scarecrow Turret. Shoots the nearest slug in range and ignores crows. Needs no ammo. */
+export const TURRET = {
+  /** Health removed per hit. */
+  damage: 5,
+  /** Seconds between shots. */
+  cooldown: 0.8,
+  /** Shot speed in meters per second. */
+  speed: 18,
+  /** How far it sees and shoots, in meters. */
+  range: 6,
+  /** Half the width of its post, which players cannot walk through, in meters. */
+  halfWidth: 0.3,
+} as const;
+
+// --- Enemies ---
 export const SLUG = {
+  /** Health on the first night. */
   hp: 20,
-  /** Meters per second. */
+  /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
+  hpPerDay: 5,
+  /** Most health a slug can have. */
+  maxHp: 80,
+  /** Meters per second on the first night. */
   speed: 0.9,
+  /** Extra speed each following night. */
+  speedPerDay: 0.06,
+  /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
+  maxSpeed: 1.6,
   /** Seconds to eat one crop. */
   eatSeconds: 5,
-  /** Distance from the middle at which seeds hit it and it can bite, in meters. */
+  /** Distance from the middle at which shots hit it and it can bite, in meters. */
   radius: 0.55,
+  /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
+  clearance: 0.3,
   /** Health a touching slug takes from a player each second. */
   biteDamage: 12,
+} as const;
+export const CROW = {
+  hp: 10,
+  /** Meters per second. */
+  speed: 4,
+  /** Seconds to eat one crop. */
+  eatSeconds: 3,
+  /** Distance from the middle at which shots hit it, in meters. Generous, because it moves fast. */
+  radius: 0.7,
+  /** How high it flies, in meters. */
+  height: 2.2,
+  /** Meters per second up or down. */
+  climbSpeed: 3,
+  /** Starts coming down this far from its crop, in meters. */
+  landingDistance: 2,
+  /** Seconds a hit scares it away for, counting the flight out. */
+  scaredSeconds: 8,
+  /** How far outside the farm it waits, in meters. */
+  hideDistance: 4,
 } as const;
 
 // --- Nights ---
@@ -163,14 +299,36 @@ export const SLUG = {
 export const NIGHT_BASE_SLUGS = 5;
 /** Extra slugs each following night. */
 export const NIGHT_SLUGS_PER_DAY = 2;
-/** Most slugs in one night. */
+/** Most slugs in one night, however big the field. */
 export const NIGHT_MAX_SLUGS = 24;
-/** Slugs come for the crops: at most this many for each one planted. Below 1, so part of the field always survives. */
-export const NIGHT_SLUGS_PER_CROP = 2 / 3;
-/** Fewest slugs in one night, however empty the field is. */
-export const NIGHT_MIN_SLUGS = 2;
-/** Slugs arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
+/** First night with crows. Every later night has some, because turrets cannot hit them. */
+export const CROWS_FROM_DAY = 3;
+/** Days it takes for the crows to grow by one. */
+export const DAYS_PER_EXTRA_CROW = 2;
+/** Most crows in one night. */
+export const NIGHT_MAX_CROWS = 5;
+/** Most of a night's enemies that can be crows, as a share. */
+export const NIGHT_CROW_SHARE = 0.4;
+/** Enemies come for the crops: at most this many for each one planted. Each eats one, so part of the field always survives. */
+export const NIGHT_ENEMIES_PER_CROP = 2 / 3;
+/** Fewest enemies in one night, however empty the field is. */
+export const NIGHT_MIN_ENEMIES = 2;
+/** Each tech tier a farm has reached makes its nights as hard as this many days later. */
+export const NIGHT_DAYS_PER_TIER = 2;
+/** Seconds until dawn once the last enemy is gone, so nobody waits out an empty night. */
+export const DAWN_AFTER_LAST = 8;
+/** Enemies arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
 export const NIGHT_SPAWN_SECONDS = 140;
+/** Longest wait for the next enemies while none are on the farm, so quick shooters do not stand around. */
+export const NIGHT_LULL_SECONDS = 5;
+/** Slugs come in waves. Days it takes for the waves to grow by one slug. */
+export const DAYS_PER_EXTRA_IN_WAVE = 2;
+/** Most slugs in one wave. */
+export const MAX_SLUG_WAVE = 5;
+/** Seconds between two slugs of the same wave. */
+export const WAVE_GAP_SECONDS = 0.8;
+/** A wave is made of pairs, each from one side. How far apart a pair can be, in meters. */
+export const PAIR_SPREAD = 1.5;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
 

@@ -3,7 +3,7 @@
  * Colors, buttons and lettering come from style.css. Text is sized in rem, so it follows the browser's text size.
  */
 
-/* Bottom right: buttons on the title, and just the cog in a farm. */
+/* Bottom right on the title. In a farm, just the cog, next to the purse and clear of everything below. */
 #menu {
   position: fixed;
   right: 16px;
@@ -38,6 +38,18 @@
 }
 #menu button:hover svg {
   rotate: 45deg;
+}
+#title[hidden] ~ #menu {
+  top: 16px;
+  right: calc(var(--right) + 32px);
+  bottom: auto;
+  transition: right var(--settle);
+}
+/* With the purse put away for the night, the corner is free. */
+@media (width > 50em) {
+  #hud:has(#purse[hidden]) ~ #menu {
+    right: 16px;
+  }
 }
 #title[hidden] ~ #menu #open-credits {
   display: none;
@@ -462,10 +474,16 @@
     position: static;
   }
 }
-@media (max-width: 800px) {
-  /* Above the hotbar, which reaches almost to the edges here. */
+@media (max-width: 50em) {
+  /* In the gap the partner's sign leaves. */
   #title[hidden] ~ #menu {
-    bottom: 136px;
+    top: 8px;
+    right: auto;
+    left: calc(min(50vw - 12px, 14rem) - 40px);
+  }
+  #title[hidden] ~ #menu #open-settings {
+    width: 48px;
+    min-height: 48px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

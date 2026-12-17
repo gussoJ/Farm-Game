@@ -14,13 +14,16 @@ import {
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
 import { newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
+import { freeSpot } from "../../shared/structures";
 import {
+  DAY_SECONDS,
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
   TICK_HZ,
+  VAN_ARRIVES,
 } from "../../shared/tuning";
 import { pickSeat, type Seats } from "./seats";
 
@@ -103,7 +106,7 @@ export class FarmServer extends Server<Env> {
     }
     if (message.type === "join") {
       this.join(connection, message);
-    } else if (message.type === "ping") {
+    } else if (message.type === "ping" && "t" in message) {
       connection.send(encode({ type: "pong", t: message.t }));
     } else if (session.slot !== null && this.world) {
       this.sessions.set(id, { ...session, activeAt: now });
@@ -135,7 +138,9 @@ export class FarmServer extends Server<Env> {
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
     const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
-    const player: Player = { ...(this.away.get(token) ?? newPlayer(slot, name)), slot, name };
+    const known = this.away.get(token) ?? newPlayer(slot, name);
+    const { x, z } = freeSpot(world.farm, known);
+    const player: Player = { ...known, x, z, slot, name };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
@@ -182,7 +187,10 @@ export class FarmServer extends Server<Env> {
     const { farm } = world;
     const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
     if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
-    return { ...world, farm: { ...farm, secondsLeft: Math.max(0.01, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
+    // Stops just short of the moment the van comes, because jumping over it would skip the van's pay.
+    const vanComes = DAY_SECONDS - VAN_ARRIVES + 0.01;
+    const stop = farm.phase === "day" && farm.secondsLeft > vanComes ? vanComes : 0.01;
+    return { ...world, farm: { ...farm, secondsLeft: Math.max(stop, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
   }
 
   private save(): void {
@@ -205,7 +213,8 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const idle = { input: { x: 0, z: 0 }, firing: false, tapped: false, reviving: false, chopping: null, ready: false } as const;
+    const still = { input: { x: 0, z: 0 }, roll: 0, nextMove: null } as const;
+    const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     this.away.set(session.token, { ...leaving, ...idle });
     if (this.world.players.length > 0) return;

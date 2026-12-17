@@ -1,10 +1,12 @@
 import { type Interaction, interactionFor } from "../../shared/actions";
 import { payNow, vanIsHere } from "../../shared/economy";
+import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type DishId, distance, type Player } from "../../shared/state";
-import { CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS } from "../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES, ingredients } from "./names";
+import { type DishId, distance, type Player, type Recipe } from "../../shared/state";
+import { wallToRepair } from "../../shared/structures";
+import { CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL } from "../../shared/tuning";
+import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 
 export interface Prompt {
@@ -15,6 +17,8 @@ export interface Prompt {
   readonly usable: boolean;
   /** How far along a hold is, from 0 to 1. */
   readonly progress: number;
+  /** How much the farm has of what this uses up, when that is not on screen already. */
+  readonly left?: number;
 }
 
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
@@ -24,6 +28,19 @@ export const TOO_FAR = hint("Too far away. Walk closer");
 
 export function isAtBoard(view: View, player: Player): boolean {
   return view.phase === "day" && distance(player, KITCHEN.board) <= KITCHEN_REACH;
+}
+
+/** What it still takes to make the wall whole again. Each seed mends a bit of it. */
+function describeRepair({ structures, byproducts }: View, { repairing }: Player, id: number): Prompt {
+  const damage = WALL.hp - (structures.find((each) => each.id === id)?.hp ?? WALL.hp);
+  const seeds = Math.ceil(damage / WALL.repairHp);
+  return {
+    text: `Mend the wall for ${seeds} pumpkin ${seeds === 1 ? "seed" : "seeds"}`,
+    hold: true,
+    usable: true,
+    progress: (repairing?.seconds ?? 0) / WALL.repairSeconds,
+    left: byproducts.pumpkin,
+  };
 }
 
 function describe(view: View, player: Player, use: Interaction): Prompt {
@@ -37,6 +54,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
     }
+    case "repair":
+      return describeRepair(view, player, use.wall);
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -53,19 +72,36 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
   }
 }
 
+/** Asks the real rule what one seed would change. */
+function explainWall(view: View, player: Player): Prompt | null {
+  const withSeed = { ...view, byproducts: { ...view.byproducts, pumpkin: 1 } };
+  return view.byproducts.pumpkin === 0 && wallToRepair(withSeed, player) ? hint("Mending the wall takes pumpkin seeds, and there are none left") : null;
+}
+
 /** Why nothing can be done here, when that is worth saying. */
 function explain(view: View, player: Player, dish: DishId): Prompt | null {
   if (player.carrying && !player.carrying.cooked) {
     const atStoves = KITCHEN.stoves.some((stove) => distance(player, stove) <= KITCHEN_REACH);
     return atStoves && view.phase === "day" ? hint("Both stoves are busy") : null;
   }
-  if (player.carrying || !isAtBoard(view, player)) return null;
+  if (player.carrying) return null;
+  if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);
 }
 
+/** What the workbench says. `recipe` is the one picked, or null when nobody can craft here. */
+function describeCraft(view: View, recipe: Recipe): Prompt {
+  const level = recipe === "wall" ? 0 : view.weapons[recipe];
+  const name = RECIPE_NAMES[recipe];
+  const cost = craftCost(view, recipe);
+  if (!cost) return hint(`The ${name} is as good as it gets`);
+  if (!canAfford(view, recipe)) return hint(`${name} needs ${listCrops(cost)}`);
+  return tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`);
+}
+
 /** What to show above the hotbar, given where the player stands. */
-export function promptFor(view: View, player: Player, tile: number | null, dish: DishId): Prompt | null {
+export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {
   if (player.hp === 0) return hint("You are down. Your partner can help you up");
   if (player.chopping) {
     const { dish: chopping, seconds } = player.chopping;
@@ -73,5 +109,6 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
-  return use ? describe(view, player, use) : explain(view, player, dish);
+  if (use) return describe(view, player, use);
+  return recipe ? describeCraft(view, recipe) : explain(view, player, dish);
 }

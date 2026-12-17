@@ -71,6 +71,18 @@ const hiss = (at: number, center: number, gain: number): Layer => ({
   filter: { type: "band", at: center, q: 0.6 },
 });
 
+/** One rough caw: a torn voice through a hard beak, falling at the end. */
+const caw = (at: number, pitch: number, hold: number, gain = 1): readonly Layer[] => [
+  { wave: "saw", pitch: [pitch * 0.86, pitch, pitch * 0.94, pitch * 0.72], at, attack: 0.02, hold, fall: 0.14, gain, filter: { type: "band", at: 1500, q: 1.3 }, vibrato: { hertz: 58, depth: 0.09 } },
+  { wave: "noise", at, attack: 0.02, hold, fall: 0.12, gain: gain * 0.7, filter: { type: "band", at: [2100, 1500], q: 1.6 } },
+];
+
+/** One beat of a wing: a soft push of air. */
+const flap = (at: number, gain: number): readonly Layer[] => [
+  { wave: "noise", at, attack: 0.035, fall: 0.11, gain, filter: { type: "band", at: [900, 420], q: 0.8 } },
+  { wave: "noise", at: at + 0.01, attack: 0.02, fall: 0.05, gain: gain * 0.3, filter: { type: "band", at: 2600, q: 0.7 } },
+];
+
 const chopStroke = (at: number, pitch: number, gain: number): readonly Layer[] => [
   ...knock(pitch, at, gain),
   { wave: "noise", at: at - 0.012, gain: gain * 0.35, fall: 0.03, filter: { type: "band", at: 3400, q: 0.8 } },
@@ -194,6 +206,159 @@ export const SOUNDS = named({
       ...note(784, 0.3, 0.8, 0.9),
       { wave: "triangle", pitch: 392, at: 0.3, attack: 0.02, fall: 0.8, gain: 0.5 },
     ],
+  },
+
+  // --- Weapons and buildings ---
+  shotCrossbow: {
+    note: "A string let go and a carrot whistling off. Sharper than the Seed Shooter.",
+    level: -28,
+    voices: 4,
+    source: [
+      { wave: "triangle", pitch: [196, 147], fall: 0.22, vibrato: { hertz: 34, depth: 0.05 } },
+      { wave: "saw", pitch: [392, 294], fall: 0.09, gain: 0.35, filter: { type: "low", at: 2200 } },
+      ...knock(260, 0, 0.45),
+      { wave: "noise", at: 0.012, attack: 0.01, fall: 0.16, gain: 0.9, filter: { type: "band", at: [3400, 1500], q: 1.4 } },
+    ],
+  },
+  shotMortar: {
+    note: "A deep, hollow thoomp. Something heavy is on its way up.",
+    level: -27,
+    voices: 2,
+    source: [
+      { wave: "sine", pitch: [230, 85], fall: 0.34, gain: 0.5 },
+      { wave: "triangle", pitch: [310, 130], fall: 0.16, gain: 0.7 },
+      { wave: "noise", attack: 0.006, fall: 0.22, gain: 0.9, filter: { type: "band", at: [900, 300], q: 0.8 } },
+      { wave: "sine", pitch: [420, 760], at: 0.07, attack: 0.05, fall: 0.3, gain: 0.16 },
+    ],
+  },
+  burst: {
+    note: "A ripe tomato hitting the ground from high up: splat, and bits raining down.",
+    level: -27,
+    source: [
+      { wave: "sine", pitch: [230, 80], fall: 0.26, gain: 0.35 },
+      { wave: "noise", fall: 0.24, gain: 1.2, filter: { type: "band", at: [1500, 420], q: 0.8 } },
+      { wave: "sine", pitch: [300, 760], at: 0.015, fall: 0.12, gain: 0.5 },
+      { wave: "noise", at: 0.06, fall: 0.03, gain: 0.6, filter: { type: "band", at: 1500, q: 1.6 }, scatter: { count: 12, over: 0.36, spread: 0.7 } },
+    ],
+  },
+  turretShot: {
+    note: "A small dry pop from the scarecrow. It goes on all night, so it stays in the background.",
+    level: -33,
+    source: [
+      { wave: "triangle", pitch: [880, 330], fall: 0.07 },
+      { wave: "noise", fall: 0.05, gain: 0.7, filter: { type: "band", at: [2400, 1100], q: 1 } },
+    ],
+  },
+  crafted: {
+    note: "Three taps of a hammer, and it is ready: a bright step up.",
+    level: -22,
+    source: [
+      ...knock(260, 0),
+      ...knock(285, 0.13),
+      ...knock(320, 0.26, 1.1),
+      ...note(523, 0.4, 0.3, 0.7),
+      ...note(784, 0.5, 0.3, 0.7),
+      ...note(1047, 0.6, 0.8, 0.8),
+      ...ring(2093, 0.5, 0.6, 0.12),
+    ],
+  },
+  placed: {
+    note: "Something solid set down in the grass, and pressed in once.",
+    level: -28,
+    source: [...knock(215, 0, 0.9), { wave: "noise", fall: 0.14, gain: 0.7, filter: { type: "low", at: 900 } }, ...knock(250, 0.12, 0.5), ...note(392, 0.1, 0.2, 0.3)],
+  },
+  pickedUp: {
+    note: "The same thing pulled back out, with a little pop at the end.",
+    level: -28,
+    source: [
+      { wave: "noise", attack: 0.05, fall: 0.1, gain: 0.7, filter: { type: "band", at: [700, 1700], q: 0.9 } },
+      ...knock(190, 0.05, 0.7),
+      { wave: "sine", pitch: [240, 560], at: 0.1, fall: 0.1, gain: 0.8 },
+    ],
+  },
+  repaired: {
+    note: "One seed knocked into a crack. Comes twice a second, so it is short and soft.",
+    level: -31,
+    source: [...knock(330, 0, 0.8), ...note(587, 0.03, 0.12, 0.4)],
+  },
+  broken: {
+    note: "A wall gives way: a crack, a hollow crunch, and pieces rolling off. Look over there.",
+    level: -23,
+    carries: true,
+    source: [
+      { wave: "noise", fall: 0.05, gain: 1.2, filter: { type: "band", at: 2200, q: 0.8 } },
+      { wave: "sine", pitch: [210, 85], at: 0.02, fall: 0.3, gain: 0.45 },
+      { wave: "noise", at: 0.03, fall: 0.035, gain: 1, filter: { type: "band", at: 1000, q: 1.2 }, scatter: { count: 14, over: 0.3, spread: 0.8 } },
+      ...knock(210, 0.3, 0.5),
+      ...knock(180, 0.44, 0.35),
+      ...knock(160, 0.55, 0.2),
+    ],
+  },
+  sprinkled: {
+    note: "The sprinkler wakes up: tick, tick, tick, with a fan of water behind it.",
+    level: -30,
+    voices: 2,
+    source: [
+      ...[0, 0.16, 0.32, 0.48].flatMap((at): readonly Layer[] => [
+        { wave: "noise", at, fall: 0.02, gain: 0.7, filter: { type: "band", at: 2700, q: 2 } },
+        { wave: "noise", at: at + 0.01, attack: 0.03, fall: 0.14, gain: 0.6, filter: { type: "band", at: [3600, 2200], q: 0.7 } },
+      ]),
+      { wave: "noise", at: 0.55, attack: 0.1, hold: 0.2, fall: 0.6, gain: 0.35, filter: { type: "band", at: [3000, 1800], q: 0.6 } },
+      { wave: "sine", pitch: [700, 1300], at: 0.5, fall: 0.05, gain: 0.25, scatter: { count: 9, over: 0.7, spread: 0.6 } },
+    ],
+  },
+
+  // --- Crows ---
+  crowCall: {
+    note: "Caw, caw. One is coming in over the fence, and this is the side it comes from.",
+    level: -25,
+    voices: 2,
+    source: [...caw(0, 560, 0.13), ...caw(0.3, 520, 0.18)],
+  },
+  crowHit: {
+    note: "A ruffle of feathers and one offended squawk. It will be back.",
+    level: -26,
+    source: [
+      ...caw(0, 840, 0.03),
+      { wave: "noise", fall: 0.05, gain: 0.8, filter: { type: "band", at: 1300, q: 0.9 }, scatter: { count: 7, over: 0.2, spread: 0.5 } },
+    ],
+  },
+  crowKilled: {
+    note: "A puff of feathers and a caw that runs out of air.",
+    level: -24,
+    source: [
+      { wave: "sine", pitch: [240, 760], fall: 0.14, gain: 0.7 },
+      { wave: "saw", pitch: [700, 620, 300], attack: 0.015, hold: 0.06, fall: 0.3, gain: 0.8, filter: { type: "band", at: [1500, 900], q: 1.3 }, vibrato: { hertz: 46, depth: 0.1 } },
+      { wave: "noise", attack: 0.02, fall: 0.35, gain: 0.7, filter: { type: "band", at: [1800, 700], q: 0.7 } },
+    ],
+  },
+
+  // --- Moving and pointing ---
+  rolled: {
+    note: "A tumble through grass: cloth, air, and feet landing.",
+    level: -30,
+    source: [
+      { wave: "noise", attack: 0.07, hold: 0.04, fall: 0.18, gain: 0.9, filter: { type: "band", at: [600, 1500, 700], q: 0.7 } },
+      { wave: "sine", pitch: [150, 80], at: 0.24, fall: 0.09, gain: 0.6 },
+      { wave: "noise", at: 0.24, fall: 0.07, gain: 0.5, filter: { type: "low", at: 900 } },
+    ],
+  },
+  pinged: {
+    note: "Two clear drops, going up: look here.",
+    level: -24,
+    carries: true,
+    voices: 2,
+    source: [...ring(880, 0.25, 0, 0.8), ...ring(1175, 0.5, 0.11)],
+  },
+  pingedDanger: {
+    note: "Three quick hard notes: I need you now. Lower than the stove alarm, so nobody mixes them up.",
+    level: -20,
+    carries: true,
+    voices: 2,
+    source: [0, 0.11, 0.22].flatMap((at, index): readonly Layer[] => [
+      { wave: "triangle", pitch: index === 2 ? 740 : 587, at, attack: 0.004, hold: 0.04, fall: index === 2 ? 0.35 : 0.07 },
+      { wave: "saw", pitch: index === 2 ? 370 : 294, at, attack: 0.004, hold: 0.04, fall: index === 2 ? 0.25 : 0.06, gain: 0.4, filter: { type: "low", at: 1600 } },
+    ]),
   },
 
   // --- Walking ---
@@ -389,6 +554,18 @@ export const SOUNDS = named({
       ...ring(1568, 0.4, 0.27, 0.5),
     ],
   },
+  boughtTech: {
+    note: "Something big for the farm: coins on the counter, and a proud chord.",
+    level: -23,
+    voices: 2,
+    source: [
+      ...ring(1175, 0.2, 0, 0.5),
+      ...ring(1568, 0.25, 0.08, 0.5),
+      ...knock(180, 0.16, 0.7),
+      ...[392, 523, 659].flatMap((pitch, index) => note(pitch, 0.22 + index * 0.05, 0.7, 0.6)),
+      ...note(1047, 0.42, 0.8, 0.5),
+    ],
+  },
   noMoney: {
     note: "Two low wooden thuds. No, but no hard feelings.",
     level: -28,
@@ -413,6 +590,21 @@ export const LOOPS = named({
       { wave: "noise", fall: 0.012, gain: 1.2, filter: { type: "band", at: 3000, q: 1.5 }, scatter: { count: 90, over: 4, spread: 0.7 } },
       { wave: "sine", pitch: [240, 420], fall: 0.05, gain: 0.25, scatter: { count: 26, over: 4, spread: 0.5 } },
     ],
+  },
+  wings: {
+    note: "A crow close by: slow, soft wing beats overhead.",
+    level: -34,
+    seconds: 0.84,
+    source: [...flap(0.02, 1), ...flap(0.3, 0.85), ...flap(0.58, 0.95)],
+  },
+  chew: {
+    note: "A slug working through a wall: wet, hollow bites. Go and shoot it.",
+    level: -32,
+    seconds: 1.3,
+    source: [0.02, 0.45, 0.83].flatMap((at, index): readonly Layer[] => [
+      { wave: "noise", at, fall: 0.04, gain: 0.9, filter: { type: "band", at: 1100 - index * 120, q: 1.3 }, scatter: { count: 7, over: 0.13, spread: 0.6 } },
+      { wave: "sine", pitch: [190, 110], at: at + 0.02, fall: 0.12, gain: 0.45 },
+    ]),
   },
   alarm: {
     note: "Beep beep. It cuts through a fight, and stops the moment you get there.",

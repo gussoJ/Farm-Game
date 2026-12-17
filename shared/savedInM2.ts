@@ -1,0 +1,31 @@
+/** Exactly what milestone 2 saved, written out by hand so it can never change along with the code. */
+export const SAVED_IN_M2 = {
+  version: 2,
+  day: 9,
+  phase: "night",
+  secondsLeft: 88.25,
+  money: 642,
+  raises: 2,
+  streak: 1,
+  seeds: { carrot: 5, tomato: 3, pumpkin: 1 },
+  crops: { carrot: 11, tomato: 6, pumpkin: 4 },
+  byproducts: { carrot: 41, tomato: 17, pumpkin: 23 },
+  order: { soup: 1, sauce: 1, pie: 1 },
+  crate: { soup: 0, sauce: 0, pie: 0 },
+  stoves: [null, null],
+  tiles: [
+    { crop: "carrot", grown: 1, watered: true },
+    { crop: "tomato", grown: 3, watered: false },
+    { crop: "pumpkin", grown: 2, watered: true },
+    ...Array.from({ length: 21 }, () => ({ crop: null, grown: 0, watered: false })),
+  ],
+  slugs: [
+    { id: 70, x: -7.5, z: -4, hp: 15, eating: 0, full: false },
+    { id: 72, x: -3.5, z: 9, hp: 20, eating: 0, full: true },
+  ],
+  slugsToCome: 3,
+  nextSlugIn: 4.5,
+  report: { harvested: 8, eaten: 1, trampled: 0, burnt: 1, earned: 156, tips: 26, orderMet: true, raised: false },
+  nextId: 73,
+  random: -1234567,
+};

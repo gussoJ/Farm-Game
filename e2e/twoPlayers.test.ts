@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
-import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH } from "../shared/tuning";
+import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH, WORKBENCH } from "../shared/tuning";
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -119,11 +119,15 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
   await one.mouse.up();
 
   await expect.poll(async () => Number(await seeds(two).innerText())).toBeLessThan(before);
-  // Several seeds can go in, and each count arrives a moment apart, so wait until both have settled on the same one.
-  await expect.poll(async () => (await seeds(one).innerText()) === (await seeds(two).innerText())).toBe(true);
-  const settled = await seeds(two).innerText();
-  await one.waitForTimeout(OVERLAY_REFRESH_MS);
-  expect([await seeds(one).innerText(), await seeds(two).innerText()]).toEqual([settled, settled]);
+  // Several seeds can go in, one after another. Once nothing changes any more, both must show the same number.
+  const counts = async () => [await seeds(one).innerText(), await seeds(two).innerText()];
+  await expect(async () => {
+    const earlier = await counts();
+    await one.waitForTimeout(OVERLAY_REFRESH_MS);
+    const now = await counts();
+    expect(now).toEqual(earlier);
+    expect(now[0]).toBe(now[1]);
+  }).toPass();
 });
 
 test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
@@ -151,6 +155,24 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   await one.keyboard.press("KeyE");
 
   await expect(water).toHaveText("6");
+});
+
+test("a crossbow one player makes costs the farm's shared carrots, and both can carry it", async ({ browser }) => {
+  const one = await createFarm(browser);
+  const two = await followInvite(browser, one, "Bob");
+  await startDay(one, two);
+  await openOverlay(one);
+  const carrots = (page: Page) => page.locator("#stores").getByText(/^\d+$/).first();
+  await expect(carrots(two)).toHaveText("4");
+
+  await walkTo(one, { x: WORKBENCH.x + 1.6, z: WORKBENCH.z });
+  await expect(one.locator("#prompt")).toHaveText("E: Make a Carrot Crossbow for 4 carrots");
+  await one.keyboard.press("KeyE");
+
+  for (const page of [one, two]) {
+    await expect(carrots(page)).toHaveText("0");
+    await expect(page.getByRole("button", { name: /crossbow/i })).toBeVisible();
+  }
 });
 
 test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {

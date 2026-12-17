@@ -1,7 +1,8 @@
 import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
-import type { Player } from "../../shared/state";
+import type { Player, Point } from "../../shared/state";
+import { inStock, solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -11,8 +12,9 @@ import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
-import { createPrediction, type Prediction } from "./net/prediction";
+import { createWalker, type Walker } from "./net/walker";
 import type { Actor, GameScene } from "./scene/scene";
+import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
 import { createHud } from "./ui/hud";
@@ -21,7 +23,9 @@ import { createHud } from "./ui/hud";
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, carrying, chopping }: Player) => ({
+const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player, farm: View) => ({
+  emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
+  rolling: roll > 0,
   ...{ slot, tool, hp, carrying, chopping },
   downed: hp === 0,
   revive: revive / REVIVE_SECONDS,
@@ -53,9 +57,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const unusedHud = hudElement.cloneNode(true);
   const clock = createServerClock();
   let status: Status = "connecting";
-  let prediction: Prediction | null = null;
+  let walker: Walker | null = null;
   let partnerTrack: Track = createTrack();
-  let slugTracks = new Map<number, Track>();
+  /** Slugs and crows never share an id. */
+  let enemyTracks = new Map<number, Track>();
   let started = false;
   let partnerBefore: Player | undefined;
 
@@ -69,16 +74,14 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     onEvent: (event) => {
       const alreadyShown = early.confirm(event, performance.now());
       scene.react(event, alreadyShown ? "confirmed" : "server");
-      if (!alreadyShown) audio.react(event, client.self()?.slot);
       const view = client.view();
-      if (view) hud?.react(event, view);
+      if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? []);
+      const slot = client.self()?.slot;
+      if (view && slot !== undefined) hud?.react(event, view, slot);
     },
   });
   const early = createEarly(client.ping);
-  const movement = trackMovement((input) => {
-    if (!prediction) return;
-    client.send({ type: "move", ...input, seq: prediction.setInput(input, performance.now()) });
-  }, signal);
+  const movement = trackMovement((input) => walker?.press(input, performance.now()), signal);
   /** Sends an action, and shows at once what the rules say it will do. */
   const act = (action: Action) => {
     // Nothing can be sent now, so nothing may look as if it worked.
@@ -88,17 +91,25 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const event = view && self && early.foresee(view, self, action, performance.now());
     if (event) {
       scene.react(event, "early");
-      audio.react(event, self.slot);
+      audio.react(event, self.slot, view.players);
     }
     client.send(action);
   };
-  const controls = createControls({ canvas, send: act, groundAt: scene.groundAt, signal });
+  const controls = createControls({
+    canvas,
+    send: act,
+    groundAt: scene.groundAt,
+    roll: (facing) => walker?.roll(facing, performance.now()),
+    signal,
+  });
   let hud: ReturnType<typeof createHud> | null = null;
 
   function changeStatus(next: Status): void {
     status = next;
     onStatus(next);
     if (next !== "connected") return;
+    const self = client.self();
+    if (!started && self) controls.takeUp(self.tool);
     controls.resend();
     if (started) return;
     started = true;
@@ -113,6 +124,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onPickDish: controls.pickDish,
       onBuy: (crop, count) => {
         client.send({ type: "buy", crop, count });
+      },
+      onPickSlot: controls.pickSlot,
+      onPickRecipe: controls.pickRecipe,
+      onBuyTech: (tech) => {
+        client.send({ type: "buyTech", tech });
       },
     });
     if (withBot) startBot(code, signal);
@@ -133,28 +149,27 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const partner = client.partner();
     if (joined) {
       partnerTrack = createTrack();
-      slugTracks = new Map();
+      enemyTracks = new Map();
       early.clear();
-      prediction = self ? createPrediction(self) : null;
+      walker = self ? createWalker(self, now, act) : null;
       // Keys may already be held when a dropped connection comes back.
-      const held = movement.direction();
-      if (prediction) client.send({ type: "move", ...held, seq: prediction.setInput(held, now) });
+      walker?.press(movement.direction(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
     audio.setPhase(view.phase);
     if (joined) clock.restart();
     clock.hear(view.tick, now);
-    if (self) prediction?.reconcile(self);
+    if (self) walker?.reconcile(self);
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const slug of view.slugs) {
-      const track = slugTracks.get(slug.id) ?? createTrack();
-      track.push(view.tick, { ...slug, angle: 0 });
-      tracked.set(slug.id, track);
+    for (const { id, x, z } of [...view.slugs, ...view.crows]) {
+      const track = enemyTracks.get(id) ?? createTrack();
+      track.push(view.tick, { x, z, angle: 0 });
+      tracked.set(id, track);
     }
-    slugTracks = tracked;
+    enemyTracks = tracked;
   }
 
   const overlay = createOverlay();
@@ -188,24 +203,26 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     overlay.countFrame();
     const known = client.view();
     const knownSelf = client.self();
-    if (!known || !knownSelf || !prediction) return;
+    if (!known || !knownSelf || !walker) return;
     const view = early.apply(known, knownSelf, now);
     const self = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
 
     const partner = client.partner();
-    const at = prediction.step(now, seconds, walkingSpeed(self.hp));
+    const at = walker.frame(now, { speed: walkingSpeed(self.hp), solids: solidsOf(view) });
     const pointing = controls.update(view, self, at, now);
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool }];
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view), rolling: walker.isRolling() }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, ...looks(partner) });
+      actors.push({ ...partnerPose, ...looks(partner, view) });
     }
 
+    const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
+    audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);
     scene.render({
       seconds,
       self: self.slot,
@@ -213,7 +230,18 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       focus: at,
       aim: pointing.aim,
       actors,
-      slugs: view.slugs.map((slug) => ({ ...(slugTracks.get(slug.id)?.at(tick) ?? slug), id: slug.id, eating: slug.eating > 0 })),
+      slugs: view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, eating: slug.eating > 0, full: slug.full, slowed: slug.slowed > 0 })),
+      crows: view.crows.map((crow) => ({
+        ...spotOf(crow),
+        ...{ id: crow.id, height: crow.height, full: crow.full },
+        ...{ eating: crow.eating > 0, scared: crow.scared > 0, slowed: crow.slowed > 0 },
+      })),
+      structures: view.structures,
+      weapons: view.weapons,
+      tech: view.tech,
+      // With none left there is nothing to show a ghost of, only things to pick up.
+      build: pointing.build?.click === "nothing" && inStock(view, pointing.build.item) === 0 ? null : pointing.build,
+      aimDistance: self.aimDistance,
       tiles: view.tiles,
       highlight: pointing.highlight,
       target: pointing.target,
@@ -233,6 +261,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       prompt: pointing.prompt,
       crop: pointing.crop,
       recipe: pointing.recipe,
+      craft: pointing.craft,
+      build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,
     });

@@ -2,18 +2,20 @@ import { stepCombat } from "./combat";
 import { stepKitchen } from "./kitchen";
 import { movePlayers } from "./movement";
 import { endNight, startDayIfReady, stepClock } from "./phases";
+import { stepCrows } from "./crows";
 import { stepSlugs } from "./slugs";
 import type { World } from "./state";
+import { solidsOf } from "./structures";
 import { BOTH_DOWN_CROPS_LOST, PLAYER_SLOTS } from "./tuning";
 
 function stepNight(world: World, seconds: number): World {
-  const { farm, events } = stepSlugs(world.farm, world.players, seconds);
+  const { farm, events } = stepCrows(stepSlugs(world.farm, world.players, seconds), seconds);
   return { ...world, farm, events: [...world.events, ...events] };
 }
 
 /** Moves the whole farm forward. New events are added to `events`; the caller clears them once sent. */
 export function stepWorld(world: World, seconds: number): World {
-  const moved = { ...world, players: movePlayers(world.players, seconds) };
+  const moved = { ...world, players: movePlayers(world.players, seconds, solidsOf(world.farm)) };
   // No solo progress: with one player here they can walk around, but time stands still.
   if (moved.players.length < PLAYER_SLOTS.length) return moved;
   if (moved.farm.phase === "morning") return startDayIfReady(moved);

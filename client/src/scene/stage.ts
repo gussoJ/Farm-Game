@@ -38,7 +38,6 @@ const CAMERA_RATE = 7;
 const MOOD_RATE = 0.8;
 /** How far the view leans toward the aim, as a share of the distance to the pointer. */
 const LOOK_AHEAD = 0.12;
-const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 const SUN_OFFSET = new Vector3(-9, 16, 8);
 /** Half the width of the area that gets shadows, in meters. Follows the camera. */
 const SHADOW_REACH = 17;
@@ -53,13 +52,16 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
 const STILL: Offset = { x: 0, y: 0 };
 /** Warm pools of light at night: where, and how strong. */
 const LAMPS = [
-  { x: 5.8, y: 2.4, z: -11.8, strength: 34 },
+  // Inside the barn, so it shines out over the gate.
+  { x: 5.8, y: 1.8, z: -14.4, strength: 26 },
   // Just in front of the torch at the well.
   { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
+  // In front of the workbench, beside its torch.
+  { x: -7.7, y: 4.6, z: 5.2, strength: 27 },
   // Between the two torches of the gateway.
   { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
-  // In front of the counter, between its two torches.
-  { x: 5.2, y: 2.5, z: -7.1, strength: 26 },
+  // In front of the counter, between its two torches, and high enough not to dazzle whoever cooks there.
+  { x: 5.2, y: 4.8, z: -7.2, strength: 40 },
 ] as const;
 
 export interface Pixel {
@@ -127,6 +129,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const raycaster = new Raycaster();
   const screen = new Vector2();
   const hit = new Vector3();
+  const level = new Plane(new Vector3(0, 1, 0), 0);
 
   function blendMood(mood: Mood, seconds: number): void {
     const ease = 1 - Math.exp(-MOOD_RATE * seconds);
@@ -174,12 +177,20 @@ export function createStage(canvas: HTMLCanvasElement) {
       resize();
     },
     add: (...objects: Object3D[]) => scene.add(...objects),
+    /** Builds the shaders of everything in the scene, hidden or not, so nothing stutters when it first shows. */
+    prepare(): void {
+      // Shaders depend on what they draw into.
+      renderer.setRenderTarget(composer.readBuffer);
+      renderer.compile(scene, camera);
+      renderer.setRenderTarget(null);
+    },
 
-    /** Where a spot on the screen touches the ground. */
-    groundAt: (clientX: number, clientY: number): Point | null => {
+    /** Where a spot on the screen touches the ground, or is at some height above it. */
+    groundAt: (clientX: number, clientY: number, height = 0): Point | null => {
       screen.set((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
       raycaster.setFromCamera(screen, camera);
-      return raycaster.ray.intersectPlane(GROUND, hit) ? { x: hit.x, z: hit.z } : null;
+      level.constant = -height;
+      return raycaster.ray.intersectPlane(level, hit) ? { x: hit.x, z: hit.z } : null;
     },
 
     /** Where a spot on the ground appears on the screen, in pixels. Off-screen spots land outside the window. */

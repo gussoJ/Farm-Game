@@ -1,6 +1,6 @@
 import type { SettingsStore } from "../settings";
 import { leveled } from "./loudness";
-import { loopChanges, makeRoom, type Placement, varyPitch, volumeCurve } from "./mix";
+import { isDoubled, loopChanges, makeRoom, type Placement, varyPitch, volumeCurve } from "./mix";
 import { type Loop, type LoopName, LOOPS, type Sound, type SoundName, SOUNDS } from "./sounds";
 import { generate, RATE } from "./synth";
 
@@ -8,7 +8,7 @@ import { generate, RATE } from "./synth";
 const USUAL_VOICES = 3;
 /** Time constant of every fade, in seconds. Short enough to feel instant, long enough not to click. */
 const FADE = 0.012;
-/** Keeps the densest night fight, at full volume, about 2 decibels short of clipping. Measured, so no limiter is needed. */
+/** Keeps the densest night fight, at full volume, about 1.4 decibels short of clipping. Measured over whole simulated nights, so no limiter is needed. */
 const HEADROOM = 0.8;
 const HERE: Placement = { gain: 1, pan: 0 };
 
@@ -17,6 +17,8 @@ interface Voice {
   readonly volume: GainNode;
   readonly side: StereoPannerNode;
   readonly gain: number;
+  /** When it starts, on the audio clock. */
+  readonly at: number;
 }
 
 /** Too close to hear the difference, so not worth telling the audio hardware about. */
@@ -87,8 +89,9 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     const side = new StereoPannerNode(context, { pan });
     if (loop) volume.gain.setTargetAtTime(gain, context.currentTime, FADE);
     source.connect(volume).connect(side).connect(effects);
-    source.start(context.currentTime + wait);
-    return { source, volume, side, gain };
+    const at = context.currentTime + wait;
+    source.start(at);
+    return { source, volume, side, gain, at };
   }
 
   function stop({ source, volume }: Voice): void {
@@ -123,6 +126,7 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     // A new output is still starting up, but will play this. One that was paused would save it all up for later.
     if (!output || (output.context.state !== "running" && output.context.currentTime > 0)) return;
     const playing = voices.get(name) ?? [];
+    if (isDoubled(playing, placement.gain, output.context.currentTime + wait)) return;
     const room = makeRoom(playing.map(({ gain }) => gain), placement.gain, SOUNDS[name].voices ?? USUAL_VOICES);
     const voice = room.play ? start(name, placement, false, wait) : null;
     if (!voice) return;

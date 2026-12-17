@@ -1,6 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
+import { WEAPON_NAMES } from "../names";
 import { element, setText } from "./elements";
 import { completesOrder, streakText, tipFor } from "./order";
 import { vanIsHere } from "../../../shared/economy";
@@ -34,6 +35,12 @@ export function newsFor(event: GameEvent, view: View): News | null {
       if (event.raised) return { title: "Pay raise!", detail: `Every dish now pays ${Math.round(view.raises * RAISE_SHARE * 100)}% more, for good.`, party: true };
       if (event.orderMet) return { title: "Full order", detail: `${streakText(view)}.`, party: false };
       return { title: "The van left without the full order", detail: "Tomorrow is a new chance. Raises are never lost.", party: false };
+    }
+    case "crafted": {
+      if (event.recipe === "wall") return null;
+      const name = WEAPON_NAMES[event.recipe];
+      if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: "Better for both of you, right away.", party: false };
+      return { title: `You have a ${name}!`, detail: "Both of you can use it. Press 3 to switch weapons.", party: false };
     }
     default:
       return null;

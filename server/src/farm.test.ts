@@ -14,11 +14,16 @@ import {
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
+  PLAYER_RADIUS,
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
-import type { Player, World } from "../../shared/state";
+import { SAVED_IN_M2 } from "../../shared/savedInM2";
+import { squareAt } from "../../shared/field";
+import { isInside } from "../../shared/movement";
+import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
 interface FakeConnection {
@@ -219,6 +224,23 @@ describe("a player who drops out with a dish in hand", () => {
   });
 });
 
+test("someone whose spot was built on while they were away comes back next to it, not inside the wall", () => {
+  const ann = join("ann");
+  join("bob");
+  leave(ann);
+  const inside = farm as unknown as { world: World };
+  const square = squareAt(newPlayer(0, "Ann"));
+  if (square === null) throw new Error("no square there");
+  const wall: Structure = { id: 1, kind: "wall", square, hp: 100, cooldown: 0 };
+  inside.world = { ...inside.world, farm: { ...inside.world.farm, structures: [wall] } };
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  const back = welcome.view.players.find((player) => player.slot === 0);
+  expect(back && solidsOf({ structures: [wall] }).some((box) => isInside(back, box, PLAYER_RADIUS))).toBe(false);
+});
+
 test("only ticks while someone is on the farm", () => {
   const ann = join("ann");
   const bob = join("bob");
@@ -284,9 +306,50 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   expect(welcome.view).toMatchObject({ day: 5, crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 2, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 3, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-2")).toEqual(before);
+  expect(saved.get("save-before-version-3")).toEqual(before);
+});
+
+test("a farm saved in milestone 2 opens with everything it had, and the old save is kept", async () => {
+  const before = { farm: SAVED_IN_M2, seats: { 1: tokenOf("bob") } };
+  saved.set("save", before);
+  farm = await boot();
+
+  const [welcome] = join("bob", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  const { day, money, raises, seeds, crops, byproducts } = SAVED_IN_M2;
+  expect(welcome.slot).toBe(1);
+  expect(welcome.view).toMatchObject({ day, money, raises, seeds, crops, byproducts, structures: [], crows: [] });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 3, money } });
+  expect(saved.get("save-before-version-3")).toEqual(before);
+});
+
+test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+
+  say(ann, { type: "ping", t: 5 });
+  expect(ann.received.at(-1)).toEqual({ type: "pong", t: 5 });
+  say(ann, { type: "ping", x: 1, z: 9 });
+  vi.advanceTimersByTime(100);
+
+  const events = snapshots(bob).flatMap((snapshot) => snapshot.events ?? []);
+  expect(events).toEqual([{ type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 9 }]);
+});
+
+test("a player who drops out in the middle of a roll comes back standing still", () => {
+  const ann = join("ann");
+  join("bob");
+  say(ann, { type: "roll", x: 1, z: 0, seq: 1 });
+  vi.advanceTimersByTime(100);
+  leave(ann);
+
+  const [welcome] = join("ann").received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, nextMove: null, input: { x: 0, z: 0 } });
 });
 
 test("a save from an unknown version is left alone", async () => {

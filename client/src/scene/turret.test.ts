@@ -1,0 +1,15 @@
+import { describe, expect, test } from "vitest";
+import { TURRET } from "../../../shared/tuning";
+import { targetOf } from "./turret";
+
+const post = { x: 0, z: 0 };
+
+describe("targetOf", () => {
+  test("picks the nearest slug, as the rules do", () => {
+    expect(targetOf(post, [{ x: 5, z: 0 }, { x: 0, z: -2 }])).toEqual({ x: 0, z: -2 });
+  });
+
+  test("sees nothing beyond its range", () => {
+    expect(targetOf(post, [{ x: TURRET.range + 0.1, z: 0 }])).toBeNull();
+  });
+});

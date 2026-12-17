@@ -1,6 +1,6 @@
 import { stepWorld } from "./simulation";
-import { EMPTY_TILE, type Farm, newFarm, newPlayer, type Player, type World } from "./state";
-import { DAY_SECONDS, TICK_HZ } from "./tuning";
+import { type Crow, EMPTY_TILE, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
+import { CROW, DAY_SECONDS, NIGHT_SECONDS, SLUG, TICK_HZ, WALL } from "./tuning";
 
 /** A farm with nothing planted, so tests only meet the crops they put there. */
 export function bareFarm(): Farm {
@@ -31,4 +31,19 @@ export function playerIn(world: World, slot: number): Player {
   const found = world.players.find((player) => player.slot === slot);
   if (!found) throw new Error(`no player ${slot}`);
   return found;
+}
+
+/** The middle of a night that brings nobody by itself. */
+export const QUIET_NIGHT = { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: 0, crowsToCome: 0 } as const;
+
+export function aSlug(changes: Partial<Slug> = {}): Slug {
+  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, slowed: 0, ...changes };
+}
+
+export function aCrow(changes: Partial<Crow> = {}): Crow {
+  return { id: 2, x: 0, z: 0, hp: CROW.hp, eating: 0, full: false, slowed: 0, height: CROW.height, scared: 0, ...changes };
+}
+
+export function aStructure(changes: Partial<Structure> = {}): Structure {
+  return { id: 3, kind: "wall", square: 0, hp: WALL.hp, cooldown: 0, ...changes };
 }

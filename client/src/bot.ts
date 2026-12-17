@@ -8,10 +8,13 @@ const THINK_MS = 150;
 const FOLLOW_DISTANCE = 3.5;
 /** Close enough to a goal to stop walking, in meters. */
 const CLOSE_ENOUGH = 1.2;
+/** Smallest change of aim worth a message, in radians and in meters. */
+const AIM_STEP = 0.04;
+const FAR_STEP = 0.5;
 
 /**
  * A simple partner for testing alone, switched on with `?bot=1`. It joins like any other player:
- * follows, waters nearby crops, shoots nearby slugs and revives. It has no special powers.
+ * follows, waters nearby crops, shoots nearby slugs and crows, and revives. It has no special powers.
  */
 export function startBot(code: string, signal: AbortSignal): void {
   const bot = joinFarm({
@@ -25,6 +28,7 @@ export function startBot(code: string, signal: AbortSignal): void {
   let walking: MoveInput = { x: 0, z: 0 };
   let tool: Tool | null = null;
   let firing = false;
+  let aimed = { angle: Infinity, distance: Infinity };
 
   const hold = (next: Tool) => {
     if (tool === next) return;
@@ -46,8 +50,15 @@ export function startBot(code: string, signal: AbortSignal): void {
     bot.send({ type: "move", ...next, seq });
   };
 
+  const aim = (from: Point, to: Point) => {
+    const next = { angle: Math.atan2(to.z - from.z, to.x - from.x), distance: distance(from, to) };
+    if (Math.abs(next.angle - aimed.angle) < AIM_STEP && Math.abs(next.distance - aimed.distance) < FAR_STEP) return;
+    aimed = next;
+    bot.send({ type: "aim", ...next });
+  };
+
   const thinking = setInterval(() => {
-    think(bot, { hold, fire, walk });
+    think(bot, { hold, fire, walk, aim });
   }, THINK_MS);
   signal.addEventListener("abort", () => {
     clearInterval(thinking);
@@ -58,9 +69,10 @@ interface Body {
   readonly hold: (tool: Tool) => void;
   readonly fire: (down: boolean) => void;
   readonly walk: (from: Point, to: Point | null) => void;
+  readonly aim: (from: Point, to: Point) => void;
 }
 
-function think(bot: FarmClient, { hold, fire, walk }: Body): void {
+function think(bot: FarmClient, { hold, fire, walk, aim }: Body): void {
   const view = bot.view();
   const self = bot.self();
   const partner = bot.partner();
@@ -80,10 +92,11 @@ function think(bot: FarmClient, { hold, fire, walk }: Body): void {
     return;
   }
 
-  const slug = nearest(self, view.slugs);
-  if (slug && total(view.byproducts) > 0 && distance(self, slug) < SHOOTER.range) {
+  // Whoever has eaten leaves by itself, and is not worth the ammo.
+  const enemy = nearest(self, [...view.slugs, ...view.crows].filter(({ full }) => !full));
+  if (enemy && total(view.byproducts) > 0 && distance(self, enemy) < SHOOTER.range) {
     hold("shooter");
-    bot.send({ type: "aim", angle: Math.atan2(slug.z - self.z, slug.x - self.x) });
+    aim(self, enemy);
     fire(true);
     return;
   }

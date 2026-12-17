@@ -1,7 +1,7 @@
 import { DISH_IDS, isOrderMet, payRate, secondsUntilVan, vanIsHere, welcomeVan } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { DishId, Phase } from "../../../shared/state";
-import { MAX_RAISES, STREAK_DAYS, VAN_ARRIVES } from "../../../shared/tuning";
+import { DUSK_SECONDS, MAX_RAISES, STREAK_DAYS, VAN_ARRIVES } from "../../../shared/tuning";
 import { worldOf } from "../net/farmClient";
 
 export interface OrderLine {
@@ -36,6 +36,22 @@ export function vanStatus(phase: Phase, secondsLeft: number): VanStatus {
   }
   const seconds = secondsUntilVan(secondsLeft);
   return { kind: "coming", seconds, progress: 1 - seconds / VAN_ARRIVES };
+}
+
+/** The van's last stretch, in seconds. The whole card comes back for it, as a reminder. */
+const ALMOST_HERE = 30;
+
+/** Changes whenever something on the card is worth another look. The clock and the falling pay are not, because they never rest. */
+export function orderNews(view: View, van: VanStatus): string {
+  const isClose = van.kind === "coming" && van.seconds <= ALMOST_HERE;
+  return JSON.stringify([orderLines(view), van.kind, isClose, view.streak, view.raises]);
+}
+
+/** How long into dusk the day's result stays up, in seconds. After that there are other things to think about. */
+const RESULT_SECONDS = 12;
+
+export function showsResult(phase: Phase, secondsLeft: number): boolean {
+  return phase === "dusk" && secondsLeft > DUSK_SECONDS - RESULT_SECONDS;
 }
 
 /** The tip for having the whole order in the crate as the van arrives. Asks the real rule, so the two cannot disagree. */

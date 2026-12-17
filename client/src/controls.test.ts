@@ -1,4 +1,9 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { squareAt, squareCenter } from "../../shared/field";
+import { viewOf } from "../../shared/snapshot";
+import type { Farm, Player } from "../../shared/state";
+import { playerIn, testWorld } from "../../shared/testWorld";
+import { MORTAR, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -9,8 +14,30 @@ function setUp() {
   const send = vi.fn();
   const game = new AbortController();
   const canvas = new EventTarget() as HTMLCanvasElement;
-  return { keys, send, game, controls: createControls({ canvas, send, groundAt: () => null, signal: game.signal }) };
+  const roll = vi.fn();
+  /** The pointer, in meters on the farm, seen from straight above. */
+  let mouse: { x: number; z: number } | null = null;
+  const controls = createControls({ canvas, send, groundAt: () => mouse, roll, signal: game.signal });
+  const point = (spot: { x: number; z: number }) => {
+    mouse = spot;
+    canvas.dispatchEvent(Object.assign(new Event("pointermove"), { clientX: 0, clientY: 0 }));
+  };
+  const click = () => {
+    canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
+    keys.release("mouse");
+    window.dispatchEvent(new Event("pointerup"));
+  };
+  return { keys, send, roll, game, controls, point, click };
 }
+
+test("after a reload the player still holds what they held", () => {
+  const { send, controls } = setUp();
+
+  controls.takeUp("mortar");
+  controls.resend();
+
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "tool", tool: "mortar" });
+});
 
 test("pausing lets go of the interact key", () => {
   const { keys, send, controls } = setUp();
@@ -34,4 +61,94 @@ test("tool keys work, but not while paused or after the game is left", () => {
   game.abort();
   keys.press("Digit3");
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+describe("on the farm", () => {
+  const armed = { weapons: { crossbow: 1, mortar: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+  function play(one: Partial<Player> = {}, farm: Partial<Farm> = armed) {
+    const world = testWorld({ farm, one });
+    const all = setUp();
+    const self = playerIn(world, 0);
+    const frame = (now = 1000, changes: Partial<Farm> = {}) => all.controls.update({ ...viewOf(world, 0), ...changes }, self, self, now);
+    frame();
+    all.send.mockClear();
+    return { ...all, frame, self };
+  }
+
+  test("pressing 3 again moves on to the next weapon, and 4 takes out something to build", () => {
+    const { keys, send } = play();
+
+    for (const key of ["Digit3", "Digit3", "Digit4"]) keys.press(key);
+
+    expect(send.mock.calls).toEqual([[{ type: "tool", tool: "shooter" }], [{ type: "tool", tool: "crossbow" }], [{ type: "tool", tool: "wall" }]]);
+  });
+
+  test("Space rolls the way the player faces, but not while they are down", () => {
+    const { keys, roll, frame, self } = play();
+    keys.press("Space");
+    frame();
+    frame();
+    expect(roll).toHaveBeenCalledExactlyOnceWith(self.angle);
+
+    const down = play({ hp: 0 });
+    down.keys.press("Space");
+    down.frame();
+    expect(down.roll).not.toHaveBeenCalled();
+  });
+
+  test("F points at where the player stands when the mouse is nowhere, even while down", () => {
+    const { keys, send, frame, self } = play({ hp: 0 });
+
+    keys.press("KeyF");
+    frame();
+    frame();
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "ping", x: self.x, z: self.z });
+  });
+
+  test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
+    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9 }, weapons: { crossbow: 0, mortar: 0 } });
+    expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });
+
+    keys.press("KeyQ");
+    expect(frame().craft).toBe("mortar");
+    keys.press("KeyE");
+    keys.release("KeyE");
+    frame();
+
+    expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
+    // Pressing once more must not spend crops on something nobody asked for, not even once it cannot get any better.
+    expect(frame().craft).toBe("mortar");
+    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length } }).craft).toBe("mortar");
+  });
+
+  test("a double-click builds once, and a later click picks up", () => {
+    const { controls, send, frame, point, click, self } = play({ x: 0, z: -5 });
+    const square = squareAt({ x: 0, z: -6.5 }) ?? -1;
+    controls.pick("wall");
+    point(squareCenter(square));
+    send.mockClear();
+    const built = { walls: 0, structures: [{ id: 1, kind: "wall", square, hp: 100, cooldown: 0 }] } as const;
+
+    click();
+    frame(1000);
+    click();
+    frame(1200, built);
+    expect(send.mock.calls.filter(([{ type }]) => type !== "aim")).toEqual([[{ type: "place", item: "wall", square }]]);
+
+    click();
+    frame(2000, built);
+    expect(send).toHaveBeenLastCalledWith({ type: "pickUp", square });
+    expect(self.hp).toBeGreaterThan(0);
+  });
+
+  test("a player who is down pings themselves, whatever the mouse is over", () => {
+    const { keys, send, frame, point, self } = play({ hp: 0 });
+    point({ x: self.x + 3, z: self.z });
+
+    keys.press("KeyF");
+    frame();
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "ping", x: self.x, z: self.z });
+  });
 });

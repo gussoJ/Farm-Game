@@ -7,8 +7,17 @@ test.each<ClientMessage>([
   { type: "join", token, name: "Gus", create: true },
   { type: "ping", t: 12.5 },
   { type: "move", x: 1, z: -1, seq: 3 },
-  { type: "aim", angle: -1.2 },
+  { type: "roll", x: 0, z: -1, seq: 4 },
+  { type: "aim", angle: -1.2, distance: 7.5 },
   { type: "tool", tool: "shooter" },
+  { type: "tool", tool: "mortar" },
+  { type: "tool", tool: "sprinkler" },
+  { type: "craft", recipe: "crossbow" },
+  { type: "craft", recipe: "wall" },
+  { type: "place", item: "turret", square: 12 },
+  { type: "pickUp", square: 0 },
+  { type: "ping", x: -3.25, z: 11 },
+  { type: "buyTech", tech: "bigCan" },
   { type: "use", tool: "can", tile: 4 },
   { type: "use", tool: "seeds", tile: 4, crop: "tomato" },
   { type: "buy", crop: "pumpkin", count: 3 },
@@ -31,7 +40,32 @@ test.each([
   ["a speed hack", '{"type":"move","x":50,"z":0,"seq":1}'],
   ["a missing axis", '{"type":"move","x":1,"seq":1}'],
   ["a missing sequence number", '{"type":"move","x":1,"z":0}'],
-  ["an angle out of range", '{"type":"aim","angle":1e300}'],
+  ["an angle out of range", '{"type":"aim","angle":1e300,"distance":1}'],
+  ["an infinite angle", '{"type":"aim","angle":1e999,"distance":1}'],
+  ["aim without a distance", '{"type":"aim","angle":1}'],
+  ["a negative distance", '{"type":"aim","angle":1,"distance":-1}'],
+  ["an infinite distance", '{"type":"aim","angle":1,"distance":1e999}'],
+  ["a distance that is text", '{"type":"aim","angle":1,"distance":"5"}'],
+  ["a roll that goes nowhere", '{"type":"roll","x":0,"z":0,"seq":1}'],
+  ["a roll at ten times the speed", '{"type":"roll","x":10,"z":0,"seq":1}'],
+  ["a roll without a number", '{"type":"roll","x":1,"z":0}'],
+  ["a recipe that does not exist", '{"type":"craft","recipe":"cannon"}'],
+  ["a recipe named after a built-in", '{"type":"craft","recipe":"toString"}'],
+  ["a recipe in a list", '{"type":"craft","recipe":["wall"]}'],
+  ["building something that cannot be built", '{"type":"place","item":"crossbow","square":1}'],
+  ["a square below zero", '{"type":"place","item":"wall","square":-1}'],
+  ["half a square", '{"type":"place","item":"wall","square":1.5}'],
+  ["a missing square", '{"type":"place","item":"wall"}'],
+  ["picking up a square that is text", '{"type":"pickUp","square":"1"}'],
+  ["picking up beyond counting", '{"type":"pickUp","square":1e300}'],
+  ["tech that does not exist", '{"type":"buyTech","tech":"laser"}'],
+  ["tech named after a built-in", '{"type":"buyTech","tech":"__proto__"}'],
+  ["a ping at no spot", '{"type":"ping"}'],
+  ["a ping with half a spot", '{"type":"ping","x":1}'],
+  ["a ping infinitely far away", '{"type":"ping","x":1e999,"z":0}'],
+  ["a ping at a spot that is text", '{"type":"ping","x":"1","z":0}'],
+  ["an infinite time", '{"type":"ping","t":1e999}'],
+  ["a list instead of a message", '[{"type":"ready","ready":true}]'],
   ["a tool that does not exist", '{"type":"tool","tool":"laser"}'],
   ["using a tool that has no tile", '{"type":"use","tool":"shooter","tile":1}'],
   ["a negative tile", '{"type":"use","tool":"can","tile":-1}'],
@@ -47,6 +81,11 @@ test.each([
   ["an oversized message", `{"type":"ping","t":1,"pad":"${"x".repeat(2000)}"}`],
 ])("rejects %s", (_name, raw) => {
   expect(parseClientMessage(raw)).toBeNull();
+});
+
+test("a heartbeat never turns into a ping on the map, whatever else it carries", () => {
+  expect(parseClientMessage('{"type":"ping","t":1,"x":2,"z":3}')).toEqual({ type: "ping", t: 1 });
+  expect(parseClientMessage('{"type":"ping","t":"now","x":2,"z":3}')).toBeNull();
 });
 
 test("names are trimmed, and hidden characters removed", () => {

@@ -1,7 +1,8 @@
 import { DISH_IDS } from "../../shared/economy";
+import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import type { CropCounts, CropId, DishId } from "../../shared/state";
+import { type CropCounts, type CropId, type DishId, NO_CROPS, type Recipe } from "../../shared/state";
 import { CROPS, DISHES } from "../../shared/tuning";
 
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
@@ -29,6 +30,41 @@ export function nextCrop(crop: CropId, seeds: CropCounts): CropId {
   const at = CROP_IDS.indexOf(crop);
   const others = [...CROP_IDS.slice(at + 1), ...CROP_IDS.slice(0, at)];
   return others.find((other) => seeds[other] > 0) ?? crop;
+}
+
+export const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "wall"];
+
+/** Whole crops that today's order still needs. A dish someone has started already has its own, and after the day the van is gone. */
+export function orderStillNeeds(view: View): CropCounts {
+  if (view.phase !== "day") return NO_CROPS;
+  const needs = DISH_IDS.flatMap((dish) => {
+    const missing = Math.max(0, view.order[dish] - underWay(view, dish));
+    return (Object.entries(DISHES[dish].needs) as [CropId, number][]).map(([crop, count]) => [crop, count * missing] as const);
+  });
+  const sum = (crop: CropId) => needs.reduce((total, [each, count]) => (each === crop ? total + count : total), 0);
+  return { carrot: sum("carrot"), tomato: sum("tomato"), pumpkin: sum("pumpkin") };
+}
+
+/** Crops that would be too few for today's order if this were made now. Nothing for what cannot be made anyway. */
+export function takenFromOrder(view: View, recipe: Recipe): readonly { readonly crop: CropId; readonly needed: number; readonly left: number }[] {
+  const cost = craftCost(view, recipe);
+  if (!cost || !canAfford(view, recipe)) return [];
+  const needs = orderStillNeeds(view);
+  return CROP_IDS.map((crop) => ({ crop, needed: needs[crop], left: view.crops[crop] - cost[crop] })).filter(
+    ({ crop, needed, left }) => cost[crop] > 0 && left < needed,
+  );
+}
+
+/** What the workbench offers by default: a weapon the farm can pay for, then a wall, then whatever to save up for. */
+export function suggestRecipe(view: View): Recipe {
+  return RECIPES.find((recipe) => canAfford(view, recipe)) ?? RECIPES.find((recipe) => craftCost(view, recipe)) ?? "wall";
+}
+
+/** The next thing the workbench can make, leaving out weapons that are as good as they get. */
+export function nextRecipe(recipe: Recipe, view: View): Recipe {
+  const at = RECIPES.indexOf(recipe);
+  const others = [...RECIPES.slice(at + 1), ...RECIPES.slice(0, at)];
+  return others.find((other) => craftCost(view, other)) ?? recipe;
 }
 
 export function nextDish(dish: DishId): DishId {

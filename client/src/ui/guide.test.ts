@@ -26,7 +26,7 @@ function hint({ farm = {}, self = {}, partner = {}, tool = "seeds", hasFought = 
   const spot = { x: SPAWN_X[0], z: -2.5 };
   const me = { ...spot, ...self };
   const world = testWorld({ farm: { tiles: start.tiles, order, ...farm }, one: slot === 0 ? me : partner, two: slot === 0 ? partner : me });
-  return hintFor(viewOf(world, 0), playerIn(world, slot), tool, { fought: hasFought, walked: hasWalked });
+  return hintFor(viewOf(world, 0), playerIn(world, slot), tool, new Set([...(hasFought ? (["fight"] as const) : []), ...(hasWalked ? (["walk"] as const) : [])]));
 }
 
 describe("the first day", () => {
@@ -87,10 +87,15 @@ describe("the first day", () => {
 describe("the first night", () => {
   test("gets the weapon out at dusk, and explains shooting until a slug is down", () => {
     expect(hint({ farm: { phase: "dusk" } })?.detail).toBe("Press [3] for the Seed Shooter.");
-    expect(hint({ farm: { phase: "dusk" }, tool: "shooter" })).toBeNull();
+    expect(hint({ farm: { phase: "dusk", crops: NO_CROPS }, tool: "shooter" })).toBeNull();
     expect(hint({ farm: { phase: "night" }, tool: "shooter" })?.title).toBe("Guard the plants");
     expect(hint({ farm: { phase: "night" }, tool: "shooter", hasFought: true })).toBeNull();
   });
+});
+
+test("advice about the farm itself comes before advice about defending it", () => {
+  expect(hint({ farm: { walls: 1 } })?.title).toBe("Cook the first order");
+  expect(hint({ farm: { phase: "dusk", walls: 1 }, tool: "shooter" })?.title).toBe("Place the Pumpkin Wall");
 });
 
 describe("the second day", () => {
@@ -104,20 +109,18 @@ describe("the second day", () => {
     expect(hint({ farm: { day: 2, tiles: [...dry.slice(0, 7), { ...young, watered: true }, ...dry.slice(8)], report } })).toBeNull();
   });
 
-  test("is the last one with hints", () => {
+  test("is the last one with hints about farming", () => {
     expect(hint({ farm: { day: 3, tiles: ripe } })).toBeNull();
-    expect(hint({ farm: { day: 3, phase: "night" } })).toBeNull();
   });
 });
 
 test("says why nothing moves while the partner is gone, on any day", () => {
   const alone = { ...testWorld({ farm: { day: 9 } }), players: testWorld().players.slice(0, 1) };
 
-  expect(hintFor(viewOf(alone, 0), playerIn(alone, 0), "seeds", { walked: true, fought: true })?.title).toBe("Time is stopped");
+  expect(hintFor(viewOf(alone, 0), playerIn(alone, 0), "seeds", new Set())?.title).toBe("Time is stopped");
 });
 
-test("nothing is explained in the morning or to a downed player", () => {
+test("nothing is explained in the morning or once there is nothing left to do", () => {
   expect(hint({ farm: { phase: "morning" } })).toBeNull();
-  expect(hint({ self: { hp: 0 } })).toBeNull();
   expect(hint({ farm: { tiles: start.tiles.map(() => EMPTY_TILE), seeds: NO_CROPS, crate: { ...NO_DISHES, soup: 1 } } })).toBeNull();
 });

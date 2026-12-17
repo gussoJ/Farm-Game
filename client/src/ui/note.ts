@@ -1,0 +1,97 @@
+import { squareCenter, tileAt } from "../../../shared/field";
+import type { View } from "../../../shared/snapshot";
+import type { Buildable, Player, Recipe, Slot, Tool } from "../../../shared/state";
+import { canPickUp, canPlace, inStock } from "../../../shared/structures";
+import { PLAYER_SLOTS, WALL } from "../../../shared/tuning";
+import { ammoFor, isWeapon } from "../../../shared/weapons";
+import type { BuildSpot } from "../controls";
+import { BUILD_NAMES, countCrops } from "../names";
+import { worldOf } from "../net/farmClient";
+import { takenFromOrder } from "../recipe";
+import { isBuildable } from "../toolbelt";
+import { onChange } from "./draw";
+import { element, setText } from "./elements";
+import { ammoName } from "./hotbar";
+
+export interface Note {
+  /** A click does what the text says, a hint explains why it does nothing, and a warning is about what E would do. */
+  readonly kind: "click" | "hint" | "warning";
+  readonly text: string;
+  /** How many of the thing in hand can still be placed. Null if that is not the point. */
+  readonly left: number | null;
+}
+
+/** Why nothing can be built or picked up here. Asks the real rule what would work from closer by. */
+function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
+  const world = worldOf(view);
+  const closer = { ...self, ...squareCenter(square) };
+  const standing = view.structures.find((each) => each.square === square);
+  const isOnSoil = tileAt(squareCenter(square)) !== null;
+  if (standing && canPickUp(world, closer, square)) return "Too far away. Walk closer";
+  if (view.phase === "night" && (standing?.kind ?? item) !== "wall") return "Only walls can be moved at night";
+  if (inStock(view, item) === 0) return "None left to place. Click one to move it";
+  if (canPlace(world, closer, item, square)) return "Too far away. Walk closer";
+  if (item === "sprinkler") return "Sprinklers go on the field";
+  if (isOnSoil) return "Keep the field free for crops";
+  const without = (slot?: Slot) => canPlace({ ...world, players: slot === undefined ? [] : world.players.filter((each) => each.slot !== slot) }, closer, item, square);
+  if (without(self.slot)) return "You are standing there";
+  const partner = view.players.find(({ slot }) => slot !== self.slot);
+  return without() ? `${partner?.name ?? "Someone"} is standing there` : "There is no room here";
+}
+
+const placeWords = (item: Buildable): string => `Place the ${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+
+function buildNote(view: View, self: Player, item: Tool & BuildSpot["item"], spot: BuildSpot | null): Note {
+  const left = inStock(view, item);
+  if (view.players.length < PLAYER_SLOTS.length) return { kind: "hint", text: "Building waits for your partner", left };
+  if (!spot) return { kind: "hint", text: "Point at a square close to you", left };
+  const standing = view.structures.find((each) => each.square === spot.square);
+  if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
+  if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, spot), left };
+  const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
+  return { kind: "click", text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+}
+
+/** Crafting may take what the order needs, but not without saying so first. */
+function orderWarning(view: View, recipe: Recipe): Note | null {
+  const [short] = takenFromOrder(view, recipe);
+  if (!short) return null;
+  const { crop, needed, left } = short;
+  const rest = left === 0 ? "none" : `only ${left}`;
+  return { kind: "warning", text: `The order needs ${countCrops(crop, needed)}. This leaves ${rest}`, left: null };
+}
+
+/**
+ * What is worth knowing before the next click or key: what crafting would cost the order,
+ * what the mouse does while building, and a weapon with nothing to shoot. `craft` is what the workbench offers.
+ */
+export function noteFor(view: View, self: Player, tool: Tool, spot: BuildSpot | null, craft: Recipe | null): Note | null {
+  if (view.phase === "morning" || self.hp === 0 || self.carrying || self.chopping) return null;
+  const warning = craft && orderWarning(view, craft);
+  if (warning) return warning;
+  if (isBuildable(tool)) return buildNote(view, self, tool, spot);
+  if (!isWeapon(tool) || ammoFor(tool, view.byproducts) > 0) return null;
+  const others = tool === "shooter" ? "Every harvest leaves some" : "Press 3 for another weapon";
+  return { kind: "hint", text: `Out of ${ammoName(tool)}. ${others}`, left: null };
+}
+
+/** Sits where the E prompt is, or right above it when both have something to say. */
+export function createNote() {
+  const sign = element("#note", HTMLElement);
+  const how = element("#note-how", HTMLElement);
+  const text = element("#note-text", HTMLElement);
+  const left = element("#note-left", HTMLElement);
+  const drawKind = onChange<Note["kind"]>((kind) => {
+    sign.dataset["kind"] = kind;
+    setText(how, kind === "click" ? "Click: " : "");
+  });
+  return (note: Note | null, isPrompting: boolean): void => {
+    sign.classList.toggle("shown", note !== null);
+    sign.classList.toggle("raised", isPrompting);
+    // The last words stay while the sign fades away.
+    if (!note) return;
+    drawKind(note.kind);
+    setText(text, note.text);
+    setText(left, note.left === null ? "" : `${note.left} left`);
+  };
+}

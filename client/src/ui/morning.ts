@@ -1,7 +1,7 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player } from "../../../shared/state";
-import { CROPS, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
+import type { CropId, DishId, Player, TechId } from "../../../shared/state";
+import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, DISH_NAMES } from "../names";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -12,6 +12,7 @@ import { createStreak } from "./streak";
 interface Options {
   readonly onReady: (ready: boolean) => void;
   readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuyTech: (tech: TechId) => void;
 }
 
 /** The crop that takes longest, which decides when to plant for a dish. */
@@ -31,6 +32,23 @@ export function dishSoon({ day, tiles, crops }: View): string | null {
   const lastDay = DISH_FROM_DAY[unprepared] - CROPS[crop].days;
   const when = day < lastDay ? `by day ${lastDay} to be ready` : day === lastDay ? "today to be ready" : "as soon as you can";
   return `${DISH_NAMES[unprepared]} joins the orders on day ${DISH_FROM_DAY[unprepared]}. Plant ${countCrops(crop, count)} ${when}.`;
+}
+
+/** Warns about crows the day before they first come and on the day itself, while there is still time to get a weapon ready. */
+export function crowsSoon({ day }: Pick<View, "day">): string | null {
+  if (day !== CROWS_FROM_DAY && day !== CROWS_FROM_DAY - 1) return null;
+  const when = day === CROWS_FROM_DAY ? "Crows come from tonight on" : `From day ${CROWS_FROM_DAY} on, crows come at night too`;
+  return `${when}. They fly over walls, and turrets cannot hit them.`;
+}
+
+/** A line of news that is only there while it has something to say. */
+function createNotice(selector: string) {
+  const sign = element(selector, HTMLElement);
+  const words = element(`${selector} span`, HTMLElement);
+  return (text: string | null): void => {
+    setText(words, text ?? "");
+    sign.hidden = text === null;
+  };
 }
 
 function noteFor(self: Player, partner: Player | undefined): string {
@@ -84,17 +102,18 @@ function createYesterday() {
   };
 }
 
-/** Yesterday's result, today's order, the seed shop, and the Ready button. */
-export function createMorning({ onReady, onBuy }: Options) {
+/** Yesterday's result, today's order, the shop, and the Ready button. */
+export function createMorning({ onReady, ...shopping }: Options) {
   const sign = element("#morning", HTMLElement);
   const title = element("#morning-title", HTMLElement);
-  const soon = element("#soon", HTMLElement);
+  const drawDishSoon = createNotice("#dish-soon");
+  const drawCrowsSoon = createNotice("#crows-soon");
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
   const drawOrder = createOrderLines(element("#today-lines", HTMLElement));
   const drawWho = createWho();
-  const shop = createShop(onBuy);
+  const shop = createShop(shopping);
   let isReady = false;
   ready.addEventListener("click", () => {
     onReady(!isReady);
@@ -111,9 +130,8 @@ export function createMorning({ onReady, onBuy }: Options) {
       setText(title, `Day ${view.day}`);
       drawYesterday(view);
       drawOrder(view);
-      const coming = dishSoon(view);
-      setText(soon, coming ?? "");
-      soon.hidden = coming === null;
+      drawDishSoon(dishSoon(view));
+      drawCrowsSoon(crowsSoon(view));
       shop.update(view);
       drawWho(view.players);
       setText(note, noteFor(self, partner));

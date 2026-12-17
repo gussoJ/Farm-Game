@@ -1,8 +1,9 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Slot } from "../../../shared/state";
-import { CROPS, DISHES } from "../../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES } from "../names";
+import type { CropId, DishId, GameEvent, Slot, TechId } from "../../../shared/state";
+import { canBuyTech } from "../../../shared/tech";
+import { BIG_CAN_FACTOR, CAN_USES, CROPS, DISHES, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH } from "../../../shared/tuning";
+import { CROP_NAMES, DISH_NAMES, TECH_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { copyOf, icon, iconOf, play } from "./draw";
 import { element, setText } from "./elements";
@@ -11,13 +12,60 @@ const BUNDLES = [1, 5] as const;
 /** Lines of the purchase list that stay readable. */
 const PURCHASES_SHOWN = 3;
 
-export type Purchase = Pick<Extract<GameEvent, { type: "bought" }>, "slot" | "crop" | "count">;
+export interface Purchase {
+  readonly slot: Slot;
+  readonly what: CropId | TechId;
+  readonly count: number;
+}
 
-/** Adds a purchase, newest first. Buying the same seeds again only makes that line's number grow. */
-export function addPurchase(list: readonly Purchase[], { slot, crop, count }: Purchase): readonly Purchase[] {
+/** What an event says was bought, if anything. */
+export function purchaseOf(event: GameEvent): Purchase | null {
+  if (event.type === "bought") return { slot: event.slot, what: event.crop, count: event.count };
+  return event.type === "boughtTech" ? { slot: event.slot, what: event.tech, count: 1 } : null;
+}
+
+/** Adds a purchase, newest first. Buying the same thing again only makes that line's number grow. */
+export function addPurchase(list: readonly Purchase[], { slot, what, count }: Purchase): readonly Purchase[] {
   const [latest, ...older] = list;
-  if (latest?.slot === slot && latest.crop === crop) return [{ ...latest, count: latest.count + count }, ...older];
-  return [{ slot, crop, count }, ...list].slice(0, PURCHASES_SHOWN);
+  if (latest?.slot === slot && latest.what === what) return [{ ...latest, count: latest.count + count }, ...older];
+  return [{ slot, what, count }, ...list].slice(0, PURCHASES_SHOWN);
+}
+
+/** For example "5 carrot seeds" or "a Sprinkler". */
+export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
+  if (what in CROPS) return `${count} ${CROP_NAMES[what as CropId].one} ${count === 1 ? "seed" : "seeds"}`;
+  const tech = what as TechId;
+  if (count > 1) return `${count} ${TECH_NAMES[tech]}s`;
+  return `${TECH[tech].limit === 1 ? "the" : "a"} ${TECH_NAMES[tech]}`;
+}
+
+const SPRINKLED = SPRINKLER_REACH * 2 + 1;
+/** What each upgrade does, in one short line. */
+export const DOES: Readonly<Record<TechId, string>> = {
+  bigCan: `Both cans hold ${CAN_USES * BIG_CAN_FACTOR} waterings, not ${CAN_USES}.`,
+  quickStove: `Both stoves cook ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
+  sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} tiles every morning.`,
+  turret: "Shoots slugs all by itself, but not crows.",
+};
+
+export interface Upgrade {
+  /** How many of how many, for example "1 of 2". */
+  readonly owned: string;
+  /** The farm has as many as it can. */
+  readonly isFull: boolean;
+  readonly canBuy: boolean;
+  /** For screen readers. */
+  readonly label: string;
+}
+
+export function upgradeFor(view: View, tech: TechId): Upgrade {
+  const { limit, price } = TECH[tech];
+  const have = view.tech[tech];
+  const isFull = have >= limit;
+  const canBuy = canBuyTech(view, tech);
+  const offer = `Buy ${purchaseWords({ what: tech, count: 1 })} for ${price}${canBuy ? "" : ". Not enough money"}`;
+  const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : offer;
+  return { owned: `${have} of ${limit}`, isFull, canBuy, label };
 }
 
 export function seedFacts(crop: CropId): { readonly grows: string; readonly dishes: readonly DishId[] } {
@@ -58,11 +106,41 @@ function createPacket(list: HTMLElement, crop: CropId, onBuy: (crop: CropId, cou
   };
 }
 
-/** Seeds for sale, paid from the shared purse, and who just bought what. */
-export function createShop(onBuy: (crop: CropId, count: number) => void) {
+function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) => void) {
+  const row = copyOf("#upgrade");
+  const button = element("button", HTMLButtonElement, row);
+  const words = element(".words", HTMLElement, row);
+  const owned = element(".owned", HTMLElement, row);
+  element("img", HTMLImageElement, row).src = iconOf(tech);
+  setText(element(".tech-name", HTMLElement, row), TECH_NAMES[tech]);
+  setText(element(".does", HTMLElement, row), DOES[tech]);
+  setText(element(".cost", HTMLElement, row), String(TECH[tech].price));
+  button.addEventListener("click", () => {
+    onBuy(tech);
+  });
+  list.append(row);
+
+  return (view: View): void => {
+    const now = upgradeFor(view, tech);
+    setText(owned, now.owned);
+    setText(words, now.isFull ? "Owned" : "Buy");
+    row.classList.toggle("full", now.isFull);
+    if (button.disabled === now.canBuy) button.disabled = !now.canBuy;
+    if (button.ariaLabel !== now.label) button.ariaLabel = now.label;
+  };
+}
+
+interface Options {
+  readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuyTech: (tech: TechId) => void;
+}
+
+/** Seeds and farm upgrades for sale, paid from the shared purse, and who just bought what. */
+export function createShop({ onBuy, onBuyTech }: Options) {
   const money = element("#shop-money", HTMLElement);
   const log = element("#purchases", HTMLElement);
   const packets = CROP_IDS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy));
+  const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech));
   let purchases: readonly Purchase[] = [];
   let day = 0;
 
@@ -79,14 +157,14 @@ export function createShop(onBuy: (crop: CropId, count: number) => void) {
         log.replaceChildren();
       }
       setText(money, String(view.money));
-      for (const draw of packets) draw(view);
+      for (const draw of [...packets, ...upgrades]) draw(view);
     },
   };
 }
 
-function purchaseLine({ slot, crop, count }: Purchase, name: string): HTMLElement {
+function purchaseLine({ slot, ...bought }: Purchase, name: string): HTMLElement {
   const line = document.createElement("li");
-  line.append(shirt(slot), `${name} bought ${count} ${CROP_NAMES[crop].one} ${count === 1 ? "seed" : "seeds"}`);
+  line.append(shirt(slot), `${name} bought ${purchaseWords(bought)}`);
   return line;
 }
 

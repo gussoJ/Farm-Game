@@ -3,7 +3,7 @@ import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
 import { cuesFor, type Ears } from "./cues";
 
-const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 } };
+const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
 function first(event: GameEvent, from = ears) {
   const [cue] = cuesFor(event, from);
@@ -12,8 +12,8 @@ function first(event: GameEvent, from = ears) {
 }
 
 test("your own actions are at full volume wherever they land", () => {
-  expect(first({ type: "shot", slot: 0, x: 0, z: 0, angle: 0 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
-  expect(first({ type: "killed", slug: 1, slot: 0, x: 8, z: 0 }).gain).toBe(1);
+  expect(first({ type: "shot", slot: 0, weapon: "shooter", x: 0, z: 0, angle: 0, distance: 9 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
+  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, angle: 0, x: 8, z: 0 }).gain).toBe(1);
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 
@@ -66,4 +66,35 @@ test("a tip and a raise are celebrated, after what caused them", () => {
   expect(tipped.map(({ wait }) => wait)).toEqual(tipped.map(({ wait }) => wait).sort((a, b) => a - b));
   expect(names({ type: "vanLeft", orderMet: true, raised: false })).toEqual(["vanLeft"]);
   expect(names({ type: "vanLeft", orderMet: true, raised: true })).toEqual(["vanLeft", "celebration"]);
+});
+
+test("every weapon, and every kind of enemy, sounds like itself", () => {
+  const shot = { type: "shot", slot: 0, x: 0, z: 0, angle: 0, distance: 9 } as const;
+  const hit = { type: "hit", id: 1, slot: 0, damage: 5, angle: 0, x: 0, z: 0 } as const;
+
+  expect((["shooter", "crossbow", "mortar"] as const).map((weapon) => first({ ...shot, weapon }).name)).toEqual(["shot", "shotCrossbow", "shotMortar"]);
+  expect((["slug", "crow"] as const).map((enemy) => first({ ...hit, enemy }).name)).toEqual(["hit", "crowHit"]);
+  expect(first({ ...hit, type: "killed", enemy: "crow" }).name).toBe("crowKilled");
+});
+
+test("a ping is never faint, and one about danger sounds different", () => {
+  const ping = { type: "pinged", slot: 1, id: null, x: 12, z: -12 } as const;
+
+  expect(first({ ...ping, kind: "stove" })).toMatchObject({ name: "pinged", gain: 1 });
+  expect(first({ ...ping, kind: "enemy" })).toMatchObject({ name: "pingedDanger", gain: 1 });
+  expect(first({ ...ping, kind: "place" }).pan).toBeGreaterThan(0);
+});
+
+test("whatever a downed player points at is a call for help, and sounds like one", () => {
+  const ping = { type: "pinged", slot: 1, id: null, x: 12, z: -12, kind: "place" } as const;
+
+  expect(first(ping, { ...ears, downed: [1] }).name).toBe("pingedDanger");
+  expect(first(ping, { ...ears, downed: [0] }).name).toBe("pinged");
+});
+
+test("a turret is heard from where it stands, and a wall that breaks from anywhere", () => {
+  const far = { ...ears, self: { x: -12, z: 12 } };
+
+  expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
+  expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
 });

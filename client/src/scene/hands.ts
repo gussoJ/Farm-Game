@@ -1,19 +1,25 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import type { Carried, Pot, Tool } from "../../../shared/state";
+import type { Carried, Farm, Pot, Tool } from "../../../shared/state";
+import { isBuildable } from "../toolbelt";
 import { createArm } from "./arms";
+import { CARRIED, createHeld, isCrafted } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 
 /** Everything here is measured from the chest, in meters: to the farmer's left, up, and ahead. */
 type Offset = readonly [left: number, up: number, ahead: number];
 
-/** Held out and high, so the food still shows over the hat when the farmer walks away from the camera. */
-const DISH = { at: [0, 0.1, 0.56], scale: 0.78, hands: 0.24 } as const;
+/** Held out in front. Walking away from the camera it is lifted over the hat, or nobody would see it. */
+const DISH = { at: [0, 0.1, 0.56], lifted: [0, 0.82, 0.5], scale: 0.78, hands: 0.24 } as const;
 const CAN = { at: [-0.3, -0.5, 0.2], pouring: [-0.16, -0.2, 0.46], tilt: 0.85, handle: 0.5, scale: 0.95 } as const;
+/** The big one is wider, so it hangs further out and lower. */
+const BIG_CAN = { ...CAN, at: [-0.38, -0.66, 0.2], pouring: [-0.18, -0.3, 0.5], handle: 0.7, scale: 0.86 } as const;
 const BAG = { at: [0.17, -0.42, 0.33], scale: 0.85 } as const;
 /** The free hand while sowing: into the bag, then out over the soil. */
 const SOW = { bag: [0.08, 0.02, 0.36], out: [-0.34, -0.12, 0.5] } as const;
 const CHOP = { hands: [0.15, -0.12, 0.44], lift: 0.22, perSecond: 3.2 } as const;
+/** Crawling: the hands take turns reaching ahead along the ground and pulling back. `ground` is in meters above it. */
+const CRAWL = { out: 0.3, ahead: 0.52, stroke: 0.22, ground: 0.1, lift: 0.14 } as const;
 const ARM_RATE = 13;
 const SWAP_RATE = 16;
 /** Seconds one pour or one throw of seeds takes. */
@@ -24,15 +30,38 @@ export interface HandsState {
   readonly downed: boolean;
   readonly carrying: Carried | null;
   readonly chopping: Pot | null;
+  /** The farm has the Big Watering Can. */
+  readonly bigCan: boolean;
+  /** Levels of the crafted weapons. */
+  readonly weapons: Farm["weapons"];
+  /** Holds something to build, but the farm has none left to place. */
+  readonly emptyHanded: boolean;
+  /** How far through one left and one right pull of a crawl, in radians. */
+  readonly stroke: number;
 }
 
-type Grip = "dish" | "can" | "bag" | "chop" | "none";
+type Grip = "dish" | "can" | "bag" | "chop" | "weapon" | "crawl" | "none";
 
-function gripFor({ tool, downed, carrying, chopping }: HandsState): Grip {
-  if (downed) return "none";
+function gripFor({ tool, downed, carrying, chopping, emptyHanded }: HandsState): Grip {
+  if (downed) return "crawl";
   if (carrying) return "dish";
   if (chopping) return "chop";
+  if (isCrafted(tool)) return "weapon";
+  // Something to build is carried like a dish.
+  if (isBuildable(tool)) return emptyHanded ? "none" : "dish";
   return tool === "can" ? "can" : tool === "seeds" ? "bag" : "none";
+}
+
+/** Food that was cooked or chopped, whatever it is. It is never drawn by two people at once. */
+const isFood = (item: ItemKind | null): boolean => item?.startsWith("Dish") === true || item?.startsWith("Chopped") === true;
+
+function itemFor(grip: Grip, { carrying, tool, bigCan }: HandsState): ItemKind | null {
+  if (grip === "can") return bigCan ? "BigWateringCan" : "WateringCan";
+  if (grip === "bag") return "SeedBag";
+  if (grip === "weapon") return tool === "mortar" ? "Mortar" : "Crossbow";
+  if (grip !== "dish") return null;
+  if (carrying) return DISH_ITEMS[carrying.dish][carrying.cooked ? "cooked" : "chopped"];
+  return isBuildable(tool) ? CARRIED[tool].item : null;
 }
 
 const blend = (from: Offset, to: Offset, t: number): Offset => [
@@ -62,22 +91,38 @@ export function createHands(root: Object3D) {
   /** Seconds left of the current pour or throw. */
   let work = 0;
   let clock = 0;
+  /** How far a dish is lifted over the hat, from 0 to 1. */
+  let lift = 0;
 
   const locate = ([left, up, ahead]: Offset, into: Vector3): Vector3 =>
     into.set(middle.x + left * Math.cos(yaw) + ahead * Math.sin(yaw), middle.y + up, middle.z - left * Math.sin(yaw) + ahead * Math.cos(yaw));
+  const held = createHeld(locate);
+  const canOf = (item: ItemKind | null) => (item === "BigWateringCan" ? BIG_CAN : CAN);
+  const dishAt = (): Offset => blend(DISH.at, DISH.lifted, lift);
 
-  function aimArms(grip: Grip): void {
+  function crawlArm(side: 1 | -1, phase: number, into: Vector3): void {
+    const pull = Math.sin(phase) * CRAWL.stroke;
+    locate([side * CRAWL.out, 0, CRAWL.ahead + pull], into).setY(CRAWL.ground + Math.max(0, Math.cos(phase)) * CRAWL.lift);
+  }
+
+  function aimArms(grip: Grip, { tool, bigCan, weapons, stroke }: HandsState, seconds: number): void {
     const pour = swell(1 - work / WORK_SECONDS);
-    if (grip === "dish") {
-      locate([DISH.hands, DISH.at[1] + 0.03, DISH.at[2] - 0.06], wanted.left);
-      locate([-DISH.hands, DISH.at[1] + 0.03, DISH.at[2] - 0.06], wanted.right);
+    if (grip === "weapon" && isCrafted(tool)) held.aim(tool, weapons, yaw, wanted, seconds);
+    else if (grip === "crawl") {
+      crawlArm(1, stroke, wanted.left);
+      crawlArm(-1, stroke + Math.PI, wanted.right);
+    } else if (grip === "dish") {
+      const [, up, ahead] = dishAt();
+      locate([DISH.hands, up + 0.03, ahead - 0.06], wanted.left);
+      locate([-DISH.hands, up + 0.03, ahead - 0.06], wanted.right);
     } else if (grip === "chop") {
       const knife = Math.abs(Math.sin(clock * Math.PI * CHOP.perSecond)) * CHOP.lift;
       locate(CHOP.hands, wanted.left);
       locate([-CHOP.hands[0] * 0.4, CHOP.hands[1] + knife, CHOP.hands[2] + 0.04], wanted.right);
     } else if (grip === "can") {
-      const [left, up, ahead] = blend(CAN.at, CAN.pouring, pour);
-      locate([left, up + CAN.handle, ahead], wanted.right);
+      const can = bigCan ? BIG_CAN : CAN;
+      const [left, up, ahead] = blend(can.at, can.pouring, pour);
+      locate([left, up + can.handle, ahead], wanted.right);
     } else if (grip === "bag") {
       locate([BAG.at[0] + 0.1, BAG.at[1] + 0.14, BAG.at[2] + 0.04], wanted.left);
       const done = 1 - work / WORK_SECONDS;
@@ -97,8 +142,13 @@ export function createHands(root: Object3D) {
       work = WORK_SECONDS;
     },
 
+    /** Throws a big weapon back. */
+    kick: held.kick,
+    /** Puts the end of a big weapon into `target`. */
+    muzzle: held.muzzle,
+
     /** Where the dish is, or would be. */
-    at: (): Vector3 => locate(DISH.at, point),
+    at: (): Vector3 => locate(dishAt(), point),
 
     /** Runs after the animation, so it has the last word on the arms. `source` is where a new dish comes from. */
     update(state: HandsState, source: (cooked: boolean) => Vector3, seconds: number): void {
@@ -110,15 +160,16 @@ export function createHands(root: Object3D) {
       chest.getWorldPosition(middle);
 
       const ease = 1 - Math.exp(-ARM_RATE * seconds);
-      const uses = { left: grip === "dish" || grip === "chop" || grip === "bag", right: grip !== "none" && (grip !== "bag" || work > 0) };
+      lift += (Math.min(1, Math.max(0, -Math.cos(yaw) * 1.4 - 0.1)) - lift) * ease;
+      const uses = { left: grip !== "none" && grip !== "can", right: grip !== "none" && (grip !== "bag" || work > 0) };
       weight.left += (Number(uses.left) - weight.left) * ease;
       weight.right += (Number(uses.right) - weight.right) * ease;
-      aimArms(grip);
-      arms.left.reach(wanted.left, yaw, weight.left);
-      arms.right.reach(wanted.right, yaw, weight.right);
+      aimArms(grip, state, seconds);
+      arms.left.reach(wanted.left, yaw, weight.left, grip === "crawl");
+      arms.right.reach(wanted.right, yaw, weight.right, grip === "crawl");
 
       const { carrying } = state;
-      const item = carrying ? DISH_ITEMS[carrying.dish][carrying.cooked ? "cooked" : "chopped"] : grip === "can" ? "WateringCan" : grip === "bag" ? "SeedBag" : null;
+      const item = itemFor(grip, state);
       if (item !== shown && carrying) {
         // Food is taken from somewhere, unless it was already in hand on joining.
         hop = started ? hopFrom(source(carrying.cooked)) : LANDED;
@@ -126,7 +177,7 @@ export function createHands(root: Object3D) {
         size = 1;
       } else if (item !== shown) {
         // A dish handed over is drawn by whoever took it. Tools shrink away before the next one grows.
-        size = shown?.startsWith("Dish") || shown?.startsWith("Chopped") ? 0 : size * Math.exp(-SWAP_RATE * seconds);
+        size = isFood(shown) ? 0 : size * Math.exp(-SWAP_RATE * seconds);
         if (size < 0.06) {
           shown = item;
           size = 0;
@@ -138,17 +189,23 @@ export function createHands(root: Object3D) {
 
     draw(items: Items): void {
       if (!shown || size < 0.02) return;
-      if (shown === "WateringCan") {
+      if (shown === "WateringCan" || shown === "BigWateringCan") {
+        const { at, pouring, tilt, handle, scale } = canOf(shown);
         const pour = swell(1 - work / WORK_SECONDS);
-        const [left, up, ahead] = blend(CAN.at, CAN.pouring, pour);
+        const [left, up, ahead] = blend(at, pouring, pour);
         // Tips around the handle, where the hand is.
-        turn.setFromEuler(euler.set(CAN.tilt * pour, yaw, 0, "YXZ"));
-        locate([left, up + CAN.handle, ahead], spot).add(point.set(0, -CAN.handle * CAN.scale * size, 0).applyQuaternion(turn));
-        items.draw(shown, matrix.compose(spot, turn, point.setScalar(CAN.scale * size)));
+        turn.setFromEuler(euler.set(tilt * pour, yaw, 0, "YXZ"));
+        locate([left, up + handle, ahead], spot).add(point.set(0, -handle * scale * size, 0).applyQuaternion(turn));
+        items.draw(shown, matrix.compose(spot, turn, point.setScalar(scale * size)));
       } else if (shown === "SeedBag") {
         turn.setFromEuler(euler.set(0, yaw, 0, "YXZ"));
         items.draw(shown, matrix.compose(locate(BAG.at, spot), turn, point.setScalar(BAG.scale * size)));
-      } else items.draw(shown, hopMatrix(hop, locate(DISH.at, spot), yaw, DISH.scale));
+      } else if (shown === "Crossbow" || shown === "Mortar") held.draw(items, shown, size);
+      else if (isFood(shown)) items.draw(shown, hopMatrix(hop, locate(dishAt(), spot), yaw, DISH.scale));
+      else {
+        const { scale } = Object.values(CARRIED).find(({ item }) => item === shown) ?? CARRIED.wall;
+        items.draw(shown, hopMatrix(LANDED, locate(dishAt(), spot), yaw, scale * size));
+      }
     },
 
     /** Forgets everything, for a farmer who was away. */

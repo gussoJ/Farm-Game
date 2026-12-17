@@ -5,9 +5,9 @@
   left: 50%;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  width: min(912px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
   max-height: calc(100dvh - 156px);
-  margin-left: max(-456px, calc(16px - 50vw));
+  margin-left: max(-540px, calc(16px - 50vw));
   padding: 8px;
   border-radius: 24px;
   transform-origin: 50% -132px;
@@ -39,18 +39,18 @@
 }
 .pages {
   display: grid;
-  grid-template-columns: 296px 1fr;
-  gap: 24px;
-  padding: 16px;
+  grid-template-columns: minmax(240px, 0.4fr) 1fr;
+  gap: 16px;
+  padding: 12px 12px 12px 16px;
   overflow-y: auto;
 }
 #ledger {
   display: grid;
   align-content: start;
-  gap: 16px;
+  gap: 12px;
 }
 #morning h2 {
-  font-size: 44px;
+  font-size: 2.75rem;
 }
 #ledger section {
   display: grid;
@@ -81,7 +81,7 @@
   justify-content: space-between;
 }
 #verdict {
-  font-size: 18px;
+  font-size: 1.125rem;
   color: var(--danger);
   rotate: -4deg;
 }
@@ -93,13 +93,13 @@
   align-items: center;
   justify-content: space-between;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 1.75rem;
 }
 #yesterday dd {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 #yesterday dd img {
@@ -116,9 +116,9 @@
 
 #shop {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  align-content: start;
   gap: 8px;
-  padding: 16px;
+  padding: 12px 16px;
   border-radius: 16px;
   background: var(--enamel-deep);
 }
@@ -138,64 +138,92 @@
   height: 24px;
 }
 #shop-money {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
 }
-#packets {
+/* Seeds and upgrades side by side. The purchase log fills the room that the shorter list leaves. */
+.shelves {
   display: grid;
+  grid-template: auto 1fr / 1fr 1fr;
+  gap: 8px 20px;
+}
+.shelves section:last-of-type {
+  grid-area: 1 / 2 / 3 / 3;
 }
 #packets li {
+  position: relative;
+}
+#packets li,
+#upgrades li {
   display: grid;
-  grid-template-columns: 56px 1fr auto auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
+  gap: 8px;
+  min-height: 60px;
+  padding: 6px 0;
   border-top: 2px solid var(--enamel-lit);
 }
-#packets li > img {
-  width: 56px;
-  height: 56px;
+#packets li > img,
+#upgrades li > img {
+  width: 48px;
+  height: 48px;
 }
-.crop-name {
-  font-size: 20px;
+.crop-name,
+.tech-name {
+  font-size: 1.125rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 .crop-name::first-letter {
   text-transform: uppercase;
 }
 .about p {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+.packet-name {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  gap: 4px;
 }
 .uses {
   display: flex;
 }
 .uses img {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
 }
-.have {
-  display: grid;
-  justify-items: center;
-  font-size: 13px;
-  line-height: 1.2;
+.owned {
+  white-space: nowrap;
 }
-.have strong {
-  font-size: 20px;
+/* On the packet, like the count on the hotbar. */
+#packets .have {
+  position: absolute;
+  right: calc(100% - 48px);
+  bottom: 4px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--enamel-deep);
+}
+#packets .owned {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.25;
 }
 .buy {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 .buy button {
   display: grid;
   justify-items: center;
-  width: 72px;
-  padding: 6px 4px;
-  font-size: 16px;
+  align-content: center;
+  width: 3.75rem;
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: 0.9375rem;
   line-height: 1.2;
   box-shadow: 0 4px 0 #234f40;
 }
@@ -205,29 +233,56 @@
 .buy button:disabled {
   box-shadow: none;
 }
+#upgrades .buy button {
+  width: 4.5rem;
+}
+#upgrades .full button {
+  color: var(--ink);
+  background: var(--done);
+  opacity: 1;
+}
+#upgrades .full .price {
+  display: none;
+}
 .price {
   display: flex;
   align-items: center;
   gap: 4px;
-  font: 800 16px/1.2 "Figtree", sans-serif;
+  font: 800 0.9375rem/1.2 "Figtree", sans-serif;
 }
 .price img {
   width: 18px;
   height: 18px;
 }
-#soon {
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--ink);
-  background: var(--cream);
-}
 #purchases {
   display: grid;
   align-content: start;
-  min-height: 72px;
-  font-size: 15px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+#notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#notices p {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  background: var(--cream);
+}
+#notices img {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
 .shirt {
   display: inline-block;
@@ -264,7 +319,7 @@
   margin-left: 8px;
   padding: 0 8px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   background: var(--enamel-deep);
 }
@@ -290,51 +345,4 @@
 }
 #who[hidden] ~ #ready-note {
   grid-column: 1;
-}
-
-/* Narrow windows: one column that scrolls, with Ready always in reach. */
-@media (max-width: 800px) {
-  #morning {
-    top: 168px;
-    max-height: calc(100dvh - 184px);
-  }
-  #morning::before,
-  #morning::after {
-    display: none;
-  }
-  .pages {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    padding: 12px;
-  }
-  #shop {
-    padding: 12px;
-  }
-  #packets li {
-    grid-template-columns: 48px 1fr auto;
-    gap: 4px 12px;
-  }
-  #packets li > img {
-    grid-row: 1 / 3;
-    width: 48px;
-    height: 48px;
-  }
-  .buy {
-    grid-column: 2 / 4;
-  }
-  .buy button {
-    flex: 1;
-  }
-  #morning footer {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 12px;
-  }
-  #morning footer > * {
-    grid-area: auto / 1 !important;
-  }
-  #invite-spot #invite {
-    justify-content: space-between;
-    gap: 8px;
-  }
 }

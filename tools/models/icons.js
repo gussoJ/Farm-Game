@@ -3,14 +3,16 @@ import * as THREE from "three";
 import { farmerColor, PALETTE } from "../../client/src/art/palette";
 import { loadModels, materialName, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
+import { shapes } from "./iconShapes.js";
 
 const SIZE = 160;
 const EDGE = 6;
 const CREAM = "#fff0d2";
 
-function render(renderer, geometry, { tilt, turn, roll }) {
+/** Draws a geometry or a whole object. */
+function render(renderer, subject, { tilt, turn, roll }) {
   const scene = new THREE.Scene();
-  const mesh = new THREE.Mesh(geometry, toonMaterial());
+  const mesh = new THREE.Group().add(subject.isBufferGeometry ? new THREE.Mesh(subject, toonMaterial()) : subject);
   mesh.rotation.set(tilt, turn, roll, "ZXY");
   const sun = new THREE.DirectionalLight(0xfff0d8, 3);
   sun.position.set(-3, 6, 5);
@@ -101,6 +103,27 @@ function coin() {
   });
 }
 
+/** An animal in the middle of a step. */
+function monster({ root, clips }, name) {
+  for (const mesh of skinnedIn(root)) mesh.material = toonMaterial();
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clips.find((clip) => clip.name === name)).play();
+  mixer.update(0.1);
+  root.updateMatrixWorld(true);
+  return root;
+}
+
+/** Two in a row, because a single one would look like the crop. */
+function wall(models) {
+  const row = new THREE.Group();
+  for (const x of [-0.62, 0.62]) {
+    const mesh = new THREE.Mesh(models.prop("WallWhole"), toonMaterial());
+    mesh.position.x = x;
+    row.add(mesh);
+  }
+  return row;
+}
+
 window.drawIcons = async (folder) => {
   const models = await loadModels(`/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`);
   const shooter = merge(
@@ -118,10 +141,16 @@ window.drawIcons = async (folder) => {
     carrot: [models.prop("Carrot_Crop"), { tilt: 0.2, turn: 0.5, roll: -0.7 }],
     tomato: [models.prop("Tomato_Crop"), { tilt: 0.5, turn: 0.3, roll: -0.12 }],
     pumpkin: [models.prop("Pumpkin_Crop"), { tilt: 0.35, turn: 0.3, roll: -0.08 }],
-    soup: [models.prop("DishSoup"), { tilt: 0.75, turn: 0, roll: 0 }],
     sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
-    pie: [models.prop("DishPie"), { tilt: 0.85, turn: 0.3, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
+    slug: [monster(models.slug, "Walk"), { tilt: 0.3, turn: 0.75, roll: 0 }],
+    crow: [monster(models.crow, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
+    ...shapes(models),
+    mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
+    wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
+    bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
+    // Brass parts for a plain stove, so it needs one underneath.
+    quickStove: [merge([models.prop("Stove"), models.prop("QuickStove")]), { tilt: 0.4, turn: 0.35, roll: 0 }],
   };
   const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {

@@ -1,9 +1,12 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Tool } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
 import { KITCHEN, PLAYER_MAX_HP } from "../../../shared/tuning";
+import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
+import type { ToolSlot } from "../toolbelt";
+import { createBench, showsBench } from "./bench";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import { createGuide } from "./guide";
@@ -11,11 +14,16 @@ import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
+import { createNight } from "./night";
+import { createNote, noteFor } from "./note";
 import { createOrderCard } from "./orderCard";
-import { type Covered, createPartnerArrow, createSignMap, pointTo } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
+import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
+import { createRollSign } from "./roll";
+import { purchaseOf } from "./shop";
 import { createSky } from "./sky";
 import { createStoveDials } from "./stoveDials";
 
@@ -38,6 +46,10 @@ export interface HudState {
   readonly crop: CropId;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
+  /** What the workbench offers, while standing at it. */
+  readonly craft: Recipe | null;
+  /** What a click would build or pick up, while something to build is in hand. */
+  readonly build: BuildSpot | null;
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
   readonly screenAt: (spot: Point) => Pixel;
@@ -50,6 +62,11 @@ interface Options {
   readonly onPickCrop: (crop: CropId) => void;
   readonly onPickDish: (dish: DishId) => void;
   readonly onBuy: (crop: CropId, count: number) => void;
+  /** Presses one of the keys 1 to 4. */
+  readonly onPickSlot: (slot: ToolSlot) => void;
+  /** Picks what the workbench makes next. */
+  readonly onPickRecipe: (recipe: Recipe) => void;
+  readonly onBuyTech: (tech: TechId) => void;
 }
 
 function statusText({ status, partner }: HudState): string {
@@ -101,7 +118,7 @@ function createInvite(code: string): void {
 }
 
 /** The partner's sign in the corner, or the way to invite one. */
-function createPartnerSign(code: string, signs: () => readonly Covered[]) {
+function createPartnerSign(code: string) {
   const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
@@ -114,7 +131,8 @@ function createPartnerSign(code: string, signs: () => readonly Covered[]) {
     element("#copy", HTMLButtonElement).classList.toggle("primary", isMorning);
   });
   createInvite(code);
-  return (state: HudState): void => {
+  /** `pointer` is null while the partner can be seen. */
+  return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
     setText(status, statusText(state));
     sign.classList.toggle("down", partner?.hp === 0);
@@ -122,40 +140,81 @@ function createPartnerSign(code: string, signs: () => readonly Covered[]) {
     invite.hidden = partner !== undefined;
     bar.hidden = partner === undefined;
     if (partner) drawHealth(Math.ceil(partner.hp));
-    drawArrow(partner, state.view.phase === "morning" ? null : state.partnerAt, signs());
+    drawArrow(partner, pointer);
   };
 }
 
-/** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, or the recipes. */
-function createTray({ onPick, onPickCrop, onPickDish }: Options) {
+/** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, the recipes or the workbench. */
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }: Options) {
   const tray = element("#tray", HTMLElement);
-  const drawTools = createHotbar({ onPick, onPickCrop });
+  const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
+  const drawBench = createBench(onPickRecipe);
   const drawFace = onChange<string>((face) => {
     for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
   });
-  return ({ view, self, tool, crop, recipe }: HudState): void => {
-    if (self.carrying) drawHands(self.carrying);
-    // The suggestion moves on as soon as chopping starts, but the board still holds this dish.
-    else if (recipe) drawRecipes(view, self.chopping?.dish ?? recipe);
-    else drawTools(view, self, tool, crop);
-    drawFace(self.carrying ? "hands" : recipe ? "recipes" : "tools");
+  return ({ view, self, tool, crop, recipe, craft }: HudState): void => {
+    if (self.carrying) {
+      drawFace("hands");
+      drawHands(self.carrying);
+    } else if (recipe) {
+      drawFace("recipes");
+      // The suggestion moves on as soon as chopping starts, but the board still holds this dish.
+      drawRecipes(view, self.chopping?.dish ?? recipe);
+    } else if (showsBench(view.phase, craft)) {
+      drawFace("bench");
+      drawBench(view, craft);
+    } else {
+      drawFace("tools");
+      drawTools(view, self, tool, crop);
+    }
+  };
+}
+
+/** Everything at the bottom: what E and the mouse do here, the player's own body, and the tray. */
+function createBottom(options: Options) {
+  const drawPrompt = createPromptSign();
+  const drawNote = createNote();
+  const drawHealth = createBar("#health");
+  const drawRoll = createRollSign();
+  const drawTray = createTray(options);
+  return (state: HudState): void => {
+    const { view, self, tool, build, prompt, craft } = state;
+    drawPrompt(prompt);
+    drawNote(noteFor(view, self, tool, build, craft), prompt !== null);
+    drawHealth(Math.ceil(self.hp));
+    drawRoll(self);
+    drawTray(state);
+  };
+}
+
+/** Finds out what can be seen on the farm, and where to put an arrow to what cannot. */
+function createLookout() {
+  const signs = createSignMap(", #stoves.shown");
+  /** Without the dials themselves, or they would hide the stoves and so never go away. */
+  const signsBesideDials = createSignMap();
+  const arrowTo = (at: Pixel, around: readonly Covered[]) => pointTo(at, window.innerWidth, window.innerHeight, around);
+  return {
+    signs,
+    /** Null for a place in plain view. */
+    arrowTo: (at: Pixel) => arrowTo(at, signs()),
+    seesStoves: (screenAt: HudState["screenAt"]) => KITCHEN.stoves.every((stove) => arrowTo(screenAt(stove), signsBesideDials()) === null),
   };
 }
 
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
-  const signs = createSignMap();
-  const drawPartner = createPartnerSign(options.code, signs);
+  const lookout = createLookout();
+  const drawPartner = createPartnerSign(options.code);
   const drawSky = createSky();
+  const drawNight = createNight();
   const drawOrder = createOrderCard();
-  const drawPrompt = createPromptSign();
-  const drawHealth = createBar("#health");
-  const drawTray = createTray(options);
+  const drawBottom = createBottom(options);
   const stoves = createStoveDials();
   const purse = createPurse();
   const guide = createGuide();
+  const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
@@ -163,10 +222,12 @@ export function createHud(options: Options) {
 
   return {
     /** Shows something that just happened. `view` already includes it. */
-    react(event: GameEvent, view: View): void {
+    react(event: GameEvent, view: View, self: Slot): void {
       if (event.type === "burnt") stoves.burn(event.stove);
-      if (event.type === "bought") morning.bought(event, view.players);
-      if (event.type === "killed") guide.fought();
+      if (event.type === "pinged") pings.add(event, view, self);
+      const purchase = purchaseOf(event);
+      if (purchase) morning.bought(purchase, view.players);
+      guide.react(event, self);
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
@@ -175,19 +236,21 @@ export function createHud(options: Options) {
 
     /** Runs once a frame. Everything below touches the page only where a value changed. */
     update(state: HudState): void {
-      const { view, self, partner, secondsLeft } = state;
+      const { view, self, partner, secondsLeft, screenAt } = state;
+      const isMorning = view.phase === "morning";
+      const pointAt = (spot: Point) => (isMorning ? null : lookout.arrowTo(screenAt(spot)));
       drawPhase(view.phase);
-      drawPartner(state);
+      const pingedBy = pings.update(view, screenAt, lookout.signs());
+      const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
+      drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      const isInView = (spot: Point) => pointTo(state.screenAt(spot), window.innerWidth, window.innerHeight, signs()) === null;
-      stoves.update(state.stoves, KITCHEN.stoves.every(isInView), view.phase);
+      drawNight(view, self, partner, pointAt);
+      stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
-      purse.update(view, state.seconds);
+      purse.update(view, state.seconds, state.craft !== null);
       drawOrder(view, secondsLeft);
-      guide.update(view, self, state.tool, state.screenAt, signs());
-      drawPrompt(state.prompt);
-      drawHealth(Math.ceil(self.hp));
-      drawTray(state);
+      guide.update(view, self, state.tool, screenAt, pointAt);
+      drawBottom(state);
       morning.update(view, self, partner);
     },
   };

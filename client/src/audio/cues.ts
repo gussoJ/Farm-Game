@@ -1,6 +1,6 @@
-import { tileCenter } from "../../../shared/field";
-import type { GameEvent, Point, Slot } from "../../../shared/state";
-import { KITCHEN, WELL } from "../../../shared/tuning";
+import { squareCenter, tileCenter } from "../../../shared/field";
+import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
+import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
 
@@ -15,6 +15,8 @@ export interface Ears {
   readonly slot: Slot | undefined;
   readonly self: Point;
   readonly partner: Point | null;
+  /** Everyone who is down. */
+  readonly downed: readonly Slot[];
 }
 
 export interface Cue extends Placement {
@@ -29,7 +31,18 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "shot":
     case "hit":
     case "killed":
+    case "turretShot":
+    case "burst":
+    case "pinged":
       return event;
+    case "placed":
+    case "pickedUp":
+    case "repaired":
+    case "broken":
+    case "sprinkled":
+      return squareCenter(event.square);
+    case "crafted":
+      return WORKBENCH;
     case "planted":
     case "watered":
     case "harvested":
@@ -49,24 +62,45 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "empty":
     case "downed":
     case "revived":
+    case "rolled":
       return event.slot === slot ? self : partner;
     case "vanArrived":
     case "vanLeft":
     case "bought":
+    case "boughtTech":
       return null;
   }
 }
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
-/** Everything to play for one event. Each event has a sound of its own name, so a new one will not compile without it. */
+const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar" };
+
+/** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
+function soundOf(event: GameEvent, { downed }: Ears): SoundName {
+  switch (event.type) {
+    case "shot":
+      return SHOTS[event.weapon];
+    case "hit":
+      return event.enemy === "crow" ? "crowHit" : "hit";
+    case "killed":
+      return event.enemy === "crow" ? "crowKilled" : "killed";
+    case "pinged":
+      return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
+    default:
+      return event.type;
+  }
+}
+
+/** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
+  const name = soundOf(event, ears);
   const others = "slot" in event && event.slot !== ears.slot;
-  const carries = SOUNDS[event.type].carries === true;
+  const carries = SOUNDS[name].carries === true;
   const mine = "slot" in event && !others;
   const place = placeOf(event, ears);
   const { gain, pan } = place ? placeFrom(ears.self, place, !mine && !carries) : { gain: 1, pan: 0 };
-  const cue: Cue = { name: event.type, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
+  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);

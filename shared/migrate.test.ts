@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { upgradeFarm } from "./migrate";
 import { orderFor } from "./economy";
 import { SAVED_IN_M1 } from "./savedInM1";
+import { SAVED_IN_M2 } from "./savedInM2";
 import { newFarm } from "./state";
 import { run, testWorld } from "./testWorld";
 
@@ -9,7 +10,7 @@ test("a farm saved in milestone 1 keeps everything it had", () => {
   const farm = upgradeFarm(SAVED_IN_M1);
 
   expect(farm).toMatchObject({
-    version: 2,
+    version: 3,
     day: 5,
     phase: "night",
     secondsLeft: 61.5,
@@ -25,13 +26,42 @@ test("a farm saved in milestone 1 keeps everything it had", () => {
   expect(farm.order.soup).toBeGreaterThan(0);
 });
 
-test("an upgraded farm has everything a new one has, and can be played on", () => {
-  const farm = upgradeFarm(SAVED_IN_M1);
+test("a farm saved in milestone 2 keeps everything it had, down to the last number", () => {
+  const { version, slugs, ...kept } = SAVED_IN_M2;
+
+  const farm = upgradeFarm(SAVED_IN_M2);
+
+  expect(farm).toMatchObject(kept);
+  expect(farm.slugs).toEqual(slugs.map((slug) => ({ ...slug, slowed: 0 })));
+});
+
+test("a farm saved in milestone 2 starts milestone 3 with an empty workshop", () => {
+  expect(upgradeFarm(SAVED_IN_M2)).toMatchObject({
+    version: 3,
+    weapons: { crossbow: 0, mortar: 0 },
+    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
+    walls: 0,
+    structures: [],
+    crows: [],
+    crowsToCome: 0,
+  });
+});
+
+test("a slug that was saved in the middle of the well finds its way out", () => {
+  const away = { x: 11, z: 11 };
+
+  const later = run(testWorld({ farm: upgradeFarm(SAVED_IN_M2), one: away, two: away }), 10);
+
+  expect(later.farm.slugs.find(({ id }) => id === 70)?.x).toBeGreaterThan(-5);
+});
+
+test.each([SAVED_IN_M1, SAVED_IN_M2])("a farm upgraded from version $version has everything a new one has, and can be played on", (saved) => {
+  const farm = upgradeFarm(saved);
   expect(Object.keys(farm).sort()).toEqual(Object.keys(newFarm(1)).sort());
 
   const away = { x: 11, z: 11 };
-  const next = run(testWorld({ farm, one: away, two: away }), 62);
-  expect(next.farm).toMatchObject({ phase: "morning", day: 6 });
+  const next = run(testWorld({ farm, one: away, two: away }), saved.secondsLeft + 1);
+  expect(next.farm).toMatchObject({ phase: "morning", day: saved.day + 1 });
 });
 
 test.each(["morning", "day", "dusk", "night"])("a farm saved during the %s opens, saves, opens again and plays on", (phase) => {

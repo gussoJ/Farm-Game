@@ -1,6 +1,7 @@
 import { type Action, applyAction } from "../../../shared/actions";
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, World } from "../../../shared/state";
+import { flightDistance, isWeapon } from "../../../shared/weapons";
 import { worldOf } from "./farmClient";
 
 /**
@@ -33,8 +34,9 @@ function moveTo(world: World, slot: Player["slot"], { x, z }: Point): World {
 /** The shot leaves on the server's next step, so it is not an event of the action itself. */
 function firstShot(world: World, { slot }: Player, action: Action): GameEvent | undefined {
   const player = world.players.find((each) => each.slot === slot);
-  if (action.type !== "shoot" || !player?.tapped || player.cooldown > 0) return undefined;
-  return { type: "shot", slot, x: player.x, z: player.z, angle: player.angle };
+  if (action.type !== "shoot" || !player?.tapped || player.cooldown > 0 || !isWeapon(player.tool)) return undefined;
+  const { tool: weapon, x, z, angle, aimDistance } = player;
+  return { type: "shot", slot, weapon, x, z, angle, distance: flightDistance(weapon, aimDistance) };
 }
 
 /**

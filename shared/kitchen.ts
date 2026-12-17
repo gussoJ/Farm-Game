@@ -12,6 +12,7 @@ import {
   type Pot,
   type World,
 } from "./state";
+import { heatPot } from "./tech";
 import { CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
 
 export type StoveStage = "cooking" | "done" | "warning" | "burnt";
@@ -136,7 +137,7 @@ function heat(world: World, seconds: number): World {
   const events: GameEvent[] = [];
   const stoves = mapChanged(world.farm.stoves, (pot, stove) => {
     if (!pot) return pot;
-    const next = { ...pot, seconds: pot.seconds + seconds };
+    const next = heatPot(pot, seconds, world.farm);
     const stage = stoveStage(next.seconds);
     if (stage === "done" && stoveStage(pot.seconds) === "cooking") events.push({ type: "done", stove });
     if (stage !== "burnt") return next;

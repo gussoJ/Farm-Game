@@ -7,6 +7,11 @@ export function isTyping({ target }: Event): boolean {
   return (target as Partial<Element> | null)?.matches?.("input, textarea, select") === true;
 }
 
+/** Space and Enter belong to a button while it has the focus. */
+export function isOnButton({ target }: Event): boolean {
+  return (target as Partial<Element> | null)?.matches?.("button, a") === true;
+}
+
 /** Tracks WASD and reports only real changes, until `signal` says the game is over. */
 export function trackMovement(onChange: (input: MoveInput) => void, signal: AbortSignal) {
   const held = new Set<string>();

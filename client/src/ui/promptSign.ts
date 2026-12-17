@@ -7,6 +7,8 @@ export function createPromptSign() {
   const sign = element("#prompt", HTMLElement);
   const how = element("#prompt-how", HTMLElement);
   const text = element("#prompt-text", HTMLElement);
+  const stock = element("#prompt-left", HTMLElement);
+  const left = element("#prompt-left span", HTMLElement);
   const level = element("#prompt .level", SVGElement);
   const drawProgress = onChange<string>((progress) => {
     level.setAttribute("stroke-dasharray", `${progress} 1`);
@@ -21,6 +23,8 @@ export function createPromptSign() {
     drawKind(!usable ? "hint" : hold ? "hold" : "tap");
     setText(how, usable ? (hold ? "Hold E: " : "E: ") : "");
     setText(text, prompt.text);
+    stock.hidden = prompt.left === undefined;
+    setText(left, prompt.left === undefined ? "" : `${prompt.left} left`);
     drawProgress(Math.min(1, progress).toFixed(3));
   };
 }

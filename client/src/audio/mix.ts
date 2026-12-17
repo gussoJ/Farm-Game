@@ -35,6 +35,17 @@ export function makeRoom(gains: readonly number[], gain: number, limit: number):
   return gain < quietest ? { play: false, stop: null } : { play: true, stop: gains.indexOf(quietest) };
 }
 
+/** Two copies this close together, in seconds, are heard as one. */
+const SAME_MOMENT = 0.03;
+
+/**
+ * True if a copy that is at least as loud starts at the same moment. A bolt through three slugs hits them all at once,
+ * and three copies on top of each other would only be three times as loud.
+ */
+export function isDoubled(playing: readonly { readonly gain: number; readonly at: number }[], gain: number, at: number): boolean {
+  return playing.some((each) => each.gain >= gain && Math.abs(each.at - at) < SAME_MOMENT);
+}
+
 /** What to start and stop so that the loops heard match the loops wanted. Nothing loops while the game is not `audible`. */
 export function loopChanges<Name>(playing: ReadonlySet<Name>, wanted: ReadonlySet<Name>, audible: boolean) {
   return {

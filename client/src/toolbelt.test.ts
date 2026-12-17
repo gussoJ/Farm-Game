@@ -1,0 +1,50 @@
+import { describe, expect, test } from "vitest";
+import { viewOf } from "../../shared/snapshot";
+import type { Farm } from "../../shared/state";
+import { testWorld } from "../../shared/testWorld";
+import { nextTool, slotOf } from "./toolbelt";
+
+const view = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
+
+describe("the weapon key", () => {
+  const armed = view({ weapons: { crossbow: 1, mortar: 2 } });
+
+  test("goes through every weapon the farm has made, and around again", () => {
+    expect(nextTool("weapon", "shooter", "shooter", armed)).toBe("crossbow");
+    expect(nextTool("weapon", "crossbow", "crossbow", armed)).toBe("mortar");
+    expect(nextTool("weapon", "mortar", "mortar", armed)).toBe("shooter");
+  });
+
+  test("leaves out the ones nobody has made", () => {
+    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1 } }))).toBe("mortar");
+    expect(nextTool("weapon", "shooter", "shooter", view())).toBe("shooter");
+  });
+
+  test("comes back to the weapon held last, not to the first one", () => {
+    expect(nextTool("weapon", "seeds", "mortar", armed)).toBe("mortar");
+  });
+});
+
+describe("the build key", () => {
+  test("offers only what is in stock", () => {
+    const stocked = view({ walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 0 } });
+
+    expect(nextTool("build", "can", null, stocked)).toBe("wall");
+    expect(nextTool("build", "wall", "wall", stocked)).toBe("sprinkler");
+    expect(nextTool("build", "can", "turret", stocked)).toBe("wall");
+  });
+
+  test("still works with everything already standing, because that is how things are picked up again", () => {
+    const standing = { id: 1, kind: "wall", square: 3, hp: 100, cooldown: 0 } as const;
+
+    expect(nextTool("build", "can", null, view({ structures: [standing] }))).toBe("wall");
+  });
+
+  test("does nothing on a farm with nothing to build", () => {
+    expect(nextTool("build", "can", null, view())).toBeNull();
+  });
+});
+
+test("every tool belongs to one key", () => {
+  expect(["seeds", "can", "mortar", "turret"].map((tool) => slotOf(tool as Parameters<typeof slotOf>[0]))).toEqual(["seeds", "can", "weapon", "build"]);
+});

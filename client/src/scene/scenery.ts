@@ -1,7 +1,8 @@
-import { type BufferGeometry, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
-import { FARM_HALF_SIZE, KITCHEN, WELL } from "../../../shared/tuning";
+import { type BufferGeometry, Color, Euler, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
+import { FARM_HALF_SIZE, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
+import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { createFireflies } from "./effects/fireflies";
 import { BARN_DOOR, distanceToPath, isOnField } from "./ground";
@@ -23,6 +24,7 @@ const FENCES_PER_SIDE = 5;
 /** Half the width of the opening beside the pickup crate, in meters. It takes out half of two fence sections. */
 const GATEWAY_HALF = (FENCE_LINE * 2) / FENCES_PER_SIDE / 2;
 const GATEWAY_Z = -FENCE_LINE + GATEWAY_HALF * 2;
+export const GATEWAY = { z: GATEWAY_Z, half: GATEWAY_HALF } as const;
 /** Trees, bushes and rocks keep this far from the middle of the van's road, in meters. */
 const ROAD_CLEARANCE = { tree: 3.6, low: 2.7, grass: 1.9 } as const;
 /** The shares of the road that can be seen from inside the fence. */
@@ -32,6 +34,16 @@ const ROAD_IN_VIEW = [0.25, 0.75] as const;
 export const isGateway = (z: number): boolean => Math.abs(z - GATEWAY_Z) <= GATEWAY_HALF;
 const GRASS_COUNT = 900;
 const FLOWER_COUNT = 90;
+const FLOWER_COLORS = [PALETTE.blue, PALETTE.cream, PALETTE.gold] as const;
+
+/** The flower model with its blue petals in another color. */
+function withPetals(flower: BufferGeometry, hex: number): BufferGeometry {
+  const recolored = flower.clone();
+  const colors = recolored.getAttribute("color");
+  const { r, g, b } = new Color(hex);
+  for (let index = 0; index < colors.count; index += 1) if (colors.getZ(index) > colors.getX(index)) colors.setXYZ(index, r, g, b);
+  return recolored;
+}
 
 /** Many copies of one model in a single draw. */
 function copies(geometry: BufferGeometry, places: readonly Placement[], castShadow: boolean): InstancedMesh {
@@ -104,6 +116,9 @@ const isOutside = ({ x, z }: Placement): boolean => Math.max(Math.abs(x), Math.a
 /** Behind and between the counter and the crate, where the ground is trodden. */
 const isInKitchen = ({ x, z }: Placement): boolean => x > 1.8 && x < KITCHEN.crate.x + 1 && z > -9.6 && z < -6;
 
+/** Under and around the workbench, where people stand all evening. */
+const isAtWorkbench = ({ x, z }: Placement): boolean => Math.abs(x - WORKBENCH.x) < 1.9 && Math.abs(z - WORKBENCH.z - 0.3) < 1.4;
+
 /** The open barn has a wooden floor, and nothing grows through that. */
 const isInBarn = ({ x, z }: Placement): boolean => Math.abs(x - BARN_DOOR.x) < 3.2 && z < -13 && z > -19.8;
 
@@ -114,7 +129,7 @@ function scatter(count: number, seed: number, reach: number, clearance: number):
     z: (hash(index, seed + 1) * 2 - 1) * reach,
     turn: hash(index, seed + 2) * Math.PI * 2,
     scale: 0.6 + hash(index, seed + 3) * 0.5,
-  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && !isInBarn(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
+  })).filter((spot) => !isOnField(spot, 0.5) && distanceToPath(spot) > clearance && distanceToRoad(spot) > ROAD_CLEARANCE.low && !isInKitchen(spot) && !isAtWorkbench(spot) && !isInBarn(spot) && Math.hypot(spot.x - WELL.x, spot.z - WELL.z) > 1.4);
 }
 
 /** Stands something in its place, with shadows. */
@@ -140,8 +155,13 @@ export function createScenery(models: Models) {
   grass.material = swaying(toonMaterial());
   grass.material.depthWrite = false;
   grass.renderOrder = 1;
-  const flowers = copies(models.prop("Flowers"), [...scatter(FLOWER_COUNT, 80, 16, 1), ...besideRoad(30, 140, ROAD_CLEARANCE.grass, 8)].map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 })), false);
-  flowers.material = swaying(toonMaterial());
+  const flowerBeds = [...scatter(FLOWER_COUNT, 80, 16, 1), ...besideRoad(30, 140, ROAD_CLEARANCE.grass, 8)].map((spot) => ({ ...spot, scale: (spot.scale ?? 1) * 0.62 }));
+  const petals = swaying(toonMaterial());
+  const flowers = FLOWER_COLORS.map((color, kind) => {
+    const mesh = copies(withPetals(models.prop("Flowers"), color), flowerBeds.filter((_, index) => index % FLOWER_COLORS.length === kind), false);
+    mesh.material = petals;
+    return mesh;
+  });
 
   const edge = FENCE_LINE + 1.6;
   const hedge = Array.from({ length: 26 }, (_, index): Placement => {
@@ -170,7 +190,7 @@ export function createScenery(models: Models) {
     copies(models.prop("Bush_2"), bushes.filter((_, index) => index % 2 === 1), true),
     copies(models.prop("Rock_2"), [...scatter(60, 60, 17.5, 1.3).filter(isOutside), ...besideRoad(16, 130, ROAD_CLEARANCE.low, 8)], true),
     copies(models.prop("Rock_Moss_4"), [{ x: 15.2, z: 3.4, turn: 1 }, { x: -15, z: -4.2, turn: 2.2 }], true),
-    flowers,
+    ...flowers,
     grass,
     fireflies.points,
   ];
