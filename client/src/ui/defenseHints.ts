@@ -5,7 +5,7 @@ import { inStock } from "../../../shared/structures";
 import { CROWS_FROM_DAY, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
 import { BUILD_NAMES, listCrops, RECIPE_NAMES, WEAPON_NAMES } from "../names";
 import { suggestRecipe } from "../recipe";
-import { BUILDABLES } from "../toolbelt";
+import { BUILDABLES, isBuildable } from "../toolbelt";
 import { type Hint, hint } from "./hint";
 import { ammoName } from "./hotbar";
 import type { Learned } from "./learned";
@@ -16,14 +16,15 @@ const SLUG_CLOSE = 3;
 const WHERE: Readonly<Record<Buildable, string>> = {
   wall: "Click free ground where slugs come from. They have to chew through it.",
   turret: "Click free ground next to the field.",
-  sprinkler: "Click a tile in the field. It waters that one and all around it.",
+  sprinkler: "Click a tile in the field. It starts tomorrow morning, so today still needs the can.",
 };
 
-/** For whatever the farm owns and has never put anywhere. */
+/** For whatever the farm owns and has never put anywhere. Something to build in hand is the only thing to talk about. */
 function placeHint(view: View, self: Player, tool: Tool, learned: Learned): Hint | null {
-  const item = BUILDABLES.find(
-    (each) => !learned.has(each) && inStock(view, each) > 0 && (view.phase !== "night" || each === "wall") && !view.structures.some(({ kind }) => kind === each),
-  );
+  const isNew = (item: Buildable) =>
+    !learned.has(item) && inStock(view, item) > 0 && (view.phase !== "night" || item === "wall") && !view.structures.some(({ kind }) => kind === item);
+  const held = isBuildable(tool) && inStock(view, tool) > 0 ? tool : null;
+  const item = (held ? [held] : BUILDABLES).find(isNew);
   if (!item) return null;
   return hint(self, `Place the ${BUILD_NAMES[item]}`, tool === item ? WHERE[item] : `Press [4] until you hold it.`);
 }

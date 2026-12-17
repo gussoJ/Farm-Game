@@ -47,6 +47,28 @@ describe("building", () => {
     expect(hint({ farm: { phase: "day", tech: { ...noTech, turret: 1 } } })?.title).toBe("Place the Scarecrow Turret");
   });
 
+  test("is about the thing in hand when the farm owns several", () => {
+    const farm = { walls: 1, tech: { ...noTech, turret: 1, sprinkler: 1 } };
+
+    expect(hint({ farm, tool: "sprinkler" })).toMatchObject({ title: "Place the Sprinkler" });
+    expect(hint({ farm, tool: "turret" })).toMatchObject({ title: "Place the Scarecrow Turret", detail: "Click free ground next to the field." });
+    expect(hint({ farm, tool: "seeds" })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("does not talk about something else while a thing the player knows is in hand", () => {
+    const farm = { walls: 1, tech: { ...noTech, turret: 1 } };
+
+    expect(hint({ farm, tool: "wall", knows: ["wall"] })).toBeNull();
+    expect(hint({ farm: { ...farm, walls: 0 }, tool: "wall", knows: ["wall"] })?.title).toBe("Place the Scarecrow Turret");
+  });
+
+  test("says that a sprinkler starts tomorrow, so nobody puts the can away today", () => {
+    const detail = hint({ farm: { tech: { ...noTech, sprinkler: 1 } }, tool: "sprinkler" })?.detail;
+
+    expect(detail).toContain("tomorrow morning");
+    expect(detail).toContain("today still needs the can");
+  });
+
   test("is over once one stands, and waits for daylight when the night allows only walls", () => {
     const tech = { ...noTech, turret: 1 };
     expect(hint({ farm: { tech, structures: [aStructure({ kind: "turret" })] } })).toBeNull();
