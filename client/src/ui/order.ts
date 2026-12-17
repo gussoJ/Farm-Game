@@ -38,15 +38,6 @@ export function vanStatus(phase: Phase, secondsLeft: number): VanStatus {
   return { kind: "coming", seconds, progress: 1 - seconds / VAN_ARRIVES };
 }
 
-/** The van's last stretch, in seconds. The whole card comes back for it, as a reminder. */
-const ALMOST_HERE = 30;
-
-/** Changes whenever something on the card is worth another look. The clock and the falling pay are not, because they never rest. */
-export function orderNews(view: View, van: VanStatus): string {
-  const isClose = van.kind === "coming" && van.seconds <= ALMOST_HERE;
-  return JSON.stringify([orderLines(view), van.kind, isClose, view.streak, view.raises]);
-}
-
 /** How long into dusk the day's result stays up, in seconds. After that there are other things to think about. */
 const RESULT_SECONDS = 12;
 

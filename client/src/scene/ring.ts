@@ -18,8 +18,14 @@ const LEAN = -0.87;
 const bright = (hex: number, by: number) => new Color(hex).multiplyScalar(by);
 const COLORS: Readonly<Record<RingLook, Color>> = {
   busy: bright(PALETTE.gold, 1.35),
-  done: bright(PALETTE.grass, 1.25),
-  warning: bright(PALETTE.carrot, 1.5),
+  done: bright(PALETTE.leaf, 1.3),
+  warning: bright(PALETTE.red, 1.6),
+};
+/** Busy is a small dark dial with a filling arc. Done and warning are larger discs filled with their color, so the three differ in size, fill, color and mark. */
+const LOOKS: Readonly<Record<RingLook, { readonly size: number; readonly solid: number }>> = {
+  busy: { size: 0.8, solid: 0 },
+  done: { size: 1, solid: 1 },
+  warning: { size: 1.08, solid: 1 },
 };
 /** The mark in the middle, so the ring does not rely on color alone: none, a check, or an exclamation mark. */
 const MARKS: Readonly<Record<RingLook, number>> = { busy: 0, done: 1, warning: 2 };
@@ -38,6 +44,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform float fill;
   uniform float mark;
+  uniform float solid;
   uniform vec3 color;
   uniform vec3 plate;
   uniform vec3 light;
@@ -60,6 +67,7 @@ const fragmentShader = /* glsl */ `
     turn = turn < 0.0 ? turn + 1.0 : turn;
     float arc = fill >= 1.0 ? 1.0 : 1.0 - smoothstep(fill - 0.004, fill + 0.004, turn);
     vec3 shade = mix(plate, mix(plate * 2.4, color, arc), band);
+    shade = mix(shade, color, solid);
     shade = mix(shade, light, rim);
     float check = min(line(vec2(-0.2, 0.0), vec2(-0.05, -0.16)), line(vec2(-0.05, -0.16), vec2(0.23, 0.17)));
     float alarm = min(line(vec2(0.0, 0.26), vec2(0.0, -0.02)), line(vec2(0.0, -0.23), vec2(0.0, -0.24)));
@@ -85,8 +93,9 @@ export function createRing() {
   const uniforms = {
     fill: { value: 0 },
     mark: { value: 0 },
+    solid: { value: 0 },
     color: { value: color },
-    plate: { value: bright(PALETTE.pine, 0.35) },
+    plate: { value: bright(PALETTE.slate, 0.4) },
     light: { value: bright(PALETTE.cream, 1.2) },
   };
   // Always in front, and still in the depth buffer, so the outlines of things behind it do not show through.
@@ -96,6 +105,7 @@ export function createRing() {
   mesh.renderOrder = 10;
   mesh.visible = false;
   let size = 0;
+  let look: number = LOOKS.busy.size;
   let alarm = 0;
   let clock = 0;
 
@@ -103,7 +113,7 @@ export function createRing() {
     mesh,
     update(state: RingState | null, x: number, y: number, z: number, seconds: number): void {
       const ease = 1 - Math.exp(-EASE_RATE * seconds);
-      const { fill, mark } = uniforms;
+      const { fill, mark, solid } = uniforms;
       size += (Number(state !== null) - size) * ease;
       mesh.visible = size > 0.02;
       if (state) {
@@ -112,12 +122,14 @@ export function createRing() {
         if (state.fill === 1) fill.value = 1;
         mark.value = MARKS[state.look];
         color.lerp(COLORS[state.look], ease);
+        solid.value += (LOOKS[state.look].solid - solid.value) * ease;
+        look += (LOOKS[state.look].size - look) * ease;
       }
       alarm += (Number(state?.look === "warning") - alarm) * ease;
       clock += seconds;
       const beat = Math.abs(Math.sin(clock * Math.PI * ALARM.beats)) * ALARM.size * alarm;
       mesh.position.set(x, y, z);
-      mesh.scale.setScalar(size * (1 + beat));
+      mesh.scale.setScalar(size * look * (1 + beat));
     },
     dispose: () => {
       material.dispose();

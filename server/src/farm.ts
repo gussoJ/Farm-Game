@@ -1,5 +1,6 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
+import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
   CLOSE_BAD_MESSAGE,
@@ -110,7 +111,9 @@ export class FarmServer extends Server<Env> {
       connection.send(encode({ type: "pong", t: message.t }));
     } else if (session.slot !== null && this.world) {
       this.sessions.set(id, { ...session, activeAt: now });
-      this.world = applyAction(this.world, session.slot, message);
+      const seen = "seen" in message ? message.seen : undefined;
+      // The message is applied in the next step, so that is when the player acted.
+      this.world = applyAction(noteSeen(this.world, session.slot, seen, this.tickCount + 1), session.slot, message);
     }
   }
 
@@ -213,7 +216,7 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const still = { input: { x: 0, z: 0 }, roll: 0, nextMove: null } as const;
+    const still = { input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 }, knock: { x: 0, z: 0 }, roll: 0, queued: [] } as const;
     const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     this.away.set(session.token, { ...leaving, ...idle });

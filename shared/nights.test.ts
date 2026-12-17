@@ -1,0 +1,132 @@
+import { describe, expect, test } from "vitest";
+import { planNight, split } from "./nights";
+import { enemiesTonight } from "./phases";
+import { stepWorld } from "./simulation";
+import type { Farm, GameEvent, Night, Tile, World } from "./state";
+import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_ENEMIES_PER_CROP, TICK_HZ, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
+
+const away = { x: 11, z: -11 };
+const growing: Tile = { crop: "carrot", grown: 1, watered: false };
+const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? growing : tile));
+const farmOn = (day: number, crops = 24, changes: Partial<Farm> = {}): Farm => ({ ...bareFarm(), day, tiles: planted(crops), ...changes });
+const enemiesOf = ({ waves }: Night) => waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows, 0);
+
+/** Every tick of the next `seconds`, with players who never go down, so the night runs its course. */
+function film(start: World, seconds: number): readonly World[] {
+  const frames = [start];
+  for (let tick = 0; tick < seconds * TICK_HZ; tick += 1) {
+    const last = frames.at(-1) ?? start;
+    frames.push(stepWorld({ ...last, players: last.players.map((each) => ({ ...each, hp: 100 })), events: [] }, 1 / TICK_HZ));
+  }
+  return frames;
+}
+
+describe("a night's plan", () => {
+  test("is a small swarm on day one, a pincer on day two and the first raid on day three", () => {
+    expect([1, 2, 3].map((day) => planNight(farmOn(day))[0].kind)).toEqual(["swarm", "pincer", "raid"]);
+    expect(planNight(farmOn(1))[0].waves.every((wave) => wave.crows === 0)).toBe(true);
+  });
+
+  test("is never the same kind twice in a row after that", () => {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      let farm = farmOn(3, 24, { random: seed });
+      for (let day = 4; day <= 20; day += 1) {
+        const [tonight, random] = planNight({ ...farm, day });
+        expect(tonight.kind).not.toBe(farm.tonight?.kind);
+        farm = { ...farm, tonight, random };
+      }
+    }
+  });
+
+  test("has four waves: one way in first, more later, and everyone in the last", () => {
+    for (let day = 1; day <= 12; day += 1) {
+      const [{ waves }] = planNight(farmOn(day, 24, { random: day * 77 }));
+      expect(waves).toHaveLength(WAVES.length);
+      expect(waves[0]?.from).toHaveLength(1);
+      expect(waves[0]?.after).toBe(0);
+      expect((waves[3]?.from.length ?? 0)).toBeGreaterThanOrEqual(waves[0]?.from.length ?? 0);
+    }
+  });
+
+  test("never brings more than two enemies for three crops, however late, so a bad night cannot ruin the farm", () => {
+    const turrets = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 2 };
+    for (let day = 1; day <= 40; day += 1) {
+      for (const crops of [3, 6, 12, 24]) {
+        const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
+        expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_ENEMIES_PER_CROP));
+        const usual = enemiesTonight({ day, tech: turrets }, crops);
+        expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+      }
+    }
+  });
+
+  test("grows with the days", () => {
+    expect(enemiesOf(planNight(farmOn(9))[0])).toBeGreaterThan(enemiesOf(planNight(farmOn(1))[0]));
+  });
+
+  test("brings no bold slugs on day one, no shy ones before day three, and crows only from day three", () => {
+    const tempers = (day: number) => planNight(farmOn(day))[0].waves.flatMap((wave) => wave.slugs);
+    expect(new Set(tempers(1))).toEqual(new Set(["greedy"]));
+    expect(tempers(2)).not.toContain("shy");
+    for (let day = 1; day < CROWS_FROM_DAY; day += 1) expect(planNight(farmOn(day))[0].waves.every((wave) => wave.crows === 0)).toBe(true);
+  });
+
+  test("is the same for the same farm, so both players and a reload agree", () => {
+    expect(planNight(farmOn(7))).toEqual(planNight(farmOn(7)));
+  });
+
+  test("splits enemies over the waves without losing any", () => {
+    for (let count = 0; count < 30; count += 1) expect(split(count, [0.15, 0.25, 0.3, 0.3]).reduce((a, b) => a + b, 0)).toBe(count);
+  });
+});
+
+describe("a night", () => {
+  test("is planned and announced as dusk falls", () => {
+    const evening = run(testWorld({ farm: { tiles: planted(12), secondsLeft: 0.01 }, one: away, two: away }), 0.05);
+
+    expect(evening.farm.phase).toBe("dusk");
+    expect(evening.farm.tonight).toMatchObject({ kind: "swarm", next: 0 });
+    expect(evening.events).toContainEqual({ type: "nightKind", kind: "swarm", from: evening.farm.tonight?.waves[0]?.from });
+  });
+
+  test("sends its waves in order, each warned a few seconds before", () => {
+    const dusk = testWorld({ farm: { phase: "dusk", secondsLeft: 0.01, day: 6, tiles: planted(24) }, one: away, two: away });
+    const frames = film(run(dusk, 0.05), 175);
+    const events = frames.flatMap((frame) => frame.events);
+    const came = events.filter((event): event is Extract<GameEvent, { type: "waveCame" }> => event.type === "waveCame").map((event) => event.wave);
+    const warned = events.filter((event) => event.type === "waveComing").length;
+
+    expect(came).toEqual([0, 1, 2, 3]);
+    expect(warned).toBe(4);
+  });
+
+  test("sends the next wave early once at most one enemy is left, after the warning", () => {
+    const [tonight] = planNight(farmOn(6));
+    const waiting = { ...tonight, next: 1, countdown: 30 };
+    const quiet = testWorld({ farm: { ...QUIET_NIGHT, tonight: waiting, tiles: planted(24), slugs: [aSlug({ x: 11, z: 11 })], slugsToCome: 9 }, one: away, two: away });
+
+    expect(run(quiet, WAVE_WARNING_SECONDS - 0.2).farm.tonight?.next).toBe(1);
+    expect(run(quiet, WAVE_WARNING_SECONDS + 0.2).farm.tonight?.next).toBe(2);
+    const busy = { ...quiet, farm: { ...quiet.farm, slugs: [aSlug({ x: 11, z: 11 }), aSlug({ id: 5, x: -11, z: 11 })] } };
+    expect(run(busy, WAVE_WARNING_SECONDS + 0.2).farm.tonight?.next).toBe(1);
+  });
+
+  test("ends five seconds after the last enemy of the last wave is gone", () => {
+    const [tonight] = planNight(farmOn(6));
+    const over = testWorld({ farm: { ...QUIET_NIGHT, secondsLeft: 100, tonight: { ...tonight, next: 4 } }, one: away, two: away });
+
+    expect(run(over, DAWN_AFTER_LAST - 0.2).farm.phase).toBe("night");
+    expect(run(over, DAWN_AFTER_LAST + 0.2).farm.phase).toBe("morning");
+    expect(FIRST_WAVE_SECONDS).toBeGreaterThan(WAVE_WARNING_SECONDS);
+  });
+
+  test.each([1, 4, 10, 30])("on day %i, undefended, still leaves a third of a struggling farm's crops", (day) => {
+    for (const crops of [4, 6, 12, 24]) {
+      const dusk = testWorld({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: planted(crops) }, one: away, two: { x: -11, z: 11 } });
+      const { farm } = run(dusk, 200);
+      expect(farm.phase).toBe("morning");
+      expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(crops / 3));
+    }
+  });
+});

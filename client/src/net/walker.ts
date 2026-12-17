@@ -1,78 +1,75 @@
 import type { Action } from "../../../shared/actions";
-import { type Box, rollDirection } from "../../../shared/movement";
-import type { MoveInput, Player, Point } from "../../../shared/state";
-import { ROLL, TICK_HZ } from "../../../shared/tuning";
-import { createPrediction } from "./prediction";
+import { type Box, canRoll, type Move, rollDirection } from "../../../shared/movement";
+import type { MoveInput, Player } from "../../../shared/state";
+import { ROLL } from "../../../shared/tuning";
+import { createPrediction, type Predicted } from "./prediction";
 
-const ROLL_MS = (ROLL.ticks * 1000) / TICK_HZ;
 const STANDING: MoveInput = { x: 0, z: 0 };
 
-/** What decides how far a step goes. */
-export interface Ground {
-  /** Walking speed right now, in meters per second. */
-  readonly speed: number;
-  /** Everything that cannot be walked through. */
-  readonly solids: readonly Box[];
-}
+/** What a press of the dodge key did. "tired" means too little stamina: a dry sound and a blink of the bar. */
+export type RollAnswer = "rolled" | "remembered" | "tired" | "ignored";
 
 /**
- * Turns held keys and rolls into numbered moves, and shows each one at once.
- * A roll is a move of its own. When its time is up the keys start the next one, at that exact moment.
+ * Turns held keys and dodges into numbered moves, sends them, and shows each one at once.
+ * Messages go out only when something changes: a key, Shift, or a dodge.
  */
 export function createWalker(start: Player, startedAt: number, send: (action: Action) => void) {
-  const prediction = createPrediction(start);
-  let ground: Ground = { speed: 0, solids: [] };
+  const prediction = createPrediction(start, startedAt);
+  let solids: readonly Box[] = [];
+  let firing = false;
   let keys = STANDING;
-  let rollEnds: number | null = null;
-  /** The server remembers the last roll through a reconnect, and refuses the next one until it has been rested off. */
-  let rolledAt = startedAt - (ROLL.cooldown - start.rollCooldown) * 1000;
-  let last = startedAt;
+  let sprint = false;
+  let seq = start.moveSeq;
+  let latest: Predicted | null = null;
 
-  function land(end: number): void {
-    prediction.step(end, (end - last) / 1000, ROLL.speed, ground.solids);
-    last = end;
-    rollEnds = null;
-    send({ type: "move", ...keys, seq: prediction.setInput(keys, last) });
-  }
+  const now = (at: number): Predicted => prediction.frame(at, solids, firing);
 
-  /** Brings the prediction up to `now`. Needed before every new move, or that move would also cover the time before it. */
-  function advance(now: number): Point {
-    if (rollEnds !== null && now >= rollEnds) land(rollEnds);
-    const until = Math.max(last, now);
-    const drawn = prediction.step(until, (until - last) / 1000, rollEnds === null ? ground.speed : ROLL.speed, ground.solids);
-    last = until;
-    return drawn;
+  function go(input: MoveInput, roll: boolean, at: number): void {
+    seq += 1;
+    const move: Move = { ...input, seq, roll, sprint };
+    prediction.plan(move, at);
+    send({ type: roll ? "roll" : "move", ...input, seq, sprint });
   }
 
   return {
-    reconcile: (server: Player): void => {
-      prediction.reconcile(server);
+    reconcile(server: Player, at: number): void {
+      prediction.reconcile(server, at, solids, firing);
     },
 
-    /** Call once a frame. Returns where to draw the player. */
-    frame(now: number, next: Ground): Point {
-      ground = next;
-      return advance(now);
+    /** Call once a frame. `firing` is whether the trigger is held, which stops a sprint. */
+    frame(at: number, ground: readonly Box[], isFiring: boolean): Predicted {
+      solids = ground;
+      firing = isFiring;
+      latest = now(at);
+      return latest;
     },
 
-    press(next: MoveInput, now: number): void {
-      advance(now);
+    press(next: MoveInput, at: number): void {
+      if (next.x === keys.x && next.z === keys.z) return;
       keys = next;
-      // While rolling, keys wait for the landing.
-      if (rollEnds === null) send({ type: "move", ...next, seq: prediction.setInput(next, now) });
+      go(keys, false, at);
     },
 
-    /** Rolls the way the player walks, or else the way they face. Does nothing while still catching their breath. */
-    roll(facing: number, now: number): void {
-      if (now - rolledAt < ROLL.cooldown * 1000) return;
-      advance(now);
-      const direction = rollDirection(keys, facing);
-      rolledAt = now;
-      rollEnds = now + ROLL_MS;
-      send({ type: "roll", ...direction, seq: prediction.setInput(direction, now) });
+    setSprint(held: boolean, at: number): void {
+      if (held === sprint) return;
+      sprint = held;
+      go(keys, false, at);
     },
 
-    isRolling: (): boolean => rollEnds !== null,
+    /** Dodges the way the player walks, or else the way they face. In the recovery of a dodge, it is remembered. */
+    roll(facing: number, at: number): RollAnswer {
+      const { state } = now(at);
+      if (state.roll > 0 && state.roll < ROLL.recovery) return "ignored";
+      if (state.roll === 0 && !canRoll(state)) return state.hp > 0 ? "tired" : "ignored";
+      go(rollDirection(keys, facing), true, at);
+      // What to do after it, so the server can start it on the very tick the dodge ends.
+      go(keys, false, at);
+      return state.roll > 0 ? "remembered" : "rolled";
+    },
+
+    /** The player as last drawn. */
+    state: (): Player | null => latest?.state ?? null,
+    error: prediction.error,
   };
 }
 

@@ -29,6 +29,8 @@ export function clockText(seconds: number): string {
 export function createSky() {
   const sky = element("#sky", HTMLElement);
   const clock = element("#clock", HTMLElement);
+  const part = (className: string) => clock.appendChild(Object.assign(document.createElement("span"), { className }));
+  const [day, phaseName, time] = [part("day"), part("unseen"), part("time")];
   const orb = element("#orb", SVGElement);
   let start = 0;
   for (const { phase, seconds } of CYCLE) {
@@ -41,10 +43,13 @@ export function createSky() {
   const drawOrb = onChange<string>((place) => {
     orb.setAttribute("transform", `translate(${place})`);
   });
-  return (day: number, phase: Phase, secondsLeft: number): void => {
+  return (dayNumber: number, phase: Phase, secondsLeft: number): void => {
     const angle = Math.PI * (1 - cycleProgress(phase, secondsLeft));
     drawOrb(`${(120 + Math.cos(angle) * 104).toFixed(1)} ${(84 - Math.sin(angle) * 68).toFixed(1)}`);
     sky.classList.toggle("moonlit", phase === "night");
-    setText(clock, `Day ${day}, ${PHASE_NAMES[phase]}${phase === "morning" ? "" : `\n${clockText(secondsLeft)}`}`);
+    // The arc already shows the phase, so its name is only for screen readers.
+    setText(day, `Day ${dayNumber}`);
+    setText(phaseName, `, ${PHASE_NAMES[phase]} `);
+    setText(time, phase === "morning" ? "" : clockText(secondsLeft));
   };
 }

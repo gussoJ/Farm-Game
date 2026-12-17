@@ -10,14 +10,14 @@ const lastTomatoDay = DISH_FROM_DAY.sauce - CROPS.tomato.days;
 
 describe("the dish that joins the orders next", () => {
   test("is announced with the last day its crop can be planted in time", () => {
-    expect(dishSoon(viewWith({ day: 1 }))).toBe(`Tomato Sauce joins the orders on day ${DISH_FROM_DAY.sauce}. Plant 2 tomatoes by day ${lastTomatoDay} to be ready.`);
-    expect(dishSoon(viewWith({ day: lastTomatoDay }))).toBe(`Tomato Sauce joins the orders on day ${DISH_FROM_DAY.sauce}. Plant 2 tomatoes today to be ready.`);
-    expect(dishSoon(viewWith({ day: lastTomatoDay + 1 }))).toContain("Plant 2 tomatoes as soon as you can.");
+    expect(dishSoon(viewWith({ day: 1 }))).toBe(`Tomato Sauce from day ${DISH_FROM_DAY.sauce}. Plant 2 tomatoes by day ${lastTomatoDay}.`);
+    expect(dishSoon(viewWith({ day: lastTomatoDay }))).toBe(`Tomato Sauce from day ${DISH_FROM_DAY.sauce}. Plant 2 tomatoes today.`);
+    expect(dishSoon(viewWith({ day: lastTomatoDay + 1 }))).toContain("Plant 2 tomatoes now.");
   });
 
   test("moves on to the next dish once enough is planted or in store", () => {
     const tomato = { ...EMPTY_TILE, crop: "tomato" } as const;
-    expect(dishSoon(viewWith({ day: 2, tiles: [tomato, tomato] }))).toContain("Pumpkin Pie joins the orders");
+    expect(dishSoon(viewWith({ day: 2, tiles: [tomato, tomato] }))).toContain("Pumpkin Pie from day");
     expect(dishSoon(viewWith({ day: 2, tiles: [tomato], crops: { ...NO_CROPS, tomato: 1 } }))).toContain("Plant 1 pumpkin");
     expect(dishSoon(viewWith({ day: 2, crops: { ...NO_CROPS, tomato: 2, pumpkin: 1 } }))).toBeNull();
   });
@@ -29,7 +29,7 @@ describe("the dish that joins the orders next", () => {
 
 test("crows are announced the day before and on the first day they come, and never again", () => {
   expect(crowsSoon({ day: CROWS_FROM_DAY - 2 })).toBeNull();
-  expect(crowsSoon({ day: CROWS_FROM_DAY - 1 })).toContain(`From day ${CROWS_FROM_DAY} on`);
-  expect(crowsSoon({ day: CROWS_FROM_DAY })).toBe("Crows come from tonight on. They fly over walls, and turrets cannot hit them.");
+  expect(crowsSoon({ day: CROWS_FROM_DAY - 1 })).toBe(`Crows from day ${CROWS_FROM_DAY}. They fly over walls.`);
+  expect(crowsSoon({ day: CROWS_FROM_DAY })).toBe("Crows from tonight. They fly over walls.");
   expect(crowsSoon({ day: CROWS_FROM_DAY + 1 })).toBeNull();
 });

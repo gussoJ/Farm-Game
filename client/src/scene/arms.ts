@@ -14,6 +14,7 @@ const after = new Vector3();
 const turn = new Quaternion();
 const parent = new Quaternion();
 const REST = new Quaternion();
+const blend = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 function bone(root: Object3D, name: string): Object3D {
   const found = root.getObjectByName(name);
@@ -45,9 +46,9 @@ export function createArm(root: Object3D, side: "L" | "R") {
       upper.quaternion.copy(animated.upper);
       lower.quaternion.copy(animated.lower);
     },
-    /** Moves the wrist to `target`, or as close as the arm allows. `yaw` is the way the body faces. */
-    reach(target: Vector3, yaw: number, weight: number, isProne = false): void {
-      const pole = isProne ? PRONE_ELBOW : ELBOW;
+    /** Moves the wrist to `target`, or as close as the arm allows. `yaw` is the way the body faces, `prone` how far it lies on the ground, from 0 to 1. */
+    reach(target: Vector3, yaw: number, weight: number, prone = 0): void {
+      const pole = { out: blend(ELBOW.out, PRONE_ELBOW.out, prone), down: blend(ELBOW.down, PRONE_ELBOW.down, prone), back: blend(ELBOW.back, PRONE_ELBOW.back, prone) };
       animated.upper.copy(upper.quaternion);
       animated.lower.copy(lower.quaternion);
       if (weight < 0.001) return;

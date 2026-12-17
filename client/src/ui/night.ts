@@ -1,9 +1,48 @@
 import type { View } from "../../../shared/snapshot";
-import { distance, nearest, type Player, type Point } from "../../../shared/state";
+import { distance, nearest, type Night, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
 import { createPointers } from "./pointers";
+
+/** A wave is announced this many seconds before it comes, as the rustle in the trees is. */
+const ANNOUNCE_SECONDS = 3;
+/** Names and screen directions of the ways in, in degrees clockwise from the right. Up on the screen is north. */
+const WAYS_IN: Readonly<Record<string, { readonly name: string; readonly angle: number }>> = {
+  west: { name: "west", angle: 180 },
+  southWest: { name: "south west", angle: 135 },
+  south: { name: "south", angle: 90 },
+  gate: { name: "east gate", angle: 0 },
+  gateway: { name: "east gate", angle: 0 },
+  east: { name: "east", angle: 0 },
+  north: { name: "north", angle: -90 },
+};
+const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
+
+export interface WaveLine {
+  readonly text: string;
+  /** Where the enemies come in, while that is news. */
+  readonly from: string | null;
+  /** Which way to point for `from`, in degrees clockwise from the right. */
+  readonly angle: number | null;
+  readonly loud: boolean;
+}
+
+function fromWords(ways: readonly string[]): Pick<WaveLine, "from" | "angle"> {
+  const names = ways.map((way) => WAYS_IN[way]?.name ?? way);
+  const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}` : (names[0] ?? "");
+  return { from: `From the ${words}`, angle: WAYS_IN[ways[0] ?? ""]?.angle ?? null };
+}
+
+/** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
+export function waveLine(phase: Phase, tonight: Night | null): WaveLine | null {
+  if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
+  const { waves, next, countdown, kind } = tonight;
+  if (phase === "dusk") return { text: `${KIND_NAMES[kind]} tonight`, ...fromWords(waves[0]?.from ?? []), loud: true };
+  const coming = waves[next];
+  if (coming && countdown <= ANNOUNCE_SECONDS) return { text: `Wave ${next + 1} of ${waves.length}`, ...fromWords(coming.from), loud: true };
+  return { text: `Wave ${Math.max(1, next)} of ${waves.length}`, from: null, angle: null, loud: false };
+}
 
 /** With more enemies than this, there is always one to find without help. */
 const FEW = 3;
@@ -44,9 +83,9 @@ export function lastEnemies(view: View, partner: Point | undefined): readonly Lo
   return hungry.filter((enemy) => !partner || distance(enemy, partner) > PARTNER_SEES).map(({ id, enemy, x, z }) => ({ id, enemy, x, z }));
 }
 
-/** The closest crow that `isInView` does not see. One eats a crop within seconds, so it is worth an arrow even if the partner is near it. */
+/** The closest crow with a crop marked that `isInView` does not see. It steals within seconds, so it is worth an arrow even if the partner is near it. */
 function closestCrow(view: View, self: Point, isInView: (spot: Point) => boolean): readonly Lost[] {
-  const crow = nearest(self, view.crows.filter((each) => !each.full && each.scared === 0 && !isInView(each)));
+  const crow = nearest(self, view.crows.filter((each) => each.target !== null && !each.full && each.act !== "flee" && !isInView(each)));
   return crow ? [{ id: crow.id, enemy: "crow", x: crow.x, z: crow.z }] : [];
 }
 
@@ -56,21 +95,38 @@ export function toPointAt(view: View, self: Point, partner: Point | undefined, i
   return [...last, ...closestCrow(view, self, isInView).filter(({ id }) => last.every((each) => each.id !== id))];
 }
 
+/** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
+function lineFor(view: View, tonight: Night | null): WaveLine | null {
+  const news = nightNews(view);
+  if (news && news.kind !== "lull") return { text: news.text, from: null, angle: null, loud: false };
+  return waveLine(view.phase, tonight);
+}
+
 /** A line under the clock, and arrows to enemies that cannot be seen, so nothing is eaten unnoticed and no night ends in a search. */
 export function createNight() {
   const sign = element("#night-note", HTMLElement);
+  const wave = element("#night-note .wave", HTMLElement);
+  const from = element("#night-note .from", HTMLElement);
+  const fromWords = element("#night-note .from span", HTMLElement);
+  const arrow = element("#night-note .from svg", SVGElement);
   const said = element("#night-said", HTMLElement);
   const arrows = createPointers("#enemy-arrow", FEW);
-  // Said once per kind, because counting down every kill would talk over the fight.
-  const say = onChange<string>((kind) => {
-    setText(said, kind === "none" ? "" : sign.textContent);
+  // Said once per change, because counting down every kill would talk over the fight.
+  const say = onChange<string>((words) => {
+    setText(said, words);
   });
-  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
-    const news = nightNews(view);
-    sign.classList.toggle("shown", news !== null);
-    if (news) setText(sign, news.text);
-    // A lull comes after every wave, so it is not worth interrupting anyone for.
-    say(news && news.kind !== "lull" ? news.kind : "none");
+  /** `tonight` is the night's plan, from dusk on. */
+  return (view: View, tonight: Night | null, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
+    const line = lineFor(view, tonight);
+    sign.classList.toggle("shown", line !== null);
+    sign.classList.toggle("loud", line?.loud === true);
+    if (line) {
+      setText(wave, line.text);
+      setText(fromWords, line.from ?? "");
+      from.hidden = line.from === null;
+      if (line.angle !== null) arrow.style.rotate = `${line.angle}deg`;
+    }
+    say(line?.loud ? `${line.text}. ${line.from ?? ""}` : "");
     const marked = view.phase === "night" && self.hp > 0 ? toPointAt(view, self, partner, (spot) => pointAt(spot) === null) : [];
     arrows(marked.flatMap(({ enemy, ...spot }) => {
       const pointer = pointAt(spot);

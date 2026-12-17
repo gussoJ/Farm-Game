@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { type Action, applyAction } from "./actions";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
-import { walk } from "./movement";
+import { isInside, walk } from "./movement";
 import { encode, parseClientMessage } from "./protocol";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
@@ -9,15 +9,16 @@ import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapsho
 import { type CropId, type DishId, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
+import { isOpen, WORLD_BOUNDS } from "./world";
 import {
   CROPS,
   CROSSBOW,
   CROW,
   DAY_SECONDS,
   DUSK_SECONDS,
-  FARM_HALF_SIZE,
   GRID,
   KITCHEN,
+  OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
   TECH,
@@ -142,7 +143,8 @@ function everyNumber(value: unknown): readonly number[] {
 function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.byproducts, farm.crate, farm.order, farm.tech, farm.weapons, farm.report].flatMap(everyNumber);
   const stock = (["wall", "turret", "sprinkler"] as const).map((item) => inStock(farm, item));
-  const inside = ({ x, z }: Point, margin = 0) => Math.max(Math.abs(x), Math.abs(z)) <= FARM_HALF_SIZE + margin + 1e-9;
+  const inside = ({ x, z }: Point, margin = 0) =>
+    x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
   const rules: Readonly<Record<string, boolean>> = {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
     "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit),
@@ -150,7 +152,8 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
-    "someone left the farm": players.every((each) => inside(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "an enemy is inside something solid": farm.slugs.every((slug) => !OBSTACLES.some((box) => isInside(slug, box, 0))),
+    "someone left the farm": players.every((each) => isOpen(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
 }
@@ -165,12 +168,20 @@ function canGetAway(world: World, player: Player): boolean {
   return moves || world.farm.structures.some(({ square }) => canPickUp(world, player, square));
 }
 
-/** True if a slug neither moved, ate nor chewed this tick, though there is always a crop, an exit or a player to go for. */
-function hasIdleSlug(before: World, { farm, players }: World): boolean {
-  if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) return false;
-  return farm.slugs.some(({ id, x, z, eating }) => {
-    const old = before.farm.slugs.find((slug) => slug.id === id);
-    return old?.x === x && old.z === z && old.eating === eating;
+/** Seconds a slug may crawl without getting anywhere before it counts as stuck. */
+const STUCK_SECONDS = 4;
+
+/** Remembers when each slug last moved, and returns the ids of slugs that have been trying to crawl in vain for too long. */
+function stuckSlugs({ farm, players }: World, lastMoved: Map<number, { readonly x: number; readonly z: number; readonly tick: number }>, tick: number): readonly number[] {
+  if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) {
+    lastMoved.clear();
+    return [];
+  }
+  return farm.slugs.flatMap(({ id, x, z, act }) => {
+    const last = lastMoved.get(id);
+    const isCrawling = act === "crawl" || act === "leave";
+    if (!last || !isCrawling || Math.hypot(last.x - x, last.z - z) > 0.05) lastMoved.set(id, { x, z, tick });
+    return last && isCrawling && tick - last.tick > STUCK_SECONDS * TICK_HZ ? [id] : [];
   });
 }
 
@@ -195,6 +206,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   const seen = new Set<string>();
   let goals: readonly Point[] = [WELL, WORKBENCH];
   let ticksInPhase = 0;
+  const lastMoved = new Map<number, { readonly x: number; readonly z: number; readonly tick: number }>();
 
   for (let tick = 1; world.farm.day < lastDay; tick += 1) {
     if (tick > MOST_TICKS) throw new Error(`seed ${seed}: stuck in the ${world.farm.phase} of day ${world.farm.day}`);
@@ -216,7 +228,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
     world = stepWorld(world, 1 / TICK_HZ);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
-    if (hasIdleSlug(before, world)) throw new Error(`${where}: a slug is stuck`);
+    if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = problemsOf(world);
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
@@ -243,11 +255,14 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
     planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
-    delivered: true, vanArrived: true, vanLeft: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
+    delivered: true, vanArrived: true, vanLeft: true, bellRung: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
+    windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
+    nightKind: true, waveComing: true, waveCame: true,
   };
-  expect(Object.keys(everything).filter((type) => !seen.has(type))).toEqual([]);
+  // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
+  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung")).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", () => {

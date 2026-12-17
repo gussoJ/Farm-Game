@@ -11,7 +11,7 @@ const CLEARANCE = 36;
 const STEPS = 40;
 /** Signs move rarely, and measuring them is slow. In milliseconds. */
 const MEASURE_EVERY = 250;
-const SIGNS = "#farm, #guide, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #body, #tray, #menu, #debug";
+const SIGNS = "#farm, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #body, #tray, #menu, #debug";
 
 export interface Pointer extends Pixel {
   /** Degrees clockwise from pointing right. */

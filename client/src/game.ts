@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
-import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player, Point, Tool } from "../../shared/state";
+import { isSafe, isSprinting, rollStage } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
@@ -20,17 +20,25 @@ import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
 import { createHud } from "./ui/hud";
 
+/** How long the stamina bar blinks after a dodge it could not pay for, in milliseconds. */
+const TIRED_MS = 400;
 /** Longest step one frame may cover, so a tab that was hidden does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player, farm: View) => ({
-  emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
-  rolling: roll > 0,
-  ...{ slot, tool, hp, carrying, chopping },
-  downed: hp === 0,
-  revive: revive / REVIVE_SECONDS,
-});
+const looks = (player: Player, farm: View) => {
+  const { slot, tool, hp, revive, carrying, chopping, roll } = player;
+  return {
+    emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
+    rolling: roll > 0,
+    dodge: rollStage(player),
+    sprinting: isSprinting(player),
+    safe: isSafe(player),
+    ...{ slot, tool, hp, carrying, chopping },
+    downed: hp === 0,
+    revive: revive / REVIVE_SECONDS,
+  };
+};
 
 interface Options {
   readonly code: string;
@@ -65,6 +73,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let started = false;
   let partnerBefore: Player | undefined;
   let toolBefore: Tool | null = null;
+  /** When a dodge was last refused for want of stamina. */
+  let tiredAt = -Infinity;
   const feels = createPain();
 
   const client = joinFarm({
@@ -84,11 +94,19 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     },
   });
   const early = createEarly(client.ping);
-  const movement = trackMovement((input) => walker?.press(input, performance.now()), signal);
+  const movement = trackMovement(
+    (input) => walker?.press(input, performance.now()),
+    signal,
+    (held) => walker?.setSprint(held, performance.now()),
+  );
+  /** The server tick whose enemies are on screen now. The server measures how late this player sees things from it. */
+  const seen = (): number => Math.max(0, Math.floor(clock.tickAt(performance.now()) - INTERPOLATION_TICKS));
   /** Sends an action, and shows at once what the rules say it will do. */
-  const act = (action: Action) => {
+  const act = (bare: Action) => {
     // Nothing can be sent now, so nothing may look as if it worked.
     if (status !== "connected") return;
+    const isTimed = bare.type === "move" || bare.type === "roll" || bare.type === "aim" || bare.type === "shoot";
+    const action: Action = isTimed ? { ...bare, seen: seen() } : bare;
     const view = client.view();
     const self = client.self();
     const event = view && self && early.foresee(view, self, action, performance.now());
@@ -102,7 +120,13 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     canvas,
     send: act,
     groundAt: scene.groundAt,
-    roll: (facing) => walker?.roll(facing, performance.now()),
+    roll: (facing) => {
+      if (walker?.roll(facing, performance.now()) !== "tired") return;
+      tiredAt = performance.now();
+      const slot = client.self()?.slot;
+      // A dry click, the same as an empty weapon, until the dodge has a sound of its own.
+      if (slot !== undefined) audio.react({ type: "empty", slot }, slot, client.view()?.players ?? []);
+    },
     signal,
   });
   let hud: ReturnType<typeof createHud> | null = null;
@@ -157,13 +181,14 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       walker = self ? createWalker(self, now, act) : null;
       // Keys may already be held when a dropped connection comes back.
       walker?.press(movement.direction(), now);
+      walker?.setSprint(movement.sprinting(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
     audio.setPhase(view.phase);
     if (joined) clock.restart();
     clock.hear(view.tick, now);
-    if (self) walker?.reconcile(self);
+    if (self) walker?.reconcile(self, now);
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
@@ -208,10 +233,14 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const knownSelf = client.self();
     if (!known || !knownSelf || !walker) return;
     const view = early.apply(known, knownSelf, now);
-    const self = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
+    const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
+    const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
+    const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
+    // The predicted body: where it is, how out of breath, how far into a dodge.
+    const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };
 
     const partner = client.partner();
-    const at = walker.frame(now, { speed: walkingSpeed(self.hp), solids: solidsOf(view) });
+    const at = predicted.drawn;
     const pointing = controls.update(view, self, at, now);
     if (toolBefore !== null && pointing.tool !== toolBefore) audio.ui("switched");
     toolBefore = pointing.tool;
@@ -219,13 +248,13 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view), rolling: walker.isRolling() }];
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view), }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner, view) });
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
-    audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);
@@ -236,12 +265,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       focus: at,
       aim: pointing.aim,
       actors,
-      slugs: view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, eating: slug.eating > 0, full: slug.full, slowed: slug.slowed > 0 })),
-      crows: view.crows.map((crow) => ({
-        ...spotOf(crow),
-        ...{ id: crow.id, height: crow.height, full: crow.full },
-        ...{ eating: crow.eating > 0, scared: crow.scared > 0, slowed: crow.slowed > 0 },
-      })),
+      slugs: view.slugs.map((slug) => ({ ...slug, ...spotOf(slug), slowed: slug.slowed > 0 })),
+      crows: view.crows.map((crow) => ({ ...crow, ...spotOf(crow), slowed: crow.slowed > 0 })),
       structures: view.structures,
       weapons: view.weapons,
       tech: view.tech,
@@ -259,6 +284,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       status,
       view,
       self,
+      tired: now - tiredAt < TIRED_MS,
       partner,
       secondsLeft: view.secondsLeft,
       seconds,

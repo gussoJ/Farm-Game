@@ -39,9 +39,9 @@ export function fullPrice({ raises }: Pick<Farm, "raises">, dish: DishId): numbe
   return DISHES[dish].price * (1 + raises * RAISE_SHARE);
 }
 
-/** Money for handing over a dish now. Nothing yet if the van is still on its way. */
+/** Money for handing over a dish now. Nothing if the van is still on its way, or gone. */
 export function payNow(farm: Farm, dish: DishId): number {
-  return vanIsHere(farm) ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft)) : 0;
+  return vanIsHere(farm) && farm.report.orderMet === null ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft)) : 0;
 }
 
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
@@ -69,9 +69,10 @@ export function welcomeVan(world: World): World {
   };
 }
 
-/** The van leaves: settles the order and the streak. A raise is kept forever. */
+/** The van leaves: settles the order and the streak, once a day. A raise is kept forever. */
 export function sendVanOff(world: World): World {
   const { farm } = world;
+  if (farm.report.orderMet !== null) return world;
   const orderMet = isOrderMet(farm);
   const streak = orderMet ? farm.streak + 1 : 0;
   const complete = streak >= STREAK_DAYS;

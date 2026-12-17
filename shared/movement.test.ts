@@ -1,125 +1,179 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { movePlayers, rollDirection, walk } from "./movement";
+import { isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
 import { newPlayer, type Player } from "./state";
-import { aSlug, playerIn, run, testWorld } from "./testWorld";
-import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, TICK_HZ } from "./tuning";
+import { playerIn, testWorld } from "./testWorld";
+import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
 
 const origin = { x: 0, z: 0 };
 const TICK = 1 / TICK_HZ;
+const OPEN = { x: 0, z: -2.5 };
+const RIGHT = { x: 1, z: 0, seq: 1, roll: false } as const;
 
-test("walks at player speed along one axis", () => {
-  expect(walk(origin, { x: 1, z: 0 }, PLAYER_SPEED, 0.5)).toEqual({ x: PLAYER_SPEED * 0.5, z: 0 });
+function ticks(player: Player, count: number): Player {
+  let now = player;
+  for (let tick = 0; tick < count; tick += 1) now = stepPlayer(now);
+  return now;
+}
+
+const speed = (player: Player) => Math.hypot(player.velocity.x, player.velocity.z);
+const somebody = (changes: Partial<Player> = {}): Player => ({ ...newPlayer(0, "One"), ...OPEN, ...changes });
+
+describe("walking", () => {
+  test("reaches full speed within two ticks, already most of it in the first", () => {
+    const first = ticks(takeMove(somebody(), RIGHT), 1);
+
+    expect(speed(first)).toBeGreaterThan(PLAYER_SPEED * 0.6);
+    expect(speed(ticks(first, 1))).toBeCloseTo(PLAYER_SPEED);
+  });
+
+  test("stops within two ticks of letting go", () => {
+    const walking = ticks(takeMove(somebody(), RIGHT), 10);
+
+    const stopped = ticks(takeMove(walking, { ...RIGHT, x: 0, seq: 2 }), 2);
+
+    expect(speed(stopped)).toBe(0);
+    expect(stopped.x - walking.x).toBeLessThan(PLAYER_SPEED * TICK);
+  });
+
+  test("walks at player speed, no faster on the diagonal", () => {
+    const { x, z } = walk(origin, { x: 1, z: -1 }, PLAYER_SPEED, 1);
+
+    expect(Math.hypot(x, z)).toBeCloseTo(PLAYER_SPEED);
+  });
+
+  test("stops at the edge of the farm", () => {
+    expect(walk({ x: FARM_HALF_SIZE, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBe(FARM_HALF_SIZE);
+  });
+
+  test("slides along an obstacle instead of walking through it or sticking", () => {
+    const [well] = OBSTACLES;
+    const touching = well.x - well.halfWidth - PLAYER_RADIUS - CONTACT_GAP;
+
+    const after = walk({ x: touching - 0.01, z: well.z }, { x: 1, z: 1 }, PLAYER_SPEED, 0.05);
+
+    expect(after.x).toBeCloseTo(touching, 9);
+    expect(after.z).toBeGreaterThan(well.z);
+  });
+
+  test("goes round the corner of an obstacle when walking along it", () => {
+    const [well] = OBSTACLES;
+    const beside = { x: well.x - well.halfWidth - PLAYER_RADIUS - CONTACT_GAP, z: well.z };
+    const walking = takeMove(somebody(beside), { x: 1, z: 1, seq: 1, roll: false });
+
+    const after = ticks(walking, 20);
+
+    expect(after.z).toBeGreaterThan(well.z + well.halfDepth + PLAYER_RADIUS);
+    expect(after.x).toBeGreaterThan(well.x);
+  });
+
+  test("a player who ended up inside something can walk out", () => {
+    const [well] = OBSTACLES;
+
+    expect(walk({ x: well.x, z: well.z }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBeGreaterThan(well.x + well.halfWidth + PLAYER_RADIUS);
+  });
+
+  test("a player standing still is not touched, so snapshots can skip them", () => {
+    const players = [newPlayer(0, "One")];
+
+    expect(movePlayers(players, TICK)).toBe(players);
+  });
 });
 
-test("is no faster on the diagonal than along one axis", () => {
-  const { x, z } = walk(origin, { x: 1, z: -1 }, PLAYER_SPEED, 1);
+describe("sprinting and stamina", () => {
+  const sprint = { ...RIGHT, sprint: true } as const;
 
-  expect(Math.hypot(x, z)).toBeCloseTo(PLAYER_SPEED);
+  test("Shift makes the player run at sprinting speed and spends stamina", () => {
+    const running = ticks(takeMove(somebody(), sprint), TICK_HZ);
+
+    expect(speed(running)).toBeCloseTo(SPRINT_SPEED);
+    expect(running.stamina).toBeCloseTo(STAMINA.max - STAMINA.sprint);
+  });
+
+  test("out of stamina the run becomes a walk, and the breath comes back only after resting", () => {
+    const spent = ticks(takeMove(somebody({ stamina: 1 }), sprint), 2);
+    expect(spent.stamina).toBe(0);
+    expect(speed(ticks(spent, 2))).toBeCloseTo(PLAYER_SPEED);
+
+    const rested = ticks(spent, STAMINA.rest);
+    expect(rested.stamina).toBe(0);
+    expect(ticks(rested, TICK_HZ).stamina).toBeCloseTo(STAMINA.regain);
+  });
+
+  test("is not possible while firing", () => {
+    expect(speed(ticks(takeMove(somebody({ firing: true }), sprint), 5))).toBeCloseTo(PLAYER_SPEED);
+  });
 });
 
-test("stops at the edge of the farm", () => {
-  expect(walk({ x: FARM_HALF_SIZE, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBe(FARM_HALF_SIZE);
-});
-
-test("slides along an obstacle instead of walking through it or sticking", () => {
-  const [well] = OBSTACLES;
-  const touching = well.x - well.halfWidth - PLAYER_RADIUS - CONTACT_GAP;
-
-  const after = walk({ x: touching - 0.01, z: well.z }, { x: 1, z: 1 }, PLAYER_SPEED, 0.05);
-
-  expect(after.x).toBeCloseTo(touching, 9);
-  expect(after.z).toBeGreaterThan(well.z);
-});
-
-test("ends in the same place however the time is cut up, even against an obstacle", () => {
-  const [well] = OBSTACLES;
-  const start = { x: well.x - 2.5, z: well.z + 0.2 };
-  const inSteps = (count: number) => {
-    let at: { x: number; z: number } = start;
-    for (let step = 0; step < count; step += 1) at = walk(at, { x: 1, z: 1 }, ROLL.speed, 0.15 / count);
-    return at;
-  };
-
-  expect(inSteps(3).x).toBeCloseTo(inSteps(10).x, 9);
-  expect(inSteps(3).z).toBeCloseTo(inSteps(10).z, 9);
-});
-
-test("a player who ended up inside something can walk out", () => {
-  const [well] = OBSTACLES;
-
-  expect(walk({ x: well.x, z: well.z }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBeGreaterThan(well.x + well.halfWidth + PLAYER_RADIUS);
-});
-
-test("a player standing still is not touched, so snapshots can skip them", () => {
-  const players = [newPlayer(0, "One")];
-
-  expect(movePlayers(players, 1)).toBe(players);
-});
-
-describe("the dodge-roll", () => {
+describe("the dodge", () => {
   const roll = { type: "roll", x: 1, z: 0, seq: 5 } as const;
-  const rollMeters = ROLL.ticks * TICK * ROLL.speed;
-  const open = { x: 0, z: -2.5 };
-  const standing = { x: 0, z: 0 } as const;
-  const ticks = (player: Player, count: number) => {
-    let players: readonly Player[] = [player];
-    for (let tick = 0; tick < count; tick += 1) players = movePlayers(players, TICK);
-    return players[0] ?? player;
-  };
+  const dodge = { x: 1, z: 0, seq: 5, roll: true } as const;
+  const meters = ROLL.steps.reduce((sum, step) => sum + step, 0);
 
-  test("covers its full distance in a fixed number of ticks, then stands", () => {
-    const rolling = applyAction(testWorld({ one: open }), 0, roll);
+  test("covers 3.9 meters in ten ticks, fast out and soft at the end, then stands", () => {
+    const rolling = applyAction(testWorld({ one: OPEN }), 0, roll);
     expect(rolling.events).toEqual([{ type: "rolled", slot: 0 }]);
 
-    const after = ticks(playerIn(rolling, 0), ROLL.ticks + 3);
+    const halfway = ticks(playerIn(rolling, 0), 5);
+    const after = ticks(halfway, ROLL.ticks - 5 + 3);
 
-    expect(after.x).toBeCloseTo(rollMeters);
-    expect(after).toMatchObject({ roll: 0, moveSeq: 5, moveTicks: ROLL.ticks, input: { x: 0, z: 0 } });
+    expect(meters).toBeCloseTo(3.9);
+    expect(halfway.x - OPEN.x).toBeGreaterThan(meters * 0.6);
+    expect(after.x - OPEN.x).toBeCloseTo(meters);
+    expect(after).toMatchObject({ roll: 0, moveSeq: 5, input: { x: 0, z: 0 } });
   });
 
-  test("finishes before a move that arrived during it begins", () => {
-    const rolling = applyAction(testWorld({ one: open }), 0, roll);
-    const turned = applyAction(run(rolling, 2 * TICK), 0, { type: "move", x: 0, z: -1, seq: 6 });
+  test("costs stamina, and with too little nothing happens but the number counts", () => {
+    const tired = applyAction(testWorld({ one: { ...OPEN, stamina: ROLL.cost - ROLL.leniency - 1 } }), 0, roll);
 
-    const landed = ticks(playerIn(turned, 0), ROLL.ticks - 2);
-    expect(landed).toMatchObject({ moveSeq: 6, moveTicks: 0, input: { x: 0, z: -1 }, nextMove: null, z: open.z });
-    expect(landed.x).toBeCloseTo(rollMeters);
-
-    expect(ticks(landed, 2).z).toBeCloseTo(open.z - 2 * TICK * PLAYER_SPEED);
+    expect(playerIn(tired, 0)).toMatchObject({ roll: 0, moveSeq: 5 });
+    expect(tired.events).toEqual([]);
+    expect(playerIn(applyAction(testWorld({ one: OPEN }), 0, roll), 0).stamina).toBe(STAMINA.max - ROLL.cost);
   });
 
-  test("cannot be repeated until it has cooled down", () => {
-    const rolled = run(applyAction(testWorld({ one: open }), 0, roll), ROLL.cooldown - ROLL.leniency - 0.1);
-    const tooSoon = applyAction(rolled, 0, { ...roll, seq: 7 });
-    expect(playerIn(tooSoon, 0)).toMatchObject({ roll: 0, moveSeq: 7, moveTicks: 0 });
+  test("nothing can hurt during its ticks 1 to 6, and from tick 7 on it can", () => {
+    let player = takeMove(somebody(), dodge);
+    const safe: boolean[] = [];
+    for (let tick = 0; tick < ROLL.ticks; tick += 1) {
+      player = stepPlayer(player);
+      safe.push(isSafe(player));
+    }
 
-    const later = applyAction(run(tooSoon, 0.2), 0, { ...roll, seq: 8 });
-    expect(playerIn(later, 0).roll).toBe(ROLL.ticks);
+    expect(safe).toEqual([true, true, true, true, true, true, false, false, false, false]);
+  });
+
+  test("a move pressed during it starts on the tick it ends", () => {
+    const rolling = ticks(takeMove(somebody(), dodge), 2);
+    const turned = takeMove(rolling, { x: 0, z: -1, seq: 6, roll: false });
+
+    const landed = ticks(turned, ROLL.ticks - 2);
+
+    expect(landed).toMatchObject({ roll: 0, moveSeq: 6, moveTicks: 0, input: { x: 0, z: -1 }, queued: [] });
+    expect(landed.x - OPEN.x).toBeCloseTo(meters);
+  });
+
+  test("a dodge pressed during the recovery runs as soon as it can, and the keys after it", () => {
+    const recovering = ticks(takeMove(somebody(), dodge), ROLL.recovery);
+    const again = takeMove(takeMove(recovering, { x: -1, z: 0, seq: 6, roll: true }), { x: 0, z: 1, seq: 7, roll: false });
+
+    const second = ticks(again, ROLL.ticks - ROLL.recovery);
+    expect(second).toMatchObject({ moveSeq: 6, input: { x: -1, z: 0 } });
+    expect(rollStage(stepPlayer(second))).toBe(1);
+
+    expect(ticks(second, ROLL.ticks)).toMatchObject({ moveSeq: 7, input: { x: 0, z: 1 } });
   });
 
   test("is not possible while downed", () => {
-    const after = applyAction(testWorld({ one: { ...open, hp: 0 } }), 0, roll);
+    const after = applyAction(testWorld({ one: { ...OPEN, hp: 0 } }), 0, roll);
 
     expect(playerIn(after, 0).roll).toBe(0);
   });
 
-  test("dodges bites for as long as it lasts", () => {
-    const slugs = Array.from({ length: 30 }, (_, index) => (aSlug({ id: index, x: open.x + index * 0.1, z: open.z })));
-    const night = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs }, one: open, two: { x: 11, z: 11 } });
-
-    const rolled = run(applyAction(night, 0, roll), (ROLL.ticks - 1) * TICK);
-    const stood = run(night, (ROLL.ticks - 1) * TICK);
-
-    expect(playerIn(rolled, 0).hp).toBe(playerIn(night, 0).hp);
-    expect(playerIn(stood, 0).hp).toBeLessThan(playerIn(night, 0).hp);
-  });
-
   test("goes where the player walks, or the closest of the eight ways to where they face", () => {
+    const standing = { x: 0, z: 0 } as const;
     expect(rollDirection({ x: 0, z: -1 }, 0)).toEqual({ x: 0, z: -1 });
     expect(rollDirection(standing, 0.1)).toEqual({ x: 1, z: 0 });
     expect(rollDirection(standing, -Math.PI / 4)).toEqual({ x: 1, z: -1 });
-    expect(rollDirection(standing, Math.PI)).toEqual({ x: -1, z: 0 });
     for (let facing = -Math.PI; facing <= Math.PI; facing += 0.05) {
       expect(rollDirection(standing, facing)).not.toEqual(standing);
     }

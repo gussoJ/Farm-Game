@@ -34,7 +34,22 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "turretShot":
     case "burst":
     case "pinged":
+    case "windup":
+    case "lunged":
+    case "dived":
+    case "dropped":
       return event;
+    case "marked":
+    case "stole":
+      return tileCenter(event.tile);
+    case "hurt":
+      return event.slot === slot ? self : partner;
+    case "interrupted":
+    case "escaped":
+    case "nightKind":
+    case "waveComing":
+    case "waveCame":
+      return null;
     case "placed":
     case "pickedUp":
     case "repaired":
@@ -58,6 +73,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "delivered":
       return KITCHEN.crate;
     case "refilled":
+    case "bellRung":
       return WELL;
     case "empty":
     case "downed":
@@ -87,6 +103,9 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
+    // shortcut: the bell borrows the ping until it has a sound of its own.
+    case "bellRung":
+      return "pinged";
     default:
       return event.type;
   }

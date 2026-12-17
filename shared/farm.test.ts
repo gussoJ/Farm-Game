@@ -164,7 +164,7 @@ describe("the day", () => {
     const night = run(dusk, DUSK_SECONDS);
     expect(night.farm.phase).toBe("night");
     // One slug at a meal that never ends, far from both players, so only the clock can end the night.
-    const slug = aSlug({ ...tileCenter(TILE), eating: -NIGHT_SECONDS * 2 });
+    const slug = aSlug({ ...tileCenter(TILE), act: "eat", meal: -NIGHT_SECONDS * 2 });
     const players = night.players.map((player) => ({ ...player, x: 11, z: 11 }));
     const peaceful = { ...night, players, farm: { ...night.farm, tiles: tiles([TILE, young]), slugsToCome: 0, crowsToCome: 0, slugs: [slug] } };
     const lateNight = run(peaceful, NIGHT_SECONDS - 1);
@@ -333,7 +333,8 @@ describe("slugs", () => {
 
     const arrived = run(before, 2 / SLUG.speed);
     expect(arrived.farm.tiles[TILE]?.crop).toBe("carrot");
-    const eaten = run(arrived, SLUG.eatSeconds + 0.2);
+    // It crawls in pulses, so it may arrive a moment late.
+    const eaten = run(arrived, SLUG.eatSeconds + 0.5);
     expect(eaten.farm.tiles[TILE]?.crop).toBeNull();
     expect(eaten.farm.report.eaten).toBe(1);
   });
@@ -376,10 +377,10 @@ describe("slugs", () => {
 describe("going down and getting back up", () => {
   const night = { phase: "night", secondsLeft: NIGHT_SECONDS } as const;
 
-  test("a slug's bites bring a player down, and they stop shooting", () => {
-    const before = world({ farm: { ...night, slugs: [aSlug()] }, one: { x: 0, z: 0, firing: true }, two: { x: 11, z: -11 } });
+  test("a bold slug's lunges bring a player down, and they stop shooting", () => {
+    const before = world({ farm: { ...night, slugs: [aSlug({ temper: "bold" })] }, one: { x: 1.5, z: 0, firing: true }, two: { x: 11, z: -11 } });
 
-    const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, PLAYER_MAX_HP / SLUG.biteDamage + 0.5);
+    const after = run({ ...before, farm: { ...before.farm, byproducts: NO_CROPS } }, 30);
 
     expect(player(after, 0)).toMatchObject({ hp: 0, firing: false });
     expect(after.farm.phase).toBe("night");

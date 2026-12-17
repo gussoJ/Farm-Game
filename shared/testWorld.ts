@@ -37,11 +37,11 @@ export function playerIn(world: World, slot: number): Player {
 export const QUIET_NIGHT = { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: 0, crowsToCome: 0 } as const;
 
 export function aSlug(changes: Partial<Slug> = {}): Slug {
-  return { id: 1, x: 0, z: 0, hp: SLUG.hp, eating: 0, full: false, slowed: 0, ...changes };
+  return { id: 1, x: 0, z: 0, hp: SLUG.hp, maxHp: SLUG.hp, act: "crawl", since: 0, angle: 0, temper: "greedy", likes: "carrot", meal: 0, foe: null, full: false, slowed: 0, ...changes };
 }
 
 export function aCrow(changes: Partial<Crow> = {}): Crow {
-  return { id: 2, x: 0, z: 0, hp: CROW.hp, eating: 0, full: false, slowed: 0, height: CROW.height, scared: 0, ...changes };
+  return { id: 2, x: 0, z: 0, hp: CROW.hp, height: CROW.height, act: "arrive", since: 0, angle: 0, target: null, loot: null, scares: 0, full: false, slowed: 0, ...changes };
 }
 
 export function aStructure(changes: Partial<Structure> = {}): Structure {

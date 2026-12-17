@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm } from "../../../shared/state";
+import type { Farm, Night } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
 import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
-import { lastEnemies, nightNews, toPointAt } from "./night";
+import { lastEnemies, nightNews, toPointAt, waveLine } from "./night";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "night", secondsLeft: 20, ...farm } }), 0);
 
@@ -31,7 +31,7 @@ describe("the end of a night", () => {
   });
 
   test.each([1, 5, 12])("never counts, and never promises dawn, while the rules still have more to send, on day %i", (day) => {
-    let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3, nextCrowIn: 30 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
+    let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
     for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
       if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect([undefined, "lull"]).toContain(nightNews(viewOf(world, 0))?.kind);
@@ -61,8 +61,8 @@ describe("arrows to crows", () => {
   const here = { x: 0, z: 0 };
   const hidden = () => false;
 
-  test("show the closest one that cannot be seen, however many enemies there are and wherever the partner is", () => {
-    const crows = [aCrow({ id: 10, x: -11 }), aCrow({ id: 11, x: 9 })];
+  test("show the closest one with a crop marked that cannot be seen, however many enemies there are and wherever the partner is", () => {
+    const crows = [aCrow({ id: 10, x: -11, target: 3 }), aCrow({ id: 11, x: 9, target: 4 }), aCrow({ id: 12, x: 1 })];
     const view = viewWith({ slugs: many, crows, slugsToCome: 3 });
 
     expect(toPointAt(view, here, { x: 9, z: 0 }, hidden)).toEqual([{ id: 11, enemy: "crow", x: 9, z: 0 }]);
@@ -71,12 +71,37 @@ describe("arrows to crows", () => {
   });
 
   test("leave out crows that are fed or scared off", () => {
-    const crows = [aCrow({ id: 10, x: 9, full: true }), aCrow({ id: 11, x: 9, scared: 4 })];
+    const crows = [aCrow({ id: 10, x: 9, full: true, target: 1 }), aCrow({ id: 11, x: 9, act: "flee", target: 1 }), aCrow({ id: 12, x: 9 })];
 
     expect(toPointAt(viewWith({ slugs: many, crows, slugsToCome: 3 }), here, undefined, hidden)).toEqual([]);
   });
 
   test("never point twice at one of the last enemies", () => {
     expect(toPointAt(viewWith({ crows: [aCrow({ id: 10, x: 9 })] }), here, undefined, hidden).map(({ id }) => id)).toEqual([10]);
+  });
+});
+
+describe("the wave line", () => {
+  const wave = { from: ["west"], slugs: ["greedy"], crows: 0, after: 30 } as const;
+  const tonight = (changes: Partial<Night> = {}): Night => ({ kind: "pincer", waves: [wave, { ...wave, from: ["east", "north"] }, wave, wave], next: 0, countdown: 20, ...changes });
+
+  test("names the kind of night and the first way in at dusk", () => {
+    expect(waveLine("dusk", tonight())).toMatchObject({ text: "A pincer tonight", from: "From the west", loud: true });
+  });
+
+  test("speaks up with the way in when a wave is about to come", () => {
+    expect(waveLine("night", tonight({ next: 1, countdown: 2 }))).toMatchObject({ text: "Wave 2 of 4", from: "From the east and north", loud: true });
+  });
+
+  test("is quiet in between", () => {
+    expect(waveLine("night", tonight({ next: 2, countdown: 20 }))).toEqual({ text: "Wave 2 of 4", from: null, angle: null, loud: false });
+  });
+
+  test("points the way in, west to the left of the screen", () => {
+    expect(waveLine("dusk", tonight())?.angle).toBe(180);
+  });
+
+  test("says nothing by day", () => {
+    expect(waveLine("day", tonight())).toBeNull();
   });
 });
