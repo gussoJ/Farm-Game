@@ -3,7 +3,10 @@ import { MAX_NAME_LENGTH } from "../../../shared/tuning";
 import { codeInAddress, lastFarm, randomFarmCode, readFarmCode } from "../farmCode";
 import { savedName } from "../identity";
 import type { Status } from "../net/connection";
+import { play } from "./draw";
 import { element, setText } from "./elements";
+
+const VEIL_MS = 500;
 
 export interface Entry {
   readonly code: string;
@@ -66,7 +69,11 @@ export function createLobby(onEnter: (entry: Entry) => void) {
   });
 
   return {
-    hide: () => (element("#title", HTMLElement).hidden = true),
+    hide(): void {
+      element("#title", HTMLElement).hidden = true;
+      // The camera jumps from the title's view to the farm, so the farm fades in from the sign's green.
+      play(element("#veil", HTMLElement), [{ opacity: 1 }, { opacity: 0 }], VEIL_MS);
+    },
     /** Opens the title again, ready to go back to the farm that was just left. */
     reopen(farm: string): void {
       offer(farm);
