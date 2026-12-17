@@ -142,6 +142,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     farmer.root.visible = false;
     stage.add(farmer.root);
   }
+  const suggested = stage.suggestedQuality();
+  if (suggested) settings.suggest({ quality: suggested });
   settings.watch(({ quality }) => {
     stage.setQuality(quality);
     walkersHaveShadows = quality !== "low";
@@ -386,7 +388,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         seconds,
       );
       glow.update(outlined(frame.target, frame.build), seconds);
-      stage.render(frame.focus, frame.aim, phase, seconds, effects.shake());
+      const partner = frame.actors.find(({ slot }) => slot !== frame.self) ?? null;
+      stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },
 
     renderTitle(now: number, seconds: number): void {

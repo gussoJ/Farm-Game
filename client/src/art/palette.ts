@@ -121,6 +121,8 @@ export interface Mood {
 export const MOODS: Readonly<Record<Phase, Mood>> = {
   morning: { sky: 0xf6dcc0, sun: 0xffd9a0, sunStrength: 2.5, fill: 0xdfe8f0, fillStrength: 1.1, bounce: 0x9a9a5c, lamps: 0 },
   day: { sky: 0xbfe2ea, sun: 0xffedc8, sunStrength: 2.7, fill: 0xd8ecf5, fillStrength: 1.15, bounce: 0x9a9a5c, lamps: 0 },
-  dusk: { sky: 0xe59a78, sun: 0xff9a5c, sunStrength: 2.1, fill: 0xc79ac0, fillStrength: 1.05, bounce: 0x7a5c5c, lamps: 0.8 },
-  night: { sky: 0x243763, sun: 0x86a6ff, sunStrength: 1.35, fill: 0x6683d6, fillStrength: 1.75, bounce: 0x3b4d8a, lamps: 1 },
+  // Warm sun, but a cool fill, so soil, paths and grass keep their own colors.
+  dusk: { sky: 0xe8a07c, sun: 0xffc49a, sunStrength: 1.9, fill: 0xa9a6d6, fillStrength: 1.15, bounce: 0x6e6670, lamps: 0.8 },
+  // Blue moonlight, clearly darker than day. Lanterns make warm pools.
+  night: { sky: 0x16223f, sun: 0x8aa8ff, sunStrength: 0.75, fill: 0x5470c4, fillStrength: 1.0, bounce: 0x26335e, lamps: 1 },
 };

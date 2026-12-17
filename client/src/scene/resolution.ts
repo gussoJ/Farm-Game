@@ -95,3 +95,14 @@ const SHARP_RATIO = 1.5;
 export function samplesFor(quality: Quality, ratio: number): number {
   return ratio >= SHARP_RATIO ? SAMPLES[quality].sharp : SAMPLES[quality].normal;
 }
+
+/** Drawn by the processor instead of a graphics card. */
+const SOFTWARE = /swiftshader|llvmpipe|software|basic render/i;
+/** Graphics built into older laptop processors and phones: fine at medium, slow at high. */
+const BUILT_IN = /intel(?!.*(iris|arc))|mali|adreno|powervr|videocore/i;
+
+/** A first graphics setting for this graphics card, or null when high is fine. Only used until the player chooses one. */
+export function qualityFor(renderer: string): Quality | null {
+  if (SOFTWARE.test(renderer)) return "low";
+  return BUILT_IN.test(renderer) ? "medium" : null;
+}

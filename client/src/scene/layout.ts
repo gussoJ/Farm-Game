@@ -84,7 +84,7 @@ export interface Solid extends Placement {
 /** What the player sees where the rules put something solid. Sizes are the art's footprint: width (x), height, depth (z). */
 export const SOLIDS: readonly Solid[] = [
   { kind: "well", model: "Well", x: WELL.x, z: WELL.z + 0.05, turn: 0, size: [1.75, 2.3, 1.7] },
-  { kind: "oak", model: "CommonTree_2", x: -14, z: 9.8, turn: 0, scale: 2.1, size: [1.4, 6.4, 1.4] },
+  { kind: "oak", model: "CommonTree_2", x: -14, z: 9.8, turn: 0, scale: 1.55, size: [1.4, 6.4, 1.4] },
   { kind: "boulder", model: "Rock_Moss_4", x: 12.6, z: 3, turn: Math.PI / 2, size: [1.6, 1.5, 2.2] },
   { kind: "hay", model: "HayBales", x: 0, z: 3.5, turn: 0, size: [2.02, 1.66, 1.0] },
   { kind: "log", model: "WoodLog", x: -12.8, z: 2.4, turn: Math.PI / 2, size: [0.7, 0.72, 2.6] },
