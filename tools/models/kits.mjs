@@ -89,6 +89,8 @@ export const kitchen = {
 };
 
 export const tools = {
+  // Points along +z, with the hand at the origin.
+  Knife: [post("Red", [0.05, 0.18, 0.06], [0, -0.01, -0.1], [90, 0, 0]), post("White", [0.026, 0.36, 0.12], [0, -0.02, 0.07], [90, 0, 0])],
   Torch: [
     post("Wood", [0.14, 1.5, 0.14]),
     tub("DarkWood", "Grey", [0.3, 0.26, 0.3], [0, 1.4, 0]),

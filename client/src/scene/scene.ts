@@ -15,6 +15,7 @@ import { createPain } from "./effects/feel";
 import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
+import { createStep, spotAtBoard, spotBeside } from "./gait";
 import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
@@ -30,7 +31,7 @@ import { createStructures } from "./structures";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "bigCan" | "weapons"> {
+export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping"> {
   readonly slot: Slot;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
@@ -111,7 +112,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     effects.scuff(spot);
   };
   const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
-  const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain() }));
+  const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hands = (slot: Slot, target: Vector3) => target.copy(farmers[slot].hands.at());
   const muzzle = (slot: Slot, target: Vector3) => farmers[slot].muzzle(target);
@@ -235,6 +236,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     }
   }
 
+  /** Where someone lies who is being helped up by this farmer, if anyone. */
+  function helpedBy(actor: Actor, actors: readonly Actor[]): Point | null {
+    return (!actor.downed && actors.find((each) => each !== actor && each.downed && each.revive > 0)) || null;
+  }
+
   /** The hands of whoever stands closest to a place. */
   function handsNear(actors: readonly Actor[], place: Point): Vector3 | null {
     const closest = nearest(place, actors);
@@ -252,7 +258,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
 
   /** Patches below whoever flies, and below everyone when there are no real shadows. */
-  function castPatches({ actors, slugs: crawling }: Frame): void {
+  function castPatches(actors: readonly Actor[], crawling: readonly SlugState[]): void {
     shadows.clear();
     crows.eachSpot((at) => {
       shadows.put(at, SHADOW.crow);
@@ -306,15 +312,23 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
 
     render(frame: Frame): void {
-      const { seconds, actors, phase, secondsLeft, stoves, crate } = frame;
+      const { seconds, phase, secondsLeft, stoves, crate } = frame;
+      const actors: Actor[] = [];
       ({ self } = frame);
       kitchen.begin(seconds);
-      for (const { slot, farmer, feels } of people) {
-        const actor = actors.find((each) => each.slot === slot);
-        if (actor && !farmer.root.visible) farmer.reset();
-        farmer.root.visible = actor !== undefined;
-        if (!actor) continue;
-        farmer.update({ ...actor, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
+      for (const { slot, farmer, feels, step } of people) {
+        const known = frame.actors.find((each) => each.slot === slot);
+        if (known && !farmer.root.visible) {
+          farmer.reset();
+          step.reset();
+        }
+        farmer.root.visible = known !== undefined;
+        if (!known) continue;
+        const helping = helpedBy(known, frame.actors);
+        const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
+        const actor = { ...known, ...step.update(known, spot, seconds) };
+        actors.push(actor);
+        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
         if (!feels(actor.hp, seconds)) continue;
         farmer.hurt();
@@ -337,9 +351,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);
       aimMark.update(frame, seconds);
-      ownMark.update(frame, seconds);
+      ownMark.update({ self: frame.self, actors }, seconds);
       pings.update(enemyAt, seconds);
-      castPatches(frame);
+      castPatches(actors, frame.slugs);
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds);
       gates.update(van.group.visible, seconds);

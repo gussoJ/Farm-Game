@@ -1,17 +1,22 @@
 import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { CraftedWeapon, Point, Slot, Tool } from "../../../shared/state";
-import { ROLL, TICK_HZ } from "../../../shared/tuning";
+import { KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
 import { farmerColor } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import { type Gait, gaitFor, legTurn, wrap } from "./gait";
+import { createGestures } from "./gestures";
 import { createHands, type HandsState } from "./hands";
 import { isCrafted } from "./held";
+import { createOverlay } from "./overlay";
 import { createTumble } from "./tumble";
 
-/** Speed at which the run cycles' feet stand still on the ground. Measured by tools/models/convert.mjs. */
-const STRIDE_SPEED = 3.15;
+/** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
+const STRIDE_SPEED: Readonly<Record<Gait, number>> = { Run: 3, Run_Back: 2.5 };
+/** How quickly the legs turn under the body, per second. */
+const LEG_TURN_RATE = 14;
 const FADE_SECONDS = 0.18;
 const TURN_RATE = 14;
 /** Moving slower than this counts as standing, in meters per second. */
@@ -36,7 +41,13 @@ const SQUASH_RATE = 8;
 const ROLL_TURN_RATE = 45;
 const CRAWL_TURN_RATE = 4;
 /** Seconds to blend into a roll, and out of it again. */
-const ROLL_FADE = { in: 0.04, out: 0.16 } as const;
+const ROLL_FADE = { in: 0.09, out: 0.18 } as const;
+/** The moment of the Roll clip at which the farmer rests on one knee, in seconds. */
+const KNEEL = 1.17;
+/** How far someone bends over the board, or over their partner, in radians, and how quickly, per second. */
+const BEND = { chop: 0.5, help: 0.62, rate: 10 } as const;
+/** The trigger pulls at once. Picking something up is calmer. */
+const GESTURES = { Interact: { pace: 2, rise: 0.16, fall: 0.22 }, Gun_Shoot: { pace: 1.6, rise: 0.07, fall: 0.2 } } as const;
 /**
  * A downed farmer lies face down: how far they lean over in radians, how far the middle of the body is from the feet,
  * how far it lies above the ground in meters, how far the head is bent back to look ahead, and how quickly they drop.
@@ -51,7 +62,7 @@ const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
 
 type Layer = "lower" | "upper";
 
-export interface FarmerState extends Omit<HandsState, "stroke"> {
+export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
   readonly x: number;
   readonly z: number;
   /** Aim direction in radians, as in the game rules. */
@@ -80,8 +91,9 @@ function assemble(root: Object3D, slot: Slot, wanted: (material: string) => bool
   return mesh;
 }
 
-const kicked = new Quaternion();
-const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const UP = new Vector3(0, 1, 0);
+const side = new Vector3();
+const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from.x);
 
 /** `scuff` is called where a roll begins and where it ends. */
 export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point) => void) {
@@ -95,13 +107,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   shooter.geometry.computeBoundingBox();
   const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
   shooter.geometry.translate(-grip.x, -grip.y, -grip.z).scale(SHOOTER_SCALE, SHOOTER_SCALE, SHOOTER_SCALE).translate(grip.x, grip.y, grip.z);
-  const head = root.getObjectByName("Head");
-  const arm = root.getObjectByName("LowerArmR");
-  if (!arm || !head) throw new Error("The farmer has no right arm or no head");
-  head.scale.setScalar(HEAD_SCALE);
-  /** Where the animation has the arm and the head, without the recoil and the look ahead while crawling. */
-  const restingArm = arm.quaternion.clone();
-  const restingHead = head.quaternion.clone();
+  /** Whatever is moved on top of the animation, parents first. */
+  const bones = {
+    ...{ legs: createOverlay(root, "Root"), waist: createOverlay(root, "Abdomen"), back: createOverlay(root, "Torso") },
+    ...{ head: createOverlay(root, "Head"), arm: createOverlay(root, "LowerArmR") },
+  };
+  const moved = Object.values(bones);
+  bones.head.bone.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);
   root.rotation.order = "YXZ";
 
@@ -114,18 +126,15 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     part.name += use;
     return mixer.clipAction(part);
   };
-  const loops = ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Roll"];
-  const actions: Record<Layer, Map<string, AnimationAction>> = {
-    lower: new Map(loops.map((name) => [name, action(name, "lower")])),
-    upper: new Map(loops.map((name) => [name, action(name, "upper")])),
-  };
-  for (const { Roll: tucked } of [Object.fromEntries(actions.lower), Object.fromEntries(actions.upper)]) {
-    tucked?.setLoop(LoopOnce, 1);
-    if (tucked) tucked.clampWhenFinished = true;
+  const loops = ["Idle", "Run", "Run_Back", "Idle_Gun_Pointing", "Roll"];
+  const poses = (layer: Layer) => new Map([...loops.map((name) => [name, action(name, layer)] as const), ["Kneel", action("Roll", layer, "kneel")] as const]);
+  const actions: Record<Layer, Map<string, AnimationAction>> = { lower: poses("lower"), upper: poses("upper") };
+  for (const name of ["Roll", "Kneel"]) {
+    for (const each of [actions.lower.get(name), actions.upper.get(name)]) if (each) Object.assign(each.setLoop(LoopOnce, 1), { clampWhenFinished: true });
   }
   /** The legs of a run on top of lying still, so they move half as far. */
   const kicking = action("Run", "lower", "crawl").setEffectiveWeight(0).play();
-  const gestures = new Map(["Interact", "Gun_Shoot"].map((name) => [name, action(name, "upper").setLoop(LoopOnce, 1)]));
+  const gestures = createGestures(GESTURES, (name, index) => action(name, "upper", `${index}`).setLoop(LoopOnce, 1));
   const playing: Record<Layer, string> = { lower: "", upper: "" };
 
   function play(layer: Layer, name: string, fade = FADE_SECONDS): void {
@@ -146,6 +155,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   let last: { x: number; z: number } | null = null;
   let speed = 0;
   let heading = facing;
+  let gait: Gait = "Run";
+  /** How far the legs are turned under the body, and how far the body bends over something, both in radians. */
+  let legs = 0;
+  let bend = 0;
   let recoil = 0;
   let flash = 0;
   /** 1 just after a blow, below 0 while springing up, fading to 0. */
@@ -159,14 +172,20 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
 
   /** Moves the body on top of the animation, which only rewrites what changed and so must get its own pose back first. */
   function animate(seconds: number): void {
-    arm?.quaternion.copy(restingArm);
-    head?.quaternion.copy(restingHead);
+    for (const each of moved) each.release();
+    gestures.update(seconds);
     mixer.update(seconds);
-    if (arm) restingArm.copy(arm.quaternion);
-    if (head) restingHead.copy(head.quaternion);
-    if (prone > 0.01) head?.quaternion.slerp(kicked.copy(restingHead).multiply(PRONE.look), prone);
+    for (const each of moved) each.hold();
+    // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
+    side.set(Math.sin(facing), 0, -Math.cos(facing));
+    bones.legs.turn(UP, -legs);
+    for (const half of [bones.waist, bones.back]) {
+      half.turn(UP, legs / 2);
+      half.turn(side, bend / 2);
+    }
+    bones.head.add(PRONE.look, prone);
     recoil = Math.max(0, recoil - seconds / RECOIL_SECONDS);
-    if (recoil > 0) arm?.quaternion.slerp(kicked.copy(restingArm).multiply(RECOIL), recoil * recoil);
+    bones.arm.add(RECOIL, recoil * recoil);
     flash = Math.max(0, flash - seconds / FLASH_SECONDS);
     body.material.emissive.setScalar(flash * 0.7);
     squash *= Math.exp(-SQUASH_RATE * seconds);
@@ -175,24 +194,23 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   }
 
   /** Legs, arms and speed for this frame, once it is known which way the farmer faces. */
-  function choose(aiming: boolean, moving: boolean, seconds: number): void {
+  function choose({ aiming, moving, kneeling }: { readonly aiming: boolean; readonly moving: boolean; readonly kneeling: boolean }, seconds: number): void {
     const stage = tumble.stage();
-    let legs = moving && prone < 0.5 ? "Run" : "Idle";
-    if (moving && aiming) {
-      const across = wrap(heading - facing);
-      if (Math.abs(across) > Math.PI * 0.75) legs = "Run_Back";
-      else if (Math.abs(across) > Math.PI * 0.25) legs = across > 0 ? "Run_Right" : "Run_Left";
-    }
-    if (stage) legs = "Roll";
+    const running = moving && prone < 0.5;
+    const across = wrap(heading - facing);
+    gait = gaitFor(across, running ? gait : "Run");
+    legs += ((running && !stage ? legTurn(across, gait) : 0) - legs) * (1 - Math.exp(-LEG_TURN_RATE * seconds));
+    const body = stage ? "Roll" : running ? gait : kneeling ? "Kneel" : "Idle";
     const fade = stage ? ROLL_FADE.in : playing.lower === "Roll" ? ROLL_FADE.out : FADE_SECONDS;
-    play("lower", legs, fade);
-    play("upper", aiming && !stage ? "Idle_Gun_Pointing" : legs, fade);
-    const pace = moving ? speed / (STRIDE_SPEED * BODY_SCALE) : 1;
+    play("lower", body, fade);
+    play("upper", aiming && !stage ? "Idle_Gun_Pointing" : body, fade);
+    const pace = speed / (STRIDE_SPEED[gait] * BODY_SCALE);
+    const frozen = stage?.clipTime ?? (body === "Kneel" ? KNEEL : null);
     for (const layer of ["lower", "upper"] as const) {
       const current = actions[layer].get(playing[layer]);
       if (!current) continue;
-      current.timeScale = stage ? 0 : playing[layer].startsWith("Run") ? pace : 1;
-      if (stage) current.time = stage.clipTime;
+      current.timeScale = frozen !== null ? 0 : playing[layer].startsWith("Run") ? pace : 1;
+      if (frozen !== null) current.time = frozen;
     }
     crawl += (Number(moving && prone > 0.5) - crawl) * (1 - Math.exp(-8 * seconds));
     kicking.setEffectiveWeight(crawl * prone);
@@ -228,12 +246,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       return facing;
     },
     /** A short upper-body movement on top of whatever the legs are doing. */
-    gesture(name: "Interact" | "Gun_Shoot"): void {
-      gestures.get(name)?.reset().setEffectiveWeight(3).setEffectiveTimeScale(name === "Interact" ? 2 : 1.6).fadeIn(0.06).play();
-    },
+    gesture: gestures.start,
     /** `source` is where food that appears in the hands came from. */
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
-      const { x, z, angle, downed } = state;
+      const { x, z, angle, downed, chopping, helping } = state;
       ({ tool } = state);
       const dx = last ? x - last.x : 0;
       const dz = last ? z - last.z : 0;
@@ -249,10 +265,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       const { started, ended } = tumble.update(state.rolling && !downed, pace, seconds);
       if (started || ended) scuff(state);
       const rolling = tumble.stage() !== null;
-      const aiming = isWeapon(tool) && !downed && !rolling && !state.carrying && !state.chopping;
-      const wanted = rolling || (moving && !aiming) ? heading : downed ? facing : angle;
+      // Whoever works looks at their work.
+      const work = chopping ? KITCHEN.board : helping;
+      const aiming = isWeapon(tool) && !downed && !rolling && !state.carrying && !work;
+      const wanted = work ? toward(state, work) : rolling || (moving && !aiming) ? heading : downed ? facing : angle;
       facing += wrap(wanted - facing) * (1 - Math.exp(-(rolling ? ROLL_TURN_RATE : downed ? CRAWL_TURN_RATE : TURN_RATE) * seconds));
 
+      bend += ((chopping ? BEND.chop : helping ? BEND.help : 0) - bend) * (1 - Math.exp(-BEND.rate * seconds));
       prone += (Number(downed) - prone) * (1 - Math.exp(-PRONE.rate * seconds));
       if (moving && downed) stroke += (speed * seconds * Math.PI * 2) / STROKE_METERS;
       const back = PRONE.middle * BODY_SCALE * prone;
@@ -260,17 +279,19 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       // The model looks along +z. The rules measure angles from +x.
       root.rotation.set(PRONE.lean * prone, Math.PI / 2 - facing, 0);
       shooter.visible = aiming && tool === "shooter";
-      choose(aiming, moving, seconds);
+      choose({ aiming, moving, kneeling: helping !== null }, seconds);
       hands.release();
       animate(seconds);
       // Both hands are on the ground in a roll.
-      hands.update({ ...state, stroke, tool: rolling ? "shooter" : tool }, source, seconds);
+      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool }, source, seconds);
     },
     reset(): void {
       hands.reset();
       last = null;
       speed = 0;
       prone = 0;
+      legs = 0;
+      bend = 0;
       tumble.reset();
     },
     dispose(): void {
