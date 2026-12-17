@@ -186,6 +186,10 @@ export interface Report {
   readonly orderMet: boolean | null;
   /** The streak ended in a raise. */
   readonly raised: boolean;
+  /** Seconds into the day when the van comes early for a full order. Null: it comes at its usual time. */
+  readonly vanComes: number | null;
+  /** Seconds into the day when the van took the order and drove off. Null until then. */
+  readonly vanLeaves: number | null;
 }
 
 /** Everything that is saved. */
@@ -402,6 +406,8 @@ export const EMPTY_REPORT: Report = {
   tips: 0,
   orderMet: null,
   raised: false,
+  vanComes: null,
+  vanLeaves: null,
 };
 export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0 };
 export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };

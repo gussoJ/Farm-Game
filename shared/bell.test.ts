@@ -5,7 +5,7 @@ import { tileBehind } from "./world";
 import { tileCenter } from "./field";
 import type { Farm } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
-import { BELL_SECONDS, CAN_USES, DAY_SECONDS, KITCHEN, VAN_ARRIVES, WELL } from "./tuning";
+import { BELL_SECONDS, CAN_USES, DAY_SECONDS, DISHES, KITCHEN, VAN_ARRIVES, VAN_EARLY_SECONDS, WELL } from "./tuning";
 
 const AFTER_VAN = DAY_SECONDS - VAN_ARRIVES - 5;
 const press = { type: "interact", down: true, tile: null, dish: null } as const;
@@ -23,6 +23,21 @@ describe("the van", () => {
     expect(here.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
     const dusk = run({ ...here, farm: { ...here.farm, secondsLeft: 0.01 } }, 0.1);
     expect(dusk.farm.streak).toBe(2);
+  });
+
+  test("comes early for an order that is full before its time: pays in full, tips, takes it and leaves", () => {
+    const early = testWorld({ farm: { secondsLeft: DAY_SECONDS - 30, ...orderDone } });
+    const called = run(early, 0.1);
+    expect(called.farm.report.vanComes).toBe(30 + VAN_EARLY_SECONDS);
+    expect(vanHasLeft(called.farm)).toBe(false);
+
+    const gone = run(called, VAN_EARLY_SECONDS);
+    const tip = gone.events.find((event) => event.type === "vanArrived");
+    expect(tip).toMatchObject({ type: "vanArrived", paid: DISHES.soup.price });
+    expect(tip?.type === "vanArrived" && tip.tip).toBeGreaterThan(0);
+    expect(gone.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
+    expect(vanHasLeft(gone.farm)).toBe(true);
+    expect(Math.abs((gone.farm.report.vanLeaves ?? 0) - (called.farm.report.vanComes ?? 0))).toBeLessThanOrEqual(1);
   });
 
   test("waits until the day ends while the order is not complete", () => {

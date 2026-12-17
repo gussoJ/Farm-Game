@@ -32,7 +32,7 @@ import { createStage } from "./stage";
 import { createStructures } from "./structures";
 import { createTelegraphs } from "./telegraph";
 import type { KickedUp } from "./farmer";
-import { createVan, timeOfDay } from "./van";
+import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench } from "./workbench";
 
 export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping"> {
@@ -78,6 +78,8 @@ export interface Frame {
   readonly target: Pointing["target"];
   /** Seconds left in the phase right now. */
   readonly secondsLeft: number;
+  /** Seconds into the day when the van comes and leaves. */
+  readonly van: VanTimes;
   readonly stoves: readonly (Pot | null)[];
   readonly crate: DishCounts;
   /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
@@ -415,7 +417,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       pings.update(enemyAt, seconds);
       castPatches(actors, frame.slugs);
       scenery.update(phase === "night", seconds);
-      van.update(timeOfDay(phase, secondsLeft), seconds);
+      van.update(timeOfDay(phase, secondsLeft), seconds, frame.van);
       gates.update(van.group.visible, stage.lamps(), seconds);
       ground.tick(seconds, stage.lamps());
       omens.update(phase, seconds);

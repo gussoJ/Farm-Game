@@ -25,6 +25,7 @@ export interface Warning {
   readonly strength: number;
 }
 
+const UP = new Vector3(0, 1, 0);
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 /** What a slug's lane looks like in this act, if it shows. */
@@ -151,7 +152,7 @@ export function createTelegraphs() {
 
   function draw(kind: number, from: Vector3, length: number, width: number, angle: number, fill: number, strength: number): void {
     if (mesh.count >= CAPACITY) return;
-    turn.setFromAxisAngle(along.set(0, 1, 0), -angle);
+    turn.setFromAxisAngle(UP, -angle);
     mesh.setMatrixAt(mesh.count, matrix.compose(from, turn, size.set(length, 1, width)));
     looks.setXYZW(mesh.count, fill, length, width, strength);
     kinds.setX(mesh.count, kind);

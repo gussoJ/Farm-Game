@@ -1,3 +1,5 @@
+import { vanArrives } from "../../../shared/economy";
+import type { View } from "../../../shared/snapshot";
 import { Group, Mesh } from "three";
 import type { Phase } from "../../../shared/state";
 import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, VAN_ARRIVES } from "../../../shared/tuning";
@@ -54,15 +56,26 @@ function hops(seconds: number): number {
  * Where the van is at a time of day, or null when it is away. Depends on nothing but the clock,
  * so someone who joins in the middle of the day sees it exactly where everyone else does.
  */
-export function vanAt(time: number): VanSpot | null {
-  const arriving = (time - (VAN_ARRIVES - DRIVE_SECONDS)) / DRIVE_SECONDS;
+export function vanAt(time: number, arrives = VAN_ARRIVES, leaves = DAY_SECONDS): VanSpot | null {
+  const arriving = (time - (arrives - DRIVE_SECONDS)) / DRIVE_SECONDS;
   if (arriving < 0) return null;
   if (arriving < 1) return { share: PARKED_AT * (1 - (1 - arriving) ** 2), bounce: 0, push: -arriving };
-  const parked = time - VAN_ARRIVES;
-  const leaving = (time - DAY_SECONDS - LOAD_SECONDS) / DRIVE_SECONDS;
+  const parked = time - arrives;
+  const leaving = (time - leaves - LOAD_SECONDS) / DRIVE_SECONDS;
   // The nose comes back up as the bounce begins, so the stop itself has no jerk.
   if (leaving <= 0) return { share: PARKED_AT, bounce: hops(parked), push: -Math.exp(-parked * 6) };
   return leaving < 1 ? { share: PARKED_AT + (1 - PARKED_AT) * leaving ** 2, bounce: 0, push: Math.min(1, leaving * 5) * (1 - leaving) } : null;
+}
+
+export interface VanTimes {
+  readonly arrives: number;
+  readonly leaves: number;
+}
+const USUAL_TIMES: VanTimes = { arrives: VAN_ARRIVES, leaves: DAY_SECONDS };
+
+/** When the van comes and goes today, as the farm says. */
+export function vanTimes(farm: Pick<View, "report">): VanTimes {
+  return { arrives: vanArrives(farm), leaves: farm.report.vanLeaves ?? DAY_SECONDS };
 }
 
 export function createVan(models: Models) {
@@ -75,9 +88,10 @@ export function createVan(models: Models) {
 
   return {
     group,
-    update(time: number, seconds: number): void {
+    /** Seconds into the day when the van comes and when it leaves: earlier than usual for a full order. */
+    update(time: number, seconds: number, { arrives, leaves }: VanTimes = USUAL_TIMES): void {
       shown = shown === null || Math.abs(time - shown) > CLOCK_JUMP ? time : shown + (time - shown) * (1 - Math.exp(-CLOCK_RATE * seconds));
-      const spot = vanAt(shown);
+      const spot = vanAt(shown, arrives, leaves);
       group.visible = spot !== null;
       if (!spot) return;
       const { x, z, heading } = roadAt(spot.share);
