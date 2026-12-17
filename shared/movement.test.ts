@@ -105,7 +105,7 @@ describe("the dodge-roll", () => {
   });
 
   test("dodges bites for as long as it lasts", () => {
-    const slugs = Array.from({ length: 30 }, (_, index) => (aSlug({ id: index, x: open.x + index * 0.1, z: open.z })));
+    const slugs = Array.from({ length: 30 }, (_, index) => (aSlug({ id: index, x: open.x + index * 0.1, z: open.z, act: "lunge", angle: Math.PI })));
     const night = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs }, one: open, two: { x: 11, z: 11 } });
 
     const rolled = run(applyAction(night, 0, roll), (ROLL.ticks - 1) * TICK);

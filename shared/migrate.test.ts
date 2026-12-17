@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { upgradeFarm } from "./migrate";
+import { upgradeFarm, upgradeSlug } from "./migrate";
 import { orderFor } from "./economy";
 import { SAVED_IN_M1 } from "./savedInM1";
 import { SAVED_IN_M2 } from "./savedInM2";
@@ -18,7 +18,7 @@ test("a farm saved in milestone 1 keeps everything it had", () => {
     crops: { carrot: 9, tomato: 0, pumpkin: 0 },
     byproducts: { carrot: 33, tomato: 0, pumpkin: 0 },
     tiles: SAVED_IN_M1.tiles,
-    slugs: SAVED_IN_M1.slugs,
+    slugs: SAVED_IN_M1.slugs.map((slug) => upgradeSlug({ ...slug, full: false })),
     slugsToCome: 4,
     nextId: 13,
     report: { harvested: 2, eaten: 1, trampled: 0, earned: 0 },
@@ -27,12 +27,14 @@ test("a farm saved in milestone 1 keeps everything it had", () => {
 });
 
 test("a farm saved in milestone 2 keeps everything it had, down to the last number", () => {
-  const { version, slugs, ...kept } = SAVED_IN_M2;
+  const { version, slugs, nextSlugIn, ...kept } = SAVED_IN_M2;
 
   const farm = upgradeFarm(SAVED_IN_M2);
 
   expect(farm).toMatchObject(kept);
-  expect(farm.slugs).toEqual(slugs.map((slug) => ({ ...slug, slowed: 0 })));
+  expect(farm.slugs).toEqual(slugs.map(upgradeSlug));
+  expect(farm.slugs.map(({ act }) => act)).toEqual(["crawl", "leave"]);
+  expect(farm.tonight?.waves[0]?.slugs).toHaveLength(SAVED_IN_M2.slugsToCome);
 });
 
 test("a farm saved in milestone 2 starts milestone 3 with an empty workshop", () => {
@@ -50,7 +52,7 @@ test("a farm saved in milestone 2 starts milestone 3 with an empty workshop", ()
 test("a slug that was saved in the middle of the well finds its way out", () => {
   const away = { x: 11, z: 11 };
 
-  const later = run(testWorld({ farm: upgradeFarm(SAVED_IN_M2), one: away, two: away }), 10);
+  const later = run(testWorld({ farm: upgradeFarm(SAVED_IN_M2), one: away, two: away }), 5);
 
   expect(later.farm.slugs.find(({ id }) => id === 70)?.x).toBeGreaterThan(-5);
 });

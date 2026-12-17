@@ -274,26 +274,83 @@ export const SLUG = {
   radius: 0.55,
   /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
   clearance: 0.3,
-  /** Health a touching slug takes from a player each second. */
-  biteDamage: 12,
+  /** Seconds of one push forward. It crawls in pulses, fast then nearly still, like a real slug. */
+  pulseSeconds: 1.1,
+  /** Radians it sways to either side of its way. */
+  weave: 0.3,
+  /** Seconds of one sway from side to side and back. */
+  weaveSeconds: 2.6,
+  /** A bold slug is this much faster. */
+  boldSpeed: 1.15,
+  /** How far a bold slug notices players, in meters. */
+  boldSight: 9,
+  /** A greedy slug turns on whoever shoots it from this close, in meters. */
+  provokeRange: 5,
+  /** A slug that hunts someone forgets them beyond this, in meters. */
+  forgetRange: 13,
+  /** How close a player must be for a slug to attack, in meters. */
+  reach: 2.4,
+  /** Seconds it rears up before a lunge. Long enough to see and dodge. */
+  windupSeconds: 0.7,
+  /** Seconds into the windup when its aim is fixed. After this, stepping aside works. */
+  aimSeconds: 0.45,
+  /** Meters of one lunge. */
+  lungeMeters: 3,
+  lungeSeconds: 0.35,
+  /** Reach of a lunge around the slug, in meters. */
+  lungeRadius: 0.6,
+  /** Health a lunge takes from a player. */
+  lungeDamage: 18,
+  /** Health a lunge takes from a wall. */
+  wallDamage: 16,
+  /** Seconds it lies flat after a lunge. The time to punish it. */
+  recoverSeconds: 0.9,
+  /** Damage taken while it recovers, as a share of the usual. */
+  recoverDamage: 1.5,
+  /** Seconds a bolt or a burst during a windup stuns it. */
+  hurtSeconds: 0.4,
+  /** Seconds any hit stops a meal. The meal is kept, not undone. */
+  mealHurtSeconds: 0.5,
+  /** Seconds a shy slug backs off when hurt, and how much faster than its crawl. */
+  retreatSeconds: 1.5,
+  retreatSpeed: 1.6,
+  /** Radians a shy slug's retreat turns away from straight back, so it comes back from another side. */
+  retreatTurn: 1.1,
 } as const;
+/** How far each hit pushes an enemy back, in meters. */
+export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
 export const CROW = {
   hp: 10,
-  /** Meters per second. */
+  /** Meters per second, flying in, around and away. */
   speed: 4,
-  /** Seconds to eat one crop. */
-  eatSeconds: 3,
   /** Distance from the middle at which shots hit it, in meters. Generous, because it moves fast. */
   radius: 0.7,
-  /** How high it flies, in meters. */
+  /** How high it circles, in meters. */
   height: 2.2,
   /** Meters per second up or down. */
   climbSpeed: 3,
-  /** Starts coming down this far from its crop, in meters. */
-  landingDistance: 2,
-  /** Seconds a hit scares it away for, counting the flight out. */
-  scaredSeconds: 8,
-  /** How far outside the farm it waits, in meters. */
+  /** How far from the middle of the farm it circles, in meters. */
+  circleRadius: 6,
+  /** Seconds it circles, cawing, before it picks a crop. */
+  circleSeconds: 3,
+  /** Seconds between picking a crop and diving at it: wings tucked, a cry, a ring on the tile. */
+  markSeconds: 0.9,
+  /** Meters per second of the dive, in a straight line. */
+  diveSpeed: 10,
+  /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
+  diveRadius: 0.7,
+  diveDamage: 12,
+  /** Seconds at the end of the dive when it is low enough to hurt. */
+  diveLowSeconds: 0.35,
+  /** Seconds it pecks before it has the crop out of the ground. */
+  peckSeconds: 1.2,
+  /** Meters per second and meters up while it carries a crop off. Low and slow enough to shoot. */
+  carrySpeed: 3.5,
+  carryHeight: 1.2,
+  /** Seconds a crow scared off before its theft stays away, and how often it comes back. */
+  fleeSeconds: 5,
+  tries: 2,
+  /** How far outside the farm it appears and goes, in meters. */
   hideDistance: 4,
 } as const;
 
@@ -322,19 +379,34 @@ export const NIGHT_MIN_ENEMIES = 2;
 /** Each tech tier a farm has reached makes its nights as hard as this many days later. */
 export const NIGHT_DAYS_PER_TIER = 2;
 /** Seconds until dawn once the last enemy is gone, so nobody waits out an empty night. */
-export const DAWN_AFTER_LAST = 8;
-/** Enemies arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
-export const NIGHT_SPAWN_SECONDS = 140;
-/** Longest wait for the next enemies while none are on the farm, so quick shooters do not stand around. */
-export const NIGHT_LULL_SECONDS = 5;
-/** Slugs come in waves. Days it takes for the waves to grow by one slug. */
-export const DAYS_PER_EXTRA_IN_WAVE = 2;
-/** Most slugs in one wave. */
-export const MAX_SLUG_WAVE = 5;
-/** Seconds between two slugs of the same wave. */
-export const WAVE_GAP_SECONDS = 0.8;
-/** A wave is made of pairs, each from one side. How far apart a pair can be, in meters. */
-export const PAIR_SPREAD = 1.5;
+export const DAWN_AFTER_LAST = 5;
+/** The four waves of a night. `slugs` and `crows`: share of the night's enemies in each. `after`: latest start, in seconds after the wave before. */
+export const WAVES = [
+  { name: "opening", slugs: 0.15, crows: 0, after: 0 },
+  { name: "escalation", slugs: 0.25, crows: 0.35, after: 35 },
+  { name: "heavy", slugs: 0.3, crows: 0.3, after: 45 },
+  { name: "final", slugs: 0.3, crows: 0.35, after: 45 },
+] as const;
+/** Seconds from nightfall to the first wave. */
+export const FIRST_WAVE_SECONDS = 5;
+/** Once at most this many enemies are left, the next wave comes within WAVE_WARNING_SECONDS. */
+export const WAVE_LULL_ENEMIES = 1;
+/** Seconds of warning before each wave: a rustle and a marker where it comes in. */
+export const WAVE_WARNING_SECONDS = 3;
+/** Share of a night's slugs of each temper, and the first day each can come. */
+export const TEMPERS = {
+  greedy: { share: 0.6, fromDay: 1 },
+  bold: { share: 0.25, fromDay: 2 },
+  shy: { share: 0.15, fromDay: 3 },
+} as const;
+/** A hunt night: this share of its slugs is bold. */
+export const HUNT_BOLD_SHARE = 0.7;
+/** A raid night: this many times the usual crows, still within the night's total. */
+export const RAID_CROWS = 2;
+/** A swarm night: its slugs have this share of the usual health. */
+export const SWARM_HP = 0.7;
+/** Meters between slugs that come in through the same way together. */
+export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
 

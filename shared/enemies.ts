@@ -1,42 +1,14 @@
 import { tileCenter } from "./field";
-import { clampToFarm } from "./movement";
-import { nextRandom } from "./random";
-import { distance, EMPTY_TILE, type Farm, type GameEvent, type Point } from "./state";
-import { FARM_HALF_SIZE, NIGHT_LULL_SECONDS, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, PAIR_SPREAD, WAVE_GAP_SECONDS } from "./tuning";
+import { type Box, isInside } from "./movement";
+import { distance, EMPTY_TILE, type Farm, type GameEvent, type Hazard, type Point } from "./state";
+import { solidsOf } from "./structures";
+import { FARM_HALF_SIZE, SLUG } from "./tuning";
 
-/** What is left of a night after moving some enemies. */
+/** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
   readonly farm: Farm;
   readonly events: readonly GameEvent[];
-}
-
-/** A random spot on the farm's edge. */
-export function edgeSpot(random: number): readonly [spot: Point, random: number] {
-  const [side, afterSide] = nextRandom(random);
-  const [along, next] = nextRandom(afterSide);
-  const offset = (along * 2 - 1) * FARM_HALF_SIZE;
-  const edge = side % 0.5 < 0.25 ? -FARM_HALF_SIZE : FARM_HALF_SIZE;
-  return [side < 0.5 ? { x: edge, z: offset } : { x: offset, z: edge }, next];
-}
-
-/** Seconds until the next arrival. Waves are spread evenly over what is left of the spawning time. */
-export function nextArrival(secondsLeft: number, toCome: number, waveSize = 1): number {
-  if (toCome === 0) return 0;
-  if (toCome % waveSize !== 0) return WAVE_GAP_SECONDS;
-  return (Math.max(0, secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS)) * waveSize) / toCome;
-}
-
-/** Counts down to the next arrival. On an empty farm it never takes long. */
-export function countDown({ slugs, crows }: Pick<Farm, "slugs" | "crows">, left: number, seconds: number): number {
-  return (slugs.length + crows.length === 0 ? Math.min(left, NIGHT_LULL_SECONDS) : left) - seconds;
-}
-
-/** A spot on the edge near where the one before it came from. */
-export function besideOnEdge(leader: Point, random: number): readonly [spot: Point, random: number] {
-  const [value, next] = nextRandom(random);
-  const { x, z } = nearestExit(leader);
-  const offset = (value * 2 - 1) * PAIR_SPREAD;
-  return [Math.abs(x) === FARM_HALF_SIZE ? { x, z: clampToFarm(z + offset) } : { x: clampToFarm(x + offset), z }, next];
+  readonly hazards: readonly Hazard[];
 }
 
 /** The closest point on the farm's edge, or `beyond` meters outside it. */
@@ -51,11 +23,39 @@ export function moveToward(from: Point, to: Point, meters: number): Point {
   return { x: from.x + ((to.x - from.x) / gap) * meters, z: from.z + ((to.z - from.z) / gap) * meters };
 }
 
-export function plantedTiles({ tiles }: Farm): readonly (Point & { readonly tile: number })[] {
+/** A point `meters` along `angle`. */
+export function along(from: Point, angle: number, meters: number): Point {
+  return { x: from.x + Math.cos(angle) * meters, z: from.z + Math.sin(angle) * meters };
+}
+
+export function angleTo(from: Point, to: Point): number {
+  return Math.atan2(to.z - from.z, to.x - from.x);
+}
+
+export function plantedTiles({ tiles }: Pick<Farm, "tiles">): readonly (Point & { readonly tile: number })[] {
   return tiles.flatMap(({ crop }, tile) => (crop ? [{ ...tileCenter(tile), tile }] : []));
 }
 
-export function loseCrop({ farm, events }: Moved, eaten: number): Moved {
+/** Everything an enemy on the ground cannot be pushed into. Slugs find their own way around turrets. */
+function solidsFor({ structures }: Pick<Farm, "structures">): readonly Box[] {
+  return solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") });
+}
+
+const isFree = (spot: Point, solids: readonly Box[]) =>
+  Math.max(Math.abs(spot.x), Math.abs(spot.z)) <= FARM_HALF_SIZE && !solids.some((box) => isInside(spot, box, SLUG.clearance));
+
+/**
+ * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
+ * Something already inside may always move.
+ */
+export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
+  const solids = solidsFor(farm);
+  if (!isFree(from, solids) || isFree(to, solids)) return to;
+  const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }].find((spot) => isFree(spot, solids));
+  return sideways ?? from;
+}
+
+export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved {
   return {
     farm: {
       ...farm,
@@ -63,5 +63,6 @@ export function loseCrop({ farm, events }: Moved, eaten: number): Moved {
       report: { ...farm.report, eaten: farm.report.eaten + 1 },
     },
     events: [...events, { type: "eaten", tile: eaten }],
+    hazards,
   };
 }

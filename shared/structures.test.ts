@@ -195,9 +195,10 @@ describe("a wall in a slug's way", () => {
       two: away,
     });
 
-    const after = run(start, 10);
+    const after = run(start, 15);
 
-    expect(after.farm).toMatchObject({ report: { eaten: 1 }, structures: [{ hp: WALL.hp }] });
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "stole" }));
+    expect(after.farm).toMatchObject({ structures: [{ hp: WALL.hp }] });
   });
 });
 
@@ -246,7 +247,8 @@ describe("a slug with a turret in its way", () => {
     const turret = aStructure({ kind: "turret", square });
     let world = crawling([turret], post.x + offset);
     let closest = Infinity;
-    for (let tick = 0; tick < 14 * TICK_HZ; tick += 1) {
+    // Every turret hit breaks off its meal for a moment, so it needs a while.
+    for (let tick = 0; tick < 40 * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
       for (const slug of world.farm.slugs) closest = Math.min(closest, distance(slug, post));
     }
@@ -258,7 +260,7 @@ describe("a slug with a turret in its way", () => {
   test("squeezes through where there is no room to go around", () => {
     const row = [square - 1, square, square + 1].map((each, index) => aStructure({ id: 50 + index, kind: "turret", square: each }));
 
-    expect(run(crawling(row), 16).farm.report.eaten).toBe(1);
+    expect(run(crawling(row), 40).farm.report.eaten).toBe(1);
   });
 });
 
