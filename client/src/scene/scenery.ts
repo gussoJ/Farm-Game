@@ -9,6 +9,7 @@ import type { Outlined } from "./glow";
 import { fencePatches, flowerPatches, SCENES } from "./dressing";
 import { join, landPlan, type Plan, splitRustlers } from "./land";
 import { BELL, type Placement, SOLIDS } from "./layout";
+import { withSeeThrough } from "./seeThrough";
 import { createWater } from "./water";
 import { blow, createWindmill, swayingBaked } from "./wind";
 
@@ -96,7 +97,7 @@ function planted(models: Models, plan: Plan): Object3D[] {
   const kind = (sways: boolean, shadow: boolean) => parts.filter(({ model }) => (SWAYING.has(model) || model === "Flowers") === sways && !NO_SHADOW.has(model) === shadow);
   const swayed = baked([...kind(true, true), ...kind(true, false)], wind, { castShadow: false });
   swayed.children.forEach((each) => (each.renderOrder = 1));
-  const still = toonMaterial();
+  const still = withSeeThrough(toonMaterial());
   return [baked(kind(false, true), still), baked(kind(false, false), still, { castShadow: false }), swayed];
 }
 
@@ -109,7 +110,7 @@ export function createScenery(models: Models) {
   windmill.root.traverse((each) => (each.castShadow = each.receiveShadow = true));
   const fireflies = createFireflies();
   const shapeOf = (model: string) => (model === "WoodLog" ? mossy(models.prop(model)) : models.prop(model));
-  const solids = SOLIDS.map((solid) => placed(new Mesh(shapeOf(solid.model), toonMaterial()), solid.scale ? { ...solid, size: undefined } : solid));
+  const solids = SOLIDS.map((solid) => placed(new Mesh(shapeOf(solid.model), withSeeThrough(toonMaterial())), solid.scale ? { ...solid, size: undefined } : solid));
   const well = solids[SOLIDS.findIndex(({ kind }) => kind === "well")];
   if (!well) throw new Error("The well is missing from the layout");
   well.updateMatrix();
