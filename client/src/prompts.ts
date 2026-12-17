@@ -4,12 +4,13 @@ import { payNow, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type DishId, distance, type Player, type Point, type Recipe } from "../../shared/state";
+import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST_HEAP, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
+import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
+import { CROP_IDS } from "./recipe";
 import { isInAFight, sightedEnemies } from "./ui/lessons";
 import { canShopAt } from "./ui/stall";
 
@@ -68,17 +69,18 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "repair":
       return describeRepair(view, player, use.wall);
-    // shortcut: plain wording for phase 3's uses until the interface pass words them.
     case "compost":
-      return tap("Put tops in the compost");
-    case "uproot":
-      return tap("Pull up the plant");
+      return tap(`Compost ${COMPOST.byproducts} ${BYPRODUCT_NAMES[mostPlentiful(view)]}. ${baskets(view.compost)}`);
+    case "uproot": {
+      const guard = view.tiles[use.tile]?.guard?.kind;
+      return tap(`Pull up the ${guard ?? "plant"}`);
+    }
     case "find": {
       const find = view.finds.find((each) => each.id === use.id);
-      return tap(find?.kind === "mushrooms" ? "Eat the mushrooms" : find?.kind === "crate" ? "Open the crate" : "Pick up the branch");
+      return tap(find ? findWords(find) : "Pick it up");
     }
     case "mend":
-      return tap("Mend the wall with a branch");
+      return { ...tap("Mend the wall with a branch"), left: view.branches };
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -94,6 +96,17 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       return tap(vanIsHere(view) ? `Hand it over for ${pay}` : "Put it in the crate");
     }
   }
+}
+
+const baskets = (count: number): string => `${count} ${count === 1 ? "basket" : "baskets"} made`;
+
+/** The kind the heap takes: the one there is most of, as the rule picks it. */
+const mostPlentiful = ({ byproducts }: View): CropId => CROP_IDS.reduce((most, each) => (byproducts[each] > byproducts[most] ? each : most));
+
+/** What lies there, and what it gives: "Mushrooms, 25 health". */
+function findWords({ kind, crop }: Find): string {
+  if (kind === "mushrooms") return `Mushrooms, ${FINDS.heal} health`;
+  return kind === "crate" ? `Lost crate, ${FINDS.crateSeeds} ${CROP_NAMES[crop].one} seeds` : "Branch, mends a wall";
 }
 
 /** Where the thing being used stands. */
@@ -143,6 +156,9 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
   }
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
+  if (distance(player, COMPOST_HEAP) <= COMPOST.reach) {
+    return { ...hint(`Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. ${baskets(view.compost)}`), at: COMPOST_HEAP };
+  }
   if (view.phase === "day" && !vanHasLeft(view) && distance(player, WELL) <= WELL_REACH) return { ...hint("The bell rings once the van has gone"), at: WELL };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
