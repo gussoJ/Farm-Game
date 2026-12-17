@@ -1,0 +1,53 @@
+import { describe, expect, test } from "vitest";
+import { SLUG_ATTACK } from "./attacks";
+import { slugPose, TEMPER_LOOKS } from "./slugPose";
+
+describe("slugPose", () => {
+  test("rears up higher and higher through the windup", () => {
+    const early = slugPose("windup", 0.1, 0);
+    const late = slugPose("windup", SLUG_ATTACK.windup * 0.9, 0);
+
+    expect(late.rear).toBeGreaterThan(early.rear);
+    expect(late.tall).toBeGreaterThan(1);
+  });
+
+  test("shivers only once the aim of the windup is fixed", () => {
+    expect(slugPose("windup", SLUG_ATTACK.lock * 0.5, 0).shiver).toBe(0);
+    expect(slugPose("windup", SLUG_ATTACK.lock + 0.1, 0).shiver).toBeGreaterThan(0);
+  });
+
+  test("stretches out long and low in the lunge", () => {
+    const pose = slugPose("lunge", 0.05, 0);
+
+    expect(pose.long).toBeGreaterThan(1.3);
+    expect(pose.tall).toBeLessThan(1);
+  });
+
+  test("lies flat and sways while it recovers", () => {
+    const a = slugPose("recover", 0.3, 0);
+    const b = slugPose("recover", 0.6, 0);
+
+    expect(a.tall).toBeLessThan(0.7);
+    expect(a.wobble).not.toBeCloseTo(b.wobble);
+  });
+
+  test("crawls longer when it moves faster, so its pulses show", () => {
+    expect(slugPose("crawl", 0, 1).long).toBeGreaterThan(slugPose("crawl", 0, 0).long);
+  });
+
+  test("flinches back in the first moment of being hurt", () => {
+    expect(slugPose("hurt", 0.05, 0).rear).toBeLessThan(0);
+  });
+
+  test("every act eases from the plain crawl at its start, so nothing jumps", () => {
+    for (const act of ["windup", "recover", "hurt", "retreat", "eat", "leave"] as const) {
+      const start = slugPose(act, 0, 0);
+      expect(Math.abs(start.long - 1) + Math.abs(start.tall - 1) + Math.abs(start.rear)).toBeLessThan(0.2);
+    }
+  });
+
+  test("tempers differ in size, so they can be told apart without color", () => {
+    expect(TEMPER_LOOKS.shy.size).toBeLessThan(TEMPER_LOOKS.greedy.size);
+    expect(TEMPER_LOOKS.greedy.wide).toBeGreaterThan(TEMPER_LOOKS.bold.wide);
+  });
+});

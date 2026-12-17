@@ -44,6 +44,7 @@ export function createAudio(settings: SettingsStore) {
   let phase: Phase | null = null;
   let pots: readonly (Pot | null)[] = [];
   let flock: readonly Crow[] = [];
+  let wasWinded = false;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
     for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
       player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
@@ -94,12 +95,16 @@ export function createAudio(settings: SettingsStore) {
       music.setPhase(null);
     },
 
-    /** Call every frame with where both players are. Also makes your footsteps. */
-    listenAt(you: Point & { readonly downed: boolean }, other: Point | null): void {
+    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, and a puff when your stamina runs out. */
+    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number }, other: Point | null): void {
       self = you;
       partner = other;
       const landed = step(you);
       if (landed && !you.downed) player.play(landed);
+      if (landed && you.sprinting && !you.downed) player.play("stepSprint");
+      const winded = you.stamina !== undefined && you.stamina <= 0;
+      if (winded && !wasWinded) player.play("winded");
+      wasWinded = winded;
     },
   };
 }

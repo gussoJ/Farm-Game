@@ -25,6 +25,8 @@ const HELP = { apart: 0.17, height: 0.42, push: 0.07, perSecond: 1.6 } as const;
 /** Crawling: the hands take turns reaching ahead along the ground and pulling back. `ground` is in meters above it. */
 const CRAWL = { out: 0.3, ahead: 0.52, stroke: 0.22, ground: 0.1, lift: 0.14 } as const;
 const ARM_RATE = 13;
+/** Seconds the hands take to go from one grip to the next, instead of jumping. */
+const REGRIP_SECONDS = 0.24;
 const SWAP_RATE = 16;
 /** Seconds one pour or one throw of seeds takes. */
 const WORK_SECONDS = 0.55;
@@ -88,11 +90,20 @@ export function createHands(root: Object3D) {
   const middle = new Vector3();
   const spot = new Vector3();
   const point = new Vector3();
+  const there = new Vector3();
   const turn = new Quaternion();
   const euler = new Euler();
   const matrix = new Matrix4();
   const wanted = { left: new Vector3(), right: new Vector3() };
   const weight = { left: 0, right: 0 };
+  /** Where each hand was last frame, from the chest, and where it was when the grip changed. */
+  const was = { left: new Vector3(), right: new Vector3() };
+  const from = { left: new Vector3(), right: new Vector3() };
+  let grip: Grip = "none";
+  /** From 0 when the grip changes to 1 once the hands are there. */
+  let regrip = 1;
+  /** How much the elbows stick out as on the ground, from 0 to 1. */
+  let flat = 0;
   let yaw = 0;
   let shown: ItemKind | null = null;
   let size = 0;
@@ -172,7 +183,14 @@ export function createHands(root: Object3D) {
 
     /** Runs after the animation, so it has the last word on the arms. `source` is where a new dish comes from. */
     update(state: HandsState, source: (cooked: boolean) => Vector3, seconds: number): void {
-      const grip = gripFor(state);
+      const next = gripFor(state);
+      if (next !== grip && started) {
+        from.left.copy(was.left);
+        from.right.copy(was.right);
+        regrip = 0;
+      }
+      grip = next;
+      regrip = Math.min(1, regrip + seconds / REGRIP_SECONDS);
       clock += seconds;
       work = Math.max(0, work - seconds);
       yaw = root.rotation.y;
@@ -184,9 +202,14 @@ export function createHands(root: Object3D) {
       const uses = { left: grip !== "none" && grip !== "can", right: grip !== "none" && (grip !== "bag" || work > 0) };
       weight.left += (Number(uses.left) - weight.left) * ease;
       weight.right += (Number(uses.right) - weight.right) * ease;
+      flat += (Number(grip === "crawl") - flat) * ease;
       aimArms(grip, state, seconds);
-      arms.left.reach(wanted.left, yaw, weight.left, grip === "crawl");
-      arms.right.reach(wanted.right, yaw, weight.right, grip === "crawl");
+      const share = regrip * regrip * (3 - 2 * regrip);
+      for (const side of ["left", "right"] as const) {
+        if (share < 1) wanted[side].lerp(there.copy(from[side]).add(middle), 1 - share);
+        arms[side].reach(wanted[side], yaw, weight[side], flat);
+        arms[side].wrist(was[side]).sub(middle);
+      }
 
       const { carrying } = state;
       const item = itemFor(grip, state);
@@ -240,6 +263,9 @@ export function createHands(root: Object3D) {
       work = 0;
       weight.left = 0;
       weight.right = 0;
+      regrip = 1;
+      flat = 0;
+      grip = "none";
     },
   };
 }

@@ -34,8 +34,8 @@ describe("spotAtBoard", () => {
     expect(Math.sign(x - board.x)).toBe(Math.sign(aside));
   });
 
-  test("stays in place behind the counter, where nothing hides the food", () => {
-    expect(spotAtBoard({ x: board.x, z: board.z - 1 }).x).toBe(board.x);
+  test("behind the counter stands well to one side, where the dial above the board does not hide them", () => {
+    expect(Math.abs(spotAtBoard({ x: board.x - 0.1, z: board.z - 1 }).x - board.x)).toBeGreaterThan(0.8);
   });
 });
 

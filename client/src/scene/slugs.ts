@@ -1,11 +1,12 @@
 import { AnimationMixer, type BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, LoopOnce, Matrix4, type MeshToonMaterial, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { Point } from "../../../shared/state";
+import type { Point, SlugAct, Temper } from "../../../shared/state";
 import { NIGHT_MAX_SLUGS } from "../../../shared/tuning";
 import { type AnimatedModel, merge, type Models, skinnedIn } from "../art/models";
 import { PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Decals } from "./decals";
+import { slugPose, TEMPER_LOOKS } from "./slugPose";
 
 /** Roughly 1.5 m long. */
 const SHAPE = new Vector3(...SLUG_SHAPE);
@@ -13,9 +14,20 @@ const TURN_RATE = 6;
 const FLASH_SECONDS = 0.12;
 /** White, but short of the brightness that glows. */
 const FLASH_STRENGTH = 0.75;
-const DEATH_SECONDS = 0.45;
-/** Share of the death left when the body starts to shrink away. */
-const SHRINK_SHARE = 0.45;
+/** A death: seconds in all, share spent swelling up, how flat the splat gets, and share left when it starts to fade. */
+const DEATH = { seconds: 0.7, swell: 0.12, flat: 0.12, fade: 0.55 } as const;
+/** Hits at least this hard play the flinch as well. */
+const HEAVY_HIT = 0.5;
+/** How quickly the drawn pose follows the act, per second. Fast, but never a jump. */
+const POSE_RATE = 22;
+const POSE_KEYS = ["long", "tall", "wide", "rear", "wobble", "shiver"] as const;
+/** Meters it trembles before a lunge, and how far rearing lifts its middle. */
+const SHIVER = 0.07;
+const REAR_LIFT = 0.25;
+/** It turns quickly to aim a lunge, per second. */
+const AIM_TURN_RATE = 18;
+/** Greedy slugs are plain pink, bold ones dark, shy ones pale. Multiplies the painted colors. */
+const TEMPER_SKIN: Readonly<Record<Temper, Color>> = { greedy: new Color(1, 1, 1), bold: new Color(0.66, 0.46, 0.56), shy: new Color(1.22, 1.18, 1.25) };
 /** How far a hit shoves a slug, in meters, and how quickly it slides back. Only the picture moves. */
 const KNOCKBACK = 0.2;
 const KNOCKBACK_RATE = 9;
@@ -36,11 +48,16 @@ const SINK_SECONDS = 0.4;
 const SLIME = { every: 0.28, behind: 0.5, length: 0.3, width: 0.2, strength: 0.38, life: 6, color: new Color(SLUG_COLORS.foot).lerp(new Color(PALETTE.cream), 0.55) } as const;
 /** Covered in tomato: how far the skin turns red, and the size of the mess on its back. */
 const SAUCE = { skin: new Color(1, 0.45, 0.4), wide: 0.74, tall: 0.72, long: 0.98, up: 0.36, rate: 9 } as const;
-const PLAIN = new Color(1, 1, 1);
+const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export interface SlugState extends Point {
   readonly id: number;
-  readonly eating: boolean;
+  readonly act: SlugAct;
+  /** Seconds into the act, as the rules last had it. The picture counts on from there. */
+  readonly since: number;
+  /** Which way it faces, or lunges. */
+  readonly angle: number;
+  readonly temper: Temper;
   /** Has eaten, and is on its way out. */
   readonly full: boolean;
   /** Covered in tomato. */
@@ -68,7 +85,7 @@ function rippling(material: MeshToonMaterial, { wave, effort }: Crawl): MeshToon
   return material;
 }
 
-function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decals) {
+function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decals, temper: Temper) {
   const root = clone(model.root);
   const parts = skinnedIn(root);
   const [first] = parts;
@@ -82,8 +99,11 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   mesh.frustumCulled = false;
   for (const part of parts) part.removeFromParent();
   const holder = new Group();
+  holder.rotation.order = "YXZ";
   holder.add(root);
   holder.scale.copy(SHAPE);
+  const look = TEMPER_LOOKS[temper];
+  const skin = TEMPER_SKIN[temper];
 
   const mixer = new AnimationMixer(root);
   const action = (name: string) => {
@@ -93,12 +113,17 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   };
   const walk = action("Walk").play();
   const bite = action("Bite_Front").setEffectiveWeight(0).play();
-  const death = action("Death").setLoop(LoopOnce, 1);
-  death.clampWhenFinished = true;
+  const flinch = action("HitRecieve").setLoop(LoopOnce, 1);
   walk.timeScale = 0.8;
   let last: Point | null = null;
+  let act: SlugAct = "crawl";
+  let since = 0;
+  let yaw = 0;
+  let pace = 0;
+  /** The pose as drawn, which follows the wanted one quickly but never jumps. */
+  const pose = { long: 1, tall: 1, wide: 1, rear: 0, wobble: 0, shiver: 0 };
   let flash = 0;
-  /** 1 just after a hit, fading to 0. */
+  /** How hard the last hit was, from 0 to about 1, fading to 0. */
   let jolt = 0;
   let joltAngle = 0;
   let burp = 0;
@@ -109,24 +134,37 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   let sauce = 0;
   let sinceSlime = 0;
 
-  /** Pressed flat by a hit, blown up by a meal, and gone at the end of a death. */
+  /** Pressed flat by a hit, blown up by a meal, splatted at the end of a death, on top of what it is doing. */
   function shape(): void {
     const t = (burp / BURP_SECONDS) * Math.PI;
     const full = Math.sin(t) * (0.16 + 0.1 * Math.sin(t * 2 * BURP_WOBBLES));
-    const left = dying !== null ? Math.min(1, dying / DEATH_SECONDS / SHRINK_SHARE) : leaving !== null ? leaving / SINK_SECONDS : 1;
-    const wide = (1 + jolt * 0.22 + full) * left;
-    holder.scale.set(SHAPE.x * wide, SHAPE.y * (1 - jolt * 0.3 + full * 1.6) * left, SHAPE.z * wide);
+    const splat = dying === null ? null : 1 - dying / DEATH.seconds;
+    const swell = splat === null ? 0 : Math.max(0, 1 - splat / DEATH.swell) * (splat < DEATH.swell ? splat / DEATH.swell : 0) * 0.35;
+    const flat = splat === null ? 1 : Math.max(DEATH.flat, 1 - Math.max(0, splat - DEATH.swell) * 6);
+    const sunk = leaving !== null ? leaving / SINK_SECONDS : 1;
+    const gone = splat === null ? 1 : Math.min(1, (1 - splat) / (1 - DEATH.fade));
+    const size = look.size * sunk * gone;
+    const wide = (1 + jolt * 0.3 + full + swell + (1 - flat) * 0.7) * pose.wide * look.wide * size;
+    const tall = (1 - jolt * 0.35 + full * 1.6 + swell) * pose.tall * flat * size;
+    holder.scale.set(SHAPE.x * wide, SHAPE.y * tall, SHAPE.z * pose.long * look.long * size * (1 + (1 - flat) * 0.4));
+    holder.rotation.set(-pose.rear + jolt * 0.25, yaw + pose.wobble * 0.5, pose.wobble * 0.4);
     if (!last) return;
     const shove = jolt * KNOCKBACK;
-    holder.position.set(last.x + Math.cos(joltAngle) * shove, 0.02, last.z + Math.sin(joltAngle) * shove);
+    const shake = pose.shiver * SHIVER;
+    holder.position.set(
+      last.x + Math.cos(joltAngle) * shove + (Math.random() - 0.5) * shake,
+      0.02 + Math.max(0, pose.rear) * REAR_LIFT,
+      last.z + Math.sin(joltAngle) * shove + (Math.random() - 0.5) * shake,
+    );
   }
 
   /** Moves the belly and leaves slime behind, both by how far it crawled. */
   function creep(meters: number, seconds: number): void {
     const { wave, effort } = crawl;
     wave.value += meters * WAVES_PER_METER;
-    const pace = seconds > 0 ? meters / seconds : 0;
-    effort.value += (Math.min(1, pace / FULL_EFFORT) - effort.value) * (1 - Math.exp(-8 * seconds));
+    const speed = seconds > 0 ? meters / seconds : 0;
+    effort.value += (Math.min(1, speed / FULL_EFFORT) - effort.value) * (1 - Math.exp(-8 * seconds));
+    pace = effort.value;
     walk.timeScale = 0.25 + 0.6 * effort.value * (1 - sauce * 0.5);
     sinceSlime += meters;
     if (sinceSlime < SLIME.every || !last) return;
@@ -136,42 +174,54 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     slime.add({ ...spot, angle: Math.PI / 2 - turn, length: SLIME.length, width: SLIME.width, color: SLIME.color, strength: SLIME.strength, life: SLIME.life });
   }
 
+  /** Faces where it goes, or where it will lunge while it rears up and lunges. */
+  function face(state: SlugState, meters: number, seconds: number): void {
+    const aims = state.act === "windup" || state.act === "lunge";
+    if (!aims && !(last && meters > STILL_SPEED * seconds)) return;
+    const wanted = aims ? Math.PI / 2 - state.angle : Math.atan2(state.x - (last?.x ?? 0), state.z - (last?.z ?? 0));
+    yaw += wrap(wanted - yaw) * (1 - Math.exp(-(aims ? AIM_TURN_RATE : TURN_RATE) * seconds));
+  }
+
   return {
     holder,
+    temper,
     at: (): Point | null => last,
     sauce: (): number => sauce,
     isGone: (): boolean => dying === 0 || leaving === 0,
     leave(): void {
       leaving = SINK_SECONDS;
     },
-    /** Flashes, flattens and shoves the slug away along `angle`. */
-    hit(angle: number): void {
+    /** Flashes, flattens and shoves the slug away along `angle`. `strength` is about 1 for the hardest hits. */
+    hit(angle: number, strength: number): void {
       flash = FLASH_SECONDS;
-      jolt = 1;
+      jolt = Math.max(jolt, strength);
       joltAngle = angle;
+      if (strength > HEAVY_HIT) flinch.reset().setEffectiveWeight(strength).play();
     },
     burp(): void {
       burp = BURP_SECONDS;
     },
     die(): void {
-      dying = DEATH_SECONDS;
+      dying = DEATH.seconds;
       walk.stop();
       bite.stop();
-      death.reset().play();
+      flinch.stop();
     },
-    update({ x, z, eating, slowed }: SlugState, seconds: number): void {
-      const meters = last ? Math.hypot(x - last.x, z - last.z) : 0;
-      sauce += (Number(slowed) - sauce) * (1 - Math.exp(-SAUCE.rate * seconds));
-      if (last && meters > STILL_SPEED * seconds) {
-        const wanted = Math.atan2(x - last.x, z - last.z);
-        const turn = wanted - holder.rotation.y;
-        holder.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-TURN_RATE * seconds));
-      }
-      last = { x, z };
+    update(state: SlugState, seconds: number): void {
+      const meters = last ? Math.hypot(state.x - last.x, state.z - last.z) : 0;
+      sauce += (Number(state.slowed) - sauce) * (1 - Math.exp(-SAUCE.rate * seconds));
+      if (state.act !== act) [act, since] = [state.act, state.since];
+      else since += seconds;
+      face(state, meters, seconds);
+      if (!last) yaw = Math.PI / 2 - state.angle;
+      last = { x: state.x, z: state.z };
       creep(meters, seconds);
       const ease = 1 - Math.exp(-10 * seconds);
-      bite.weight += (Number(eating) - bite.weight) * ease;
+      bite.weight += (Number(act === "eat") - bite.weight) * ease;
       walk.weight = 1 - bite.weight;
+      const wanted = slugPose(act, since, pace);
+      const follow = 1 - Math.exp(-POSE_RATE * seconds);
+      for (const key of POSE_KEYS) pose[key] += (wanted[key] - pose[key]) * follow;
     },
     animate(seconds: number): void {
       flash = Math.max(0, flash - seconds);
@@ -180,7 +230,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       burp = Math.max(0, burp - seconds);
       if (dying !== null) dying = Math.max(0, dying - seconds);
       if (leaving !== null) leaving = Math.max(0, leaving - seconds);
-      material.color.lerpColors(PLAIN, SAUCE.skin, sauce);
+      material.color.copy(skin).lerp(SAUCE.skin, sauce);
       shape();
       mixer.update(seconds);
     },
@@ -226,7 +276,7 @@ export function createSlugs(models: Models, slime: Decals) {
   group.add(sauce.mesh);
   const alive = new Map<number, Slug>();
   // Never shown. While it is here the graphics card keeps the shader, so the first slug of a night does not stutter.
-  const understudy = createSlug(model, geometry, slime);
+  const understudy = createSlug(model, geometry, slime, "greedy");
   understudy.holder.visible = false;
   group.add(understudy.holder);
   /** Dying, or sinking into the ground. */
@@ -239,8 +289,8 @@ export function createSlugs(models: Models, slime: Decals) {
 
   return {
     group,
-    /** `angle` is the direction the shot was flying in. */
-    hit: (id: number, angle: number) => alive.get(id)?.hit(angle),
+    /** `angle` is the direction the shot was flying in. `strength` is about 1 for the hardest hits. */
+    hit: (id: number, angle: number, strength: number) => alive.get(id)?.hit(angle, strength),
     /** Whoever just finished a crop at this spot looks pleased about it. */
     burp(spot: Point): void {
       for (const slug of alive.values()) {
@@ -254,7 +304,7 @@ export function createSlugs(models: Models, slime: Decals) {
       const slug = alive.get(id);
       if (!slug) return;
       alive.delete(id);
-      slug.hit(angle);
+      slug.hit(angle, 1);
       slug.die();
       going.add(slug);
     },
@@ -269,7 +319,7 @@ export function createSlugs(models: Models, slime: Decals) {
       for (const state of states) {
         let slug = alive.get(state.id);
         if (!slug) {
-          slug = createSlug(model, geometry, slime);
+          slug = createSlug(model, geometry, slime, state.temper);
           alive.set(state.id, slug);
           group.add(slug.holder);
         }
