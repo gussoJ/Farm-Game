@@ -6,7 +6,7 @@ import { stepWorld } from "./simulation";
 import { type Buildable, distance, type Farm, type Player, type World } from "./state";
 import { freeSpot, inStock, solidsOf } from "./structures";
 import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { GRID, KITCHEN, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
+import { GRID, KITCHEN, MAX_WALLS, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
 
 const squareOn = (x: number, z: number) => {
   const square = squareAt({ x, z });
@@ -35,7 +35,7 @@ describe("building", () => {
   });
 
   test("a sprinkler goes on soil, and everything else next to it", () => {
-    const soil = squareOn(tileCenter(4).x, tileCenter(4).z);
+    const soil = squareOn(tileCenter(12).x, tileCenter(12).z);
 
     expect(applyAction(builder(), 0, place("sprinkler", soil)).farm.structures).toHaveLength(1);
     expect(applyAction(builder(), 0, place("wall", soil)).farm.structures).toEqual([]);
@@ -55,6 +55,12 @@ describe("building", () => {
     ["the player is downed", builder({}, { hp: 0 })],
     ["the square does not exist", builder(), GRID.columns * GRID.rows],
     ["the square is no number", builder(), NaN],
+    ["the well is less than a meter away", builder({}, { x: WELL.x + 2, z: WELL.z }), squareOn(WELL.x + 1.9, WELL.z)],
+    ["it is outside the fence", builder({}, { x: 17.9, z: 0 }), squareOn(19.5, 0)],
+    [
+      "60 walls stand already",
+      builder({ structures: Array.from({ length: MAX_WALLS }, (_, index) => aStructure({ id: 100 + index, square: index })) }),
+    ],
   ])("nothing is built when %s", (_why, before, square = SQUARE) => {
     expect(applyAction(before, 0, place("wall", square))).toBe(before);
   });

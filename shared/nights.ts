@@ -1,9 +1,9 @@
-import { along, angleTo, type Moved, nearestExit } from "./enemies";
+import { along, angleTo, clampToWorld, type Moved, nearestExit } from "./enemies";
 import { clampToFarm } from "./movement";
 import { enemiesTonight, slugHp } from "./phases";
 import { nextRandom } from "./random";
 import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Temper, Wave } from "./state";
-import { ENTRANCES } from "./standIn";
+import { ENTRANCES, entranceById } from "./world";
 import {
   CROW,
   FIRST_WAVE_SECONDS,
@@ -20,14 +20,14 @@ import {
 const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"];
 /** The first three nights teach one thing each. */
 const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
-export const ENTRANCE_IDS = Object.keys(ENTRANCES) as readonly EntranceId[];
+export const ENTRANCE_IDS: readonly EntranceId[] = ENTRANCES.map(({ id }) => id);
 const OPPOSITE: Readonly<Record<EntranceId, EntranceId>> = {
   west: "east",
   east: "west",
   north: "south",
   south: "north",
-  southWest: "gateway",
-  gateway: "southWest",
+  southWest: "gate",
+  gate: "southWest",
 };
 
 /** A random pick, and the random state after it. */
@@ -108,14 +108,13 @@ export function planNight(farm: Farm): readonly [Night, number] {
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS }, random];
 }
 
-/** Where the `index`th slug through a way in starts: side by side across it, rows further in. */
+/** Where the `index`th slug through a way in starts: out in the trees, side by side, later rows further back. */
 function slugSpot(id: EntranceId, index: number): Point {
-  const door = ENTRANCES[id];
-  const inward = angleTo(door, { x: 0, z: 0 });
+  const door = entranceById(id);
+  const inward = angleTo(door.spawn, door);
   const across = ((index % 3) - 1) * SLUG_SPACING;
   const row = Math.floor(index / 3) * SLUG_SPACING;
-  const spot = along(along(door, inward, row + 0.01), inward + Math.PI / 2, across);
-  return { x: clampToFarm(spot.x), z: clampToFarm(spot.z) };
+  return clampToWorld(along(along(door.spawn, inward, -row), inward + Math.PI / 2, across));
 }
 
 /** The crop a new slug likes best: that of a random planted tile, so it likes what the farm grows. */
@@ -137,7 +136,7 @@ function spawnSlugs(farm: Farm, wave: Wave): Farm {
 
 /** Crows come over the trees on the side of the wave's first way in, a little apart. */
 function spawnCrows(farm: Farm, wave: Wave): Farm {
-  const door = ENTRANCES[wave.from[0] ?? "north"];
+  const door = entranceById(wave.from[0] ?? "north");
   return Array.from({ length: wave.crows }).reduce<Farm>((now, _, index) => {
     const edge = nearestExit(door, CROW.hideDistance);
     const shift = (index - (wave.crows - 1) / 2) * SLUG_SPACING * 2;

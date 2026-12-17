@@ -1,8 +1,10 @@
 import { tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
+import { nearestByRoute } from "./route";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, type Hazard, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
+import { ENTRANCES, FENCE, WORLD_BOUNDS } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
@@ -15,6 +17,16 @@ export interface Moved {
 export function nearestExit({ x, z }: Point, beyond = 0): Point {
   const far = FARM_HALF_SIZE + beyond;
   return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * far, z } : { x, z: (Math.sign(z) || 1) * far };
+}
+
+/** Where a slug that leaves is gone: out in the trees beyond the way in it can reach soonest. */
+export function wayOut(from: Point): Point {
+  return nearestByRoute(from, ENTRANCES.map(({ spawn }) => spawn))?.goal ?? nearestExit(from);
+}
+
+/** The closest point inside the world. */
+export function clampToWorld({ x, z }: Point): Point {
+  return { x: Math.min(WORLD_BOUNDS.maxX, Math.max(WORLD_BOUNDS.minX, x)), z: Math.min(WORLD_BOUNDS.maxZ, Math.max(WORLD_BOUNDS.minZ, z)) };
 }
 
 export function moveToward(from: Point, to: Point, meters: number): Point {
@@ -38,11 +50,13 @@ export function plantedTiles({ tiles }: Pick<Farm, "tiles">): readonly (Point & 
 
 /** Everything an enemy on the ground cannot be pushed into. Slugs find their own way around turrets. */
 function solidsFor({ structures }: Pick<Farm, "structures">): readonly Box[] {
-  return solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") });
+  return [...FENCE, ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
 }
 
-const isFree = (spot: Point, solids: readonly Box[]) =>
-  Math.max(Math.abs(spot.x), Math.abs(spot.z)) <= FARM_HALF_SIZE && !solids.some((box) => isInside(spot, box, SLUG.clearance));
+const isFree = (spot: Point, solids: readonly Box[]) => {
+  const { x, z } = clampToWorld(spot);
+  return x === spot.x && z === spot.z && !solids.some((box) => isInside(spot, box, SLUG.clearance));
+};
 
 /**
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.

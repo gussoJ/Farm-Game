@@ -8,10 +8,44 @@ export const TICK_HZ = 20;
 /** Two players share a farm. The slot also decides the outfit color. */
 export const PLAYER_SLOTS = [0, 1] as const;
 /** Walking speed in meters per second. */
-export const PLAYER_SPEED = 4.5;
+export const PLAYER_SPEED = 4.8;
+/** Sprinting speed (Shift) in meters per second. */
+export const SPRINT_SPEED = 7;
+/** Most change in speed in one tick, in meters per second. Full walking speed in 0.08 s: crisp, but not robotic. */
+export const SPEED_CHANGE_PER_TICK = (PLAYER_SPEED / 0.08) / 20;
+/** Sprinting and dodging spend stamina. Shooting does not. */
+export const STAMINA = {
+  max: 100,
+  /** Spent per second of sprinting. */
+  sprint: 16,
+  /** Comes back per second, once rested. */
+  regain: 34,
+  /** Ticks without spending before it comes back. Half a second. */
+  rest: 10,
+} as const;
+/** Getting hit. */
+export const HIT = {
+  /** Meters a hit pushes the player away from what hit. */
+  knock: 0.6,
+  /** Share of the knockback still to come that each tick pushes. A shove that eases off. */
+  knockShare: 0.5,
+  /** Less knockback left than this, in meters, is pushed at once. */
+  knockEnd: 0.03,
+  /** Ticks after a hit in which nothing else can hit. Half a second. */
+  safeTicks: 10,
+} as const;
+/** Lag compensation: how many ticks late a player sees enemies. */
+export const LAG = {
+  /** More than this is not believed. 0.4 seconds. */
+  most: 8,
+  /** Ticks per tick that the lag used may change, so nobody can switch it up and down at will. 2 ticks a second. */
+  rate: 0.1,
+  /** How slowly the measurement forgets a large value, per message. Jitter makes single measurements low. */
+  forget: 0.05,
+} as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
-export const SPAWN_Z = -2.5;
+export const SPAWN_Z = -4.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
@@ -29,16 +63,21 @@ export const REVIVED_HP = 50;
 export const TILE_REACH = 2.4;
 /** Gap left when a player walks into something, in meters. Wider than the rounding in messages, so nobody ends up inside. */
 export const CONTACT_GAP = 0.001;
-/** The dodge-roll. */
+/** The dodge. Whole ticks, so the client knows exactly where it goes and ends. */
 export const ROLL = {
-  /** How long it lasts, in server ticks. Whole ticks, so the client knows exactly where it ends. Nothing can bite meanwhile. */
-  ticks: 6,
-  /** Meters per second. Covers 3 meters in all. */
-  speed: 10,
-  /** Seconds from the start of one roll to the start of the next. */
-  cooldown: 1.2,
-  /** The server accepts a roll this many seconds early, so a message that traveled a little faster is not refused. */
-  leniency: 0.2,
+  /** Meters covered in each tick: fast out, soft end. 3.9 meters in 10 ticks (0.5 s). */
+  steps: [0.6, 0.6, 0.58, 0.54, 0.48, 0.42, 0.34, 0.16, 0.1, 0.08],
+  ticks: 10,
+  /** Fastest meters per second, at its start. For the picture. */
+  speed: 12,
+  /** Nothing can hurt during these ticks of it, 0.3 s. */
+  safe: { from: 1, to: 6 },
+  /** From this tick on it is recovery: slow, no shooting, and a dodge pressed now is remembered. */
+  recovery: 8,
+  /** Stamina it costs. */
+  cost: 34,
+  /** The server allows this much less stamina than the cost, because client and server can be a tick apart. */
+  leniency: 3,
 } as const;
 /** Seconds between two pings from the same player. */
 export const PING_COOLDOWN = 0.8;
@@ -46,45 +85,75 @@ export const PING_COOLDOWN = 0.8;
 export const PING_RADIUS = 1.3;
 
 // --- Farm ---
-/** Distance in meters from the farm center to each edge. */
-export const FARM_HALF_SIZE = 12;
-/** Soil tiles from left to right. */
-export const FIELD_COLUMNS = 6;
-/** Soil tiles from back to front. */
-export const FIELD_ROWS = 4;
-/** Width of one soil tile in meters. */
+/** Half the home farm's width (east to west), in meters. Kept for code that still thinks the farm is square. */
+export const FARM_HALF_SIZE = 18;
+/** Soil tiles across one plot. */
+export const PLOT_COLUMNS = 4;
+/** Soil tiles from back to front in one plot. */
+export const PLOT_ROWS = 3;
+/** Soil tiles in all four plots. */
+export const TILE_COUNT = 48;
+/** Kept so old code that multiplies them gets the tile count. Tiles are no longer one rectangle: see world.ts. */
+export const FIELD_COLUMNS = PLOT_COLUMNS;
+export const FIELD_ROWS = TILE_COUNT / PLOT_COLUMNS;
+/** Width of one soil tile, and of one building square, in meters. */
 export const TILE_SIZE = 1.4;
 /** Shares of its days at which a crop shows its third and second stage. Today's watering counts as half a day. */
 export const STAGE_SHARES = { third: 0.5, second: 0.25, watering: 0.5 } as const;
-/** Middle of the field. */
-export const FIELD_CENTER = { x: 0, z: 2 } as const;
-/** The squares things can be built on. They are as big as soil tiles, and the field is part of them. */
-export const GRID = {
-  columns: 16,
-  rows: 17,
-  /** Columns to the left of the field. */
-  left: 5,
-  /** Rows behind the field. */
-  back: 8,
-} as const;
+/** Roughly the middle of the four plots. Kept for drawing code that still thinks there is one field. */
+export const FIELD_CENTER = { x: 0, z: 3.5 } as const;
+/** The building grid covers the whole world. Square c, r has its middle at ((c - 22.5) * 1.4, (r - 19.5) * 1.4). */
+export const GRID = { columns: 46, rows: 40 } as const;
+/** Most walls standing at once. */
+export const MAX_WALLS = 60;
+/** Nothing can be built closer than this to the kitchen, the crate, the well or the workbench, in meters. */
+export const BUILD_CLEARANCE = 1;
 /** How far a player can build, repair or pick something up, in meters to the middle of the square. */
 export const BUILD_REACH = 3;
-/** Where the well stands. */
-export const WELL = { x: -7.5, z: -4 } as const;
+/** Where the well stands. Its bell starts dusk early. */
+export const WELL = { x: -1.5, z: -8.8 } as const;
 /** Where the workbench stands. */
-export const WORKBENCH = { x: -8.5, z: 4.5 } as const;
+export const WORKBENCH = { x: -12.6, z: -6.3 } as const;
 /** How close a player must be to craft, in meters. */
 export const WORKBENCH_REACH = 2.2;
-/** Things nothing on the ground can go through, as boxes around a middle point. Keep them 0.7 meters apart, so slugs fit in between. */
+/** Where things stand in the kitchen. The crate is beside the van's gateway in the east fence. */
+export const KITCHEN = {
+  board: { x: 6.2, z: -11.6 },
+  stoves: [
+    { x: 8, z: -11.6 },
+    { x: 9.8, z: -11.6 },
+  ],
+  crate: { x: 15.8, z: -9.6 },
+} as const;
+/** Kinds of things that stand in the world for good. */
+export type ObstacleKind = "well" | "kitchen" | "crate" | "workbench" | "oak" | "boulder" | "hay" | "log" | "pond";
+/**
+ * Things nothing on the ground can go through, as boxes around a middle point. Keep them 0.7 meters apart, so slugs fit in between.
+ * `stopsShots`: false for what shots fly over.
+ */
 export const OBSTACLES = [
-  { ...WELL, halfWidth: 0.9, halfDepth: 0.9 },
-  // The kitchen counter, with the board and both stoves in one row, and the pickup crate.
-  { x: 5.2, z: -8.4, halfWidth: 2.7, halfDepth: 0.45 },
-  { x: 9.8, z: -7.6, halfWidth: 0.6, halfDepth: 0.5 },
-  { ...WORKBENCH, halfWidth: 1.1, halfDepth: 0.5 },
-] as const;
-/** How close a player must be to refill at the well, in meters. */
+  { kind: "well", ...WELL, halfWidth: 0.9, halfDepth: 0.9, stopsShots: true },
+  // The counter, with the board and both stoves in one row.
+  { kind: "kitchen", x: 8, z: -11.6, halfWidth: 2.7, halfDepth: 0.45, stopsShots: true },
+  { kind: "crate", ...KITCHEN.crate, halfWidth: 0.6, halfDepth: 0.5, stopsShots: true },
+  { kind: "workbench", ...WORKBENCH, halfWidth: 1.1, halfDepth: 0.5, stopsShots: true },
+  { kind: "oak", x: -14, z: 9.8, halfWidth: 0.7, halfDepth: 0.7, stopsShots: true },
+  { kind: "boulder", x: 12.6, z: 3, halfWidth: 1.1, halfDepth: 0.8, stopsShots: true },
+  { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
+  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: true },
+  { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
+] as const satisfies readonly {
+  readonly kind: ObstacleKind;
+  readonly x: number;
+  readonly z: number;
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+  readonly stopsShots: boolean;
+}[];
+/** How close a player must be to refill at the well, or ring its bell, in meters. */
 export const WELL_REACH = 2.2;
+/** Seconds of holding interact at the well's bell to start dusk early. */
+export const BELL_SECONDS = 1;
 
 // --- Day structure, in seconds. Morning has no timer. ---
 /** Farming and cooking. */
@@ -101,8 +170,8 @@ export const CROPS = {
   tomato: { days: 3, byproduct: 5, seedPrice: 4 },
   pumpkin: { days: 4, byproduct: 8, seedPrice: 10 },
 } as const;
-/** Waterings per full can. */
-export const CAN_USES = 6;
+/** Pours per full can. Each pour waters the tile pointed at and the one behind it. */
+export const CAN_USES = 10;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
@@ -138,15 +207,6 @@ export const COOK_SECONDS = 12;
 export const DONE_SECONDS = 8;
 /** Seconds of alarm after that, before it burns. */
 export const WARNING_SECONDS = 4;
-/** Where things stand in the kitchen. */
-export const KITCHEN = {
-  board: { x: 3.4, z: -8.4 },
-  stoves: [
-    { x: 5.2, z: -8.4 },
-    { x: 7, z: -8.4 },
-  ],
-  crate: { x: 9.8, z: -7.6 },
-} as const;
 /** How close a player must be to use something in the kitchen, in meters. */
 export const KITCHEN_REACH = 1.6;
 

@@ -73,6 +73,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "delivered":
       return KITCHEN.crate;
     case "refilled":
+    case "bellRung":
       return WELL;
     case "empty":
     case "downed":
@@ -122,6 +123,9 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return "eaten";
     case "dropped":
       return "harvested";
+    // shortcut: the bell borrows the ping until it has a sound of its own.
+    case "bellRung":
+      return "pinged";
     default:
       return event.type;
   }

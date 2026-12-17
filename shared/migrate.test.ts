@@ -1,87 +1,110 @@
-import { expect, test } from "vitest";
-import { upgradeFarm, upgradeSlug } from "./migrate";
+import { describe, expect, test } from "vitest";
+import { upgradeFarm } from "./migrate";
 import { orderFor } from "./economy";
+import { squareAt, tileCenter } from "./field";
 import { SAVED_IN_M1 } from "./savedInM1";
 import { SAVED_IN_M2 } from "./savedInM2";
-import { newFarm } from "./state";
+import { SAVED_IN_M3 } from "./savedInM3";
+import { EMPTY_TILE, newFarm } from "./state";
 import { run, testWorld } from "./testWorld";
+import { TILE_COUNT } from "./tuning";
 
-test("a farm saved in milestone 1 keeps everything it had", () => {
+const away = { x: 11, z: 11 };
+
+describe("a farm saved in milestone 3", () => {
+  const farm = upgradeFarm(SAVED_IN_M3);
+
+  test("keeps its day count, money, crops, weapons, tech and streak", () => {
+    const { raises, streak, money, seeds, crops, byproducts, weapons, tech } = SAVED_IN_M3;
+    expect(farm).toMatchObject({ version: 4, raises, streak, money, seeds, crops, weapons, tech });
+    // The morning tops ammo up, as after any night.
+    expect(farm.byproducts.carrot).toBeGreaterThanOrEqual(byproducts.carrot);
+    expect(farm.byproducts.tomato).toBe(byproducts.tomato);
+  });
+
+  test("keeps its 24 tiles in plots A and B, and gets two empty plots more", () => {
+    expect(farm.tiles).toHaveLength(TILE_COUNT);
+    expect(farm.tiles[1]).toEqual(SAVED_IN_M3.tiles[1]);
+    expect(farm.tiles[7]).toEqual(SAVED_IN_M3.tiles[7]);
+    expect(farm.tiles.slice(24).every((tile) => tile === EMPTY_TILE)).toBe(true);
+  });
+
+  test("saved at night, it wakes up the next morning with the night's growth and no enemies", () => {
+    expect(farm).toMatchObject({ day: SAVED_IN_M3.day + 1, phase: "morning", secondsLeft: 0, slugs: [], crows: [] });
+    expect(farm.tiles[0]).toEqual({ crop: "carrot", grown: 2, watered: false });
+    expect(farm.order).toEqual(orderFor(SAVED_IN_M3.day + 1, SAVED_IN_M3.random)[0]);
+  });
+
+  test("keeps what is built where it may still stand, and puts the rest back in stock", () => {
+    const byId = (id: number) => farm.structures.find((each) => each.id === id);
+
+    expect(byId(40)?.square).toBe(squareAt({ x: -7.7, z: -7.1 }));
+    expect(byId(41)).toBeUndefined();
+    expect(farm.walls).toBe(SAVED_IN_M3.walls + 1);
+    expect(byId(42)?.square).toBe(squareAt({ x: 6.3, z: -7.1 }));
+    expect(byId(43)).toBeUndefined();
+    expect(byId(44)?.square).toBe(squareAt(tileCenter(7)));
+    expect(farm.tech).toEqual(SAVED_IN_M3.tech);
+  });
+
+  test("can be played on", () => {
+    const ready = { ...away, ready: true };
+    const later = run(testWorld({ farm, one: ready, two: ready }), 1);
+    expect(later.farm.phase).toBe("day");
+  });
+});
+
+test("a farm saved in the day keeps its day and its clock", () => {
+  const farm = upgradeFarm({ ...SAVED_IN_M3, phase: "day", secondsLeft: 100, slugs: [], crows: [] });
+
+  expect(farm).toMatchObject({ day: SAVED_IN_M3.day, phase: "day", secondsLeft: 100, order: SAVED_IN_M3.order });
+});
+
+test("a farm saved in milestone 1 keeps everything it had, and wakes up the next morning", () => {
   const farm = upgradeFarm(SAVED_IN_M1);
 
   expect(farm).toMatchObject({
-    version: 3,
-    day: 5,
-    phase: "night",
-    secondsLeft: 61.5,
+    version: 4,
+    day: 6,
+    phase: "morning",
     seeds: { carrot: 7, tomato: 0, pumpkin: 0 },
     crops: { carrot: 9, tomato: 0, pumpkin: 0 },
-    byproducts: { carrot: 33, tomato: 0, pumpkin: 0 },
-    tiles: SAVED_IN_M1.tiles,
-    slugs: SAVED_IN_M1.slugs.map((slug) => upgradeSlug({ ...slug, full: false })),
-    slugsToCome: 4,
-    nextId: 13,
-    report: { harvested: 2, eaten: 1, trampled: 0, earned: 0 },
+    slugs: [],
   });
-  expect(farm.order.soup).toBeGreaterThan(0);
+  expect(farm.byproducts.carrot).toBeGreaterThanOrEqual(33);
+  expect(farm.tiles[0]).toEqual(SAVED_IN_M1.tiles[0]);
+  expect(farm.tiles[1]).toEqual({ crop: "carrot", grown: 1, watered: false });
 });
 
-test("a farm saved in milestone 2 keeps everything it had, down to the last number", () => {
-  const { version, slugs, nextSlugIn, ...kept } = SAVED_IN_M2;
-
+test("a farm saved in milestone 2 keeps its money, raises and streak, and starts with an empty workshop", () => {
   const farm = upgradeFarm(SAVED_IN_M2);
 
-  expect(farm).toMatchObject(kept);
-  expect(farm.slugs).toEqual(slugs.map(upgradeSlug));
-  expect(farm.slugs.map(({ act }) => act)).toEqual(["crawl", "leave"]);
-  expect(farm.tonight?.waves[0]?.slugs).toHaveLength(SAVED_IN_M2.slugsToCome);
-});
-
-test("a farm saved in milestone 2 starts milestone 3 with an empty workshop", () => {
-  expect(upgradeFarm(SAVED_IN_M2)).toMatchObject({
-    version: 3,
+  expect(farm).toMatchObject({
+    version: 4,
+    day: SAVED_IN_M2.day + 1,
+    money: SAVED_IN_M2.money,
+    raises: SAVED_IN_M2.raises,
+    streak: SAVED_IN_M2.streak,
+    crops: SAVED_IN_M2.crops,
     weapons: { crossbow: 0, mortar: 0 },
-    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
-    crows: [],
-    crowsToCome: 0,
   });
 });
 
-test("a slug that was saved in the middle of the well finds its way out", () => {
-  const away = { x: 11, z: 11 };
-
-  const later = run(testWorld({ farm: upgradeFarm(SAVED_IN_M2), one: away, two: away }), 5);
-
-  expect(later.farm.slugs.find(({ id }) => id === 70)?.x).toBeGreaterThan(-5);
-});
-
-test.each([SAVED_IN_M1, SAVED_IN_M2])("a farm upgraded from version $version has everything a new one has, and can be played on", (saved) => {
-  const farm = upgradeFarm(saved);
-  expect(Object.keys(farm).sort()).toEqual(Object.keys(newFarm(1)).sort());
-
-  const away = { x: 11, z: 11 };
-  const next = run(testWorld({ farm, one: away, two: away }), saved.secondsLeft + 1);
-  expect(next.farm).toMatchObject({ phase: "morning", day: saved.day + 1 });
+test.each([SAVED_IN_M1, SAVED_IN_M2, SAVED_IN_M3])("a farm upgraded from version $version has everything a new one has", (saved) => {
+  expect(Object.keys(upgradeFarm(saved)).sort()).toEqual(Object.keys(newFarm(1)).sort());
 });
 
 test.each(["morning", "day", "dusk", "night"])("a farm saved during the %s opens, saves, opens again and plays on", (phase) => {
-  const saved = { ...SAVED_IN_M1, phase, secondsLeft: phase === "morning" ? 0 : 30 };
+  const saved = { ...SAVED_IN_M3, phase, secondsLeft: phase === "morning" ? 0 : 30 };
 
   const reopened = upgradeFarm(JSON.parse(JSON.stringify(upgradeFarm(saved))));
 
   expect(reopened).toEqual(upgradeFarm(saved));
-  const ready = { x: 11, z: 11, ready: true };
+  const ready = { ...away, ready: true };
   const later = run(testWorld({ farm: reopened, one: ready, two: ready }), 5);
-  expect(later.farm.day).toBeGreaterThanOrEqual(SAVED_IN_M1.day);
-  expect(later.farm.crops.carrot).toBe(SAVED_IN_M1.carrots);
-});
-
-test("an upgraded farm gets an order that fits its day", () => {
-  const farm = upgradeFarm({ ...SAVED_IN_M1, day: 12 });
-
-  expect(farm.order).toEqual(orderFor(12, SAVED_IN_M1.random)[0]);
+  expect(later.farm.day).toBeGreaterThanOrEqual(SAVED_IN_M3.day);
 });
 
 test("a current farm is left exactly as it is", () => {

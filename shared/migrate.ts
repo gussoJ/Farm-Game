@@ -1,41 +1,32 @@
 import { orderFor } from "./economy";
+import { endNight } from "./phases";
 import {
   COLD_STOVES,
   type CropCounts,
   type DishCounts,
   EMPTY_REPORT,
+  EMPTY_TILE,
   type Farm,
   newFarm,
   NO_CROPS,
   NO_DISHES,
-  type Night,
-  type Point,
   type Pot,
   type Report,
-  type Slug,
+  type Structure,
   type Tile,
 } from "./state";
-import { FIRST_WAVE_SECONDS, START_MONEY } from "./tuning";
+import { BUILD_CLEARANCE, MAX_WALLS, START_MONEY, TILE_COUNT } from "./tuning";
+import { isBuildableGround, squareAt, tileCenter } from "./world";
 
 /** A slug as milestones 1 to 3 saved it. */
-interface OldSlug extends Point {
+interface SlugV3 {
   readonly id: number;
+  readonly x: number;
+  readonly z: number;
   readonly hp: number;
   readonly eating: number;
   readonly full: boolean;
-}
-
-/** An old slug, carrying on with what it was doing in the phase 1 acts. */
-export function upgradeSlug({ id, x, z, hp, eating, full }: OldSlug): Slug {
-  const act = full ? "leave" : eating > 0 ? "eat" : "crawl";
-  return { id, x, z, hp, maxHp: hp, act, since: 0, angle: 0, temper: "greedy", likes: "carrot", meal: full ? 0 : eating, foe: null, full, slowed: 0 };
-}
-
-/** Old saves only counted who was still to come. They all come as one wave through the north way in. */
-export function nightFromCounts(slugs: number, crows: number): Night | null {
-  if (slugs + crows === 0) return null;
-  const wave = { from: ["north" as const], slugs: Array.from({ length: slugs }, () => "greedy" as const), crows, after: 0 };
-  return { kind: "swarm", waves: [wave], next: 0, countdown: FIRST_WAVE_SECONDS };
+  readonly slowed: number;
 }
 
 /** What milestone 1 saved. Never change this: real farms on the server still look like it. */
@@ -48,7 +39,7 @@ interface FarmV1 {
   readonly carrots: number;
   readonly ammo: number;
   readonly tiles: readonly Tile[];
-  readonly slugs: readonly Omit<OldSlug, "full">[];
+  readonly slugs: readonly Omit<SlugV3, "full" | "slowed">[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
   readonly report: Pick<Report, "harvested" | "eaten" | "trampled">;
@@ -72,7 +63,7 @@ interface FarmV2 {
   readonly crate: DishCounts;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
-  readonly slugs: readonly OldSlug[];
+  readonly slugs: readonly Omit<SlugV3, "slowed">[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
   readonly report: Report;
@@ -100,17 +91,87 @@ function fromV1({ seeds, carrots, ammo, report, slugs, ...kept }: FarmV1): FarmV
   };
 }
 
+/** What milestone 3 saved. Never change this either. */
+interface FarmV3 extends Omit<FarmV2, "version" | "slugs"> {
+  readonly version: 3;
+  readonly weapons: Farm["weapons"];
+  readonly tech: Farm["tech"];
+  readonly walls: number;
+  readonly structures: readonly Structure[];
+  readonly slugs: readonly SlugV3[];
+  readonly crows: readonly unknown[];
+  readonly crowsToCome: number;
+  readonly nextCrowIn: number;
+}
+
 /** Adds the empty workshop. A night that was already going on stays without crows. */
-function fromV2({ slugs, nextSlugIn: _nextSlugIn, ...kept }: FarmV2): Farm {
-  const tonight = kept.phase === "night" ? nightFromCounts(kept.slugsToCome, 0) : null;
-  return { ...newFarm(kept.random), ...kept, version: 3, slugs: slugs.map(upgradeSlug), slugsToCome: tonight ? kept.slugsToCome : 0, tonight };
+function fromV2({ slugs, ...kept }: FarmV2): FarmV3 {
+  return {
+    ...kept,
+    version: 3,
+    slugs: slugs.map((slug) => ({ ...slug, slowed: 0 })),
+    weapons: { crossbow: 0, mortar: 0 },
+    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
+    walls: 0,
+    structures: [],
+    crows: [],
+    crowsToCome: 0,
+    nextCrowIn: 0,
+  };
+}
+
+/** Milestone 3's grid: 16 by 17 squares around a 6 by 4 field whose middle was 2 m south of the farm's. */
+const OLD = { columns: 16, left: 5, back: 8, fieldColumns: 6, fieldRows: 4, fieldZ: 2, size: 1.4 } as const;
+
+function oldSquareCenter(square: number): { readonly x: number; readonly z: number } {
+  const column = (square % OLD.columns) - OLD.left;
+  const row = Math.floor(square / OLD.columns) - OLD.back;
+  return { x: (column - (OLD.fieldColumns - 1) / 2) * OLD.size, z: OLD.fieldZ + (row - (OLD.fieldRows - 1) / 2) * OLD.size };
+}
+
+/** Where something built in milestone 3 stands now. A sprinkler stays with the tile it watered. Null if it may not stand anywhere near. */
+function resettled({ kind, square }: Structure): number | null {
+  const column = (square % OLD.columns) - OLD.left;
+  const row = Math.floor(square / OLD.columns) - OLD.back;
+  const onField = column >= 0 && column < OLD.fieldColumns && row >= 0 && row < OLD.fieldRows;
+  const spot = kind === "sprinkler" && onField ? tileCenter(row * OLD.fieldColumns + column) : oldSquareCenter(square);
+  const moved = squareAt(spot);
+  return moved !== null && isBuildableGround(moved, kind === "sprinkler", BUILD_CLEARANCE) ? moved : null;
+}
+
+/** Moves what was built onto the new grid. What no longer stands on allowed ground goes back into stock. */
+function rebuild(structures: readonly Structure[], walls: number): Pick<Farm, "structures" | "walls"> {
+  const kept = structures.reduce<readonly Structure[]>((placed, each) => {
+    const square = resettled(each);
+    const isFree = square !== null && !placed.some((other) => other.square === square);
+    const isWallTooMany = each.kind === "wall" && placed.filter(({ kind }) => kind === "wall").length >= MAX_WALLS;
+    return isFree && !isWallTooMany ? [...placed, { ...each, square }] : placed;
+  }, []);
+  const wallsBack = structures.filter(({ kind }) => kind === "wall").length - kept.filter(({ kind }) => kind === "wall").length;
+  return { structures: kept, walls: walls + wallsBack };
+}
+
+/** The bigger world: four plots, things built moved onto the new grid, and a farm saved at night wakes up the next morning. */
+function fromV3(old: FarmV3): Farm {
+  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report } = old;
+  const farm: Farm = {
+    ...newFarm(old.random),
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
+    ...rebuild(old.structures, old.walls),
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) => old.tiles[index] ?? EMPTY_TILE),
+    nextId: old.nextId,
+    random: old.random,
+  };
+  if (phase !== "night") return farm;
+  return endNight({ farm, players: [], shots: [], events: [] }, 0).farm;
 }
 
 /** Brings a saved farm up to date, one version at a time. Throws on anything unknown, because guessing could destroy someone's farm. */
 export function upgradeFarm(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  if (version === 3) return saved as Farm;
-  if (version === 2) return fromV2(saved as FarmV2);
-  if (version === 1) return fromV2(fromV1(saved as FarmV1));
+  if (version === 4) return saved as Farm;
+  if (version === 3) return fromV3(saved as FarmV3);
+  if (version === 2) return fromV3(fromV2(saved as FarmV2));
+  if (version === 1) return fromV3(fromV2(fromV1(saved as FarmV1)));
   throw new Error(`Unknown save version ${String(version)}`);
 }

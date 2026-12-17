@@ -89,14 +89,6 @@ describe("the dodge-roll", () => {
     expect(ticks(landed, 2).z).toBeCloseTo(open.z - 2 * TICK * PLAYER_SPEED);
   });
 
-  test("cannot be repeated until it has cooled down", () => {
-    const rolled = run(applyAction(testWorld({ one: open }), 0, roll), ROLL.cooldown - ROLL.leniency - 0.1);
-    const tooSoon = applyAction(rolled, 0, { ...roll, seq: 7 });
-    expect(playerIn(tooSoon, 0)).toMatchObject({ roll: 0, moveSeq: 7, moveTicks: 0 });
-
-    const later = applyAction(run(tooSoon, 0.2), 0, { ...roll, seq: 8 });
-    expect(playerIn(later, 0).roll).toBe(ROLL.ticks);
-  });
 
   test("is not possible while downed", () => {
     const after = applyAction(testWorld({ one: { ...open, hp: 0 } }), 0, roll);

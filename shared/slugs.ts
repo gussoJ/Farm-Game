@@ -1,4 +1,4 @@
-import { along, angleTo, loseCrop, type Moved, moveToward, nearestExit, plantedTiles, pushed } from "./enemies";
+import { along, angleTo, loseCrop, type Moved, moveToward, plantedTiles, pushed, wayOut } from "./enemies";
 import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Player, type Point, type Slug, type SlugAct } from "./state";
@@ -132,7 +132,7 @@ const retreat: ActStep = (moved, slug, _scene, seconds) => {
 
 /** Full, it crawls off the farm and is gone. A wall in its way is chewed through. */
 const leave: ActStep = (moved, slug, _scene, seconds) => {
-  const exit = nearestExit(slug);
+  const exit = wayOut(slug);
   if (distance(slug, exit) <= 0.01) return withoutSlug(moved, slug);
   return crawlTo(moved, { ...slug, full: true }, routeTo(slug, exit).next, seconds);
 };
