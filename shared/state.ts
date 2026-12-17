@@ -112,6 +112,8 @@ export interface Slug extends Point {
   readonly sinceHit?: number;
   /** While `farm.secondsLeft` is above this, `foe` is the one who shot it. Left out: never shot. */
   readonly foeUntil?: number;
+  /** This windup or leap is a bold slug's second try after a miss: quicker, and no third. */
+  readonly again?: boolean;
 }
 
 /** What a crow is doing. */
@@ -522,10 +524,10 @@ export type GameEvent =
   /** A crossbow bolt killed and flies on from `from` to `to`. */
   | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point)
   | { readonly type: "eaten"; readonly tile: number }
-  /** A slug rears up. It lunges along `angle` 0.7 s later; the angle is fixed after 0.45 s. */
-  | ({ readonly type: "windup"; readonly id: number; readonly angle: number } & Point)
-  /** A slug lunges 3 m along `angle`, from here. */
-  | ({ readonly type: "lunged"; readonly id: number; readonly angle: number } & Point)
+  /** A slug rears up. It lunges `meters` along `angle` after `seconds`; see SLUG and LEAP for when the angle is fixed. */
+  | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)
+  /** A slug lunges `meters` along `angle`, from here. */
+  | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or meal. */
   | { readonly type: "interrupted"; readonly id: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */

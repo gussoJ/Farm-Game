@@ -4,7 +4,7 @@ import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, nearest, type Player, type Point, type Slug, type SlugAct } from "./state";
 import { choose, playerOptions } from "./targets";
 import { aroundTurret, wallInTheWay } from "./structures";
-import { KITCHEN, SLOWED_SPEED, SLUG, SWARM, TARGETS } from "./tuning";
+import { KITCHEN, LEAP, SLOWED_SPEED, SLUG, SWARM, TARGETS } from "./tuning";
 import { squareCenter } from "./world";
 
 /** Who a slug can see this tick, and where every other enemy on the ground is, to share targets with. */
@@ -77,9 +77,22 @@ function mealOf(farm: Farm, slug: Slug) {
 /** Ticks add up with rounding errors, so an act ends a hair early rather than a tick late. */
 const isOver = (slug: Slug, seconds: number) => slug.since >= seconds - 1e-9;
 
-function windUp(moved: Moved, slug: Slug, angle: number): Moved {
-  const next = become(slug, "windup", { angle });
-  return withSlug({ ...moved, events: [...moved.events, { type: "windup", id: slug.id, angle, x: slug.x, z: slug.z }] }, next);
+/** How a slug attacks: bold ones leap, further and quicker; the rest lunge. A second leap winds up quicker. */
+export function strikeOf({ temper, again }: Pick<Slug, "temper" | "again">) {
+  const isLeap = temper === "bold";
+  return {
+    meters: isLeap ? LEAP.meters : SLUG.lungeMeters,
+    seconds: isLeap ? LEAP.seconds : SLUG.lungeSeconds,
+    reach: isLeap ? LEAP.meters : SLUG.reach,
+    windup: again ? LEAP.againWindup : SLUG.windupSeconds,
+    aim: again ? LEAP.againAim : SLUG.aimSeconds,
+  };
+}
+
+function windUp(moved: Moved, slug: Slug, angle: number, again = false): Moved {
+  const next = become(slug, "windup", { angle, again });
+  const { meters, windup } = strikeOf(next);
+  return withSlug({ ...moved, events: [...moved.events, { type: "windup", id: slug.id, angle, meters, seconds: windup, x: slug.x, z: slug.z }] }, next);
 }
 
 /** One step toward `next`, swaying a little. A wall in the way is attacked instead. */
@@ -99,14 +112,14 @@ function crawlTo(moved: Moved, slug: Slug, next: Point, seconds: number): Moved 
 
 /** Slugs winding up or lunging close enough to be at `player`. A lunge that went past still counts until it ends. */
 function attackersOf({ slugs }: Farm, player: Point): number {
-  return slugs.filter((slug) => (slug.act === "windup" || slug.act === "lunge") && distance(slug, player) <= SLUG.reach + SLUG.lungeMeters).length;
+  return slugs.filter((slug) => (slug.act === "windup" || slug.act === "lunge") && distance(slug, player) <= strikeOf(slug).reach + strikeOf(slug).meters).length;
 }
 
 /** Lunges at `player`, unless enough slugs already are. Then it circles them, waiting its turn. */
 function attack(moved: Moved, slug: Slug, player: Point, seconds: number): Moved {
   const most = twistOf(moved.farm) === "hunt" ? 1 : SLUG.attackersAtOnce;
   if (attackersOf(moved.farm, player) < most) return windUp(moved, slug, angleTo(slug, player));
-  const around = along(player, angleTo(player, slug) + SLUG.circleStep, SLUG.reach);
+  const around = along(player, angleTo(player, slug) + SLUG.circleStep, strikeOf(slug).reach);
   return crawlTo(moved, slug, around, seconds);
 }
 
@@ -114,7 +127,7 @@ const crawl: ActStep = (moved, slug, scene, seconds) => {
   const { standing } = scene;
   if (slug.full) return withSlug(moved, become(slug, "leave"));
   const prey = preyOf(moved.farm, slug, scene);
-  if (prey && distance(prey, slug) <= SLUG.reach) return attack(moved, slug, prey, seconds);
+  if (prey && distance(prey, slug) <= strikeOf(slug).reach) return attack(moved, slug, prey, seconds);
   if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
   const wall = siegeWall(moved.farm, slug);
   if (wall) return crawlTo(moved, slug, routeTo(slug, wall).next, seconds);
@@ -138,25 +151,28 @@ const eat: ActStep = (moved, slug, _scene, seconds) => {
 
 /** Rears up, turning to follow its prey until the aim is fixed. */
 const windup: ActStep = (moved, slug, scene) => {
-  if (isOver(slug, SLUG.windupSeconds)) {
+  const strike = strikeOf(slug);
+  if (isOver(slug, strike.windup)) {
     const lunging = become(slug, "lunge");
-    return withSlug({ ...moved, events: [...moved.events, { type: "lunged", id: slug.id, angle: slug.angle, x: slug.x, z: slug.z }] }, lunging);
+    return withSlug({ ...moved, events: [...moved.events, { type: "lunged", id: slug.id, angle: slug.angle, meters: strike.meters, x: slug.x, z: slug.z }] }, lunging);
   }
   const prey = preyOf(moved.farm, slug, scene);
-  const isAiming = slug.since < SLUG.aimSeconds && prey && distance(prey, slug) <= SLUG.reach * 1.5;
+  const isAiming = slug.since < strike.aim && prey && distance(prey, slug) <= strike.reach * 1.5;
   return withSlug(moved, isAiming ? { ...slug, angle: angleTo(slug, landingOf(slug, prey)) } : slug);
 };
 
 /** Where a player walking on will be when a lunge started now would reach them. Walking straight on is not enough to dodge. */
 function landingOf(slug: Slug, { x, z, velocity }: Player): Point {
-  const seconds = (SLUG.windupSeconds - slug.since + distance(slug, { x, z }) / (SLUG.lungeMeters / SLUG.lungeSeconds)) * SLUG.leadShare;
+  const strike = strikeOf(slug);
+  const seconds = (strike.windup - slug.since + distance(slug, { x, z }) / (strike.meters / strike.seconds)) * SLUG.leadShare;
   return { x: x + velocity.x * seconds, z: z + velocity.z * seconds };
 }
 
 /** Shoots forward along its angle. Whatever stands where it passes is hurt; a wall it runs into takes a bite. */
-const lunge: ActStep = (moved, slug, _scene, seconds) => {
-  if (slug.since > SLUG.lungeSeconds + 1e-9) return withSlug(moved, become(slug, "recover"));
-  const ahead = along(slug, slug.angle, (SLUG.lungeMeters / SLUG.lungeSeconds) * seconds);
+const lunge: ActStep = (moved, slug, scene, seconds) => {
+  const strike = strikeOf(slug);
+  if (slug.since > strike.seconds + 1e-9) return lungeEnds(moved, slug, scene);
+  const ahead = along(slug, slug.angle, (strike.meters / strike.seconds) * seconds);
   const wall = wallInTheWay(moved.farm, slug, ahead);
   if (wall) {
     const bitten = { ...wall, hp: wall.hp - SLUG.wallDamage };
@@ -168,6 +184,14 @@ const lunge: ActStep = (moved, slug, _scene, seconds) => {
   const hazard = { x, z, radius: SLUG.lungeRadius, damage: SLUG.lungeDamage, by: slug.id, angle: slug.angle };
   return withSlug({ ...moved, hazards: [...moved.hazards, hazard] }, { ...slug, x, z });
 };
+
+/** A bold slug that missed may leap once more from day LEAP.againFromDay; otherwise it lies flat. */
+function lungeEnds(moved: Moved, slug: Slug, scene: Scene): Moved {
+  const prey = slug.temper === "bold" && !slug.again && moved.farm.day >= LEAP.againFromDay ? preyOf(moved.farm, slug, scene) : undefined;
+  const gap = prey ? distance(prey, slug) : 0;
+  if (prey && gap > LEAP.missed && gap <= LEAP.meters) return windUp(moved, slug, angleTo(slug, prey), true);
+  return withSlug(moved, become(slug, "recover", { again: false }));
+}
 
 /** Lies still for a while, then crawls on. */
 const lying = (seconds: (slug: Slug) => number): ActStep => (moved, slug) =>

@@ -468,6 +468,19 @@ export const SLUG = {
 } as const;
 /** How far each hit pushes an enemy back, in meters. */
 export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
+/** Bold slugs, and every slug on a hunt, leap instead of lunging: from further, and quicker. */
+export const LEAP = {
+  meters: 5.5,
+  seconds: 0.45,
+  /** From this day a bold slug that missed may leap once more, after a quicker windup. */
+  againFromDay: 4,
+  againWindup: 0.45,
+  /** Seconds into that quicker windup when its aim is fixed. */
+  againAim: 0.2,
+  /** Further than this from its prey when the leap ends counts as a miss, in meters. */
+  missed: 1.4,
+} as const;
+
 export const CROW = {
   hp: 10,
   /** Meters per second, flying in, around and away. */

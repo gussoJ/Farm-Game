@@ -9,7 +9,7 @@ import { stepWorld } from "./simulation";
 import { distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { isInside } from "./movement";
-import { KNOCKBACK, OBSTACLES, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WEAK_DAMAGE, WELL } from "./tuning";
+import { KNOCKBACK, LEAP, OBSTACLES, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WEAK_DAMAGE, WELL } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const BOLT: Gun = { ...SEED, damage: 12, pierces: true };
@@ -131,13 +131,13 @@ describe("a slug", () => {
     expect(film(blocked, 2).flatMap((frame) => frame.events).filter((event) => event.type === "windup")).toHaveLength(1);
   });
 
-  test("when bold, winds up, lunges its full length along a lane fixed early, then lies flat", () => {
-    const frames = film(night([aSlug({ temper: "bold" })], { x: 2, z: 0 }), SLUG.windupSeconds + SLUG.lungeSeconds + 0.2);
+  test("when bold, winds up, leaps its full length along a lane fixed early, then lies flat", () => {
+    const frames = film(night([aSlug({ temper: "bold" })], { x: 2, z: 0 }), SLUG.windupSeconds + LEAP.seconds + 0.2);
     const acts = frames.map((frame) => slugIn(frame).act);
 
     expect(acts.filter((act) => act === "windup").length / TICK_HZ).toBeCloseTo(SLUG.windupSeconds, 1);
     expect(frames.flatMap((frame) => frame.events).map((event) => event.type)).toEqual(expect.arrayContaining(["windup", "lunged", "hurt"]));
-    expect(slugIn(last(frames)).x).toBeCloseTo(SLUG.lungeMeters, 0);
+    expect(slugIn(last(frames)).x).toBeCloseTo(LEAP.meters, 0);
     expect(acts.at(-1)).toBe("recover");
     expect(Math.abs(PLAYER_MAX_HP - playerIn(last(frames), 0).hp - SLUG.lungeDamage)).toBeLessThan(SLUG.lungeDamage / 4);
   });
@@ -213,6 +213,32 @@ describe("a slug", () => {
     expect(slugIn(hit(night([aSlug()]), BOLT)).x).toBeCloseTo(KNOCKBACK.bolt);
     const byWell = night([aSlug({ x: WELL.x - 0.9 - SLUG.clearance - 0.01, z: WELL.z })]);
     expect(slugIn(hit(byWell, BOLT)).x).toBeLessThan(WELL.x - 0.9 - SLUG.clearance + 1e-9);
+  });
+
+  test("when bold, leaps at a player from five and a half meters, with a lane as long as the leap", () => {
+    const start = night([aSlug({ x: -5.3, z: 0, temper: "bold" })], { x: 0, z: 0 });
+
+    const frames = film(start, SLUG.windupSeconds + LEAP.seconds + 0.1);
+    const windup = frames.flatMap((frame) => frame.events).find((event) => event.type === "windup");
+
+    expect(windup).toMatchObject({ meters: LEAP.meters });
+    expect(Math.min(...frames.map((frame) => playerIn(frame, 0).hp))).toBe(PLAYER_MAX_HP - SLUG.lungeDamage);
+  });
+
+  test("when bold and it missed, from day four leaps once more after a quicker windup, and no third time", () => {
+    const missed = () => night([aSlug({ x: -1, z: 0, temper: "bold", act: "lunge", since: LEAP.seconds, angle: Math.PI })], { x: 3, z: 0, safe: 100 });
+    const onDay = (day: number) => {
+      const world = missed();
+      return { ...world, farm: { ...world.farm, day } };
+    };
+
+    const late = run(onDay(4), 0.1);
+    const early = run(onDay(3), 0.1);
+    const second = run({ ...late, farm: { ...late.farm, slugs: late.farm.slugs.map((s) => ({ ...s, act: "lunge" as const, since: LEAP.seconds })) } }, 0.1);
+
+    expect(slugIn(late)).toMatchObject({ act: "windup", again: true });
+    expect(slugIn(early).act).toBe("recover");
+    expect(slugIn(second).act).toBe("recover");
   });
 
   test("staggered, stands still and does nothing until it wears off", () => {
