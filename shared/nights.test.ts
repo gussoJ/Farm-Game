@@ -139,9 +139,10 @@ describe("a night", () => {
     expect(FIRST_WAVE_SECONDS).toBeGreaterThan(WAVE_WARNING_SECONDS);
   });
 
+  // Players who stay up but never fight: going down has its own price, on top of this.
   test.each([1, 4, 10, 30])("on day %i, undefended, still leaves a third of a struggling farm's crops", (day) => {
     for (const crops of [4, 6, 12, 24]) {
-      const dusk = testWorld({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: planted(crops) }, one: away, two: { x: -11, z: 11 } });
+      const dusk = testWorld({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: planted(crops) }, one: { ...away, safe: 1e6 }, two: { x: -11, z: 11, safe: 1e6 } });
       const { farm } = run(dusk, 200);
       expect(farm.phase).toBe("morning");
       expect(farm.tiles.filter((tile) => tile.crop).length).toBeGreaterThanOrEqual(Math.floor(crops / 3));

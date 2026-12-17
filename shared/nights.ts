@@ -13,7 +13,8 @@ import {
   HUNT_BOLD_SHARE,
   RAID_CROWS,
   SLUG_SPACING,
-  SWARM_HP,
+  SIEGE_HP,
+  SWARM,
   TEMPERS,
   WAVE_LULL_ENEMIES,
   WAVE_WARNING_SECONDS,
@@ -75,6 +76,7 @@ export function split(count: number, shares: readonly number[]): readonly number
 }
 
 function temperOf(day: number, kind: NightKind, value: number): Temper {
+  if (kind === "siege") return "greedy";
   if (kind === "hunt" && value < HUNT_BOLD_SHARE) return "bold";
   const allowed = (Object.keys(TEMPERS) as Temper[]).filter((temper) => day >= TEMPERS[temper].fromDay);
   const total = allowed.reduce((sum, temper) => sum + TEMPERS[temper].share, 0);
@@ -136,11 +138,12 @@ function likedCrop(farm: Farm, random: number): readonly [CropId, number] {
   return crops.length > 0 ? pick(crops, random) : ["carrot", random];
 }
 
-function spawnSlugs(farm: Farm, wave: Wave): Farm {
+export function spawnSlugs(farm: Farm, wave: Wave): Farm {
   return wave.slugs.reduce<Farm>((now, temper, index) => {
     const door = wave.from[index % wave.from.length] ?? "north";
     const [likes, random] = likedCrop(now, now.random);
-    const hp = slugHp(now) * (now.tonight?.kind === "swarm" ? SWARM_HP : 1);
+    const kind = now.tonight?.kind;
+    const hp = kind === "swarm" ? SWARM.hp : slugHp(now) * (kind === "siege" ? SIEGE_HP : 1);
     const spot = slugSpot(door, Math.floor(index / wave.from.length));
     const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0 };
     return { ...now, random, nextId: now.nextId + 1, slugs: [...now.slugs, slug] };

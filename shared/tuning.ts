@@ -474,11 +474,13 @@ export const TEMPERS = {
   shy: { share: 0.15, fromDay: 3 },
 } as const;
 /** A hunt night: this share of its slugs is bold. */
-export const HUNT_BOLD_SHARE = 0.7;
+export const HUNT_BOLD_SHARE = 1;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
-/** A swarm night: its slugs have this share of the usual health. */
-export const SWARM_HP = 0.7;
+/** A swarm night: small slugs that fall to two seeds, and crawl this much faster. */
+export const SWARM = { hp: 10, speed: 1.4 } as const;
+/** A siege night: its slugs have this much of the usual health. */
+export const SIEGE_HP = 1.6;
 /** Meters between slugs that come in through the same way together. */
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */

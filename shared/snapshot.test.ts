@@ -148,6 +148,8 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       weapons: { crossbow: 2, mortar: 1 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
+      // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
+      tonight: { kind: "swarm", waves: [], next: 1, countdown: 0 },
       tiles: start.farm.tiles.map((tile) => ({ ...tile, crop: "pumpkin" })),
       structures: [aStructure({ id: 900, square: wall, hp: 40 }), aStructure({ id: 901, kind: "turret", square: post, hp: 0 })],
     },

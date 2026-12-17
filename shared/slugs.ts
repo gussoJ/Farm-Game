@@ -3,7 +3,8 @@ import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Player, type Point, type Slug, type SlugAct } from "./state";
 import { aroundTurret, wallInTheWay } from "./structures";
-import { SLOWED_SPEED, SLUG } from "./tuning";
+import { KITCHEN, SLOWED_SPEED, SLUG, SWARM } from "./tuning";
+import { squareCenter } from "./world";
 
 /** Who a slug can see this tick. */
 interface Scene {
@@ -29,7 +30,8 @@ function withoutSlug(moved: Moved, { id }: Slug): Moved {
 function crawlSpeed(farm: Farm, slug: Slug): number {
   const pulse = 1 + Math.sin((2 * Math.PI * slug.since) / SLUG.pulseSeconds);
   const temper = slug.temper === "bold" ? SLUG.boldSpeed : 1;
-  return slugSpeed(farm) * pulse * temper * (slug.slowed > 0 ? SLOWED_SPEED : 1);
+  const kind = farm.tonight?.kind === "swarm" ? SWARM.speed : 1;
+  return slugSpeed(farm) * pulse * temper * kind * (slug.slowed > 0 ? SLOWED_SPEED : 1);
 }
 
 /** The player this slug is after, if any: the one that provoked it, or for a bold one whoever is closest. */
@@ -42,8 +44,9 @@ export function preyOf(slug: Slug, standing: readonly Player[]): Player | undefi
 }
 
 /** A player close in front of a slug that is not shy, on its way to `next`. Even a greedy slug will not crawl around them. */
-function inTheWay(slug: Slug, standing: readonly Player[], next: Point): Player | undefined {
-  if (slug.temper === "shy") return undefined;
+function inTheWay(farm: Farm, slug: Slug, standing: readonly Player[], next: Point): Player | undefined {
+  // Siege slugs have their minds on what was built.
+  if (slug.temper === "shy" || farm.tonight?.kind === "siege") return undefined;
   const heading = angleTo(slug, next);
   return standing.find((each) => {
     const off = angleTo(slug, each) - heading;
@@ -51,9 +54,19 @@ function inTheWay(slug: Slug, standing: readonly Player[], next: Point): Player 
   });
 }
 
-/** The crop it heads for: the nearest one it likes, or else the nearest of any. */
+/** On a siege, the wall nearest a slug, if anything was built. */
+function siegeWall(farm: Farm, slug: Slug): Point | undefined {
+  if (farm.tonight?.kind !== "siege") return undefined;
+  return nearestByRoute(slug, farm.structures.filter(({ kind }) => kind === "wall").map(({ square }) => squareCenter(square)))?.goal;
+}
+
+/** The crop it heads for: the nearest one it likes, or else the nearest of any. On a siege, the one nearest the kitchen. */
 function mealOf(farm: Farm, slug: Slug) {
   const planted = plantedTiles(farm);
+  if (farm.tonight?.kind === "siege") {
+    const byKitchen = [...planted].sort((a, b) => distance(a, KITCHEN.board) - distance(b, KITCHEN.board))[0];
+    return byKitchen ? nearestByRoute(slug, [byKitchen]) : null;
+  }
   const liked = planted.filter(({ tile }) => farm.tiles[tile]?.crop === slug.likes);
   return nearestByRoute(slug, liked.length > 0 ? liked : planted);
 }
@@ -99,9 +112,11 @@ const crawl: ActStep = (moved, slug, { standing }, seconds) => {
   const prey = preyOf(slug, standing);
   if (prey && distance(prey, slug) <= SLUG.reach) return attack(moved, slug, prey, seconds);
   if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
+  const wall = siegeWall(moved.farm, slug);
+  if (wall) return crawlTo(moved, slug, routeTo(slug, wall).next, seconds);
   const meal = mealOf(moved.farm, slug);
   if (meal && meal.route.length <= 0.01) return withSlug(moved, become(slug, "eat"));
-  const blocker = meal && inTheWay(slug, standing, meal.route.next);
+  const blocker = meal && inTheWay(moved.farm, slug, standing, meal.route.next);
   if (blocker) return attack(moved, slug, blocker, seconds);
   if (meal) return crawlTo(moved, slug, meal.route.next, seconds);
   // Nothing left to eat: it goes for whoever is closest, so it never just sits there.

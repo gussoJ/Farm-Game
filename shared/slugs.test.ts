@@ -3,9 +3,9 @@ import { squareAt, tileCenter } from "./field";
 import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
-import { planNight } from "./nights";
+import { planNight, spawnSlugs } from "./nights";
 import { stepWorld } from "./simulation";
-import { distance, type Gun, type Player, type Slug, type World } from "./state";
+import { distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { KNOCKBACK, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WELL } from "./tuning";
 
@@ -219,3 +219,44 @@ describe("a slug", () => {
   });
 });
 
+
+describe("each kind of night", () => {
+  const on = (world: World, kind: NightKind): World => ({ ...world, farm: { ...world.farm, tonight: { kind, waves: [], next: 0, countdown: 0 } } });
+
+  test("a swarm's slugs are quick and fall to two seeds", () => {
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const empty = on(night([], away, tiles), "swarm");
+    const swarm = { ...empty, farm: spawnSlugs(empty.farm, { from: ["north"], slugs: ["greedy"], crows: 0, after: 0 }) };
+    const slug = slugIn(swarm);
+
+    expect(slug.hp).toBeLessThanOrEqual(2 * SEED.damage);
+    const crawled = (world: World) => distance(slugIn(run(world, 4)), slugIn(world));
+    expect(crawled(swarm)).toBeGreaterThan(crawled(on(swarm, "pincer")) * 1.2);
+  });
+
+  test("a siege's slugs ignore a player in their way and go for what was built", () => {
+    const crop = tileCenter(0);
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const square = squareAt({ x: crop.x, z: crop.z - 2.8 }) ?? 0;
+    const start = on(night([aSlug({ x: crop.x - 6, z: crop.z - 5 })], { x: crop.x - 4.5, z: crop.z - 5 }, tiles), "siege");
+    const walled = { ...start, farm: { ...start.farm, structures: [aStructure({ square })] } };
+
+    const frames = film(walled, 20);
+
+    expect(playerIn(last(frames), 0).hp).toBe(PLAYER_MAX_HP);
+    expect(last(frames).farm.structures[0]?.hp ?? 0).toBeLessThan(WALL.hp);
+  });
+
+  test("a siege's slugs with nothing built go for the crops nearest the kitchen", () => {
+    const near = 1;
+    const far = 36;
+    const tiles = bareFarm().tiles.map((tile, index) => (index === near || index === far ? carrot : tile));
+    const between = { x: (tileCenter(near).x + tileCenter(far).x) / 2, z: (tileCenter(near).z + tileCenter(far).z) / 2 };
+    const siege = on(night([aSlug({ ...between, x: between.x + 0.5 })], away, tiles), "siege");
+
+    const after = run(siege, 40);
+
+    expect(after.farm.tiles[near]?.crop).toBeNull();
+    expect(after.farm.tiles[far]?.crop).toBe("carrot");
+  });
+});
