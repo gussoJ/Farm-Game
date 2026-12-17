@@ -417,7 +417,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds);
       gates.update(van.group.visible, stage.lamps(), seconds);
-      ground.tick(seconds);
+      ground.tick(seconds, stage.lamps());
       omens.update(phase, seconds);
       kitchen.update(
         {

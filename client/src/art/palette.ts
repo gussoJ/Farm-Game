@@ -124,5 +124,5 @@ export const MOODS: Readonly<Record<Phase, Mood>> = {
   // Warm sun, but a cool fill, so soil, paths and grass keep their own colors.
   dusk: { sky: 0xe8a07c, sun: 0xffc49a, sunStrength: 1.9, fill: 0xa9a6d6, fillStrength: 1.15, bounce: 0x6e6670, lamps: 0.8 },
   // Blue moonlight, clearly darker than day. Lanterns make warm pools.
-  night: { sky: 0x16223f, sun: 0x8aa8ff, sunStrength: 0.75, fill: 0x5470c4, fillStrength: 1.0, bounce: 0x26335e, lamps: 1 },
+  night: { sky: 0x1b2a4c, sun: 0x9fb4f2, sunStrength: 1.1, fill: 0x6278c4, fillStrength: 1.25, bounce: 0x34406a, lamps: 1 },
 };

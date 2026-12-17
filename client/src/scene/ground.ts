@@ -1,8 +1,8 @@
-import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2 } from "three";
+import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2, Vector4 } from "three";
 import { ENTRANCES, FENCE_LINE, WORLD_BOUNDS } from "../../../shared/world";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
-import { ZONE_AREAS } from "./land";
+import { EAST_FIELD, ZONE_AREAS } from "./land";
 import { PATHS, WORN_AREAS } from "./layout";
 
 export { distanceToPath, isOnField } from "./layout";
@@ -17,6 +17,10 @@ const PATH_PIXELS = 8;
 const GROUND_SIZE = 400;
 /** Path edges are drawn several times, wider and fainter, so the shader has a slope to cut along. */
 const SOFT_EDGE = [0.9, 0.5, 0.2, 0] as const;
+/** How much the ground is lifted at night, as a share of its own color, so a dark slug reads against it. */
+const MOONLIT = 0.2;
+/** The cool tint the moon adds to the ground, so the night reads blue rather than green. */
+const MOON_TINT = new Color(0x1c3070);
 /** Meters over which one kind of land blends into the next. */
 const ZONE_BLUR = 3;
 
@@ -120,12 +124,20 @@ const PAINT = /* glsl */ `
   vec2 mapAt = (spot - groundCorner) / groundSize;
   float worn = texture2D(pathMap, mapAt).r;
   vec3 land = texture2D(zoneMap, mapAt).rgb;
-  float meadow = hills(spot * 0.11);
+  float meadow = hills(spot * 0.075);
   float fine = hills(spot * 0.9);
-  vec3 grass = mix(grassColor, grassLight, cut(0.22, meadow + fine * 0.06));
-  grass = mix(grass, grassDark, cut(0.2, -meadow + fine * 0.06));
+  // Three meadow tones in big soft shapes, darker toward the fence and the trees, lighter in the middle.
+  vec2 fromMiddle = abs(spot) / fenceHalf;
+  float outward = smoothstep(0.45, 1.15, max(fromMiddle.x, fromMiddle.y));
+  vec3 grass = mix(grassColor, grassLight, cut(0.02, meadow - outward * 0.5 + fine * 0.05));
+  grass = mix(grass, grassDark, cut(0.2, -meadow + outward * 0.55 + fine * 0.05));
+  // The old east field: soil furrows under the weeds, one under each row of plants.
+  vec2 inField = step(fieldArea.xy, spot) * step(spot, fieldArea.zw);
+  float fromRow = abs(fract((spot.y - fieldArea.y) / fieldRow + 0.5) - 0.5) * fieldRow;
+  float furrow = (1.0 - cut(0.5, fromRow + fine * 0.18)) * inField.x * inField.y * cut(-0.2, hills(spot * 0.25 + 3.0));
   float wild = land.r * (0.75 + 0.25 * cut(0.0, hills(spot * 0.21 + 5.0)));
   grass = mix(grass, mix(wildColor, grassLight, cut(0.25, fine)), wild);
+  grass = mix(grass, dirtDark * 0.85, furrow * 0.75);
   vec3 floorColor = mix(forestColor, forestDark, cut(0.1, hills(spot * 0.35 - 3.0) + fine * 0.15));
   grass = mix(grass, floorColor, land.g);
   grass = mix(grass, yardColor, land.b * cut(-0.15, hills(spot * 0.3 + 2.0)));
@@ -139,6 +151,8 @@ const PAINT = /* glsl */ `
 /** A soft red glow on the land near each way in, for the wave that is about to come through it. */
 const DANGER = /* glsl */ `
   #include <emissivemap_fragment>
+  // Moonlit ground: lifted a little at night, so dark pests stand out against it.
+  totalEmissiveRadiance += (diffuseColor.rgb * 0.5 + moonColor) * moonlit * ${MOONLIT.toFixed(2)};
   for (int way = 0; way < ${ENTRANCES.length}; way++) {
     float near = 1.0 - smoothstep(1.5, 7.5, distance(vGround, wayOut[way]));
     float ripple = 0.85 + 0.15 * sin(dangerTime * 3.0 + distance(vGround, wayOut[way]) * 1.3);
@@ -150,7 +164,8 @@ export interface Ground {
   readonly mesh: Mesh;
   /** How strongly each way in glows red, from 0 to 1, in the order of ENTRANCES. */
   readonly danger: Float32Array;
-  readonly tick: (seconds: number) => void;
+  /** Moves the ripples on, and lifts the ground by how far into the night it is, from 0 to 1. */
+  readonly tick: (seconds: number, night: number) => void;
 }
 
 /** Ground for the whole world: painted grass, worn paths, wild meadows, woodland floor, with no end in sight. */
@@ -159,10 +174,11 @@ export function createGround(): Ground {
   material.vertexColors = false;
   const danger = new Float32Array(ENTRANCES.length);
   const time = { value: 0 };
+  const moonlit = { value: 0 };
   const colors = {
     grassColor: PALETTE.grass,
-    grassLight: mix(PALETTE.grass, PALETTE.gold, 0.16).getHex(),
-    grassDark: mix(PALETTE.grass, PALETTE.leaf, 0.35).getHex(),
+    grassLight: mix(PALETTE.grass, PALETTE.gold, 0.34).getHex(),
+    grassDark: mix(PALETTE.grass, PALETTE.leaf, 0.55).getHex(),
     wildColor: mix(PALETTE.grass, PALETTE.gold, 0.34).getHex(),
     forestColor: mix(PALETTE.leaf, PALETTE.pine, 0.45).getHex(),
     forestDark: mix(PALETTE.pine, PALETTE.mud, 0.35).getHex(),
@@ -177,10 +193,15 @@ export function createGround(): Ground {
     zoneMap: { value: paintZones() },
     groundCorner: { value: new Vector2(PAINTED.minX, PAINTED.minZ) },
     groundSize: { value: new Vector2(WIDTH, DEPTH) },
+    fenceHalf: { value: new Vector2(FENCE_LINE.east, FENCE_LINE.south) },
+    fieldArea: { value: new Vector4(EAST_FIELD.minX, EAST_FIELD.firstRow - EAST_FIELD.row / 2, EAST_FIELD.maxX, EAST_FIELD.firstRow + EAST_FIELD.row * (EAST_FIELD.rows - 0.5)) },
+    fieldRow: { value: EAST_FIELD.row },
     // Halfway out to where pests gather, so the glow sits on the land beyond the gap.
     wayOut: { value: ENTRANCES.map(({ x, z, spawn }) => new Vector2((x * 2 + spawn.x) / 3, (z * 2 + spawn.z) / 3)) },
     danger: { value: danger },
     dangerTime: time,
+    moonlit,
+    moonColor: { value: MOON_TINT },
     dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.9) },
   };
   material.onBeforeCompile = (shader) => {
@@ -192,7 +213,7 @@ export function createGround(): Ground {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform vec3 dangerColor;\n${NOISE}`,
+        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec2 fenceHalf;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
       )
       .replace("#include <map_fragment>", PAINT)
       .replace("#include <emissivemap_fragment>", DANGER);
@@ -202,8 +223,9 @@ export function createGround(): Ground {
   return {
     mesh,
     danger,
-    tick: (seconds) => {
+    tick: (seconds, night) => {
       time.value += seconds;
+      moonlit.value = night;
     },
   };
 }
