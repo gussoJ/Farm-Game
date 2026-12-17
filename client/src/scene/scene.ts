@@ -30,6 +30,8 @@ import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
 import { createTelegraphs } from "./telegraph";
+import { createBrutes } from "./brutes";
+import { NO_PHASE2, type Phase2State } from "./phase2";
 import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
@@ -81,6 +83,8 @@ export interface Frame {
   readonly crate: DishCounts;
   /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
   readonly impacts: readonly Impact[];
+  /** Beetles, spitters and what they throw, until the rules have them. */
+  readonly phase2?: Phase2State;
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -110,6 +114,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
   const crows = createCrows(models);
+  const brutes = createBrutes(models);
   const shots = createShots(models);
   const kitchen = createKitchen(models);
   const van = createVan(models);
@@ -143,7 +148,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
+  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, brutes.group, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -370,6 +375,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);
+      const phase2 = frame.phase2 ?? NO_PHASE2;
+      brutes.update(phase2.beetles, phase2.spitters, passed);
       telegraphs.update(frame.slugs, frame.crows, seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.

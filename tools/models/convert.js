@@ -4,7 +4,9 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { CROW_COLORS } from "../../client/src/art/palette";
+import { shapeBeetle } from "./beetle.js";
 import { shapeSlug } from "./slug.js";
+import { shapeSpitter } from "./spitter.js";
 
 /** The FBX files are in centimeters. The game uses meters. */
 const FBX_SCALE = 0.01;
@@ -265,7 +267,21 @@ async function slug(job) {
   return model;
 }
 
+async function beetle(job) {
+  const model = await monster({ ...job, name: "Beetle" });
+  shapeBeetle(meshesIn(model.scene), job.shape);
+  return model;
+}
+
+async function spitter(job) {
+  const model = await monster({ ...job, name: "Spitter" });
+  shapeSpitter(model.scene, meshesIn(model.scene));
+  return model;
+}
+
 async function build(job) {
+  if (job.kind === "spitter") return spitter(job);
+  if (job.kind === "beetle") return beetle(job);
   if (job.kind === "farmer") return farmer(job);
   if (job.kind === "slug") return slug(job);
   if (job.kind === "crow") return crow(job);

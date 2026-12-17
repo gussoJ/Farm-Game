@@ -61,6 +61,9 @@ const jobs = {
     file: find("Flying/glTF/Pigeon.gltf"),
     clips: ["Fast_Flying", "Flying_Idle", "Headbutt", "HitReact", "Death"],
   },
+  "beetle.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"] },
+  "ironback.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"], shape: { horn: 1.2, chipped: true, old: true } },
+  "spitter.glb": { kind: "spitter", file: find("Big/glTF/Frog.gltf"), clips: ["Idle", "Walk", "Duck", "Punch", "HitReact", "Death"] },
 };
 
 const wanted = process.argv.slice(3);
