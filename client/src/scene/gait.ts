@@ -18,19 +18,20 @@ export function gaitFor(across: number, before: Gait): Gait {
 /** How far the legs must turn under the body so that the feet go exactly where the farmer goes. */
 export const legTurn = (across: number, gait: Gait): number => (gait === "Run" ? across : wrap(across + Math.PI));
 
-/** Beside the board and up against the counter, so the food on it can be seen past the hat. In meters. */
-const AT_BOARD = { aside: 0.62, ahead: 0.74, level: 0.3 } as const;
+/** Beside the board and up against the counter, so the food on it can be seen past the hat. Behind the counter further aside, clear of the dial above the board. In meters. */
+const AT_BOARD = { aside: 0.62, behind: 0.95, ahead: 0.74, level: 0.3 } as const;
 /** Close enough to lay both hands on someone. */
 const AT_PARTNER = 0.72;
 /** Nobody jumps there. They take a step, at this speed in meters per second. */
 const STEP_SPEED = 3.2;
 
-/** Where to draw someone who is chopping. From behind the counter nothing is in the way. */
+/** Where to draw someone who is chopping. */
 export function spotAtBoard(at: Point): Point {
   const { board } = KITCHEN;
   if (Math.abs(at.z - board.z) < AT_BOARD.level) return at;
-  if (at.z < board.z) return { x: at.x, z: board.z - AT_BOARD.ahead };
-  return { x: board.x + (at.x < board.x ? -1 : 1) * AT_BOARD.aside, z: board.z + AT_BOARD.ahead };
+  const side = at.x < board.x ? -1 : 1;
+  if (at.z < board.z) return { x: board.x + side * AT_BOARD.behind, z: board.z - AT_BOARD.ahead };
+  return { x: board.x + side * AT_BOARD.aside, z: board.z + AT_BOARD.ahead };
 }
 
 /** Where to draw someone who helps their partner up: on the side they came from, within arm's reach. */
