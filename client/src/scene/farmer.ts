@@ -32,7 +32,9 @@ const SHOOTER_SCALE = 1.7;
 const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
 /** How far each shot throws the weapon arm back, and for how long. */
 const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
-const RECOIL_SECONDS = 0.16;
+const RECOIL_SECONDS = 0.12;
+/** How far each weapon sinks the whole body, as a share of a hard blow. The mortar is heavy. */
+const WEIGHT: Readonly<Record<CraftedWeapon | "shooter", number>> = { shooter: 0, crossbow: 0.22, mortar: 0.75 };
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -224,6 +226,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     kick(weapon: CraftedWeapon | "shooter"): void {
       if (weapon === "shooter") recoil = 1;
       else hands.kick();
+      squash = Math.max(squash, WEIGHT[weapon]);
     },
     /** Flashes and flinches. */
     hurt(): void {

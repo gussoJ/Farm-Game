@@ -347,6 +347,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
+      for (const at of shots.lobbed()) effects.drip(at, seconds);
       structures.update(frame.structures, frame.slugs, stage.lamps(), seconds);
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);

@@ -12,7 +12,7 @@ import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 
 /** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
-const SHAKE = { shot: 0.3, bolt: 0.42, lob: 0.5, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+const SHAKE = { shot: 0.16, bolt: 0.4, lob: 0.62, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
 const SLUG_MIDDLE = 0.45;
@@ -25,6 +25,8 @@ const WALL_MIDDLE = 0.5;
 const STAIN = { color: new Color(PALETTE.red), size: 0.86, strength: 0.85, life: 9 } as const;
 /** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
 const BITES = 7;
+/** Drops a second off a flying tomato. */
+const DRIPS = 26;
 const SPRAYS = 46;
 /** How far apart a sprinkler's two nozzles are from its middle, and how fast the water leaves, in meters and meters per second. */
 const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
@@ -85,13 +87,12 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   function shoot(slot: Slot, weapon: Weapon, own: boolean): void {
     const angle = muzzle(slot, at);
     push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED);
+    flashes.show(slot, weapon);
     if (weapon === "shooter") {
-      flashes.show(slot);
       glowing.emit(GLOWING.sparks, at, push);
       if (own) shake.add(SHAKE.shot);
     } else if (weapon === "crossbow") {
       solid.emit(SOLID.twang, at, push.multiplyScalar(0.4));
-      glowing.emit(GLOWING.sparks, at, push);
       if (own) shake.add(SHAKE.bolt);
     } else {
       puffs.emit(PUFFS.blast, at, push.setY(2.2).multiplyScalar(0.5));
@@ -297,6 +298,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
           solid.emit(SOLID.mist, at.set(spot.x + x * NOZZLE.out, spot.y, spot.z + z * NOZZLE.out), push.set(x * speed, 0, z * speed));
         }
       }
+    },
+    /** Pulp drips off a tomato in flight, so its arc can be followed. */
+    drip: (spot: Vector3, seconds: number): void => {
+      if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
     },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));
