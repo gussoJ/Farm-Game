@@ -31,6 +31,7 @@ import { createStage } from "./stage";
 import { createStructures } from "./structures";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
+import { createLobs } from "./lobs";
 import { NO_PHASE2, type Phase2State } from "./phase2";
 import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay } from "./van";
@@ -115,6 +116,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const slugs = createSlugs(models, slime);
   const crows = createCrows(models);
   const brutes = createBrutes(models);
+  const lobs = createLobs(models);
   const shots = createShots(models);
   const kitchen = createKitchen(models);
   const van = createVan(models);
@@ -148,7 +150,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, brutes.group, shots.group);
+  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -377,7 +379,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       crows.update(frame.crows, passed);
       const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
-      telegraphs.update(frame.slugs, frame.crows, seconds);
+      lobs.update(phase2);
+      telegraphs.update(frame.slugs, frame.crows, seconds, phase2);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);

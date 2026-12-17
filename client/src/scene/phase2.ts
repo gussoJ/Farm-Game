@@ -66,7 +66,7 @@ export type Phase2Event =
   | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point);
 
 /** Seconds and meters of each attack, as docs/PHASE2.md has them. */
-export const BEETLE_ATTACK = { scrape: 0.9, lock: 0.5, reach: 9, width: 1.4, slam: 0.8, ring: 2.2, open: 1.2, flipped: 3, stagger: 1.8 } as const;
+export const BEETLE_ATTACK = { scrape: 0.9, lock: 0.5, reach: 9, charge: 9 / 8, width: 1.4, slam: 0.8, ring: 2.2, open: 1.2, flipped: 3, stagger: 1.8 } as const;
 export const SPITTER_ATTACK = { swell: 0.8, flight: 0.9, ring: 1.1, puddle: 3, stagger: 1.8 } as const;
 export const FINISH_SECONDS = 0.4;
 export const PERFECT_DODGE_SECONDS = 0.15;
