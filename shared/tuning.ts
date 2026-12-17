@@ -319,11 +319,11 @@ export const TURRET = {
 // --- Enemies ---
 export const SLUG = {
   /** Health on the first night. */
-  hp: 20,
+  hp: 52,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 5,
+  hpPerDay: 6,
   /** Most health a slug can have. */
-  maxHp: 80,
+  maxHp: 140,
   /** Meters per second on the first night. */
   speed: 0.9,
   /** Extra speed each following night. */
@@ -345,24 +345,30 @@ export const SLUG = {
   /** A bold slug is this much faster. */
   boldSpeed: 1.15,
   /** How far a bold slug notices players, in meters. */
-  boldSight: 9,
+  boldSight: 13,
   /** A greedy slug turns on whoever shoots it from this close, in meters. */
   provokeRange: 5,
   /** A slug that hunts someone forgets them beyond this, in meters. */
   forgetRange: 13,
   /** How close a player must be for a slug to attack, in meters. */
-  reach: 2.4,
+  reach: 3.8,
+  /** A player closer than this, in front of a slug on its way to a crop, gets lunged at even by a greedy one. */
+  guardReach: 2,
+  /** Radians either side of the way it crawls that count as in front. */
+  guardAngle: 0.6,
   /** Seconds it rears up before a lunge. Long enough to see and dodge. */
-  windupSeconds: 0.7,
+  windupSeconds: 0.6,
+  /** Share of a walking player's way it allows for when it aims: 1 would be perfect. */
+  leadShare: 0.8,
   /** Seconds into the windup when its aim is fixed. After this, stepping aside works. */
-  aimSeconds: 0.45,
+  aimSeconds: 0.5,
   /** Meters of one lunge. */
-  lungeMeters: 3,
+  lungeMeters: 3.5,
   lungeSeconds: 0.35,
   /** Reach of a lunge around the slug, in meters. */
   lungeRadius: 0.6,
   /** Health a lunge takes from a player. */
-  lungeDamage: 18,
+  lungeDamage: 30,
   /** Health a lunge takes from a wall. */
   wallDamage: 16,
   /** Seconds it lies flat after a lunge. The time to punish it. */
@@ -401,7 +407,7 @@ export const CROW = {
   diveSpeed: 10,
   /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
   diveRadius: 0.7,
-  diveDamage: 12,
+  diveDamage: 15,
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */
@@ -457,8 +463,8 @@ export const WAVE_LULL_ENEMIES = 1;
 export const WAVE_WARNING_SECONDS = 3;
 /** Share of a night's slugs of each temper, and the first day each can come. */
 export const TEMPERS = {
-  greedy: { share: 0.6, fromDay: 1 },
-  bold: { share: 0.25, fromDay: 2 },
+  greedy: { share: 0.4, fromDay: 1 },
+  bold: { share: 0.45, fromDay: 2 },
   shy: { share: 0.15, fromDay: 3 },
 } as const;
 /** A hunt night: this share of its slugs is bold. */

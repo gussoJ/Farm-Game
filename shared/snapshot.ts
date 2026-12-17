@@ -35,6 +35,9 @@ export interface View extends Header {
   readonly players: readonly Player[];
 }
 
+/** An enemy that only moved and grew older: its id, where it is, which way it faces, and for a crow how high it flies. */
+export type Motion = readonly [id: number, x: number, z: number, angle: number, height?: number];
+
 /** The difference between two ticks. A missing field did not change. */
 export interface Snapshot {
   readonly tick: number;
@@ -46,6 +49,9 @@ export interface Snapshot {
   readonly slugsGone?: readonly number[];
   readonly crows?: readonly Crow[];
   readonly crowsGone?: readonly number[];
+  /** Slugs and crows that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
+  readonly moved?: readonly Motion[];
+  readonly aged?: number;
   readonly players?: readonly Player[];
   readonly playersGone?: readonly Slot[];
   readonly events?: readonly GameEvent[];
@@ -96,6 +102,41 @@ function changes<T, K>(before: readonly T[], after: readonly T[], key: (item: T)
 
 const byId = ({ id }: { readonly id: number }): number => id;
 
+type Enemy = Slug | Crow;
+const MOTION_KEYS: ReadonlySet<string> = new Set(["x", "z", "angle", "height", "since", "slowed"]);
+
+/** What an enemy that only moved becomes, `aged` seconds on. The same sum on server and client, so they agree exactly. */
+function aged<T extends Enemy>(old: T, [, x, z, angle, height]: Motion, seconds: number): T {
+  const slowed = Math.max(0, old.slowed - seconds);
+  return { ...old, x, z, angle, since: old.since + seconds, slowed, ...(height !== undefined && { height }) };
+}
+
+function motionOf(enemy: Enemy): Motion {
+  const { id, x, z, angle } = enemy;
+  return "height" in enemy ? [id, x, z, angle, enemy.height] : [id, x, z, angle];
+}
+
+/** Seconds that enemies still in the same act grew older between two ticks. Ids are shared by slugs and crows. */
+function agedBy(before: readonly Enemy[], changed: readonly Enemy[]): number {
+  const old = new Map(before.map((each) => [each.id, each]));
+  const first = changed.find((each) => old.get(each.id)?.act === each.act);
+  return first ? first.since - (old.get(first.id)?.since ?? 0) : 0;
+}
+
+/** Splits changed enemies into those that only moved `seconds` on, sent as motions, and the rest, sent whole. */
+function motions<T extends Enemy>(before: readonly T[], changed: readonly T[], seconds: number) {
+  const old = new Map(before.map((each) => [each.id, each]));
+  const onlyMoved = (now: T): boolean => {
+    const was = old.get(now.id);
+    if (!was || was.act !== now.act) return false;
+    const keys = Object.keys(now) as (keyof T & string)[];
+    const isSame = keys.every((key) => MOTION_KEYS.has(key) || was[key] === now[key]);
+    const redone = aged(was, motionOf(now), seconds);
+    return isSame && keys.every((key) => redone[key] === now[key]);
+  };
+  return { moved: changed.filter(onlyMoved), whole: changed.filter((each) => !onlyMoved(each)) };
+}
+
 /** What to send so a client at `before` catches up to `after`, or null if nothing changed. */
 export function diff(before: World, after: World, tick: number): Snapshot | null {
   const tiles = after.farm.tiles.flatMap((tile, index) =>
@@ -104,6 +145,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const structures = changes(before.farm.structures, after.farm.structures, byId);
   const slugs = changes(before.farm.slugs, after.farm.slugs, byId);
   const crows = changes(before.farm.crows, after.farm.crows, byId);
+  const seconds = agedBy([...before.farm.slugs, ...before.farm.crows], [...slugs.changed, ...crows.changed]);
+  const slugMoves = motions(before.farm.slugs, slugs.changed, seconds);
+  const crowMoves = motions(before.farm.crows, crows.changed, seconds);
+  const moved = [...slugMoves.moved, ...crowMoves.moved].map(motionOf);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
     // The clock stops and starts with the partner's arrival, so clients need the exact time left then.
@@ -111,9 +156,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(tiles.length > 0 && { tiles }),
     ...(structures.changed.length > 0 && { structures: structures.changed }),
     ...(structures.gone.length > 0 && { structuresGone: structures.gone }),
-    ...(slugs.changed.length > 0 && { slugs: slugs.changed }),
+    ...(slugMoves.whole.length > 0 && { slugs: slugMoves.whole }),
     ...(slugs.gone.length > 0 && { slugsGone: slugs.gone }),
-    ...(crows.changed.length > 0 && { crows: crows.changed }),
+    ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
+    ...(moved.length > 0 && { moved, aged: seconds }),
     ...(crows.gone.length > 0 && { crowsGone: crows.gone }),
     ...(players.changed.length > 0 && { players: players.changed }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
@@ -135,6 +181,16 @@ function merge<T, K>(
   return [...next.values()];
 }
 
+/** Moves the enemies that only moved. */
+function move<T extends Enemy>(items: readonly T[], { moved, aged: seconds }: Snapshot): readonly T[] {
+  if (!moved || seconds === undefined) return items;
+  const motion = new Map(moved.map((each) => [each[0], each]));
+  return items.map((item) => {
+    const found = motion.get(item.id);
+    return found ? aged(item, found, seconds) : item;
+  });
+}
+
 export function applySnapshot(view: View, snapshot: Snapshot): View {
   const changedTiles = new Map(snapshot.tiles);
   return {
@@ -143,8 +199,8 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     tick: snapshot.tick,
     tiles: snapshot.tiles ? view.tiles.map((tile, index) => changedTiles.get(index) ?? tile) : view.tiles,
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
-    slugs: merge(view.slugs, snapshot.slugs, snapshot.slugsGone, byId),
-    crows: merge(view.crows, snapshot.crows, snapshot.crowsGone, byId),
+    slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
+    crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
     players: merge(view.players, snapshot.players, snapshot.playersGone, (player) => player.slot),
   };
 }
