@@ -580,6 +580,8 @@ export const SPITTER = {
   /** Seconds a puddle stays, and how fast players walk in it, as a share. */
   puddleSeconds: 3,
   puddleSlow: 0.55,
+  /** How far it notices players, in meters. */
+  sight: 24,
   /** With no player this close, in meters, it spits at turrets. */
   turretSight: 12,
   /** Most meters it spits. */
