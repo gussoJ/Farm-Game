@@ -230,7 +230,7 @@ describe("the Scarecrow Turret", () => {
   });
 
   test("never hits a crow, not even one in front of a slug", () => {
-    const crows = [aCrow({ x: spot.x + 2, z: spot.z, full: true, slowed: 9 })];
+    const crows = [aCrow({ x: spot.x + 2, z: spot.z, act: "leave", full: true, slowed: 9 })];
     expect(run(guarded({ crows }), 1).events).toEqual([]);
 
     const slugs = [aSlug({ id: 10, x: spot.x + 4, z: spot.z, slowed: 60 })];

@@ -46,7 +46,7 @@ export function lastEnemies(view: View, partner: Point | undefined): readonly Lo
 
 /** The closest crow that `isInView` does not see. One eats a crop within seconds, so it is worth an arrow even if the partner is near it. */
 function closestCrow(view: View, self: Point, isInView: (spot: Point) => boolean): readonly Lost[] {
-  const crow = nearest(self, view.crows.filter((each) => !each.full && each.scared === 0 && !isInView(each)));
+  const crow = nearest(self, view.crows.filter((each) => !each.full && each.act !== "flee" && !isInView(each)));
   return crow ? [{ id: crow.id, enemy: "crow", x: crow.x, z: crow.z }] : [];
 }
 

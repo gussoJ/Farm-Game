@@ -6,10 +6,10 @@ import { calling, nightLoops } from "./night";
 const here = { x: 0, z: 0 };
 
 test("a crow calls when it comes in and when it dares to come back, and is quiet otherwise", () => {
-  const scared = aCrow({ scared: 2 });
+  const scared = aCrow({ act: "flee", since: 1 });
 
   expect(calling([], [scared])).toEqual([scared]);
-  expect(calling([scared], [aCrow({ scared: 1 })])).toEqual([]);
+  expect(calling([scared], [aCrow({ act: "flee", since: 2 })])).toEqual([]);
   expect(calling([scared], [aCrow()])).toHaveLength(1);
   expect(calling([aCrow()], [aCrow({ x: 3 })])).toEqual([]);
 });
@@ -22,8 +22,8 @@ test("wings are heard from the closest crow in the air", () => {
 });
 
 test("chewing is heard only from slugs at a wall, not from slugs at a crop", () => {
-  const atCrop = aSlug({ ...tileCenter(0), eating: 1 });
-  const atWall = aSlug({ id: 4, x: -8, z: 8, eating: 1 });
+  const atCrop = aSlug({ ...tileCenter(0), act: "eat" });
+  const atWall = aSlug({ id: 4, x: -8, z: 8, act: "eat" });
 
   expect(nightLoops([atCrop], [], here).chew).toBeNull();
   expect(nightLoops([atCrop, atWall], [], here).chew).toMatchObject({ id: 4 });

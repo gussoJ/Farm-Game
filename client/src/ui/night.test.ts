@@ -31,7 +31,7 @@ describe("the end of a night", () => {
   });
 
   test.each([1, 5, 12])("never counts, and never promises dawn, while the rules still have more to send, on day %i", (day) => {
-    let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3, nextCrowIn: 30 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
+    let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
     for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
       if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect([undefined, "lull"]).toContain(nightNews(viewOf(world, 0))?.kind);
@@ -71,7 +71,7 @@ describe("arrows to crows", () => {
   });
 
   test("leave out crows that are fed or scared off", () => {
-    const crows = [aCrow({ id: 10, x: 9, full: true }), aCrow({ id: 11, x: 9, scared: 4 })];
+    const crows = [aCrow({ id: 10, x: 9, full: true }), aCrow({ id: 11, x: 9, act: "flee" })];
 
     expect(toPointAt(viewWith({ slugs: many, crows, slugsToCome: 3 }), here, undefined, hidden)).toEqual([]);
   });
