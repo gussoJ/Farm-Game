@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import { NO_CROPS } from "../../shared/state";
-import { aStructure, playerIn, testWorld } from "../../shared/testWorld";
-import { WALL } from "../../shared/tuning";
+import { aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
+import { WALL, WELL } from "../../shared/tuning";
 import { promptFor } from "./prompts";
 
 const square = squareAt({ x: -5.5, z: 8 }) ?? -1;
@@ -27,5 +27,20 @@ describe("next to a damaged wall", () => {
   test("says nothing about a whole wall, or one out of reach", () => {
     expect(atWall(WALL.hp, 0)).toBeNull();
     expect(atWall(WALL.hp - 1, 0, { x: 8, z: -2 })).toBeNull();
+  });
+});
+
+describe("at the bell", () => {
+  const atWell = (orderMet: boolean | null) => {
+    const world = testWorld({ farm: { report: { ...bareFarm().report, orderMet } }, one: { x: WELL.x + 0.5, z: WELL.z } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
+  };
+
+  test("says why it cannot ring while the van is still to come", () => {
+    expect(atWell(null)).toMatchObject({ text: "The bell rings once the van has gone", usable: false });
+  });
+
+  test("offers the ring once the van has gone", () => {
+    expect(atWell(true)?.text).toBe("Ring for the evening");
   });
 });
