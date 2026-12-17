@@ -349,7 +349,7 @@ test("a player who drops out in the middle of a roll comes back standing still",
   const [welcome] = join("ann").received;
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
-  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, nextMove: null, input: { x: 0, z: 0 } });
+  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, queued: [], input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 } });
 });
 
 test("a save from an unknown version is left alone", async () => {

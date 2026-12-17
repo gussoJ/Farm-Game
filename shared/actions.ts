@@ -2,7 +2,7 @@ import { craft } from "./crafting";
 import { buySeeds } from "./economy";
 import { isReady, tileCenter } from "./field";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
-import { canRoll, startMove, startRoll } from "./movement";
+import { takeMove } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
@@ -169,10 +169,11 @@ function work(world: World, player: Player, action: Work): World {
   }
 }
 
-function roll(world: World, player: Player, move: Extract<Action, { type: "move" | "roll" }>): World {
-  if (canRoll(player)) return changePlayer(world, player, startRoll(player, move), { type: "rolled", slot: player.slot });
-  // Refused, but the number still counts, so the client sees where it really went.
-  return player.roll > 0 ? world : changePlayer(world, player, { moveSeq: move.seq, moveTicks: 0 });
+/** Moves and dodges. A dodge that starts at once is worth a sound; one that waits for the dodge under way is not. */
+function move(world: World, player: Player, { type, seq, x, z, sprint }: Extract<Action, { type: "move" | "roll" }>): World {
+  const moved = takeMove(player, { seq, x, z, roll: type === "roll", ...(sprint !== undefined && { sprint }) });
+  const rolled = moved.roll > 0 && player.roll === 0;
+  return changePlayer(world, player, moved, ...(rolled ? [{ type: "rolled", slot: player.slot } as const] : []));
 }
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
@@ -182,9 +183,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
 
   switch (action.type) {
     case "move":
-      return changePlayer(world, player, startMove(player, action));
     case "roll":
-      return roll(world, player, action);
+      return move(world, player, action);
     case "aim":
       return changePlayer(world, player, { angle: action.angle, aimDistance: action.distance });
     case "tool":
