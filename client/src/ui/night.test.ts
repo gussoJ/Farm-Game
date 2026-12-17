@@ -83,7 +83,7 @@ describe("arrows to crows", () => {
 });
 
 describe("the wave line", () => {
-  const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", waves: 4, next: 0, from: ["west"], warning: false, ...changes });
+  const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", elite: null, waves: 4, next: 0, from: ["west"], warning: false, ...changes });
 
   test("names the kind of night and the first way in at dusk", () => {
     expect(waveLine("dusk", tonight())).toMatchObject({ text: "A pincer tonight", from: "From the west", loud: true });
