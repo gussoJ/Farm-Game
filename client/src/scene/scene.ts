@@ -419,6 +419,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         actors.push(actor);
         farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
+        const fine = known.carrying?.bonus ?? 0;
+        if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
         if (!feels(actor.hp, seconds)) continue;
         farmer.hurt();
         effects.hurt(slot, slot === self);
@@ -439,6 +441,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
       field.update(frame.tiles, frame.highlight, seconds);
+      stoves.forEach((pot, index) => {
+        const stove = KITCHEN.stoves[index];
+        if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
+      });
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);

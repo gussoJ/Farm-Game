@@ -13,7 +13,7 @@ import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 
 /** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
-const SHAKE = { shot: 0.16, bolt: 0.4, lob: 0.62, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.4, lob: 0.62, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
 const SLUG_MIDDLE = 0.45;
@@ -40,6 +40,11 @@ const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
 const POUR_SECONDS = 0.28;
 /** Speed of sparks leaving the barrel, and of what a hit throws onward, in meters per second. */
 const SPARK_SPEED = 4;
+/** A giant flies this much bigger, and the second of a twin this many seconds after the first. */
+const GIANT_SIZE = 1.8;
+/** Motes a second off a dish of golden crops. */
+const FINE_MOTES = 3;
+const TWIN_WAIT = 0.14;
 /** Top of the compost heap, and how fast things thrown in fly, in meters and meters per second. */
 const HEAP_TOP = 0.8;
 const THROW_SPEED = 2.6;
@@ -180,7 +185,27 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     }
   }
 
-  function inField(event: FieldEvent): void {
+  /** A crop out of the ground and off to the hands. Each surprise gets a moment of its own. */
+  function pick({ crop, slot, tile, quality, surprise }: Extract<GameEvent, { type: "harvested" }>, own: boolean): void {
+    flights.add(crop, slot, tile, quality, surprise === "giant" ? GIANT_SIZE : 1);
+    solid.emit(SOLID.dirt, at);
+    solid.emit(SOLID.leaves, at);
+    if (quality !== "normal") glowing.emit(GLOWING.twinkle, at);
+    if (surprise === "twin") {
+      flights.add(crop, slot, tile, quality, 1, TWIN_WAIT);
+      glowing.emit(GLOWING.ready, at);
+    } else if (surprise === "giant") {
+      puffs.emit(PUFFS.thud, at);
+      solid.emit(SOLID.dirt, at);
+      if (own) shake.add(SHAKE.giant);
+    } else if (surprise === "golden") {
+      glowing.emit(GLOWING.bang, at.setY(SLUG_MIDDLE));
+      solid.emit(SOLID.coins, at);
+      if (own) freeze();
+    }
+  }
+
+  function inField(event: FieldEvent, own: boolean): void {
     above(tileCenter(event.tile), SOIL);
     switch (event.type) {
       case "planted":
@@ -192,9 +217,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         pour(hands(event.slot, from), at);
         break;
       case "harvested":
-        flights.add(event.crop, event.slot, event.tile);
-        solid.emit(SOLID.dirt, at);
-        solid.emit(SOLID.leaves, at);
+        pick(event, own);
         break;
       case "fed":
         solid.emit(SOLID.mulch, at);
@@ -313,7 +336,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Shows something that happened. `own` is for this player's own doing, which can also shake the view. */
     react(event: GameEvent, own: boolean): void {
       if (isDefense(event)) inDefense(event, own);
-      else if ("tile" in event) inField(event);
+      else if ("tile" in event) inField(event, own);
       else if ("stove" in event || "dish" in event) inKitchen(event);
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
@@ -376,6 +399,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     scent(from: Point, to: Point): void {
       push.set(to.x - from.x, 0, to.z - from.z).setLength(SCENT_SPEED);
       puffs.emit(PUFFS.scent, above(from, SLUG_MIDDLE), push);
+    },
+    /** Now and then, a mote off a dish made of fine crops. More of them the finer it is. */
+    fine(spot: Vector3, bonus: number, seconds: number): void {
+      if (Math.random() < bonus * FINE_MOTES * seconds) glowing.emit(GLOWING.goldDust, spot);
     },
     /** A mote off a golden crop. */
     glint(spot: Point): void {
