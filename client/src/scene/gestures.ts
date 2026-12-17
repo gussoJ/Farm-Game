@@ -50,7 +50,7 @@ export function createGestures<Name extends string>(looks: Readonly<Record<Name,
   const all = [...tracks.values()].flat();
 
   return {
-    start(name: Name): void {
+    start: (name: Name): void => {
       const pair = tracks.get(name) ?? [];
       for (const track of all) track.isOver = true;
       // Whichever copy has faded the furthest.
