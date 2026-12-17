@@ -78,6 +78,18 @@ test("an enemy that only moved is sent as a few numbers, and the client counts i
   expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(after));
 });
 
+test("a player who only walked sends only what changed, and joining sends them whole", () => {
+  const before = applyAction(start, 0, { type: "move", x: 1, z: 0, seq: 1 });
+  const after = stepWorld(before, 1 / TICK_HZ);
+
+  const players = diff(before, after, 1)?.players ?? [];
+
+  expect(players).toHaveLength(1);
+  expect(Object.keys(players[0] ?? {}).sort()).toEqual(["moveTicks", "slot", "velocity", "x"].sort());
+  const alone = { ...start, players: start.players.slice(0, 1) };
+  expect(diff(alone, start, 1)?.players).toEqual([start.players[1]]);
+});
+
 test("a player leaving is part of the difference", () => {
   const after = { ...start, players: start.players.slice(0, 1) };
   const snapshot = diff(start, after, 1);
@@ -136,6 +148,8 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       weapons: { crossbow: 2, mortar: 1 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
+      // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
+      tonight: { kind: "swarm", waves: [], next: 1, countdown: 0 },
       tiles: start.farm.tiles.map((tile) => ({ ...tile, crop: "pumpkin" })),
       structures: [aStructure({ id: 900, square: wall, hp: 40 }), aStructure({ id: 901, kind: "turret", square: post, hp: 0 })],
     },

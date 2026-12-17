@@ -200,7 +200,7 @@ describe("orders", () => {
   });
 });
 
-describe("the morning shop", () => {
+describe("the shop", () => {
   const morning = (money: number) => testWorld({ farm: { phase: "morning", secondsLeft: 0, money } });
 
   test("sells seeds from the shared purse", () => {
@@ -225,9 +225,13 @@ describe("the morning shop", () => {
     expect(applyAction(before, 0, { type: "buy", crop: "carrot", count })).toBe(before);
   });
 
-  test("is closed once the day starts", () => {
-    const day = testWorld({ farm: { money: 100 } });
-    expect(applyAction(day, 0, { type: "buy", crop: "carrot", count: 1 })).toBe(day);
+  test("stays open by day and at dusk, and is closed at night", () => {
+    const buy = { type: "buy", crop: "carrot", count: 1 } as const;
+    for (const phase of ["day", "dusk"] as const) {
+      expect(applyAction(testWorld({ farm: { phase, money: 100 } }), 0, buy).farm.seeds.carrot).toBe(testWorld().farm.seeds.carrot + 1);
+    }
+    const night = testWorld({ farm: { phase: "night", money: 100 } });
+    expect(applyAction(night, 0, buy)).toBe(night);
   });
 
   test("a farm with no money and no seeds still gets a few carrot seeds", () => {

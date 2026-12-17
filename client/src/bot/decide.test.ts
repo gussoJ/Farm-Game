@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_SEEDS, type Player, type World } from "../../../shared/state";
+import { type Farm, NO_CROPS, NO_SEEDS, type Player, type World } from "../../../shared/state";
 import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "../../../shared/testWorld";
 import { COMPOST_HEAP, COOK_SECONDS, KITCHEN, WELL } from "../../../shared/tuning";
 import { decide } from "./decide";
@@ -93,6 +93,14 @@ describe("the bot", () => {
   test("revives its partner before anything else but a lunge", () => {
     const down = world({ tiles: planted(5, 2) }, {}, { hp: 0 });
     expect(thinkIn(down)).toMatchObject({ kind: "revive", partner: partnerAt });
+  });
+
+  test("farms anywhere while its partner cooks, and otherwise keeps out of the kitchen", () => {
+    const cook = { x: KITCHEN.board.x, z: KITCHEN.board.z + 0.9 };
+    const nearCook = { x: KITCHEN.board.x, z: KITCHEN.board.z + 3 };
+
+    expect(thinkIn(world({ tiles: planted(5, 2) }, nearCook, cook))).toMatchObject({ kind: "go", then: { type: "interact", tile: 5 } });
+    expect(thinkIn(world({ seeds: NO_SEEDS, byproducts: NO_CROPS }, nearCook, cook))).toEqual({ kind: "wait" });
   });
 
   test("follows its partner when there is nothing to do", () => {

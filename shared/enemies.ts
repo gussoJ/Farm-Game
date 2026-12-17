@@ -1,7 +1,7 @@
 import { cleared, tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
-import { distance, type Farm, type GameEvent, type Hazard, type Point } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
 import { ENTRANCES, FENCE, OBSTACLES, WORLD_BOUNDS } from "./world";
@@ -82,4 +82,9 @@ export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved
     events: [...events, { type: "eaten", tile: eaten }],
     hazards,
   };
+}
+
+/** Tonight's kind, whose twist changes how enemies behave. Day one has none: it is for learning the lunge. */
+export function twistOf(farm: Farm): NightKind | undefined {
+  return farm.day > 1 ? farm.tonight?.kind : undefined;
 }

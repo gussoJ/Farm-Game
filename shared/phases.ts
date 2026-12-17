@@ -4,17 +4,15 @@ import { nextRandom } from "./random";
 import { placeFinds } from "./finds";
 import { growThorns } from "./plants";
 import { cleared, dawnTiles } from "./soil";
-import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, total, type World } from "./state";
+import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
-  CROW,
   CROWS_FROM_DAY,
   DAWN_AFTER_LAST,
   DAY_SECONDS,
   DAYS_PER_EXTRA_CROW,
   DUSK_SECONDS,
   FREE_SEEDS,
-  MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
   NIGHT_CROW_SHARE,
   NIGHT_DAYS_PER_TIER,
@@ -25,7 +23,6 @@ import {
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
   PLAYER_MAX_HP,
-  SHOOTER,
   SLUG,
 } from "./tuning";
 
@@ -59,13 +56,6 @@ export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number
   return { slugs: Math.min(mostSlugs, hungry - crows), crows };
 }
 
-/** Enough for the busiest night this farm could have, with a full field. */
-function ammoForNight(farm: Farm): number {
-  const { slugs, crows } = enemiesTonight(farm, farm.tiles.length);
-  const hits = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
-  return Math.ceil(hits * MORNING_AMMO_MARGIN);
-}
-
 export function startDayIfReady(world: World): World {
   if (!world.players.every((player) => player.ready)) return world;
   const { farm, events } = sprinkle(world.farm);
@@ -95,7 +85,6 @@ export function endNight(world: World, cropsTrampled: number): World {
   const [order, ordered] = orderFor(farm.day + 1, farm.random);
   const dawn = dawnTiles({ tiles: farm.tiles, random: ordered });
   const { finds, random, nextId } = placeFinds({ ...farm, ...dawn });
-  const missingAmmo = Math.max(0, ammoForNight({ ...farm, day: farm.day + 1 }) - total(farm.byproducts));
   return {
     ...world,
     farm: {
@@ -114,7 +103,6 @@ export function endNight(world: World, cropsTrampled: number): World {
       // Kept so the next night can be of another kind, but marked as over.
       tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
       seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },
-      byproducts: { ...farm.byproducts, carrot: farm.byproducts.carrot + missingAmmo },
       order,
       random,
     },

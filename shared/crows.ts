@@ -50,8 +50,11 @@ const arrive: ActStep = (moved, crow, seconds) => {
 };
 
 /** Circles the farm, then picks the most valuable crop. With nothing left to steal, it goes. */
+/** Crows take turns: one marks, dives and pecks while the rest keep circling, so there is always exactly one to stop. */
+const isTaken = ({ crows }: Farm, crow: Crow) => crows.some((each) => each.id !== crow.id && (each.act === "mark" || each.act === "dive" || each.act === "peck"));
+
 const circle: ActStep = (moved, crow, seconds) => {
-  if (isOver(crow, CROW.circleSeconds)) {
+  if (isOver(crow, CROW.circleSeconds) && !isTaken(moved.farm, crow)) {
     const target = mostValuable(moved.farm);
     if (target === null) return withCrow(moved, become(crow, "leave", { full: true }));
     const marked = become(crow, "mark", { target, angle: angleTo(crow, tileCenter(target)) });

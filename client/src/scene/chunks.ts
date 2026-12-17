@@ -1,4 +1,6 @@
-import { type BufferGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { FENCE_LINE } from "../../../shared/world";
 import type { Placement } from "./layout";
 
 /** Width of one block of copies, in meters. Blocks off screen, or out of the sun's reach, are skipped whole. */
@@ -42,6 +44,59 @@ export function copies(geometry: BufferGeometry, spots: readonly Placement[], ma
     block.forEach((spot, index) => mesh.setMatrixAt(index, matrixOf(geometry, spot, matrix)));
     mesh.computeBoundingSphere();
     mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+/** Width of one block of baked scenery, in meters. Bigger than CHUNK: one draw each, so fewer is cheaper. */
+const BAKED_BLOCK = 30;
+/** Things this far outside the fence cast no shadow: the camera never sees their shadows on the farm. */
+const SHADOW_MARGIN = 2.5;
+const ATTRIBUTES = ["position", "normal", "color"] as const;
+
+export interface Part {
+  readonly geometry: BufferGeometry;
+  readonly spots: readonly Placement[];
+}
+
+const castsShadow = ({ x, z }: Placement) =>
+  x > FENCE_LINE.west - SHADOW_MARGIN && x < FENCE_LINE.east + SHADOW_MARGIN && z > FENCE_LINE.north - SHADOW_MARGIN && z < FENCE_LINE.south + SHADOW_MARGIN;
+
+/** One copy turned into world space, with only what the toon material reads, and `lift`: height above its own ground, for wind. */
+function bakedCopy(geometry: BufferGeometry, spot: Placement, matrix: Matrix4): BufferGeometry {
+  const copy = new BufferGeometry();
+  for (const name of ATTRIBUTES) copy.setAttribute(name, geometry.getAttribute(name).clone());
+  const position = geometry.getAttribute("position");
+  copy.setIndex(geometry.index ? geometry.index.clone() : Array.from({ length: position.count }, (_, index) => index));
+  copy.applyMatrix4(matrixOf(geometry, spot, matrix));
+  const lift = new Float32Array(position.count);
+  const placed = copy.getAttribute("position");
+  for (let index = 0; index < lift.length; index += 1) lift[index] = Math.max(0, placed.getY(index) - (spot.y ?? 0));
+  return copy.setAttribute("lift", new BufferAttribute(lift, 1));
+}
+
+/** Many copies of many models, baked into one mesh per block (and per shadow or none), so a block of scenery is one draw. */
+export function baked(parts: readonly Part[], material: Material, { castShadow = true, chunked = true }: Copies = {}): Group {
+  const blocks = new Map<string, BufferGeometry[]>();
+  const matrix = new Matrix4();
+  for (const { geometry, spots } of parts) {
+    for (const spot of spots) {
+      const shadow = castShadow && castsShadow(spot);
+      const key = `${chunked ? `${Math.floor(spot.x / BAKED_BLOCK)},${Math.floor(spot.z / BAKED_BLOCK)}` : "all"},${shadow}`;
+      const block = blocks.get(key) ?? [];
+      block.push(bakedCopy(geometry, spot, matrix));
+      blocks.set(key, block);
+    }
+  }
+  const group = new Group();
+  for (const [key, pieces] of blocks) {
+    // Every copy carries the same four attributes and an index, which is all merging needs.
+    const merged = mergeGeometries(pieces);
+    merged.computeBoundingSphere();
+    const mesh = new Mesh(merged, material);
+    mesh.castShadow = key.endsWith("true");
     mesh.receiveShadow = true;
     group.add(mesh);
   }

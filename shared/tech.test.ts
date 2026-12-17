@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { squareAt, tileCenter } from "./field";
+import { squareAt, squareCenter, tileCenter } from "./field";
 import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId } from "./state";
 import { heatPot, sprinkledTiles, techTier } from "./tech";
@@ -23,12 +23,23 @@ describe("buying tech", () => {
     expect(applyAction(now, 0, { type: "buyTech", tech })).toBe(now);
   });
 
-  test("is only possible in the morning, with enough money", () => {
+  test("needs enough money, and is not possible at night", () => {
     const poor = morning(TECH.turret.price - 1);
     expect(applyAction(poor, 0, { type: "buyTech", tech: "turret" })).toBe(poor);
 
-    const day = testWorld({ farm: { money: 10_000 } });
-    expect(applyAction(day, 0, { type: "buyTech", tech: "turret" })).toBe(day);
+    const night = testWorld({ farm: { phase: "night", money: 10_000 } });
+    expect(applyAction(night, 0, { type: "buyTech", tech: "turret" })).toBe(night);
+  });
+
+  test("a turret bought by day can be placed at once", () => {
+    const square = squareAt({ x: 0, z: -3 }) ?? -1;
+    const beside = { x: squareCenter(square).x + 1.4, z: squareCenter(square).z };
+    const day = testWorld({ farm: { money: 10_000, tech: none }, one: beside, two: { x: 11, z: 11 } });
+    const bought = applyAction(day, 0, { type: "buyTech", tech: "turret" });
+    const placed = applyAction(bought, 0, { type: "place", item: "turret", square });
+
+    expect(bought.farm.tech.turret).toBe(1);
+    expect(placed.farm.structures.some(({ kind }) => kind === "turret")).toBe(true);
   });
 
   test("the first one brings the farm to tier one", () => {
