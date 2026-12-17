@@ -167,7 +167,8 @@ describe("the day", () => {
     // One slug at a meal that never ends, far from both players, so only the clock can end the night.
     const slug = aSlug({ ...tileCenter(TILE), act: "eat", meal: -NIGHT_SECONDS * 2 });
     const players = night.players.map((player) => ({ ...player, x: 11, z: 11 }));
-    const peaceful = { ...night, players, farm: { ...night.farm, tiles: tiles([TILE, young]), slugsToCome: 0, crowsToCome: 0, slugs: [slug] } };
+    const tonight = night.farm.tonight && { ...night.farm.tonight, next: night.farm.tonight.waves.length };
+    const peaceful = { ...night, players, farm: { ...night.farm, tonight, tiles: tiles([TILE, young]), slugsToCome: 0, crowsToCome: 0, slugs: [slug] } };
     const lateNight = run(peaceful, NIGHT_SECONDS - 1);
     expect(lateNight.farm).toMatchObject({ phase: "night", day: 1 });
     expect(run(lateNight, 1.1).farm).toMatchObject({ phase: "morning", day: 2 });

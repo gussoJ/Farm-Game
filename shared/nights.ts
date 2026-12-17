@@ -55,7 +55,7 @@ function waysIn(kind: NightKind, random: number): readonly [readonly (readonly E
   const [third, next] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== second), afterSecond);
   const facing = OPPOSITE[first];
   const plans: Readonly<Record<NightKind, readonly (readonly EntranceId[])[]>> = {
-    swarm: [[first], [first], [first], [first]],
+    swarm: [[first], [second], [first, second], [first, second, third]],
     pincer: [[first], [first, facing], [first, facing], [first, facing]],
     raid: [[first], [second], [first, second], [first, second, third]],
     hunt: [[first], [second], [first, second], [first, second, third]],

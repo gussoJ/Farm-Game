@@ -319,11 +319,11 @@ export const TURRET = {
 // --- Enemies ---
 export const SLUG = {
   /** Health on the first night. */
-  hp: 52,
+  hp: 70,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 5,
+  hpPerDay: 10,
   /** Most health a slug can have. */
-  maxHp: 140,
+  maxHp: 220,
   /** Meters per second on the first night. */
   speed: 0.9,
   /** Extra speed each following night. */
@@ -480,7 +480,7 @@ export const HUNT_BOLD_SHARE = 1;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
 /** A swarm night: small slugs that fall to two seeds, crawl this much faster and come this many times as many. */
-export const SWARM = { hp: 10, speed: 1.4, count: 1.6 } as const;
+export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
 /** A siege night: its slugs have this much of the usual health. */
