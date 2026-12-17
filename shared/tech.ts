@@ -1,3 +1,4 @@
+import { isShopOpen } from "./economy";
 import { squareCenter, tileAt, tileCenter } from "./field";
 import type { Farm, GameEvent, Pot, Slot, TechId, World } from "./state";
 import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, TILE_SIZE } from "./tuning";
@@ -10,7 +11,7 @@ export function techTier({ tech }: Owned): number {
 }
 
 export function canBuyTech({ phase, money, tech }: Pick<Farm, "phase" | "money" | "tech">, id: TechId): boolean {
-  return phase === "morning" && tech[id] < TECH[id].limit && money >= TECH[id].price;
+  return isShopOpen(phase) && tech[id] < TECH[id].limit && money >= TECH[id].price;
 }
 
 export function buyTech(world: World, slot: Slot, id: TechId): World {
