@@ -101,7 +101,7 @@
           <img alt="" />
           <div class="about">
             <h4 class="tech-name"></h4>
-            <p><span class="does"></span> You have <strong class="owned"></strong>.</p>
+            <p><span class="does"></span> <strong class="owned"></strong></p>
           </div>
           <div class="buy">
             <button><span class="words"></span><span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span></span></button>
@@ -199,12 +199,12 @@
           <div id="ledger">
             <h2 id="morning-title"></h2>
             <section id="welcome" hidden>
-              <h3>A day on the farm</h3>
+              <h3>Each day</h3>
               <ol>
-                <li><img src="/assets/icons/carrot.png" alt="" />Grow and water crops</li>
-                <li><img src="/assets/icons/soup.png" alt="" />Cook today's order</li>
+                <li><img src="/assets/icons/carrot.png" alt="" />Grow crops</li>
+                <li><img src="/assets/icons/soup.png" alt="" />Cook the order</li>
                 <li><img src="/assets/icons/van.svg" alt="" />Sell it to the van</li>
-                <li><img src="/assets/icons/shooter.png" alt="" />Guard the field at night</li>
+                <li><img src="/assets/icons/shooter.png" alt="" />Guard it at night</li>
               </ol>
             </section>
             <section id="yesterday" hidden>
@@ -213,11 +213,10 @@
                 <p id="verdict" class="stamp"></p>
               </header>
               <dl>
-                <div><dt>Dishes sold</dt><dd><img src="/assets/icons/coin.png" alt="" /><span id="earned"></span></dd></div>
+                <div><dt>Lost in the night</dt><dd id="lost"></dd></div>
+                <div><dt>Sold</dt><dd><img src="/assets/icons/coin.png" alt="" /><span id="earned"></span></dd></div>
                 <div><dt>Tips</dt><dd><img src="/assets/icons/coin.png" alt="" /><span id="tips"></span></dd></div>
-                <div><dt>Crops harvested</dt><dd id="harvested"></dd></div>
-                <div><dt>Crops lost in the night</dt><dd id="lost"></dd></div>
-                <div><dt>Dishes burnt</dt><dd id="dishes-burnt"></dd></div>
+                <div><dt>Burnt</dt><dd id="dishes-burnt"></dd></div>
               </dl>
             </section>
             <section id="today">
@@ -318,7 +317,6 @@
             <div>
               <strong id="hands-name"></strong>
               <p id="hands-next"></p>
-              <p class="aside">Tools are put away until your hands are free</p>
             </div>
           </div>
           <div id="recipes" data-face="recipes" hidden>
@@ -328,8 +326,9 @@
           <div id="bench" data-face="bench" hidden>
             <ul id="bench-list" class="cards" aria-label="Workbench"></ul>
             <div class="aside">
-              <p id="bench-gain"></p>
-              <p><kbd>Q</kbd> Next. Whole crops spent here cannot be cooked.</p>
+              <p><kbd>Q</kbd> Next</p>
+              <button id="bench-more" class="more" aria-describedby="bench-gain">?</button>
+              <p id="bench-gain" class="more-text" role="tooltip"></p>
             </div>
           </div>
         </div>

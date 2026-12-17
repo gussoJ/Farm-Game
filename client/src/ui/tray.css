@@ -447,11 +447,11 @@
   justify-items: center;
   align-content: start;
   gap: 4px;
-  width: 9rem;
+  width: 7.5rem;
   height: 100%;
-  min-height: 128px;
-  padding: 12px 8px 10px;
-  border-radius: 16px;
+  min-height: 96px;
+  padding: 8px 4px;
+  border-radius: 12px;
   background: var(--enamel);
   box-shadow:
     inset 0 0 0 3px var(--enamel),
@@ -466,15 +466,15 @@
     0 10px 0 var(--enamel-deep);
 }
 .cards .dish {
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
 }
 .cards small {
   font-size: 0.8125rem;
   font-weight: 600;
 }
 .cards .dish-name {
-  font-size: 1.125rem;
+  font-size: 0.9375rem;
   line-height: 1.1;
 }
 .cards .impossible .dish {
@@ -549,40 +549,57 @@
 #bench {
   display: grid;
   justify-items: center;
-  gap: 12px;
-}
-#bench .cards button {
-  width: 10.5rem;
-  padding-top: 16px;
+  gap: 8px;
 }
 #bench .cards {
-  margin-top: 12px;
+  margin-top: 8px;
 }
-#bench .aside {
-  max-width: min(42rem, calc(100vw - 32px));
-  padding: 8px 20px;
-  border-radius: 16px;
-  text-align: center;
-  text-wrap: balance;
-  background: var(--enamel);
-  box-shadow: 0 4px 0 var(--enamel-deep);
-}
-#bench-gain {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: var(--gold);
-}
+#bench .aside,
 #recipes .aside {
-  padding: 4px 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
   border-radius: 14px;
   font-weight: 700;
   background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
 }
-
-/* Keeps the three cards beside the order card. */
-@media (max-width: 75em) {
-  #bench .cards button {
-    width: 9.25rem;
-    padding-inline: 4px;
-  }
+#recipes .aside {
+  padding-right: 12px;
+}
+/* The long story waits behind a small question mark. */
+.more {
+  min-height: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font: 800 0.875rem/1 "Figtree", sans-serif;
+}
+.more-text {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  font: 600 0.875rem/1.35 "Figtree", sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  background: var(--enamel-deep);
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% 4px;
+  transition:
+    opacity 200ms ease,
+    visibility 200ms,
+    translate 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.more:is(:hover, :focus-visible) + .more-text {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
 }
