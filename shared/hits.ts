@@ -1,7 +1,7 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
 import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
-import { CROW, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
+import { CROW, FINISH, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -170,4 +170,22 @@ export function settleHits(farm: Farm, seconds: number): Farm {
   const slugs = farm.slugs.map((slug) => settle("slug", slug, seconds));
   const crows = farm.crows.map((crow) => settle("crow", crow, seconds));
   return { ...farm, slugs, crows };
+}
+
+/** A staggered enemy within reach of a finishing blow, the nearest first. */
+export function finishable(farm: Farm, player: Point): { readonly enemy: EnemyKind; readonly id: number } | null {
+  const all = [...farm.slugs.map((each) => ({ enemy: "slug" as const, each })), ...farm.crows.map((each) => ({ enemy: "crow" as const, each }))];
+  const near = all.filter(({ each }) => (each.staggered ?? 0) > 0 && distance(player, each) <= FINISH.reach);
+  const [first] = near.sort((a, b) => distance(player, a.each) - distance(player, b.each));
+  return first ? { enemy: first.enemy, id: first.each.id } : null;
+}
+
+/** Takes the enemy off the farm. Beetles will take FINISH damage instead of dying. */
+export function finishOff(farm: Farm, id: number): Struck & { readonly at: Point } {
+  const enemy = [...farm.slugs, ...farm.crows].find((each) => each.id === id);
+  const marks = { poise: 0, weak: false, armored: false };
+  if (!enemy) return { farm, events: [], damage: 0, ...marks, at: { x: 0, z: 0 } };
+  const dropped = "loot" in enemy ? drop(farm, enemy) : { farm, events: [] };
+  const left = { ...dropped.farm, slugs: dropped.farm.slugs.filter((each) => each !== enemy), crows: dropped.farm.crows.filter((each) => each !== enemy) };
+  return { farm: left, events: dropped.events, damage: enemy.hp, ...marks, at: { x: enemy.x, z: enemy.z } };
 }
