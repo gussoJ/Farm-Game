@@ -9,10 +9,7 @@ import { CROPS, DEFENSES, LIKES, PLOT_COLUMNS, PLOT_ROWS, QUALITY, SOIL, SURPRIS
 const PER_PLOT = PLOT_COLUMNS * PLOT_ROWS;
 const SURPRISES: readonly Surprise[] = ["twin", "giant", "golden"];
 
-/** A tile with nothing on it that keeps what the ground remembers: soil, last crop, compost and today's water. */
-export function cleared({ soil, last, composted, watered }: Tile): Tile {
-  return { ...EMPTY_TILE, soil, last, composted, watered };
-}
+export { cleared } from "./field";
 
 /** The tiles on the four sides of a tile, in its own plot. */
 export function neighborsOf(tile: number): readonly number[] {

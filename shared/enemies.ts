@@ -1,10 +1,10 @@
-import { tileCenter } from "./field";
+import { cleared, tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
-import { distance, EMPTY_TILE, type Farm, type GameEvent, type Hazard, type Point } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
-import { ENTRANCES, FENCE, WORLD_BOUNDS } from "./world";
+import { ENTRANCES, FENCE, OBSTACLES, WORLD_BOUNDS } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
@@ -60,11 +60,14 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
 
 /**
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
- * Something already inside may always move.
+ * Something already too close may always move, but never into a fixed obstacle such as the hay, unless it is in it already.
+ * Walls it may push into: slugs chew through those.
  */
 export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
-  if (!isFree(from, solids) || isFree(to, solids)) return to;
+  if (isFree(to, solids)) return to;
+  const isIn = (spot: Point) => OBSTACLES.some((box) => isInside(spot, box, 0));
+  if (!isFree(from, solids)) return isIn(to) && !isIn(from) ? from : to;
   const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }].find((spot) => isFree(spot, solids));
   return sideways ?? from;
 }
@@ -73,7 +76,7 @@ export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved
   return {
     farm: {
       ...farm,
-      tiles: farm.tiles.map((tile, index) => (index === eaten ? EMPTY_TILE : tile)),
+      tiles: farm.tiles.map((tile, index) => (index === eaten ? cleared(tile) : tile)),
       report: { ...farm.report, eaten: farm.report.eaten + 1 },
     },
     events: [...events, { type: "eaten", tile: eaten }],

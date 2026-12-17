@@ -206,8 +206,8 @@ export const SOIL = {
   /** Given by compost. */
   compost: 2,
 } as const;
-/** The heap beside the plots, between A and B. Not solid: players walk past and through it. */
-export const COMPOST_HEAP = { x: 0, z: -0.7 } as const;
+/** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
+export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
 export const COMPOST = {
   /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
   byproducts: 4,

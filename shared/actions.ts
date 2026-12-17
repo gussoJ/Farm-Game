@@ -2,30 +2,32 @@ import { canRing } from "./bell";
 import { craft } from "./crafting";
 import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
-import { isReady, tileCenter } from "./field";
+import { doFarm, type FarmInteraction, farmInteraction, sow } from "./farming";
+import { isThirsty, tileCenter } from "./field";
+import { stopPicking } from "./harvest";
+import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
 import { takeMove } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
-  type CropId,
   type DishId,
   distance,
-  EMPTY_TILE,
   type GameEvent,
   type MoveInput,
   type Player,
   type Point,
   type Recipe,
+  type SeedId,
   type Slot,
+  type Sowable,
   type TechId,
-  type Tile,
   type Tool,
   type World,
 } from "./state";
 import { pickUp, place, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
-import { CROPS, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { ammoFor, gunOf, isWeapon } from "./weapons";
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -39,7 +41,9 @@ export type Action =
   /** `distance` is how many meters away the player points. */
   | ({ readonly type: "aim"; readonly angle: number; readonly distance: number } & Seen)
   | { readonly type: "tool"; readonly tool: Tool }
-  | { readonly type: "use"; readonly tool: "seeds"; readonly tile: number; readonly crop: CropId }
+  | { readonly type: "use"; readonly tool: "seeds"; readonly tile: number; readonly crop: Sowable }
+  /** A thornbush on open ground, with the seeds tool. */
+  | { readonly type: "sowThorn"; readonly square: number }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
   | ({ readonly type: "shoot"; readonly down: boolean } & Seen)
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
@@ -49,16 +53,16 @@ export type Action =
   | { readonly type: "pickUp"; readonly square: number }
   | ({ readonly type: "ping" } & Point)
   | { readonly type: "ready"; readonly ready: boolean }
-  | { readonly type: "buy"; readonly crop: CropId; readonly count: number }
+  | { readonly type: "buy"; readonly crop: SeedId; readonly count: number }
   | { readonly type: "buyTech"; readonly tech: TechId };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
   | { readonly kind: "revive" | "refill" | "bell" }
-  | { readonly kind: "harvest"; readonly tile: number }
+  | FarmInteraction
   | { readonly kind: "repair"; readonly wall: number };
 
 function changePlayer(world: World, player: Player, change: Partial<Player>, ...events: GameEvent[]): World {
@@ -66,27 +70,9 @@ function changePlayer(world: World, player: Player, change: Partial<Player>, ...
   return { ...world, players, events: [...world.events, ...events] };
 }
 
-function changeTile(world: World, index: number, tile: World["farm"]["tiles"][number]): World["farm"]["tiles"] {
-  return world.farm.tiles.map((each, at) => (at === index ? tile : each));
-}
-
 function canReach(player: Player, tile: number): boolean {
   return distance(player, tileCenter(tile)) <= TILE_REACH;
 }
-
-function plant(world: World, player: Player, index: number, crop: CropId): World {
-  const { farm } = world;
-  if (farm.tiles[index]?.crop !== null || farm.seeds[crop] === 0 || !canReach(player, index)) return world;
-  const seeds = { ...farm.seeds, [crop]: farm.seeds[crop] - 1 };
-  return {
-    ...world,
-    // Soil a sprinkler wetted this morning stays wet.
-    farm: { ...farm, seeds, tiles: changeTile(world, index, { ...EMPTY_TILE, watered: farm.tiles[index].watered, crop }) },
-    events: [...world.events, { type: "planted", slot: player.slot, tile: index }],
-  };
-}
-
-const isThirsty = (tile: Tile | undefined): boolean => tile?.crop != null && !tile.watered && !isReady(tile);
 
 /** One pour waters the tile pointed at and the one behind it, seen from the player. */
 function water(world: World, player: Player, index: number): World {
@@ -98,24 +84,6 @@ function water(world: World, player: Player, index: number): World {
   return changePlayer({ ...world, farm: { ...world.farm, tiles } }, player, { water: player.water - 1 }, ...events);
 }
 
-function harvest(world: World, player: Player, index: number): World {
-  const { farm } = world;
-  const tile = farm.tiles[index];
-  if (!tile?.crop) return world;
-  const { crop, watered } = tile;
-  return {
-    ...world,
-    farm: {
-      ...farm,
-      crops: { ...farm.crops, [crop]: farm.crops[crop] + 1 },
-      byproducts: { ...farm.byproducts, [crop]: farm.byproducts[crop] + CROPS[crop].byproduct },
-      tiles: changeTile(world, index, { ...EMPTY_TILE, watered }),
-      report: { ...farm.report, harvested: farm.report.harvested + 1 },
-    },
-    events: [...world.events, { type: "harvested", slot: player.slot, tile: index, crop, quality: "normal", count: 1, extra: 0, note: 0, surprise: null }],
-  };
-}
-
 /** What the interact key would do here. Helping a partner always comes first. */
 export function interactionFor(world: World, player: Player, tile: number | null, dish: DishId | null): Interaction | null {
   const partner = world.players.find((each) => each.slot !== player.slot);
@@ -124,8 +92,8 @@ export function interactionFor(world: World, player: Player, tile: number | null
   if (use || player.carrying || player.chopping) return use;
   if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
-  const target = tile === null ? undefined : world.farm.tiles[tile];
-  if (tile !== null && target && isReady(target) && canReach(player, tile)) return { kind: "harvest", tile };
+  const farming = farmInteraction(world, player, tile);
+  if (farming) return farming;
   const wall = world.farm.phase === "morning" ? null : wallToRepair(world.farm, player);
   return wall && { kind: "repair", wall: wall.id };
 }
@@ -141,7 +109,11 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "bell":
       return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
     case "harvest":
-      return harvest(world, player, interaction.tile);
+    case "compost":
+    case "uproot":
+    case "find":
+    case "mend":
+      return doFarm(world, player, interaction);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;
@@ -169,7 +141,10 @@ function work(world: World, player: Player, action: Work): World {
   if (player.carrying || player.chopping) return world;
   switch (action.type) {
     case "use":
-      return action.tool === "seeds" ? plant(world, player, action.tile, action.crop) : water(world, player, action.tile);
+      if (action.tool === "can") return water(world, player, action.tile);
+      return sow(world, player, action.tile, action.crop);
+    case "sowThorn":
+      return sowThorn(world, player, action.square);
     case "shoot":
       return shoot(world, player);
     case "craft":
@@ -190,7 +165,7 @@ function move(world: World, player: Player, { type, seq, x, z, sprint }: Extract
 
 /** Stops whatever interact was held for. */
 function letGo(world: World, player: Player): World {
-  const released = changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+  const released = stopPicking(changePlayer(world, player, { reviving: false, chopping: null, repairing: null }), player.slot);
   return world.farm.bell?.slot === player.slot ? { ...released, farm: { ...released.farm, bell: null } } : released;
 }
 

@@ -9,7 +9,7 @@ import { squareCenter, tileCenter } from "./world";
 
 /** What E does in the field, after helping a partner, the kitchen, the well and the bell. */
 export type FarmInteraction =
-  | { readonly kind: "pick"; readonly tile: number }
+  | { readonly kind: "harvest"; readonly tile: number }
   | { readonly kind: "compost" }
   | { readonly kind: "uproot"; readonly tile: number }
   | { readonly kind: "find"; readonly id: number }
@@ -135,7 +135,7 @@ export function farmInteraction(world: World, player: Player, pointed: number | 
   if (find) return { kind: "find", id: find.id };
   if (distance(player, COMPOST_HEAP) <= COMPOST.reach && mostPlentiful(farm)) return { kind: "compost" };
   const ripe = ripeInReach(world, player, pointed);
-  if (ripe !== null) return { kind: "pick", tile: ripe };
+  if (ripe !== null) return { kind: "harvest", tile: ripe };
   const guarded = pointed === null ? undefined : farm.tiles[pointed];
   if (pointed !== null && guarded?.guard && tileInReach(player, pointed)) return { kind: "uproot", tile: pointed };
   const wall = farm.branches > 0 && farm.phase !== "morning" ? damagedWallInReach(farm, player) : null;
@@ -144,7 +144,7 @@ export function farmInteraction(world: World, player: Player, pointed: number | 
 
 export function doFarm(world: World, player: Player, interaction: FarmInteraction): World {
   switch (interaction.kind) {
-    case "pick":
+    case "harvest":
       return startPicking(world, player, interaction.tile);
     case "compost":
       return addCompost(world, player);

@@ -1,4 +1,5 @@
-import { along, angleTo, loseCrop, type Moved, moveToward, plantedTiles, pushed, wayOut } from "./enemies";
+import { along, angleTo, loseCrop, type Moved, moveToward, pushed, wayOut } from "./enemies";
+import { edibleTiles } from "./soil";
 import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Player, type Point, type Slug, type SlugAct } from "./state";
@@ -53,7 +54,7 @@ function inTheWay(slug: Slug, standing: readonly Player[], next: Point): Player 
 
 /** The crop it heads for: the nearest one it likes, or else the nearest of any. */
 function mealOf(farm: Farm, slug: Slug) {
-  const planted = plantedTiles(farm);
+  const planted = edibleTiles(farm);
   const liked = planted.filter(({ tile }) => farm.tiles[tile]?.crop === slug.likes);
   return nearestByRoute(slug, liked.length > 0 ? liked : planted);
 }

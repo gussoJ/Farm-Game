@@ -7,7 +7,7 @@ import type { View } from "../../shared/snapshot";
 import { type DishId, distance, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST_HEAP, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 
@@ -62,6 +62,17 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "repair":
       return describeRepair(view, player, use.wall);
+    // shortcut: plain wording for phase 3's uses until the interface pass words them.
+    case "compost":
+      return tap("Put tops in the compost");
+    case "uproot":
+      return tap("Pull up the plant");
+    case "find": {
+      const find = view.finds.find((each) => each.id === use.id);
+      return tap(find?.kind === "mushrooms" ? "Eat the mushrooms" : find?.kind === "crate" ? "Open the crate" : "Pick up the branch");
+    }
+    case "mend":
+      return tap("Mend the wall with a branch");
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -89,10 +100,17 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
       return WELL;
     case "harvest":
       return tileCenter(use.tile);
-    case "repair": {
+    case "repair":
+    case "mend": {
       const wall = view.structures.find((each) => each.id === use.wall);
       return wall && squareCenter(wall.square);
     }
+    case "compost":
+      return COMPOST_HEAP;
+    case "uproot":
+      return tileCenter(use.tile);
+    case "find":
+      return view.finds.find((each) => each.id === use.id);
     case "chop":
       return KITCHEN.board;
     case "cook":

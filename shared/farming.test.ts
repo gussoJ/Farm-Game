@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { doFarm, farmInteraction, sow } from "./farming";
 import { placeFinds } from "./finds";
+import { parseClientMessage } from "./protocol";
 import { EMPTY_TILE, type Farm, type Tile, type World } from "./state";
-import { aStructure, bareFarm, playerIn, testWorld } from "./testWorld";
+import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
 import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SOIL, TILE_COUNT, WALL } from "./tuning";
 import { isBuildableGround, squareAt, squareCenter, tileCenter } from "./world";
 
@@ -52,7 +54,7 @@ describe("pressing E in the field", () => {
   test("picks a ripe crop before pulling up a defensive plant, and pulls one up when pointed at", () => {
     const marigold = { guard: { kind: "marigold", uses: 1 }, grown: DEFENSES.marigold.days } as const;
     const world = field({}, [5, marigold], [6, { crop: "carrot", grown: CROPS.carrot.days }]);
-    expect(farmInteraction(world, one(world), 5)).toEqual({ kind: "pick", tile: 6 });
+    expect(farmInteraction(world, one(world), 5)).toEqual({ kind: "harvest", tile: 6 });
     const pulled = act(field({}, [5, { ...marigold, soil: 3 }]), 5);
     expect(pulled.farm.tiles[5]).toEqual({ ...EMPTY_TILE, soil: 3 });
   });
@@ -81,4 +83,28 @@ test("each morning two or three things lie on free open ground, mushrooms by the
     expect(nextId).toBe(bareFarm().nextId + finds.length);
     for (const find of finds) expect(isBuildableGround(squareAt(find) ?? -1, false, BUILD_CLEARANCE)).toBe(true);
   }
+});
+
+describe("through the actions players send", () => {
+  test("holding E picks one ripe crop after another until it is let go", () => {
+    const ripe = { crop: "carrot", grown: CROPS.carrot.days } as const;
+    const world = field({}, [4, ripe], [6, ripe], [9, ripe], [1, ripe]);
+    const held = run(applyAction(world, 0, { type: "interact", down: true, tile: 5, dish: null }), 0.4);
+    const before = held.farm.tiles.filter((tile) => tile.crop).length;
+    expect(before).toBeLessThan(4);
+    const released = applyAction(held, 0, { type: "interact", down: false, tile: null, dish: null });
+    expect(run(released, 2).farm.tiles.filter((tile) => tile.crop).length).toBe(before);
+    expect(run(held, 2).farm.tiles.filter((tile) => tile.crop)).toEqual([]);
+  });
+
+  test("seeds of every kind and compost come in from the wire and go on tiles; thornbushes also on open ground", () => {
+    const parse = (message: object) => parseClientMessage(JSON.stringify(message));
+    expect(parse({ type: "use", tool: "seeds", tile: 5, crop: "compost" })).toEqual({ type: "use", tool: "seeds", tile: 5, crop: "compost" });
+    expect(parse({ type: "use", tool: "seeds", tile: 5, crop: "rose" })).toBeNull();
+    expect(parse({ type: "sowThorn", square: 7 })).toEqual({ type: "sowThorn", square: 7 });
+    expect(parse({ type: "buy", crop: "puffball", count: 2 })).toEqual({ type: "buy", crop: "puffball", count: 2 });
+    const world = field({ seeds: { ...bareFarm().seeds, puffball: 1 } });
+    const sown = applyAction(world, 0, { type: "use", tool: "seeds", tile: 5, crop: "puffball" });
+    expect(sown.farm.tiles[5]?.guard?.kind).toBe("puffball");
+  });
 });
