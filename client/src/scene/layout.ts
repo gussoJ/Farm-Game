@@ -151,3 +151,13 @@ export const LANTERNS: readonly (Placement & { readonly light: Point })[] = [
   }),
   { x: BELL.x, z: BELL.z, turn: 0, light: { x: BELL.x + LANTERN_ARM, z: BELL.z } },
 ];
+
+/** Height of a lantern's glass, in meters (see tools/models/world.mjs). */
+const LANTERN_HEIGHT = 1.62;
+/** Warm pools of light at night: a lantern at each way in and at the bell, the kitchen and the workbench. */
+export const LAMPS = [
+  ...LANTERNS.map(({ light }) => ({ ...light, y: LANTERN_HEIGHT, strength: 16, reach: 8 })),
+  // In front of the counter, high enough not to dazzle whoever cooks there.
+  { x: 8, y: 3.6, z: -9.6, strength: 48, reach: 10 },
+  { x: WORKBENCH.x + 0.6, y: 3.2, z: WORKBENCH.z + 1.8, strength: 32, reach: 9 },
+] as const;

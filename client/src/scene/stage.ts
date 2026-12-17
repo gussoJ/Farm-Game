@@ -27,12 +27,11 @@ import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { Phase, Point } from "../../../shared/state";
-import { type Mood, MOODS, PALETTE } from "../art/palette";
+import { type Mood, MOODS } from "../art/palette";
 import type { Quality } from "../settings";
 import { drawNudged, type Offset } from "./effects/feel";
 import { OutlinePass } from "./outlinePass";
-import { WORKBENCH } from "../../../shared/tuning";
-import { LANTERNS } from "./layout";
+import { LAMPS } from "./layout";
 import { ladderFor, newScaler, qualityFor, samplesFor, scalerStep } from "./resolution";
 import { HOLE, seeThrough } from "./seeThrough";
 import { CAMERA_OFFSET, cameraGoal } from "./view";
@@ -47,6 +46,10 @@ const SUN_OFFSET = new Vector3(-9, 16, 8);
 const SHADOW_REACH = 23;
 /** Fog, in meters from the camera at zoom 1: the land beyond the farm fades, the farm never does. */
 const FOG = { near: 30, far: 82 } as const;
+/** At night the haze closes in, so the woods and the edges of the view sink into the dark. */
+const NIGHT_FOG = 0.45;
+/** Lamp light, warmer than the gold of the palette. */
+const LAMP_COLOR = 0xffa850;
 /** Only things brighter than plain sunlit white glow. */
 const BLOOM = { strength: 0.35, radius: 0.5, threshold: 1.3 } as const;
 /** What each graphics setting draws. No shadow pixels means no shadows at all. */
@@ -60,15 +63,7 @@ const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 
 /** Height of a farmer's middle, in meters: what must stay visible behind trees. */
 const PLAYER_MIDDLE = 0.9;
 const STILL: Offset = { x: 0, y: 0 };
-/** Height of a lantern's glass, in meters (see tools/models/world.mjs). */
-const LANTERN_HEIGHT = 1.62;
-/** Warm pools of light at night: a lantern at each way in and at the bell, the kitchen and the workbench. */
-const LAMPS = [
-  ...LANTERNS.map(({ light }) => ({ ...light, y: LANTERN_HEIGHT, strength: 9, reach: 7.5 })),
-  // In front of the counter, high enough not to dazzle whoever cooks there.
-  { x: 8, y: 3.6, z: -9.6, strength: 30, reach: 9 },
-  { x: WORKBENCH.x + 0.6, y: 3.2, z: WORKBENCH.z + 1.8, strength: 20, reach: 8 },
-] as const;
+
 
 export interface Pixel {
   readonly x: number;
@@ -95,7 +90,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.intensity = 0.75;
   const fill = new HemisphereLight(start.fill, start.bounce, start.fillStrength);
   const lamps = LAMPS.map(({ x, y, z, strength, reach }) => {
-    const light = new PointLight(PALETTE.gold, 0, reach, 1.6);
+    const light = new PointLight(LAMP_COLOR, 0, reach, 1.6);
     light.position.set(x, y, z);
     return { light, strength };
   });
@@ -281,8 +276,9 @@ export function createStage(canvas: HTMLCanvasElement) {
       zoom += (goal.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
       camera.position.set(0, CAMERA_OFFSET.y, CAMERA_OFFSET.z).multiplyScalar(zoom).add(focus);
       camera.lookAt(focus);
-      fog.near = FOG.near * zoom;
-      fog.far = FOG.far * zoom;
+      const closer = 1 - NIGHT_FOG * lampLevel;
+      fog.near = FOG.near * zoom * closer;
+      fog.far = FOG.far * zoom * closer;
       camera.updateMatrixWorld();
       holeAround(target);
       draw(phase, seconds, shake);

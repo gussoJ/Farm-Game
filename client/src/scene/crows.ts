@@ -51,7 +51,7 @@ const JOLT = { meters: 0.35, rate: 7 } as const;
 const FALL = { gravity: 11, push: 2.2, hop: 2.6, spin: 5, seconds: 1.15, shrink: 0.35 } as const;
 
 /** A pale edge, so a dark bird stands out from dark ground at night. */
-const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.35), strength: 0.75 } as const;
+const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.6), strength: 1.3 } as const;
 
 function rimmed(material: MeshToonMaterial): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
