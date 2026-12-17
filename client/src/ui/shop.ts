@@ -42,10 +42,10 @@ export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
 const SPRINKLED = SPRINKLER_REACH * 2 + 1;
 /** What each upgrade does, in one short line. */
 export const DOES: Readonly<Record<TechId, string>> = {
-  bigCan: `Both cans hold ${CAN_USES * BIG_CAN_FACTOR} waterings, not ${CAN_USES}.`,
-  quickStove: `Both stoves cook ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
-  sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} tiles every morning.`,
-  turret: "Shoots slugs all by itself, but not crows.",
+  bigCan: `Cans hold ${CAN_USES * BIG_CAN_FACTOR}, not ${CAN_USES}.`,
+  quickStove: `Stoves ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
+  sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} each morning.`,
+  turret: "Shoots slugs, not crows.",
 };
 
 export interface Upgrade {

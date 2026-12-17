@@ -23,9 +23,9 @@ test("wings are heard from the closest crow in the air", () => {
 
 test("chewing is heard only from slugs at a wall, not from slugs at a crop", () => {
   const atCrop = aSlug({ ...tileCenter(0), act: "eat" });
-  const atWall = aSlug({ id: 4, x: -8, z: 8, act: "eat" });
+  const atWall = aSlug({ id: 4, x: 0, z: 8, act: "eat" });
 
   expect(nightLoops([atCrop], [], here).chew).toBeNull();
   expect(nightLoops([atCrop, atWall], [], here).chew).toMatchObject({ id: 4 });
-  expect(nightLoops([aSlug({ id: 4, x: -8, z: 8 })], [], here).chew).toBeNull();
+  expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], here).chew).toBeNull();
 });

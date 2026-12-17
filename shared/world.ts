@@ -137,7 +137,7 @@ export const FENCE_LINE = {
 } as const;
 
 export type Side = keyof typeof FENCE_LINE;
-export type EntranceId = "west" | "southWest" | "south" | "gateway" | "east" | "north";
+export type EntranceId = "west" | "southWest" | "south" | "gate" | "east" | "north";
 export interface Entrance extends Point {
   readonly id: EntranceId;
   readonly side: Side;
@@ -162,7 +162,7 @@ export const ENTRANCES: readonly Entrance[] = [
   entrance("west", "west", 2),
   entrance("southWest", "south", -10),
   entrance("south", "south", 4),
-  entrance("gateway", "east", -9.6),
+  entrance("gate", "east", -9.6),
   entrance("east", "east", 7),
   entrance("north", "north", -4),
 ];

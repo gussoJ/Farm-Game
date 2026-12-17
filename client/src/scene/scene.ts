@@ -39,6 +39,11 @@ export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
   readonly revive: number;
+  /** Which tick of a dodge, from 1 to ROLL.ticks (8 on is recovery), or 0. */
+  readonly dodge: number;
+  readonly sprinting: boolean;
+  /** Nothing can hurt them now: early in a dodge, just hit, or downed. */
+  readonly safe: boolean;
 }
 
 /**

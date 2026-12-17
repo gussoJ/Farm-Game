@@ -27,7 +27,7 @@ describe("the world", () => {
   });
 
   test("players are kept on open ground, even when they head for a way in", () => {
-    const gate = ENTRANCES.find(({ id }) => id === "gateway");
+    const gate = ENTRANCES.find(({ id }) => id === "gate");
     expect(clampToOpen({ x: 30, z: gate?.z ?? 0 })).toEqual({ x: 18, z: gate?.z });
     expect(clampToOpen({ x: -40, z: -40 })).toEqual({ x: -18, z: -15 });
     expect(clampToOpen({ x: 1, z: 2 })).toEqual({ x: 1, z: 2 });

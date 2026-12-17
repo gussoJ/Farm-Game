@@ -4,14 +4,17 @@ import { stepKitchen } from "./kitchen";
 import { movePlayers } from "./movement";
 import { endNight, startDayIfReady, stepClock } from "./phases";
 import { stepCrows } from "./crows";
+import { stepWaves } from "./nights";
+import { hurtPlayers } from "./past";
 import { stepSlugs } from "./slugs";
 import type { World } from "./state";
 import { solidsOf } from "./structures";
 import { BOTH_DOWN_CROPS_LOST, PLAYER_SLOTS } from "./tuning";
 
 function stepNight(world: World, seconds: number): World {
-  const { farm, events } = stepCrows(stepSlugs(world.farm, world.players, seconds), seconds);
-  return { ...world, farm, events: [...world.events, ...events] };
+  const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
+  const { farm, events, hazards } = stepCrows(stepSlugs(start, world.players, seconds), seconds);
+  return hurtPlayers({ ...world, farm, events: [...world.events, ...events] }, hazards);
 }
 
 /** Moves the whole farm forward. New events are added to `events`; the caller clears them once sent. */

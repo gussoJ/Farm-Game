@@ -7,7 +7,7 @@ import { aStructure, playerIn, testWorld } from "../../../shared/testWorld";
 import { GRID, WALL, WELL } from "../../../shared/tuning";
 import { noteFor } from "./note";
 
-const free = squareAt({ x: -5.5, z: 8 }) ?? -1;
+const free = squareAt({ x: -11.2, z: 6.3 }) ?? -1;
 const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
 const soil = squareAt(tileCenter(0)) ?? -1;
 const stock = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
