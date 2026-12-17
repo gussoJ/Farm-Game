@@ -10,6 +10,7 @@ import { squareCenter, tileCenter } from "../../shared/field";
 import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
+import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
   readonly text: string;
@@ -116,6 +117,7 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
     return atStoves && view.phase === "day" ? hint("Both stoves are busy") : null;
   }
   if (player.carrying) return null;
+  if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
   if (view.phase === "day" && !vanHasLeft(view) && distance(player, WELL) <= WELL_REACH) return { ...hint("The bell rings once the van has gone"), at: WELL };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");

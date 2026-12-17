@@ -26,6 +26,7 @@ import { createSky } from "./sky";
 import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
+import { createStall } from "./stall";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
@@ -257,6 +258,7 @@ export function createHud(options: Options) {
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
+  const drawStall = createStall(morning.shop, options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
@@ -300,6 +302,7 @@ export function createHud(options: Options) {
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
+      drawStall(view, self);
     },
   };
 }
