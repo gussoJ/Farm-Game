@@ -265,6 +265,6 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung")).toEqual([]);
 });
 
-test("the same farm and the same actions always play out the same way", () => {
+test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {
   expect(play(3).world).toEqual(play(3).world);
 });

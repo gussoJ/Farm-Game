@@ -5,7 +5,7 @@ import { solidsOf } from "../../../shared/structures";
 import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
 import { playerIn, run, testWorld } from "../../../shared/testWorld";
-import { PLAYER_SPEED, ROLL, SPRINT_SPEED, TICK_HZ, WELL } from "../../../shared/tuning";
+import { PLAYER_SPEED, ROLL, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
 
 const FRAME_MS = 1000 / 60;
@@ -167,16 +167,22 @@ describe("predicted walking", () => {
   test("sprinting until the breath runs out is predicted with no more correction than starting to run", () => {
     const { path, server } = play([[0, "shift"], [10, RIGHT], [4000, STOP]], 4500, { delay: jittery, offset: 7, from: { x: -11, z: -5 }, start: { stamina: 30 } });
 
-    expect(error(path)).toBeLessThan(((TICK_MS / 1000) * SPRINT_SPEED) * 1.5);
+    expect(error(path)).toBeLessThan(1e-6);
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);
   });
 
-  // shortcut: the server starts a move on the tick it arrives, so a turn can be a tick off both ways; send each move's length and let the server rewind its own player a tick or two if this shows.
-  test("turning back while sprinting is corrected by at most two ticks of running", () => {
+  test("turning back while sprinting needs no correction, as each move says when it began", () => {
     const keys: readonly Key[] = [[0, "shift"], [10, RIGHT], [1500, STOP], [1502, { x: -1, z: 0 }], [3000, STOP], [3002, RIGHT], [4500, STOP]];
-    const { path } = play(keys, 5000, { delay: jittery, offset: 7, from: { x: -5, z: -5 } });
+    for (const offset of [0, 13, 31, 47]) {
+      const { path } = play(keys, 5000, { delay: jittery, offset, from: { x: -5, z: -5 } });
+      expect(error(path)).toBeLessThan(1e-6);
+    }
+  });
 
-    expect(error(path)).toBeLessThan(((TICK_MS / 1000) * SPRINT_SPEED) * 2);
+  test("turning back while sprinting after standing a while needs no correction either", () => {
+    const keys: readonly Key[] = [[3000, "shift"], [3010, RIGHT], [4500, STOP], [4502, { x: -1, z: 0 }], [6000, STOP]];
+    const { path } = play(keys, 6500, { delay: jittery, offset: 13, from: { x: -5, z: -5 } });
+    expect(error(path)).toBeLessThan(1e-6);
   });
 
   test("a knockback from the server slides the player away, with no jump", () => {

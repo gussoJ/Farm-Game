@@ -27,8 +27,8 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
   function go(input: MoveInput, roll: boolean, at: number): void {
     seq += 1;
     const move: Move = { ...input, seq, roll, sprint };
-    prediction.plan(move, at);
-    send({ type: roll ? "roll" : "move", ...input, seq, sprint });
+    const after = prediction.plan(move, at, solids, firing);
+    send({ type: roll ? "roll" : "move", ...input, seq, sprint, after });
   }
 
   return {
