@@ -1,7 +1,7 @@
 // What grows and stands around the home farm, model by model. Pure data, so a test can check it never blocks the way.
 import type { Point } from "../../../shared/state";
 import { ENTRANCES, FENCE_LINE, OBSTACLES, WORLD_BOUNDS } from "../../../shared/world";
-import { hash } from "../art/noise";
+import { hash, noise } from "../art/noise";
 import { distanceToPath, isOnField, type Placement } from "./layout";
 import { distanceToRoad } from "./road";
 
@@ -110,8 +110,8 @@ function woods(): Plan {
 /** The woodland floor: ferns, mushrooms, mossy stumps, logs and stones between the trees. */
 function woodlandFloor(): Plan {
   const area = { ...ZONE_AREAS.west, minX: ALL.minX };
-  const ferns = spread(area, 2.1, 21).filter((spot) => spot.x < FENCE_LINE.west - 1.2 && !blocksTheWay(spot, 0.4));
-  const mushrooms = spread(area, 2.2, 22).filter((spot) => hash(Math.floor(spot.x / 5), Math.floor(spot.z / 5)) > 0.8 && spot.x < FENCE_LINE.west - 1.5 && !blocksTheWay(spot, 0.2));
+  const ferns = spread(area, 2.8, 21).filter((spot) => spot.x < FENCE_LINE.west - 1.2 && !blocksTheWay(spot, 0.4));
+  const mushrooms = spread(area, 2.4, 22).filter((spot) => hash(Math.floor(spot.x / 5), Math.floor(spot.z / 5)) > 0.86 && spot.x < FENCE_LINE.west - 1.5 && !blocksTheWay(spot, 0.2));
   const litter = spread(area, 5.5, 23).filter((spot) => spot.x < FENCE_LINE.west - 2.5 && keepsClear(spot, 1.4, ROAD_CLEARANCE.low));
   return join(sorted(ferns, ["Plant_1", "Plant_3"], 0.8, 1.4, 3), sorted(mushrooms, ["Mushroom_4"], 0.9, 1.6, 4), sorted(litter, ["TreeStump_Moss", "Rock_Moss_1", "Rock_Moss_2", "WoodLog_Moss"], 0.9, 1.4, 5));
 }
@@ -131,7 +131,7 @@ function eastField(): Plan {
 /** The paddock: long grass, flowers, a broken cart and a few bushes, all low, because the camera looks across it. */
 function southPaddock(): Plan {
   const area = { ...ZONE_AREAS.south, maxZ: ALL.maxZ };
-  const tall = spread(area, 1.05, 31).filter((spot) => spot.z > FENCE_LINE.south + 1 && distanceToPath(spot) > 0.3);
+  const tall = spread(area, 1.4, 31).filter((spot) => spot.z > FENCE_LINE.south + 1 && distanceToPath(spot) > 0.3);
   const bushes = spread(area, 6.5, 32).filter((spot) => spot.z > FENCE_LINE.south + 3 && keepsClear(spot, 0.9, ROAD_CLEARANCE.low));
   return join(sorted(tall, ["Grass", "Grass", "Wheat_4"], 0.9, 1.5, 7), sorted(bushes, ["Bush_1", "Bush_2", "Rock_3"], 0.8, 1.2, 8), { Cart: [{ x: -4.5, z: 21.5, turn: 2.6 }] });
 }
@@ -151,17 +151,22 @@ function northGrounds(): Plan {
 
 /** Low plants everywhere that is not trodden: tufts in the farm, more and taller outside it. */
 /** Tufts of grass: meters between them near the farm and beyond, and how far past the fence counts as near. */
-const LAWN = { spacing: 1.1, farSpacing: 2.3, near: 7 } as const;
+const LAWN = { spacing: 0.75, farSpacing: 4, near: 3, clump: 4, gaps: 0.52, tall: 0.8 } as const;
 
 function lawn(): Plan {
   // Dense where the camera spends its time, sparse beyond: the ground is painted grass anyway.
   const near = { minX: HOME.minX - LAWN.near, maxX: HOME.maxX + LAWN.near, minZ: HOME.minZ - LAWN.near, maxZ: HOME.maxZ + LAWN.near };
   const far = spread(ALL, LAWN.farSpacing, 43).filter((spot) => !inside(near, spot));
-  const spots = [...spread(near, LAWN.spacing, 41), ...far].filter(
+  // Clumps and gaps, not an even sprinkle: tufts only where soft noise is high, taller grass where it is highest.
+  const clump = ({ x, z }: Point) => noise(x / LAWN.clump, z / LAWN.clump);
+  const spots = [...spread(near, LAWN.spacing, 41).filter((spot) => clump(spot) > LAWN.gaps), ...far].filter(
     (spot) => distanceToPath(spot) > 0.25 && !isOnField(spot, 0.45) && !OBSTACLES.some((each) => Math.abs(spot.x - each.x) < each.halfWidth + 0.3 && Math.abs(spot.z - each.z) < each.halfDepth + 0.3),
   );
-  const flowers = spread({ ...HOME, minX: HOME.minX - 6, maxX: HOME.maxX + 4 }, 3.4, 42).filter((spot) => distanceToPath(spot) > 0.6 && !isOnField(spot, 0.6));
-  return join(sorted(spots, ["Grass_Short"], 0.7, 1.15, 9), sorted(flowers, ["Flowers"], 0.5, 0.75, 10));
+  const tall = spots.filter((spot) => inside(HOME, spot) && clump(spot) > LAWN.tall);
+  const short = spots.filter((spot) => !tall.includes(spot));
+  // Inside the fence, flowers grow in patches (see dressing.ts); out here, the odd one.
+  const flowers = spread({ ...HOME, minX: HOME.minX - 6, maxX: HOME.maxX + 4 }, 3.4, 42).filter((spot) => !inside(HOME, spot) && distanceToPath(spot) > 0.6);
+  return join(sorted(short, ["Grass_Short"], 0.9, 1.45, 9), sorted(tall, ["Grass"], 0.8, 1.2, 12), sorted(flowers, ["Flowers"], 0.5, 0.75, 10));
 }
 
 /** A hedge and the odd rock outside the fence, with gaps at the ways in. */

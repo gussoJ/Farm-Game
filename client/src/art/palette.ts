@@ -55,6 +55,9 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
   Gold: "gold",
   Hay: "gold",
   Water: "blue",
+  Blue: "blue",
+  Mud: "mud",
+  Leaves: "leaf",
   DeepWater: "slate",
 };
 
