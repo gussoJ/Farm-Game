@@ -254,7 +254,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
-    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
+    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true, blocked: true,
     delivered: true, vanArrived: true, vanLeft: true, bellRung: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,

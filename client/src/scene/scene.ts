@@ -197,6 +197,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** What the farmers, the pests and the things that were built do about an event. Effects come on top. */
   function act(event: GameEvent): void {
     switch (event.type) {
+      case "blocked":
+        effects.scuff(event, "scuff");
+        break;
       case "shot":
         effects.combat.fired(event.slot);
         if (event.weapon === "shooter") farmers[event.slot].gesture("Gun_Shoot");

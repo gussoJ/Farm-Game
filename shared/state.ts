@@ -397,6 +397,8 @@ export type GameEvent =
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
+  /** A shot stopped by an oak, a boulder or the hay, where it stopped. */
+  | ({ readonly type: "blocked"; readonly slot: Slot | null } & Point)
   /** `slot` is null when a turret did it. `angle` is the way the enemy was knocked. */
   | ({
       readonly type: "hit" | "killed";

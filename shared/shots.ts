@@ -108,6 +108,7 @@ export function flyShots(world: World, seconds: number): World {
     const moved = { ...shot, x, z, seconds: blocked === null ? shot.seconds - time : 0 };
     const hits = hitsOf(shot, moved, targetsOf(farm, shot, sight(slot)));
     const hasLanded = moved.seconds <= LANDED;
+    if (blocked !== null && hits.length === 0) events.push({ type: "blocked", slot, x, z });
     if (hasLanded && gun.splash > 0) {
       events.push({ type: "burst", slot, x, z, radius: gun.splash });
       farm = splatter(farm, shot, moved);

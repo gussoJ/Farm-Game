@@ -5,6 +5,7 @@ import { hurtPlayers, noteSeen } from "./past";
 import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
 import { aSlug, playerIn, testWorld } from "./testWorld";
+import { FENCE_LINE } from "./world";
 import { HIT, LAG, PERFECT, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
@@ -148,11 +149,25 @@ describe("a player's shot", () => {
     expect(shot.events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
   });
 
+  test("flies over the fence and the log, and hits a slug right behind the fence", () => {
+    const at = (x: number, z: number, slugX: number): World => {
+      const world = night({ x, z });
+      return { ...world, farm: { ...world.farm, slugs: [aSlug({ id: 9, x: slugX, z })] }, shots: [{ ...seed(world), x, z, seconds: 0.5 }] };
+    };
+    const east = FENCE_LINE.east;
+
+    expect(flyShots(at(east - 2, 0, east + 1), 0.3).events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
+    // West of the log, flying east over it.
+    expect(flyShots(at(-15, 2.4, -10), 0.4).events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
+  });
+
   test("stops at an oak or a boulder, but flies on over the pond", () => {
     const at = (x: number, z: number): World => ({ ...night(), shots: [{ ...seed(night()), x, z, seconds: 0.5 }] });
 
     // West of the boulder, flying east.
-    expect(flyShots(at(10, 3), 0.5).shots).toEqual([]);
+    const stopped = flyShots(at(10, 3), 0.5);
+    expect(stopped.shots).toEqual([]);
+    expect(stopped.events).toEqual([{ type: "blocked", slot: 0, x: expect.closeTo(11.5, 1), z: 3 }]);
     expect(flyShots(at(10, 11.4), 0.3).shots).toHaveLength(1);
   });
 });
