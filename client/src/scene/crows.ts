@@ -29,6 +29,8 @@ const CIRCLE = { radius: 0.4, speed: 3.4, below: 1.2 } as const;
 const ARRIVAL = { out: 7, up: 2.5, seconds: 1.3 } as const;
 /** One first seen this far inside the fence was here before this player was, in meters. */
 const ALREADY_HERE = FARM_HALF_SIZE - 2;
+/** At its meal it sits this much lower, with its feet in the leaves, in meters. */
+const SETTLED = 0.2;
 const DEPARTURE = { seconds: 1.1, climb: 3.5 } as const;
 const PECK = { rate: 9, dip: 0.75, hop: 0.07 } as const;
 /** Folded wings, as a share of their size. */
@@ -114,7 +116,7 @@ function createCrow(model: AnimatedModel, first: CrowState) {
 
   function show(size: number): void {
     const shove = jolt * JOLT.meters;
-    holder.position.set(drawn.x + Math.cos(joltAngle) * shove, drawn.y - HANG * 0.9 + grounded * 0.12, drawn.z + Math.sin(joltAngle) * shove);
+    holder.position.set(drawn.x + Math.cos(joltAngle) * shove, drawn.y - HANG * 0.9 - grounded * SETTLED, drawn.z + Math.sin(joltAngle) * shove);
     holder.scale.setScalar(SCALE * Math.max(0.001, size));
   }
 

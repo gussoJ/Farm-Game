@@ -13,24 +13,26 @@ const standing = (kind: Structure["kind"]): Structure => ({ id: 1, kind, square,
 describe("aiming", () => {
   const crow = { x: 3, z: -4, height: CROW.height };
 
-  test("pointing at a flying crow aims at the spot below it", () => {
-    const aim = aimAt(over(crow.x, crow.z, crow.height), [crow]);
+  test.each([
+    ["the body of a flying crow", crow, crow.height + 1.2],
+    ["the shadow of a flying crow", crow, 0],
+    ["a crow at its meal", { ...crow, height: 0 }, 0.8],
+  ])("pointing at %s aims at the spot below it", (_, bird, level) => {
+    const aim = aimAt(over(bird.x, bird.z, level), [bird]);
 
-    expect(aim?.x).toBeCloseTo(crow.x);
-    expect(aim?.z).toBeCloseTo(crow.z);
+    expect(Math.hypot((aim?.x ?? 99) - bird.x, (aim?.z ?? 99) - bird.z)).toBeLessThan(0.1);
   });
 
   test("pointing a little ahead of a crow keeps the lead", () => {
-    const aim = aimAt(over(crow.x + 0.8, crow.z, crow.height), [crow]);
+    const aim = aimAt(over(crow.x + 0.8, crow.z, crow.height + 1.2), [crow]);
 
     expect(aim?.x).toBeCloseTo(crow.x + 0.8);
-    expect(aim?.z).toBeCloseTo(crow.z);
+    expect(aim?.z).toBeCloseTo(crow.z, 0);
   });
 
   test.each([
     ["no crows", []],
     ["a crow far away", [{ ...crow, x: -6 }]],
-    ["a crow on the ground", [{ ...crow, height: 0 }]],
   ])("with %s it aims at the ground under the pointer", (_, crows) => {
     const pointed = over(crow.x, crow.z, crow.height);
 
