@@ -1,4 +1,4 @@
-import { squareCenter, tileAt } from "./field";
+import { squareCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import {
   type Buildable,
@@ -13,7 +13,8 @@ import {
   type Structure,
   type World,
 } from "./state";
-import { BUILD_REACH, GRID, OBSTACLES, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
+import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, OBSTACLES, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
+import { isBuildableGround, SQUARE_COUNT, squareBox } from "./world";
 
 /** How much of its square each thing fills, from the middle out. Nobody can bump into a sprinkler. */
 const HALF_WIDTH = { wall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0 } as const;
@@ -36,7 +37,7 @@ export function freeSpot(farm: Built, from: Point): Point {
   const solids = solidsOf(farm);
   const isFree = (spot: Point) => !solids.some((box) => isInside(spot, box, PLAYER_RADIUS));
   if (isFree(from)) return from;
-  const squares = Array.from({ length: GRID.columns * GRID.rows }, (_, square) => squareCenter(square));
+  const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => squareCenter(square));
   return nearest(from, squares.filter(isFree)) ?? from;
 }
 
@@ -80,19 +81,14 @@ function canBuildDuring(phase: Phase, item: Buildable): boolean {
   return phase !== "morning" && (phase !== "night" || item === "wall");
 }
 
-/** Sprinklers go on soil, everything else on free ground around it. */
+/** Sprinklers go on soil, everything else on open ground that is free, clear of the kitchen, crate, well and bench, and out of the van's way. */
 export function canPlace({ farm, players }: World, player: Player, item: Buildable, square: number): boolean {
   if (!canBuildDuring(farm.phase, item) || inStock(farm, item) <= 0) return false;
-  if (!Number.isInteger(square) || square < 0 || square >= GRID.columns * GRID.rows) return false;
-  const center = squareCenter(square);
-  if (distance(player, center) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
-  if (item === "sprinkler") return tileAt(center) !== null;
-  const half = TILE_SIZE / 2;
-  const isBuiltUp = OBSTACLES.some(
-    (box) => Math.abs(center.x - box.x) < box.halfWidth + half && Math.abs(center.z - box.z) < box.halfDepth + half,
-  );
-  const space = { ...center, halfWidth: half, halfDepth: half };
-  return tileAt(center) === null && !isBuiltUp && !players.some((each) => isInside(each, space, PLAYER_RADIUS));
+  if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
+  if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE)) return false;
+  if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
+  const space = squareBox(square);
+  return item === "sprinkler" || !players.some((each) => isInside(each, space, PLAYER_RADIUS));
 }
 
 export function place(world: World, player: Player, item: Buildable, square: number): World {

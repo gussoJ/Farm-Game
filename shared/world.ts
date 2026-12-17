@@ -176,7 +176,10 @@ export function entranceById(id: EntranceId): Entrance {
 /** The pieces of one side between its ways in. */
 function fenceSide(side: Side): readonly Box[] {
   const isUpright = side === "west" || side === "east";
-  const [from, to] = isUpright ? [FENCE_LINE.north, FENCE_LINE.south] : [FENCE_LINE.west, FENCE_LINE.east];
+  // Each side reaches past the corner by the fence's thickness, so corners are closed.
+  const [from, to] = isUpright
+    ? [FENCE_LINE.north - FENCE_HALF, FENCE_LINE.south + FENCE_HALF]
+    : [FENCE_LINE.west - FENCE_HALF, FENCE_LINE.east + FENCE_HALF];
   const gaps = ENTRANCES.filter((each) => each.side === side)
     .map((each) => (isUpright ? each.z : each.x))
     .sort((a, b) => a - b);
@@ -185,7 +188,7 @@ function fenceSide(side: Side): readonly Box[] {
     const start = edges[index * 2] ?? from;
     const end = edges[index * 2 + 1] ?? to;
     const middle = (start + end) / 2;
-    const half = (end - start) / 2 + FENCE_HALF;
+    const half = (end - start) / 2;
     const across = FENCE_LINE[side];
     return isUpright
       ? { x: across, z: middle, halfWidth: FENCE_HALF, halfDepth: half }
