@@ -1,8 +1,8 @@
 import type { Action } from "../../../shared/actions";
-import { isReady, tileCenter } from "../../../shared/field";
+import { isReady, tileAt, tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, distance, type MoveInput, nearest, type Player, type Point, type Tool, total } from "../../../shared/state";
-import { COOK_SECONDS, CROPS, KITCHEN, SHOOTER, WELL } from "../../../shared/tuning";
+import { COOK_SECONDS, CROPS, KITCHEN, SHOOTER, TILE_SIZE, WELL } from "../../../shared/tuning";
 import { wouldWork } from "../net/farmClient";
 import { wayOut } from "./danger";
 
@@ -16,6 +16,10 @@ const KITCHEN_AWAY = 6;
 const IN_FRONT = 0.9;
 /** Share of thinking moments in which a bot in a lane rolls out instead of walking. */
 const ROLL_CHANCE = 0.3;
+/** Seeds of a kind the bot leaves for a new partner to learn planting with, until the partner has planted today. */
+const SEEDS_TO_LEAVE = 6;
+/** Tiles this close to the partner are theirs to harvest and water, in meters. */
+const PARTNERS_REACH = TILE_SIZE * 1.1;
 
 const PRESS = { type: "interact", down: true, tile: null, dish: null } as const;
 
@@ -42,25 +46,32 @@ function kitchen(view: View, self: Player, partner: Player | undefined): Intent 
   return { kind: "go", to: front(stove), then: PRESS };
 }
 
-/** The crop to sow: whatever there are seeds for, the dearest first. */
-function seedToSow(view: View): CropId | null {
-  const crops = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] > 0);
+/** The crop to sow: whatever there are seeds for, the dearest first. The last few wait until the partner has planted today. */
+function seedToSow(view: View, partnerSowed: boolean): CropId | null {
+  const crops = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] > (partnerSowed ? 0 : SEEDS_TO_LEAVE));
   return crops.sort((a, b) => CROPS[b].seedPrice - CROPS[a].seedPrice)[0] ?? null;
 }
 
+/** The tile the partner points at or stands next to is theirs: the bot does not take the work out of their hands. */
+function isPartners(partner: Player | undefined, index: number): boolean {
+  if (!partner) return false;
+  const pointed = tileAt({ x: partner.x + Math.cos(partner.angle) * partner.aimDistance, z: partner.z + Math.sin(partner.angle) * partner.aimDistance });
+  return pointed === index || distance(tileCenter(index), partner) <= PARTNERS_REACH;
+}
+
 /** Harvests, waters and sows near the partner, nearest first. */
-function farm(view: View, self: Player, partner: Player | undefined): Intent | null {
+function farm(view: View, self: Player, partner: Player | undefined, partnerSowed: boolean): Intent | null {
   if (view.phase !== "day" && view.phase !== "dusk") return null;
   const near = partner ?? self;
   const tiles = view.tiles
     .map((tile, index) => ({ ...tileCenter(index), tile, index }))
-    .filter((each) => distance(each, near) <= WORK_RADIUS);
+    .filter((each) => distance(each, near) <= WORK_RADIUS && !isPartners(partner, each.index));
   const ripe = nearest(self, tiles.filter(({ tile }) => isReady(tile)));
   if (ripe) return { kind: "go", to: ripe, then: { type: "interact", down: true, tile: ripe.index, dish: null } };
   const thirsty = nearest(self, tiles.filter(({ tile }) => tile.crop && !tile.watered && !isReady(tile)));
   if (thirsty && self.water === 0) return { kind: "go", to: { x: WELL.x + 1.6, z: WELL.z }, then: PRESS };
   if (thirsty) return { kind: "go", to: thirsty, tool: "can", then: { type: "use", tool: "can", tile: thirsty.index } };
-  const crop = seedToSow(view);
+  const crop = seedToSow(view, partnerSowed);
   const bare = crop && nearest(self, tiles.filter(({ tile }) => !tile.crop));
   if (crop && bare) return { kind: "go", to: bare, tool: "seeds", then: { type: "use", tool: "seeds", tile: bare.index, crop } };
   return null;
@@ -73,14 +84,17 @@ function fight(view: View, self: Player): Intent | null {
   return { kind: "shoot", at: enemy };
 }
 
-/** Simple rules, in order of what matters most. `dice` is a random number from 0 to 1. */
-export function decide(view: View, self: Player, partner: Player | undefined, dice: number): Intent {
+/**
+ * Simple rules, in order of what matters most. `dice` is a random number from 0 to 1.
+ * `partnerSowed`: the partner has planted something today.
+ */
+export function decide(view: View, self: Player, partner: Player | undefined, dice: number, partnerSowed = false): Intent {
   if (view.phase === "morning") return partner?.ready && !self.ready ? { kind: "ready" } : { kind: "wait" };
   if (self.hp === 0) return partner ? { kind: "go", to: partner } : { kind: "wait" };
   const way = wayOut(view, self);
   if (way) return { kind: "dodge", way, roll: dice < ROLL_CHANCE };
   if (partner?.hp === 0) return { kind: "revive", partner };
-  const job = fight(view, self) ?? kitchen(view, self, partner) ?? farm(view, self, partner);
+  const job = fight(view, self) ?? kitchen(view, self, partner) ?? farm(view, self, partner, partnerSowed);
   if (job) return job;
   return partner && distance(self, partner) > FOLLOW_DISTANCE ? { kind: "go", to: partner } : { kind: "wait" };
 }
