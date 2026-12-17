@@ -17,6 +17,9 @@ export const SPITTER_COLORS = {
 /** The sac's size and place, as shares of the model's height, from the head bone: ahead of it and below it. */
 const SAC = { radius: 0.12, ahead: 0.11, down: -0.1 };
 
+/** Share of the height above which the eyes are. */
+const EYES_FROM = 0.72;
+
 /** The monster's own colors, sorted by brightness and saturation into the spitter's. */
 function repaint(hex) {
   const color = new THREE.Color(hex);
@@ -46,9 +49,16 @@ function sacGeometry(radius) {
  * which the game uses to find, swell and light it alone.
  */
 export function shapeSpitter(scene, [mesh]) {
-  const { color } = mesh.geometry.attributes;
+  const { color, position } = mesh.geometry.attributes;
+  mesh.geometry.computeBoundingBox();
+  const { min, max } = mesh.geometry.boundingBox;
   const tint = new THREE.Color();
-  for (let index = 0; index < color.count; index += 1) tint.setHex(repaint(tint.fromBufferAttribute(color, index).getHex())).toArray(color.array, index * 3);
+  for (let index = 0; index < color.count; index += 1) {
+    const hex = repaint(tint.fromBufferAttribute(color, index).getHex());
+    // The frog's belly is as dark as its pupils; only up at the eyes is dark a pupil.
+    const low = (position.getY(index) - min.y) / (max.y - min.y) < EYES_FROM;
+    tint.setHex(hex === SPITTER_COLORS.pupil && low ? SPITTER_COLORS.belly : hex).toArray(color.array, index * 3);
+  }
   scene.updateMatrixWorld(true);
   const head = mesh.skeleton.bones.findIndex((bone) => bone.name === "Head");
   if (head < 0) throw new Error("The spitter has no head bone");
