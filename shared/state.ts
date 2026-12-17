@@ -9,6 +9,7 @@ import {
   KITCHEN,
   SPAWN_X,
   SPAWN_Z,
+  STAMINA,
   START_AMMO,
   START_CARROTS,
   START_MONEY,
@@ -45,6 +46,13 @@ export interface Point {
 export interface MoveInput {
   readonly x: Axis;
   readonly z: Axis;
+}
+
+/** A move or dodge that arrived during a dodge. It starts as soon as the dodge allows. */
+export interface QueuedMove extends MoveInput {
+  readonly seq: number;
+  readonly roll: boolean;
+  readonly sprint: boolean;
 }
 
 export interface Tile {
@@ -235,12 +243,26 @@ export interface Player extends Point {
   /** Number of the last move the server applied, and for how many ticks it has been moving that way. */
   readonly moveSeq: number;
   readonly moveTicks: number;
-  /** Ticks left of a dodge-roll in the direction of `input`. 0 means not rolling. */
+  /** Meters per second it moved in its last tick. Walking speeds up and slows down over a tick or two, not at once. */
+  readonly velocity: Point;
+  /** Shift is held. It only makes the player faster while walking with stamina left, and not while firing or downed. */
+  readonly sprinting: boolean;
+  /** From 0 to STAMINA.max. Sprinting and dodging spend it. */
+  readonly stamina: number;
+  /** Ticks until stamina starts coming back. */
+  readonly rest: number;
+  /** How many ticks into a dodge, from 1 to ROLL.ticks, in the direction of `input`. 0 means not dodging. */
   readonly roll: number;
-  /** Seconds until the next roll. */
-  readonly rollCooldown: number;
-  /** A move that arrived during a roll. It starts when the roll ends. */
-  readonly nextMove: (MoveInput & { readonly seq: number }) | null;
+  /** Moves and dodges that arrived during a dodge, started in order as soon as it allows. */
+  readonly queued: readonly QueuedMove[];
+  /** Ticks left in which nothing can hurt, after a hit. */
+  readonly safe: number;
+  /** Meters of knockback still to come. Pushed out over a few ticks. */
+  readonly knock: Point;
+  /** How many ticks late this player sees enemies, from 0 to LAG.most. Measured by the server from `seen`, and changes slowly. */
+  readonly lag: number;
+  /** The latest measurement, which `lag` moves toward. */
+  readonly lagWanted: number;
   readonly tool: Tool;
   /** 0 means downed. */
   readonly hp: number;
@@ -315,6 +337,8 @@ export type GameEvent =
   /** A sprinkler watered the soil around it. */
   | { readonly type: "sprinkled"; readonly square: number }
   | { readonly type: "refilled" | "empty" | "downed" | "revived" | "rolled"; readonly slot: Slot }
+  /** A player was hit. `angle` is the way they were knocked. */
+  | ({ readonly type: "hurt"; readonly slot: Slot; readonly damage: number; readonly angle: number } & Point)
   /** `id` is a slug, crow, slot, stove or tile, depending on `kind`. Null for the crate and for plain places. */
   | ({ readonly type: "pinged"; readonly slot: Slot; readonly kind: PingKind; readonly id: number | null } & Point)
   /** `distance` is how far it flies if nothing stops it. For the mortar, that is where it bursts. */
@@ -355,6 +379,26 @@ export interface World {
   readonly players: readonly Player[];
   readonly shots: readonly Shot[];
   readonly events: readonly GameEvent[];
+  /** The last few ticks, newest first, for judging fairly what each player saw. Never saved or sent. See past.ts. */
+  readonly past?: readonly Moment[];
+}
+
+/** One tick as players will see it a moment later. */
+export interface Moment {
+  /** Where every enemy was. */
+  readonly enemies: readonly (Point & { readonly id: number })[];
+  /** What hurt in that tick. */
+  readonly hazards: readonly Hazard[];
+}
+
+/** A place that hurts during one tick. */
+export interface Hazard extends Point {
+  readonly radius: number;
+  readonly damage: number;
+  /** The enemy's id. */
+  readonly by: number;
+  /** Which way it knocks. */
+  readonly angle: number;
 }
 
 export const EMPTY_TILE: Tile = { crop: null, grown: 0, watered: false };
@@ -418,9 +462,16 @@ export function newPlayer(slot: Slot, name: string): Player {
     input: { x: 0, z: 0 },
     moveSeq: 0,
     moveTicks: 0,
+    velocity: { x: 0, z: 0 },
+    sprinting: false,
+    stamina: STAMINA.max,
+    rest: 0,
     roll: 0,
-    rollCooldown: 0,
-    nextMove: null,
+    queued: [],
+    safe: 0,
+    knock: { x: 0, z: 0 },
+    lag: 0,
+    lagWanted: 0,
     tool: "seeds",
     hp: PLAYER_MAX_HP,
     revive: 0,
