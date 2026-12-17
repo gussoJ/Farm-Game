@@ -645,6 +645,8 @@ export const QUEEN = {
   radius: 1,
 } as const;
 
+/** The Magpie Queen steals like this many crows: three marks and two crows she calls. */
+export const QUEEN_WORTH = QUEEN.marks + QUEEN.calls;
 /** What an elite is worth when it dies. The golden seed waits for phase 3. */
 export const ELITE_REWARD = { money: 60 } as const;
 /** Every this many nights ends with an elite, Old Ironback first. */

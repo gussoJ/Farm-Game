@@ -1,5 +1,5 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
-import { planNight } from "./nights";
+import { countOf, planNight, waysOf } from "./nights";
 import { nextRandom } from "./random";
 import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
@@ -127,7 +127,7 @@ export function endNight(world: World, cropsTrampled: number): World {
 function endDay(world: World): World {
   const settled = sendVanOff(world);
   const [tonight, random] = planNight(settled.farm);
-  const announced = { type: "nightKind", kind: tonight.kind, from: tonight.waves[0]?.from ?? [] } as const;
+  const announced = { type: "nightKind", kind: tonight.kind, from: waysOf(tonight), ...(tonight.elite && { elite: tonight.elite }) } as const;
   return {
     ...settled,
     farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, tonight, random },
@@ -142,8 +142,8 @@ function startNight(world: World): World {
   const [tonight, random] = planned ? [planned, world.farm.random] : planNight(world.farm);
   const farm = { ...world.farm, tonight, random };
   const waves = tonight.waves;
-  const slugsToCome = waves.reduce((sum, wave) => sum + wave.slugs.length, 0);
-  const crowsToCome = waves.reduce((sum, wave) => sum + wave.crows, 0);
+  const slugsToCome = waves.reduce((sum, wave) => sum + countOf(wave).ground, 0);
+  const crowsToCome = waves.reduce((sum, wave) => sum + countOf(wave).crows, 0);
   return { ...world, farm: { ...farm, slugsToCome, crowsToCome, phase: "night", secondsLeft: NIGHT_SECONDS } };
 }
 
