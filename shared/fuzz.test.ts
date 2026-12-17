@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { type Action, applyAction } from "./actions";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
-import { walk } from "./movement";
+import { isInside, walk } from "./movement";
 import { encode, parseClientMessage } from "./protocol";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
@@ -18,6 +18,7 @@ import {
   FARM_HALF_SIZE,
   GRID,
   KITCHEN,
+  OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
   TECH,
@@ -150,6 +151,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
+    "an enemy is inside something solid": farm.slugs.every((slug) => !OBSTACLES.some((box) => isInside(slug, box, 0))),
     "someone left the farm": players.every((each) => inside(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
@@ -165,12 +167,20 @@ function canGetAway(world: World, player: Player): boolean {
   return moves || world.farm.structures.some(({ square }) => canPickUp(world, player, square));
 }
 
-/** True if a slug neither moved, ate nor chewed this tick, though there is always a crop, an exit or a player to go for. */
-function hasIdleSlug(before: World, { farm, players }: World): boolean {
-  if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) return false;
-  return farm.slugs.some(({ id, x, z, act, since, meal }) => {
-    const old = before.farm.slugs.find((slug) => slug.id === id);
-    return old?.x === x && old.z === z && old.act === act && old.since === since && old.meal === meal;
+/** Seconds a slug may crawl without getting anywhere before it counts as stuck. */
+const STUCK_SECONDS = 4;
+
+/** Remembers when each slug last moved, and returns the ids of slugs that have been trying to crawl in vain for too long. */
+function stuckSlugs({ farm, players }: World, lastMoved: Map<number, { readonly x: number; readonly z: number; readonly tick: number }>, tick: number): readonly number[] {
+  if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) {
+    lastMoved.clear();
+    return [];
+  }
+  return farm.slugs.flatMap(({ id, x, z, act }) => {
+    const last = lastMoved.get(id);
+    const isCrawling = act === "crawl" || act === "leave";
+    if (!last || !isCrawling || Math.hypot(last.x - x, last.z - z) > 0.05) lastMoved.set(id, { x, z, tick });
+    return last && isCrawling && tick - last.tick > STUCK_SECONDS * TICK_HZ ? [id] : [];
   });
 }
 
@@ -195,6 +205,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   const seen = new Set<string>();
   let goals: readonly Point[] = [WELL, WORKBENCH];
   let ticksInPhase = 0;
+  const lastMoved = new Map<number, { readonly x: number; readonly z: number; readonly tick: number }>();
 
   for (let tick = 1; world.farm.day < lastDay; tick += 1) {
     if (tick > MOST_TICKS) throw new Error(`seed ${seed}: stuck in the ${world.farm.phase} of day ${world.farm.day}`);
@@ -216,7 +227,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
     world = stepWorld(world, 1 / TICK_HZ);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
-    if (hasIdleSlug(before, world)) throw new Error(`${where}: a slug is stuck`);
+    if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = problemsOf(world);
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);

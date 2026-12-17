@@ -14,7 +14,7 @@ const carrot: Tile = { crop: "carrot", grown: 1, watered: false };
 /** A cheap carrot on tile 0 and a nearly grown pumpkin on tile 9. */
 const field = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : index === 9 ? pumpkin : tile));
 
-function haunted(crow: Partial<Crow>, one: Partial<Player> = away, tiles = field): World {
+function haunted(crow: Partial<Crow>, one: Partial<Player> = away, tiles: readonly Tile[] = field): World {
   return testWorld({ farm: { ...QUIET_NIGHT, tiles, crows: [aCrow({ x: -15, z: 0, ...crow })] }, one, two: away });
 }
 function film(start: World, seconds: number): readonly World[] {
