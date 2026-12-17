@@ -137,7 +137,7 @@ export const FENCE_LINE = {
 } as const;
 
 export type Side = keyof typeof FENCE_LINE;
-export type EntranceId = "west" | "southWest" | "south" | "gate" | "east" | "north";
+export type EntranceId = "west" | "southWest" | "south" | "gateway" | "east" | "north";
 export interface Entrance extends Point {
   readonly id: EntranceId;
   readonly side: Side;
@@ -157,12 +157,12 @@ function entrance(id: EntranceId, side: Side, along: number): Entrance {
   return { id, side, ...point, width: ENTRANCE_WIDTH, spawn: { x: point.x + out.x * SPAWN_OUT, z: point.z + out.z * SPAWN_OUT } };
 }
 
-/** Six ways in. The gate is the van's. */
+/** Six ways in. The gateway is the van's. */
 export const ENTRANCES: readonly Entrance[] = [
   entrance("west", "west", 2),
   entrance("southWest", "south", -10),
   entrance("south", "south", 4),
-  entrance("gate", "east", -9.6),
+  entrance("gateway", "east", -9.6),
   entrance("east", "east", 7),
   entrance("north", "north", -4),
 ];
@@ -200,7 +200,7 @@ function fenceSide(side: Side): readonly Box[] {
 export const FENCE: readonly Box[] = (["north", "south", "west", "east"] as const).flatMap(fenceSide);
 
 // --- Building ---
-/** The van drives through the gate to the crate. Nothing may be built there. */
+/** The van drives through the gateway to the crate. Nothing may be built there. */
 export const VAN_LANE: Box = { x: 17.6, z: -9.6, halfWidth: 1.2, halfDepth: 1.6 };
 
 const KEEP_CLEAR: ReadonlySet<ObstacleKind> = new Set(["kitchen", "crate", "well", "workbench"]);
