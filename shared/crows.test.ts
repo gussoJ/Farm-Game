@@ -56,7 +56,7 @@ describe("a crow", () => {
   });
 
   test("drops what it carries when hit, and the crop lands in the farm's harvest", () => {
-    const carrying = haunted({ ...tileCenter(9), act: "carry", loot: "pumpkin", full: true, height: CROW.carryHeight });
+    const carrying = haunted({ ...tileCenter(9), act: "carry", loot: "pumpkin", full: true, height: CROW.carryHeight, hp: CROW.hp * 3 });
 
     const after = hit(carrying);
 

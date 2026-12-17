@@ -1,7 +1,7 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Recipe } from "../../../shared/state";
-import { CROSSBOW, MORTAR } from "../../../shared/tuning";
+import { BLUNDERBUSS, CROSSBOW, MORTAR } from "../../../shared/tuning";
 import { listCrops, RECIPE_NAMES } from "../names";
 import { RECIPES, takenFromOrder } from "../recipe";
 import { copyOf, icon, iconOf, onChange } from "./draw";
@@ -21,7 +21,7 @@ export interface BenchCard {
   readonly gain: string;
 }
 
-const LEVELS = { crossbow: CROSSBOW.levels, mortar: MORTAR.levels } as const;
+const LEVELS = { crossbow: CROSSBOW.levels, mortar: MORTAR.levels, blunderbuss: BLUNDERBUSS.levels } as const;
 
 function firstLevel(weapon: CraftedWeapon): string {
   const what = weapon === "crossbow" ? "Bolts fly through every enemy in their way" : "Bursts where you point, hits everything there and slows it";

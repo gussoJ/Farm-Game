@@ -37,10 +37,14 @@ const TRAIL: Readonly<Record<ShotLook, { readonly length: number; readonly width
   bolt: { length: 2.6, width: 1.5, color: glow(PALETTE.carrot, 2.2) },
   tomato: { length: 0, width: 0, color: glow(PALETTE.red, 1) },
   pellet: { length: 1.1, width: 0.9, color: glow(PALETTE.blue, 5) },
+  pumpkin: { length: 0.7, width: 0.8, color: glow(PALETTE.cream, 2.2) },
 };
 const SEED_SHAPE = new Vector3(2.6, 0.8, 0.8);
 const BOLT_SCALE = 1.15;
-const TOMATO_SCALE = 1.1;
+const TOMATO_SCALE = 0.95;
+/** A tomato grows out of the barrel over this many seconds, and shrinks a little as it rises toward the camera, so it does not pop. */
+const TOMATO_GROW = 0.12;
+const TOMATO_RISE_SHRINK = 0.07;
 /** Turns per second while it flies. */
 const TUMBLE = 1.4;
 
@@ -117,7 +121,7 @@ export function createShots(models: Models) {
     const { length, width, color } = TRAIL[look];
     if (look === "tomato") {
       turn.setFromEuler(euler.set(age * TUMBLE * Math.PI * 2, Math.PI / 2 - angle, 0, "YXZ"));
-      stretch.setScalar(TOMATO_SCALE);
+      stretch.setScalar((TOMATO_SCALE * (0.45 + 0.55 * Math.min(1, age / TOMATO_GROW))) / (1 + shot.at.y * TOMATO_RISE_SHRINK));
       draw(meshes.tomatoes, shot, plain);
       return;
     }

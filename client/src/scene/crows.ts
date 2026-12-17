@@ -3,7 +3,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { tileCenter } from "../../../shared/field";
 import type { CropId, CrowAct, Point } from "../../../shared/state";
 import { CROW, FARM_HALF_SIZE, NIGHT_MAX_CROWS } from "../../../shared/tuning";
-import { type AnimatedModel, type Models, skinnedIn } from "../art/models";
+import { type Models, skinnedIn } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 
@@ -20,6 +20,8 @@ export interface CrowState extends Point {
   readonly loot: CropId | null;
   readonly full: boolean;
   readonly slowed: boolean;
+  /** The Magpie Queen. shortcut: until the rules have her, the scene takes this flag on a crow. */
+  readonly queen?: boolean;
 }
 
 const SCALE = 1.2;
@@ -50,12 +52,13 @@ const FLASH = { seconds: 0.13, strength: 0.8 } as const;
 const JOLT = { meters: 0.35, rate: 7 } as const;
 const FALL = { gravity: 11, push: 2.2, hop: 2.6, spin: 5, seconds: 1.15, shrink: 0.35 } as const;
 
-/** A pale edge, so a dark bird stands out from dark ground at night. */
+/** A pale edge, so a dark bird stands out from dark ground at night. The queen's is a blue sheen. */
 const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.6), strength: 1.3 } as const;
+const SHEEN = { color: new Color(0x4f8cff), strength: 0.6 } as const;
 
-function rimmed(material: MeshToonMaterial): MeshToonMaterial {
+function rimmed(material: MeshToonMaterial, look: { readonly color: Color; readonly strength: number } = RIM): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms["rim"] = { value: new Color(RIM.color).multiplyScalar(RIM.strength) };
+    shader.uniforms["rim"] = { value: new Color(look.color).multiplyScalar(look.strength) };
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 rim;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += rim * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);");
@@ -67,9 +70,10 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const was = new Vector3();
 const ease = (rate: number, seconds: number) => 1 - Math.exp(-rate * seconds);
 
-function createCrow(model: AnimatedModel, first: CrowState) {
+function createCrow(models: Models, first: CrowState) {
+  const model = first.queen ? models.magpie : models.crow;
   const root = clone(model.root);
-  const material = rimmed(toonMaterial());
+  const material = first.queen ? rimmed(toonMaterial(), SHEEN) : rimmed(toonMaterial());
   for (const mesh of skinnedIn(root)) {
     mesh.material = material;
     // Its shadow is a patch right below, which says where it is better than a long slanted one.
@@ -302,13 +306,12 @@ const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: num
 
 /** Every crow in the air, on a crop, falling or on its way out. */
 export function createCrows(models: Models) {
-  const model = models.crow;
   const group = new Group();
   const loot = createLoot(models);
   group.add(...loot.meshes);
   let clock = 0;
   // Never shown. It keeps the shader on the graphics card, as in slugs.ts.
-  const understudy = createCrow(model, { id: 0, x: 0, z: 0, height: 0, act: "circle", since: 0, target: null, loot: null, full: false, slowed: false });
+  const understudy = createCrow(models, { id: 0, x: 0, z: 0, height: 0, act: "circle", since: 0, target: null, loot: null, full: false, slowed: false });
   understudy.holder.visible = false;
   group.add(understudy.holder);
   const alive = new Map<number, Crow>();
@@ -345,7 +348,7 @@ export function createCrows(models: Models) {
       for (const state of states) {
         let crow = alive.get(state.id);
         if (!crow) {
-          crow = createCrow(model, state);
+          crow = createCrow(models, state);
           alive.set(state.id, crow);
           group.add(crow.holder);
         }

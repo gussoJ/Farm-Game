@@ -1,9 +1,9 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
-import type { Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, rollStage } from "../../shared/movement";
+import type { GameEvent, Player, Point, Tool } from "../../shared/state";
+import { isSafe, isSprinting, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -16,7 +16,8 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
-import type { Actor, GameScene } from "./scene/scene";
+import { lying, NO_PHASE2 } from "./scene/phase2";
+import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
@@ -91,7 +92,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     onView: receive,
     onEvent: (event) => {
       const alreadyShown = early.confirm(event, performance.now());
-      scene.react(event, alreadyShown ? "confirmed" : "server");
+      show(event, alreadyShown ? "confirmed" : "server");
       const view = client.view();
       if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? []);
       const slot = client.self()?.slot;
@@ -125,7 +126,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     const event = view && self && early.foresee(view, self, action, performance.now());
     if (event) {
-      scene.react(event, "early");
+      show(event, "early");
       audio.react(event, self.slot, view.players);
     }
     client.send(action);
@@ -239,6 +240,17 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }, signal);
   }
 
+  /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
+  function show(event: GameEvent, source: EventSource): void {
+    if (event.type === "shot" && event.weapon === "blunderbuss") {
+      if (source !== "confirmed") scene.blunderbuss(event.slot, event, client.view()?.weapons.blunderbuss ?? 1);
+      return;
+    }
+    scene.react(event, source);
+    const isPhase2 = event.type === "finish" || event.type === "perfectDodge" || event.type === "ricochet";
+    if (isPhase2 && source !== "confirmed" && !document.hidden) scene.reactPhase2(event);
+  }
+
   /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     if (!isWeapon(tool)) return;
@@ -246,7 +258,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const event = { type: "shot", slot: self.slot, weapon: tool, x, z, angle, distance: shotReach({ x, z, angle, aimDistance }, tool) } as const;
     early.fired(event, now);
     ownShots.add(event, now);
-    scene.react(event, "early");
+    if (tool === "blunderbuss") walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    show(event, "early");
     audio.react(event, self.slot, client.view()?.players ?? []);
   }
 
@@ -282,6 +295,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (feels(self.hp, seconds) && self.hp > 0) audio.ui("bitten");
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
+    // Standing inside the partner, the server nudges us out: show it now, the same way.
+    const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
+    if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
     if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
@@ -319,6 +335,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,
+      phase2: { ...NO_PHASE2, patches: lying(view.patches, view.secondsLeft) },
       van: vanTimes(view),
       stoves: view.stoves,
       crate: view.crate,

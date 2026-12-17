@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
-import { cuesFor, type Ears } from "./cues";
+import { cuesFor, type Ears, phase2Sound } from "./cues";
 
 const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
@@ -13,7 +13,7 @@ function first(event: GameEvent, from = ears) {
 
 test("your own actions are at full volume wherever they land", () => {
   expect(first({ type: "shot", slot: 0, weapon: "shooter", x: 0, z: 0, angle: 0, distance: 9 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
-  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, angle: 0, x: 8, z: 0 }).gain).toBe(1);
+  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, poise: 2, weak: false, armored: false, angle: 0, x: 8, z: 0 }).gain).toBe(1);
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 
@@ -70,11 +70,12 @@ test("a tip and a raise are celebrated, after what caused them", () => {
 
 test("every weapon, and every kind of enemy, sounds like itself", () => {
   const shot = { type: "shot", slot: 0, x: 0, z: 0, angle: 0, distance: 9 } as const;
-  const hit = { type: "hit", id: 1, slot: 0, damage: 5, angle: 0, x: 0, z: 0 } as const;
+  const hit = { type: "hit", id: 1, slot: 0, damage: 5, poise: 2, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
 
   expect((["shooter", "crossbow", "mortar"] as const).map((weapon) => first({ ...shot, weapon }).name)).toEqual(["shot", "shotCrossbow", "shotMortar"]);
   expect((["slug", "crow"] as const).map((enemy) => first({ ...hit, enemy }).name)).toEqual(["hit", "crowHit"]);
   expect(first({ ...hit, type: "killed", enemy: "crow" }).name).toBe("crowKilled");
+  expect([first({ ...hit, enemy: "slug", weak: true }).name, first({ ...hit, enemy: "slug", armored: true }).name]).toEqual(["weakHit", "clink"]);
 });
 
 test("a ping is never faint, and one about danger sounds different", () => {
@@ -97,4 +98,14 @@ test("a turret is heard from where it stands, and a wall that breaks from anywhe
 
   expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
+});
+
+describe("phase2Sound", () => {
+  test("a shot off armor clinks, a weak point rings, and a finishing blow has its own sound", () => {
+    const struck = { type: "struck", enemy: "beetle", id: 1, damage: 9, angle: 0, x: 0, z: 0 } as const;
+    expect(phase2Sound({ ...struck, weak: false, armored: true })).toBe("clink");
+    expect(phase2Sound({ ...struck, weak: true, armored: false })).toBe("weakHit");
+    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: true, x: 0, z: 0 })).toBe("finish");
+    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: false, x: 0, z: 0 })).toBe("spitterKilled");
+  });
 });
