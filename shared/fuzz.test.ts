@@ -9,13 +9,13 @@ import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapsho
 import { type CropId, type DishId, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
+import { isOpen, WORLD_BOUNDS } from "./world";
 import {
   CROPS,
   CROSSBOW,
   CROW,
   DAY_SECONDS,
   DUSK_SECONDS,
-  FARM_HALF_SIZE,
   GRID,
   KITCHEN,
   PLAYER_MAX_HP,
@@ -142,7 +142,8 @@ function everyNumber(value: unknown): readonly number[] {
 function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.byproducts, farm.crate, farm.order, farm.tech, farm.weapons, farm.report].flatMap(everyNumber);
   const stock = (["wall", "turret", "sprinkler"] as const).map((item) => inStock(farm, item));
-  const inside = ({ x, z }: Point, margin = 0) => Math.max(Math.abs(x), Math.abs(z)) <= FARM_HALF_SIZE + margin + 1e-9;
+  const inside = ({ x, z }: Point, margin = 0) =>
+    x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
   const rules: Readonly<Record<string, boolean>> = {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
     "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit),
@@ -150,7 +151,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
-    "someone left the farm": players.every((each) => inside(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "someone left the farm": players.every((each) => isOpen(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
 }

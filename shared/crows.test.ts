@@ -25,7 +25,7 @@ function film(start: World, seconds: number): readonly World[] {
 
 describe("a crow", () => {
   test("flies straight over the well, lands on a crop, eats it faster than a slug, and leaves for good", () => {
-    const start = haunted({ x: 2 * WELL.x - tileCenter(0).x, z: 2 * WELL.z - tileCenter(0).z });
+    const start = haunted({ x: 2 * WELL.x - tileCenter(0).x, z: 2 * WELL.z - tileCenter(0).z }, 1);
     const frames = film(start, 20);
 
     const overWell = frames.some(({ farm }) => farm.crows.some((crow) => Math.hypot(crow.x - WELL.x, crow.z - WELL.z) < 0.9 && crow.height === CROW.height));

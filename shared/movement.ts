@@ -1,3 +1,4 @@
+import { clampToOpen } from "./world";
 import { mapChanged, type MoveInput, type Player, type Point } from "./state";
 import { CONTACT_GAP, DOWNED_SPEED, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL } from "./tuning";
 
@@ -30,7 +31,7 @@ export function walk(from: Point, input: MoveInput, speed: number, seconds: numb
   const length = Math.hypot(input.x, input.z);
   if (length === 0) return from;
   const step = (speed * seconds) / length;
-  const wanted = { x: clampToFarm(from.x + input.x * step), z: clampToFarm(from.z + input.z * step) };
+  const wanted = clampToOpen({ x: from.x + input.x * step, z: from.z + input.z * step });
   // Someone already inside something may always walk out.
   if (solids.some((box) => isInside(from, box, PLAYER_RADIUS))) return wanted;
   const gap = PLAYER_RADIUS + CONTACT_GAP;
