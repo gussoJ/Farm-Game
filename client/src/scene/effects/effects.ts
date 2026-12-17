@@ -18,8 +18,7 @@ const SOLID_PIECES = 480;
 /** Splashes of the mortar that can be seen at once. */
 const STAINS = 16;
 const GLOWING_PIECES = 160;
-const PUFF_PIECES = 60;
-const PUFF_OPACITY = 0.8;
+const PUFF_PIECES = 80;
 /** Bursts per second off a crop being eaten, and off the board while chopping. */
 const NIBBLES = 3;
 const CHOPS = 5;
@@ -69,7 +68,8 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, can
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
-  const puffs = createParticles(wisp(), Object.assign(toonMaterial(), loose, { opacity: PUFF_OPACITY }), PUFF_PIECES);
+  // Solid and shaded like cartoon clouds, so overlapping puffs make one billow instead of see-through balls. They fade by shrinking.
+  const puffs = createParticles(wisp(), toonMaterial(), PUFF_PIECES);
   const glowing = createParticles(new OctahedronGeometry(1, 0), new MeshBasicMaterial(loose), GLOWING_PIECES);
   const numbers = createNumbers();
   const flashes = createMuzzleFlashes(muzzle);

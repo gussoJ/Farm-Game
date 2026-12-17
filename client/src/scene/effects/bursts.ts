@@ -52,7 +52,7 @@ export const PUFFS = {
   blast: { colors: tint(PALETTE.cream), count: 5, from: 0.08, out: 0.7, up: 0.7, size: 0.16, life: 0.4, gravity: -0.6, kind: "puff" },
   wet: { colors: [between(PALETTE.red, PALETTE.cream, 0.35)], count: 7, from: 0.5, out: 1.8, up: 0.9, size: 0.3, life: 0.5, gravity: -0.2, kind: "puff" },
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
-  smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.22), new Color(PALETTE.slate).multiplyScalar(0.3)], count: 16, from: 0.3, out: 1.3, up: 2.6, size: 0.34, life: 1.6, gravity: -1.4, kind: "puff" },
+  smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
 /** Gives off its own light. */
