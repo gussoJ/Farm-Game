@@ -24,7 +24,8 @@ function targetsOf({ slugs, crows, beetles, spitters }: Farm, { slot, struck }: 
   const at = (enemy: Point & { readonly id: number }): Point => seen.get(enemy.id) ?? enemy;
   const all: Target[] = [
     ...slugs.map((slug) => ({ enemy: "slug" as const, id: slug.id, ...at(slug), radius: SLUG.radius })),
-    ...(slot === null ? [] : crows.map((crow) => ({ enemy: "crow" as const, id: crow.id, ...at(crow), radius: CROW.radius }))),
+    // High up, crows are out of reach.
+    ...(slot === null ? [] : crows.filter(({ height }) => height < CROW.reachHeight).map((crow) => ({ enemy: "crow" as const, id: crow.id, ...at(crow), radius: CROW.radius }))),
     ...beetles.map((beetle) => ({ enemy: "beetle" as const, id: beetle.id, ...at(beetle), radius: beetleRadius(beetle) })),
     ...spitters.map((spitter) => ({ enemy: "spitter" as const, id: spitter.id, ...at(spitter), radius: SPITTER.radius })),
   ];

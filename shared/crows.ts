@@ -68,11 +68,13 @@ const circle: ActStep = (moved, crow, seconds) => {
 const lost = (moved: Moved, crow: Crow) => withCrow(moved, become(crow, "circle", { target: null }));
 const hasCrop = (farm: Farm, tile: number | null) => tile !== null && farm.tiles[tile]?.crop != null;
 
-const mark: ActStep = (moved, crow) => {
+/** It comes down within reach while it picks its crop. */
+const mark: ActStep = (moved, crow, seconds) => {
   if (!hasCrop(moved.farm, crow.target)) return lost(moved, crow);
-  if (!isOver(crow, CROW.markSeconds) || crow.target === null) return withCrow(moved, crow);
+  const lower = { ...crow, height: Math.max(CROW.markHeight, crow.height - CROW.climbSpeed * seconds) };
+  if (!isOver(crow, CROW.markSeconds) || crow.target === null) return withCrow(moved, lower);
   const dived = { type: "dived", id: crow.id, tile: crow.target, x: crow.x, z: crow.z } as const;
-  return withCrow({ ...moved, events: [...moved.events, dived] }, become(crow, "dive"));
+  return withCrow({ ...moved, events: [...moved.events, dived] }, become(lower, "dive"));
 };
 
 /** Straight down at the crop. Its low end, the last moment of the dive, hurts whoever stands in the way. */

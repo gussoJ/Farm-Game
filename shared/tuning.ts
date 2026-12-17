@@ -487,8 +487,12 @@ export const CROW = {
   speed: 4,
   /** Distance from the middle at which shots hit it, in meters. Generous, because it moves fast. */
   radius: 0.7,
-  /** How high it circles, in meters. */
-  height: 2.2,
+  /** How high it arrives and circles, in meters: out of reach of every shot. */
+  height: 4.5,
+  /** How low it comes down while it marks a crop, in meters. */
+  markHeight: 2.2,
+  /** Shots only reach crows lower than this, in meters. */
+  reachHeight: 3,
   /** Meters per second up or down. */
   climbSpeed: 3,
   /** How far from the middle of the farm it circles, in meters. */
