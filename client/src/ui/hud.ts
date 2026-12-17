@@ -1,13 +1,13 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
-import { KITCHEN, PLAYER_MAX_HP } from "../../../shared/tuning";
+import type { CropId, DishId, Farm, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
+import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
-import { onChange } from "./draw";
+import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
@@ -30,6 +30,7 @@ import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 /** Share of health below which a bar turns red. */
 const LOW_HEALTH = 0.35;
 const COPIED_MS = 2000;
+const BLINK_MS = 300;
 
 export interface HudState {
   readonly status: Status;
@@ -189,12 +190,33 @@ function createSigns() {
   };
 }
 
+/** A thin line under the health while running or dodging has used some up. It blinks when a dodge was wanted but is too dear. */
+function createStamina() {
+  const line = element("#stamina", HTMLElement);
+  const level = element("#stamina span", HTMLElement);
+  let stamina: number = STAMINA.max;
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.repeat || stamina >= ROLL.cost || element("#hud", HTMLElement).dataset["phase"] === "morning") return;
+    play(line, [{ opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], BLINK_MS);
+    line.classList.add("blink");
+    setTimeout(() => { line.classList.remove("blink"); }, BLINK_MS);
+  });
+  const draw = onChange<string>((share) => (level.style.transform = `scaleX(${share})`));
+  return (self: Player): void => {
+    stamina = self.stamina;
+    line.classList.toggle("shown", self.hp > 0 && stamina < STAMINA.max);
+    draw((stamina / STAMINA.max).toFixed(3));
+  };
+}
+
 /** The player's own body, and the tray. */
 function createBottom(options: Options) {
   const drawHealth = createBar("#health");
+  const drawStamina = createStamina();
   const drawTray = createTray(options);
   return (state: HudState): void => {
     drawHealth(Math.ceil(state.self.hp));
+    drawStamina(state.self);
     drawTray(state);
   };
 }
@@ -262,13 +284,15 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      drawNight(view, self, partner, pointAt);
+      // shortcut: View has no `tonight` until p1-player sends it in the snapshot header; until then the wave line stays empty.
+      const tonight = "tonight" in view ? (view as View & Pick<Farm, "tonight">).tonight : null;
+      drawNight(view, tonight, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
       drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
       const isBusy = drawSigns(state);
-      teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, false);
+      teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
     },

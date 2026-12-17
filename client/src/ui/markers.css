@@ -84,6 +84,31 @@
 #night-note.shown {
   opacity: 1;
   visibility: visible;
-  /* A gap between two slugs of one wave is no lull. */
-  transition-delay: 300ms;
+}
+#night-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+#night-note.loud {
+  font-size: 1.0625rem;
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 3px 0 var(--enamel-deep);
+}
+#night-note .from {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+}
+#night-note .from svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
