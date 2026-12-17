@@ -1,8 +1,9 @@
 import { strikeEnemy } from "./hits";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
-import { distance, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
-import { CROW, OBSTACLES, SLUG } from "./tuning";
+import { beetleRadius } from "./beetles";
+import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
+import { CROW, OBSTACLES, SLUG, SPITTER } from "./tuning";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
 const SHOT_STOPPERS: readonly Box[] = OBSTACLES.filter(({ stopsShots }) => stopsShots);
@@ -11,7 +12,7 @@ const SHOT_STOPPERS: readonly Box[] = OBSTACLES.filter(({ stopsShots }) => stops
 const LANDED = 1e-9;
 
 interface Target extends Point {
-  readonly enemy: "slug" | "crow";
+  readonly enemy: EnemyKind;
   readonly id: number;
   readonly radius: number;
 }
@@ -19,11 +20,13 @@ interface Target extends Point {
 /**
  * Everything this shot could hit, where its shooter sees it: a player sees enemies a moment late. Crows are too quick for turrets.
  */
-function targetsOf({ slugs, crows }: Farm, { slot, struck }: Shot, seen: ReadonlyMap<number, Point>): readonly Target[] {
+function targetsOf({ slugs, crows, beetles, spitters }: Farm, { slot, struck }: Shot, seen: ReadonlyMap<number, Point>): readonly Target[] {
   const at = (enemy: Point & { readonly id: number }): Point => seen.get(enemy.id) ?? enemy;
   const all: Target[] = [
     ...slugs.map((slug) => ({ enemy: "slug" as const, id: slug.id, ...at(slug), radius: SLUG.radius })),
     ...(slot === null ? [] : crows.map((crow) => ({ enemy: "crow" as const, id: crow.id, ...at(crow), radius: CROW.radius }))),
+    ...beetles.map((beetle) => ({ enemy: "beetle" as const, id: beetle.id, ...at(beetle), radius: beetleRadius(beetle) })),
+    ...spitters.map((spitter) => ({ enemy: "spitter" as const, id: spitter.id, ...at(spitter), radius: SPITTER.radius })),
   ];
   return all.filter(({ id }) => !struck.includes(id));
 }
@@ -93,7 +96,7 @@ export function flyShots(world: World, seconds: number): World {
       const knocked = gun.splash > 0 ? Math.atan2(target.z - z, target.x - x) : angle;
       const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot, from: shot.from });
       farm = struck.farm;
-      const survived = [...farm.slugs, ...farm.crows].some(({ id }) => id === target.id);
+      const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some(({ id }) => id === target.id);
       const { enemy, id } = target;
       const { damage, poise, weak, armored } = struck;
       events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle: knocked, x: target.x, z: target.z }, ...struck.events);

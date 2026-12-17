@@ -21,7 +21,7 @@ const HALF_WIDTH = { wall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0
 
 type Built = Pick<Farm, "structures">;
 
-const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box => ({
+export const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box => ({
   ...squareCenter(square),
   halfWidth: HALF_WIDTH[kind],
   halfDepth: HALF_WIDTH[kind],

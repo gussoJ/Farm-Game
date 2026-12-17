@@ -148,8 +148,8 @@ function startNight(world: World): World {
 }
 
 /** Every enemy has come, and is dead or gone. */
-function isNightOver({ phase, slugs, crows, slugsToCome, crowsToCome }: Farm): boolean {
-  return phase === "night" && slugs.length + crows.length + slugsToCome + crowsToCome === 0;
+function isNightOver({ phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome }: Farm): boolean {
+  return phase === "night" && slugs.length + crows.length + beetles.length + spitters.length + slugsToCome + crowsToCome === 0;
 }
 
 export function stepClock(world: World, seconds: number): World {

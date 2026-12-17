@@ -71,6 +71,12 @@ export interface Hazard extends Point {
   /** The enemy whose attack this is. */
   readonly by: number;
   readonly angle: number;
+  /** Meters it throws a player. Left out: HIT.knock. */
+  readonly throws?: number;
+  /** A ring that throws players away from its middle rather than along `angle`. */
+  readonly outward?: boolean;
+  /** Throws players to whichever side of `angle` they stand on, out of the way of what is coming. */
+  readonly aside?: boolean;
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */

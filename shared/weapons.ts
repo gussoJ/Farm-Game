@@ -129,7 +129,7 @@ export function fireTurrets(world: World, seconds: number): World {
     if (turret.kind !== "turret") return turret;
     const cooldown = Math.max(0, turret.cooldown - seconds);
     const post = squareCenter(turret.square);
-    const target = cooldown === 0 ? nearest(post, farm.slugs) : undefined;
+    const target = cooldown === 0 ? nearest(post, [...farm.slugs, ...farm.beetles, ...farm.spitters]) : undefined;
     if (!target || distance(post, target) > TURRET.range) return cooldown === turret.cooldown ? turret : { ...turret, cooldown };
     const angle = Math.atan2(target.z - post.z, target.x - post.x);
     shots.push({ ...post, from: post, slot: null, gun: TURRET_GUN, angle, speed: TURRET.speed, seconds: TURRET.range / TURRET.speed, struck: [] });
