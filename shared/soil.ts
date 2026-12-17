@@ -1,4 +1,5 @@
 // Soil, neighbors and quality: what a tile remembers, and how a crop is judged as it ripens.
+import { plantedTiles } from "./enemies";
 import { isReady } from "./field";
 import { staler } from "./quality";
 import { nextRandom } from "./random";
@@ -87,4 +88,14 @@ export function dawnTiles(farm: Pick<Farm, "tiles" | "random">): Pick<Farm, "til
     const [judged, next] = ripen(tiles, index, random);
     return { tiles: tiles.map((tile, at) => (at === index ? judged : tile)), random: next };
   }, { tiles: grown, random: farm.random });
+}
+
+/** The crops slugs will go for: not those right next to a grown marigold, unless there are no others. */
+export function edibleTiles(farm: Pick<Farm, "tiles">): ReturnType<typeof plantedTiles> {
+  const planted = plantedTiles(farm);
+  const shunned = new Set(
+    farm.tiles.flatMap((tile, index) => (tile.guard?.kind === "marigold" && isGuardGrown(tile) ? neighborsOf(index) : [])),
+  );
+  const welcome = planted.filter(({ tile }) => !shunned.has(tile));
+  return welcome.length > 0 ? welcome : planted;
 }

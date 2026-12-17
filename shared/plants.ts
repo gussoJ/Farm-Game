@@ -1,20 +1,9 @@
 // Defensive plants at work: marigolds keep slugs off their neighbors, thornbushes prick, puffballs burst.
-import { plantedTiles } from "./enemies";
 import { strikeEnemy } from "./hits";
-import { cleared, isGuardGrown, neighborsOf } from "./soil";
+import { cleared, isGuardGrown } from "./soil";
 import { distance, type Farm, type GameEvent, type Gun, type Player, type Point, type Thorn, type World } from "./state";
 import { BUILD_REACH, DEFENSES, PUFFBALL, THORN } from "./tuning";
 import { isBuildableGround, squareCenter, tileCenter } from "./world";
-
-/** The crops slugs will go for: not those right next to a grown marigold, unless there are no others. */
-export function edibleTiles(farm: Pick<Farm, "tiles">): ReturnType<typeof plantedTiles> {
-  const planted = plantedTiles(farm);
-  const shunned = new Set(
-    farm.tiles.flatMap((tile, index) => (tile.guard?.kind === "marigold" && isGuardGrown(tile) ? neighborsOf(index) : [])),
-  );
-  const welcome = planted.filter(({ tile }) => !shunned.has(tile));
-  return welcome.length > 0 ? welcome : planted;
-}
 
 const PRICK: Gun = { damage: THORN.damage, cooldown: 0, pierces: false, splash: 0, slowSeconds: THORN.slowSeconds };
 const PUFF: Gun = { damage: PUFFBALL.damage, cooldown: 0, pierces: false, splash: PUFFBALL.radius, slowSeconds: PUFFBALL.slowSeconds };

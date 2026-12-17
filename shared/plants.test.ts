@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { edibleTiles, growThorns, sowThorn, stepPlants } from "./plants";
+import { growThorns, sowThorn, stepPlants } from "./plants";
+import { edibleTiles } from "./soil";
 import { EMPTY_TILE, type Farm, type Guard, type Tile, type World } from "./state";
 import { aCrow, aSlug, bareFarm, playerIn, testWorld } from "./testWorld";
 import { DEFENSES, PUFFBALL, SHOOTER, SLUG, THORN, TILE_COUNT } from "./tuning";
