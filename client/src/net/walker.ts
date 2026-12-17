@@ -68,7 +68,7 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
     },
 
     /** Our own shot pushed us back. */
-    kick: (by: Point, at: number): void => prediction.kick(by, at),
+    kick: (by: Point, at: number): void => { prediction.kick(by, at); },
 
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,
