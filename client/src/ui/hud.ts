@@ -25,10 +25,10 @@ import { purchaseOf } from "./shop";
 import { createSky } from "./sky";
 import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
+import { isLow } from "./health";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
-const LOW_HEALTH = 0.35;
 const COPIED_MS = 2000;
 const BLINK_MS = 300;
 
@@ -99,7 +99,7 @@ function createBar(selector: string) {
   return onChange<number>((hp) => {
     const share = hp / PLAYER_MAX_HP;
     level.style.transform = `scaleX(${share})`;
-    bar.classList.toggle("low", share <= LOW_HEALTH);
+    bar.classList.toggle("low", isLow(hp));
     bar.ariaValueMax = String(PLAYER_MAX_HP);
     bar.ariaValueNow = String(hp);
   });
@@ -219,8 +219,10 @@ function createBottom(options: Options) {
   const drawHealth = createBar("#health");
   const drawStamina = createStamina(options.signal);
   const drawTray = createTray(options);
+  const hud = element("#hud", HTMLElement);
   return (state: HudState): void => {
     drawHealth(Math.ceil(state.self.hp));
+    hud.classList.toggle("hurting", isLow(state.self.hp));
     drawStamina(state.self);
     drawTray(state);
   };

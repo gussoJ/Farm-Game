@@ -196,9 +196,18 @@
   display: grid;
   gap: 4px;
 }
+/* Sturdy enough to read from the corner of an eye in a fight. */
 #health {
-  width: 200px;
-  height: 10px;
+  width: 240px;
+  height: 16px;
+  padding: 3px;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 4px 0 3px var(--enamel-deep);
+}
+#health span {
+  border-radius: 7px;
 }
 /* A thin line under the health, only while running or dodging has used some up. */
 #stamina {

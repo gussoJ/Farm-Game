@@ -7,10 +7,13 @@ import { placeFrom } from "./mix";
 import { createMusic } from "./music";
 import { calling, nightLoops } from "./night";
 import { createPlayer } from "./player";
+import { isLow } from "../ui/health";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
 const DUSK_BELL_WAIT = 1.4;
+/** Time between heartbeats while hurt badly, in milliseconds. */
+const HEARTBEAT_MS = 900;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -45,6 +48,7 @@ export function createAudio(settings: SettingsStore) {
   let pots: readonly (Pot | null)[] = [];
   let flock: readonly Crow[] = [];
   let wasWinded = false;
+  let lastBeat = -Infinity;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
     for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
       player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
@@ -95,8 +99,8 @@ export function createAudio(settings: SettingsStore) {
       music.setPhase(null);
     },
 
-    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, and a puff when your stamina runs out. */
-    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number }, other: Point | null): void {
+    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, a puff when your stamina runs out, and a heartbeat while badly hurt. */
+    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly hp?: number }, other: Point | null): void {
       self = you;
       partner = other;
       const landed = step(you);
@@ -105,6 +109,11 @@ export function createAudio(settings: SettingsStore) {
       const winded = you.stamina !== undefined && you.stamina <= 0;
       if (winded && !wasWinded) player.play("winded");
       wasWinded = winded;
+      const now = performance.now();
+      if (you.hp !== undefined && isLow(you.hp) && now - lastBeat > HEARTBEAT_MS) {
+        player.play("heartbeat");
+        lastBeat = now;
+      }
     },
   };
 }
