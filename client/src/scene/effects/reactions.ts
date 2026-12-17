@@ -23,7 +23,8 @@ const ABOVE_POT = 1.4;
 const WELL_RIM = 1;
 const WALL_MIDDLE = 0.5;
 /** What a mortar leaves on the ground, as a share of how far it burst, and for how many seconds. */
-const STAIN = { color: new Color(PALETTE.red), size: 0.86, strength: 0.85, life: 9 } as const;
+// Wet soil, not red: red on the ground means a warning everywhere else.
+const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 2.6 } as const;
 /** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
 const BITES = 7;
 /** Drops a second off a flying tomato. */

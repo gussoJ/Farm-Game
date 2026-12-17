@@ -49,10 +49,12 @@ describe("chopping", () => {
     expect(playerIn(applyAction(before, 0, hold(dish)), 0).chopping).toBeNull();
   });
 
-  test("only one player can use the board at a time", () => {
+  test("only one player can use the board at a time: whoever held first goes on chopping", () => {
     const first = applyAction(testWorld({ farm: stocked, one: atBoard, two: atBoard }), 0, hold("soup"));
+    const second = applyAction(applyAction(first, 1, hold("soup")), 1, letGo);
 
     expect(playerIn(applyAction(first, 1, hold("soup")), 1).chopping).toBeNull();
+    expect(playerIn(second, 0).chopping).not.toBeNull();
   });
 
   test("two dishes cannot be made from the same crops", () => {

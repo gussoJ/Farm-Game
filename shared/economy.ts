@@ -110,11 +110,16 @@ export function orderFor(day: number, random: number): readonly [order: DishCoun
   return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
 }
 
+/** Seeds and upgrades can be bought at any time but at night, when there is fighting to do. */
+export function isShopOpen(phase: Farm["phase"]): boolean {
+  return phase !== "night";
+}
+
 export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: CropId, count: number): World {
   const { farm } = world;
   const price = CROPS[crop].seedPrice * count;
   const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
-  if (farm.phase !== "morning" || !isFairCount || price > farm.money) return world;
+  if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money) return world;
   return {
     ...world,
     farm: { ...farm, money: farm.money - price, seeds: { ...farm.seeds, [crop]: farm.seeds[crop] + count } },
