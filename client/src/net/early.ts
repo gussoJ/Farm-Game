@@ -10,6 +10,12 @@ import { worldOf } from "./farmClient";
 const WAIT_MS = { least: 1000, most: 4000 } as const;
 /** How many round trips an answer may take. */
 const WAIT_PINGS = 4;
+/**
+ * Work held for, such as chopping, is believed for a shorter time: a refusal (a partner took the board first) is
+ * otherwise shown as progress the server does not have. In milliseconds, and round trips.
+ */
+const STARTED_MS = { least: 300, most: 1000 } as const;
+const STARTED_PINGS = 2;
 
 interface Guess {
   readonly action: Action;
@@ -45,7 +51,8 @@ export function createEarly(ping: () => number | null = () => null) {
   const forgetOld = (now: number) => {
     const wait = Math.min(WAIT_MS.most, Math.max(WAIT_MS.least, (ping() ?? WAIT_MS.most) * WAIT_PINGS));
     if (guesses.some(({ madeAt }) => now - madeAt > wait)) guesses = guesses.filter(({ madeAt }) => now - madeAt <= wait);
-    if (started && now - started.madeAt > wait) started = null;
+    const startedWait = Math.min(STARTED_MS.most, Math.max(STARTED_MS.least, (ping() ?? STARTED_MS.most) * STARTED_PINGS));
+    if (started && now - started.madeAt > startedWait) started = null;
   };
 
   /** Does every unanswered action on top of what the server last said. */
