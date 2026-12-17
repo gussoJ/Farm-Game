@@ -321,7 +321,7 @@ export const SLUG = {
   /** Health on the first night. */
   hp: 52,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 6,
+  hpPerDay: 5,
   /** Most health a slug can have. */
   maxHp: 140,
   /** Meters per second on the first night. */
@@ -331,7 +331,7 @@ export const SLUG = {
   /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
   maxSpeed: 1.6,
   /** Seconds to eat one crop. */
-  eatSeconds: 5,
+  eatSeconds: 8,
   /** Distance from the middle at which shots hit it and it can bite, in meters. */
   radius: 0.55,
   /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
@@ -445,7 +445,7 @@ export const NIGHT_MAX_CROWS = 5;
 /** Most of a night's enemies that can be crows, as a share. */
 export const NIGHT_CROW_SHARE = 0.4;
 /** Enemies come for the crops: at most this many for each one planted. Each eats one, so part of the field always survives. */
-export const NIGHT_ENEMIES_PER_CROP = 2 / 3;
+export const NIGHT_ENEMIES_PER_CROP = 0.6;
 /** Fewest enemies in one night, however empty the field is. */
 export const NIGHT_MIN_ENEMIES = 2;
 /** Each tech tier a farm has reached makes its nights as hard as this many days later. */
@@ -465,6 +465,8 @@ export const FIRST_WAVE_SECONDS = 8;
 export const WAVE_LULL_ENEMIES = 1;
 /** Seconds of pause before each wave, to breathe and move to its way in. The horn sounds as it begins. */
 export const WAVE_WARNING_SECONDS = 6;
+/** Seconds a wave has the farm to itself before a lull can start the pause, so a small wave is still a fight. */
+export const WAVE_SHORTEST_SECONDS = 15;
 /** Day one teaches the lunge: one slow bold slug a wave, then three at once. */
 export const DAY_ONE_SLUGS = [1, 1, 1, 3] as const;
 /** Share of a night's slugs of each temper, and the first day each can come. */
@@ -477,10 +479,12 @@ export const TEMPERS = {
 export const HUNT_BOLD_SHARE = 1;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
-/** A swarm night: small slugs that fall to two seeds, and crawl this much faster. */
-export const SWARM = { hp: 10, speed: 1.4 } as const;
+/** A swarm night: small slugs that fall to two seeds, crawl this much faster and come this many times as many. */
+export const SWARM = { hp: 10, speed: 1.4, count: 1.6 } as const;
+/** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
+export const NIGHT_MOST_PER_CROP = 2 / 3;
 /** A siege night: its slugs have this much of the usual health. */
-export const SIEGE_HP = 1.6;
+export const SIEGE_HP = 1.25;
 /** Meters between slugs that come in through the same way together. */
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */

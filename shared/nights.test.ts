@@ -4,7 +4,7 @@ import { enemiesTonight } from "./phases";
 import { stepWorld } from "./simulation";
 import type { Farm, GameEvent, Night, Tile, World } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_ENEMIES_PER_CROP, TICK_HZ, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
+import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
 const away = { x: 11, z: -11 };
 const growing: Tile = { crop: "carrot", grown: 1, watered: false };
@@ -26,6 +26,13 @@ describe("a night's plan", () => {
   test("is a small swarm on day one, a pincer on day two and the first raid on day three", () => {
     expect([1, 2, 3].map((day) => planNight(farmOn(day))[0].kind)).toEqual(["swarm", "pincer", "raid"]);
     expect(planNight(farmOn(1))[0].waves.every((wave) => wave.crows === 0)).toBe(true);
+  });
+
+  test("as a swarm brings more slugs than other nights, since each falls to two seeds", () => {
+    const nights = Array.from({ length: 30 }, (_, seed) => planNight(farmOn(6, 24, { random: seed + 1 }))[0]);
+    const slugs = (kind: string) => nights.filter((night) => night.kind === kind).map((night) => night.waves.flatMap((wave) => wave.slugs).length);
+
+    expect(Math.min(...slugs("swarm"))).toBeGreaterThan(Math.max(...slugs("pincer")));
   });
 
   test("is never the same kind twice in a row after that", () => {
@@ -54,9 +61,9 @@ describe("a night's plan", () => {
     for (let day = 1; day <= 40; day += 1) {
       for (const crops of [3, 6, 12, 24]) {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
-        expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_ENEMIES_PER_CROP));
+        expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
         const usual = enemiesTonight({ day, tech: turrets }, crops);
-        if (day > 1) expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+        if (day > 1 && tonight.kind !== "swarm") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
       }
     }
   });
@@ -110,7 +117,7 @@ describe("a night", () => {
 
   test("after a wave is nearly beaten, pauses about six seconds, announced as the pause begins", () => {
     const [tonight] = planNight(farmOn(6));
-    const cleared = testWorld({ farm: { ...QUIET_NIGHT, tonight: { ...tonight, next: 1, countdown: 30 }, tiles: planted(24), slugsToCome: 9 }, one: away, two: away });
+    const cleared = testWorld({ farm: { ...QUIET_NIGHT, tonight: { ...tonight, next: 1, countdown: 15 }, tiles: planted(24), slugsToCome: 9 }, one: away, two: away });
 
     const frames = film(cleared, WAVE_WARNING_SECONDS + 0.2);
 
@@ -119,9 +126,19 @@ describe("a night", () => {
     expect(frames.findIndex((frame) => frame.farm.tonight?.next === 2) / TICK_HZ).toBeCloseTo(WAVE_WARNING_SECONDS, 0);
   });
 
+  test("gives a wave that just came a fair fight before the pause, however small it is", () => {
+    const [tonight] = planNight(farmOn(6));
+    const after = tonight.waves[1]?.after ?? 0;
+    const justCame = testWorld({ farm: { ...QUIET_NIGHT, tonight: { ...tonight, next: 1, countdown: after }, tiles: planted(24), slugs: [aSlug({ x: 11, z: 11 })] }, one: away, two: away });
+
+    const frames = film(justCame, WAVE_SHORTEST_SECONDS - 1);
+
+    expect(frames.flatMap((frame) => frame.events).filter((event) => event.type === "waveComing")).toEqual([]);
+  });
+
   test("sends the next wave early once at most one enemy is left, after the warning", () => {
     const [tonight] = planNight(farmOn(6));
-    const waiting = { ...tonight, next: 1, countdown: 30 };
+    const waiting = { ...tonight, next: 1, countdown: 15 };
     const quiet = testWorld({ farm: { ...QUIET_NIGHT, tonight: waiting, tiles: planted(24), slugs: [aSlug({ x: 11, z: 11 })], slugsToCome: 9 }, one: away, two: away });
 
     expect(run(quiet, WAVE_WARNING_SECONDS - 0.2).farm.tonight?.next).toBe(1);

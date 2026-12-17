@@ -7,8 +7,8 @@ import { ENTRANCES, entranceById } from "./world";
 import {
   CROW,
   DAY_ONE_SLUGS,
-  NIGHT_ENEMIES_PER_CROP,
   NIGHT_MIN_ENEMIES,
+  NIGHT_MOST_PER_CROP,
   FIRST_WAVE_SECONDS,
   HUNT_BOLD_SHARE,
   RAID_CROWS,
@@ -17,6 +17,7 @@ import {
   SWARM,
   TEMPERS,
   WAVE_LULL_ENEMIES,
+  WAVE_SHORTEST_SECONDS,
   WAVE_WARNING_SECONDS,
   WAVES,
 } from "./tuning";
@@ -110,9 +111,10 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const [kind, afterKind] = kindOf(farm.day, farm.tonight?.kind, farm.random);
   const usual = enemiesTonight(farm, planted);
   const crows = kind === "raid" ? Math.min(usual.slugs + usual.crows - 1, usual.crows * RAID_CROWS) : usual.crows;
-  const slugs = usual.slugs + usual.crows - crows;
+  const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
+  const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : 1)));
   const [ways, afterWays] = waysIn(kind, afterKind);
-  const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
+  const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
   let random = afterWays;
   const waves = WAVES.map((wave, index): Wave => {
@@ -178,11 +180,12 @@ export function stepWaves(moved: Moved, seconds: number): Moved {
   const night = moved.farm.tonight;
   if (!night || night.next >= night.waves.length) return moved;
   const { slugs, crows } = moved.farm;
-  const isQuiet = slugs.filter((slug) => !slug.full).length + crows.filter((crow) => !crow.full).length <= WAVE_LULL_ENEMIES;
+  const wave = night.waves[night.next];
+  const hasHadItsTime = night.next === 0 || (wave?.after ?? 0) - night.countdown >= WAVE_SHORTEST_SECONDS;
+  const isQuiet = hasHadItsTime && slugs.filter((slug) => !slug.full).length + crows.filter((crow) => !crow.full).length <= WAVE_LULL_ENEMIES;
   const before = isQuiet ? Math.min(night.countdown, WAVE_WARNING_SECONDS + seconds) : night.countdown;
   const countdown = before - seconds;
   if (countdown <= 1e-9) return sendWave(moved, night);
-  const wave = night.waves[night.next];
   const warn = wave && before > WAVE_WARNING_SECONDS && countdown <= WAVE_WARNING_SECONDS;
   const events = warn ? [...moved.events, { type: "waveComing", wave: night.next, from: wave.from, seconds: countdown } as const] : moved.events;
   return { ...moved, farm: { ...moved.farm, tonight: { ...night, countdown } }, events };
