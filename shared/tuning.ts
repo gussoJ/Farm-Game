@@ -222,6 +222,8 @@ export const KITCHEN_REACH = 1.6;
 // --- The order and the van ---
 /** Seconds into the day when the van arrives. It stays until the day ends. */
 export const VAN_ARRIVES = 210;
+/** Seconds after the whole order is in the crate until the van comes for it, if that is before its usual time. */
+export const VAN_EARLY_SECONDS = 6;
 /** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
 export const PAY_FALL_SECONDS = 90;
 /** Lowest share of the price the van pays. */

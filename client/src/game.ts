@@ -17,6 +17,7 @@ import { createServerClock, createTrack, type Track } from "./net/interpolation"
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
 import type { Actor, GameScene } from "./scene/scene";
+import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
@@ -318,6 +319,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,
+      van: vanTimes(view),
       stoves: view.stoves,
       crate: view.crate,
     });

@@ -19,18 +19,27 @@ import {
 
 export const DISH_IDS = Object.keys(DISHES) as readonly DishId[];
 
-/** Seconds until the van arrives. Negative once it is here. */
-export function secondsUntilVan(secondsLeft: number): number {
-  return VAN_ARRIVES - (DAY_SECONDS - secondsLeft);
+/** What it takes to know when the van comes. Without a report, it comes at its usual time. */
+type VanClock = Pick<Farm, "phase" | "secondsLeft"> & { readonly report?: Pick<Farm["report"], "vanComes"> };
+
+/** Seconds into the day when the van comes: early for an order that is already full, or at its usual time. */
+export function vanArrives({ report }: Pick<VanClock, "report">): number {
+  // Saves from before the early van have no vanComes at all.
+  return report?.vanComes ?? VAN_ARRIVES;
 }
 
-export function vanIsHere({ phase, secondsLeft }: Pick<Farm, "phase" | "secondsLeft">): boolean {
-  return phase === "day" && secondsUntilVan(secondsLeft) <= 0;
+/** Seconds until the van arrives. Negative once it is here. */
+export function secondsUntilVan(secondsLeft: number, arrives = VAN_ARRIVES): number {
+  return arrives - (DAY_SECONDS - secondsLeft);
+}
+
+export function vanIsHere(farm: VanClock): boolean {
+  return farm.phase === "day" && secondsUntilVan(farm.secondsLeft, vanArrives(farm)) <= 0;
 }
 
 /** The share of the price the van pays right now. */
-export function payRate(secondsLeft: number): number {
-  const late = Math.max(0, -secondsUntilVan(secondsLeft));
+export function payRate(secondsLeft: number, arrives = VAN_ARRIVES): number {
+  const late = Math.max(0, -secondsUntilVan(secondsLeft, arrives));
   return Math.max(PAY_FLOOR, 1 - ((1 - PAY_FLOOR) * late) / PAY_FALL_SECONDS);
 }
 
@@ -41,7 +50,7 @@ export function fullPrice({ raises }: Pick<Farm, "raises">, dish: DishId): numbe
 
 /** Money for handing over a dish now. Nothing if the van is still on its way, or gone. */
 export function payNow(farm: Farm, dish: DishId): number {
-  return vanIsHere(farm) && farm.report.orderMet === null ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft)) : 0;
+  return vanIsHere(farm) && farm.report.orderMet === null ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
 }
 
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
@@ -80,7 +89,12 @@ export function sendVanOff(world: World): World {
   const raised = raises > farm.raises;
   return {
     ...world,
-    farm: { ...farm, raises, streak: complete ? 0 : streak, report: { ...farm.report, orderMet, raised } },
+    farm: {
+      ...farm,
+      raises,
+      streak: complete ? 0 : streak,
+      report: { ...farm.report, orderMet, raised, vanLeaves: Math.min(DAY_SECONDS, Math.round(DAY_SECONDS - farm.secondsLeft)) },
+    },
     events: [...world.events, { type: "vanLeft", orderMet, raised }],
   };
 }
