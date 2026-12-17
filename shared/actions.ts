@@ -25,15 +25,20 @@ import { buyTech, canSize } from "./tech";
 import { CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { ammoFor, gunOf, isWeapon } from "./weapons";
 
+/** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
+interface Seen {
+  readonly seen?: number;
+}
+
 export type Action =
-  /** `seq` counts up, so the client can match server positions to its own prediction. */
-  | ({ readonly type: "move" | "roll"; readonly seq: number } & MoveInput)
+  /** `seq` counts up, so the client can match server positions to its own prediction. `sprint`: Shift is held. */
+  | ({ readonly type: "move" | "roll"; readonly seq: number; readonly sprint?: boolean } & MoveInput & Seen)
   /** `distance` is how many meters away the player points. */
-  | { readonly type: "aim"; readonly angle: number; readonly distance: number }
+  | ({ readonly type: "aim"; readonly angle: number; readonly distance: number } & Seen)
   | { readonly type: "tool"; readonly tool: Tool }
   | { readonly type: "use"; readonly tool: "seeds"; readonly tile: number; readonly crop: CropId }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
-  | { readonly type: "shoot"; readonly down: boolean }
+  | ({ readonly type: "shoot"; readonly down: boolean } & Seen)
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }

@@ -1,11 +1,11 @@
 import type { Player } from "../../../shared/state";
-import { ROLL } from "../../../shared/tuning";
+import { STAMINA } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element } from "./elements";
 
-/** How far a player has recovered from a roll, from 0 to 1. Null once the next one is possible. */
-export function rollRecovery({ rollCooldown }: Pick<Player, "rollCooldown">): number | null {
-  return rollCooldown > 0 ? 1 - Math.min(1, rollCooldown / ROLL.cooldown) : null;
+/** How much stamina a player has, from 0 to 1. Null while it is full. */
+export function rollRecovery({ stamina }: Pick<Player, "stamina">): number | null {
+  return stamina < STAMINA.max ? stamina / STAMINA.max : null;
 }
 
 /** A small dial next to the health bar. It is there only while the next roll is not. */

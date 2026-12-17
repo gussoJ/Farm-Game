@@ -24,8 +24,6 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
   let ground: Ground = { speed: 0, solids: [] };
   let keys = STANDING;
   let rollEnds: number | null = null;
-  /** The server remembers the last roll through a reconnect, and refuses the next one until it has been rested off. */
-  let rolledAt = startedAt - (ROLL.cooldown - start.rollCooldown) * 1000;
   let last = startedAt;
 
   function land(end: number): void {
@@ -64,10 +62,9 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
 
     /** Rolls the way the player walks, or else the way they face. Does nothing while still catching their breath. */
     roll(facing: number, now: number): void {
-      if (now - rolledAt < ROLL.cooldown * 1000) return;
+      if (rollEnds !== null) return;
       advance(now);
       const direction = rollDirection(keys, facing);
-      rolledAt = now;
       rollEnds = now + ROLL_MS;
       send({ type: "roll", ...direction, seq: prediction.setInput(direction, now) });
     },

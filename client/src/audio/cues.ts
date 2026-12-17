@@ -34,6 +34,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "turretShot":
     case "burst":
     case "pinged":
+    case "hurt":
       return event;
     case "placed":
     case "pickedUp":
@@ -87,6 +88,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
+    case "hurt":
+      return "bitten";
     default:
       return event.type;
   }

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { solidsOf } from "../../../shared/structures";
 import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
@@ -117,16 +117,7 @@ describe("a predicted roll", () => {
     expect(correction([333, "roll"])).toBeLessThan(oneTickOfWalking * 1.5);
   });
 
-  test("again as soon as the client's own clock allows is never refused, even if the second message is faster", () => {
-    const keys: readonly Key[] = [[0, "roll"], [ROLL.cooldown * 1000, "roll"]];
-    // The first message takes long, the next ones do not.
-    const delay = (count: number) => (count === 1 ? 180 : 40);
 
-    const { path, rolled } = play(keys, 3000, { delay });
-
-    expect(rolled).toBe(2);
-    expect(error(path)).toBeLessThan(1e-9);
-  });
 
   test("stops at a wall someone built, without ever being pulled back out of it", () => {
     const square = squareAt({ x: OPEN.x, z: OPEN.z - 2.5 });
@@ -140,20 +131,7 @@ describe("a predicted roll", () => {
     expect(error(path)).toBeLessThan(1e-9);
   });
 
-  test("a second roll waits until the first has been rested off", () => {
-    const { rolled } = play([[0, "roll"], [ROLL.cooldown * 500, "roll"]], 2500, { delay: even(40) });
 
-    expect(rolled).toBe(1);
-  });
 
-  test("right after rejoining still waits for the breath the server remembers", () => {
-    const send = vi.fn();
-    const walker = createWalker({ ...playerIn(testWorld(), 0), rollCooldown: ROLL.cooldown }, 5000, send);
 
-    walker.roll(0, 5100);
-    expect(send).not.toHaveBeenCalled();
-
-    walker.roll(0, 5000 + ROLL.cooldown * 1000);
-    expect(send).toHaveBeenCalledOnce();
-  });
 });
