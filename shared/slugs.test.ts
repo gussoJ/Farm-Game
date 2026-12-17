@@ -80,9 +80,9 @@ describe("a slug", () => {
   });
 
   test("cannot hurt a player in the middle of a roll", () => {
-    const lunging = night([aSlug({ act: "lunge", angle: 0 })], { x: 1, z: 0, roll: 6 });
+    const lunging = night([aSlug({ act: "lunge", angle: 0 })], { x: 1, z: 0, roll: 1 });
 
-    expect(playerIn(run(lunging, 0.25), 0).hp).toBe(PLAYER_MAX_HP);
+    expect(playerIn(run(lunging, 0.2), 0).hp).toBe(PLAYER_MAX_HP);
   });
 
   test("is stunned out of its windup by a bolt, but not by a seed", () => {

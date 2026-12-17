@@ -77,12 +77,12 @@ describe("a crow", () => {
 
   test("hurts whoever stands on the crop it dives at, but not someone who rolls", () => {
     const crop = tileCenter(9);
-    const diving = haunted({ x: crop.x - 5, z: crop.z, act: "dive", target: 9, height: CROW.height });
+    const diving = haunted({ x: crop.x - 1.5, z: crop.z, act: "dive", target: 9, height: CROW.height });
 
     expect(playerIn(run(diving, 1), 0).hp).toBe(PLAYER_MAX_HP);
     expect(playerIn(run({ ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop } : each)) }, 1), 0).hp).toBeLessThan(PLAYER_MAX_HP - CROW.diveDamage / 3);
-    const rolling = { ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop, roll: 20 } : each)) };
-    expect(playerIn(run(rolling, 0.5), 0).hp).toBe(PLAYER_MAX_HP);
+    const rolling = { ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop, roll: 1 } : each)) };
+    expect(playerIn(run(rolling, 0.2), 0).hp).toBe(PLAYER_MAX_HP);
   });
 
   test("goes back to circling if its crop is harvested before it lands", () => {

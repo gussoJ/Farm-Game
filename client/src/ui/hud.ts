@@ -34,7 +34,10 @@ const COPIED_MS = 2000;
 export interface HudState {
   readonly status: Status;
   readonly view: View;
+  /** Predicted: stamina, sprinting, roll and safe are this very frame's. */
   readonly self: Player;
+  /** A dodge was just refused for want of stamina: blink the bar, with a dry sound. */
+  readonly tired: boolean;
   readonly partner: Player | undefined;
   readonly secondsLeft: number;
   /** Since the last frame. */

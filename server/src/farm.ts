@@ -216,7 +216,7 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const still = { input: { x: 0, z: 0 }, roll: 0, queued: [] } as const;
+    const still = { input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 }, knock: { x: 0, z: 0 }, roll: 0, queued: [] } as const;
     const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     this.away.set(session.token, { ...leaving, ...idle });
