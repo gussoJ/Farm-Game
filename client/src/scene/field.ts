@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   Color,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -13,18 +14,21 @@ import {
   Vector3,
 } from "three";
 import { growthStage, type GrowthStage, tileCenter } from "../../../shared/field";
-import type { CropId, Tile } from "../../../shared/state";
+import { type CropId, EMPTY_TILE, type Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
-import { paint, toonMaterial } from "../art/toon";
+import { paint } from "../art/toon";
 import { createCrops, LOOK } from "./crops";
 import { popScale } from "./effects/feel";
+import { soilColor, soilMaterial } from "./soilLook";
 
 const TILE_COUNT = FIELD_COLUMNS * FIELD_ROWS;
 /** How quickly soil darkens, per second. */
 const SOAK_RATE = 9;
+/** How quickly soil changes from one level to the next, and compost fades in, per second. */
+const SOIL_RATE = 2.5;
 /** Share of the pop to skip when a plant only grew, because it was already there. */
 const GROWN_HEAD_START = 0.09;
 /** How a crop shivers while something eats it: how far in radians, how fast, and for how long after each bite. */
@@ -82,14 +86,15 @@ function frame(): Mesh {
 
 export function createField(models: Models) {
   const group = new Group();
-  const soil = new InstancedMesh(furrows(), toonMaterial(), TILE_COUNT);
+  const soilTime = { value: 0 };
+  const soil = new InstancedMesh(furrows(), soilMaterial(soilTime), TILE_COUNT);
+  const ground = new InstancedBufferAttribute(new Float32Array(TILE_COUNT * 4), 4);
+  soil.geometry.setAttribute("_ground", ground);
   soil.receiveShadow = true;
   const crops = createCrops(models);
   const highlight = frame();
   group.add(soil, crops.group, highlight);
 
-  const dry = new Color(PALETTE.soil);
-  const wet = new Color(PALETTE.mud);
   const color = new Color();
   const matrix = new Matrix4();
   const up = new Vector3(0, 1, 0);
@@ -101,10 +106,11 @@ export function createField(models: Models) {
   const tiles = Array.from({ length: TILE_COUNT }, (_, index) => {
     const { x, z } = tileCenter(index);
     soil.setMatrixAt(index, matrix.makeTranslation(x, 0, z));
-    soil.setColorAt(index, dry);
+    soil.setColorAt(index, soilColor(EMPTY_TILE.soil, 0, new Color()));
+    ground.setXYZW(index, EMPTY_TILE.soil, 0, 0, hash(index, 11));
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, look: "", age: 0, shiver: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0 };
   });
 
   function placeCrop(drawn: (typeof tiles)[number], crop: CropId, stage: GrowthStage, tile: number): void {
@@ -125,13 +131,18 @@ export function createField(models: Models) {
     },
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
       const ease = 1 - Math.exp(-SOAK_RATE * seconds);
+      const settle = 1 - Math.exp(-SOIL_RATE * seconds);
       time += seconds;
+      soilTime.value = time;
       crops.clear();
       current.forEach((tile, index) => {
         const drawn = tiles[index];
         if (!drawn) return;
         drawn.wetness += (Number(tile.watered) - drawn.wetness) * ease;
-        soil.setColorAt(index, color.lerpColors(dry, wet, drawn.wetness));
+        drawn.level += (tile.soil - drawn.level) * settle;
+        drawn.compost += (Number(tile.composted) - drawn.compost) * settle;
+        soil.setColorAt(index, soilColor(drawn.level, drawn.wetness, color));
+        ground.setXYZW(index, drawn.level, drawn.compost, drawn.wetness, hash(index, 11));
         if (!tile.crop) {
           drawn.look = "";
           return;
@@ -144,6 +155,7 @@ export function createField(models: Models) {
         placeCrop(drawn, tile.crop, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
+      ground.needsUpdate = true;
       highlight.visible = highlighted !== null;
       if (highlighted !== null) {
         const { x, z } = tileCenter(highlighted);
