@@ -62,6 +62,15 @@ export interface Tile {
   readonly watered: boolean;
 }
 
+/** A place that hurts during one tick. `angle` is the way it knocks a player. */
+export interface Hazard extends Point {
+  readonly radius: number;
+  readonly damage: number;
+  /** The enemy whose attack this is. */
+  readonly by: number;
+  readonly angle: number;
+}
+
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
 export type SlugAct = "crawl" | "eat" | "windup" | "lunge" | "recover" | "hurt" | "retreat" | "leave";
 /** Greedy slugs go for crops, bold ones for players, shy ones back off when hurt. */
@@ -330,8 +339,6 @@ export type GameEvent =
   /** A sprinkler watered the soil around it. */
   | { readonly type: "sprinkled"; readonly square: number }
   | { readonly type: "refilled" | "empty" | "downed" | "revived" | "rolled"; readonly slot: Slot }
-  /** A player was hit. `angle` is the way they were knocked. */
-  | ({ readonly type: "hurt"; readonly slot: Slot; readonly damage: number; readonly angle: number } & Point)
   /** `id` is a slug, crow, slot, stove or tile, depending on `kind`. Null for the crate and for plain places. */
   | ({ readonly type: "pinged"; readonly slot: Slot; readonly kind: PingKind; readonly id: number | null } & Point)
   /** `distance` is how far it flies if nothing stops it. For the mortar, that is where it bursts. */
@@ -358,6 +365,8 @@ export type GameEvent =
   | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
   /** A crow carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
+  /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. */
+  | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number } & Point)
   /** Dusk: what tonight brings, and where the first wave comes in. */
   | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[] }
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
@@ -382,15 +391,6 @@ export interface Moment {
   readonly hazards: readonly Hazard[];
 }
 
-/** A place that hurts during one tick. */
-export interface Hazard extends Point {
-  readonly radius: number;
-  readonly damage: number;
-  /** The enemy's id. */
-  readonly by: number;
-  /** Which way it knocks. */
-  readonly angle: number;
-}
 
 export const EMPTY_TILE: Tile = { crop: null, grown: 0, watered: false };
 export const EMPTY_REPORT: Report = {

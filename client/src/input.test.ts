@@ -42,3 +42,15 @@ test("typing a name does not walk the farmer around", () => {
 
   expect(moved).not.toHaveBeenCalled();
 });
+
+test("Shift is reported when it goes down and when it comes up, and on letting go of everything", () => {
+  const keys = fakeWindow();
+  const sprint = vi.fn();
+  const movement = trackMovement(vi.fn(), new AbortController().signal, sprint);
+
+  keys.press("ShiftLeft");
+  keys.press("KeyD");
+  movement.setPaused(true);
+
+  expect(sprint.mock.calls).toEqual([[true], [false]]);
+});

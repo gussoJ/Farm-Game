@@ -56,7 +56,7 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
     if (!hazard) return player;
     const { slot, x, z } = player;
     const after = hurt(player, hazard);
-    events.push({ type: "hurt", slot, damage: hazard.damage, angle: hazard.angle, x, z });
+    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, x, z });
     if (after.hp === 0) events.push({ type: "downed", slot });
     return after;
   });
