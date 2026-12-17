@@ -83,10 +83,16 @@ describe("arrows to crows", () => {
 });
 
 describe("the wave line", () => {
-  const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", elite: null, waves: 4, next: 0, from: ["west"], ways: ["west"], warning: false, ...changes });
+  const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", elite: null, waves: 4, next: 0, from: ["west"], ways: ["west"], warning: false, brings: [], ...changes });
 
   test("names the kind of night and the first way in at dusk", () => {
     expect(waveLine("dusk", tonight())).toMatchObject({ text: "A pincer tonight", from: "From the west", loud: true });
+  });
+
+  test("names the elite and the heavier enemies at dusk", () => {
+    const line = waveLine("dusk", tonight({ kind: "siege", elite: "ironback", ways: ["west", "north"], brings: ["beetles", "spitters"] }));
+
+    expect(line).toMatchObject({ text: "A siege, and Old Ironback comes tonight", from: "From the west and north: beetles and spitters" });
   });
 
   test("names every way in of the night at dusk", () => {
