@@ -217,7 +217,8 @@
   grid-template-columns: 1fr auto auto;
 }
 .volume output,
-#shake-state {
+#shake-state,
+#lessons-state {
   font-weight: 700;
 }
 
@@ -380,6 +381,11 @@
 .screen input[type="radio"]:checked {
   background: var(--enamel-deep);
   box-shadow: inset 0 0 0 3px var(--gold);
+}
+#lessons-hint {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+  opacity: 0.8;
 }
 #quality-hint {
   flex-basis: 100%;

@@ -1,8 +1,9 @@
 import type { View } from "../../../shared/snapshot";
-import type { Phase } from "../../../shared/state";
+import type { Point } from "../../../shared/state";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { icon, play, prefersCalm } from "./draw";
+import { showsCrops } from "./showing";
 import { element, setText } from "./elements";
 
 /** How quickly the number catches up. Higher is faster. */
@@ -17,16 +18,10 @@ export function countToward(shown: number, amount: number, seconds: number): num
   return Math.abs(amount - next) < 0.5 ? amount : next;
 }
 
-/** Nothing can be bought or cooked at night, but walls can still be made. */
-export function isPurseNeeded(phase: Phase, isAtBench: boolean): boolean {
-  return phase !== "night" || isAtBench;
-}
-
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
-  const sign = element("#purse", HTMLElement);
-  const coin = element("#purse .coin", HTMLImageElement);
+    const coin = element("#purse .coin", HTMLImageElement);
   const money = element("#money", HTMLElement);
   const gain = element("#gain", HTMLElement);
   const stores = CROP_IDS.map((crop) => {
@@ -36,8 +31,11 @@ export function createPurse() {
     element("#stores", HTMLElement).append(item);
     return { crop, item, count };
   });
+  const storeList = element("#stores", HTMLElement);
   let amount: number | null = null;
   let shown = 0;
+  let crops = "";
+  let changedAt = -Infinity;
 
   function earn(extra: number): void {
     setText(gain, `+${extra}`);
@@ -46,8 +44,13 @@ export function createPurse() {
   }
 
   return {
-    update(view: View, seconds: number, isAtBench: boolean): void {
-      sign.hidden = !isPurseNeeded(view.phase, isAtBench);
+    /** `at` is where the player stands. */
+    update(view: View, seconds: number, at: Point): void {
+      const now = performance.now();
+      const counts = JSON.stringify(view.crops);
+      if (crops && counts !== crops) changedAt = now;
+      crops = counts;
+      storeList.hidden = !showsCrops({ phase: view.phase, at, sinceChange: (now - changedAt) / 1000 });
       if (amount === null) shown = view.money;
       else if (view.money > amount) earn(view.money - amount);
       amount = view.money;

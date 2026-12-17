@@ -65,12 +65,13 @@ describe("prompts", () => {
     expect(prompt({ stoves: busy }, { ...middle, carrying: { dish: "soup", cooked: false } })?.text).toBe("Both stoves are busy");
   });
 
-  test("name the dish, say when to hold, and show progress", () => {
+  test("name the dish, say when to hold, show progress, and stand at the board", () => {
     expect(prompt({ order, crops: everything }, at(KITCHEN.board))).toEqual({
       text: "Chop for Carrot Soup",
       hold: true,
       usable: true,
       progress: 0,
+      at: KITCHEN.board,
     });
     expect(prompt({}, { ...at(KITCHEN.board), chopping: { dish: "pie", seconds: 1.5 } })?.progress).toBe(0.5);
     expect(prompt({ stoves: [{ dish: "pie", seconds: 13 }, null] }, at(KITCHEN.stoves[0]))?.text).toBe("Take the Pumpkin Pie");

@@ -30,15 +30,14 @@ export function dishSoon({ day, tiles, crops }: View): string | null {
   if (!unprepared) return null;
   const [crop, count] = slowestCrop(unprepared);
   const lastDay = DISH_FROM_DAY[unprepared] - CROPS[crop].days;
-  const when = day < lastDay ? `by day ${lastDay} to be ready` : day === lastDay ? "today to be ready" : "as soon as you can";
-  return `${DISH_NAMES[unprepared]} joins the orders on day ${DISH_FROM_DAY[unprepared]}. Plant ${countCrops(crop, count)} ${when}.`;
+  const when = day < lastDay ? `by day ${lastDay}` : day === lastDay ? "today" : "now";
+  return `${DISH_NAMES[unprepared]} from day ${DISH_FROM_DAY[unprepared]}. Plant ${countCrops(crop, count)} ${when}.`;
 }
 
 /** Warns about crows the day before they first come and on the day itself, while there is still time to get a weapon ready. */
 export function crowsSoon({ day }: Pick<View, "day">): string | null {
   if (day !== CROWS_FROM_DAY && day !== CROWS_FROM_DAY - 1) return null;
-  const when = day === CROWS_FROM_DAY ? "Crows come from tonight on" : `From day ${CROWS_FROM_DAY} on, crows come at night too`;
-  return `${when}. They fly over walls, and turrets cannot hit them.`;
+  return `Crows from ${day === CROWS_FROM_DAY ? "tonight" : `day ${CROWS_FROM_DAY}`}. They fly over walls.`;
 }
 
 /** A line of news that is only there while it has something to say. */
@@ -52,9 +51,9 @@ function createNotice(selector: string) {
 }
 
 function noteFor(self: Player, partner: Player | undefined): string {
-  if (!partner) return "The day starts when you are both here.";
+  if (!partner) return "Starts when you are both here.";
   if (self.ready) return `Waiting for ${partner.name}`;
-  return partner.ready ? `${partner.name} is ready` : "The day starts when you are both ready.";
+  return partner.ready ? `${partner.name} is ready` : "Starts when you are both ready.";
 }
 
 /** Both names, each with a tick once ready. */
@@ -85,17 +84,16 @@ function createYesterday() {
   const yesterday = part("yesterday");
   const welcome = part("welcome");
   const verdict = part("verdict");
-  const numbers = { earned: part("earned"), tips: part("tips"), harvested: part("harvested"), lost: part("lost"), burnt: part("dishes-burnt") };
+  const numbers = { earned: part("earned"), tips: part("tips"), lost: part("lost"), burnt: part("dishes-burnt") };
   const drawStreak = createStreak(yesterday);
   return (view: View): void => {
     yesterday.hidden = view.day === 1;
     welcome.hidden = view.day !== 1;
-    const { earned, tips, harvested, eaten, trampled, burnt, orderMet } = view.report;
+    const { earned, tips, eaten, trampled, burnt, orderMet } = view.report;
     setText(verdict, orderMet ? "Full order" : "Order missed");
     verdict.classList.toggle("met", orderMet === true);
     setText(numbers.earned, String(earned));
     setText(numbers.tips, String(tips));
-    setText(numbers.harvested, String(harvested));
     setText(numbers.lost, String(eaten + trampled));
     setText(numbers.burnt, String(burnt));
     drawStreak(view);
