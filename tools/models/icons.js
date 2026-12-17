@@ -103,6 +103,32 @@ function coin() {
   });
 }
 
+/** A star for a crop's quality: cream with a gold edge for good, all gold with a glint for golden. */
+function star(golden) {
+  return canvas2d((context) => {
+    const points = (outer, inner) => {
+      context.beginPath();
+      for (let step = 0; step < 10; step += 1) {
+        const angle = (step / 10) * Math.PI * 2 - Math.PI / 2;
+        const radius = step % 2 === 0 ? outer : inner;
+        context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      }
+      context.closePath();
+      context.fill();
+    };
+    context.translate(SIZE / 2, SIZE / 2 + 6);
+    context.fillStyle = css(golden ? PALETTE.carrot : PALETTE.gold);
+    points(68, 30);
+    context.fillStyle = golden ? css(PALETTE.gold) : CREAM;
+    points(54, 23);
+    if (!golden) return;
+    context.fillStyle = CREAM;
+    context.beginPath();
+    context.ellipse(-14, -16, 7, 12, -0.6, 0, Math.PI * 2);
+    context.fill();
+  });
+}
+
 /** An animal in the middle of a step. */
 function monster({ root, clips }, name) {
   for (const mesh of skinnedIn(root)) mesh.material = toonMaterial();
@@ -151,6 +177,13 @@ window.drawIcons = async (folder) => {
     bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
     // Brass parts for a plain stove, so it needs one underneath.
     quickStove: [merge([models.prop("Stove"), models.prop("QuickStove")]), { tilt: 0.4, turn: 0.35, roll: 0 }],
+    marigold: [models.prop("Marigold_3"), { tilt: 0.6, turn: 0.3, roll: 0 }],
+    thornbush: [models.prop("Thornbush_3"), { tilt: 0.4, turn: 0.3, roll: 0 }],
+    puffball: [models.prop("Puffball_3"), { tilt: 0.35, turn: 0.3, roll: 0 }],
+    compost: [models.prop("CompostBasket"), { tilt: 0.6, turn: 0.3, roll: 0 }],
+    branch: [models.prop("Branch"), { tilt: 0.7, turn: 0.4, roll: 0.2 }],
+    mushrooms: [models.prop("Mushrooms"), { tilt: 0.35, turn: 0.3, roll: 0 }],
+    crate: [models.prop("LostCrate"), { tilt: 0.5, turn: 0.5, roll: 0 }],
   };
   const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {
@@ -162,6 +195,11 @@ window.drawIcons = async (folder) => {
     "seeds-carrot": packet(drawn.carrot, PALETTE.leaf),
     "seeds-tomato": packet(drawn.tomato, PALETTE.blue),
     "seeds-pumpkin": packet(drawn.pumpkin, PALETTE.wood),
+    "seeds-marigold": packet(drawn.marigold, PALETTE.red),
+    "seeds-thornbush": packet(drawn.thornbush, PALETTE.slate),
+    "seeds-puffball": packet(drawn.puffball, PALETTE.pine),
+    "quality-good": star(false),
+    "quality-golden": star(true),
     coin: coin(),
   };
   return Object.fromEntries(Object.entries({ ...drawn, ...flat }).map(([name, canvas]) => [name, sticker(canvas)]));
