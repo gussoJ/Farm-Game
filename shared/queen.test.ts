@@ -27,7 +27,7 @@ describe("the Magpie Queen", () => {
     const firstStole = events.findIndex((event) => event.type === "stole");
 
     expect(events.slice(0, firstStole).filter((event) => event.type === "marked")).toHaveLength(QUEEN.marks);
-    expect(events.filter((event) => event.type === "stole").length).toBeGreaterThanOrEqual(QUEEN.marks);
+    expect(events.filter((event) => event.type === "stole")).toHaveLength(QUEEN.marks);
     expect(frames.every((frame) => frame.farm.crows.every((crow) => crow.height > 0.5))).toBe(true);
     expect(frames.some((frame) => frame.farm.crows.some((crow) => crow.act === "peck"))).toBe(false);
   });
