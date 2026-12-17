@@ -30,13 +30,14 @@ export function orderLines({ order, crate }: Pick<View, "order" | "crate">): rea
 }
 
 /** `hasLeft`: the van took a full order early and is gone for the day. */
-export function vanStatus(phase: Phase, secondsLeft: number, hasLeft = false): VanStatus {
+/** `arrives`: seconds into the day when the van comes, earlier than usual for a full order. */
+export function vanStatus(phase: Phase, secondsLeft: number, hasLeft = false, arrives = VAN_ARRIVES): VanStatus {
   if (phase !== "day" || hasLeft) return { kind: "away" };
-  if (vanIsHere({ phase, secondsLeft })) {
-    return { kind: "here", seconds: secondsLeft, percent: Math.round(payRate(secondsLeft) * 100) };
+  if (vanIsHere({ phase, secondsLeft, report: { vanComes: arrives } })) {
+    return { kind: "here", seconds: secondsLeft, percent: Math.round(payRate(secondsLeft, arrives) * 100) };
   }
-  const seconds = secondsUntilVan(secondsLeft);
-  return { kind: "coming", seconds, progress: 1 - seconds / VAN_ARRIVES };
+  const seconds = secondsUntilVan(secondsLeft, arrives);
+  return { kind: "coming", seconds, progress: 1 - seconds / arrives };
 }
 
 /** How long into dusk the day's result stays up, in seconds. After that there are other things to think about. */

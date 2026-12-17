@@ -1,5 +1,5 @@
 import { vanHasLeft } from "../../../shared/bell";
-import { isOrderMet } from "../../../shared/economy";
+import { isOrderMet, vanArrives } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { DishId } from "../../../shared/state";
 import { DISH_NAMES } from "../names";
@@ -109,7 +109,7 @@ export function createOrderCard() {
   /** `isOpen` shows the whole card instead of its one line. */
   return (view: View, secondsLeft: number, isOpen: boolean): void => {
     const hasLeft = vanHasLeft(view);
-    const van = vanStatus(view.phase, secondsLeft, hasLeft);
+    const van = vanStatus(view.phase, secondsLeft, hasLeft, vanArrives(view));
     card.hidden = van.kind === "away";
     settled.hidden = !showsResult(view.phase, secondsLeft, hasLeft);
     if (!settled.hidden) {
