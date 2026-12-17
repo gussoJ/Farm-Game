@@ -38,6 +38,8 @@ export function createArm(root: Object3D, side: "L" | "R") {
   const outward = side === "L" ? 1 : -1;
 
   return {
+    /** Where the hand is right now. */
+    wrist: (into: Vector3): Vector3 => hand.getWorldPosition(into),
     /** Puts back the animation's own pose. Needed before the next step, because the mixer only writes what changed. */
     release(): void {
       upper.quaternion.copy(animated.upper);
