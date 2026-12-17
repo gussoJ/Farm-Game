@@ -1,6 +1,6 @@
 import { squareCenter, tileAt } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
-import type { Player, Recipe, Tool } from "../../../shared/state";
+import type { Buildable, Player, Recipe, Slot, Tool } from "../../../shared/state";
 import { canPickUp, canPlace, inStock } from "../../../shared/structures";
 import { PLAYER_SLOTS, WALL } from "../../../shared/tuning";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
@@ -33,15 +33,20 @@ function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
   if (canPlace(world, closer, item, square)) return "Too far away. Walk closer";
   if (item === "sprinkler") return "Sprinklers go on the field";
   if (isOnSoil) return "Keep the field free for crops";
-  return canPlace({ ...world, players: [] }, closer, item, square) ? "Someone is standing there" : "There is no room here";
+  const without = (slot?: Slot) => canPlace({ ...world, players: slot === undefined ? [] : world.players.filter((each) => each.slot !== slot) }, closer, item, square);
+  if (without(self.slot)) return "You are standing there";
+  const partner = view.players.find(({ slot }) => slot !== self.slot);
+  return without() ? `${partner?.name ?? "Someone"} is standing there` : "There is no room here";
 }
+
+const placeWords = (item: Buildable): string => `Place the ${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
 
 function buildNote(view: View, self: Player, item: Tool & BuildSpot["item"], spot: BuildSpot | null): Note {
   const left = inStock(view, item);
   if (view.players.length < PLAYER_SLOTS.length) return { kind: "hint", text: "Building waits for your partner", left };
   if (!spot) return { kind: "hint", text: "Point at a square close to you", left };
   const standing = view.structures.find((each) => each.square === spot.square);
-  if (spot.click === "place") return { kind: "click", text: `Place the ${BUILD_NAMES[item]}`, left };
+  if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
   if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, spot), left };
   const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
   return { kind: "click", text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };

@@ -23,7 +23,7 @@ function note(item: Buildable, square: number, { farm = {}, self = {}, partner =
 describe("with something to build in hand", () => {
   test("says what a click places and how many are left", () => {
     expect(note("wall", free)).toEqual({ kind: "click", text: "Place the Pumpkin Wall", left: 2 });
-    expect(note("sprinkler", soil, { self: tileCenter(1) })).toMatchObject({ kind: "click", text: "Place the Sprinkler", left: 1 });
+    expect(note("sprinkler", soil, { self: tileCenter(1) })).toMatchObject({ kind: "click", text: "Place the Sprinkler. It starts tomorrow", left: 1 });
   });
 
   test("says what a click picks up, whatever is in hand", () => {
@@ -42,7 +42,8 @@ describe("with something to build in hand", () => {
     ["on the field", () => note("wall", soil, { self: tileCenter(1) }), "Keep the field free for crops"],
     ["a sprinkler on grass", () => note("sprinkler", free), "Sprinklers go on the field"],
     ["on the well", () => note("turret", squareAt(WELL) ?? -1, { self: { x: WELL.x + 1.5, z: WELL.z } }), "There is no room here"],
-    ["on a person", () => note("wall", free, { partner: squareCenter(free) }), "Someone is standing there"],
+    ["on the partner", () => note("wall", free, { partner: squareCenter(free) }), "Two is standing there"],
+    ["on oneself", () => note("wall", free, { self: squareCenter(free) }), "You are standing there"],
     ["nothing left", () => note("wall", free, { farm: { walls: 0 } }), "None left to place. Click one to move it"],
     ["a turret at night", () => note("turret", free, { farm: { phase: "night" } }), "Only walls can be moved at night"],
     ["without a partner", () => note("wall", free, { alone: true }), "Building waits for your partner"],
