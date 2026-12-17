@@ -1,7 +1,6 @@
 import { type Action, applyAction } from "../../../shared/actions";
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, World } from "../../../shared/state";
-import { flightDistance, isWeapon } from "../../../shared/weapons";
 import { worldOf } from "./farmClient";
 
 /**
@@ -33,14 +32,6 @@ function isSame(a: GameEvent | undefined, b: GameEvent): boolean {
 
 function moveTo(world: World, slot: Player["slot"], { x, z }: Point): World {
   return { ...world, players: world.players.map((each) => (each.slot === slot ? { ...each, x, z } : each)) };
-}
-
-/** The shot leaves on the server's next step, so it is not an event of the action itself. */
-function firstShot(world: World, { slot }: Player, action: Action): GameEvent | undefined {
-  const player = ownIn(world, slot);
-  if (action.type !== "shoot" || !player?.tapped || player.cooldown > 0 || !isWeapon(player.tool)) return undefined;
-  const { tool: weapon, x, z, angle, aimDistance } = player;
-  return { type: "shot", slot, weapon, x, z, angle, distance: flightDistance(weapon, aimDistance) };
 }
 
 /**
@@ -76,11 +67,16 @@ export function createEarly(ping: () => number | null = () => null) {
         const isStarting = action.down && !isBusy(ownIn(before, self.slot)) && isBusy(ownIn(after, self.slot));
         started = isStarting ? { action, at: { x: self.x, z: self.z }, madeAt: now } : null;
       }
-      const caused = after.events.length > before.events.length ? after.events.at(-1) : firstShot(after, self, action);
-      const isSecondShot = caused?.type === "shot" && guesses.some(({ event }) => event.type === "shot");
-      if (!caused || isSecondShot) return null;
+      const caused = after.events.length > before.events.length ? after.events.at(-1) : undefined;
+      if (!caused) return null;
       guesses = [...guesses, { action, event: caused, at: { x: self.x, z: self.z }, madeAt: now }];
       return caused;
+    },
+
+    /** A shot the player's own trigger already showed. The server's copy of it is then not shown again. */
+    fired(event: Extract<GameEvent, { type: "shot" }>, now: number): void {
+      forgetOld(now);
+      guesses = [...guesses, { action: { type: "shoot", down: true }, event, at: { x: event.x, z: event.z }, madeAt: now }];
     },
 
     /** True if this event from the server was already shown. Each one counts once. */

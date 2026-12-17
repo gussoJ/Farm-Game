@@ -4,6 +4,7 @@ import { COLD_STOVES, type DishCounts, type Farm, distance, type GameEvent, near
 import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
+import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
 import { createBlobShadows } from "./blobShadows";
@@ -76,6 +77,8 @@ export interface Frame {
   readonly secondsLeft: number;
   readonly stoves: readonly (Pot | null)[];
   readonly crate: DishCounts;
+  /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
+  readonly impacts: readonly Impact[];
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -306,9 +309,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     react(event: GameEvent, source: EventSource = "server"): void {
       // Nothing is drawn in a hidden tab, so all of it would go off at once on coming back.
       if (document.hidden) return;
-      // Shots always wait for the server, because it decides when they hit. The flash covers the wait.
-      if (source !== "early") fire(event);
-      if (event.type === "hit" || event.type === "killed") shots.stop(event.slot, event);
+      // Own shots fly at once; the server's copy of one is not drawn again.
+      if (source !== "confirmed") fire(event);
+      // Own seeds already stopped where they met an enemy on this screen.
+      const isOwn = "slot" in event && event.slot === self;
+      if ((event.type === "hit" || event.type === "killed") && !isOwn) shots.stop(event.slot, event);
       if (event.type === "burst") shots.burst(event.slot, event);
       if (source === "confirmed") return;
       // Effects first, while whatever died or broke is still where it was.
@@ -320,6 +325,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
       const actors: Actor[] = [];
       ({ self } = frame);
+      for (const impact of frame.impacts) {
+        shots.stop(self, impact);
+        effects.scuff(impact);
+      }
       kitchen.begin(seconds);
       for (const { slot, farmer, feels, step } of people) {
         const known = frame.actors.find((each) => each.slot === slot);

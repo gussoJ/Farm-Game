@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Action } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, type GameEvent, NO_CROPS, type Player } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_CROPS, type Player } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
@@ -167,22 +167,27 @@ test("actions that change nothing worth showing are not guessed at", () => {
 
 describe("shooting", () => {
   const pull: Action = { type: "shoot", down: true };
-  const typeOf = (event: GameEvent | null) => event?.type ?? null;
+  const seed = { type: "shot", slot: 0, weapon: "shooter", x: 0, z: 0, angle: 0, distance: 9 } as const;
 
-  test("shows the first shot at once, and only when the weapon can fire", () => {
-    const ready = start();
-    const reloading = start({}, { cooldown: 0.2 });
-    const out = start({ byproducts: NO_CROPS });
+  test("pulling the trigger shows no shot by itself: the trigger's own rhythm does", () => {
+    const { view, self, early } = start();
 
-    expect(typeOf(ready.early.foresee(ready.view, ready.self, pull, 0))).toBe("shot");
-    expect(typeOf(reloading.early.foresee(reloading.view, reloading.self, pull, 0))).toBeNull();
-    expect(typeOf(out.early.foresee(out.view, out.self, pull, 0))).toBe("empty");
+    expect(early.foresee(view, self, pull, 0)).toBeNull();
   });
 
-  test("does not guess a second shot before the first is confirmed", () => {
-    const { view, self, early } = start();
-    early.foresee(view, self, pull, 0);
+  test("each shot the trigger showed takes one shot from the server as its own, in turn", () => {
+    const { early } = start();
+    early.fired(seed, 0);
+    early.fired(seed, 300);
 
-    expect(early.foresee(view, self, pull, 40)).toBeNull();
+    expect(early.confirm(seed, 80)).toBe(true);
+    expect(early.confirm(seed, 380)).toBe(true);
+    expect(early.confirm(seed, 680)).toBe(false);
+  });
+
+  test("an empty weapon still says so at once", () => {
+    const out = start({ byproducts: NO_CROPS });
+
+    expect(out.early.foresee(out.view, out.self, pull, 0)?.type).toBe("empty");
   });
 });

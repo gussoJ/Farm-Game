@@ -3,13 +3,15 @@ import type { View } from "../../shared/snapshot";
 import type { Player, Point, Tool } from "../../shared/state";
 import { isSafe, isSprinting, rollStage } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
+import { CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { isWeapon, shotReach } from "../../shared/weapons";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
-import { createControls } from "./controls";
+import { createControls, type Pointing } from "./controls";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
+import { createOwnShots } from "./net/ownShots";
 import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
@@ -94,6 +96,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     },
   });
   const early = createEarly(client.ping);
+  const ownShots = createOwnShots();
   const movement = trackMovement(
     (input) => walker?.press(input, performance.now()),
     signal,
@@ -222,6 +225,17 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }, signal);
   }
 
+  /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
+  function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
+    if (!isWeapon(tool)) return;
+    const aimDistance = aim ? Math.hypot(aim.x - x, aim.z - z) : self.aimDistance;
+    const event = { type: "shot", slot: self.slot, weapon: tool, x, z, angle, distance: shotReach({ x, z, angle, aimDistance }, tool) } as const;
+    early.fired(event, now);
+    ownShots.add(event, now);
+    scene.react(event, "early");
+    audio.react(event, self.slot, client.view()?.players ?? []);
+  }
+
   let last = 0;
   function frame(now: number): void {
     if (signal.aborted) return;
@@ -248,12 +262,18 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view), }];
+    if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner, view) });
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
+    const drawnEnemies = [
+      ...view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, radius: SLUG.radius })),
+      ...view.crows.map((crow) => ({ ...spotOf(crow), id: crow.id, radius: CROW.radius })),
+    ];
+    const impacts = ownShots.frame(now, drawnEnemies);
     audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
@@ -271,6 +291,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
         ...{ id: crow.id, height: crow.height, full: crow.full },
         ...{ eating: crow.act === "peck", scared: crow.act === "flee", slowed: crow.slowed > 0 },
       })),
+      impacts,
       structures: view.structures,
       weapons: view.weapons,
       tech: view.tech,

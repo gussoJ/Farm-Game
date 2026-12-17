@@ -23,6 +23,8 @@ export const STAMINA = {
   /** Ticks without spending before it comes back. Half a second. */
   rest: 10,
 } as const;
+/** Seconds before a weapon is ready in which a click is remembered and fires as soon as it can. */
+export const SHOT_BUFFER = 0.12;
 /** Getting hit. */
 export const HIT = {
   /** Meters a hit pushes the player away from what hit. */
