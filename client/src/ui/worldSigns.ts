@@ -2,13 +2,15 @@ import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, Slot, Tool } from "../../../shared/state";
 import type { Pixel } from "../scene/stage";
 import { onChange } from "./draw";
+import { frameNow } from "./frame";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
 import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor } from "./lessons";
 
-/** How far a sign stays from the window's edges, and above the tool bar, in pixels. */
+/** How far a sign stays from the window's sides, in pixels. */
 const MARGIN = 16;
-const BOTTOM_ROOM = 136;
+/** How far a first-meeting card stands beside its enemy, in pixels. */
+const BESIDE = 40;
 /** How high above a spot on the ground a sign floats, as a share of the window's height: over a head, or over a thing. */
 export const OVER_HEAD = 0.17;
 export const OVER_THING = 0.08;
@@ -23,10 +25,29 @@ const LESSON_MS = 20_000;
 export function placeAbove(sign: HTMLElement, at: Pixel, lift: number): Pixel {
   const { offsetWidth: width, offsetHeight: height } = sign;
   const wanted = { x: at.x - width / 2, y: at.y - lift * window.innerHeight - height };
-  const x = Math.min(Math.max(wanted.x, MARGIN), window.innerWidth - width - MARGIN);
-  const y = Math.min(Math.max(wanted.y, MARGIN), window.innerHeight - height - BOTTOM_ROOM);
+  const { x, y } = keptIn(wanted, width, height);
   sign.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
   return { x: x - wanted.x, y: y - wanted.y };
+}
+
+/** A sign's top left corner, moved inside the window and between the bands at the top and bottom. */
+function keptIn(wanted: Pixel, width: number, height: number): Pixel {
+  const { top, bottom } = frameNow();
+  return {
+    x: Math.min(Math.max(wanted.x, MARGIN), window.innerWidth - width - MARGIN),
+    y: Math.min(Math.max(wanted.y, top), bottom - height),
+  };
+}
+
+/** Puts a sign beside a spot, away from the player in the middle of the window if there is room, so it covers neither. */
+function placeBeside(sign: HTMLElement, at: Pixel): void {
+  const { offsetWidth: width, offsetHeight: height } = sign;
+  const right = at.x + BESIDE;
+  const left = at.x - BESIDE - width;
+  const isRightBetter = at.x >= window.innerWidth / 2 ? right + width <= window.innerWidth - MARGIN : left < MARGIN;
+  const x = isRightBetter ? right : left;
+  const kept = keptIn({ x, y: at.y - height / 2 }, width, height);
+  sign.style.translate = `${Math.round(kept.x)}px ${Math.round(kept.y)}px`;
 }
 
 const isInWindow = ({ x, y }: Pixel): boolean => x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
@@ -92,7 +113,7 @@ function createMeetingSign() {
     const { id } = shown.meeting;
     const enemy = [...view.slugs, ...view.crows].find((each) => each.id === id);
     if (enemy) shown.at = { x: enemy.x, z: enemy.z };
-    placeAbove(sign, screenAt(shown.at), OVER_THING);
+    placeBeside(sign, screenAt(shown.at));
     return { met: fresh ? `met-${fresh.enemy}` : null, showing: true };
   };
 }
