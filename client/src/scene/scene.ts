@@ -1,13 +1,14 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
-import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
+import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
 import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
 import { createBlobShadows } from "./blobShadows";
+import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
 import { createCrows, type CrowState } from "./crows";
 import { createDecals, puddle } from "./decals";
@@ -121,7 +122,12 @@ const TITLE_WORK = {
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
   const scenery = createScenery(models);
-  const field = createField(models);
+  const field = createField(models, (at) => {
+    effects.glint(at);
+  });
+  const bonds = createBonds((from, to) => {
+    effects.bond(tileCenter(from), tileCenter(to));
+  });
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
   const crows = createCrows(models);
@@ -220,6 +226,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmers[event.slot].cheer();
         break;
       case "planted":
+        bonds.planted(event.tile);
+        farmers[event.slot].hands.work();
+        break;
       case "watered":
         farmers[event.slot].hands.work();
         break;
@@ -401,6 +410,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
       }
+      for (const slug of frame.slugs) {
+        const tile = slug.act === "eat" ? tileAt(slug) : null;
+        // The meal only reaches here when the slug changes act, so the time spent eating since counts too.
+        if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
+      }
+      bonds.update(frame.tiles, seconds);
       field.update(frame.tiles, frame.highlight, seconds);
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);

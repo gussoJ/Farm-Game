@@ -64,6 +64,10 @@ export const GLOWING = {
   twinkle: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.1, out: 0.9, up: 1.3, size: 0.045, life: 0.35, gravity: 2, kind: "streak" },
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
   dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
+  /** Off a golden crop, now and then: a few slow motes that rise and fade. */
+  goldDust: { colors: glow(PALETTE.gold, PALETTE.cream), count: 2, from: 0.25, out: 0.25, up: 0.9, size: 0.04, life: 0.7, gravity: -0.3, kind: "streak" },
+  /** From one plant to a neighbor it likes, in an arc that lands after `life` seconds. */
+  bond: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 3, from: 0.04, out: 0.08, up: 1.5, size: 0.045, life: 1, gravity: 3, kind: "streak" },
   revived: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 28, from: 0.7, out: 1.2, up: 4.6, size: 0.06, life: 0.8, gravity: 5, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

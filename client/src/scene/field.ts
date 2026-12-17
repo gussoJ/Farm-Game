@@ -14,12 +14,13 @@ import {
   Vector3,
 } from "three";
 import { growthStage, type GrowthStage, tileCenter } from "../../../shared/field";
-import { type CropId, EMPTY_TILE, type Tile } from "../../../shared/state";
+import { type CropId, EMPTY_TILE, type Point, type Quality, type Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { paint } from "../art/toon";
+import { QUALITY_SIZE } from "./cropLook";
 import { createCrops, LOOK } from "./crops";
 import { popScale } from "./effects/feel";
 import { soilColor, soilMaterial } from "./soilLook";
@@ -33,6 +34,8 @@ const SOIL_RATE = 2.5;
 const GROWN_HEAD_START = 0.09;
 /** How a crop shivers while something eats it: how far in radians, how fast, and for how long after each bite. */
 const SHIVER = { turn: 0.12, rate: 38, seconds: 0.15 } as const;
+/** Sparks a second off a golden crop. */
+const GOLDEN_SPARKS = 2.2;
 
 /** One tile of plowed soil: three rounded ridges with rough, hand-dug edges. */
 function furrows(): BufferGeometry {
@@ -84,14 +87,15 @@ function frame(): Mesh {
   return mesh;
 }
 
-export function createField(models: Models) {
+/** `sparkle` puts a spark at a golden crop. */
+export function createField(models: Models, sparkle: (at: Point) => void) {
   const group = new Group();
   const soilTime = { value: 0 };
   const soil = new InstancedMesh(furrows(), soilMaterial(soilTime), TILE_COUNT);
   const ground = new InstancedBufferAttribute(new Float32Array(TILE_COUNT * 4), 4);
   soil.geometry.setAttribute("_ground", ground);
   soil.receiveShadow = true;
-  const crops = createCrops(models);
+  const crops = createCrops(models, soilTime);
   const highlight = frame();
   group.add(soil, crops.group, highlight);
 
@@ -103,6 +107,7 @@ export function createField(models: Models) {
   const lean = new Quaternion();
   const sideways = new Vector3(0, 0, 1);
   let time = 0;
+  let frameSeconds = 0;
   const tiles = Array.from({ length: TILE_COUNT }, (_, index) => {
     const { x, z } = tileCenter(index);
     soil.setMatrixAt(index, matrix.makeTranslation(x, 0, z));
@@ -110,15 +115,17 @@ export function createField(models: Models) {
     ground.setXYZW(index, EMPTY_TILE.soil, 0, 0, hash(index, 11));
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0 };
   });
 
-  function placeCrop(drawn: (typeof tiles)[number], crop: CropId, stage: GrowthStage, tile: number): void {
-    const { scale: size, lift } = LOOK[crop][stage];
+  function placeCrop(drawn: (typeof tiles)[number], { crop, quality }: { readonly crop: CropId; readonly quality: Quality | null }, stage: GrowthStage, tile: number): void {
+    const size = LOOK[crop][stage].scale * QUALITY_SIZE[quality ?? "normal"];
+    const { lift } = LOOK[crop][stage];
     const { wide, tall } = popScale(drawn.age);
     lean.setFromAxisAngle(sideways, drawn.shiver > 0 ? Math.sin(time * SHIVER.rate) * SHIVER.turn : 0).multiply(drawn.turn);
     matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall, size * wide));
-    crops.draw(tile, crop, stage, matrix);
+    crops.draw(tile, crop, stage, matrix, quality, drawn.bitten);
+    if (quality === "golden" && Math.random() < GOLDEN_SPARKS * frameSeconds) sparkle(at);
   }
 
   return {
@@ -129,10 +136,16 @@ export function createField(models: Models) {
       const drawn = tiles[tile];
       if (drawn) drawn.shiver = SHIVER.seconds;
     },
+    /** A slug has eaten `share` of this crop, from 0 to 1. Bites stay until the crop is gone. */
+    bite(tile: number, share: number): void {
+      const drawn = tiles[tile];
+      if (drawn) drawn.bitten = Math.max(drawn.bitten, Math.min(1, share));
+    },
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
       const ease = 1 - Math.exp(-SOAK_RATE * seconds);
       const settle = 1 - Math.exp(-SOIL_RATE * seconds);
       time += seconds;
+      frameSeconds = seconds;
       soilTime.value = time;
       crops.clear();
       current.forEach((tile, index) => {
@@ -144,15 +157,15 @@ export function createField(models: Models) {
         soil.setColorAt(index, soilColor(drawn.level, drawn.wetness, color));
         ground.setXYZW(index, drawn.level, drawn.compost, drawn.wetness, hash(index, 11));
         if (!tile.crop) {
-          drawn.look = "";
+          Object.assign(drawn, { look: "", bitten: 0 });
           return;
         }
         const stage = growthStage(tile);
         const look = `${tile.crop}${stage}`;
-        if (look !== drawn.look) Object.assign(drawn, { look, age: drawn.look === "" ? 0 : GROWN_HEAD_START });
+        if (look !== drawn.look) Object.assign(drawn, { look, age: drawn.look === "" ? 0 : GROWN_HEAD_START, bitten: drawn.look.startsWith(tile.crop) ? drawn.bitten : 0 });
         drawn.age += seconds;
         drawn.shiver -= seconds;
-        placeCrop(drawn, tile.crop, stage, index);
+        placeCrop(drawn, { crop: tile.crop, quality: tile.quality }, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
       ground.needsUpdate = true;

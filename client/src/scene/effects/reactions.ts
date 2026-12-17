@@ -322,6 +322,16 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     drip: (spot: Vector3, seconds: number): void => {
       if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
     },
+    /** A mote off a golden crop. */
+    glint(spot: Point): void {
+      glowing.emit(GLOWING.goldDust, above(spot, SOIL * 3));
+    },
+    /** A spark from one plant over to a neighbor it likes. */
+    bond(from: Point, to: Point): void {
+      push.set(to.x - from.x, 0, to.z - from.z).divideScalar(GLOWING.bond.life);
+      glowing.emit(GLOWING.bond, above(from, SOIL * 3), push);
+      glowing.emit(GLOWING.twinkle, at);
+    },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));
     },
