@@ -15,6 +15,10 @@ export interface Struck {
   readonly events: readonly GameEvent[];
   /** Health it actually lost. */
   readonly damage: number;
+  /** Poise it lost. */
+  readonly poise: number;
+  readonly weak: boolean;
+  readonly armored: boolean;
 }
 
 /** Bursts push hardest, bolts less, seeds barely. */
@@ -46,19 +50,19 @@ function provoked(slug: Slug, slot: Slot | null, players: readonly Player[]): Sl
 function strikeSlug(farm: Farm, players: readonly Player[], slug: Slug, blow: Blow): Struck {
   const damage = blow.gun.damage * (slug.act === "recover" ? SLUG.recoverDamage : 1);
   const hp = slug.hp - damage;
-  if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp };
+  if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, poise: 0, weak: false, armored: false };
   const { x, z } = pushed(farm, slug, along(slug, blow.angle, knockOf(blow.gun)));
   const reacted = reaction(slug, blow);
   const next: Slug = { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds), foe: provoked(slug, blow.slot, players) };
   const broke = reacted.act === "hurt" && slug.act !== "hurt" ? [{ type: "interrupted", id: slug.id } as const] : [];
-  return { farm: { ...farm, slugs: farm.slugs.map((each) => (each === slug ? next : each)) }, events: broke, damage };
+  return { farm: { ...farm, slugs: farm.slugs.map((each) => (each === slug ? next : each)) }, events: broke, damage, poise: 0, weak: false, armored: false };
 }
 
 /** A crow carrying a crop lets go of it at any hit, and the crop lands in the farm's harvest. */
 function drop(farm: Farm, crow: Crow): Struck {
-  if (!crow.loot) return { farm, events: [], damage: 0 };
+  if (!crow.loot) return { farm, events: [], damage: 0, poise: 0, weak: false, armored: false };
   const crops = { ...farm.crops, [crow.loot]: farm.crops[crow.loot] + 1 };
-  return { farm: { ...farm, crops }, events: [{ type: "dropped", id: crow.id, crop: crow.loot, x: crow.x, z: crow.z }], damage: 0 };
+  return { farm: { ...farm, crops }, events: [{ type: "dropped", id: crow.id, crop: crow.loot, x: crow.x, z: crow.z }], damage: 0, poise: 0, weak: false, armored: false };
 }
 
 /** How a crow's act changes when hit: before its theft it flees and tries again, at most twice; after, it gives up. */
@@ -72,10 +76,10 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   const dropped = drop(farm, crow);
   const hp = crow.hp - blow.gun.damage;
   const crows = dropped.farm.crows;
-  if (hp <= 0) return { ...dropped, farm: { ...dropped.farm, crows: crows.filter((each) => each !== crow) }, damage: crow.hp };
+  if (hp <= 0) return { ...dropped, farm: { ...dropped.farm, crows: crows.filter((each) => each !== crow) }, damage: crow.hp, poise: 0, weak: false, armored: false };
   const knocked = along(crow, blow.angle, knockOf(blow.gun));
   const next: Crow = { ...scare(crow), ...knocked, hp, slowed: Math.max(crow.slowed, blow.gun.slowSeconds) };
-  return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage: blow.gun.damage };
+  return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage: blow.gun.damage, poise: 0, weak: false, armored: false };
 }
 
 /** What one hit does to the slug or crow with this id. Nothing if it is already gone. */
@@ -83,5 +87,5 @@ export function strikeEnemy(farm: Farm, players: readonly Player[], id: number, 
   const slug = farm.slugs.find((each) => each.id === id);
   if (slug) return strikeSlug(farm, players, slug, blow);
   const crow = farm.crows.find((each) => each.id === id);
-  return crow ? strikeCrow(farm, crow, blow) : { farm, events: [], damage: 0 };
+  return crow ? strikeCrow(farm, crow, blow) : { farm, events: [], damage: 0, poise: 0, weak: false, armored: false };
 }

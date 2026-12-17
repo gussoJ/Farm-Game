@@ -106,7 +106,7 @@ const ARMORED_JOLT = 0.2;
 const RICOCHET_HEIGHT = 0.6;
 /** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
-const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato" };
+const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "pumpkin" };
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -117,7 +117,7 @@ const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_R
 const SHOW_STOVES = COLD_STOVES;
 /** What the farmers do on the title screen. */
 const TITLE_WORK = {
-  idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0 }, emptyHanded: false, rolling: false },
+  idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, emptyHanded: false, rolling: false },
   waterer: { x: -1.6, z: 0.9, angle: Math.PI },
   carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
   from: { x: 0.6, z: -3.2 },

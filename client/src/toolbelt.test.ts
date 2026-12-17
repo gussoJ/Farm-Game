@@ -7,7 +7,7 @@ import { nextTool, slotOf } from "./toolbelt";
 const view = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("the weapon key", () => {
-  const armed = view({ weapons: { crossbow: 1, mortar: 2 } });
+  const armed = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 } });
 
   test("goes through every weapon the farm has made, and around again", () => {
     expect(nextTool("weapon", "shooter", "shooter", armed)).toBe("crossbow");
@@ -16,7 +16,7 @@ describe("the weapon key", () => {
   });
 
   test("leaves out the ones nobody has made", () => {
-    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1 } }))).toBe("mortar");
+    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 } }))).toBe("mortar");
     expect(nextTool("weapon", "shooter", "shooter", view())).toBe("shooter");
   });
 

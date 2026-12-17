@@ -24,7 +24,7 @@ describe("the workbench", () => {
   });
 
   test("compares a weapon with its next level in plain words", () => {
-    const [crossbow, mortar] = cards({ weapons: { crossbow: 1, mortar: 1 } });
+    const [crossbow, mortar] = cards({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 } });
 
     expect(crossbow).toMatchObject({ have: "Level 1", gain: "Level 2: 15 damage instead of 12 and faster shots." });
     expect(mortar?.gain).toBe("Level 2: 22 damage instead of 16, faster shots, a wider burst and 4 seconds of slowing instead of 3.");
@@ -39,7 +39,7 @@ describe("the workbench", () => {
   });
 
   test("has no price for a weapon that is as good as it gets", () => {
-    const [crossbow] = cards({ weapons: { crossbow: CROSSBOW.levels.length, mortar: 0 }, crops: { ...NO_CROPS, carrot: 99 } });
+    const [crossbow] = cards({ weapons: { crossbow: CROSSBOW.levels.length, mortar: 0, blunderbuss: 0 }, crops: { ...NO_CROPS, carrot: 99 } });
 
     expect(crossbow).toMatchObject({ have: "Level 3", needs: null, possible: false, gain: "As good as it gets." });
   });

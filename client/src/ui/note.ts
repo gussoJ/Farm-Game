@@ -71,8 +71,7 @@ export function noteFor(view: View, self: Player, tool: Tool, spot: BuildSpot | 
   if (warning) return warning;
   if (isBuildable(tool)) return buildNote(view, self, tool, spot);
   if (!isWeapon(tool) || ammoFor(tool, view.byproducts) > 0) return null;
-  const others = tool === "shooter" ? "Every harvest leaves some" : "Press 3 for another weapon";
-  return { kind: "hint", text: `Out of ${ammoName(tool)}. ${others}`, left: null };
+  return { kind: "hint", text: `Out of ${ammoName(tool)}. Press 3 for another weapon`, left: null };
 }
 
 /** Sits where the E prompt is, or right above it when both have something to say. */

@@ -95,7 +95,8 @@ export function flyShots(world: World, seconds: number): World {
       farm = struck.farm;
       const survived = [...farm.slugs, ...farm.crows].some(({ id }) => id === target.id);
       const { enemy, id } = target;
-      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage: struck.damage, angle: knocked, x: target.x, z: target.z }, ...struck.events);
+      const { damage, poise, weak, armored } = struck;
+      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle: knocked, x: target.x, z: target.z }, ...struck.events);
     }
     if (hasLanded || (hits.length > 0 && !gun.pierces)) return [];
     return [{ ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }];

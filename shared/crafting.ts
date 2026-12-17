@@ -1,12 +1,12 @@
 import { type CropCounts, type CropId, distance, type Farm, NO_CROPS, type Player, type Recipe, type World } from "./state";
-import { CROSSBOW, MORTAR, WALL, WORKBENCH, WORKBENCH_REACH } from "./tuning";
+import { BLUNDERBUSS, CROSSBOW, MORTAR, WALL, WORKBENCH, WORKBENCH_REACH } from "./tuning";
 
 type Crafter = Pick<Farm, "weapons" | "crops">;
 
 /** Whole crops for a wall, or for the weapon's next level. Null once a weapon cannot get any better. */
 export function craftCost({ weapons }: Pick<Farm, "weapons">, recipe: Recipe): CropCounts | null {
   if (recipe === "wall") return { ...NO_CROPS, ...WALL.cost };
-  const next = (recipe === "crossbow" ? CROSSBOW : MORTAR).levels[weapons[recipe]];
+  const next = { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[recipe].levels[weapons[recipe]];
   return next ? { ...NO_CROPS, ...next.cost } : null;
 }
 

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { enemiesTonight, slugHp } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
 import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
@@ -9,7 +8,6 @@ import {
   BOTH_DOWN_CROPS_LOST,
   CAN_USES,
   CROPS,
-  CROW,
   DAWN_AFTER_LAST,
   DAY_SECONDS,
   DUSK_SECONDS,
@@ -203,17 +201,10 @@ describe("the day", () => {
   });
 });
 
-test("however badly a night went, the morning brings enough ammo to win the next one with a third of shots missing", () => {
-  for (const day of [1, 2, 5, 30]) {
-    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, byproducts: NO_CROPS, seeds: NO_CROPS } });
+test("however badly a night went, the morning gives back free carrot seeds", () => {
+  const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day: 5, byproducts: NO_CROPS, seeds: NO_CROPS } });
 
-    const { farm } = run(broke, 0.05);
-
-    const { slugs, crows } = enemiesTonight(farm, farm.tiles.length);
-    const hitsNeeded = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
-    expect((total(farm.byproducts) * 2) / 3).toBeGreaterThanOrEqual(hitsNeeded);
-    expect(farm.seeds.carrot).toBe(FREE_SEEDS);
-  }
+  expect(run(broke, 0.05).farm.seeds.carrot).toBe(FREE_SEEDS);
 });
 
 test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
@@ -339,7 +330,7 @@ describe("slugs", () => {
     expect(eaten.farm.report.eaten).toBe(1);
   });
 
-  test("seeds use ammo, hurt the slug, and kill it after enough hits", () => {
+  test("seeds hurt the slug and kill it after enough hits, and never run out", () => {
     const before = world({
       farm: { ...night, slugs: [aSlug({ x: 4, z: -8 })] },
       one: { x: 0, z: -8, angle: 0, tool: "shooter" },
@@ -351,7 +342,7 @@ describe("slugs", () => {
     const after = run(firing, shots * SHOOTER.cooldown + 0.5);
 
     expect(after.farm.slugs).toEqual([]);
-    expect(total(after.farm.byproducts)).toBeLessThanOrEqual(START_AMMO - shots);
+    expect(total(after.farm.byproducts)).toBe(START_AMMO);
   });
 
   test("a quick tap fires exactly one seed, even if it ends before the next tick", () => {
@@ -361,16 +352,6 @@ describe("slugs", () => {
     const after = run(tapped, 1);
 
     expect(after.events.filter((event) => event.type === "shot")).toHaveLength(1);
-    expect(total(after.farm.byproducts)).toBe(START_AMMO - 1);
-  });
-
-  test("the shooter stays quiet without ammo", () => {
-    const before = world({ farm: { ...night, byproducts: NO_CROPS }, one: { tool: "shooter" }, two: away });
-
-    const after = run(applyAction(before, 0, { type: "shoot", down: true }), 1);
-
-    expect(after.shots).toEqual([]);
-    expect(total(after.farm.byproducts)).toBe(0);
   });
 });
 
