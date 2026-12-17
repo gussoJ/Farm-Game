@@ -1,4 +1,4 @@
-import { along, angleTo, clampToWorld, type Moved } from "./enemies";
+import { along, angleTo, clampToWorld, type Moved, pushed } from "./enemies";
 import { type Box, isInside } from "./movement";
 import { routeTo } from "./route";
 import { type Beetle, type BeetleAct, distance, type Farm, type Lob, type Player, type Point, type Structure } from "./state";
@@ -83,7 +83,8 @@ const march: ActStep = (moved, beetle, scene, seconds) => {
   const speed = BEETLE.speed * (beetle.slowed > 0 ? SLOWED_SPEED : 1);
   const next = routeTo(beetle, goal.at).next;
   const ahead = along(beetle, angleTo(beetle, next), Math.min(speed * seconds, distance(beetle, next)));
-  const spot = solidAt(moved.farm, ahead, beetleRadius(beetle)) ? beetle : ahead;
+  // It walks the slugs' routes and moves as they do; its full size counts only when charging.
+  const spot = pushed(moved.farm, beetle, ahead);
   return withBeetle(moved, { ...beetle, ...spot, angle: angleTo(beetle, next), crowded });
 };
 

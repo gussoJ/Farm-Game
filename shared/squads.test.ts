@@ -104,3 +104,16 @@ describe("a squad night played out", () => {
     expect(world.farm.phase).toBe("morning");
   });
 });
+
+describe("the enemies still to come", () => {
+  test("never count below none, whatever the caps keep away", () => {
+    for (const day of [6, 9, 12]) {
+      const tiles = bareFarm().tiles.map((tile, index) => (index < 30 ? growing : tile));
+      let world = testWorld({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles, random: day }, one: { x: 11, z: -11, safe: 1e6 }, two: { x: -11, z: 11, safe: 1e6 } });
+      for (let tick = 0; tick < 150 * TICK_HZ && world.farm.phase !== "morning"; tick += 1) {
+        world = stepWorld({ ...world, events: [] }, 1 / TICK_HZ);
+        expect(world.farm.slugsToCome).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+});

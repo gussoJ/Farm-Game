@@ -41,7 +41,7 @@ function build(kind: SquadKind, ways: readonly EntranceId[], slugs: number): rea
   const take = (count: number, temper: Temper): readonly Temper[] => Array.from({ length: Math.min(count, slugs) }, () => temper);
   if (kind === "ram") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: first, slugs: take(3, "greedy"), late: 2 }];
   if (kind === "crossfire") return [{ ...none, kind, from: second, slugs: take(3, "bold") }, { ...none, kind, from: second, spitters: 2, late: 3 }];
-  if (kind === "screen") return [{ ...none, kind, from: first, slugs: take(3, "shy") }, { ...none, kind, from: first, spitters: 1, late: 3 }];
+  if (kind === "screen") return [{ ...none, kind, from: first, slugs: take(3, "shy") }, { ...none, kind, from: first, spitters: 2, late: 3 }];
   if (kind === "bait") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: second, slugs: take(4, "bold"), late: BAIT_LATE }];
   return [{ ...none, kind, from: second, crows: Math.min(2, slugs) }];
 }
@@ -114,7 +114,6 @@ export function spawnHeavies(farm: Farm, squad: Squad, spotOf: SpotOf, back: num
   const beetles = Math.min(squad.beetles, Math.max(0, MOST_BEETLES - farm.beetles.length));
   const spitters = Math.min(squad.spitters, Math.max(0, MOST_SPITTERS - farm.spitters.length));
   const withBeetles = Array.from({ length: beetles }).reduce<Farm>((now, _, index) => spawnBeetle(now, spotOf(squad.from, index, back), false), farm);
-  const withSpitters = Array.from({ length: spitters }).reduce<Farm>((now, _, index) => spawnSpitter(now, spotOf(squad.from, index, back)), withBeetles);
-  // Those the caps kept away do not come at all.
-  return { ...withSpitters, slugsToCome: withSpitters.slugsToCome - (squad.beetles - beetles) - (squad.spitters - spitters) };
+  // Those the caps keep away do not come at all; the wave counts them as come.
+  return Array.from({ length: spitters }).reduce<Farm>((now, _, index) => spawnSpitter(now, spotOf(squad.from, index, back)), withBeetles);
 }

@@ -474,6 +474,8 @@ export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
 export const LEAP = {
   meters: 5.5,
   seconds: 0.45,
+  /** Day one teaches the short lunge; bold slugs leap from this day. */
+  fromDay: 2,
   /** From this day a bold slug that missed may leap once more, after a quicker windup. */
   againFromDay: 4,
   againWindup: 0.45,
@@ -524,7 +526,7 @@ export const CROW = {
 
 export const BEETLE = {
   /** Health, and the most it grows with the days: a fifth more. */
-  hp: 150,
+  hp: 100,
   hpGrowth: 0.2,
   /** Days until its health has grown in full. */
   hpDays: 10,
@@ -740,6 +742,8 @@ export const TEMPERS = {
 } as const;
 /** A hunt night: this share of its slugs is bold. */
 export const HUNT_BOLD_SHARE = 1;
+/** A hunt night brings this many times the usual slugs: every one of them leaps, from two sides. */
+export const HUNT_COUNT = 0.75;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
 /** A swarm night: small slugs that fall to two seeds, crawl this much faster and come this many times as many. */
@@ -747,7 +751,7 @@ export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
 /** A siege night: its slugs have this much of the usual health. */
-export const SIEGE_HP = 1.25;
+export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */

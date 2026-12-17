@@ -3,7 +3,7 @@ import { finishable, finishOff, strikeEnemy } from "./hits";
 import { type Beetle, distance, type Gun, type Player, type World } from "./state";
 import { aBeetle, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { BEETLE, IRONBACK, PLAYER_MAX_HP, SHOOTER, TICK_HZ, WALL, WEAK_DAMAGE } from "./tuning";
-import { squareAt, squareCenter } from "./world";
+import { ENTRANCES, squareAt, squareCenter } from "./world";
 
 const away = { x: 30, z: 26 };
 const SEED: Gun = { damage: 4, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0, poise: 2, armored: SHOOTER.armored };
@@ -145,5 +145,16 @@ describe("Old Ironback", () => {
 
     expect(clods).toHaveLength(IRONBACK.clods);
     expect(first && second ? distance(first.to, second.to) : 0).toBeGreaterThan(IRONBACK.clodRadius * 2 + 1);
+  });
+});
+
+describe("a beetle at a way in", () => {
+  test.each(ENTRANCES.map((door) => [door.id, door] as const))("through %s, gets onto the farm to the turret inside", (_, door) => {
+    const square = squareAt({ x: 0, z: 0 }) ?? 0;
+    const start = night([aBeetle({ ...door.spawn, since: 0 })], away, { structures: [aStructure({ kind: "turret", square })] });
+
+    const frames = film(start, 40);
+
+    expect(frames.some((frame) => frame.farm.beetles.some((beetle) => distance(beetle, { x: 0, z: 0 }) < 8))).toBe(true);
   });
 });

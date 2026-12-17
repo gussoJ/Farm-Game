@@ -9,6 +9,8 @@ import {
   CROW,
   DAY_ONE_SLUGS,
   NIGHT_MIN_ENEMIES,
+  HUNT_COUNT,
+  LEAP,
   NIGHT_MOST_PER_CROP,
   QUEEN_WORTH,
   FIRST_WAVE_SECONDS,
@@ -132,7 +134,7 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const usual = enemiesTonight(farm, planted);
   const crows = crowsOf(kind, usual);
   const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
-  const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : 1)));
+  const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : kind === "hunt" ? HUNT_COUNT : 1)));
   const [ways, afterWays] = waysIn(kind, afterKind);
   const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
@@ -176,7 +178,7 @@ export function spawnSlugs(farm: Farm, wave: Pick<Wave, "from" | "slugs"> & Part
     const kind = twistOf(now);
     const hp = kind === "swarm" ? SWARM.hp : slugHp(now) * (kind === "siege" ? SIEGE_HP : 1);
     const spot = slugSpot(door, Math.floor(index / wave.from.length), back);
-    const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0 };
+    const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0, ...(now.day < LEAP.fromDay && { lunges: true }) };
     return { ...now, random, nextId: now.nextId + 1, slugs: [...now.slugs, slug] };
   }, farm);
 }

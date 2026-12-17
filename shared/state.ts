@@ -114,6 +114,8 @@ export interface Slug extends Point {
   readonly foeUntil?: number;
   /** This windup or leap is a bold slug's second try after a miss: quicker, and no third. */
   readonly again?: boolean;
+  /** A day-one slug, teaching the short lunge before bold slugs leap. */
+  readonly lunges?: boolean;
 }
 
 /** What a crow is doing. */

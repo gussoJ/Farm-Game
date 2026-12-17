@@ -3,7 +3,7 @@ import { squareAt, tileCenter } from "./field";
 import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
-import { preyOf } from "./slugs";
+import { preyOf, strikeOf } from "./slugs";
 import { planNight, spawnSlugs } from "./nights";
 import { stepWorld } from "./simulation";
 import { distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
@@ -320,5 +320,12 @@ describe("each kind of night", () => {
 
     expect(after.farm.tiles[near]?.crop).toBeNull();
     expect(after.farm.tiles[far]?.crop).toBe("carrot");
+  });
+});
+
+describe("a bold slug on day one", () => {
+  test("lunges its short length instead of leaping, to teach the lane first", () => {
+    expect(strikeOf({ temper: "bold", lunges: true }).meters).toBe(SLUG.lungeMeters);
+    expect(strikeOf({ temper: "bold" }).meters).toBe(LEAP.meters);
   });
 });

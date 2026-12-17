@@ -78,8 +78,8 @@ function mealOf(farm: Farm, slug: Slug) {
 const isOver = (slug: Slug, seconds: number) => slug.since >= seconds - 1e-9;
 
 /** How a slug attacks: bold ones leap, further and quicker; the rest lunge. A second leap winds up quicker. */
-export function strikeOf({ temper, again }: Pick<Slug, "temper" | "again">) {
-  const isLeap = temper === "bold";
+export function strikeOf({ temper, again, lunges }: Pick<Slug, "temper" | "again" | "lunges">) {
+  const isLeap = temper === "bold" && !lunges;
   return {
     meters: isLeap ? LEAP.meters : SLUG.lungeMeters,
     seconds: isLeap ? LEAP.seconds : SLUG.lungeSeconds,
