@@ -45,7 +45,7 @@ export function beetlePose(act: BeetleAct, since: number): EnemyPose {
     case "charge":
       return toward({ pitch: -0.16, long: 1.14, tall: 0.9 }, into);
     case "flipped":
-      return toward({ flip: 1, lift: 0.35, wobble: Math.sin(since * 4) * 0.15 }, smooth(since / 0.25) * (1 - smooth((since - BEETLE_ATTACK.flipped + 0.3) / 0.3)));
+      return toward({ flip: 1, lift: 0.05, wobble: Math.sin(since * 4) * 0.15 }, smooth(since / 0.25) * (1 - smooth((since - BEETLE_ATTACK.flipped + 0.3) / 0.3)));
     case "raise":
       return toward({ pitch: 0.55, lift: 0.28, tall: 1.12 }, smooth(since / BEETLE_ATTACK.slam));
     case "slam":

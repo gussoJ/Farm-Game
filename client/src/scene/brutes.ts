@@ -81,6 +81,9 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
   const fit = SIZE[elite ? "ironback" : kind] / Math.max(kind === "spitter" ? box.y : Math.max(box.x, box.z), 0.001);
   const body = new Group();
   body.rotation.order = "YXZ";
+  // Turned about its middle, so on its back it lies on the ground instead of sinking into it.
+  root.position.y = -box.y / 2;
+  body.position.y = box.y / 2;
   body.add(root);
   const holder = new Group();
   holder.add(body);
