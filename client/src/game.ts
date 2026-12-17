@@ -26,6 +26,8 @@ import { createHud } from "./ui/hud";
 const TIRED_MS = 400;
 /** Longest step one frame may cover, so a tab that was hidden does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
+/** A change in how far the player moves from one frame to the next smaller than this does not show, in meters. */
+const SEEN_MOVE = 0.002;
 
 /** Everything about a player that shows, except where they are. */
 const looks = (player: Player, farm: View) => {
@@ -97,8 +99,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   });
   const early = createEarly(client.ping);
   const ownShots = createOwnShots();
+  /** When a movement key changed and nothing has moved on screen for it yet. For the F3 panel. */
+  let pressedAt: number | null = null;
+  let reaction = 0;
+  let drawnBefore: Point = { x: 0, z: 0 };
+  let stepBefore: Point = { x: 0, z: 0 };
   const movement = trackMovement(
-    (input) => walker?.press(input, performance.now()),
+    (input) => {
+      pressedAt ??= performance.now();
+      walker?.press(input, pressedAt);
+    },
     signal,
     (held) => walker?.setSprint(held, performance.now()),
   );
@@ -221,6 +231,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
         you: describe(client.self()),
         partner: describe(client.partner()),
         slugs: String(client.view()?.slugs.length ?? 0),
+        "key to screen": `${reaction.toFixed(0)} ms`,
+        correction: `${((walker?.largestCorrection() ?? 0) * 100).toFixed(1)} cm`,
       };
     }, signal);
   }
@@ -255,6 +267,13 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
 
     const partner = client.partner();
     const at = predicted.drawn;
+    const step = { x: at.x - drawnBefore.x, z: at.z - drawnBefore.z };
+    if (pressedAt !== null && Math.hypot(step.x - stepBefore.x, step.z - stepBefore.z) > SEEN_MOVE) {
+      reaction = now - pressedAt;
+      pressedAt = null;
+    }
+    drawnBefore = at;
+    stepBefore = step;
     const pointing = controls.update(view, self, at, now);
     if (toolBefore !== null && pointing.tool !== toolBefore) audio.ui("switched");
     toolBefore = pointing.tool;
