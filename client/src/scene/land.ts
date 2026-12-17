@@ -145,8 +145,14 @@ function northGrounds(): Plan {
 }
 
 /** Low plants everywhere that is not trodden: tufts in the farm, more and taller outside it. */
+/** Tufts of grass: meters between them near the farm and beyond, and how far past the fence counts as near. */
+const LAWN = { spacing: 1.1, farSpacing: 2.3, near: 7 } as const;
+
 function lawn(): Plan {
-  const spots = spread(ALL, 0.95, 41).filter(
+  // Dense where the camera spends its time, sparse beyond: the ground is painted grass anyway.
+  const near = { minX: HOME.minX - LAWN.near, maxX: HOME.maxX + LAWN.near, minZ: HOME.minZ - LAWN.near, maxZ: HOME.maxZ + LAWN.near };
+  const far = spread(ALL, LAWN.farSpacing, 43).filter((spot) => !inside(near, spot));
+  const spots = [...spread(near, LAWN.spacing, 41), ...far].filter(
     (spot) => distanceToPath(spot) > 0.25 && !isOnField(spot, 0.45) && !OBSTACLES.some((each) => Math.abs(spot.x - each.x) < each.halfWidth + 0.3 && Math.abs(spot.z - each.z) < each.halfDepth + 0.3),
   );
   const flowers = spread({ ...HOME, minX: HOME.minX - 6, maxX: HOME.maxX + 4 }, 3.4, 42).filter((spot) => distanceToPath(spot) > 0.6 && !isOnField(spot, 0.6));
