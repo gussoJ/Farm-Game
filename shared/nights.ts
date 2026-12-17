@@ -6,6 +6,9 @@ import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Tem
 import { ENTRANCES, entranceById } from "./world";
 import {
   CROW,
+  DAY_ONE_SLUGS,
+  NIGHT_ENEMIES_PER_CROP,
+  NIGHT_MIN_ENEMIES,
   FIRST_WAVE_SECONDS,
   HUNT_BOLD_SHARE,
   RAID_CROWS,
@@ -89,6 +92,16 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
   );
 }
 
+/** Day one's waves, cut from the end if the farm has fewer crops than the lesson needs. */
+function dayOne(slugs: number): readonly number[] {
+  let left = slugs;
+  return DAY_ONE_SLUGS.map((count) => {
+    const part = Math.min(count, left);
+    left -= part;
+    return part;
+  });
+}
+
 /** Tonight's plan, made at dusk from the day, the farm's tech, its crops and its random state. */
 export function planNight(farm: Farm): readonly [Night, number] {
   const planted = farm.tiles.filter((tile) => tile.crop).length;
@@ -97,11 +110,11 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const crows = kind === "raid" ? Math.min(usual.slugs + usual.crows - 1, usual.crows * RAID_CROWS) : usual.crows;
   const slugs = usual.slugs + usual.crows - crows;
   const [ways, afterWays] = waysIn(kind, afterKind);
-  const slugCounts = split(slugs, WAVES.map((wave) => wave.slugs));
+  const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
   let random = afterWays;
   const waves = WAVES.map((wave, index): Wave => {
-    const [list, next] = tempers(farm.day, kind, slugCounts[index] ?? 0, random);
+    const [list, next] = farm.day === 1 ? [Array.from({ length: slugCounts[index] ?? 0 }, () => "bold" as const), random] : tempers(farm.day, kind, slugCounts[index] ?? 0, random);
     random = next;
     return { from: ways[index] ?? [], slugs: list, crows: crowCounts[index] ?? 0, after: wave.after };
   });

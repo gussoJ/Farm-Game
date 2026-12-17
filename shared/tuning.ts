@@ -454,17 +454,19 @@ export const NIGHT_DAYS_PER_TIER = 2;
 export const DAWN_AFTER_LAST = 5;
 /** The four waves of a night. `slugs` and `crows`: share of the night's enemies in each. `after`: latest start, in seconds after the wave before. */
 export const WAVES = [
-  { name: "opening", slugs: 0.15, crows: 0, after: 0 },
-  { name: "escalation", slugs: 0.25, crows: 0.35, after: 35 },
-  { name: "heavy", slugs: 0.3, crows: 0.3, after: 45 },
-  { name: "final", slugs: 0.3, crows: 0.35, after: 45 },
+  { name: "opening", slugs: 0.1, crows: 0, after: 0 },
+  { name: "escalation", slugs: 0.2, crows: 0.4, after: 35 },
+  { name: "heavy", slugs: 0.3, crows: 0.2, after: 45 },
+  { name: "final", slugs: 0.4, crows: 0.4, after: 45 },
 ] as const;
 /** Seconds from nightfall to the first wave. */
-export const FIRST_WAVE_SECONDS = 5;
-/** Once at most this many enemies are left, the next wave comes within WAVE_WARNING_SECONDS. */
+export const FIRST_WAVE_SECONDS = 8;
+/** Once at most this many enemies are left, the next wave comes after a pause of WAVE_WARNING_SECONDS. */
 export const WAVE_LULL_ENEMIES = 1;
-/** Seconds of warning before each wave: a rustle and a marker where it comes in. */
-export const WAVE_WARNING_SECONDS = 3;
+/** Seconds of pause before each wave, to breathe and move to its way in. The horn sounds as it begins. */
+export const WAVE_WARNING_SECONDS = 6;
+/** Day one teaches the lunge: one slow bold slug a wave, then three at once. */
+export const DAY_ONE_SLUGS = [1, 1, 1, 3] as const;
 /** Share of a night's slugs of each temper, and the first day each can come. */
 export const TEMPERS = {
   greedy: { share: 0.4, fromDay: 1 },

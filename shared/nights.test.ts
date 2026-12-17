@@ -56,7 +56,7 @@ describe("a night's plan", () => {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
         expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_ENEMIES_PER_CROP));
         const usual = enemiesTonight({ day, tech: turrets }, crops);
-        expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+        if (day > 1) expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
       }
     }
   });
@@ -65,9 +65,16 @@ describe("a night's plan", () => {
     expect(enemiesOf(planNight(farmOn(9))[0])).toBeGreaterThan(enemiesOf(planNight(farmOn(1))[0]));
   });
 
-  test("brings no bold slugs on day one, no shy ones before day three, and crows only from day three", () => {
+  test("on day one teaches the lunge: single bold slugs, then three at once", () => {
+    const [{ waves }] = planNight(farmOn(1, 12));
+
+    expect(waves.map((wave) => wave.slugs)).toEqual([["bold"], ["bold"], ["bold"], ["bold", "bold", "bold"]]);
+    expect(waves.map((wave) => wave.slugs.length).reduce((a, b) => a + b, 0)).toBe(6);
+    expect(enemiesOf(planNight(farmOn(1, 3))[0])).toBeLessThanOrEqual(2);
+  });
+
+  test("brings no shy slugs before day three, and crows only from day three", () => {
     const tempers = (day: number) => planNight(farmOn(day))[0].waves.flatMap((wave) => wave.slugs);
-    expect(new Set(tempers(1))).toEqual(new Set(["greedy"]));
     expect(tempers(2)).not.toContain("shy");
     for (let day = 1; day < CROWS_FROM_DAY; day += 1) expect(planNight(farmOn(day))[0].waves.every((wave) => wave.crows === 0)).toBe(true);
   });
@@ -99,6 +106,17 @@ describe("a night", () => {
 
     expect(came).toEqual([0, 1, 2, 3]);
     expect(warned).toBe(4);
+  });
+
+  test("after a wave is nearly beaten, pauses about six seconds, announced as the pause begins", () => {
+    const [tonight] = planNight(farmOn(6));
+    const cleared = testWorld({ farm: { ...QUIET_NIGHT, tonight: { ...tonight, next: 1, countdown: 30 }, tiles: planted(24), slugsToCome: 9 }, one: away, two: away });
+
+    const frames = film(cleared, WAVE_WARNING_SECONDS + 0.2);
+
+    expect(WAVE_WARNING_SECONDS).toBeGreaterThanOrEqual(5);
+    expect(frames[1]?.events).toContainEqual(expect.objectContaining({ type: "waveComing", wave: 1 }));
+    expect(frames.findIndex((frame) => frame.farm.tonight?.next === 2) / TICK_HZ).toBeCloseTo(WAVE_WARNING_SECONDS, 0);
   });
 
   test("sends the next wave early once at most one enemy is left, after the warning", () => {

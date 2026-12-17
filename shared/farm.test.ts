@@ -15,6 +15,7 @@ import {
   DUSK_SECONDS,
   FARM_HALF_SIZE,
   FREE_SEEDS,
+  DAY_ONE_SLUGS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
   PLAYER_MAX_HP,
@@ -319,8 +320,8 @@ describe("slugs", () => {
       return seen.size;
     };
 
-    expect(count(1)).toBe(NIGHT_BASE_SLUGS);
-    expect(count(4)).toBeGreaterThan(NIGHT_BASE_SLUGS);
+    expect(count(1)).toBe(DAY_ONE_SLUGS.reduce((sum, each) => sum + each, 0));
+    expect(count(4)).toBeGreaterThan(count(1));
   });
 
   test("a slug walks to the nearest crop and eats it in five seconds", () => {
