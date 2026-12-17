@@ -81,7 +81,7 @@ describe("a crow", () => {
 
     expect(playerIn(run(diving, 1), 0).hp).toBe(PLAYER_MAX_HP);
     expect(playerIn(run({ ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop } : each)) }, 1), 0).hp).toBeLessThan(PLAYER_MAX_HP - CROW.diveDamage / 3);
-    const rolling = { ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop, roll: 1, input: { x: 0, z: 1 } } : each)) };
+    const rolling = { ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop, roll: 1, input: { x: 0, z: 1 } as const } : each)) };
     expect(playerIn(run(rolling, 0.5), 0).hp).toBe(PLAYER_MAX_HP);
   });
 

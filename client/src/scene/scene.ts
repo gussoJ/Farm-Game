@@ -29,6 +29,8 @@ import { createShots } from "./shots";
 import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
+import { createTelegraphs } from "./telegraph";
+import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
 
@@ -89,6 +91,8 @@ const ARM_LENGTH = 2.6;
 const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
 const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3 } as const;
+/** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
+const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato" };
 
 /** A farm in full swing, for the title screen. */
@@ -105,7 +109,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const field = createField(models);
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
-  const crows = createCrows(models.crow);
+  const crows = createCrows(models);
   const shots = createShots(models);
   const kitchen = createKitchen(models);
   const van = createVan(models);
@@ -116,8 +120,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
-  const scuff = (spot: Point) => {
-    effects.scuff(spot);
+  const telegraphs = createTelegraphs();
+  const scuff = (spot: Point, kind: KickedUp) => {
+    effects.scuff(spot, kind);
   };
   const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
   const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
@@ -139,7 +144,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let walkersHaveShadows = false;
 
   stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -151,9 +156,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   stage.prepare();
 
   /** What was hit flinches, or dies. */
-  function strike({ type, enemy, id, angle }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
+  function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
     const kind = enemy === "slug" ? slugs : crows;
-    if (type === "hit") kind.hit(id, angle);
+    if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle);
   }
 
@@ -185,6 +190,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "eaten":
         slugs.burp(tileCenter(event.tile));
+        break;
+      case "stole":
+        effects.snatch(event.tile);
+        break;
+      case "dropped":
+        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, 1, event.z));
         break;
       case "revived":
         farmers[event.slot].cheer();
@@ -327,7 +338,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       ({ self } = frame);
       for (const impact of frame.impacts) {
         shots.stop(self, impact);
-        effects.scuff(impact);
+        effects.scuff(impact, "scuff");
       }
       kitchen.begin(seconds);
       for (const { slot, farmer, feels, step } of people) {
@@ -349,7 +360,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.hurt(slot, slot === self);
       }
       pests.length = 0;
-      pests.push(...frame.slugs, ...frame.crows);
+      for (const slug of frame.slugs) pests.push({ ...slug, eating: slug.act === "eat" });
+      for (const crow of frame.crows) pests.push({ ...crow, eating: crow.act === "peck" });
       for (const pest of pests) {
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
@@ -358,9 +370,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);
+      telegraphs.update(frame.slugs, frame.crows, seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
+      for (const at of shots.lobbed()) effects.drip(at, seconds);
       structures.update(frame.structures, frame.slugs, stage.lamps(), seconds);
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);

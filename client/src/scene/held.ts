@@ -18,8 +18,11 @@ interface Grip {
   readonly scale: number;
   /** How far up it points, in radians. */
   readonly pitch: number;
-  /** A shot throws it back this far and turns it up this much, and then it takes this many seconds to settle. */
-  readonly recoil: { readonly back: number; readonly up: number; readonly seconds: number };
+  /**
+   * A shot throws it back this far and turns it up this much, and then it takes this many seconds to settle.
+   * `snap` sharpens the throw (higher is quicker), and `cock` tips the nose down in the middle of the settling, as when it is loaded again.
+   */
+  readonly recoil: { readonly back: number; readonly up: number; readonly seconds: number; readonly snap: number; readonly cock: number };
 }
 
 /** The crafted weapons, which take two hands. The Seed Shooter is part of the farmer's own model. */
@@ -33,7 +36,7 @@ const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
     muzzle: [0, 0.12, 0.95],
     scale: 0.92,
     pitch: 0.04,
-    recoil: { back: 0.16, up: 0.14, seconds: 0.26 },
+    recoil: { back: 0.15, up: 0.12, seconds: 0.5, snap: 6, cock: 0.32 },
   },
   mortar: {
     item: "Mortar",
@@ -44,7 +47,7 @@ const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
     muzzle: [0, 0.04, 0.72],
     scale: 1,
     pitch: 0.5,
-    recoil: { back: 0.3, up: 0.35, seconds: 0.5 },
+    recoil: { back: 0.34, up: 0.42, seconds: 0.62, snap: 1.6, cock: 0 },
   },
 };
 /** A small one of whatever is about to be built, carried like a dish. */
@@ -87,8 +90,9 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
       rest += seconds;
       recoil = Math.max(0, recoil - seconds / kick.seconds);
       // Thrown back at once, then slowly brought forward again.
-      const thrown = recoil * recoil;
-      turn.setFromEuler(euler.set(-pitch - kick.up * thrown, yaw, 0, "YXZ"));
+      const thrown = recoil ** kick.snap;
+      const cocked = Math.sin(Math.PI * recoil) * kick.cock;
+      turn.setFromEuler(euler.set(-pitch - kick.up * thrown + cocked, yaw, 0, "YXZ"));
       locate([at[0], at[1], at[2] - kick.back * thrown], grip);
       hands.right.copy(grip);
       along(left, hands.left);
