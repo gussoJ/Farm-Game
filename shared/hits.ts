@@ -1,7 +1,7 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
 import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
-import { BEETLE, CROW, FINISH, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, CROW, FINISH, KNOCKBACK, POISE, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -106,21 +106,19 @@ function reaction(slug: Slug, { gun, angle, slot }: Blow): Slug {
   return slug.act === "eat" && slot !== null ? become(slug, "hurt") : slug;
 }
 
-/** A greedy or bold slug turns on whoever shot it from close by. */
-function provoked(slug: Slug, slot: Slot | null, players: readonly Player[]): Slot | null {
-  const shooter = players.find((each) => each.slot === slot);
-  if (!shooter || slug.temper === "shy" || slug.full || distance(shooter, slug) > SLUG.provokeRange) return slug.foe;
-  return shooter.slot;
+/** Whoever shot it stands higher on its list for a while. See targets.ts. */
+export function provoked<T extends { readonly foe: Slot | null; readonly foeUntil?: number }>(farm: Farm, enemy: T, slot: Slot | null): T {
+  return slot === null ? enemy : { ...enemy, foe: slot, foeUntil: farm.secondsLeft - TARGET_SHOT_SECONDS };
 }
 
-function strikeSlug(farm: Farm, players: readonly Player[], slug: Slug, blow: Blow): Struck {
+function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   const { damage, poise, spot } = weigh("slug", slug, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = slug.hp - damage;
   if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, ...marks };
   const { x, z } = pushed(farm, slug, along(slug, blow.angle, knockOf(blow.gun)));
   const reacted = reaction(slug, blow);
-  const moved: Slug = { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds), foe: provoked(slug, blow.slot, players) };
+  const moved: Slug = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds) }, blow.slot);
   const { next, staggers } = shaken("slug", moved, poise, blow);
   const broke = reacted.act === "hurt" && slug.act !== "hurt" ? [{ type: "interrupted", id: slug.id } as const] : [];
   const events = [...broke, ...(staggers ? [staggerEvent("slug", next)] : [])];
@@ -153,10 +151,10 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage, ...marks };
 }
 
-/** What one hit does to the slug or crow with this id. Nothing if it is already gone. */
-export function strikeEnemy(farm: Farm, players: readonly Player[], id: number, blow: Blow): Struck {
+/** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
+export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
   const slug = farm.slugs.find((each) => each.id === id);
-  if (slug) return strikeSlug(farm, players, slug, blow);
+  if (slug) return strikeSlug(farm, slug, blow);
   const crow = farm.crows.find((each) => each.id === id);
   return crow ? strikeCrow(farm, crow, blow) : { farm, events: [], damage: 0, poise: 0, weak: false, armored: false };
 }

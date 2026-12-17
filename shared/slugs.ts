@@ -1,14 +1,16 @@
 import { along, angleTo, twistOf, loseCrop, type Moved, moveToward, plantedTiles, pushed, wayOut } from "./enemies";
 import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
-import { distance, type Farm, type Player, type Point, type Slug, type SlugAct } from "./state";
+import { distance, type Farm, nearest, type Player, type Point, type Slug, type SlugAct } from "./state";
+import { choose, playerOptions } from "./targets";
 import { aroundTurret, wallInTheWay } from "./structures";
-import { KITCHEN, SLOWED_SPEED, SLUG, SWARM } from "./tuning";
+import { KITCHEN, SLOWED_SPEED, SLUG, SWARM, TARGETS } from "./tuning";
 import { squareCenter } from "./world";
 
-/** Who a slug can see this tick. */
+/** Who a slug can see this tick, and where every other enemy on the ground is, to share targets with. */
 interface Scene {
   readonly standing: readonly Player[];
+  readonly rivals: readonly (Point & { readonly id: number })[];
 }
 
 type ActStep = (moved: Moved, slug: Slug, scene: Scene, seconds: number) => Moved;
@@ -34,13 +36,14 @@ function crawlSpeed(farm: Farm, slug: Slug): number {
   return slugSpeed(farm) * pulse * temper * kind * (slug.slowed > 0 ? SLOWED_SPEED : 1);
 }
 
-/** The player this slug is after, if any: the one that provoked it, or for a bold one whoever is closest. */
-export function preyOf(slug: Slug, standing: readonly Player[]): Player | undefined {
-  if (slug.full) return undefined;
-  const foe = standing.find((each) => each.slot === slug.foe && distance(each, slug) <= SLUG.forgetRange);
-  if (foe) return foe;
-  const near = standing.filter((each) => distance(each, slug) <= SLUG.boldSight);
-  return slug.temper === "bold" ? near.reduce<Player | undefined>((best, each) => (best && distance(best, slug) <= distance(each, slug) ? best : each), undefined) : undefined;
+/** The player this slug is after, if any, weighed by its temper's row against its nearest crop. Siege slugs ignore players. */
+export function preyOf(farm: Farm, slug: Slug, { standing, rivals }: Scene): Player | undefined {
+  if (slug.full || twistOf(farm) === "siege") return undefined;
+  const row = TARGETS[slug.temper];
+  const seen = standing.filter((each) => distance(each, slug) <= SLUG.boldSight);
+  const crop = nearest(slug, plantedTiles(farm));
+  const options = [...playerOptions(farm, row, slug, seen), ...(crop ? [{ at: crop, weight: row.crop, what: undefined }] : [])];
+  return choose(slug, options, rivals.filter(({ id }) => id !== slug.id));
 }
 
 /** A player close in front of a slug that is not shy, on its way to `next`. Even a greedy slug will not crawl around them. */
@@ -107,9 +110,10 @@ function attack(moved: Moved, slug: Slug, player: Point, seconds: number): Moved
   return crawlTo(moved, slug, around, seconds);
 }
 
-const crawl: ActStep = (moved, slug, { standing }, seconds) => {
+const crawl: ActStep = (moved, slug, scene, seconds) => {
+  const { standing } = scene;
   if (slug.full) return withSlug(moved, become(slug, "leave"));
-  const prey = preyOf(slug, standing);
+  const prey = preyOf(moved.farm, slug, scene);
   if (prey && distance(prey, slug) <= SLUG.reach) return attack(moved, slug, prey, seconds);
   if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
   const wall = siegeWall(moved.farm, slug);
@@ -133,12 +137,12 @@ const eat: ActStep = (moved, slug, _scene, seconds) => {
 };
 
 /** Rears up, turning to follow its prey until the aim is fixed. */
-const windup: ActStep = (moved, slug, { standing }) => {
+const windup: ActStep = (moved, slug, scene) => {
   if (isOver(slug, SLUG.windupSeconds)) {
     const lunging = become(slug, "lunge");
     return withSlug({ ...moved, events: [...moved.events, { type: "lunged", id: slug.id, angle: slug.angle, x: slug.x, z: slug.z }] }, lunging);
   }
-  const prey = preyOf(slug, standing);
+  const prey = preyOf(moved.farm, slug, scene);
   const isAiming = slug.since < SLUG.aimSeconds && prey && distance(prey, slug) <= SLUG.reach * 1.5;
   return withSlug(moved, isAiming ? { ...slug, angle: angleTo(slug, landingOf(slug, prey)) } : slug);
 };
@@ -196,11 +200,15 @@ const ACTS: Readonly<Record<SlugAct, ActStep>> = {
 };
 
 function stepSlug(moved: Moved, before: Slug, scene: Scene, seconds: number): Moved {
+  // Staggered, it sways where it is; hits.ts counts the stagger down.
+  if ((before.staggered ?? 0) > 0) return moved;
   const slug = { ...before, since: before.since + seconds, slowed: Math.max(0, before.slowed - seconds) };
   return ACTS[slug.act](moved, slug, scene, seconds);
 }
 
 export function stepSlugs(moved: Moved, players: readonly Player[], seconds: number): Moved {
-  const scene = { standing: players.filter((player) => player.hp > 0) };
+  const { slugs, beetles, spitters } = moved.farm;
+  const rivals = [...slugs.filter(({ full }) => !full), ...beetles, ...spitters].map(({ id, x, z }) => ({ id, x, z }));
+  const scene = { standing: players.filter((player) => player.hp > 0), rivals };
   return moved.farm.slugs.reduce<Moved>((next, slug) => stepSlug(next, slug, scene, seconds), moved);
 }

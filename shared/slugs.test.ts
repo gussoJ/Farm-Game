@@ -3,6 +3,7 @@ import { squareAt, tileCenter } from "./field";
 import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
+import { preyOf } from "./slugs";
 import { planNight, spawnSlugs } from "./nights";
 import { stepWorld } from "./simulation";
 import { distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
@@ -182,12 +183,20 @@ describe("a slug", () => {
     expect(slugIn(hit(night([aSlug({ act: "recover" })]), SEED)).hp).toBe(SLUG.hp - SEED.damage * WEAK_DAMAGE);
   });
 
-  test("when greedy, turns on whoever shoots it from close by, and not on someone far away", () => {
-    const near = night([aSlug({ x: 3, z: 0 })], { x: 0, z: 0 });
-    const far = night([aSlug({ x: 8, z: 0 })], { x: 0, z: 0 });
+  test("when greedy, turns on whoever shoots it from closer than its crop, and keeps to a crop closer than them", () => {
+    const crop = tileCenter(0);
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const near = night([aSlug({ x: crop.x + 6, z: crop.z })], { x: crop.x + 8, z: crop.z }, tiles);
+    const far = night([aSlug({ x: crop.x + 1, z: crop.z })], { x: crop.x + 9, z: crop.z }, tiles);
+    const scene = (world: World) => ({ standing: world.players, rivals: [] });
 
-    expect(slugIn(hit(near, SEED)).foe).toBe(0);
-    expect(slugIn(hit(far, SEED)).foe).toBeNull();
+    const shotNear = hit(near, SEED);
+    const shotFar = hit(far, SEED);
+
+    expect(slugIn(shotNear).foe).toBe(0);
+    expect(preyOf(shotNear.farm, slugIn(shotNear), scene(shotNear))?.slot).toBe(0);
+    expect(preyOf(shotFar.farm, slugIn(shotFar), scene(shotFar))).toBeUndefined();
+    expect(preyOf(near.farm, slugIn(near), scene(near))).toBeUndefined();
   });
 
   test("when shy, backs off to one side when hurt, then comes on again", () => {
@@ -204,6 +213,16 @@ describe("a slug", () => {
     expect(slugIn(hit(night([aSlug()]), BOLT)).x).toBeCloseTo(KNOCKBACK.bolt);
     const byWell = night([aSlug({ x: WELL.x - 0.9 - SLUG.clearance - 0.01, z: WELL.z })]);
     expect(slugIn(hit(byWell, BOLT)).x).toBeLessThan(WELL.x - 0.9 - SLUG.clearance + 1e-9);
+  });
+
+  test("staggered, stands still and does nothing until it wears off", () => {
+    const start = night([aSlug({ x: 2, z: 0, temper: "bold", staggered: 1, sinceHit: 0, poise: 12 })], { x: 0, z: 0 });
+
+    const still = run(start, 0.9);
+    const after = run(start, 1.5);
+
+    expect(slugIn(still)).toMatchObject({ x: 2, z: 0, act: "crawl" });
+    expect(slugIn(after).act).not.toBe("crawl");
   });
 
   test("brushing against hay, still cannot lunge into it", () => {

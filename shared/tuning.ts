@@ -425,12 +425,8 @@ export const SLUG = {
   weaveSeconds: 2.6,
   /** A bold slug is this much faster. */
   boldSpeed: 1.15,
-  /** How far a bold slug notices players, in meters. */
+  /** How far a slug notices players, in meters. */
   boldSight: 13,
-  /** A greedy slug turns on whoever shoots it from this close, in meters. */
-  provokeRange: 5,
-  /** A slug that hunts someone forgets them beyond this, in meters. */
-  forgetRange: 13,
   /** How close a player must be for a slug to attack, in meters. */
   reach: 3.8,
   /** Most slugs winding up or lunging at one player at once; the others circle. One on a hunt. */
