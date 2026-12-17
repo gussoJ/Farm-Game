@@ -19,6 +19,8 @@ export interface Placement {
   readonly gain: number;
   /** -1 is left, 1 is right. */
   readonly pan: number;
+  /** How much faster to play it, for notes on a scale. Missing means a little random. */
+  readonly pitch?: number;
 }
 
 /** How something at `source` sounds to a player at `listener`. The camera never turns, so +x is always right. */

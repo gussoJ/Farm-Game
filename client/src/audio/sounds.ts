@@ -1,3 +1,4 @@
+import { GARDEN_SOUNDS } from "./gardenSounds";
 import type { Layer } from "./synth";
 
 // Every sound in the game. To replace one with a recording, such as a Kenney file, put the file in
@@ -89,6 +90,7 @@ const chopStroke = (at: number, pitch: number, gain: number): readonly Layer[] =
 ];
 
 export const SOUNDS = named({
+  ...GARDEN_SOUNDS,
   // --- Farming ---
   planted: {
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",

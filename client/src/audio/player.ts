@@ -80,11 +80,11 @@ export function createPlayer(settings: SettingsStore, onOpen?: (context: AudioCo
     if (context.state !== "running") void context.resume();
   }
 
-  function start(name: SoundName | LoopName, { gain, pan }: Placement, loop: boolean, wait = 0): Voice | null {
+  function start(name: SoundName | LoopName, { gain, pan, pitch }: Placement, loop: boolean, wait = 0): Voice | null {
     const buffer = buffers.get(name);
     if (!output || !buffer) return null;
     const { context, effects } = output;
-    const source = new AudioBufferSourceNode(context, { buffer, loop, playbackRate: varyPitch(Math.random()) });
+    const source = new AudioBufferSourceNode(context, { buffer, loop, playbackRate: pitch ?? varyPitch(Math.random()) });
     const volume = new GainNode(context, { gain: loop ? 0 : gain });
     const side = new StereoPannerNode(context, { pan });
     if (loop) volume.gain.setTargetAtTime(gain, context.currentTime, FADE);
