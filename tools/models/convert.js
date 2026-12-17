@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { CROW_COLORS } from "../../client/src/art/palette";
 import { shapeBeetle } from "./beetle.js";
+import { magpieColor, shapeMagpie } from "./magpie.js";
 import { shapeSlug } from "./slug.js";
 import { shapeSpitter } from "./spitter.js";
 
@@ -245,12 +246,14 @@ function boneOf(mesh, index) {
 const PIGEON_PARTS = { 0x5c458b: "body", 0xcc9129: "beak", 0x1e1f22: "pupils" };
 const PIGEON_GRAY = 0x8f92a0;
 
-function crowColor(original, bone) {
+function pigeonPart(original, bone) {
   // The pigeon's wing feathers and eyes share one gray. Only the bone tells them apart.
   const part = original === PIGEON_GRAY ? (bone.startsWith("Wing") ? "feathers" : "eyes") : PIGEON_PARTS[original];
   if (!part) throw new Error(`The pigeon has an unknown color ${original.toString(16)}`);
-  return CROW_COLORS[part];
+  return part;
 }
+
+const crowColor = (original, bone) => CROW_COLORS[pigeonPart(original, bone)];
 
 /** The pigeon's wings span 4.1 units. This makes it a big, readable crow of about 1.7 meters. */
 const CROW_SCALE = 0.42;
@@ -258,6 +261,16 @@ const CROW_SCALE = 0.42;
 async function crow(job) {
   const model = await monster({ ...job, name: "Crow", recolor: crowColor });
   model.scene.scale.setScalar(CROW_SCALE);
+  return model;
+}
+
+/** Half again as big as a crow. */
+const QUEEN_SCALE = CROW_SCALE * 1.5;
+
+async function magpie(job) {
+  const model = await monster({ ...job, name: "Magpie", recolor: (original, bone) => magpieColor(pigeonPart(original, bone), bone) });
+  shapeMagpie(meshesIn(model.scene));
+  model.scene.scale.setScalar(QUEEN_SCALE);
   return model;
 }
 
@@ -285,6 +298,7 @@ async function build(job) {
   if (job.kind === "farmer") return farmer(job);
   if (job.kind === "slug") return slug(job);
   if (job.kind === "crow") return crow(job);
+  if (job.kind === "magpie") return magpie(job);
   const scene = new THREE.Scene();
   for (const model of job.models) scene.add(await (model.pieces ? kit(model) : prop(model)));
   return { scene, animations: [], notes: [`${job.models.length} models`] };

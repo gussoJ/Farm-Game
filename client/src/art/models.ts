@@ -18,6 +18,7 @@ export interface Models {
   readonly beetle: AnimatedModel;
   readonly ironback: AnimatedModel;
   readonly spitter: AnimatedModel;
+  readonly magpie: AnimatedModel;
 }
 
 export function meshesIn(root: Object3D): Mesh[] {
@@ -53,11 +54,11 @@ const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene,
 /** Loads every model the farm needs. About 4 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
-  const [beetle, ironback, spitter] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb"].map((file) => loader.loadAsync(file)));
+  const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
   const [farmer, slug, crow, ...props] = await Promise.all(
     ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!farmer || !slug || !crow || !beetle || !ironback || !spitter) throw new Error("A model file is missing");
+  if (!farmer || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
 
   const painted = new Map(
     props
@@ -79,5 +80,6 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
     beetle: animated(beetle),
     ironback: animated(ironback),
     spitter: animated(spitter),
+    magpie: animated(magpie),
   };
 }
