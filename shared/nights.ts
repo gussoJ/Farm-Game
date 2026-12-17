@@ -1,4 +1,4 @@
-import { along, angleTo, clampToWorld, type Moved, nearestExit } from "./enemies";
+import { along, angleTo, clampToWorld, type Moved, nearestExit, twistOf } from "./enemies";
 import { clampToFarm } from "./movement";
 import { enemiesTonight, slugHp } from "./phases";
 import { nextRandom } from "./random";
@@ -142,7 +142,7 @@ export function spawnSlugs(farm: Farm, wave: Wave): Farm {
   return wave.slugs.reduce<Farm>((now, temper, index) => {
     const door = wave.from[index % wave.from.length] ?? "north";
     const [likes, random] = likedCrop(now, now.random);
-    const kind = now.tonight?.kind;
+    const kind = twistOf(now);
     const hp = kind === "swarm" ? SWARM.hp : slugHp(now) * (kind === "siege" ? SIEGE_HP : 1);
     const spot = slugSpot(door, Math.floor(index / wave.from.length));
     const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0 };

@@ -86,7 +86,7 @@ describe("a fight around one player", () => {
   test("on a hunt has them lunge one after another", () => {
     const hunt = night(ring(3), { x: 0, z: 0, safe: 1000 });
     const [tonight] = planNight({ ...hunt.farm, day: 5, tonight: { kind: "siege", waves: [], next: 0, countdown: 0 } });
-    const frames = film({ ...hunt, farm: { ...hunt.farm, tonight: { ...tonight, kind: "hunt" } } }, 6);
+    const frames = film({ ...hunt, farm: { ...hunt.farm, day: 5, tonight: { ...tonight, kind: "hunt" } } }, 6);
 
     expect(mostAtOnce(frames)).toBe(1);
   });
@@ -221,7 +221,7 @@ describe("a slug", () => {
 
 
 describe("each kind of night", () => {
-  const on = (world: World, kind: NightKind): World => ({ ...world, farm: { ...world.farm, tonight: { kind, waves: [], next: 0, countdown: 0 } } });
+  const on = (world: World, kind: NightKind): World => ({ ...world, farm: { ...world.farm, day: Math.max(2, world.farm.day), tonight: { kind, waves: [], next: 0, countdown: 0 } } });
 
   test("a swarm's slugs are quick and fall to two seeds", () => {
     const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
@@ -232,6 +232,14 @@ describe("each kind of night", () => {
     expect(slug.hp).toBeLessThanOrEqual(2 * SEED.damage);
     const crawled = (world: World) => distance(slugIn(run(world, 4)), slugIn(world));
     expect(crawled(swarm)).toBeGreaterThan(crawled(on(swarm, "pincer")) * 1.2);
+  });
+
+  test("day one has no twist: its slugs are the usual slow sturdy kind, so the lunge can be learned", () => {
+    const swarm = on(night([], away), "swarm");
+    const empty = { ...swarm, farm: { ...swarm.farm, day: 1 } };
+    const slug = slugIn({ ...empty, farm: spawnSlugs(empty.farm, { from: ["north"], slugs: ["bold"], crows: 0, after: 0 }) });
+
+    expect(slug.hp).toBeGreaterThan(2 * SEED.damage);
   });
 
   test("a siege's slugs ignore a player in their way and go for what was built", () => {
