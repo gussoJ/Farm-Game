@@ -14,8 +14,12 @@ const ARC_HEIGHT = 1.1;
 const START_SIZE = 1.5;
 const END_SIZE = 0.45;
 
-// shortcut: every crop flies as a carrot until the tomato and pumpkin models are in props.glb, then name those here.
-const PICKED: Readonly<Record<CropId, string>> = { carrot: "Carrot_Crop", tomato: "Carrot_Crop", pumpkin: "Carrot_Crop" };
+/** Each crop flies as itself. `size` evens out the models, so a tomato is a handful and a pumpkin an armful. */
+const PICKED: Readonly<Record<CropId, { readonly model: string; readonly size: number }>> = {
+  carrot: { model: "Carrot_Crop", size: 1 },
+  tomato: { model: "Tomato_Crop", size: 2.6 },
+  pumpkin: { model: "Pumpkin_Crop", size: 1.3 },
+};
 
 interface Flight {
   readonly from: Vector3;
@@ -34,9 +38,9 @@ export function createFlights(models: Models, hands: (slot: Slot, target: Vector
     return mesh;
   };
   const meshes: Readonly<Record<CropId, InstancedMesh>> = {
-    carrot: meshOf(models.prop(PICKED.carrot)),
-    tomato: meshOf(models.prop(PICKED.tomato)),
-    pumpkin: meshOf(models.prop(PICKED.pumpkin)),
+    carrot: meshOf(models.prop(PICKED.carrot.model)),
+    tomato: meshOf(models.prop(PICKED.tomato.model)),
+    pumpkin: meshOf(models.prop(PICKED.pumpkin.model)),
   };
   const all = Object.values(meshes);
   const pool = Array.from({ length: CAPACITY }, (): Flight => ({ from: new Vector3(), crop: "carrot", slot: 0, age: FLIGHT_SECONDS }));
@@ -52,7 +56,7 @@ export function createFlights(models: Models, hands: (slot: Slot, target: Vector
     const t = Math.max(0, (age / FLIGHT_SECONDS - POP_SHARE) / (1 - POP_SHARE));
     const eased = t * t * (3 - 2 * t);
     const { wide, tall } = popScale(age * 1.4);
-    const size = START_SIZE + (END_SIZE - START_SIZE) * eased;
+    const size = (START_SIZE + (END_SIZE - START_SIZE) * eased) * PICKED[crop].size;
     at.copy(from).lerp(hands(slot, to), eased);
     at.y += Math.min(1, age / FLIGHT_SECONDS / POP_SHARE) * 0.5 * (1 - eased) + ARC_HEIGHT * 4 * t * (1 - t);
     turn.setFromAxisAngle(side, eased * Math.PI * 1.5 * Math.sign(to.x - from.x || 1));
