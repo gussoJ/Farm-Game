@@ -21,6 +21,8 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
+  MOST_BEETLES,
+  MOST_SPITTERS,
   OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
@@ -86,7 +88,7 @@ function randomWorld(dice: Dice): World {
     fine: { carrot: { good: Math.floor(crops.carrot / 2), golden: crops.carrot > 3 ? 1 : 0 }, tomato: { good: 0, golden: Math.min(1, crops.tomato) }, pumpkin: { good: 0, golden: 0 }, mushroom: { good: 0, golden: 0 } },
     compost: dice.below(4),
     branches: dice.below(2),
-    weapons: { crossbow: dice.below(4), mortar: dice.below(4) },
+    weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
     walls: dice.below(6),
     ...dice.pick<Partial<Farm>>([
       {},
@@ -177,8 +179,11 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
-    "an enemy is inside something solid": farm.slugs.every((slug) => !OBSTACLES.some((box) => isInside(slug, box, 0))),
-    "someone left the farm": players.every((each) => isOpen(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !OBSTACLES.some((box) => isInside(enemy, box, 0))),
+    "someone left the farm":
+      players.every((each) => isOpen(each)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
+    "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
 }
@@ -279,12 +284,13 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
-    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
+    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true, blocked: true,
     delivered: true, vanArrived: true, vanLeft: true, bellRung: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
-    nightKind: true, waveComing: true, waveCame: true,
+    nightKind: true, waveComing: true, waveCame: true, staggered: true, finish: true, perfectDodge: true, ricochet: true,
+    scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     // shortcut: phase 4 events are listed as seen until their rules land on p4-rules; drop each from here as it does.
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
@@ -292,7 +298,10 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   };
   const notYet = new Set(["boughtLand", "clearedTile", "boughtBlueprint", "fitted", "boughtGear", "wore", "gained", "chosenOrder", "gifted", "glued"]);
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !notYet.has(type))).toEqual([]);
+  // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
+  // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
+  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

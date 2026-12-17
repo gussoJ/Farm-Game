@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import type { Buildable, CraftedWeapon, Farm, Tool } from "../../../shared/state";
+import type { Buildable, CraftedWeapon, Tool } from "../../../shared/state";
 import type { ItemKind, Items } from "./items";
 
 /** In meters, as in hands.ts: to the farmer's left, up, and ahead. */
@@ -25,8 +25,11 @@ interface Grip {
   readonly recoil: { readonly back: number; readonly up: number; readonly seconds: number; readonly snap: number; readonly cock: number };
 }
 
+/** Every weapon held in two hands. shortcut: the blunderbuss is not in the rules yet; drop the union once CraftedWeapon has it. */
+export type HeldWeapon = CraftedWeapon | "blunderbuss";
+
 /** The crafted weapons, which take two hands. The Seed Shooter is part of the farmer's own model. */
-const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
+const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
   crossbow: {
     item: "Crossbow",
     better: ["CrossbowII", "CrossbowIII"],
@@ -42,12 +45,25 @@ const GRIPS: Readonly<Record<CraftedWeapon, Grip>> = {
     item: "Mortar",
     better: ["MortarII", "MortarIII"],
     load: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95, seconds: 0.75 },
-    at: [-0.16, -0.16, 0.26],
-    left: [0.04, -0.16, 0.34],
+    // Carried high against the chest, so the arms do not drag the farmer into a crouch as they run.
+    at: [-0.15, -0.04, 0.26],
+    left: [0.04, -0.06, 0.34],
     muzzle: [0, 0.04, 0.72],
     scale: 1,
-    pitch: 0.5,
+    pitch: 0.38,
     recoil: { back: 0.34, up: 0.42, seconds: 0.62, snap: 1.6, cock: 0 },
+  },
+  // Held low at the hip, thrown far back and up by each shot, then slowly tipped down to load again.
+  blunderbuss: {
+    item: "Blunderbuss",
+    better: ["BlunderbussII", "BlunderbussIII"],
+    load: { item: "SeedLoad", at: [0, 0.02, 0.6], scale: 1, seconds: 1.1 },
+    at: [-0.12, -0.2, 0.26],
+    left: [0, -0.04, 0.3],
+    muzzle: [0, 0.02, 0.74],
+    scale: 1,
+    pitch: 0.06,
+    recoil: { back: 0.42, up: 0.62, seconds: 1.05, snap: 2.4, cock: 0.55 },
   },
 };
 /** A small one of whatever is about to be built, carried like a dish. */
@@ -59,7 +75,9 @@ export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; read
   shellWall: { item: "WallWhole", scale: 0.4 },
 };
 
-export const isCrafted = (tool: Tool): tool is CraftedWeapon => tool === "crossbow" || tool === "mortar";
+export const isCrafted = (tool: Tool | "blunderbuss"): tool is HeldWeapon => tool === "crossbow" || tool === "mortar" || tool === "blunderbuss";
+/** The weapon models held in both hands. */
+export const isHeldItem = (item: ItemKind): boolean => Object.values(GRIPS).some((grip) => grip.item === item);
 
 /** A big weapon in both hands. `locate` turns an offset from the chest into a place in the world. */
 export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
@@ -69,7 +87,7 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
   const part = new Vector3();
   const size = new Vector3();
   const matrix = new Matrix4();
-  let weapon: CraftedWeapon = "crossbow";
+  let weapon: HeldWeapon = "crossbow";
   let level = 1;
   let recoil = 0;
   /** Seconds since the last shot. */
@@ -84,10 +102,10 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
       rest = 0;
     },
     /** Puts the weapon where it belongs this frame, and the hands on it. */
-    aim(tool: CraftedWeapon, levels: Farm["weapons"], yaw: number, hands: { readonly left: Vector3; readonly right: Vector3 }, seconds: number): void {
+    aim(tool: HeldWeapon, levels: Partial<Record<HeldWeapon, number>>, yaw: number, hands: { readonly left: Vector3; readonly right: Vector3 }, seconds: number): void {
       if (tool !== weapon) rest = Infinity;
       weapon = tool;
-      level = levels[tool];
+      level = levels[tool] ?? 1;
       const { at, left, pitch, recoil: kick } = GRIPS[weapon];
       rest += seconds;
       recoil = Math.max(0, recoil - seconds / kick.seconds);

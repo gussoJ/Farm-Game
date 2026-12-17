@@ -21,7 +21,7 @@ const HALF_WIDTH = { wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, turret: TURR
 
 type Built = Pick<Farm, "structures">;
 
-const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box => ({
+export const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box => ({
   ...squareCenter(square),
   halfWidth: HALF_WIDTH[kind],
   halfDepth: HALF_WIDTH[kind],
@@ -33,10 +33,10 @@ export function solidsOf({ structures, land }: Built & Partial<Pick<Farm, "land"
   return [...WORLD_OBSTACLES, ...(land ? closedLand(land) : []), ...stands];
 }
 
-/** The closest place to `from` where someone can stand. Someone may have built there while they were away. */
-export function freeSpot(farm: Built, from: Point): Point {
+/** The closest place to `from` where someone can stand, clear of `others`. Someone may have built there while they were away. */
+export function freeSpot(farm: Built, from: Point, others: readonly Point[] = []): Point {
   const solids = solidsOf(farm);
-  const isFree = (spot: Point) => !solids.some((box) => isInside(spot, box, PLAYER_RADIUS));
+  const isFree = (spot: Point) => !solids.some((box) => isInside(spot, box, PLAYER_RADIUS)) && others.every((other) => distance(spot, other) >= PLAYER_RADIUS * 2);
   if (isFree(from)) return from;
   const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => squareCenter(square));
   return nearest(from, squares.filter(isFree)) ?? from;

@@ -69,7 +69,7 @@ describe("with something to build in hand", () => {
 
 describe("with a weapon in hand", () => {
   const ask = (tool: "shooter" | "crossbow" | "mortar", byproducts: Farm["byproducts"]) => {
-    const world = testWorld({ farm: { byproducts, weapons: { crossbow: 1, mortar: 1 } } });
+    const world = testWorld({ farm: { byproducts, weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 } } });
     return noteFor(viewOf(world, 0), playerIn(world, 0), tool, null, null);
   };
 

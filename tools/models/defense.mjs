@@ -37,6 +37,17 @@ const mortar = [
   leaves([0.42, 0.3, 0.1], [0, 0.14, -0.28], [-40, 0, 0]),
 ];
 
+/** A wooden stock and a stout barrel that opens into half a pumpkin, its seeds packed in the mouth. */
+const blunderbuss = [
+  beam("Wood", 0.13, 0.16, 0.62, [0, -0.07, -0.42]),
+  post("DarkWood", [0.09, 0.22, 0.1], [0, -0.2, -0.04], [16, 0, 0]),
+  post("DarkWood", [0.09, 0.2, 0.1], [0, -0.17, 0.3], [-10, 0, 0]),
+  pipe("DarkWood", "Yellow", 0.22, 0.56, [0, 0.02, 0.02]),
+  bowl("Orange", "Yellow", [0.7, 0.34, 0.7], [0, 0.02, 0.62], [90, 0, 0]),
+  disc("White", 0.42, 0.05, [0, 0.02, 0.66], [90, 0, 0]),
+  leaves([0.3, 0.26, 0.1], [0, 0.16, 0.08], [-50, 0, 0]),
+];
+
 /** A short log, driven into the ground to hold a pumpkin in place. */
 const stake = (x, z, height, lean) => tub("Wood", "DarkWood", [0.17, height, 0.17], [x, -0.04, z], lean);
 const rind = (holes, stem = "Green") => ({ ...pumpkin("Orange", stem, [1.44, 1.16, 1.36], [0, -0.03, 0]), holes });
@@ -69,6 +80,18 @@ const fittings = {
     pipe("Yellow", "Yellow", 0.4, 0.08, [0, 0.04, 0.1]),
     pipe("Yellow", "Yellow", 0.4, 0.08, [0, 0.04, 0.26]),
   ],
+  // Brass bands and a hopper of seeds on top: two seeds more a shot.
+  BlunderbussII: [
+    pipe("Yellow", "Yellow", 0.27, 0.07, [0, 0.02, 0.12]),
+    pipe("Yellow", "Yellow", 0.27, 0.07, [0, 0.02, 0.4]),
+    bowl("Yellow", "Orange", [0.26, 0.16, 0.26], [0, 0.17, -0.08]),
+  ],
+  // An iron lip around the pumpkin and a second, smaller mouth inside it.
+  BlunderbussIII: [
+    bowl("Grey", "DarkWood", [0.86, 0.2, 0.86], [0, 0.02, 0.7], [90, 0, 0]),
+    bowl("Orange", "Red", [0.4, 0.2, 0.4], [0, 0.02, 0.6], [90, 0, 0]),
+    ...[-1, 1].map((side) => post("Grey", [0.05, 0.05, 0.5], [side * 0.14, 0.02, 0.2])),
+  ],
   // A spare barrel on either side.
   MortarIII: [-1, 1].flatMap((side) => [
     pipe("Red", "Yellow", 0.2, 0.46, [side * 0.28, 0.02, -0.06]),
@@ -82,6 +105,9 @@ export const defense = {
   Crossbow: crossbow,
   CarrotBolt: [carrot([0.15, 0.62, 0.15], [0, 0, 0.36], [-90, 0, 0])],
   Mortar: mortar,
+  Blunderbuss: blunderbuss,
+  // A handful of seeds pressed into the mouth, ready to go.
+  SeedLoad: [disc("White", 0.34, 0.06, [0, 0, 0], [90, 0, 0]), disc("Yellow", 0.2, 0.08, [0, 0, 0.02], [90, 0, 0])],
   TomatoShot: [tomato([0.4, 0.34, 0.4], [0, -0.17, 0])],
 
   // A pumpkin on its own is 0.59 wide and 0.39 high, and the holes are measured in that.

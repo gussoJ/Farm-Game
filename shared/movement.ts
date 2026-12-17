@@ -1,15 +1,18 @@
 import { clampToOpen, EVERY_LAND, HOME_SOLIDS } from "./world";
-import { type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
+import { distance, type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
 import {
   CONTACT_GAP,
   DOWNED_SPEED,
   FARM_HALF_SIZE,
   HIT,
   LAG,
+  CROWD_PUSH,
   PLAYER_RADIUS,
+  HEAVY_WALK,
   PLAYER_SPEED,
   ROLL,
   SPEED_CHANGE_PER_TICK,
+  SPITTER,
   SPRINT_SPEED,
   STAMINA,
   TICK_HZ,
@@ -75,7 +78,8 @@ export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, in
 
 export function walkingSpeed(player: Player): number {
   if (player.hp === 0) return DOWNED_SPEED;
-  return isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED;
+  const heavy = player.tool === "mortar" || player.tool === "blunderbuss" ? HEAVY_WALK : 1;
+  return (isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED) * heavy;
 }
 
 /** The way a player rolls: where they walk, or if they stand still, the closest of the eight ways they can walk. */
@@ -325,14 +329,45 @@ export function movePlayers(players: readonly Player[], seconds: number, solids:
   return moved;
 }
 
+/**
+ * How far `player` is pushed out of a standing partner they overlap, as a knockback, so it eases off and slides along
+ * solids. The client sees it come back like any knockback. Nobody pushes or is pushed off a downed player.
+ */
+export function shoved(player: Player, other: Player | undefined): Point | null {
+  if (!other || player.hp === 0 || other.hp === 0 || player.knock.x !== 0 || player.knock.z !== 0) return null;
+  const gap = distance(player, other);
+  const overlap = PLAYER_RADIUS * 2 - gap;
+  if (overlap <= 0) return null;
+  // On the very same spot, the first slot steps west and the second east.
+  const away = gap > 0 ? { x: (player.x - other.x) / gap, z: (player.z - other.z) / gap } : { x: player.slot === 0 ? -1 : 1, z: 0 };
+  const by = Math.min(CROWD_PUSH, overlap / 2);
+  return { x: away.x * by, z: away.z * by };
+}
+
+function crowded(players: readonly Player[]): readonly Player[] {
+  return mapChanged(players, (player) => {
+    const push = shoved(player, players.find((each) => each.slot !== player.slot));
+    return push ? { ...player, knock: push } : player;
+  });
+}
+
 /** One tick of everyone's moves, remembering the last few for moves that arrive late. A dodge begun says so. */
 function moveOnce(world: World, solids: readonly Box[]): World {
-  const players = mapChanged(world.players, (player) => (isAtRest(player) ? player : stepPlayer(player, solids)));
+  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : wading(world.farm.patches, player, stepPlayer(player, solids))));
   const rolled: GameEvent[] = players.flatMap((player, index) =>
     player.roll > 0 && player.moveSeq !== world.players[index]?.moveSeq ? [{ type: "rolled", slot: player.slot }] : [],
   );
   const trail = [world.players, ...(world.trail ?? [])].slice(0, TIMING.most + 1);
   return { ...world, players, trail, events: [...world.events, ...rolled] };
+}
+
+/** Walking through a spitter's puddle covers only part of the way. A dodge goes through at full speed. */
+function wading(patches: World["farm"]["patches"], before: Player, after: Player): Player {
+  const isIn = patches.some((patch) => patch.kind === "spit" && Math.hypot(before.x - patch.x, before.z - patch.z) <= patch.radius);
+  if (!isIn || after.roll > 0 || before.roll > 0) return after;
+  const share = SPITTER.puddleSlow;
+  const velocity = { x: after.velocity.x * share, z: after.velocity.z * share };
+  return { ...after, x: before.x + (after.x - before.x) * share, z: before.z + (after.z - before.z) * share, velocity };
 }
 
 /** Moves everyone on by whole ticks, as movePlayers does, and keeps what late moves need. */

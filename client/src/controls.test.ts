@@ -64,7 +64,7 @@ test("tool keys work, but not while paused or after the game is left", () => {
 });
 
 describe("on the farm", () => {
-  const armed = { weapons: { crossbow: 1, mortar: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
+  const armed = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
   function play(one: Partial<Player> = {}, farm: Partial<Farm> = armed) {
     const world = testWorld({ farm, one });
     const all = setUp();
@@ -107,7 +107,7 @@ describe("on the farm", () => {
   });
 
   test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
-    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 }, weapons: { crossbow: 0, mortar: 0 } });
+    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 }, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } });
     expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });
 
     keys.press("KeyQ");
@@ -119,7 +119,7 @@ describe("on the farm", () => {
     expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
     // Pressing once more must not spend crops on something nobody asked for, not even once it cannot get any better.
     expect(frame().craft).toBe("mortar");
-    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length } }).craft).toBe("mortar");
+    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length, blunderbuss: 0 } }).craft).toBe("mortar");
   });
 
   test("a double-click builds once, and a later click picks up", () => {

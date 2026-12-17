@@ -288,4 +288,15 @@ describe("a free spot for someone who joins", () => {
     expect(solidsOf({ structures }).some((box) => isInside(spot, box, PLAYER_RADIUS))).toBe(false);
     expect(distance(spot, spawn)).toBeLessThan(TILE_SIZE * 2.5);
   });
+
+  test("is never on top of the partner already there", () => {
+    const square = squareAt(spawn);
+    if (square === null) throw new Error("no square there");
+    const structures = [wallAt(square, 1)];
+    const partner = freeSpot({ structures }, spawn);
+
+    const spot = freeSpot({ structures }, spawn, [partner]);
+
+    expect(distance(spot, partner)).toBeGreaterThanOrEqual(PLAYER_RADIUS * 2);
+  });
 });

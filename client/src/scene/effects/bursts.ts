@@ -16,6 +16,8 @@ const GOO = [new Color(SLUG_COLOR), between(SLUG_COLOR, PALETTE.cream, 0.35), be
 const FEATHERS = tint(CROW_COLORS.feathers, CROW_COLORS.body, CROW_COLORS.feathers);
 const JUICE = [new Color(PALETTE.red), between(PALETTE.red, PALETTE.carrot, 0.35), between(PALETTE.red, PALETTE.mud, 0.35)];
 const RIND = tint(PALETTE.carrot, PALETTE.gold, PALETTE.carrot, PALETTE.leaf);
+const SHELL = tint(0x3a3350, 0x55507a, 0xf4c7a1);
+const SPIT = [new Color(0x9ccc5a), between(0x9ccc5a, PALETTE.gold, 0.5), new Color(PALETTE.pine)];
 
 /** Lit by the sun and the lamps, like everything else on the farm. */
 export const SOLID = {
@@ -41,6 +43,11 @@ export const SOLID = {
   twang: { colors: LEAVES, count: 5, from: 0.06, out: 0.8, up: 0.9, size: 0.08, life: 0.4, gravity: 4, kind: "leaf" },
   mist: { colors: [between(PALETTE.blue, PALETTE.cream, 0.45), between(PALETTE.blue, PALETTE.cream, 0.7)], count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.04, life: 0.8, gravity: 7, kind: "streak" },
   seeds: { colors: tint(PALETTE.gold, PALETTE.cream), count: 8, from: 0.15, out: 0.7, up: 1.8, size: 0.06, life: 0.5, gravity: 8, kind: "lump" },
+  chipped: { colors: SHELL, count: 5, from: 0.2, out: 1.6, up: 2.4, size: 0.08, life: 0.5, gravity: 10, kind: "leaf" },
+  shell: { colors: SHELL, count: 26, from: 0.5, out: 3, up: 4.2, size: 0.15, life: 0.9, gravity: 10, kind: "leaf" },
+  spit: { colors: SPIT, count: 9, from: 0.15, out: 1.6, up: 2.4, size: 0.09, life: 0.5, gravity: 9, kind: "lump" },
+  slimed: { colors: SPIT, count: 30, from: 0.35, out: 3.2, up: 3.6, size: 0.12, life: 0.75, gravity: 10, kind: "lump" },
+  pulp: { colors: tint(PALETTE.carrot, PALETTE.gold, PALETTE.cream), count: 16, from: 0.3, out: 2.2, up: 3, size: 0.09, life: 0.6, gravity: 10, kind: "lump" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
 /** Soft clouds. */
@@ -53,6 +60,8 @@ export const PUFFS = {
   blast: { colors: tint(PALETTE.cream), count: 5, from: 0.08, out: 0.7, up: 0.7, size: 0.16, life: 0.4, gravity: -0.6, kind: "puff" },
   wet: { colors: [between(PALETTE.red, PALETTE.cream, 0.35)], count: 7, from: 0.5, out: 1.8, up: 0.9, size: 0.3, life: 0.5, gravity: -0.2, kind: "puff" },
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
+  seedSmoke: { colors: tint(PALETTE.cream, PALETTE.gold), count: 9, from: 0.1, out: 1.2, up: 0.5, size: 0.2, life: 0.45, gravity: -0.5, kind: "puff" },
+  shockwave: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 18, from: 0.4, out: 4.2, up: 0.3, size: 0.28, life: 0.5, gravity: -0.3, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
@@ -65,6 +74,11 @@ export const GLOWING = {
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
   dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
   revived: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 28, from: 0.7, out: 1.2, up: 4.6, size: 0.06, life: 0.8, gravity: 5, kind: "streak" },
+  clink: { colors: glow(PALETTE.cream, PALETTE.cream, PALETTE.gold), count: 9, from: 0.05, out: 3.6, up: 2.6, size: 0.035, life: 0.16, gravity: 9, kind: "streak" },
+  weak: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.cream, PALETTE.carrot), count: 22, from: 0.2, out: 4, up: 3.4, size: 0.06, life: 0.38, gravity: 5, kind: "streak" },
+  halo: { colors: glow(PALETTE.cream, PALETTE.blue, PALETTE.cream), count: 30, from: 0, out: 6.5, up: 0, size: 0.07, life: 0.26, gravity: 0, kind: "streak" },
+  charged: { colors: glow(PALETTE.gold, PALETTE.cream), count: 1, from: 0.08, out: 0.3, up: 0.5, size: 0.05, life: 0.18, gravity: 0, kind: "streak" },
+  stars: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.4, out: 0.6, up: 1.2, size: 0.07, life: 0.6, gravity: 1, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
 const chopped = (...hexes: readonly number[]): Burst => ({

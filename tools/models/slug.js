@@ -25,7 +25,7 @@ function along(values, t) {
 }
 
 /** Splits every triangle into four, so waves can run along the belly. The blob has only four bones, so each point names all of them. */
-function refine(source) {
+export function refine(source) {
   const flat = source.index ? source.toNonIndexed() : source;
   const { position, skinIndex, skinWeight } = flat.attributes;
   const corner = (index) => ({

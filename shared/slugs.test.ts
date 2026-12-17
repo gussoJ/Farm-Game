@@ -3,11 +3,13 @@ import { squareAt, tileCenter } from "./field";
 import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
+import { preyOf, strikeOf } from "./slugs";
 import { planNight, spawnSlugs } from "./nights";
 import { stepWorld } from "./simulation";
 import { EMPTY_TILE, distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { KNOCKBACK, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WELL } from "./tuning";
+import { isInside } from "./movement";
+import { KNOCKBACK, LEAP, OBSTACLES, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WEAK_DAMAGE, WELL } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const BOLT: Gun = { ...SEED, damage: 12, pierces: true };
@@ -129,13 +131,13 @@ describe("a slug", () => {
     expect(film(blocked, 2).flatMap((frame) => frame.events).filter((event) => event.type === "windup")).toHaveLength(1);
   });
 
-  test("when bold, winds up, lunges its full length along a lane fixed early, then lies flat", () => {
-    const frames = film(night([aSlug({ temper: "bold" })], { x: 2, z: 0 }), SLUG.windupSeconds + SLUG.lungeSeconds + 0.2);
+  test("when bold, winds up, leaps its full length along a lane fixed early, then lies flat", () => {
+    const frames = film(night([aSlug({ temper: "bold" })], { x: 2, z: 0 }), SLUG.windupSeconds + LEAP.seconds + 0.2);
     const acts = frames.map((frame) => slugIn(frame).act);
 
     expect(acts.filter((act) => act === "windup").length / TICK_HZ).toBeCloseTo(SLUG.windupSeconds, 1);
     expect(frames.flatMap((frame) => frame.events).map((event) => event.type)).toEqual(expect.arrayContaining(["windup", "lunged", "hurt"]));
-    expect(slugIn(last(frames)).x).toBeCloseTo(SLUG.lungeMeters, 0);
+    expect(slugIn(last(frames)).x).toBeCloseTo(LEAP.meters, 0);
     expect(acts.at(-1)).toBe("recover");
     expect(Math.abs(PLAYER_MAX_HP - playerIn(last(frames), 0).hp - SLUG.lungeDamage)).toBeLessThan(SLUG.lungeDamage / 4);
   });
@@ -178,15 +180,23 @@ describe("a slug", () => {
   });
 
   test("takes half again as much damage while it lies flat after a lunge", () => {
-    expect(slugIn(hit(night([aSlug({ act: "recover" })]), SEED)).hp).toBe(SLUG.hp - SEED.damage * SLUG.recoverDamage);
+    expect(slugIn(hit(night([aSlug({ act: "recover" })]), SEED)).hp).toBe(SLUG.hp - SEED.damage * WEAK_DAMAGE);
   });
 
-  test("when greedy, turns on whoever shoots it from close by, and not on someone far away", () => {
-    const near = night([aSlug({ x: 3, z: 0 })], { x: 0, z: 0 });
-    const far = night([aSlug({ x: 8, z: 0 })], { x: 0, z: 0 });
+  test("when greedy, turns on whoever shoots it from closer than its crop, and keeps to a crop closer than them", () => {
+    const crop = tileCenter(0);
+    const tiles = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : tile));
+    const near = night([aSlug({ x: crop.x + 6, z: crop.z })], { x: crop.x + 8, z: crop.z }, tiles);
+    const far = night([aSlug({ x: crop.x + 1, z: crop.z })], { x: crop.x + 9, z: crop.z }, tiles);
+    const scene = (world: World) => ({ standing: world.players, rivals: [] });
 
-    expect(slugIn(hit(near, SEED)).foe).toBe(0);
-    expect(slugIn(hit(far, SEED)).foe).toBeNull();
+    const shotNear = hit(near, SEED);
+    const shotFar = hit(far, SEED);
+
+    expect(slugIn(shotNear).foe).toBe(0);
+    expect(preyOf(shotNear.farm, slugIn(shotNear), scene(shotNear))?.slot).toBe(0);
+    expect(preyOf(shotFar.farm, slugIn(shotFar), scene(shotFar))).toBeUndefined();
+    expect(preyOf(near.farm, slugIn(near), scene(near))).toBeUndefined();
   });
 
   test("when shy, backs off to one side when hurt, then comes on again", () => {
@@ -203,6 +213,50 @@ describe("a slug", () => {
     expect(slugIn(hit(night([aSlug()]), BOLT)).x).toBeCloseTo(KNOCKBACK.bolt);
     const byWell = night([aSlug({ x: WELL.x - 0.9 - SLUG.clearance - 0.01, z: WELL.z })]);
     expect(slugIn(hit(byWell, BOLT)).x).toBeLessThan(WELL.x - 0.9 - SLUG.clearance + 1e-9);
+  });
+
+  test("when bold, leaps at a player from five and a half meters, with a lane as long as the leap", () => {
+    const start = night([aSlug({ x: -5.3, z: 0, temper: "bold" })], { x: 0, z: 0 });
+
+    const frames = film(start, SLUG.windupSeconds + LEAP.seconds + 0.1);
+    const windup = frames.flatMap((frame) => frame.events).find((event) => event.type === "windup");
+
+    expect(windup).toMatchObject({ meters: LEAP.meters });
+    expect(Math.min(...frames.map((frame) => playerIn(frame, 0).hp))).toBe(PLAYER_MAX_HP - SLUG.lungeDamage);
+  });
+
+  test("when bold and it missed, from day four leaps once more after a quicker windup, and no third time", () => {
+    const missed = () => night([aSlug({ x: -1, z: 0, temper: "bold", act: "lunge", since: LEAP.seconds, angle: Math.PI })], { x: 3, z: 0, safe: 100 });
+    const onDay = (day: number) => {
+      const world = missed();
+      return { ...world, farm: { ...world.farm, day } };
+    };
+
+    const late = run(onDay(4), 0.1);
+    const early = run(onDay(3), 0.1);
+    const second = run({ ...late, farm: { ...late.farm, slugs: late.farm.slugs.map((s) => ({ ...s, act: "lunge" as const, since: LEAP.seconds })) } }, 0.1);
+
+    expect(slugIn(late)).toMatchObject({ act: "windup", again: true });
+    expect(slugIn(early).act).toBe("recover");
+    expect(slugIn(second).act).toBe("recover");
+  });
+
+  test("staggered, stands still and does nothing until it wears off", () => {
+    const start = night([aSlug({ x: 2, z: 0, temper: "bold", staggered: 1, sinceHit: 0, poise: 12 })], { x: 0, z: 0 });
+
+    const still = run(start, 0.9);
+    const after = run(start, 1.5);
+
+    expect(slugIn(still)).toMatchObject({ x: 2, z: 0, act: "crawl" });
+    expect(slugIn(after).act).not.toBe("crawl");
+  });
+
+  test("brushing against hay, still cannot lunge into it", () => {
+    const start = night([aSlug({ x: 0.39, z: 4.18, act: "lunge", since: 0.1, angle: -1.95 })], away);
+
+    const frames = film(start, SLUG.lungeSeconds);
+
+    expect(frames.some((frame) => OBSTACLES.some((box) => isInside(slugIn(frame), box, 0)))).toBe(false);
   });
 
   test("lunges at a wall in its way until it breaks", () => {
@@ -266,5 +320,12 @@ describe("each kind of night", () => {
 
     expect(after.farm.tiles[near]?.crop).toBeNull();
     expect(after.farm.tiles[far]?.crop).toBe("carrot");
+  });
+});
+
+describe("a bold slug on day one", () => {
+  test("lunges its short length instead of leaping, to teach the lane first", () => {
+    expect(strikeOf({ temper: "bold", lunges: true }).meters).toBe(SLUG.lungeMeters);
+    expect(strikeOf({ temper: "bold" }).meters).toBe(LEAP.meters);
   });
 });

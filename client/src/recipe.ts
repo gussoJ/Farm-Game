@@ -32,7 +32,7 @@ export function nextCrop(crop: CropId, seeds: CropCounts): CropId {
   return others.find((other) => seeds[other] > 0) ?? crop;
 }
 
-export const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "wall"];
+export const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "blunderbuss", "wall"];
 
 /** Whole crops that today's order still needs. A dish someone has started already has its own, and after the day the van is gone. */
 export function orderStillNeeds(view: View): CropCounts {

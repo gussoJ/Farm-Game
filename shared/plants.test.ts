@@ -67,7 +67,7 @@ describe("puffballs", () => {
   });
 
   test("burst when shot, and catch low crows but not high ones", () => {
-    const shot = { x: spot.x + 0.2, z: spot.z, slot: 0, gun: { ...SHOOTER, slowSeconds: 0, pierces: false, splash: 0, cooldown: 0, damage: 1 }, angle: 0, speed: 20, seconds: 0.5, struck: [] } as const;
+    const shot = { x: spot.x + 0.2, z: spot.z, slot: 0, gun: { ...SHOOTER, slowSeconds: 0, pierces: false, splash: 0, cooldown: 0, damage: 1 }, angle: 0, speed: 20, seconds: 0.5, from: spot, struck: [] } as const;
     const low = aCrow({ id: 7, x: spot.x + 1.5, z: spot.z, height: 1 });
     const high = aCrow({ id: 8, x: spot.x - 1.5, z: spot.z, height: 3 });
     const world = { ...night(farmWith({ crows: [low, high] }, [5, grown("puffball")])), shots: [shot] };

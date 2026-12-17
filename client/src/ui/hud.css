@@ -47,8 +47,13 @@
   padding: 12px 16px;
 }
 #farm .bar {
-  height: 8px;
-  padding: 1px;
+  height: 10px;
+  padding: 2px;
+}
+#farm:has(.bar.low) {
+  box-shadow:
+    inset 0 0 0 3px var(--danger),
+    0 4px 0 var(--enamel-deep);
 }
 #farm[data-voice="hurt"] .bar {
   animation: alarm 600ms ease-in-out infinite alternate;
@@ -93,6 +98,40 @@
 }
 .bar.low span {
   background: var(--danger);
+}
+/* Under 30%: the bar beats like a heart, and a soft red edge closes in around the screen. */
+.bar.low {
+  animation: beat 900ms ease-out infinite;
+}
+@keyframes beat {
+  0%,
+  30% {
+    box-shadow:
+      0 0 0 2px var(--cream),
+      0 0 0 6px rgb(255 143 112 / 0%);
+  }
+  12% {
+    box-shadow:
+      0 0 0 2px var(--danger),
+      0 0 0 6px rgb(255 143 112 / 55%);
+  }
+}
+#hud::before {
+  position: fixed;
+  inset: 0;
+  content: "";
+  box-shadow: inset 0 0 120px 24px rgb(196 52 30 / 50%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+#hud.hurting::before {
+  opacity: 1;
+  animation: edge 900ms ease-out infinite;
+}
+@keyframes edge {
+  12% {
+    opacity: 0.6;
+  }
 }
 
 /* The sun crosses by day, the moon by night. */

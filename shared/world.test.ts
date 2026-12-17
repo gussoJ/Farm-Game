@@ -52,8 +52,8 @@ describe("the world", () => {
     expect(corner).toBe(true);
   });
 
-  test("the pond is the only thing shots fly over", () => {
-    expect(OBSTACLES.filter(({ stopsShots }) => !stopsShots).map(({ kind }) => kind)).toEqual(["pond"]);
+  test("the log and the pond are the only things shots fly over", () => {
+    expect(OBSTACLES.filter(({ stopsShots }) => !stopsShots).map(({ kind }) => kind)).toEqual(["log", "pond"]);
   });
 
   test("nothing that stands in the world is out of reach of the players or covers a tile", () => {

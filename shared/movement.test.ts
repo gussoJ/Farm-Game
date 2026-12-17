@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
 import { newPlayer, type Player, type World } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
-import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
+import { CONTACT_GAP, FARM_HALF_SIZE, HEAVY_WALK, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
 
 const origin = { x: 0, z: 0 };
 const TICK = 1 / TICK_HZ;
@@ -88,6 +88,14 @@ describe("sprinting and stamina", () => {
 
     expect(speed(running)).toBeCloseTo(SPRINT_SPEED);
     expect(running.stamina).toBeCloseTo(STAMINA.max - STAMINA.sprint);
+  });
+
+  test("a mortar or blunderbuss in hand slows walking and running a little", () => {
+    const walking = ticks(takeMove(somebody({ tool: "blunderbuss" }), RIGHT), TICK_HZ);
+    const running = ticks(takeMove(somebody({ tool: "mortar" }), sprint), TICK_HZ);
+
+    expect(speed(walking)).toBeCloseTo(PLAYER_SPEED * HEAVY_WALK);
+    expect(speed(running)).toBeCloseTo(SPRINT_SPEED * HEAVY_WALK);
   });
 
   test("out of stamina the run becomes a walk, and the breath comes back only after resting", () => {

@@ -20,7 +20,7 @@ export function createPromptSign() {
     sign.classList.toggle("shown", prompt !== null);
     if (!prompt) return;
     const { hold, usable, progress } = prompt;
-    drawKind(!usable ? "hint" : hold ? "hold" : "tap");
+    drawKind(!usable ? "hint" : prompt.urgent ? "now" : hold ? "hold" : "tap");
     setText(how, usable ? (hold ? "Hold E: " : "E: ") : "");
     setText(text, prompt.text);
     stock.hidden = prompt.left === undefined;

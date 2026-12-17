@@ -4,7 +4,7 @@ import { nearestByRoute } from "./route";
 import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
-import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
+import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
@@ -65,12 +65,12 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
  */
 export function pushed(farm: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
-  if (isFree(to, solids)) return to;
-  const isIn = (spot: Point) => WORLD_OBSTACLES.some((box) => isInside(spot, box, 0));
   const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
-  if (isFree(from, solids)) return sideways.find((spot) => isFree(spot, solids)) ?? from;
-  if (!isIn(to) || isIn(from)) return to;
-  return sideways.find((spot) => !isIn(spot)) ?? from;
+  // Something brushing a solid may move, sliding if need be, but never with its middle into it.
+  const enters = (spot: Point) => solids.some((box) => isInside(spot, box, 0) && !isInside(from, box, 0));
+  if (!isFree(from, solids)) return [to, ...sideways].find((spot) => !enters(spot)) ?? from;
+  if (isFree(to, solids)) return to;
+  return sideways.find((spot) => isFree(spot, solids)) ?? from;
 }
 
 export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved {

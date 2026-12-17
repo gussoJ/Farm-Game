@@ -147,7 +147,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       ...start.farm,
       day: 12,
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
-      weapons: { crossbow: 2, mortar: 1 },
+      weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
@@ -216,14 +216,29 @@ test("buying, crafting and sprinkling reach the client as well", () => {
   expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2, weapons: { mortar: 1 }, phase: "day" });
 });
 
-test("tonight reaches the client as only what the screen says: the kind, the next wave, its way in, and whether it is close", () => {
+test("tonight reaches the client as only what the screen says: the kind, its elite, the next wave, its way in, and whether it is close", () => {
   const wave = { from: ["west", "north"], slugs: ["greedy"], crows: 0, after: 30 } as const;
   const night = { kind: "pincer", waves: [wave, { ...wave, from: ["east"] }], next: 1, countdown: 2.5 } as const;
   const world = { ...start, farm: { ...start.farm, tonight: night } };
 
-  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", waves: 2, next: 1, from: ["east"], warning: true });
+  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", elite: null, waves: 2, next: 1, from: ["east"], ways: ["west", "north", "east"], warning: true });
   expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, countdown: 20 } } }, 0).night?.warning).toBe(false);
   expect(viewOf(start, 0).night).toBeNull();
+  expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, elite: "ironback" } } }, 0).night?.elite).toBe("ironback");
+});
+
+test("a glob reaches the client once, and grows older there by itself, tick for tick", () => {
+  const glob = { id: 9, kind: "glob", from: { x: 0, z: 0 }, to: { x: 4, z: 0 }, since: 0, seconds: 0.9, by: 3 } as const;
+  const thrown = { ...start, farm: { ...start.farm, lobs: [glob] } };
+  const later = { ...thrown, farm: { ...thrown.farm, lobs: [{ ...glob, since: 0.1 }] } };
+
+  const first = diff(start, thrown, 1);
+  const second = diff(thrown, later, 3);
+  const seen = applySnapshot(applySnapshot(viewOf(start, 0), first ?? { tick: 1 }), second ?? { tick: 3 });
+
+  expect(first?.lobs).toEqual([glob]);
+  expect(second).toBeNull();
+  expect(seen.lobs[0]?.since).toBeCloseTo(0.1);
 });
 
 test("a wave counting down sends no header until it is close", () => {
@@ -234,4 +249,22 @@ test("a wave counting down sends no header until it is close", () => {
 
   expect(diff(before, later(19.9), 1)).toBeNull();
   expect(diff(before, later(2.9), 1)?.header?.night?.warning).toBe(true);
+});
+
+test("mortar pulp is not sent again while it lies, only once when it dries", () => {
+  const pulp = { id: 99, kind: "pulp" as const, radius: 2, seconds: 4, dries: NIGHT_SECONDS - 4, x: 3, z: 3 };
+  let world = testWorld({ farm: { ...QUIET_NIGHT, secondsLeft: NIGHT_SECONDS } });
+  let view = viewOf(world, 0);
+  const sent: number[] = [];
+  world = { ...world, farm: { ...world.farm, patches: [pulp] } };
+  for (let tick = 1; tick <= 5 * TICK_HZ; tick += 1) {
+    const next = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(world, next, tick);
+    if (snapshot?.patches) sent.push(snapshot.patches.length);
+    if (snapshot) view = applySnapshot(view, snapshot);
+    world = next;
+  }
+
+  expect(sent).toEqual([0]);
+  expect(view.patches).toEqual([]);
 });

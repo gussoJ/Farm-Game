@@ -194,7 +194,7 @@ describe("shooting", () => {
   });
 
   test("an empty weapon still says so at once", () => {
-    const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0 } }, { tool: "crossbow" });
+    const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } }, { tool: "crossbow" });
 
     expect(out.early.foresee(out.view, out.self, pull, 0)?.type).toBe("empty");
   });

@@ -10,6 +10,7 @@ const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
   ...(["Pot", "WateringCan", "BigWateringCan", "Knife", "SeedBag", "SoupTop", "SauceTop"] as const),
   ...(["Crossbow", "CrossbowII", "CrossbowIII", "CarrotBolt", "Mortar", "MortarII", "MortarIII", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
+  ...(["Blunderbuss", "BlunderbussII", "BlunderbussIII", "SeedLoad"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];
 
