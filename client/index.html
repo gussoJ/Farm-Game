@@ -244,9 +244,13 @@
               <p>Shared purse <img src="/assets/icons/coin.png" alt="" /><strong id="shop-money"></strong></p>
             </header>
             <div class="shelves">
-              <section aria-labelledby="seeds-title">
-                <h4 id="seeds-title">Seeds</h4>
-                <ul id="packets"></ul>
+              <section aria-label="Seeds">
+                <div class="seed-tabs" role="tablist" aria-label="Seeds">
+                  <button role="tab" id="crops-tab" aria-controls="packets" aria-selected="true">Crop seeds</button>
+                  <button role="tab" id="guards-tab" aria-controls="guards" aria-selected="false" tabindex="-1">Plants that guard</button>
+                </div>
+                <ul id="packets" class="packets" role="tabpanel" aria-labelledby="crops-tab"></ul>
+                <ul id="guards" class="packets" role="tabpanel" aria-labelledby="guards-tab" hidden></ul>
               </section>
               <section aria-labelledby="upgrades-title">
                 <h4 id="upgrades-title">Farm upgrades</h4>

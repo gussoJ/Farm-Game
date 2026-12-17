@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, Sowable, TechId, Tool } from "../../../shared/state";
+import type { DishId, GameEvent, Player, Point, Pot, Recipe, SeedId, Slot, Sowable, TechId, Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
@@ -70,7 +70,7 @@ interface Options {
   readonly onPick: (tool: Tool) => void;
   readonly onPickCrop: (crop: Sowable) => void;
   readonly onPickDish: (dish: DishId) => void;
-  readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuy: (crop: SeedId, count: number) => void;
   /** Presses one of the keys 1 to 4. */
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */

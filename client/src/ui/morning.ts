@@ -1,6 +1,6 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player, TechId } from "../../../shared/state";
+import type { CropId, DishId, Player, SeedId, TechId } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, DISH_NAMES } from "../names";
 import { onChange } from "./draw";
@@ -11,7 +11,7 @@ import { createStreak } from "./streak";
 
 interface Options {
   readonly onReady: (ready: boolean) => void;
-  readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuy: (crop: SeedId, count: number) => void;
   readonly onBuyTech: (tech: TechId) => void;
 }
 
