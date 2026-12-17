@@ -183,6 +183,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "eaten":
         slugs.burp(tileCenter(event.tile));
         break;
+      case "stole":
+        effects.snatch(event.tile);
+        break;
+      case "dropped":
+        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, 1, event.z));
+        break;
       case "revived":
         farmers[event.slot].cheer();
         break;

@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import type { DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
+import type { CropId, DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
 import { KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
@@ -273,6 +273,18 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       else if ("stove" in event || "dish" in event) inKitchen(event);
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
+    },
+    /** A crow let go of a stolen crop, which flies back to `slot`, bursting free of feathers. */
+    rescue(crop: CropId, slot: Slot, from: Vector3): void {
+      flights.add(crop, slot, from);
+      solid.emit(SOLID.feathers, from);
+      glowing.emit(GLOWING.ready, from);
+    },
+    /** A crow tore a crop out of its tile. */
+    snatch(tile: number): void {
+      above(tileCenter(tile), SOIL);
+      solid.emit(SOLID.leaves, at);
+      solid.emit(SOLID.dirt, at);
     },
     /** A player was bitten. */
     hurt(slot: Slot, own: boolean): void {

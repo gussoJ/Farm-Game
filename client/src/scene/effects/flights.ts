@@ -68,12 +68,13 @@ export function createFlights(models: Models, hands: (slot: Slot, target: Vector
 
   return {
     meshes: all,
-    add(crop: CropId, slot: Slot, tile: number): void {
+    /** From a tile, or from wherever a crow let go of it. */
+    add(crop: CropId, slot: Slot, from: number | Vector3): void {
       const flight = pool[next];
       next = (next + 1) % CAPACITY;
       if (!flight) return;
-      const { x, z } = tileCenter(tile);
-      flight.from.set(x, 0.3, z);
+      if (typeof from === "number") flight.from.set(tileCenter(from).x, 0.3, tileCenter(from).z);
+      else flight.from.copy(from);
       Object.assign(flight, { crop, slot, age: 0 });
     },
     update(seconds: number): void {
