@@ -361,8 +361,8 @@ export const TURRET = {
 
 // --- Stagger and finishing blows ---
 export const POISE = {
-  /** Poise of each kind when untouched. 0 never staggers. Beetles and spitters will add 45 and 16. */
-  most: { slug: 12, crow: 0 },
+  /** Poise of each kind when untouched. 0 never staggers. */
+  most: { slug: 12, crow: 0, beetle: 45, spitter: 16 },
   /** Seconds without a hit before poise comes back in full. */
   back: 1.5,
   /** Seconds a staggered enemy stands still. */
@@ -506,6 +506,167 @@ export const CROW = {
   /** How far outside the farm it appears and goes, in meters. */
   hideDistance: 4,
 } as const;
+
+export const BEETLE = {
+  /** Health, and the most it grows with the days: a fifth more. */
+  hp: 150,
+  hpGrowth: 0.2,
+  /** Days until its health has grown in full. */
+  hpDays: 10,
+  /** Meters per second while it marches. */
+  speed: 0.8,
+  /** Distance from the middle at which shots hit it, in meters. */
+  radius: 0.8,
+  /** Gap it keeps from things in its way, in meters. */
+  clearance: 0.45,
+  /** Radians either side of straight behind it where shots get through its armor. */
+  backArc: 0.9,
+  /** Damage from behind, as a multiple. */
+  backDamage: 2,
+  /** It charges at a target between these distances, in meters. */
+  chargeFrom: 3,
+  chargeTo: 9,
+  /** Seconds it scrapes the ground before a charge, and when its aim is fixed. */
+  scrapeSeconds: 0.9,
+  lockSeconds: 0.5,
+  /** Meters per second and most meters of a charge. */
+  chargeSpeed: 8,
+  chargeMeters: 9,
+  /** Reach of the charge around it, health it takes, and meters it throws a player. */
+  chargeRadius: 0.8,
+  chargeDamage: 40,
+  chargeKnock: 2,
+  /** Health a charge takes from a wall it runs into. */
+  wallDamage: 60,
+  /** Seconds before it may charge again. */
+  chargeRest: 4,
+  /** Seconds it lies on its back after running into something solid. Belly up, everything does double. */
+  flippedSeconds: 3,
+  flippedDamage: 2,
+  /** Someone within this many meters for `crowdSeconds` gets slammed. */
+  slamReach: 1.8,
+  crowdSeconds: 1,
+  /** Seconds it raises its shell, reach of the ring and the health it takes. */
+  raiseSeconds: 0.8,
+  slamRadius: 2.2,
+  slamDamage: 30,
+  /** Seconds its back end is open after a slam. */
+  openSeconds: 1.2,
+  /** Seconds a stagger-free heavy hit stops it. */
+  hurtSeconds: 0.3,
+  /** Health a finishing blow takes. */
+  finishDamage: 70,
+  /** First day it comes. */
+  fromDay: 5,
+} as const;
+
+export const SPITTER = {
+  hp: 40,
+  /** Meters per second; backing off is slower than a player walks. */
+  speed: 1.4,
+  backSpeed: 1.6,
+  radius: 0.55,
+  clearance: 0.3,
+  /** It keeps between these distances from players, in meters. */
+  nearest: 6,
+  farthest: 8,
+  /** Seconds its throat swells before it spits: the weak point. */
+  swellSeconds: 0.8,
+  /** Seconds after a spit before it spits again. */
+  spitRest: 2.6,
+  /** Seconds a glob flies. */
+  flightSeconds: 0.9,
+  /** Share of a walking player's way it allows for. */
+  leadShare: 0.9,
+  /** Reach of a glob where it lands, and the health it takes. */
+  globRadius: 1.1,
+  globDamage: 20,
+  /** Seconds a puddle stays, and how fast players walk in it, as a share. */
+  puddleSeconds: 3,
+  puddleSlow: 0.55,
+  /** With no player this close, in meters, it spits at turrets. */
+  turretSight: 12,
+  /** Most meters it spits. */
+  spitRange: 10,
+  /** Seconds a glob stops a turret. */
+  jamSeconds: 4,
+  /** Seconds a heavy hit stops it. */
+  hurtSeconds: 0.4,
+  fromDay: 4,
+} as const;
+
+/** Old Ironback: a beetle half again as big. */
+export const IRONBACK = {
+  hp: 350,
+  /** Charges in a row; only the last turns it over. */
+  charges: 3,
+  /** Seconds it turns between charges. */
+  turnSeconds: 0.6,
+  /** Seconds it digs in before throwing clods, and how many in a ring. */
+  digSeconds: 1.2,
+  clods: 5,
+  /** Meters out the clods land, reach of each and health each takes. */
+  clodMeters: 3.2,
+  clodRadius: 0.7,
+  clodDamage: 18,
+  clodSeconds: 0.8,
+  /** Seconds between digs. */
+  digRest: 7,
+  scale: 1.5,
+} as const;
+
+/** The Magpie Queen: a big crow that never lands. */
+export const QUEEN = {
+  hp: 120,
+  /** Crops she marks at once, and dives along in a row. */
+  marks: 3,
+  /** Crows she calls once at half health. */
+  calls: 2,
+  /** Seconds she hangs still while calling: the moment to shoot her down. */
+  callSeconds: 1.6,
+  /** Health of her crops' loss: a dive at a marked crop takes it, like a crow's theft. */
+  radius: 1,
+} as const;
+
+/** What an elite is worth when it dies. The golden seed waits for phase 3. */
+export const ELITE_REWARD = { money: 60 } as const;
+/** Every this many nights ends with an elite, Old Ironback first. */
+export const ELITE_EVERY = 5;
+
+/**
+ * Who goes for what. Each kind weighs every target: weight / (1 + meters / TARGET_FALLOFF), the highest wins.
+ * `shot` is added to the player who last shot it, for TARGET_SHOT_SECONDS.
+ */
+export const TARGETS = {
+  greedy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 1.2 },
+  bold: { player: 1.6, crop: 0.5, wall: 0, turret: 0, shot: 2 },
+  shy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
+  beetle: { player: 0.6, crop: 0, wall: 1, turret: 1.2, shot: 0.3 },
+  spitter: { player: 1, crop: 0, wall: 0, turret: 0.5, shot: 0.6 },
+} as const;
+/** Meters at which a target is worth half as much. */
+export const TARGET_FALLOFF = 6;
+/** Seconds the one who shot an enemy stays higher on its list. */
+export const TARGET_SHOT_SECONDS = 6;
+/** A target already chosen by others of the same kind is worth this much less for each of them. */
+export const TARGET_SHARED = 0.35;
+
+/** Squads from this day on. */
+export const SQUADS_FROM_DAY = 4;
+/** Most beetles and spitters on the farm at once. */
+export const MOST_BEETLES = 2;
+export const MOST_SPITTERS = 4;
+/** Squads in each of the four waves: none in the first, one or two in the middle, two or three at the end. */
+export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [1, 1],
+  [1, 2],
+  [2, 3],
+];
+/** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+/** Seconds the pack of a bait comes after its beetle. */
+export const BAIT_LATE = 4;
 
 /** Pointing this close to a crow aims at the crow, in meters. Wide enough to lead a shot. */
 export const CROW_AIM_REACH = 1.6;

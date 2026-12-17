@@ -1,7 +1,7 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
 import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
-import { CROW, FINISH, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, CROW, FINISH, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -27,15 +27,22 @@ export function isFromBehind(facing: number, blowAngle: number, arc: number): bo
   return Math.abs(off) <= arc;
 }
 
-/**
- * Where a blow lands on each kind, by its act and the way the blow flies. Beetles and spitters add a line here:
- * armor in front and on the sides is `isFromBehind(beetle.angle, angle, arc) ? "weak" : "armor"`.
- */
+/** Where a blow lands on a beetle: its belly when it lies on its back, else armor but from behind, lifted after a slam. */
+function beetleSpot({ act, angle }: Poised, blow: number): Spot {
+  if (act === "flipped") return "weak";
+  if (isFromBehind(angle, blow, BEETLE.backArc)) return "weak";
+  return act === "open" ? "plain" : "armor";
+}
+
+/** Where a blow lands on each kind, by its act and the way the blow flies. */
 const SPOTS: { readonly [Kind in EnemyKind]: (enemy: Poised, angle: number) => Spot } = {
   // Lying flat after a lunge.
   slug: ({ act }) => (act === "recover" ? "weak" : "plain"),
   // Busy on the ground.
   crow: ({ act }) => (act === "peck" || act === "carry" ? "weak" : "plain"),
+  beetle: beetleSpot,
+  // Its throat glows while it swells.
+  spitter: ({ act }) => (act === "swell" ? "weak" : "plain"),
 };
 
 /** How much of a blow gets through where it lands. */
