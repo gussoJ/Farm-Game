@@ -81,15 +81,28 @@ function crawlTo(moved: Moved, slug: Slug, next: Point, seconds: number): Moved 
 }
 
 
+/** Slugs winding up or lunging close enough to be at `player`. A lunge that went past still counts until it ends. */
+function attackersOf({ slugs }: Farm, player: Point): number {
+  return slugs.filter((slug) => (slug.act === "windup" || slug.act === "lunge") && distance(slug, player) <= SLUG.reach + SLUG.lungeMeters).length;
+}
+
+/** Lunges at `player`, unless enough slugs already are. Then it circles them, waiting its turn. */
+function attack(moved: Moved, slug: Slug, player: Point, seconds: number): Moved {
+  const most = moved.farm.tonight?.kind === "hunt" ? 1 : SLUG.attackersAtOnce;
+  if (attackersOf(moved.farm, player) < most) return windUp(moved, slug, angleTo(slug, player));
+  const around = along(player, angleTo(player, slug) + SLUG.circleStep, SLUG.reach);
+  return crawlTo(moved, slug, around, seconds);
+}
+
 const crawl: ActStep = (moved, slug, { standing }, seconds) => {
   if (slug.full) return withSlug(moved, become(slug, "leave"));
   const prey = preyOf(slug, standing);
-  if (prey && distance(prey, slug) <= SLUG.reach) return windUp(moved, slug, angleTo(slug, prey));
+  if (prey && distance(prey, slug) <= SLUG.reach) return attack(moved, slug, prey, seconds);
   if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
   const meal = mealOf(moved.farm, slug);
   if (meal && meal.route.length <= 0.01) return withSlug(moved, become(slug, "eat"));
   const blocker = meal && inTheWay(slug, standing, meal.route.next);
-  if (blocker) return windUp(moved, slug, angleTo(slug, blocker));
+  if (blocker) return attack(moved, slug, blocker, seconds);
   if (meal) return crawlTo(moved, slug, meal.route.next, seconds);
   // Nothing left to eat: it goes for whoever is closest, so it never just sits there.
   const anyone = nearestByRoute(slug, standing);

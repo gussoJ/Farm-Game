@@ -352,16 +352,20 @@ export const SLUG = {
   forgetRange: 13,
   /** How close a player must be for a slug to attack, in meters. */
   reach: 3.8,
+  /** Most slugs winding up or lunging at one player at once; the others circle. One on a hunt. */
+  attackersAtOnce: 2,
+  /** Radians around a player a waiting slug aims each step, so it circles. */
+  circleStep: 0.5,
   /** A player closer than this, in front of a slug on its way to a crop, gets lunged at even by a greedy one. */
   guardReach: 2,
   /** Radians either side of the way it crawls that count as in front. */
   guardAngle: 0.6,
   /** Seconds it rears up before a lunge. Long enough to see and dodge. */
-  windupSeconds: 0.6,
+  windupSeconds: 0.7,
   /** Share of a walking player's way it allows for when it aims: 1 would be perfect. */
   leadShare: 0.8,
   /** Seconds into the windup when its aim is fixed. After this, stepping aside works. */
-  aimSeconds: 0.5,
+  aimSeconds: 0.35,
   /** Meters of one lunge. */
   lungeMeters: 3.5,
   lungeSeconds: 0.35,

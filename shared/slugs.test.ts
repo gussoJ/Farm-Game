@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { squareAt, tileCenter } from "./field";
+import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
+import { planNight } from "./nights";
 import { stepWorld } from "./simulation";
 import { distance, type Gun, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
@@ -30,6 +32,65 @@ function film(start: World, seconds: number): readonly World[] {
 const last = (frames: readonly World[]): World => frames.at(-1) ?? testWorld();
 const hit = (world: World, gun: Gun, slot: 0 | 1 | null = 0) =>
   ({ ...world, farm: strikeEnemy(world.farm, world.players, slugIn(world).id, { gun, angle: 0, slot }).farm });
+
+/** Screen time between a server tick and a person seeing it: two ticks of smoothing. */
+const SHOWN_LATE_TICKS = 2;
+/** How quickly a watchful person acts once the lane is fixed on their screen. */
+const REACTION = 0.25;
+
+/**
+ * A person `lag` ticks behind the server watches a bold slug wind up `away` meters off, waits for its lane to be fixed,
+ * then rolls or walks sideways. Returns the health they lost.
+ */
+function dodgeOverLag(lag: number, how: "roll" | "move", away: number): number {
+  const start = night([aSlug({ temper: "bold" })], { x: away, z: 0, lag, lagWanted: lag });
+  const frames = [start];
+  let acted = false;
+  for (let tick = 1; tick <= 2 * TICK_HZ; tick += 1) {
+    let now: World = { ...(frames.at(-1) ?? start), events: [] };
+    const seen = frames[Math.max(0, frames.length - 1 - lag - SHOWN_LATE_TICKS)]?.farm.slugs[0];
+    const fixedFor = seen && seen.act === "windup" ? seen.since - SLUG.aimSeconds : -1;
+    if (!acted && fixedFor >= REACTION) {
+      acted = true;
+      now = applyAction(now, 0, { type: how, x: 0, z: 1, seq: 1 });
+    }
+    frames.push(stepWorld(now, 1 / TICK_HZ));
+  }
+  return PLAYER_MAX_HP - playerIn(frames.at(-1) ?? start, 0).hp;
+}
+
+describe("dodging a lunge", () => {
+  test.each([2, 4])("works for a person %i ticks behind who rolls a quarter second after the lane is fixed, even up close", (lag) => {
+    expect(dodgeOverLag(lag, "roll", 1.5)).toBe(0);
+    expect(dodgeOverLag(lag, "roll", 3)).toBe(0);
+  });
+
+  test.each([2, 4])("works for a person %i ticks behind who walks sideways out of the fixed lane from a few meters off", (lag) => {
+    expect(dodgeOverLag(lag, "move", 3)).toBe(0);
+  });
+});
+
+describe("a fight around one player", () => {
+  const ring = (count: number) =>
+    Array.from({ length: count }, (_, index) => aSlug({ id: index + 1, temper: "bold", x: 2.5 * Math.cos(index * 1.5), z: 2.5 * Math.sin(index * 1.5) }));
+  const mostAtOnce = (frames: readonly World[]) =>
+    Math.max(...frames.map(({ farm }) => farm.slugs.filter(({ act }) => act === "windup" || act === "lunge").length));
+
+  test("has at most two slugs winding up or lunging at the player at the same time; the rest circle", () => {
+    const frames = film(night(ring(4), { x: 0, z: 0, roll: 1, safe: 1000 }), 6);
+
+    expect(mostAtOnce(frames)).toBe(2);
+    expect(distance(slugIn(last(frames)), frames[0] ? slugIn(frames[0]) : slugIn(last(frames)))).toBeGreaterThan(0.3);
+  });
+
+  test("on a hunt has them lunge one after another", () => {
+    const hunt = night(ring(3), { x: 0, z: 0, safe: 1000 });
+    const [tonight] = planNight({ ...hunt.farm, day: 5, tonight: { kind: "siege", waves: [], next: 0, countdown: 0 } });
+    const frames = film({ ...hunt, farm: { ...hunt.farm, tonight: { ...tonight, kind: "hunt" } } }, 6);
+
+    expect(mostAtOnce(frames)).toBe(1);
+  });
+});
 
 describe("a slug", () => {
   test("crawls in pulses, but covers ground at its usual speed on average", () => {
