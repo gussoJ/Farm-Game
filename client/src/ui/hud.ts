@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Farm, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
@@ -287,9 +287,7 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      // shortcut: View has no `tonight` until p1-player sends it in the snapshot header; until then the wave line stays empty.
-      const tonight = "tonight" in view ? (view as View & Pick<Farm, "tonight">).tonight : null;
-      drawNight(view, tonight, self, partner, pointAt);
+      drawNight(view, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);

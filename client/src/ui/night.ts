@@ -1,12 +1,10 @@
-import type { View } from "../../../shared/snapshot";
-import { distance, nearest, type Night, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
+import type { NightView, View } from "../../../shared/snapshot";
+import { distance, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
 import { createPointers } from "./pointers";
 
-/** A wave is announced this many seconds before it comes, as the rustle in the trees is. */
-const ANNOUNCE_SECONDS = 3;
 /** Names and screen directions of the ways in, in degrees clockwise from the right. Up on the screen is north. */
 const WAYS_IN: Readonly<Record<string, { readonly name: string; readonly angle: number }>> = {
   west: { name: "west", angle: 180 },
@@ -35,13 +33,12 @@ function fromWords(ways: readonly string[]): Pick<WaveLine, "from" | "angle"> {
 }
 
 /** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
-export function waveLine(phase: Phase, tonight: Night | null): WaveLine | null {
+export function waveLine(phase: Phase, tonight: NightView | null): WaveLine | null {
   if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
-  const { waves, next, countdown, kind } = tonight;
-  if (phase === "dusk") return { text: `${KIND_NAMES[kind]} tonight`, ...fromWords(waves[0]?.from ?? []), loud: true };
-  const coming = waves[next];
-  if (coming && countdown <= ANNOUNCE_SECONDS) return { text: `Wave ${next + 1} of ${waves.length}`, ...fromWords(coming.from), loud: true };
-  return { text: `Wave ${Math.max(1, next)} of ${waves.length}`, from: null, angle: null, loud: false };
+  const { waves, next, from, warning, kind } = tonight;
+  if (phase === "dusk") return { text: `${KIND_NAMES[kind]} tonight`, ...fromWords(from), loud: true };
+  if (warning) return { text: `Wave ${next + 1} of ${waves}`, ...fromWords(from), loud: true };
+  return { text: `Wave ${Math.max(1, next)} of ${waves}`, from: null, angle: null, loud: false };
 }
 
 /** With more enemies than this, there is always one to find without help. */
@@ -96,10 +93,10 @@ export function toPointAt(view: View, self: Point, partner: Point | undefined, i
 }
 
 /** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
-function lineFor(view: View, tonight: Night | null): WaveLine | null {
+function lineFor(view: View): WaveLine | null {
   const news = nightNews(view);
   if (news && news.kind !== "lull") return { text: news.text, from: null, angle: null, loud: false };
-  return waveLine(view.phase, tonight);
+  return waveLine(view.phase, view.night);
 }
 
 /** A line under the clock, and arrows to enemies that cannot be seen, so nothing is eaten unnoticed and no night ends in a search. */
@@ -115,9 +112,8 @@ export function createNight() {
   const say = onChange<string>((words) => {
     setText(said, words);
   });
-  /** `tonight` is the night's plan, from dusk on. */
-  return (view: View, tonight: Night | null, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
-    const line = lineFor(view, tonight);
+  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
+    const line = lineFor(view);
     sign.classList.toggle("shown", line !== null);
     sign.classList.toggle("loud", line?.loud === true);
     if (line) {
