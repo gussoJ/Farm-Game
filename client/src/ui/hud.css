@@ -342,6 +342,27 @@
   transform-origin: 0 0;
 }
 
+/* What the night has no use for leaves to the side, instead of vanishing. */
+#purse,
+#settled {
+  transition:
+    opacity 200ms ease,
+    transform var(--settle),
+    display 240ms allow-discrete;
+}
+#purse[hidden],
+#settled[hidden] {
+  opacity: 0;
+  transform: translateX(32px);
+}
+@starting-style {
+  #purse,
+  #settled {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
 /* Money and crops */
 #purse {
   display: grid;

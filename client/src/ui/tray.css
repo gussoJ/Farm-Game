@@ -502,6 +502,24 @@
   background: var(--cream);
   translate: -50%;
 }
+.cards .finished .needs {
+  align-items: center;
+  gap: 6px;
+  font: 700 1rem/1.2 var(--lettering);
+  color: var(--gold);
+}
+.cards .finished .tick {
+  color: var(--gold);
+  background: var(--gold);
+}
+.cards .finished .tick svg {
+  stroke: var(--ink);
+  opacity: 1;
+}
+.cards .finished .tag {
+  color: #3a1d0c;
+  background: var(--gold);
+}
 .tag:empty,
 .cards .warning:empty {
   display: none;

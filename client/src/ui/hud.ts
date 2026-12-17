@@ -247,7 +247,7 @@ export function createHud(options: Options) {
       drawNight(view, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
-      purse.update(view, state.seconds);
+      purse.update(view, state.seconds, state.craft !== null);
       drawOrder(view, secondsLeft);
       guide.update(view, self, state.tool, screenAt, pointAt);
       drawBottom(state);

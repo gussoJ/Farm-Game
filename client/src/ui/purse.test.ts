@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countToward } from "./purse";
+import { countToward, isPurseNeeded } from "./purse";
 
 test("money counts up over many frames and lands exactly on the amount", () => {
   let shown = 30;
@@ -24,4 +24,10 @@ test("it counts down the same way after spending, and never passes the amount", 
 
 test("a long gap between frames does not overshoot", () => {
   expect(countToward(0, 10, 60)).toBe(10);
+});
+
+test("money and crops are put away at night, except where crops can be spent", () => {
+  expect(isPurseNeeded("dusk", false)).toBe(true);
+  expect(isPurseNeeded("night", false)).toBe(false);
+  expect(isPurseNeeded("night", true)).toBe(true);
 });

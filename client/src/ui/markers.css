@@ -74,17 +74,17 @@
   margin-top: -2px;
 }
 
-/* How the night is ending, in the lettering of the clock. */
+/* Where the night stands: a small sign of its own, because somebody may walk behind it. */
 #night-note {
-  margin-top: 4px;
-  font: 700 1.125rem/1.2 var(--lettering);
+  width: max-content;
+  max-width: 100%;
+  margin: 6px auto 0;
+  padding: 4px 14px 2px;
+  border-radius: 14px;
+  font: 700 1.0625rem/1.25 var(--lettering);
   text-wrap: balance;
-  text-shadow:
-    0 0 6px var(--enamel-deep),
-    0 2px 0 var(--enamel-deep),
-    0 -1px 0 var(--enamel-deep),
-    1px 0 0 var(--enamel-deep),
-    -1px 0 0 var(--enamel-deep);
+  background: var(--enamel);
+  box-shadow: 0 3px 0 var(--enamel-deep);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -94,4 +94,6 @@
 #night-note.shown {
   opacity: 1;
   visibility: visible;
+  /* A gap between two slugs of one wave is no lull. */
+  transition-delay: 300ms;
 }

@@ -82,7 +82,9 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
 
   const draw = onChange<string>((json) => {
     const now = JSON.parse(json) as BenchCard;
-    button.classList.toggle("impossible", !now.possible);
+    // As good as it gets is something to be proud of, and must not look like something out of reach.
+    button.classList.toggle("impossible", !now.possible && now.needs !== null);
+    card.classList.toggle("finished", now.needs === null);
     setText(tag, now.have);
     setText(warning, now.warning ?? "");
     button.ariaLabel = labelOf(now);
@@ -96,7 +98,7 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
         need.append(icon(crop), String(count), stock);
         return need;
       }),
-      ...(now.needs ? [] : ["Finished"]),
+      ...(now.needs ? [] : [copyOf("#tick"), "Finished"]),
     );
   });
   const drawChosen = onChange<boolean>((chosen) => (button.ariaPressed = String(chosen)));

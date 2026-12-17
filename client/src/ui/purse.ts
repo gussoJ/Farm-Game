@@ -1,4 +1,5 @@
 import type { View } from "../../../shared/snapshot";
+import type { Phase } from "../../../shared/state";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { icon, play, prefersCalm } from "./draw";
@@ -16,9 +17,15 @@ export function countToward(shown: number, amount: number, seconds: number): num
   return Math.abs(amount - next) < 0.5 ? amount : next;
 }
 
+/** Nothing can be bought or cooked at night, but walls can still be made. */
+export function isPurseNeeded(phase: Phase, isAtBench: boolean): boolean {
+  return phase !== "night" || isAtBench;
+}
+
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
+  const sign = element("#purse", HTMLElement);
   const coin = element("#purse .coin", HTMLImageElement);
   const money = element("#money", HTMLElement);
   const gain = element("#gain", HTMLElement);
@@ -39,7 +46,8 @@ export function createPurse() {
   }
 
   return {
-    update(view: View, seconds: number): void {
+    update(view: View, seconds: number, isAtBench: boolean): void {
+      sign.hidden = !isPurseNeeded(view.phase, isAtBench);
       if (amount === null) shown = view.money;
       else if (view.money > amount) earn(view.money - amount);
       amount = view.money;

@@ -55,4 +55,11 @@ describe("with signs on the screen", () => {
     expect(pointTo({ x: 400, y: 550 }, 800, 600, [tray])?.y).toBeLessThan(tray.top);
     expect(pointTo({ x: 400, y: 450 }, 800, 600, [tray])).toBeNull();
   });
+
+  test("room kept for a sign that is not up right now hides nobody, but no arrow goes there", () => {
+    const empty = { ...tray, top: 440, reserved: true };
+
+    expect(pointTo({ x: 400, y: 470 }, 800, 600, [empty])).toBeNull();
+    expect(pointTo({ x: 400, y: 2000 }, 800, 600, [empty])?.y).toBeLessThan(empty.top);
+  });
 });
