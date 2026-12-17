@@ -4,7 +4,7 @@ import type { GameEvent } from "../../shared/state";
 import { createNotes } from "./notes";
 
 const slug = (id: number, x: number, act = "crawl") => ({ id, x, z: 0, act, full: false });
-const night = (slugs: readonly ReturnType<typeof slug>[]) => ({ phase: "night", slugs, crows: [] }) as unknown as View;
+const night = (slugs: readonly ReturnType<typeof slug>[]) => ({ phase: "night", slugs, crows: [], beetles: [], spitters: [] }) as unknown as View;
 const ME = { x: 0, z: 0 };
 
 describe("play notes", () => {

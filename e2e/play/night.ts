@@ -1,9 +1,9 @@
 // What the player does at dusk and at night: walls at the ways in, then the most urgent enemy.
 import type { View } from "../../shared/snapshot";
-import { type Crow, distance, nearest, type Player, type Point, type Slug, type Weapon } from "../../shared/state";
+import { distance, type EnemyKind, nearest, type Player, type Point, type Weapon } from "../../shared/state";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
 import { clampToOpen, entranceById, isBuildableGround, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH } from "../../shared/tuning";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH } from "../../shared/tuning";
 import type { Job } from "./day";
 
 /** How far inside a way in the player waits, and builds, in meters. */
@@ -14,7 +14,14 @@ const WALLS_PER_WAY = 3;
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
 
-type Enemy = (Slug & { readonly flies: false }) | (Crow & { readonly flies: true });
+/** What the player needs to know of any enemy to choose one. */
+interface Enemy extends Point {
+  readonly kind: EnemyKind;
+  readonly id: number;
+  readonly act: string;
+  readonly foe: number | null;
+  readonly staggered?: number;
+}
 
 const INWARD: Readonly<Record<string, Point>> = { west: { x: 1, z: 0 }, east: { x: -1, z: 0 }, north: { x: 0, z: 1 }, south: { x: 0, z: -1 } };
 
@@ -42,7 +49,7 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
     if (square === undefined) return null;
     const spot = squareCenter(square);
     return {
-      key: `wall ${square}`,
+      key: `wall ${way} ${square}`,
       to: insideOf(way, INSIDE + 0.8),
       near: BUILD_REACH - 1,
       act: async (hands) => {
@@ -55,28 +62,34 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
 }
 
 function enemiesOf(view: View): readonly Enemy[] {
-  return [...view.slugs.map((slug) => ({ ...slug, flies: false as const })), ...view.crows.map((crow) => ({ ...crow, flies: true as const }))].filter(({ full }) => !full);
+  return [
+    ...view.slugs.filter(({ full }) => !full).map((each) => ({ ...each, kind: "slug" as const })),
+    ...view.crows.filter(({ full }) => !full).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
+    ...view.beetles.map((each) => ({ ...each, kind: "beetle" as const })),
+    ...view.spitters.map((each) => ({ ...each, kind: "spitter" as const })),
+  ];
 }
 
-/** Bigger is sooner: what is eating or stealing now, then what goes for a player, then the rest; nearer first. */
+/** The same enemy in a newer view, or undefined once it is gone. */
+function find(view: View, enemy: Enemy): Point | undefined {
+  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters }[enemy.kind];
+  return list.find(({ id }) => id === enemy.id);
+}
+
+/** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
+const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+
+/** Bigger is sooner: what is eating, stealing or lying open now, then spitters, then what goes for a player; nearer first. */
 function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number {
-  const base = enemy.flies
-    ? { carry: 4, peck: 3.5, dive: 3, mark: 3 }[enemy.act as string] ?? 1
-    : enemy.act === "eat"
-      ? 4
-      : enemy.foe === partner?.slot
-        ? 3
-        : enemy.foe === me.slot
-          ? 2.5
-          : 1;
+  const base = PRESSING[enemy.act] ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
   return base / (1 + distance(enemy, me) / 12);
 }
 
 /** The weapon for this enemy: the blunderbuss up close, the mortar on a crowd, the crossbow if there is one, else the Seed Shooter. */
 function weaponFor(view: View, enemy: Enemy, all: readonly Enemy[], me: Player): Weapon {
   const has = (weapon: Weapon) => gunOf(weapon, view) !== null && ammoFor(weapon, view.byproducts) > 0;
-  if (enemy.flies) return "shooter";
-  const crowd = all.filter((each) => !each.flies && distance(each, enemy) < CROWD).length;
+  if (enemy.kind === "crow") return "shooter";
+  const crowd = all.filter((each) => each.kind !== "crow" && distance(each, enemy) < CROWD).length;
   const far = distance(enemy, me);
   if (has("blunderbuss") && far < 4) return "blunderbuss";
   if (has("mortar") && crowd >= 3 && far > 5) return "mortar";
@@ -101,12 +114,14 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
   if (!target) return null;
   const weapon = weaponFor(view, target, all, me);
   const range = flightDistance(weapon, distance(me, target)) * 0.85;
+  // A beetle slams whoever stands close for long, so it is fought from further off.
+  const keep = target.kind === "beetle" ? BEETLE.slamReach + 1 : 0;
   return {
-    key: `shoot ${target.id}`,
-    to: standFor(me, target, range),
+    key: `shoot ${target.kind} ${target.id}`,
+    to: distance(me, target) < keep ? me : standFor(me, target, Math.max(range, keep)),
     near: 0.8,
     act: async (hands, now) => {
-      const still = [...now.slugs, ...now.crows].find(({ id }) => id === target.id);
+      const still = find(now, target);
       if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350);
     },
   };

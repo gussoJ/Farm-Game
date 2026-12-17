@@ -12,9 +12,9 @@ const WARNED_WITHIN = 2.5;
 /** A sign on screen longer than this has stayed too long, in seconds. */
 const SIGN_SECONDS = 20;
 /** Acts in which an enemy stands still on purpose. */
-const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt"]);
-const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive"]);
-const WARNINGS = new Set(["windup", "lunged", "marked", "dived"]);
+const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt", "scrape", "raise", "slam", "open", "flipped", "swell", "spit", "dig"]);
+const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive", "scrape", "charge", "raise", "swell"]);
+const WARNINGS = new Set(["windup", "lunged", "marked", "dived", "scraped", "raised", "swelled"]);
 
 export interface Night {
   readonly day: number;
@@ -43,7 +43,7 @@ export function createNotes(slot: () => Slot | null) {
   const nights: Night[] = [];
   const odd: string[] = [];
   const oddKeys = new Set<string>();
-  const still = new Map<number, Still>();
+  const still = new Map<string, Still>();
   const warned = new Map<number, number>();
   const signs = new Map<string, number>();
   const problems: string[] = [];
@@ -62,14 +62,19 @@ export function createNotes(slot: () => Slot | null) {
   const clock = (at: number) => `${phase} ${night()?.day ?? days.length + 1}, ${round(at - (started ?? at))} s in`;
 
   function enemies(view: View, at: number): void {
-    const all = [...view.slugs.map((each) => ({ ...each, kind: "slug" })), ...view.crows.map((each) => ({ ...each, kind: "crow" }))];
+    const all = [
+      ...view.slugs.map((each) => ({ ...each, kind: "slug" })),
+      ...view.crows.map((each) => ({ ...each, kind: "crow" })),
+      ...view.beetles.map((each) => ({ ...each, kind: "beetle" })),
+      ...view.spitters.map((each) => ({ ...each, kind: "spitter" })),
+    ];
     for (const enemy of all) {
       if (WARNING_ACTS.has(enemy.act)) warned.set(enemy.id, at);
-      const before = still.get(enemy.id);
+      const before = still.get(`${enemy.kind} ${enemy.id}`);
       const isResting = RESTING.has(enemy.act) || (enemy.staggered ?? 0) > 0;
-      if (!before || distance(before, enemy) > STILL || isResting) still.set(enemy.id, { x: enemy.x, z: enemy.z, since: at });
+      if (!before || distance(before, enemy) > STILL || isResting) still.set(`${enemy.kind} ${enemy.id}`, { x: enemy.x, z: enemy.z, since: at });
       else if (at - before.since > STUCK_SECONDS && view.phase === "night") {
-        const key = `stuck ${enemy.id}`;
+        const key = `stuck ${enemy.kind} ${enemy.id}`;
         if (!oddKeys.has(key)) {
           const tonight = night();
           if (tonight) tonight.stuck += 1;
@@ -114,7 +119,7 @@ export function createNotes(slot: () => Slot | null) {
       const tonight = night();
       if (view.phase !== "night" || !tonight) return;
       tonight.seconds += step;
-      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR);
+      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters].some((each) => distance(each, self) < NEAR);
       if (!isNear) tonight.quiet += step;
     },
     /** At dusk: how the day went, and what was bought that morning. */

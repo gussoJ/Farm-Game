@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
-import { wayOut } from "../../client/src/bot/danger";
+import { escape } from "./danger";
 import { dayJob, type Job, shop } from "./day";
 import { type Eyes, watch } from "./eyes";
 import { createHands, type Hands, sleep } from "./hands";
@@ -162,7 +162,7 @@ async function dodge(who: Player, options: Options): Promise<boolean> {
   const { eyes, hands, dice } = who;
   const view = eyes.view();
   const me = eyes.me();
-  const way = view && me ? wayOut(view, me) : null;
+  const way = view && me ? escape(view, me) : null;
   if (!way || dice() > SKILLS[options.skill].notices) return false;
   await hands.reaction();
   await hands.walk(way);
@@ -176,7 +176,7 @@ async function dodge(who: Player, options: Options): Promise<boolean> {
 async function ping(who: Player, pinged: Set<number>): Promise<void> {
   const view = who.eyes.view();
   const wave = view?.night?.next ?? 0;
-  const seen = view?.slugs[0] ?? view?.crows[0];
+  const seen = view?.slugs[0] ?? view?.crows[0] ?? view?.beetles[0] ?? view?.spitters[0];
   if (!seen || pinged.has(wave)) return;
   pinged.add(wave);
   await who.hands.reaction();
@@ -205,7 +205,7 @@ test("play", async ({ browser }) => {
   const first = await arrive(browser, "Ann", options.pages === 1 ? "/?bot=1" : "/", "Create a farm", options, 1);
   const players = [first];
   if (options.pages === 2) {
-    await first.page.locator("#clock").waitFor();
+    while (!first.eyes.view()) await sleep(LOOK_MS);
     const { pathname, search } = new URL(first.page.url());
     players.push(await arrive(browser, "Bob", pathname + search, "Join a farm", options, 2));
   }
