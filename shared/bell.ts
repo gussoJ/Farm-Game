@@ -1,6 +1,6 @@
-import { isOrderMet, sendVanOff, vanIsHere } from "./economy";
+import { isOrderMet, sendVanOff, vanArrives, vanIsHere } from "./economy";
 import { distance, type Farm, type Player, type World } from "./state";
-import { BELL_SECONDS, WELL, WELL_REACH } from "./tuning";
+import { BELL_SECONDS, DAY_SECONDS, VAN_EARLY_SECONDS, WELL, WELL_REACH } from "./tuning";
 
 /** The van settles the order once. After that it is gone for the day. */
 export function vanHasLeft({ phase, report }: Pick<Farm, "phase" | "report">): boolean {
@@ -25,9 +25,18 @@ function ring(world: World, seconds: number): World {
   return { ...world, farm: { ...farm, bell: null, secondsLeft: 0 }, events: [...world.events, { type: "bellRung", slot }] };
 }
 
+/** A full order before the van's usual time calls it: it comes a few seconds later, pays in full and tips as usual. */
+function callVan(world: World): World {
+  const { farm } = world;
+  // Whole seconds, like every other count in the report.
+  const comes = Math.ceil(DAY_SECONDS - farm.secondsLeft + VAN_EARLY_SECONDS);
+  if (farm.phase !== "day" || vanIsHere(farm) || comes >= vanArrives(farm) || !isOrderMet(farm)) return world;
+  return { ...world, farm: { ...farm, report: { ...farm.report, vanComes: comes } } };
+}
+
 /** The van leaves as soon as the whole order is in the crate, and the bell may be rung. */
 export function stepDay(world: World, seconds: number): World {
   const { farm } = world;
   const isDone = vanIsHere(farm) && !vanHasLeft(farm) && isOrderMet(farm);
-  return ring(isDone ? sendVanOff(world) : world, seconds);
+  return ring(isDone ? sendVanOff(world) : callVan(world), seconds);
 }

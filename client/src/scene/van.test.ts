@@ -30,6 +30,15 @@ describe("the van's day", () => {
     for (const time of [VAN_ARRIVES, VAN_ARRIVES + 45, DAY_SECONDS - 0.1]) expect(vanAt(time)?.share).toBeCloseTo(PARKED_AT);
   });
 
+  test("drives in early for a full order, when it is told when to come", () => {
+    const early = 40;
+    expect(vanAt(early - DRIVE_SECONDS - 0.1, early)).toBeNull();
+    expect(vanAt(early - 1, early)?.share).toBeLessThan(PARKED_AT);
+    expect(vanAt(early + 1, early)?.share).toBe(PARKED_AT);
+    expect(vanAt(early + LOAD_SECONDS + DRIVE_SECONDS / 2, early, early)?.share).toBeGreaterThan(PARKED_AT);
+    expect(vanAt(early + LOAD_SECONDS + DRIVE_SECONDS + 0.1, early, early)).toBeNull();
+  });
+
   test("brakes to a stop instead of halting at speed", () => {
     const speed = (time: number) => ((vanAt(time)?.share ?? 0) - (vanAt(time - 0.1)?.share ?? 0)) / 0.1;
     expect(speed(VAN_ARRIVES)).toBeLessThan(speed(VAN_ARRIVES - DRIVE_SECONDS / 2) * 0.1);

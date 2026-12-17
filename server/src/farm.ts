@@ -1,5 +1,6 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
+import { vanArrives } from "../../shared/economy";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -24,7 +25,6 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
   TICK_HZ,
-  VAN_ARRIVES,
 } from "../../shared/tuning";
 import { pickSeat, type Seats } from "./seats";
 
@@ -191,7 +191,7 @@ export class FarmServer extends Server<Env> {
     const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
     if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
     // Stops just short of the moment the van comes, because jumping over it would skip the van's pay.
-    const vanComes = DAY_SECONDS - VAN_ARRIVES + 0.01;
+    const vanComes = DAY_SECONDS - vanArrives(farm) + 0.01;
     const stop = farm.phase === "day" && farm.secondsLeft > vanComes ? vanComes : 0.01;
     return { ...world, farm: { ...farm, secondsLeft: Math.max(stop, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
   }

@@ -121,11 +121,16 @@ function run(intent: Intent, { move, hold, fire, aim, press, self }: Limbs): voi
  * presses Ready, follows, farms near its partner, helps at the stoves, shoots what comes close, steps out of attacks and revives.
  */
 export function startBot(code: string, signal: AbortSignal): void {
-  const bot = joinFarm({
+  /** The day on which the partner last planted something. */
+  let partnerSowedOn = 0;
+  const bot: FarmClient = joinFarm({
     code,
     identity: { token: crypto.randomUUID(), name: "Bot" },
     create: false,
     onStatus: () => undefined,
+    onEvent: (event) => {
+      if (event.type === "planted" && event.slot !== bot.self()?.slot) partnerSowedOn = bot.view()?.day ?? 0;
+    },
     signal,
   });
   const body: Body = { seq: 1_000_000, walking: STAND, tool: null, firing: false, holding: false, aimed: { angle: Infinity, distance: Infinity } };
@@ -133,7 +138,7 @@ export function startBot(code: string, signal: AbortSignal): void {
     const view = bot.view();
     const self = bot.self();
     if (!view || !self) return;
-    act(bot, body, decide(view, self, bot.partner(), Math.random()), view, self);
+    act(bot, body, decide(view, self, bot.partner(), Math.random(), partnerSowedOn === view.day), view, self);
   }, THINK_MS);
   signal.addEventListener("abort", () => {
     clearInterval(thinking);
