@@ -1,13 +1,14 @@
 import type { Crow, GameEvent, Phase, Player, Point, Pot, Slot, Slug } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
-import { cuesFor } from "./cues";
+import type { Phase2Event } from "../scene/phase2";
+import { cuesFor, phase2Sound } from "./cues";
 import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
 import { placeFrom } from "./mix";
 import { createMusic } from "./music";
 import { calling, nightLoops } from "./night";
 import { createPlayer } from "./player";
-import { LOOPS, type LoopName, type SoundName } from "./sounds";
+import { LOOPS, type LoopName, type SoundName, SOUNDS } from "./sounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
 const DUSK_BELL_WAIT = 1.4;
@@ -58,6 +59,13 @@ export function createAudio(settings: SettingsStore) {
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[]): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
       for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait);
+    },
+
+    /** Plays a phase 2 event where it happened. */
+    reactPhase2(event: Phase2Event): void {
+      const name = phase2Sound(event);
+      const at = "x" in event ? event : null;
+      player.play(name, at ? placeFrom(self, at, SOUNDS[name].carries !== true) : undefined);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */

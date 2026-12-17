@@ -107,6 +107,7 @@ describe("a player's shot", () => {
   const seed = (from: World): Shot => ({
     slot: 0,
     gun: { damage: SHOOTER.damage, cooldown: SHOOTER.cooldown, pierces: false, splash: 0, slowSeconds: 0 },
+    from: playerIn(from, 0),
     x: playerIn(from, 0).x,
     z: playerIn(from, 0).z,
     angle: 0,

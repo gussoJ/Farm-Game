@@ -1,19 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
-import { type CraftedWeapon, NO_CROPS, type Player, total, type World } from "./state";
+import { type CraftedWeapon, NO_CROPS, type Player, type Recipe, total, type World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
+import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
 const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
 const plenty = { carrot: 50, tomato: 50, pumpkin: 50 };
-const craft = (recipe: "crossbow" | "mortar" | "wall") => ({ type: "craft", recipe }) as const;
+const craft = (recipe: Recipe) => ({ type: "craft", recipe }) as const;
 
 describe("the workbench", () => {
   test("turns whole crops into a weapon that both players can hold", () => {
     const after = applyAction(testWorld({ farm: { crops: plenty }, one: atBench }), 0, craft("crossbow"));
 
-    expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0 });
+    expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0, blunderbuss: 0 });
     expect(after.farm.crops).toEqual({ ...plenty, carrot: plenty.carrot - CROSSBOW.levels[0].cost.carrot });
     expect(after.events).toEqual([{ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }]);
     for (const slot of [0, 1] as const) {
@@ -21,8 +21,8 @@ describe("the workbench", () => {
     }
   });
 
-  test.each(["crossbow", "mortar"] as const)("upgrades the %s to its last level, and then takes no more crops", (weapon: CraftedWeapon) => {
-    const table = weapon === "crossbow" ? CROSSBOW : MORTAR;
+  test.each(["crossbow", "mortar", "blunderbuss"] as const)("upgrades the %s to its last level, and then takes no more crops", (weapon: CraftedWeapon) => {
+    const table = { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[weapon];
     let now = testWorld({ farm: { crops: plenty }, one: atBench });
     for (const [index, { cost }] of table.levels.entries()) {
       const before = now;
@@ -69,7 +69,7 @@ describe("shooting", () => {
   const ammo = { carrot: 10, tomato: 10, pumpkin: 10 };
   /** Player one ready to shoot to the right, with every weapon at `level`. */
   const armed = (one: Partial<Player>, farm: Partial<World["farm"]> = {}, level = 1) =>
-    testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: level, mortar: level }, byproducts: ammo, ...farm }, one: { ...origin, ...one }, two: away });
+    testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: level, mortar: level, blunderbuss: level }, byproducts: ammo, ...farm }, one: { ...origin, ...one }, two: away });
   const tap = (world: World) => applyAction(applyAction(world, 0, { type: "shoot", down: true }), 0, { type: "shoot", down: false });
   const row = [3, 4.5, 6].map((x, index) => aSlug({ id: 10 + index, x, z: origin.z }));
 
@@ -101,18 +101,19 @@ describe("shooting", () => {
     expect(applyAction(before, 0, { type: "shoot", down: true })).toBe(before);
   });
 
-  test("the Seed Shooter never runs dry and spends nothing, so the grown ammo is kept for the crossbow and mortar", () => {
-    const byproducts = { carrot: 0, tomato: 0, pumpkin: 0 };
+  test("the Seed Shooter never runs out", () => {
+    const empty = { carrot: 0, tomato: 0, pumpkin: 0 };
 
-    const after = run(tap(armed({ tool: "shooter", aimDistance: 5 }, { byproducts })), 0.1);
+    const after = run(tap(armed({ tool: "shooter" }, { byproducts: empty })), 0.1);
 
-    expect(after.farm.byproducts).toEqual(byproducts);
+    expect(after.farm.byproducts).toEqual(empty);
     expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", slot: 0, weapon: "shooter" }));
   });
 
   test.each([
     ["crossbow", "carrot"],
     ["mortar", "tomato"],
+    ["blunderbuss", "pumpkin"],
   ] as const)("the %s uses one %s byproduct per shot", (tool, crop) => {
     const byproducts = { ...ammo, [crop]: 11 };
 
@@ -125,6 +126,7 @@ describe("shooting", () => {
   test.each([
     ["crossbow", { carrot: 0, tomato: 9, pumpkin: 9 }],
     ["mortar", { carrot: 9, tomato: 0, pumpkin: 9 }],
+    ["blunderbuss", { carrot: 9, tomato: 9, pumpkin: 0 }],
   ] as const)("the %s takes only its own ammo, and says so when that is gone", (tool, byproducts) => {
     const after = applyAction(armed({ tool }, { byproducts }), 0, { type: "shoot", down: true });
 

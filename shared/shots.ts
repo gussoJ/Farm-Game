@@ -91,11 +91,12 @@ export function flyShots(world: World, seconds: number): World {
     if (hasLanded && gun.splash > 0) events.push({ type: "burst", slot, x, z, radius: gun.splash });
     for (const target of hits) {
       const knocked = gun.splash > 0 ? Math.atan2(target.z - z, target.x - x) : angle;
-      const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot });
+      const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot, from: shot.from });
       farm = struck.farm;
       const survived = [...farm.slugs, ...farm.crows].some(({ id }) => id === target.id);
       const { enemy, id } = target;
-      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage: struck.damage, angle: knocked, x: target.x, z: target.z }, ...struck.events);
+      const { damage, poise, weak, armored } = struck;
+      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle: knocked, x: target.x, z: target.z }, ...struck.events);
     }
     if (hasLanded || (hits.length > 0 && !gun.pierces)) return [];
     return [{ ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }];

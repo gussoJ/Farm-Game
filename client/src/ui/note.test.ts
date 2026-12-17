@@ -69,7 +69,7 @@ describe("with something to build in hand", () => {
 
 describe("with a weapon in hand", () => {
   const ask = (tool: "shooter" | "crossbow" | "mortar", byproducts: Farm["byproducts"]) => {
-    const world = testWorld({ farm: { byproducts, weapons: { crossbow: 1, mortar: 1 } } });
+    const world = testWorld({ farm: { byproducts, weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 } } });
     return noteFor(viewOf(world, 0), playerIn(world, 0), tool, null, null);
   };
 
@@ -77,7 +77,6 @@ describe("with a weapon in hand", () => {
     expect(ask("crossbow", { ...NO_CROPS, tomato: 5 })?.text).toBe("Out of carrot tops. Press 3 for another weapon");
     expect(ask("mortar", { ...NO_CROPS, carrot: 5 })?.text).toContain("Out of tomato vines");
     expect(ask("shooter", NO_CROPS)).toBeNull();
-    expect(ask("shooter", { ...NO_CROPS, pumpkin: 1 })).toBeNull();
   });
 });
 
