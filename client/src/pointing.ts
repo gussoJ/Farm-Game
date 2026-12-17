@@ -15,6 +15,8 @@ const BODIES: Readonly<Record<Buildable, { readonly height: number; readonly rad
   wall: { height: 0.8, radius: 0.65, offset: 0 },
   turret: { height: 1.8, radius: 0.5, offset: 0 },
   sprinkler: { height: 1.1, radius: 0.35, offset: -TILE_SIZE * 0.41 },
+  glueTrap: { height: 0.2, radius: 0.6, offset: 0 },
+  shellWall: { height: 0.8, radius: 0.65, offset: 0 },
 };
 
 /**

@@ -101,7 +101,7 @@ export const PLOT_COLUMNS = 4;
 /** Soil tiles from back to front in one plot. */
 export const PLOT_ROWS = 3;
 /** Soil tiles in all four plots. */
-export const TILE_COUNT = 48;
+export const TILE_COUNT = 120;
 /** Kept so old code that multiplies them gets the tile count. Tiles are no longer one rectangle: see world.ts. */
 export const FIELD_COLUMNS = PLOT_COLUMNS;
 export const FIELD_ROWS = TILE_COUNT / PLOT_COLUMNS;
@@ -135,7 +135,20 @@ export const KITCHEN = {
   crate: { x: 15.8, z: -9.6 },
 } as const;
 /** Kinds of things that stand in the world for good. */
-export type ObstacleKind = "well" | "kitchen" | "crate" | "workbench" | "oak" | "boulder" | "hay" | "log" | "pond";
+export type ObstacleKind =
+  | "well"
+  | "kitchen"
+  | "crate"
+  | "workbench"
+  | "oak"
+  | "boulder"
+  | "hay"
+  | "log"
+  | "pond"
+  | "barn"
+  | "windmill"
+  | "cart"
+  | "stump";
 /**
  * Things nothing on the ground can go through, as boxes around a middle point. Keep them 0.7 meters apart, so slugs fit in between.
  * `stopsShots`: false for what shots fly over.
@@ -151,14 +164,15 @@ export const OBSTACLES = [
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
   { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: true },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
-] as const satisfies readonly {
+] as const satisfies readonly Obstacle[];
+export interface Obstacle {
   readonly kind: ObstacleKind;
   readonly x: number;
   readonly z: number;
   readonly halfWidth: number;
   readonly halfDepth: number;
   readonly stopsShots: boolean;
-}[];
+}
 /** How close a player must be to refill at the well, or ring its bell, in meters. */
 export const WELL_REACH = 2.2;
 /** Seconds of holding interact at the well's bell to start dusk early. */
@@ -178,6 +192,8 @@ export const CROPS = {
   carrot: { days: 2, byproduct: 4, seedPrice: 2 },
   tomato: { days: 3, byproduct: 5, seedPrice: 4 },
   pumpkin: { days: 4, byproduct: 8, seedPrice: 10 },
+  /** Wild: never sold, comes back by itself on the woodland's beds. */
+  mushroom: { days: 2, byproduct: 2, seedPrice: 0 },
 } as const;
 /** Pours per full can. Each pour waters the tile pointed at and the one behind it. */
 export const CAN_USES = 10;
@@ -237,7 +253,7 @@ export const QUALITY = {
   bonus: { normal: 0, good: 0.5, golden: 1 },
 } as const;
 /** Which neighbor each crop likes. A marigold is a defensive plant. */
-export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot" } as const;
+export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot", mushroom: "pumpkin" } as const;
 /** Ripe crops of one kind side by side in a plot row, at least this many, are harvested together. */
 export const ROW_LENGTH = 3;
 /** One ripening crop in this many is a surprise: a twin, a giant or a golden one. */
@@ -300,6 +316,9 @@ export const DISHES = {
   soup: { needs: { carrot: 2 }, price: 20 },
   sauce: { needs: { tomato: 2 }, price: 30 },
   pie: { needs: { pumpkin: 1, carrot: 1 }, price: 60 },
+  stew: { needs: { carrot: 1, tomato: 1 }, price: 35 },
+  skillet: { needs: { mushroom: 2 }, price: 40 },
+  feast: { needs: { carrot: 1, tomato: 1, pumpkin: 1, mushroom: 1 }, price: 130 },
 } as const;
 /** Seconds of holding interact at the cutting board. */
 export const CHOP_SECONDS = 3;
@@ -334,7 +353,27 @@ export const MAX_ORDER = 3;
 /** Days it takes for the order to grow by one dish. */
 export const DAYS_PER_EXTRA_DISH = 3;
 /** First day each dish can be ordered. Leaves time to grow what it needs. */
-export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
+export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7, stew: 4, skillet: 1, feast: 12 } as const;
+/** Dishes that also need a piece of land before they are ordered: mushrooms grow only in the woodland. */
+export const DISH_NEEDS_LAND = { skillet: "west", feast: "west" } as const;
+
+// --- Special orders (phase 4) ---
+/**
+ * Each morning a named customer offers a special order next to the regular one. It pays `pay` times as much and gives a gift,
+ * if its wish is met; missing it only ends the streak, as a missed regular order does.
+ */
+export const SPECIAL = {
+  pay: 1.5,
+  /** The wish: every crop in it good or better, all of it in the crate by noon, or a feast in it. */
+  wishes: ["fine", "early", "feast"],
+  /** "By noon": seconds into the day. */
+  earlySeconds: 150,
+  customers: ["Mrs Pennywhistle", "the Miller", "Old Tom", "the Vicar", "Granny Oak", "the Schoolteacher"],
+  /** Defensive seeds in a seed gift. Every other gift is a blueprint the farm does not have yet, if there is one. */
+  giftSeeds: 4,
+} as const;
+/** Every third full order in a row brings a reward, in turn: a raise, then a blueprint. */
+export const STREAK_REWARDS = ["raise", "blueprint"] as const;
 
 // --- Weapons ---
 /** The starter weapon. Any byproduct is ammo. */
@@ -389,6 +428,101 @@ export const WALL = {
   /** Health given back by each repair. */
   repairHp: 10,
 } as const;
+
+// --- Land (phase 4) ---
+/**
+ * Land beyond the home farm, bought at its sign by the fence. `sign`: where the sign stands, inside the home farm.
+ * East is overgrown and cleared tile by tile; the woodland's beds grow mushrooms by themselves; the north has the barn's
+ * kitchen corner and the windmill.
+ */
+export const LAND = {
+  south: { price: 250, sign: { x: -1.5, z: 14.4 } },
+  east: { price: 400, sign: { x: 17.4, z: 2 } },
+  west: { price: 350, sign: { x: -17.4, z: -3 } },
+  north: { price: 600, sign: { x: -10, z: -14.4 } },
+} as const;
+/** How close to a land's sign a player must stand to buy it, in meters. */
+export const SIGN_REACH = 2;
+/** Overgrown tiles in the east are cleared by holding E. Now and then seeds turn up. */
+export const CLEARING = { seconds: 1, seedChance: 0.25, seeds: 2 } as const;
+/** Days the paddock takes off a defensive plant's growing. */
+export const PADDOCK_FASTER_DAYS = 1;
+/** Extra chance of golden for a crop of quality on land beyond the home farm. Out there it is harder to defend. */
+export const FAR_GOLDEN_CHANCE = 0.1;
+/** Compost the windmill makes every dawn. */
+export const WINDMILL_COMPOST = 1;
+/** The barn's kitchen corner, in the north grounds: one more board and stove. */
+export const BARN = { board: { x: -8.2, z: -20 }, stove: { x: -6.4, z: -20 } } as const;
+/** Where the windmill stands. */
+export const WINDMILL = { x: 8, z: -20 } as const;
+/** What stands on land beyond the home farm, by land: the barn's counter with its board and stove, the windmill, the broken cart. */
+export const LAND_OBSTACLES = {
+  south: [{ kind: "cart", x: 13, z: 20.3, halfWidth: 1.2, halfDepth: 0.7, stopsShots: true }],
+  east: [],
+  west: [{ kind: "stump", x: -21, z: -9, halfWidth: 0.5, halfDepth: 0.5, stopsShots: false }],
+  north: [
+    { kind: "barn", x: -7.3, z: -20, halfWidth: 1.8, halfDepth: 0.45, stopsShots: true },
+    { kind: "windmill", x: 8, z: -20, halfWidth: 1.2, halfDepth: 1.2, stopsShots: true },
+  ],
+} as const satisfies Readonly<Record<"south" | "east" | "west" | "north", readonly Obstacle[]>>;
+
+// --- Materials, blueprints and gear (phase 4) ---
+/**
+ * Upgrades that change how a thing works. Each thing holds one, chosen each morning for free.
+ * `price`: money; `material`: one kind and how many.
+ */
+export const BLUEPRINTS = {
+  twinBolts: { holder: "crossbow", price: 120, material: "feathers", count: 3 },
+  barbed: { holder: "crossbow", price: 120, material: "slime", count: 3 },
+  sticky: { holder: "mortar", price: 140, material: "slime", count: 3 },
+  triple: { holder: "mortar", price: 140, material: "shell", count: 2 },
+  slugShot: { holder: "blunderbuss", price: 140, material: "shell", count: 3 },
+  springStock: { holder: "blunderbuss", price: 120, material: "feathers", count: 3 },
+  rapid: { holder: "shooter", price: 90, material: "feathers", count: 2 },
+  marker: { holder: "shooter", price: 90, material: "slime", count: 2 },
+  watchman: { holder: "turret", price: 110, material: "feathers", count: 2 },
+  grumpy: { holder: "turret", price: 110, material: "shell", count: 2 },
+  bigPot: { holder: "kitchen", price: 160, material: "shell", count: 2 },
+  slowCooker: { holder: "kitchen", price: 100, material: "slime", count: 2 },
+  rainBarrel: { holder: "field", price: 100, material: "slime", count: 2 },
+  beehives: { holder: "field", price: 180, material: "feathers", count: 3 },
+} as const;
+/** Numbers of the blueprints whose effects live in these rules. Weapon and turret effects are listed for their owners. */
+export const BLUEPRINT_EFFECTS = {
+  /** Slow cooker: dishes cook this much slower, and never burn. */
+  slowCooker: 1.4,
+  /** Twin bolts: radians between the two. Barbed: bleed per second and seconds. Marker: extra damage from the partner. */
+  twinBoltsFan: 0.12,
+  barbedBleed: { perSecond: 4, seconds: 3 },
+  markerShare: 1.2,
+  /** Rapid: cooldown and spread, as shares. Spring stock: meters pushed back. Grumpy turret: range and push, in meters. */
+  rapid: { cooldown: 0.5, spread: 2 },
+  springStockMeters: 2.5,
+  grumpy: { range: 3.5, push: 1.2 },
+} as const;
+/** Two things each farmer wears, bought once with money and a material, then chosen by each player. */
+export const GEAR = {
+  light: { slot: "boots", price: 80, material: "feathers", count: 2 },
+  grippy: { slot: "boots", price: 80, material: "slime", count: 2 },
+  muddy: { slot: "boots", price: 60, material: "slime", count: 1 },
+  medic: { slot: "belt", price: 100, material: "feathers", count: 2 },
+  ammo: { slot: "belt", price: 90, material: "shell", count: 2 },
+  chef: { slot: "belt", price: 90, material: "slime", count: 2 },
+  builder: { slot: "belt", price: 70, material: "shell", count: 1 },
+} as const;
+export const GEAR_EFFECTS = {
+  /** Walking speed and dodge distance, as shares. */
+  lightSpeed: 1.08,
+  grippyDodge: 0.8,
+  /** Seconds to revive with the medic belt, and health more. */
+  medic: { seconds: 0.8, extraHp: 30 },
+  /** Byproducts from each harvest, as a share. Chopping speed, as a share. */
+  ammoShare: 1.5,
+  chefSpeed: 2,
+} as const;
+/** Built from materials at the workbench. The glue trap slows enemies that cross it; the shell wall is a stronger wall. */
+export const GLUE_TRAP = { cost: { slime: 3 }, uses: 6, slowSeconds: 3, reach: 0.7 } as const;
+export const SHELL_WALL = { cost: { shell: 3 }, hp: 200 } as const;
 
 // --- Tech tier 1, bought with money in the morning ---
 /** `price`: money for one. `limit`: the most a farm can own. */

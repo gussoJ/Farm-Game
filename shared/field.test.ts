@@ -36,7 +36,8 @@ test("tiles go plot by plot, row by row from the back left", () => {
   expect(plotOf(0)?.id).toBe("A");
   expect(plotOf(12)?.id).toBe("B");
   expect(plotOf(47)?.id).toBe("D");
-  expect(plotOf(48)).toBeUndefined();
+  expect(plotOf(48)?.id).toBe("E");
+  expect(plotOf(120)).toBeUndefined();
   expect(tileCenter(0).x).toBeCloseTo(PLOTS[0].x - 1.5 * TILE_SIZE);
   expect(tileCenter(0).z).toBeCloseTo(PLOTS[0].z - TILE_SIZE);
   expect(tileCenter(1).x).toBeCloseTo(tileCenter(0).x + TILE_SIZE);

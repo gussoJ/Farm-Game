@@ -1,10 +1,14 @@
 import { orderFor } from "./economy";
-import type { EntranceId } from "./world";
+import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
   CROPS,
+  BARN,
+  type BLUEPRINTS,
   type DEFENSES,
   type DISHES,
+  type GEAR,
+  type LAND,
   PLAYER_MAX_HP,
   type PLAYER_SLOTS,
   KITCHEN,
@@ -51,7 +55,39 @@ export type Weapon = "shooter" | CraftedWeapon;
 export type Recipe = CraftedWeapon | "wall";
 export type TechId = keyof typeof TECH;
 /** Things that stand on a square of the farm. */
-export type Buildable = "wall" | "turret" | "sprinkler";
+export type Buildable = "wall" | "turret" | "sprinkler" | "glueTrap" | "shellWall";
+/** Built from materials at the workbench and kept in stock until placed. */
+export type Kit = "glueTrap" | "shellWall";
+
+// --- Phase 4 ---
+export type LandId = keyof typeof LAND;
+/** What enemies leave when finished with the boot or hit at a weak point. */
+export type Material = "slime" | "feathers" | "shell";
+export type BlueprintId = keyof typeof BLUEPRINTS;
+/** What can hold one blueprint. */
+export type Holder = (typeof BLUEPRINTS)[BlueprintId]["holder"];
+export type GearId = keyof typeof GEAR;
+export type GearSlot = (typeof GEAR)[GearId]["slot"];
+export type Wish = "fine" | "early" | "feast";
+export type Gift = { readonly kind: "blueprint"; readonly blueprint: BlueprintId } | { readonly kind: "seeds"; readonly seed: DefenseId; readonly count: number };
+/** Offered each morning beside the regular order. */
+export interface Special {
+  readonly customer: string;
+  readonly wish: Wish;
+  readonly order: DishCounts;
+  readonly gift: Gift;
+}
+/** A player holding E over an overgrown tile. */
+export interface Clearing {
+  readonly slot: Slot;
+  readonly tile: number;
+  readonly seconds: number;
+}
+/** What one player wears. */
+export interface Worn {
+  readonly boots: GearId | null;
+  readonly belt: GearId | null;
+}
 /** What a player holds. A buildable means they are choosing where to put it. */
 export type Tool = "seeds" | "can" | Weapon | Buildable;
 
@@ -94,6 +130,8 @@ export interface Tile {
   readonly composted: boolean;
   /** A defensive plant. A tile has a crop or a defensive plant, never both. */
   readonly guard: Guard | null;
+  /** East field ground that must be cleared with E before anything grows there. */
+  readonly overgrown: boolean;
 }
 
 /** A defensive plant on a tile, or a thornbush on open ground. */
@@ -267,7 +305,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 5;
+  readonly version: 6;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -317,6 +355,23 @@ export interface Farm {
   readonly report: Report;
   /** Who is ringing the well's bell to start dusk early, and for how many seconds so far. */
   readonly bell: { readonly slot: Slot; readonly seconds: number } | null;
+  /** Land bought beyond the home farm. */
+  readonly land: Readonly<Record<LandId, boolean>>;
+  readonly clearing: readonly Clearing[];
+  readonly materials: Readonly<Record<Material, number>>;
+  /** Blueprints owned, and the one each thing holds. */
+  readonly blueprints: readonly BlueprintId[];
+  readonly fitted: Readonly<Record<Holder, BlueprintId | null>>;
+  /** Gear owned by the farm, and what each player wears of it. */
+  readonly gear: readonly GearId[];
+  readonly worn: Readonly<Record<Slot, Worn>>;
+  /** Glue traps and shell walls built and not yet placed. */
+  readonly kit: Readonly<Record<Kit, number>>;
+  /** Today's special order, and whether the players took it instead of the regular one. */
+  readonly special: Special | null;
+  readonly takingSpecial: boolean;
+  /** Streak rewards given so far, so the next one is the next in turn. */
+  readonly rewards: number;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -407,6 +462,18 @@ export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
   | { readonly type: "planted" | "watered"; readonly slot: Slot; readonly tile: number }
+  | { readonly type: "boughtLand"; readonly slot: Slot; readonly land: LandId }
+  /** An overgrown tile is clear. `seeds`: what turned up, if anything. */
+  | { readonly type: "clearedTile"; readonly slot: Slot; readonly tile: number; readonly seeds: CropId | null }
+  | { readonly type: "boughtBlueprint"; readonly slot: Slot; readonly blueprint: BlueprintId }
+  | { readonly type: "fitted"; readonly slot: Slot; readonly holder: Holder; readonly blueprint: BlueprintId | null }
+  | { readonly type: "boughtGear"; readonly slot: Slot; readonly gear: GearId }
+  | { readonly type: "wore"; readonly slot: Slot; readonly gearSlot: GearSlot; readonly gear: GearId | null }
+  | ({ readonly type: "gained"; readonly material: Material } & Point)
+  | { readonly type: "chosenOrder"; readonly slot: Slot; readonly special: boolean }
+  | { readonly type: "gifted"; readonly gift: Gift }
+  /** A glue trap caught an enemy. */
+  | ({ readonly type: "glued"; readonly id: number } & Point)
   /**
    * `count`: crops gained (2 for a twin). `extra`: tops, vines or seeds earned by the streak on top of the usual.
    * `note`: the pick's place in its streak, from 0, for the rising scale.
@@ -526,6 +593,7 @@ export const EMPTY_TILE: Tile = {
   surprise: null,
   composted: false,
   guard: null,
+  overgrown: false,
 };
 export const EMPTY_REPORT: Report = {
   harvested: 0,
@@ -539,17 +607,52 @@ export const EMPTY_REPORT: Report = {
   vanComes: null,
   vanLeaves: null,
 };
-export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0 };
+export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 };
 export const NO_SEEDS: SeedCounts = { ...NO_CROPS, marigold: 0, thornbush: 0, puffball: 0 };
 const PLAIN: Fine = { good: 0, golden: 0 };
-export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAIN };
-export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };
-export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
+export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAIN, mushroom: PLAIN };
+export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+export const NO_LAND: Farm["land"] = { south: false, east: false, west: false, north: false };
+export const NO_MATERIALS: Farm["materials"] = { slime: 0, feathers: 0, shell: 0 };
+export const NOTHING_FITTED: Farm["fitted"] = {
+  crossbow: null,
+  mortar: null,
+  blunderbuss: null,
+  shooter: null,
+  turret: null,
+  kitchen: null,
+  field: null,
+};
+const BARE: Worn = { boots: null, belt: null };
+export const NOTHING_WORN: Farm["worn"] = { 0: BARE, 1: BARE };
+export const NO_KIT: Farm["kit"] = { glueTrap: 0, shellWall: 0 };
+/** What a farm starts phase 4 with, and what an older save is given. */
+export const PHASE_4_START = {
+  land: NO_LAND,
+  clearing: [],
+  materials: NO_MATERIALS,
+  blueprints: [],
+  fitted: NOTHING_FITTED,
+  gear: [],
+  worn: NOTHING_WORN,
+  kit: NO_KIT,
+  special: null,
+  takingSpecial: false,
+  rewards: 0,
+} as const satisfies Partial<Farm>;
+/** The kitchen's stoves, then the barn's. */
+export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
+export const COLD_STOVES: readonly null[] = STOVES.map(() => null);
+
+/** A tile as it is before anyone has farmed it: the east field is overgrown. */
+export function startTile(index: number): Tile {
+  return zoneOfTile(index) === "east" ? { ...EMPTY_TILE, overgrown: true } : EMPTY_TILE;
+}
 
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 5,
+    version: 6,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -567,7 +670,7 @@ export function newFarm(seed: number): Farm {
     crateBonus: 0,
     stoves: COLD_STOVES,
     tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
-      index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
+      index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0 },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
@@ -583,6 +686,7 @@ export function newFarm(seed: number): Farm {
     tonight: null,
     report: EMPTY_REPORT,
     bell: null,
+    ...PHASE_4_START,
     nextId: 1,
     random,
   };

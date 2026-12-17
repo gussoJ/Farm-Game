@@ -5,12 +5,16 @@ export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonl
   carrot: { one: "carrot", many: "carrots" },
   tomato: { one: "tomato", many: "tomatoes" },
   pumpkin: { one: "pumpkin", many: "pumpkins" },
+  mushroom: { one: "mushroom", many: "mushrooms" },
 };
 
 export const DISH_NAMES: Readonly<Record<DishId, string>> = {
   soup: "Carrot Soup",
   sauce: "Tomato Sauce",
   pie: "Pumpkin Pie",
+  stew: "Garden Stew",
+  skillet: "Mushroom Skillet",
+  feast: "Harvest Feast",
 };
 
 export function countCrops(crop: CropId, count: number): string {
@@ -22,6 +26,7 @@ export const BYPRODUCT_NAMES: Readonly<Record<CropId, string>> = {
   carrot: "carrot tops",
   tomato: "tomato vines",
   pumpkin: "pumpkin seeds",
+  mushroom: "spores",
 };
 
 export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
@@ -34,6 +39,8 @@ export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   wall: "Pumpkin Wall",
   turret: "Scarecrow Turret",
   sprinkler: "Sprinkler",
+  glueTrap: "Glue Trap",
+  shellWall: "Shell Wall",
 };
 
 export const RECIPE_NAMES: Readonly<Record<Recipe, string>> = { ...WEAPON_NAMES, wall: BUILD_NAMES.wall };

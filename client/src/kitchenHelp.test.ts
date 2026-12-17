@@ -6,8 +6,8 @@ import { KITCHEN } from "../../shared/tuning";
 import { promptFor } from "./prompts";
 import { nextCrop, suggestDish } from "./recipe";
 
-const order = { soup: 1, sauce: 1, pie: 0 };
-const everything = { carrot: 9, tomato: 9, pumpkin: 9 };
+const order = { soup: 1, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 };
+const everything = { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 };
 const at = ({ x, z }: { x: number; z: number }) => ({ x, z: z + 0.9 });
 
 function viewWith(farm: Partial<Farm> = {}, one: Partial<Player> = {}, two: Partial<Player> = {}) {
@@ -42,7 +42,7 @@ describe("the suggested recipe", () => {
 
 describe("switching seeds", () => {
   test("goes through the kinds you have and skips the ones you have run out of", () => {
-    const seeds = { carrot: 3, tomato: 0, pumpkin: 1 };
+    const seeds = { carrot: 3, tomato: 0, pumpkin: 1, mushroom: 0 };
 
     expect(nextCrop("carrot", seeds)).toBe("pumpkin");
     expect(nextCrop("pumpkin", seeds)).toBe("carrot");

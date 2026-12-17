@@ -80,4 +80,7 @@ export const CHOPPED: Readonly<Record<DishId, Burst>> = {
   soup: chopped(PALETTE.carrot, PALETTE.leaf),
   sauce: chopped(PALETTE.red, PALETTE.leaf),
   pie: chopped(PALETTE.carrot, PALETTE.gold),
+  stew: chopped(PALETTE.carrot, PALETTE.red),
+  skillet: chopped(PALETTE.gold, PALETTE.leaf),
+  feast: chopped(PALETTE.gold, PALETTE.red),
 };

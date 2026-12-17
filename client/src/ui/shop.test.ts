@@ -36,8 +36,8 @@ test("seeds and upgrades share one log", () => {
 });
 
 test("each seed says how long it grows and which dishes it is for", () => {
-  expect(seedFacts("carrot")).toEqual({ grows: "Ripe in 2 days", dishes: ["soup", "pie"] });
-  expect(seedFacts("tomato")).toEqual({ grows: "Ripe in 3 days", dishes: ["sauce"] });
+  expect(seedFacts("carrot")).toEqual({ grows: "Ripe in 2 days", dishes: ["soup", "pie", "stew", "feast"] });
+  expect(seedFacts("tomato")).toEqual({ grows: "Ripe in 3 days", dishes: ["sauce", "stew", "feast"] });
 });
 
 describe("a farm upgrade", () => {

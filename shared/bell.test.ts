@@ -11,7 +11,7 @@ const AFTER_VAN = DAY_SECONDS - VAN_ARRIVES - 5;
 const press = { type: "interact", down: true, tile: null, dish: null } as const;
 const letGo = { type: "interact", down: false, tile: null, dish: null } as const;
 const atWell = { x: WELL.x + 1.5, z: WELL.z };
-const orderDone: Partial<Farm> = { order: { soup: 1, sauce: 0, pie: 0 }, crate: { soup: 1, sauce: 0, pie: 0 } };
+const orderDone: Partial<Farm> = { order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
 
 describe("the van", () => {
   test("leaves as soon as the whole order is in the crate, and settles it once", () => {
@@ -41,7 +41,7 @@ describe("the van", () => {
   });
 
   test("waits until the day ends while the order is not complete", () => {
-    const waiting = run(testWorld({ farm: { secondsLeft: AFTER_VAN, order: { soup: 2, sauce: 0, pie: 0 }, crate: orderDone.crate } }), 0.1);
+    const waiting = run(testWorld({ farm: { secondsLeft: AFTER_VAN, order: { soup: 2, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crate: orderDone.crate } }), 0.1);
 
     expect(vanHasLeft(waiting.farm)).toBe(false);
   });

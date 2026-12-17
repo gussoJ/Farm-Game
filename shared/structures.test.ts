@@ -122,23 +122,23 @@ describe("building", () => {
 describe("repairing a wall", () => {
   const hold = { type: "interact", down: true, tile: null, dish: null } as const;
   const damaged = (hp: number, seeds: number) =>
-    builder({ ...QUIET_NIGHT, structures: [aStructure({ square: SQUARE, hp })], byproducts: { carrot: 9, tomato: 9, pumpkin: seeds } });
+    builder({ ...QUIET_NIGHT, structures: [aStructure({ square: SQUARE, hp })], byproducts: { carrot: 9, tomato: 9, pumpkin: seeds, mushroom: 0 } });
 
   test("uses one pumpkin seed at a time for as long as interact is held", () => {
     const after = run(applyAction(damaged(50, 10), 0, hold), 2 * WALL.repairSeconds + 0.1);
 
     expect(after.farm.structures[0]?.hp).toBe(50 + 2 * WALL.repairHp);
-    expect(after.farm.byproducts).toEqual({ carrot: 9, tomato: 9, pumpkin: 8 });
+    expect(after.farm.byproducts).toEqual({ carrot: 9, tomato: 9, pumpkin: 8, mushroom: 0 });
     expect(after.events.filter((event) => event.type === "repaired")).toHaveLength(2);
   });
 
   test("stops when the wall is whole, the seeds run out, or the key is let go", () => {
     const whole = run(applyAction(damaged(WALL.hp - 1, 10), 0, hold), 3);
-    expect(whole.farm).toMatchObject({ structures: [{ hp: WALL.hp }], byproducts: { pumpkin: 9 } });
+    expect(whole.farm).toMatchObject({ structures: [{ hp: WALL.hp }], byproducts: { pumpkin: 9, mushroom: 0 } });
     expect(playerIn(whole, 0).repairing).toBeNull();
 
     const out = run(applyAction(damaged(10, 1), 0, hold), 3);
-    expect(out.farm).toMatchObject({ structures: [{ hp: 10 + WALL.repairHp }], byproducts: { pumpkin: 0 } });
+    expect(out.farm).toMatchObject({ structures: [{ hp: 10 + WALL.repairHp }], byproducts: { pumpkin: 0, mushroom: 0 } });
 
     const released = applyAction(run(applyAction(damaged(10, 5), 0, hold), 0.3), 0, { ...hold, down: false });
     expect(run(released, 1).farm.structures[0]?.hp).toBe(10);

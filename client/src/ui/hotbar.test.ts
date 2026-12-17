@@ -30,22 +30,22 @@ describe("what a key shows", () => {
 });
 
 test("each weapon names its own ammo, and the Seed Shooter takes anything", () => {
-  expect(ammoOf("shooter")).toEqual(["carrot", "tomato", "pumpkin"]);
+  expect(ammoOf("shooter")).toEqual(["carrot", "tomato", "pumpkin", "mushroom"]);
   expect(ammoOf("crossbow")).toEqual(["carrot"]);
   expect(ammoOf("mortar")).toEqual(["tomato"]);
 });
 
 test("the Seed Shooter shows the very stocks it shares with the others, and no sum of them", () => {
-  const byproducts = { carrot: 7, tomato: 0, pumpkin: 2 };
+  const byproducts = { carrot: 7, tomato: 0, pumpkin: 2, mushroom: 0 };
 
   expect(ammoIn("shooter", byproducts)).toEqual([{ crop: "carrot", count: 7 }, { crop: "pumpkin", count: 2 }]);
   expect(ammoIn("crossbow", byproducts)).toEqual([{ crop: "carrot", count: 7 }]);
   expect(ammoIn("mortar", byproducts)).toEqual([{ crop: "tomato", count: 0 }]);
-  expect(ammoIn("shooter", { carrot: 0, tomato: 0, pumpkin: 0 })).toEqual([{ crop: "carrot", count: 0 }]);
+  expect(ammoIn("shooter", { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 })).toEqual([{ crop: "carrot", count: 0 }]);
 });
 
 test("labels say the level, the ammo and how much is left", () => {
-  const view = viewWith({ weapons: { crossbow: 2, mortar: 0 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2 }, walls: 1, structures: [aStructure()] });
+  const view = viewWith({ weapons: { crossbow: 2, mortar: 0 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2, mushroom: 0 }, walls: 1, structures: [aStructure()] });
 
   expect(labelFor("crossbow", view)).toBe("Carrot Crossbow, level 2. Shoots carrot tops, 7 left");
   expect(labelFor("shooter", view)).toBe("Seed Shooter. Shoots any ammo: carrot tops 7, tomato vines 1, pumpkin seeds 2");

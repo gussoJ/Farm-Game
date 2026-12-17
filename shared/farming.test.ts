@@ -44,7 +44,7 @@ describe("sowing", () => {
 
 describe("pressing E in the field", () => {
   test("at the heap puts four of the most plentiful tops, vines or seeds in, for one compost", () => {
-    const world = { ...field({ byproducts: { carrot: 3, tomato: 9, pumpkin: 0 } }), players: field().players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
+    const world = { ...field({ byproducts: { carrot: 3, tomato: 9, pumpkin: 0, mushroom: 0 } }), players: field().players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
     const after = act(world);
     expect(after.farm.byproducts.tomato).toBe(9 - COMPOST.byproducts);
     expect(after.farm.compost).toBe(1);

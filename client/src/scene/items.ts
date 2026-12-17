@@ -17,6 +17,10 @@ export const DISH_ITEMS: Readonly<Record<DishId, { readonly chopped: ItemKind; r
   soup: { chopped: "ChoppedSoup", cooked: "DishSoup" },
   sauce: { chopped: "ChoppedSauce", cooked: "DishSauce" },
   pie: { chopped: "ChoppedPie", cooked: "DishPie" },
+  // shortcut: phase 4 dishes look like the nearest old one until p3-models draws them.
+  stew: { chopped: "ChoppedSoup", cooked: "DishSoup" },
+  skillet: { chopped: "ChoppedPie", cooked: "DishPie" },
+  feast: { chopped: "ChoppedPie", cooked: "DishPie" },
 };
 
 /** The surface of what simmers in a pot: eight-sided, like everything else here. */

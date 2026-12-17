@@ -77,13 +77,13 @@ describe("with a weapon in hand", () => {
     expect(ask("crossbow", { ...NO_CROPS, tomato: 5 })?.text).toBe("Out of carrot tops. Press 3 for another weapon");
     expect(ask("mortar", { ...NO_CROPS, carrot: 5 })?.text).toContain("Out of tomato vines");
     expect(ask("shooter", NO_CROPS)).toBeNull();
-    expect(ask("shooter", { ...NO_CROPS, pumpkin: 1 })).toBeNull();
+    expect(ask("shooter", { ...NO_CROPS, pumpkin: 1, mushroom: 0 })).toBeNull();
   });
 });
 
 describe("at the workbench", () => {
   const ask = (farm: Partial<Farm>) => {
-    const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0 }, ...farm } });
+    const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, ...farm } });
     return noteFor(viewOf(world, 0), playerIn(world, 0), "wall", null, "crossbow");
   };
 

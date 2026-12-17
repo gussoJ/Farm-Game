@@ -17,7 +17,7 @@ import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, OBSTACLES, PLAYER_RADIUS, SLUG
 import { isBuildableGround, SQUARE_COUNT, squareBox } from "./world";
 
 /** How much of its square each thing fills, from the middle out. Nobody can bump into a sprinkler. */
-const HALF_WIDTH = { wall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0 } as const;
+const HALF_WIDTH = { wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0, glueTrap: 0 } as const;
 
 type Built = Pick<Farm, "structures">;
 
@@ -72,8 +72,10 @@ export function wallInTheWay({ structures }: Built, from: Point, to: Point): Str
 }
 
 /** How many the farm has that are not standing anywhere. */
-export function inStock({ walls, tech, structures }: Pick<Farm, "walls" | "tech" | "structures">, item: Buildable): number {
-  return item === "wall" ? walls : tech[item] - structures.filter(({ kind }) => kind === item).length;
+export function inStock({ walls, tech, kit, structures }: Pick<Farm, "walls" | "tech" | "kit" | "structures">, item: Buildable): number {
+  if (item === "wall") return walls;
+  if (item === "glueTrap" || item === "shellWall") return kit[item];
+  return tech[item] - structures.filter(({ kind }) => kind === item).length;
 }
 
 /** Walls can be moved at any time, because a wall in the wrong place can lock someone in. The rest waits for daylight. */

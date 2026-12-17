@@ -55,6 +55,8 @@ export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; read
   wall: { item: "WallWhole", scale: 0.4 },
   turret: { item: "Turret", scale: 0.24 },
   sprinkler: { item: "SprinklerHead", scale: 0.9 },
+  glueTrap: { item: "WallWhole", scale: 0.3 },
+  shellWall: { item: "WallWhole", scale: 0.4 },
 };
 
 export const isCrafted = (tool: Tool): tool is CraftedWeapon => tool === "crossbow" || tool === "mortar";

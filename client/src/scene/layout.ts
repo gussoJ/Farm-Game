@@ -137,7 +137,7 @@ export function besideWay(id: EntranceId, along: number, outward: number): Point
 }
 
 /** Which side of each way in has its lantern, so the light falls on the gap and not on a building. */
-const LANTERN_SIDE: Readonly<Record<EntranceId, 1 | -1>> = { west: -1, southWest: 1, south: -1, gate: -1, east: -1, north: 1 };
+const LANTERN_SIDE = { west: -1, southWest: 1, south: -1, gate: -1, east: -1, north: 1 } as const;
 /** How far the lantern's arm reaches from its post, in meters (see tools/models/world.mjs). */
 const LANTERN_ARM = 0.44;
 

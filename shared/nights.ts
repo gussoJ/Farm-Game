@@ -26,7 +26,8 @@ const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"]
 /** The first three nights teach one thing each. */
 const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
 export const ENTRANCE_IDS: readonly EntranceId[] = ENTRANCES.map(({ id }) => id);
-const OPPOSITE: Readonly<Record<EntranceId, EntranceId>> = {
+// shortcut: the ways in of land bought in phase 4 have no opposite yet; p1-enemies should pick from entrancesFor(farm.land).
+const OPPOSITE: Readonly<Partial<Record<EntranceId, EntranceId>>> = {
   west: "east",
   east: "west",
   north: "south",
@@ -53,7 +54,7 @@ function waysIn(kind: NightKind, random: number): readonly [readonly (readonly E
   const [first, afterFirst] = pick(ENTRANCE_IDS, random);
   const [second, afterSecond] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== OPPOSITE[first]), afterFirst);
   const [third, next] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== second), afterSecond);
-  const facing = OPPOSITE[first];
+  const facing = OPPOSITE[first] ?? second;
   const plans: Readonly<Record<NightKind, readonly (readonly EntranceId[])[]>> = {
     swarm: [[first], [second], [first, second], [first, second, third]],
     pincer: [[first], [first, facing], [first, facing], [first, facing]],

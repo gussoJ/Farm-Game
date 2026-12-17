@@ -257,7 +257,7 @@ type Crow = ReturnType<typeof createCrow>;
 /** Stolen crops hanging below the crows that carry them, one draw for each kind of crop. */
 function createLoot(models: Models) {
   const meshes = new Map(
-    (["carrot", "tomato", "pumpkin"] as const).map((crop) => {
+    (["carrot", "tomato", "pumpkin", "mushroom"] as const).map((crop) => {
       const mesh = new InstancedMesh(models.prop(LOOT[crop].model), toonMaterial(), NIGHT_MAX_CROWS);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -298,6 +298,7 @@ const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: num
   carrot: { model: "Carrot_Crop", size: 0.75 },
   tomato: { model: "Tomato_Crop", size: 2.2 },
   pumpkin: { model: "Pumpkin_Crop", size: 0.9 },
+  mushroom: { model: "Pumpkin_Crop", size: 0.4 },
 };
 
 /** Every crow in the air, on a crop, falling or on its way out. */

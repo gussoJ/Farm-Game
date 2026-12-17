@@ -12,8 +12,12 @@ import {
   NO_DISHES,
   NO_FINE,
   NO_SEEDS,
+  type DefenseId,
+  type Fine,
+  PHASE_4_START,
   type Pot,
   type Report,
+  startTile,
   type Structure,
   type Tile,
 } from "./state";
@@ -160,30 +164,71 @@ function rebuild(structures: readonly Structure[], walls: number): Pick<Farm, "s
   return { structures: kept, walls: walls + wallsBack };
 }
 
-/** Old tiles get the starting soil; their crops count as normal once they ripen. */
-function toTile(old: TileV4 | undefined): Tile {
-  return old ? { ...EMPTY_TILE, crop: old.crop, grown: old.grown, watered: old.watered } : EMPTY_TILE;
+/** Old tiles get the starting soil; their crops count as normal once they ripen. Tiles they did not have start fresh. */
+function toTile(old: TileV4 | undefined, index = 0): Tile {
+  return old ? { ...EMPTY_TILE, crop: old.crop, grown: old.grown, watered: old.watered } : startTile(index);
+}
+
+type OldCrop = "carrot" | "tomato" | "pumpkin";
+type OldCounts = Readonly<Record<OldCrop, number>>;
+type OldDishes = Readonly<Record<"soup" | "sauce" | "pie", number>>;
+type Phase4Field = keyof typeof PHASE_4_START;
+
+/**
+ * What phase 3 saved: no mushrooms, three dishes, two stoves, 48 tiles, and nothing of phase 4.
+ * Never change this, and when Farm changes again, write the old fields out here.
+ */
+interface FarmV5
+  extends Omit<Farm, "version" | Phase4Field | "seeds" | "crops" | "byproducts" | "fine" | "order" | "crate" | "tiles"> {
+  readonly version: 5;
+  readonly seeds: Readonly<Record<OldCrop | DefenseId, number>>;
+  readonly crops: OldCounts;
+  readonly byproducts: OldCounts;
+  readonly fine: Readonly<Record<OldCrop, Fine>>;
+  readonly order: OldDishes;
+  readonly crate: OldDishes;
+  readonly tiles: readonly Omit<Tile, "overgrown">[];
+}
+
+/** Land, materials, blueprints, gear and the rest of phase 4 start empty; the new plots start as on a new farm. */
+function fromV5(old: FarmV5): Farm {
+  return {
+    ...old,
+    ...PHASE_4_START,
+    version: 6,
+    seeds: { ...NO_SEEDS, ...old.seeds },
+    crops: { ...NO_CROPS, ...old.crops },
+    byproducts: { ...NO_CROPS, ...old.byproducts },
+    fine: { ...NO_FINE, ...old.fine },
+    order: { ...NO_DISHES, ...old.order },
+    crate: { ...NO_DISHES, ...old.crate },
+    stoves: COLD_STOVES.map((cold, index) => old.stoves[index] ?? cold),
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) => {
+      const tile = old.tiles[index];
+      return tile ? { ...tile, overgrown: false } : startTile(index);
+    }),
+  };
 }
 
 /**
  * What phase 1 saved. Phase 3 added to it, so it is written as what phase 3 changed.
  * Never change this either, and when Farm changes again, write the old fields out here.
  */
-interface FarmV4 extends Omit<Farm, "version" | "seeds" | "tiles" | Phase3Field> {
+interface FarmV4 extends Omit<FarmV5, "version" | "seeds" | "tiles" | Phase3Field> {
   readonly version: 4;
-  readonly seeds: CropCounts;
+  readonly seeds: OldCounts;
   readonly tiles: readonly TileV4[];
 }
 type Phase3Field = "fine" | "compost" | "branches" | "crateBonus" | "thorns" | "finds" | "pickers";
 
 /** Soil, quality, compost and the rest of phase 3 start empty. Crops in store count as normal. */
-function fromV4(old: FarmV4): Farm {
+function fromV4(old: FarmV4): FarmV5 {
   return {
     ...old,
     version: 5,
-    seeds: { ...NO_SEEDS, ...old.seeds },
-    tiles: old.tiles.map(toTile),
-    fine: NO_FINE,
+    seeds: { marigold: 0, thornbush: 0, puffball: 0, ...old.seeds },
+    tiles: old.tiles.map((tile) => toTile(tile)),
+    fine: { carrot: NO_FINE.carrot, tomato: NO_FINE.tomato, pumpkin: NO_FINE.pumpkin },
     compost: 0,
     branches: 0,
     crateBonus: 0,
@@ -201,7 +246,12 @@ function fromV3(old: FarmV3): Farm {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
     ...rebuild(old.structures, old.walls),
     seeds: { ...NO_SEEDS, ...seeds },
-    tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index])),
+    crops: { ...NO_CROPS, ...crops },
+    byproducts: { ...NO_CROPS, ...byproducts },
+    order: { ...NO_DISHES, ...order },
+    crate: { ...NO_DISHES, ...crate },
+    stoves: COLD_STOVES.map((cold, index) => stoves[index] ?? cold),
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index], index)),
     nextId: old.nextId,
     random: old.random,
   };
@@ -212,8 +262,9 @@ function fromV3(old: FarmV3): Farm {
 /** Brings a saved farm up to date, one version at a time. Throws on anything unknown, because guessing could destroy someone's farm. */
 export function upgradeFarm(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  if (version === 5) return saved as Farm;
-  if (version === 4) return fromV4(saved as FarmV4);
+  if (version === 6) return saved as Farm;
+  if (version === 5) return fromV5(saved as FarmV5);
+  if (version === 4) return fromV5(fromV4(saved as FarmV4));
   if (version === 3) return fromV3(saved as FarmV3);
   if (version === 2) return fromV3(fromV2(saved as FarmV2));
   if (version === 1) return fromV3(fromV2(fromV1(saved as FarmV1)));

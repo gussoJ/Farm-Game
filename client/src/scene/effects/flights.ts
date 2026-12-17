@@ -19,6 +19,7 @@ const PICKED: Readonly<Record<CropId, { readonly model: string; readonly size: n
   carrot: { model: "Carrot_Crop", size: 1 },
   tomato: { model: "Tomato_Crop", size: 2.6 },
   pumpkin: { model: "Pumpkin_Crop", size: 1.3 },
+  mushroom: { model: "Pumpkin_Crop", size: 0.6 },
 };
 
 interface Flight {
@@ -41,6 +42,7 @@ export function createFlights(models: Models, hands: (slot: Slot, target: Vector
     carrot: meshOf(models.prop(PICKED.carrot.model)),
     tomato: meshOf(models.prop(PICKED.tomato.model)),
     pumpkin: meshOf(models.prop(PICKED.pumpkin.model)),
+    mushroom: meshOf(models.prop(PICKED.mushroom.model)),
   };
   const all = Object.values(meshes);
   const pool = Array.from({ length: CAPACITY }, (): Flight => ({ from: new Vector3(), crop: "carrot", slot: 0, age: FLIGHT_SECONDS }));

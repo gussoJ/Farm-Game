@@ -4,7 +4,7 @@ import { type Farm, NO_DISHES } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { newsFor } from "./news";
 
-const order = { soup: 1, sauce: 0, pie: 0 };
+const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { order, ...farm } }), 0);
 
 describe("the van's arrival", () => {

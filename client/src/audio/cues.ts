@@ -92,7 +92,19 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "bellRung":
     case "bought":
     case "boughtTech":
+    case "boughtLand":
+    case "boughtBlueprint":
+    case "fitted":
+    case "boughtGear":
+    case "wore":
+    case "chosenOrder":
+    case "gifted":
       return null;
+    case "clearedTile":
+      return tileCenter(event.tile);
+    case "gained":
+    case "glued":
+      return event;
   }
 }
 
@@ -124,6 +136,21 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return "burst";
     case "found":
       return "pickedUp";
+    // shortcut: phase 4 events borrow near sounds until they get their own.
+    case "boughtLand":
+    case "boughtBlueprint":
+    case "boughtGear":
+      return "bought";
+    case "fitted":
+    case "wore":
+    case "chosenOrder":
+    case "gifted":
+    case "gained":
+      return "pickedUp";
+    case "clearedTile":
+      return "harvested";
+    case "glued":
+      return "hit";
     default:
       return event.type;
   }

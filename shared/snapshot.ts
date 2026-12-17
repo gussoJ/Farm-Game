@@ -1,4 +1,5 @@
 import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import type { PHASE_4_START } from "./state";
 import { WAVE_WARNING_SECONDS } from "./tuning";
 
 /** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
@@ -53,6 +54,7 @@ type Header = Pick<
   | "branches"
   | "finds"
   | "thorns"
+  | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
   readonly night: NightView | null;
@@ -101,6 +103,8 @@ function header(farm: Farm): Header {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
     ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
     ...{ fine, compost, branches, finds, thorns },
+    ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
+    ...{ gear: farm.gear, worn: farm.worn, kit: farm.kit, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
 }
 

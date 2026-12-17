@@ -31,8 +31,8 @@ describe("the workbench", () => {
   });
 
   test("marks a recipe that takes what the order still needs", () => {
-    const order = { soup: 1, sauce: 0, pie: 0 };
-    const [crossbow, mortar] = cards({ order, crops: { carrot: 4, tomato: 4, pumpkin: 0 } });
+    const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+    const [crossbow, mortar] = cards({ order, crops: { carrot: 4, tomato: 4, pumpkin: 0, mushroom: 0 } });
 
     expect(crossbow).toMatchObject({ possible: true, warning: "Order needs 2" });
     expect(mortar).toMatchObject({ possible: true, warning: null });

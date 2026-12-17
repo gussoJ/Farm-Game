@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { zoneOfTile } from "./world";
 import { type Action, applyAction } from "./actions";
 import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
@@ -8,7 +9,7 @@ import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
-  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
+  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
   players: [{ ...newPlayer(0, "One"), tool: "shooter" }, newPlayer(1, "Two")],
   shots: [],
   events: [],
@@ -38,11 +39,12 @@ test("a client that only gets the differences always matches the server, through
   let view = viewOf(start, 0);
   const seen = new Set<string>();
   const ticks = (DUSK_SECONDS + NIGHT_SECONDS + 5) * TICK_HZ;
+  const homeTiles = start.farm.tiles.filter((_, index) => zoneOfTile(index) === "home").length;
 
   for (let tick = 1; tick <= ticks; tick += 1) {
     const before = { ...world, events: [] };
     world = before;
-    const tile = Math.floor(tick / 2) % world.farm.tiles.length;
+    const tile = Math.floor(tick / 2) % homeTiles;
     // Player 1 hops between tiles planting and watering, and shoots at the nearest slug. Player 2 wanders.
     world = { ...world, players: world.players.map((each) => (each.slot === 0 ? { ...each, ...tileCenter(tile) } : each)) };
     world = applyAction(world, 0, tick % 2 ? { type: "use", tool: "seeds", tile, crop: "carrot" } : { type: "use", tool: "can", tile });
@@ -103,7 +105,7 @@ test("a whole day of cooking reaches the client too, with stoves never more than
   const kitchen = { x: (board.x + stoves[0].x) / 2, z: board.z + 0.9 };
   let world: World = {
     ...start,
-    farm: { ...start.farm, phase: "day", secondsLeft: DAY_SECONDS, crops: { carrot: 40, tomato: 0, pumpkin: 0 } },
+    farm: { ...start.farm, phase: "day", secondsLeft: DAY_SECONDS, crops: { carrot: 40, tomato: 0, pumpkin: 0, mushroom: 0 } },
     players: [
       { ...newPlayer(0, "Cook"), ...kitchen },
       { ...newPlayer(1, "Runner"), x: stoves[0].x, z: stoves[0].z + 0.9 },
@@ -144,7 +146,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
     farm: {
       ...start.farm,
       day: 12,
-      byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
+      byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
       weapons: { crossbow: 2, mortar: 1 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
@@ -190,7 +192,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
 test("buying, crafting and sprinkling reach the client as well", () => {
   const morning: World = {
     ...start,
-    farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, crops: { carrot: 9, tomato: 9, pumpkin: 9 } },
+    farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 } },
     players: start.players.map((player) => ({ ...player, x: WORKBENCH.x, z: WORKBENCH.z + 1 })),
   };
   const actions: readonly Action[] = [

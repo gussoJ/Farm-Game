@@ -6,7 +6,7 @@ import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld
 import { CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
 const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
-const plenty = { carrot: 50, tomato: 50, pumpkin: 50 };
+const plenty = { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 };
 const craft = (recipe: "crossbow" | "mortar" | "wall") => ({ type: "craft", recipe }) as const;
 
 describe("the workbench", () => {
@@ -37,9 +37,9 @@ describe("the workbench", () => {
   });
 
   test("makes one wall from one pumpkin", () => {
-    const after = applyAction(testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: 1 } }, one: atBench }), 0, craft("wall"));
+    const after = applyAction(testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: 1, mushroom: 0 } }, one: atBench }), 0, craft("wall"));
 
-    expect(after.farm).toMatchObject({ walls: 1, crops: { pumpkin: 1 - WALL.cost.pumpkin } });
+    expect(after.farm).toMatchObject({ walls: 1, crops: { pumpkin: 1 - WALL.cost.pumpkin, mushroom: 0 } });
     expect(applyAction(after, 0, craft("wall"))).toBe(after);
   });
 
@@ -66,7 +66,7 @@ describe("the workbench", () => {
 describe("shooting", () => {
   const origin = { x: 0, z: -2.5, angle: 0 };
   const away = { x: -11, z: 11 };
-  const ammo = { carrot: 10, tomato: 10, pumpkin: 10 };
+  const ammo = { carrot: 10, tomato: 10, pumpkin: 10, mushroom: 0 };
   /** Player one ready to shoot to the right, with every weapon at `level`. */
   const armed = (one: Partial<Player>, farm: Partial<World["farm"]> = {}, level = 1) =>
     testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: level, mortar: level }, byproducts: ammo, ...farm }, one: { ...origin, ...one }, two: away });
@@ -102,7 +102,7 @@ describe("shooting", () => {
   });
 
   test("the Seed Shooter never runs dry and spends nothing, so the grown ammo is kept for the crossbow and mortar", () => {
-    const byproducts = { carrot: 0, tomato: 0, pumpkin: 0 };
+    const byproducts = { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 };
 
     const after = run(tap(armed({ tool: "shooter", aimDistance: 5 }, { byproducts })), 0.1);
 
@@ -123,8 +123,8 @@ describe("shooting", () => {
   });
 
   test.each([
-    ["crossbow", { carrot: 0, tomato: 9, pumpkin: 9 }],
-    ["mortar", { carrot: 9, tomato: 0, pumpkin: 9 }],
+    ["crossbow", { carrot: 0, tomato: 9, pumpkin: 9, mushroom: 0 }],
+    ["mortar", { carrot: 9, tomato: 0, pumpkin: 9, mushroom: 0 }],
   ] as const)("the %s takes only its own ammo, and says so when that is gone", (tool, byproducts) => {
     const after = applyAction(armed({ tool }, { byproducts }), 0, { type: "shoot", down: true });
 

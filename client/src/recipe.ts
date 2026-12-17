@@ -42,7 +42,7 @@ export function orderStillNeeds(view: View): CropCounts {
     return (Object.entries(DISHES[dish].needs) as [CropId, number][]).map(([crop, count]) => [crop, count * missing] as const);
   });
   const sum = (crop: CropId) => needs.reduce((total, [each, count]) => (each === crop ? total + count : total), 0);
-  return { carrot: sum("carrot"), tomato: sum("tomato"), pumpkin: sum("pumpkin") };
+  return { carrot: sum("carrot"), tomato: sum("tomato"), pumpkin: sum("pumpkin"), mushroom: sum("mushroom") };
 }
 
 /** Crops that would be too few for today's order if this were made now. Nothing for what cannot be made anyway. */

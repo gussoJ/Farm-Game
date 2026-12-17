@@ -6,6 +6,7 @@ import {
   DEFENSES,
   DAYS_PER_EXTRA_DISH,
   DISH_FROM_DAY,
+  DISH_NEEDS_LAND,
   DISHES,
   MAX_ORDER,
   MAX_RAISES,
@@ -105,12 +106,13 @@ export function sendVanOff(world: World): World {
 /** The order for a day: a fair mix of every dish that could have been grown for by then. */
 export function orderFor(day: number, random: number): readonly [order: DishCounts, random: number] {
   const size = Math.min(MAX_ORDER, Math.floor((day + DAYS_PER_EXTRA_DISH - 1) / DAYS_PER_EXTRA_DISH));
-  const menu = DISH_IDS.filter((dish) => day >= DISH_FROM_DAY[dish]);
+  // shortcut: dishes that need land are never ordered until orders know the farm's land (phase 4, orders step).
+  const menu = DISH_IDS.filter((dish) => day >= DISH_FROM_DAY[dish] && !Object.hasOwn(DISH_NEEDS_LAND, dish));
   const [value, next] = nextRandom(random);
   const first = Math.floor(value * menu.length);
   const picks = Array.from({ length: size }, (_, index) => menu[(first + index) % menu.length]);
   const count = (dish: DishId) => picks.filter((pick) => pick === dish).length;
-  return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
+  return [Object.fromEntries(DISH_IDS.map((dish) => [dish, count(dish)])) as Record<DishId, number>, next];
 }
 
 /** What one seed costs in the shop, crop or defensive plant. */

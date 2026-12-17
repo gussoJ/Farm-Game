@@ -43,6 +43,9 @@ function ghosts(models: Models): Readonly<Record<Buildable, BufferGeometry>> {
     wall: models.prop("WallWhole"),
     turret: wholeTurret(models),
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
+    // shortcut: phase 4 kit borrows the wall's look until it has models of its own.
+    glueTrap: models.prop("WallWhole"),
+    shellWall: models.prop("WallWhole"),
   };
 }
 

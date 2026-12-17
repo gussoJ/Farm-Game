@@ -18,7 +18,7 @@ interface Case {
   readonly learned?: ReadonlySet<string>;
 }
 function lesson({ farm = {}, self = {}, partner = {}, tool = "seeds", learned = new Set() }: Case) {
-  const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0 }, crops: { carrot: 2, tomato: 0, pumpkin: 0 }, ...farm }, one: self, two: partner });
+  const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crops: { carrot: 2, tomato: 0, pumpkin: 0, mushroom: 0 }, ...farm }, one: self, two: partner });
   return lessonFor(viewOf(world, 0), playerIn(world, 0), { tool, learned });
 }
 
@@ -75,12 +75,12 @@ describe("the first day", () => {
   });
 
   test("does not ask for chopping once the order is cooked", () => {
-    expect(lesson({ learned: everything(["chop"]), farm: { crate: { soup: 1, sauce: 0, pie: 0 } } })).toBeNull();
+    expect(lesson({ learned: everything(["chop"]), farm: { crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } } })).toBeNull();
   });
 });
 
 describe("dusk and night", () => {
-  const dusk = { phase: "dusk", secondsLeft: 40, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+  const dusk = { phase: "dusk", secondsLeft: 40, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
 
   test("shows the workbench at dusk when a weapon can be made", () => {
     expect(lesson({ learned: everything(["craft"]), farm: dusk })).toMatchObject({ lesson: "craft", key: "E", at: WORKBENCH });
