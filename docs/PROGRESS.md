@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-16. Current stage: M2, cooking economy.
+Last updated: 2026-12-16. Current stage: M3 is live and waits for a playtest. M4, polish, is next.
 
 ## Done
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-16. Current stage: M2, cooking economy.
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M2 as of 2026-12-16.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M3 as of 2026-12-16.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -85,6 +85,7 @@ Built and joined, with tests:
 * World: crows, weapons in both hands, flying shots, landing ring and stains, walls with three damage looks, the turret, the build preview, the workbench, ping pins, gates, a slug with eye stalks and a trail, a downed farmer who crawls.
 * Interface: four tool slots, recipe cards, farm upgrades in the morning shop, enemies left and arrows to the last ones, pings at the screen edge, roll recovery.
 * Sound: 18 new sounds and two loops, made by code like the others.
+* A critic's play-test (25 findings) and a code review (8 findings) were done, and nearly all of it is fixed.
 * Played in the real game with two players: buying, crafting, building, pinging, rolling, a night with both weapons, slugs chewing through a ring of walls, going down, crawling and being helped up.
 
 Still needed before M3 is finished:
@@ -133,10 +134,17 @@ Still needed before M3 is finished:
   * Crafting the same weapon again improves it, up to level 3. Walls can be moved at any time except in the morning, so nobody can be locked in.
   * Clicking something already built, with something to build in hand, picks it up. A damaged wall falls apart.
   * Turrets and sprinklers can only be moved by day and at dusk. Walls also at night.
+  * While no enemy is on the farm, the next ones come within 5 seconds. Simulated pairs lose no more crops than before.
+  * Slugs go around turrets, unless there is no room.
   * A slug that has eaten goes home, and chews its way out if it has been walled in. Worth watching in a playtest.
 * Taking a deployed version back: farms saved by the newer version cannot be read by the older one. The save from before the upgrade is kept on the server as `save-before-version-N`. Going back from M3 to M2 would mean copying `save-before-version-3` over `save` for each farm, and losing what was played since.
 
 ## Known issues
+
+* Walls fill their whole square, so nobody fits through the gaps between round pumpkins. A player who is boxed in has to know that key 4 picks walls up.
+* The line with the number of slugs left can cover a partner who stands right behind it.
+* With very large text, the warning about the order covers part of your own farmer at the workbench.
+* Simulated pairs with any skill lose almost no crops at night. Whether nights are too easy is for the playtest to say.
 
 * Seats are not reserved. If someone else has the farm code, they can take the seat of a player who is away, and it stays theirs while they are connected.
 * A player who is downed and drops out stays downed on coming back, unless the server restarted in between.
