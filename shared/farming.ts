@@ -3,7 +3,7 @@
 import { isReady } from "./field";
 import { ripeInReach, startPicking } from "./harvest";
 import { cleared, ripen } from "./soil";
-import { type CropId, type DefenseId, distance, type Farm, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
+import { type CropId, distance, type Farm, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
 import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH, WALL } from "./tuning";
 import { squareCenter, tileCenter } from "./world";
 
