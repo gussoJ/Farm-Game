@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, Sowable, TechId, Tool } from "../../../shared/state";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
@@ -48,7 +48,7 @@ export interface HudState {
   readonly stoves: readonly (Pot | null)[];
   readonly tool: Tool;
   readonly prompt: Prompt | null;
-  readonly crop: CropId;
+  readonly crop: Sowable;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
   /** What the workbench offers, while standing at it. */
@@ -64,7 +64,7 @@ interface Options {
   readonly code: string;
   readonly onReady: (ready: boolean) => void;
   readonly onPick: (tool: Tool) => void;
-  readonly onPickCrop: (crop: CropId) => void;
+  readonly onPickCrop: (crop: Sowable) => void;
   readonly onPickDish: (dish: DishId) => void;
   readonly onBuy: (crop: CropId, count: number) => void;
   /** Presses one of the keys 1 to 4. */

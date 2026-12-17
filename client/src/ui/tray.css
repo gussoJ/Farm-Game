@@ -661,3 +661,40 @@
 #hud:has(#lesson.shown) #hands-next {
   display: none;
 }
+
+/* Key 1 holds many kinds: the rest stand in a row above it only while choosing, in the order pressing 1 goes through them. */
+#hotbar .slot:has(> #tool-seeds) {
+  position: relative;
+}
+/* Clear of the health bar above the tool bar. */
+#hotbar #other-seeds {
+  position: absolute;
+  bottom: calc(100% + 48px);
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--enamel-deep);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition:
+    opacity 160ms ease,
+    visibility 160ms,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#hotbar .slot.choosing > #other-seeds:not([hidden]) {
+  display: flex;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+#hotbar #other-seeds button {
+  width: auto;
+  height: 2rem;
+  gap: 2px;
+}
+#hotbar #other-seeds img {
+  height: 1.5rem;
+}

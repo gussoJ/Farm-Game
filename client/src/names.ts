@@ -1,10 +1,20 @@
-import type { Buildable, CropCounts, CropId, DishId, Recipe, TechId, Weapon } from "../../shared/state";
+import type { Buildable, CropCounts, CropId, DishId, Recipe, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
   carrot: { one: "carrot", many: "carrots" },
   tomato: { one: "tomato", many: "tomatoes" },
   pumpkin: { one: "pumpkin", many: "pumpkins" },
+};
+
+/** Names of what the shop sells seeds of, as on a packet. */
+export const SEED_NAMES: Readonly<Record<SeedId, string>> = {
+  carrot: "Carrot",
+  tomato: "Tomato",
+  pumpkin: "Pumpkin",
+  marigold: "Marigold",
+  thornbush: "Thornbush",
+  puffball: "Puffball",
 };
 
 export const DISH_NAMES: Readonly<Record<DishId, string>> = {

@@ -329,7 +329,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       weapons: view.weapons,
       tech: view.tech,
       // With none left there is nothing to show a ghost of, only things to pick up.
-      build: pointing.build?.click === "nothing" && inStock(view, pointing.build.item) === 0 ? null : pointing.build,
+      build: pointing.build?.click === "nothing" && (pointing.build.item === "thornbush" ? view.seeds.thornbush : inStock(view, pointing.build.item)) === 0 ? null : pointing.build,
       aimDistance: self.aimDistance,
       tiles: view.tiles,
       highlight: pointing.highlight,
