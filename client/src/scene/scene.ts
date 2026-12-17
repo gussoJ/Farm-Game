@@ -28,6 +28,7 @@ import { createShots } from "./shots";
 import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
+import { createTelegraphs } from "./telegraph";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
 
@@ -110,6 +111,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
+  const telegraphs = createTelegraphs();
   const scuff = (spot: Point) => {
     effects.scuff(spot);
   };
@@ -133,7 +135,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let walkersHaveShadows = false;
 
   stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -347,6 +349,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);
+      telegraphs.update(frame.slugs, frame.crows, seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
