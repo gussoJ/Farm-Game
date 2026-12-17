@@ -98,7 +98,7 @@
 /* The sun crosses by day, the moon by night. */
 #sky {
   position: relative;
-  width: 240px;
+  width: max(240px, 13rem);
   text-align: center;
 }
 #sky > :not(#news) {

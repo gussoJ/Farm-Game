@@ -58,7 +58,7 @@ function orderWarning(view: View, recipe: Recipe): Note | null {
   if (!short) return null;
   const { crop, needed, left } = short;
   const rest = left === 0 ? "none" : `only ${left}`;
-  return { kind: "warning", text: `Today's order still needs ${countCrops(crop, needed)}. This leaves ${rest}`, left: null };
+  return { kind: "warning", text: `The order needs ${countCrops(crop, needed)}. This leaves ${rest}`, left: null };
 }
 
 /**

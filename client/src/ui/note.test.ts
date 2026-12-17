@@ -88,8 +88,8 @@ describe("at the workbench", () => {
   };
 
   test("warns before crafting takes what today's order still needs, whatever is in hand", () => {
-    expect(ask({ crops: { ...NO_CROPS, carrot: 4 } })).toEqual({ kind: "warning", text: "Today's order still needs 2 carrots. This leaves none", left: null });
-    expect(ask({ crops: { ...NO_CROPS, carrot: 5 } })?.text).toBe("Today's order still needs 2 carrots. This leaves only 1");
+    expect(ask({ crops: { ...NO_CROPS, carrot: 4 } })).toEqual({ kind: "warning", text: "The order needs 2 carrots. This leaves none", left: null });
+    expect(ask({ crops: { ...NO_CROPS, carrot: 5 } })?.text).toBe("The order needs 2 carrots. This leaves only 1");
   });
 
   test("says nothing about the order while there is enough for both", () => {

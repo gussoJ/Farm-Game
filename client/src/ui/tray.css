@@ -1,12 +1,16 @@
 /* Bottom: prompt, health, and whatever the hands can use right now */
 #bottom {
   position: fixed;
+  right: 0;
   bottom: 16px;
-  left: 50%;
+  left: 0;
   display: grid;
   justify-items: center;
   gap: 16px;
-  translate: -50%;
+  /* Centered by its margins, because "left: 50%" would leave its signs only half the window to spread out in. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
 }
 #hud[data-phase="morning"] #bottom {
   display: none;
@@ -21,6 +25,7 @@
 #signs > p {
   grid-area: 1 / 1;
   max-width: 100%;
+  text-wrap: balance;
 }
 #prompt,
 #note {
@@ -570,3 +575,10 @@
   background: var(--enamel);
 }
 
+/* Keeps the three cards beside the order card. */
+@media (max-width: 75em) {
+  #bench .cards button {
+    width: 9.25rem;
+    padding-inline: 4px;
+  }
+}
