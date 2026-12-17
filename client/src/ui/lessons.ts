@@ -173,15 +173,11 @@ interface Sighted extends Point {
   readonly enemy: EnemyKind;
 }
 
-// shortcut: beetles, spitters and the queen's flag come with the p2-enemies snapshot; read loosely until that branch is merged, then drop the cast.
-type PhaseTwo = Partial<{ readonly beetles: readonly (Point & { readonly id: number; readonly elite: boolean })[]; readonly spitters: readonly (Point & { readonly id: number })[] }>;
-
 /** Every enemy on the farm, as the kind it is met as. */
-export function sightedEnemies(view: View): readonly Sighted[] {
-  const { beetles, spitters } = view as View & PhaseTwo;
+export function sightedEnemies({ slugs, crows, beetles, spitters }: View): readonly Sighted[] {
   return [
-    ...view.slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
-    ...view.crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: (crow as Partial<{ readonly queen: boolean }>).queen ? ("queen" as const) : ("crow" as const) })),
+    ...slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
+    ...crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: crow.queen ? ("queen" as const) : ("crow" as const) })),
     ...beetles.map(({ id, x, z, elite }) => ({ id, x, z, enemy: elite ? ("ironback" as const) : ("beetle" as const) })),
     ...spitters.map(({ id, x, z }) => ({ id, x, z, enemy: "spitter" as const })),
   ];

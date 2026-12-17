@@ -1,9 +1,9 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import type { GameEvent, Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, rollStage, shoved } from "../../shared/movement";
+import { isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -16,7 +16,8 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
-import { lying, NO_PHASE2 } from "./scene/phase2";
+import { phase2EventOf, phase2Of } from "./scene/phase2";
+import { beetleRadius } from "../../shared/beetles";
 import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
@@ -76,6 +77,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let partnerTrack: Track = createTrack();
   /** Slugs and crows never share an id. */
   let enemyTracks = new Map<number, Track>();
+  /** Beetles and spitters a finishing blow just landed on, so their death shows as one. */
+  const finishing = new Set<number>();
   let started = false;
   let partnerBefore: Player | undefined;
   let toolBefore: Tool | null = null;
@@ -208,7 +211,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const { id, x, z } of [...view.slugs, ...view.crows]) {
+    for (const { id, x, z } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
       const track = enemyTracks.get(id) ?? createTrack();
       track.push(view.tick, { x, z, angle: 0 });
       tracked.set(id, track);
@@ -247,8 +250,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       return;
     }
     scene.react(event, source);
-    const isPhase2 = event.type === "finish" || event.type === "perfectDodge" || event.type === "ricochet";
-    if (isPhase2 && source !== "confirmed" && !document.hidden) scene.reactPhase2(event);
+    const pictured = source !== "confirmed" && !document.hidden ? phase2EventOf(event, finishing) : null;
+    if (pictured) scene.reactPhase2(pictured);
   }
 
   /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
@@ -275,6 +278,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (!known || !knownSelf || !walker) return;
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
+    walker.wet(puddlesOf(view.patches));
     const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
@@ -308,7 +312,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
     const drawnEnemies = [
       ...view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, radius: SLUG.radius })),
-      ...view.crows.map((crow) => ({ ...spotOf(crow), id: crow.id, radius: CROW.radius })),
+      ...view.crows.filter((crow) => crow.height < CROW.reachHeight).map((crow) => ({ ...spotOf(crow), id: crow.id, radius: CROW.radius })),
+      ...view.beetles.map((beetle) => ({ ...spotOf(beetle), id: beetle.id, radius: beetleRadius(beetle) })),
+      ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
     audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
@@ -335,7 +341,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,
-      phase2: { ...NO_PHASE2, patches: lying(view.patches, view.secondsLeft) },
+      phase2: phase2Of(view, spotOf),
       van: vanTimes(view),
       stoves: view.stoves,
       crate: view.crate,

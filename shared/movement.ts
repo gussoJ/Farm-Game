@@ -26,6 +26,17 @@ export interface Box extends Point {
   readonly halfDepth: number;
 }
 
+/** A spitter's puddle, where walking covers only part of the way. */
+export interface Puddle extends Point {
+  readonly radius: number;
+}
+
+export const puddlesOf = (patches: World["farm"]["patches"]): readonly Puddle[] => patches.filter(({ kind }) => kind === "spit");
+
+/** A dodge goes through a puddle at full speed. */
+const isWading = (player: Player, puddles: readonly Puddle[]): boolean =>
+  player.roll === 0 && puddles.some((puddle) => Math.hypot(player.x - puddle.x, player.z - puddle.z) <= puddle.radius);
+
 /** A numbered move or dodge, as sent by the client. */
 export type Move = MoveInput & { readonly seq: number; readonly roll: boolean; readonly sprint?: boolean; readonly after?: number };
 
@@ -171,8 +182,10 @@ function settleLag({ lag, lagWanted }: Player): number {
 }
 
 /** One whole tick of the move under way: walking, dodging, knockback and stamina. Waiting moves wait. */
-export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES): Player {
-  const velocity = velocityOf(player);
+export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []): Player {
+  const walking = velocityOf(player);
+  const share = isWading(player, puddles) ? SPITTER.puddleSlow : 1;
+  const velocity = share === 1 ? walking : { x: walking.x * share, z: walking.z * share };
   const knocked = knockStep(player);
   const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
   const { x, z } = slide(player, by, solids);
@@ -204,10 +217,10 @@ function dueIn({ queued, roll, moveTicks }: Player): number | null {
 }
 
 /** A move started when it began: possibly between two ticks, from wherever the player was by then. */
-function startWaiting(player: Player, due: number, solids: readonly Box[]): Player {
+function startWaiting(player: Player, due: number, solids: readonly Box[], puddles: readonly Puddle[]): Player {
   const [next, ...rest] = player.queued;
   if (!next) return player;
-  const ahead = stepTick(player, solids);
+  const ahead = stepTick(player, solids, puddles);
   const at = due === 0 ? player : { ...player, x: player.x + (ahead.x - player.x) * due, z: player.z + (ahead.z - player.z) * due };
   return begin({ ...at, queued: rest }, next);
 }
@@ -225,18 +238,18 @@ export interface Began {
  * Plays `ticks` of time: whole ticks of each move, and every waiting move at its moment, even between ticks.
  * The server plays one tick at a time; the client plays from the server's word up to now, with the same result.
  */
-export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES) {
+export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []) {
   let state = player;
   let left = inMillionths(ticks);
   const began: Began[] = [];
   for (;;) {
     const due = dueIn(state);
     if (due !== null && due < 1 && due <= left) {
-      state = startWaiting(state, due, solids);
+      state = startWaiting(state, due, solids, puddles);
       left = inMillionths(left - due);
       began.push({ seq: state.moveSeq, at: ticks - left });
     } else if (left >= 1) {
-      state = stepTick(state, solids);
+      state = stepTick(state, solids, puddles);
       left -= 1;
     } else {
       return { state, left, began };
@@ -248,8 +261,8 @@ export function advance(player: Player, ticks: number, solids: readonly Box[] = 
  * One server tick of one player. A move that began between ticks leaves this player a part of a tick behind the
  * server's clock, kept in `phase` and made up later.
  */
-export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES): Player {
-  const { state, left } = advance(player, 1 + player.phase, solids);
+export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []): Player {
+  const { state, left } = advance(player, 1 + player.phase, solids, puddles);
   return { ...state, phase: left };
 }
 
@@ -280,7 +293,7 @@ function startLate(world: World, player: Player, move: Move & { readonly after: 
   // A hit since then is not played again.
   if (!was || was.hp !== player.hp) return null;
   const ways = [enqueue({ ...player, ...movementOf(was) }, move)];
-  for (let tick = 0; tick <= index; tick += 1) ways.unshift(stepPlayer(ways[0] ?? player, solids));
+  for (let tick = 0; tick <= index; tick += 1) ways.unshift(stepPlayer(ways[0] ?? player, solids, puddlesOf(world.farm.patches)));
   const [now, ...before] = ways;
   const rewritten = trail.map((players, at) => {
     const then = before[at];
@@ -354,21 +367,12 @@ function crowded(players: readonly Player[]): readonly Player[] {
 
 /** One tick of everyone's moves, remembering the last few for moves that arrive late. A dodge begun says so. */
 function moveOnce(world: World, solids: readonly Box[]): World {
-  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : wading(world.farm.patches, player, stepPlayer(player, solids))));
+  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : stepPlayer(player, solids, puddlesOf(world.farm.patches))));
   const rolled: GameEvent[] = players.flatMap((player, index) =>
     player.roll > 0 && player.moveSeq !== world.players[index]?.moveSeq ? [{ type: "rolled", slot: player.slot }] : [],
   );
   const trail = [world.players, ...(world.trail ?? [])].slice(0, TIMING.most + 1);
   return { ...world, players, trail, events: [...world.events, ...rolled] };
-}
-
-/** Walking through a spitter's puddle covers only part of the way. A dodge goes through at full speed. */
-function wading(patches: World["farm"]["patches"], before: Player, after: Player): Player {
-  const isIn = patches.some((patch) => patch.kind === "spit" && Math.hypot(before.x - patch.x, before.z - patch.z) <= patch.radius);
-  if (!isIn || after.roll > 0 || before.roll > 0) return after;
-  const share = SPITTER.puddleSlow;
-  const velocity = { x: after.velocity.x * share, z: after.velocity.z * share };
-  return { ...after, x: before.x + (after.x - before.x) * share, z: before.z + (after.z - before.z) * share, velocity };
 }
 
 /** Moves everyone on by whole ticks, as movePlayers does, and keeps what late moves need. */
