@@ -595,3 +595,7 @@
   visibility: visible;
   translate: -50% 0;
 }
+/* While a lesson says the next step next to the stove or crate, the hands sign does not say it twice. */
+#hud:has(#lesson.shown) #hands-next {
+  display: none;
+}
