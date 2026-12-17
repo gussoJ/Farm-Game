@@ -1,9 +1,10 @@
-import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2, Vector4 } from "three";
+import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2, Vector3, Vector4 } from "three";
 import { ENTRANCES, FENCE_LINE, WORLD_BOUNDS } from "../../../shared/world";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { EAST_FIELD, ZONE_AREAS } from "./land";
-import { PATHS, WORN_AREAS } from "./layout";
+import { LAMPS, PATHS, WORN_AREAS } from "./layout";
+import { nightShade } from "./seeThrough";
 
 export { distanceToPath, isOnField } from "./layout";
 
@@ -18,7 +19,10 @@ const GROUND_SIZE = 400;
 /** Path edges are drawn several times, wider and fainter, so the shader has a slope to cut along. */
 const SOFT_EDGE = [0.9, 0.5, 0.2, 0] as const;
 /** How much the ground is lifted at night, as a share of its own color, so a dark slug reads against it. */
-const MOONLIT = 0.42;
+const MOONLIT = 0.12;
+/** How far night moves the ground's color toward the night hue, and that hue. */
+const NIGHT_SHIFT = 0.85;
+const NIGHT_HUE = ["0.18", "0.26", "0.68"] as const;
 /** The cool tint the moon adds to the ground, so the night reads blue rather than green. */
 const MOON_TINT = new Color(0x2a3c9a);
 /** Meters over which one kind of land blends into the next. */
@@ -152,7 +156,12 @@ const PAINT = /* glsl */ `
 const DANGER = /* glsl */ `
   #include <emissivemap_fragment>
   // Moonlit ground: lifted a little at night, so dark pests stand out against it.
-  totalEmissiveRadiance += (diffuseColor.rgb * 0.25 + moonColor) * moonlit * ${MOONLIT.toFixed(2)};
+  // Night drains the ground's own color toward deep blue, paths included, so the lamps' pools stand out.
+  // Under a lamp the ground keeps its own warm color.
+  float warm = 0.0;
+  for (int lamp = 0; lamp < ${LAMPS.length}; lamp++) warm = max(warm, 1.0 - smoothstep(lampSpot[lamp].z * 0.25, lampSpot[lamp].z * 0.75, distance(vGround, lampSpot[lamp].xy)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(${NIGHT_HUE.join(', ')}), moonlit * ${NIGHT_SHIFT.toFixed(2)} * (1.0 - warm));
+  totalEmissiveRadiance += moonColor * moonlit * ${MOONLIT.toFixed(2)};
   for (int way = 0; way < ${ENTRANCES.length}; way++) {
     float near = 1.0 - smoothstep(1.5, 7.5, distance(vGround, wayOut[way]));
     float ripple = 0.85 + 0.15 * sin(dangerTime * 3.0 + distance(vGround, wayOut[way]) * 1.3);
@@ -202,6 +211,7 @@ export function createGround(): Ground {
     dangerTime: time,
     moonlit,
     moonColor: { value: MOON_TINT },
+    lampSpot: { value: LAMPS.map(({ x, z, reach }) => new Vector3(x, z, reach)) },
     dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.9) },
   };
   material.onBeforeCompile = (shader) => {
@@ -213,7 +223,7 @@ export function createGround(): Ground {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec2 fenceHalf;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
+        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec2 fenceHalf;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 lampSpot[${LAMPS.length}];\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
       )
       .replace("#include <map_fragment>", PAINT)
       .replace("#include <emissivemap_fragment>", DANGER);
@@ -226,6 +236,7 @@ export function createGround(): Ground {
     tick: (seconds, night) => {
       time.value += seconds;
       moonlit.value = night;
+      nightShade.value = night;
     },
   };
 }
