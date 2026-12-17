@@ -18,6 +18,8 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
+  MOST_BEETLES,
+  MOST_SPITTERS,
   OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
@@ -152,8 +154,11 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
-    "an enemy is inside something solid": farm.slugs.every((slug) => !OBSTACLES.some((box) => isInside(slug, box, 0))),
-    "someone left the farm": players.every((each) => isOpen(each)) && farm.slugs.every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !OBSTACLES.some((box) => isInside(enemy, box, 0))),
+    "someone left the farm":
+      players.every((each) => isOpen(each)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
+    "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
 }
@@ -263,9 +268,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  // Random presses almost never time a dodge, finish a staggered enemy or own a level 3 crossbow; hits.test.ts and past.test.ts cover those.
-  // Beetles, spitters and elites come after the third day; their own tests cover them.
-  const PENDING = new Set(["staggered", "finish", "perfectDodge", "ricochet", "scraped", "crashed", "raised", "slammed", "swelled", "splashed", "jammed", "called"]);
+  // The Magpie Queen calls her crows only at half health on a tenth night; queen.test.ts covers it.
+  const PENDING = new Set(["called"]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
