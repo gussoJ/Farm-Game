@@ -10,6 +10,7 @@
   <body>
     <canvas id="game"></canvas>
     <p id="loading" role="status">Loading the farm</p>
+    <div id="veil" aria-hidden="true"></div>
 
     <main id="title" hidden>
       <h1>Farm Game</h1>
@@ -369,6 +370,12 @@
             <label for="shake">Screen shake</label>
             <span id="shake-state" aria-hidden="true"></span>
             <input id="shake" type="checkbox" role="switch" />
+          </div>
+          <div class="toggle">
+            <label for="lessons">Lessons</label>
+            <span id="lessons-state" aria-hidden="true"></span>
+            <input id="lessons" type="checkbox" role="switch" aria-describedby="lessons-hint" />
+            <p id="lessons-hint">On shows every lesson again, from the start.</p>
           </div>
           <fieldset aria-describedby="quality-hint">
             <legend>Graphics quality</legend>

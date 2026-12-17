@@ -19,6 +19,7 @@ export function createMemory(storage: Storage = localStorage) {
     add(thing: string): void {
       if (!learned.has(thing) && KNOWN.includes(thing)) keep(new Set([...learned, thing]));
     },
+    hasLearnedAll: (): boolean => KNOWN.every((each) => learned.has(each)),
     forget: () => { keep(new Set()); },
     learnAll: () => { keep(new Set(KNOWN)); },
   };

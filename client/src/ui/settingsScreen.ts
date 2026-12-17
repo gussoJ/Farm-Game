@@ -1,5 +1,6 @@
 import type { Quality, SettingsStore } from "../settings";
 import { element, setText } from "./elements";
+import { lessonMemory } from "./learned";
 import { openScreen } from "./screen";
 
 const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
@@ -74,6 +75,7 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   bindVolume("music", settings);
   bindVolume("effects", settings);
   bindShake(settings);
+  bindLessons();
   bindQuality(settings);
   return {
     /** Tells the screen which farm is open, or null on the title. */
@@ -94,6 +96,24 @@ function bindVolume(name: "music" | "effects", settings: SettingsStore): void {
     slider.style.setProperty("--level", slider.value);
     setText(level, percent);
   });
+}
+
+/** Off skips every lesson. On starts them all over. */
+function bindLessons(): void {
+  const toggle = element("#lessons", HTMLInputElement);
+  const state = element("#lessons-state", HTMLElement);
+  const memory = lessonMemory();
+  const draw = () => {
+    toggle.checked = !memory.hasLearnedAll();
+    setText(state, toggle.checked ? "On" : "Off");
+  };
+  toggle.addEventListener("change", () => {
+    if (toggle.checked) memory.forget();
+    else memory.learnAll();
+    draw();
+  });
+  element("#settings", HTMLDialogElement).addEventListener("toggle", draw);
+  draw();
 }
 
 function bindShake(settings: SettingsStore): void {

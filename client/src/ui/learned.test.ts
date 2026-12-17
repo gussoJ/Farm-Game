@@ -24,6 +24,7 @@ describe("what this browser has learned", () => {
   test("can be skipped, so no lesson shows", () => {
     const memory = createMemory(fakeStorage());
     memory.learnAll();
+    expect(memory.hasLearnedAll()).toBe(true);
     expect(memory.get().has("revive")).toBe(true);
     expect(memory.get().has("met-crow")).toBe(true);
   });

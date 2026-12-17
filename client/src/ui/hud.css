@@ -409,19 +409,12 @@
 /* The order: the one cream sign in a set of green ones. */
 #order {
   position: relative;
-  border-radius: 16px;
+  border-radius: 12px;
   color: var(--ink);
   background: var(--cream);
   box-shadow:
-    0 6px 0 var(--plate-edge),
-    0 12px 24px rgb(16 40 34 / 45%);
-  transition:
-    opacity 240ms ease,
-    transform var(--settle);
-  @starting-style {
-    opacity: 0;
-    transform: translateY(-24px);
-  }
+    0 4px 0 var(--plate-edge),
+    0 8px 16px rgb(16 40 34 / 35%);
 }
 /* Read once, the card folds into one row, so the van parked behind it can be seen. */
 .fold {
@@ -909,4 +902,112 @@
 }
 #meeting span {
   font: 600 0.875rem/1.2 "Figtree", sans-serif;
+}
+
+/* Panels leave the way they came, never in one frame. */
+#veil {
+  position: fixed;
+  inset: 0;
+  background: var(--enamel-deep);
+  opacity: 0;
+  pointer-events: none;
+}
+#title,
+#order,
+#morning,
+#tray > * {
+  transition:
+    opacity 200ms ease,
+    translate 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    display 240ms allow-discrete;
+}
+#title[hidden],
+#order[hidden],
+#tray > [hidden] {
+  opacity: 0;
+  translate: 0 8px;
+}
+#morning[hidden] {
+  opacity: 0;
+  translate: 0 -24px;
+}
+@starting-style {
+  #order,
+  #tray > * {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+#tray > * {
+  grid-area: 1 / 1;
+}
+
+/* The opened order: dishes, the van, the pay. The streak waits for the morning. */
+#order h2 {
+  padding-top: 8px;
+  font-size: 1rem;
+}
+#order .order-lines li {
+  width: 56px;
+}
+#order .order-lines img {
+  width: 40px;
+  height: 40px;
+}
+#order .order-lines .dish-name {
+  font-size: 0.8125rem;
+}
+#order-lines {
+  padding: 4px 12px 8px;
+}
+#van {
+  padding: 0 16px 8px;
+}
+#van-road {
+  height: 40px;
+  border-bottom-width: 10px;
+}
+#order[data-van="here"] #van-road {
+  height: 56px;
+}
+#van-ride {
+  width: calc(100% - 55px);
+}
+#van-ride img {
+  width: 55px;
+  height: 40px;
+}
+#van-when {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+#van-time {
+  font: 800 1.25rem/1 "Figtree", sans-serif;
+}
+#van-percent {
+  font: 800 2rem/0.9 "Figtree", sans-serif;
+}
+#van-tip {
+  font-size: 0.8125rem;
+}
+#order .streak {
+  display: none;
+}
+#order-brief {
+  font-size: 1rem;
+  padding-inline: 12px;
+}
+#order-brief > * {
+  padding-block: 6px;
+}
+#brief-lines img {
+  width: 24px;
+  height: 24px;
+}
+#order-brief p img {
+  width: 28px;
+  height: 20px;
+}
+#brief-when {
+  font-family: "Figtree", sans-serif;
 }
