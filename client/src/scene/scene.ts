@@ -419,7 +419,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds, frame.van);
       gates.update(van.group.visible, stage.lamps(), seconds);
-      ground.tick(seconds);
+      ground.tick(seconds, stage.lamps());
       omens.update(phase, seconds);
       kitchen.update(
         {
@@ -439,6 +439,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
 
     renderTitle(now: number, seconds: number): void {
+      // Nothing has put a shadow patch yet on the first title, and an empty patch list draws them all at the farm's middle.
+      shadows.clear();
       field.update(SHOW_TILES, null, seconds);
       scenery.update(false, seconds);
       kitchen.begin(seconds);
