@@ -100,6 +100,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       slugsToCome: 0,
       crows: [],
       crowsToCome: 0,
+      patches: [],
       // Kept so the next night can be of another kind, but marked as over.
       tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
       seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },

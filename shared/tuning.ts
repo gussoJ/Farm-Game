@@ -58,6 +58,8 @@ export const SPAWN_Z = -4.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
+/** Most meters one tick pushes a player out of their partner: a gentle nudge, not a shove. */
+export const CROWD_PUSH = 0.04;
 /** Full health. */
 export const PLAYER_MAX_HP = 100;
 /** Crawling speed while downed, in meters per second. */
@@ -149,7 +151,7 @@ export const OBSTACLES = [
   { kind: "oak", x: -14, z: 9.8, halfWidth: 0.7, halfDepth: 0.7, stopsShots: true },
   { kind: "boulder", x: 12.6, z: 3, halfWidth: 1.1, halfDepth: 0.8, stopsShots: true },
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
-  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: true },
+  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
 ] as const satisfies readonly {
   readonly kind: ObstacleKind;
@@ -193,7 +195,7 @@ export const START_PLANTED = 6;
 export const MAX_SEEDS_PER_PURCHASE = 24;
 /** Money on a new farm. */
 export const START_MONEY = 30;
-/** Carrot tops on a new farm. */
+/** Carrot tops on a new farm, for the crossbow once it is crafted. */
 export const START_AMMO = 50;
 
 // --- Soil, quality and plants (phase 3) ---
@@ -337,10 +339,14 @@ export const DAYS_PER_EXTRA_DISH = 3;
 export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 
 // --- Weapons ---
-/** The starter weapon. Any byproduct is ammo. */
+/** The starter weapon. It never runs out. */
 export const SHOOTER = {
   /** Health removed per hit. */
   damage: 4,
+  /** Poise removed per hit: light, so it staggers only small enemies, and slowly. */
+  poise: 2,
+  /** Share that gets through armor. */
+  armored: 0.1,
   /** Seconds between shots while the trigger is held. */
   cooldown: 0.3,
   /** Seed speed in meters per second. */
@@ -358,8 +364,12 @@ export const CROSSBOW = {
   levels: [
     { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
     { cost: { carrot: 6 }, damage: 11, cooldown: 0.6 },
-    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55 },
+    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55, ricochet: 5 },
   ],
+  /** Poise removed per hit. */
+  poise: 9,
+  /** Share that gets through armor. */
+  armored: 0.3,
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
 export const MORTAR = {
@@ -371,9 +381,38 @@ export const MORTAR = {
   levels: [
     { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
     { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 22, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
+    { cost: { tomato: 8 }, damage: 25, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
+  ],
+  /** Poise removed per hit. */
+  poise: 14,
+  /** Share that gets through armor. */
+  armored: 0.6,
+} as const;
+/** Seven pumpkin seeds in a cone, for panic and beetles up close. Pumpkin seeds are ammo, one per shot. */
+export const BLUNDERBUSS = {
+  /** Seed speed in meters per second. */
+  speed: 22,
+  /** How far the seeds fly, in meters. */
+  range: 4.5,
+  /** Half the width of the cone, in radians. */
+  cone: 0.38,
+  /** Meters the shot pushes its shooter back. */
+  kick: 0.5,
+  /** Poise removed per seed. */
+  poise: 6,
+  /** Share that gets through armor: big seeds, close up. */
+  armored: 0.3,
+  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
+  levels: [
+    { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
+    { cost: { pumpkin: 3 }, damage: 4, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
+    { cost: { pumpkin: 4 }, damage: 5, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
+export const PULP_SLOW = 0.25;
+/** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
+export const HEAVY_WALK = 0.9;
 /** Speed of a slowed enemy, as a share of its usual speed. */
 export const SLOWED_SPEED = 0.45;
 
@@ -408,6 +447,10 @@ export const SPRINKLER_REACH = 1;
 export const TURRET = {
   /** Health removed per hit. */
   damage: 6,
+  /** Poise removed per hit. */
+  poise: 1,
+  /** Share that gets through armor. */
+  armored: 0.1,
   /** Seconds between shots. */
   cooldown: 0.6,
   /** Shot speed in meters per second. */
@@ -416,6 +459,44 @@ export const TURRET = {
   range: 7,
   /** Half the width of its post, which players cannot walk through, in meters. */
   halfWidth: 0.3,
+} as const;
+
+// --- Stagger and finishing blows ---
+export const POISE = {
+  /** Poise of each kind when untouched. 0 never staggers. Beetles and spitters will add 45 and 16. */
+  most: { slug: 12, crow: 0 },
+  /** Seconds without a hit before poise comes back in full. */
+  back: 1.5,
+  /** Seconds a staggered enemy stands still. */
+  stagger: 1.8,
+  /** Damage a staggered enemy takes, as a multiple. */
+  staggeredDamage: 1.5,
+} as const;
+/** Damage on a weak point, as a multiple. */
+export const WEAK_DAMAGE = 2;
+/** E next to a staggered enemy. */
+export const FINISH = {
+  /** How close the player must be, in meters. */
+  reach: 1.8,
+  /** Seconds nothing can hurt the player who strikes it. */
+  seconds: 0.4,
+  /** Health the player gets back. */
+  hp: 10,
+  /** Stamina the player gets back. */
+  stamina: 25,
+  /** Ammo for each crafted weapon the farm owns. */
+  ammo: 4,
+} as const;
+/** A dodge started just before something would have hit. */
+export const PERFECT = {
+  /** Seconds before the hit, as the player saw it, that the dodge may have started. */
+  before: 0.18,
+  /** Stamina back. */
+  stamina: 34,
+  /** Seconds the next shot does more. */
+  seconds: 2,
+  /** Damage and poise of that shot, as a multiple. */
+  power: 2,
 } as const;
 
 // --- Enemies ---

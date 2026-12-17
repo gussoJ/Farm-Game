@@ -118,6 +118,8 @@ export function createMorning({ onReady, ...shopping }: Options) {
   });
 
   return {
+    /** The same shop is lent to the crate by day. */
+    shop,
     bought: (event: Purchase, players: View["players"]): void => {
       shop.bought(event, players);
     },

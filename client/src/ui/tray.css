@@ -58,6 +58,24 @@
 #note {
   padding-left: 12px;
 }
+/* A finishing blow lasts as long as the stagger: gold, larger, and beating, so it reads as now. */
+#prompt[data-kind="now"] {
+  font-size: 1.25rem;
+  color: #3a1d0c;
+  background: var(--gold);
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    inset 0 0 0 5px #3a1d0c,
+    0 4px 0 #b98325;
+}
+#prompt[data-kind="now"].shown {
+  animation: now 420ms ease-in-out infinite alternate;
+}
+@keyframes now {
+  to {
+    scale: 1.08;
+  }
+}
 #note.shown.raised {
   transform: translateY(-3rem);
 }
@@ -196,9 +214,18 @@
   display: grid;
   gap: 4px;
 }
+/* Sturdy enough to read from the corner of an eye in a fight. */
 #health {
-  width: 200px;
-  height: 10px;
+  width: 240px;
+  height: 16px;
+  padding: 3px;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 4px 0 3px var(--enamel-deep);
+}
+#health span {
+  border-radius: 7px;
 }
 /* A thin line under the health, only while running or dodging has used some up. */
 #stamina {
@@ -345,6 +372,41 @@
 #tool-weapon output:not([data-kinds="1"]) img {
   width: 0.875rem;
   height: 0.875rem;
+}
+/* The Seed Shooter never runs out, so it has no plate and no number. */
+#hotbar #tool-weapon output[data-kinds="0"] {
+  display: none;
+}
+#hotbar #tool-weapon:has(output[data-kinds="0"]) > img {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0.25rem auto 0;
+}
+/* The next shot is doubled: the weapon glows gold and wears its x2 until it is fired or the moment passes. */
+#hotbar #tool-weapon.empowered {
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    inset 0 0 0 5px #3a1d0c,
+    0 0 0 3px var(--gold),
+    0 0 18px 4px rgb(242 193 78 / 70%),
+    0 10px 0 var(--enamel-deep);
+  animation: charged 500ms ease-in-out infinite alternate;
+}
+#hotbar #tool-weapon.empowered::after {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font: 800 0.875rem/1 "Figtree", sans-serif;
+  color: #3a1d0c;
+  background: var(--gold);
+  content: "x2";
+}
+@keyframes charged {
+  to {
+    filter: brightness(1.2);
+  }
 }
 /* None left is normal for things that are standing on the farm. */
 #hotbar #tool-build.none output {

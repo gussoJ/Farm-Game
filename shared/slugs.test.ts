@@ -7,7 +7,7 @@ import { planNight, spawnSlugs } from "./nights";
 import { stepWorld } from "./simulation";
 import { EMPTY_TILE, distance, type Gun, type NightKind, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { KNOCKBACK, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WELL } from "./tuning";
+import { KNOCKBACK, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WEAK_DAMAGE, WELL } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const BOLT: Gun = { ...SEED, damage: 12, pierces: true };
@@ -178,7 +178,7 @@ describe("a slug", () => {
   });
 
   test("takes half again as much damage while it lies flat after a lunge", () => {
-    expect(slugIn(hit(night([aSlug({ act: "recover" })]), SEED)).hp).toBe(SLUG.hp - SEED.damage * SLUG.recoverDamage);
+    expect(slugIn(hit(night([aSlug({ act: "recover" })]), SEED)).hp).toBe(SLUG.hp - SEED.damage * WEAK_DAMAGE);
   });
 
   test("when greedy, turns on whoever shoots it from close by, and not on someone far away", () => {

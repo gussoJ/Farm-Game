@@ -45,7 +45,7 @@ export type FineCounts = Readonly<Record<CropId, Fine>>;
 export type DishCounts = Readonly<Record<DishId, number>>;
 export type Phase = "morning" | "day" | "dusk" | "night";
 /** Weapons a farm must craft before anyone can use them. */
-export type CraftedWeapon = "crossbow" | "mortar";
+export type CraftedWeapon = "crossbow" | "mortar" | "blunderbuss";
 export type Weapon = "shooter" | CraftedWeapon;
 /** What can be made at the workbench. */
 export type Recipe = CraftedWeapon | "wall";
@@ -166,6 +166,12 @@ export interface Slug extends Point {
   readonly full: boolean;
   /** Seconds left of being slowed by a mortar. */
   readonly slowed: number;
+  /** What it can still take before it staggers. Left out means full, see POISE in tuning.ts. */
+  readonly poise?: number;
+  /** Seconds left of being staggered: it stands still and takes more damage, and a finishing blow kills it. */
+  readonly staggered?: number;
+  /** Seconds since it was last hit. Its poise comes back after POISE.back. */
+  readonly sinceHit?: number;
 }
 
 /** What a crow is doing. */
@@ -191,10 +197,32 @@ export interface Crow extends Point {
   readonly full: boolean;
   /** Seconds left of being slowed by a mortar. */
   readonly slowed: number;
+  /** What it can still take before it staggers. Left out means full, see POISE in tuning.ts. */
+  readonly poise?: number;
+  /** Seconds left of being staggered: it stands still and takes more damage, and a finishing blow kills it. */
+  readonly staggered?: number;
+  /** Seconds since it was last hit. Its poise comes back after POISE.back. */
+  readonly sinceHit?: number;
 }
 
 /** The ways into the farm through the fence. */
 export type { EntranceId };
+
+/** Kinds of enemy, for the tables of poise and weak points. Beetles and spitters come in phase 2. */
+export type EnemyKind = "slug" | "crow";
+/** Where a hit landed: on a weak point, on armor, or anywhere else. */
+export type Spot = "weak" | "armor" | "plain";
+
+/** A patch on the ground that slows what walks through it: a mortar's pulp, later a spitter's puddle. */
+export interface Patch extends Point {
+  readonly id: number;
+  readonly kind: "pulp" | "spit";
+  readonly radius: number;
+  /** Seconds it lasts in all. */
+  readonly seconds: number;
+  /** The night's `secondsLeft` when it is dry. Fixed, so a patch is sent once and not every tick. */
+  readonly dries: number;
+}
 
 /** What sort of attack a night is. */
 export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege";
@@ -312,6 +340,7 @@ export interface Farm {
   readonly slugsToCome: number;
   readonly crows: readonly Crow[];
   readonly crowsToCome: number;
+  readonly patches: readonly Patch[];
   /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
   readonly tonight: Night | null;
   readonly report: Report;
@@ -373,6 +402,8 @@ export interface Player extends Point {
   readonly cooldown: number;
   readonly pingCooldown: number;
   readonly ready: boolean;
+  /** Seconds left in which the next shot does double damage and double poise, after a perfect dodge. */
+  readonly empowered: number;
 }
 
 /** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
@@ -386,6 +417,16 @@ export interface Gun {
   readonly splash: number;
   /** Seconds it slows what it hits. */
   readonly slowSeconds: number;
+  /** Poise it takes off what it hits. Left out means none. */
+  readonly poise?: number;
+  /** Share of its damage and poise that gets through armor. Left out means all of it. */
+  readonly armored?: number;
+  /** Meters a bolt that kills flies on to the next enemy. Left out means it does not. */
+  readonly ricochet?: number;
+  /** Seconds the pulp of a burst lies on the ground and slows. Left out means none. */
+  readonly pulp?: number;
+  /** Meters from the shooter within which a hit staggers at once. Left out means never. */
+  readonly staggersWithin?: number;
 }
 
 export interface Shot extends Point {
@@ -397,6 +438,8 @@ export interface Shot extends Point {
   readonly speed: number;
   /** Seconds left to fly. */
   readonly seconds: number;
+  /** Where it was fired from. */
+  readonly from: Point;
   /** Ids of enemies it already went through. */
   readonly struck: readonly number[];
 }
@@ -466,8 +509,31 @@ export type GameEvent =
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
+  /** A shot stopped by an oak, a boulder or the hay, where it stopped. */
+  | ({ readonly type: "blocked"; readonly slot: Slot | null } & Point)
   /** `slot` is null when a turret did it. `angle` is the way the enemy was knocked. */
-  | ({ readonly type: "hit" | "killed"; readonly enemy: "slug" | "crow"; readonly id: number; readonly slot: Slot | null; readonly damage: number; readonly angle: number } & Point)
+  | ({
+      readonly type: "hit" | "killed";
+      readonly enemy: EnemyKind;
+      readonly id: number;
+      readonly slot: Slot | null;
+      readonly damage: number;
+      readonly angle: number;
+      /** Poise it took off. */
+      readonly poise: number;
+      /** It struck a weak point: double damage, a bigger golden number. */
+      readonly weak: boolean;
+      /** Armor stopped most of it: sparks, a clink and no number. */
+      readonly armored: boolean;
+    } & Point)
+  /** An enemy ran out of poise and is staggered for POISE.stagger seconds. */
+  | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)
+  /** A finishing blow by `slot` on a staggered enemy. */
+  | ({ readonly type: "finish"; readonly slot: Slot; readonly enemy: EnemyKind; readonly id: number } & Point)
+  /** A dodge that began just before something would have hit. Shown on that player's screen only. */
+  | { readonly type: "perfectDodge"; readonly slot: Slot }
+  /** A crossbow bolt killed and flies on from `from` to `to`. */
+  | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point)
   | { readonly type: "eaten"; readonly tile: number }
   /** A slug rears up. It lunges along `angle` 0.7 s later; the angle is fixed after 0.45 s. */
   | ({ readonly type: "windup"; readonly id: number; readonly angle: number } & Point)
@@ -569,7 +635,7 @@ export function newFarm(seed: number): Farm {
     tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
-    weapons: { crossbow: 0, mortar: 0 },
+    weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -580,6 +646,7 @@ export function newFarm(seed: number): Farm {
     slugsToCome: 0,
     crows: [],
     crowsToCome: 0,
+    patches: [],
     tonight: null,
     report: EMPTY_REPORT,
     bell: null,
@@ -610,6 +677,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     lag: 0,
     lagWanted: 0,
     phase: 0,
+    empowered: 0,
     tool: "seeds",
     hp: PLAYER_MAX_HP,
     revive: 0,

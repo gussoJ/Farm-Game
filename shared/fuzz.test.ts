@@ -86,7 +86,7 @@ function randomWorld(dice: Dice): World {
     fine: { carrot: { good: Math.floor(crops.carrot / 2), golden: crops.carrot > 3 ? 1 : 0 }, tomato: { good: 0, golden: Math.min(1, crops.tomato) }, pumpkin: { good: 0, golden: 0 } },
     compost: dice.below(4),
     branches: dice.below(2),
-    weapons: { crossbow: dice.below(4), mortar: dice.below(4) },
+    weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
     walls: dice.below(6),
     ...dice.pick<Partial<Farm>>([
       {},
@@ -279,16 +279,18 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
-    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
+    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true, blocked: true,
     delivered: true, vanArrived: true, vanLeft: true, bellRung: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
-    nightKind: true, waveComing: true, waveCame: true,
+    nightKind: true, waveComing: true, waveCame: true, staggered: true, finish: true, perfectDodge: true, ricochet: true,
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung")).toEqual([]);
+  // Random presses almost never time a dodge, finish a staggered enemy or own a level 3 crossbow; hits.test.ts and past.test.ts cover those.
+  const PENDING = new Set(["staggered", "finish", "perfectDodge", "ricochet"]);
+  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

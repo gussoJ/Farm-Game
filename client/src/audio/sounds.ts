@@ -1,3 +1,4 @@
+import { COMBAT_SOUNDS } from "./combatSounds";
 import type { Layer } from "./synth";
 
 // Every sound in the game. To replace one with a recording, such as a Kenney file, put the file in
@@ -89,6 +90,7 @@ const chopStroke = (at: number, pitch: number, gain: number): readonly Layer[] =
 ];
 
 export const SOUNDS = named({
+  ...COMBAT_SOUNDS,
   // --- Farming ---
   planted: {
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",
@@ -690,6 +692,14 @@ export const SOUNDS = named({
     level: -38,
     voices: 2,
     source: [{ wave: "noise", attack: 0.01, fall: 0.08, filter: { type: "band", at: [1400, 700], q: 0.8 } }],
+  },
+  heartbeat: {
+    note: "A low, soft heartbeat, lub-dub, felt more than heard: you are badly hurt.",
+    level: -33,
+    source: [0, 0.2].flatMap((at, beat): readonly Layer[] => [
+      { wave: "sine", pitch: [90, 60], at, attack: 0.01, fall: 0.16, gain: beat ? 0.7 : 1 },
+      { wave: "noise", at, fall: 0.06, gain: 0.25, filter: { type: "low", at: 180, q: 0.7 } },
+    ]),
   },
   winded: {
     note: "A puff of breath out, then nothing: no running or rolling for a moment.",

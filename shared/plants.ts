@@ -51,7 +51,7 @@ function strike(step: Step, players: readonly Player[], id: number, gun: Gun, fr
   const struck = strikeEnemy(step.farm, players, id, { gun, angle, slot: null });
   const survived = [...struck.farm.slugs, ...struck.farm.crows].some((each) => each.id === id);
   const kind = step.farm.slugs.some((each) => each.id === id) ? "slug" : "crow";
-  const hit: GameEvent = { type: survived ? "hit" : "killed", enemy: kind, id, slot: null, damage: struck.damage, angle, x: enemy.x, z: enemy.z };
+  const hit: GameEvent = { type: survived ? "hit" : "killed", enemy: kind, id, slot: null, damage: struck.damage, angle, poise: struck.poise, weak: struck.weak, armored: struck.armored, x: enemy.x, z: enemy.z };
   return { farm: struck.farm, events: [...step.events, hit, ...struck.events] };
 }
 

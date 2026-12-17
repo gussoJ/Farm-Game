@@ -1,16 +1,20 @@
 import type { Crow, GameEvent, Phase, Player, Point, Pot, Slot, Slug } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
-import { cuesFor } from "./cues";
+import type { Phase2Event } from "../scene/phase2";
+import { cuesFor, phase2Sound } from "./cues";
 import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
 import { placeFrom } from "./mix";
 import { createMusic } from "./music";
 import { calling, nightLoops } from "./night";
 import { createPlayer } from "./player";
-import { LOOPS, type LoopName, type SoundName } from "./sounds";
+import { isLow } from "../ui/health";
+import { LOOPS, type LoopName, type SoundName, SOUNDS } from "./sounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
 const DUSK_BELL_WAIT = 1.4;
+/** Time between heartbeats while hurt badly, in milliseconds. */
+const HEARTBEAT_MS = 900;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -45,6 +49,7 @@ export function createAudio(settings: SettingsStore) {
   let pots: readonly (Pot | null)[] = [];
   let flock: readonly Crow[] = [];
   let wasWinded = false;
+  let lastBeat = -Infinity;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
     for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
       player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
@@ -58,6 +63,13 @@ export function createAudio(settings: SettingsStore) {
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[]): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
       for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait);
+    },
+
+    /** Plays a phase 2 event where it happened. */
+    reactPhase2(event: Phase2Event): void {
+      const name = phase2Sound(event);
+      const at = "x" in event ? event : null;
+      player.play(name, at ? placeFrom(self, at, SOUNDS[name].carries !== true) : undefined);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
@@ -95,8 +107,8 @@ export function createAudio(settings: SettingsStore) {
       music.setPhase(null);
     },
 
-    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, and a puff when your stamina runs out. */
-    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number }, other: Point | null): void {
+    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, a puff when your stamina runs out, and a heartbeat while badly hurt. */
+    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly hp?: number }, other: Point | null): void {
       self = you;
       partner = other;
       const landed = step(you);
@@ -105,6 +117,11 @@ export function createAudio(settings: SettingsStore) {
       const winded = you.stamina !== undefined && you.stamina <= 0;
       if (winded && !wasWinded) player.play("winded");
       wasWinded = winded;
+      const now = performance.now();
+      if (you.hp !== undefined && isLow(you.hp) && now - lastBeat > HEARTBEAT_MS) {
+        player.play("heartbeat");
+        lastBeat = now;
+      }
     },
   };
 }
