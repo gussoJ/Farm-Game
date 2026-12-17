@@ -170,7 +170,7 @@ describe("shooting", () => {
 
   test("crows are hit at any height, by seeds, bolts and bursts", () => {
     for (const tool of ["shooter", "crossbow", "mortar"] as const) {
-      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, full: true, slowed: 9 })];
+      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, act: "leave", full: true, slowed: 9 })];
       const after = run(tap(armed({ tool, aimDistance: 5 }, { crows })), 0.9);
 
       expect(after.events).toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));

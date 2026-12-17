@@ -50,7 +50,7 @@ function wound<T extends Slug | Crow>(all: readonly T[], id: number, { damage, s
 
 function strike(farm: Farm, { enemy, id }: Target, gun: Gun): Farm {
   if (enemy === "slug") return { ...farm, slugs: wound(farm.slugs, id, gun, {}) };
-  return { ...farm, crows: wound(farm.crows, id, gun, { scared: CROW.scaredSeconds, eating: 0 }) };
+  return { ...farm, crows: wound(farm.crows, id, gun, { act: "flee", since: 0 }) };
 }
 
 /** Moves every shot along, whoever or whatever fired it. */
