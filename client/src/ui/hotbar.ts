@@ -222,8 +222,12 @@ export function createHotbar(options: Options) {
   const drawWeapon = createToolSlot("weapon", WEAPONS, "", options);
   const drawBuild = createToolSlot("build", BUILDABLES, NOTHING_TO_BUILD, options);
   for (const [index, slot] of TOOL_SLOTS.entries()) setText(element(`#tool-${slot} kbd`, HTMLElement), String(index + 1));
+  const weapon = element("#tool-weapon", HTMLButtonElement);
+  // After a perfect dodge the next shot hits twice as hard, for a moment.
+  const drawEmpowered = onChange<boolean>((isEmpowered) => weapon.classList.toggle("empowered", isEmpowered));
 
   return (view: View, self: Player, held: Tool, crop: CropId): void => {
+    drawEmpowered(self.empowered > 0);
     drawSeeds(view, held, crop);
     drawCan(self, held);
     drawWeapon(view, held);

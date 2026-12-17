@@ -86,7 +86,8 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
 
   requestAnimationFrame(drawTitle);
   const returning = codeInAddress();
-  if (returning && returning === sessionStorage.getItem(PLAYING_KEY) && savedName()) {
+  // A reload, or an old link to the farm played last: straight back into the same seat.
+  if (returning && [sessionStorage.getItem(PLAYING_KEY), lastFarm()].includes(returning) && savedName()) {
     enter({ code: returning, name: savedName(), create: false });
   }
 }

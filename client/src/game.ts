@@ -311,7 +311,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.crows.map((crow) => ({ ...spotOf(crow), id: crow.id, radius: CROW.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
-    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);

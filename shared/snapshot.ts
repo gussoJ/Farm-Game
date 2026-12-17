@@ -8,6 +8,8 @@ export interface NightView {
   readonly next: number;
   /** Where the next wave comes in. Empty once every wave has come. */
   readonly from: readonly EntranceId[];
+  /** Every way in of the whole night, each once, for dusk to name. */
+  readonly ways: readonly EntranceId[];
   /** The next wave comes within WAVE_WARNING_SECONDS. */
   readonly warning: boolean;
 }
@@ -16,7 +18,8 @@ function nightView(night: Night | null): NightView | null {
   if (!night) return null;
   const coming = night.waves[night.next];
   const { kind, next } = night;
-  return { kind, waves: night.waves.length, next, from: coming?.from ?? [], warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
+  const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
+  return { kind, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */

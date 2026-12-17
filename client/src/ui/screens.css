@@ -497,3 +497,13 @@
     transition: none;
   }
 }
+
+/* Back to the last farm in one press: the farm and the name under the word. */
+#continue {
+  display: grid;
+  margin-bottom: 8px;
+}
+#continue span {
+  font: 600 0.875rem/1.2 "Figtree", sans-serif;
+  letter-spacing: 0.04em;
+}

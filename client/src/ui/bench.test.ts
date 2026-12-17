@@ -9,18 +9,20 @@ const cards = (farm: Partial<Farm> = {}) => benchCards(viewOf(testWorld({ farm }
 
 describe("the workbench", () => {
   test("says what each thing costs, what is in store, and whether it can be made", () => {
-    const [crossbow, mortar, wall] = cards({ crops: { ...NO_CROPS, carrot: 9, tomato: 1 }, walls: 2 });
+    const [crossbow, mortar, blunderbuss, wall] = cards({ crops: { ...NO_CROPS, carrot: 9, tomato: 1 }, walls: 2 });
 
     expect(crossbow).toMatchObject({ recipe: "crossbow", have: "New", possible: true, needs: [{ crop: "carrot", count: 4, have: 9 }] });
     expect(mortar).toMatchObject({ possible: false, needs: [{ crop: "tomato", count: 4, have: 1 }] });
+    expect(blunderbuss).toMatchObject({ recipe: "blunderbuss", have: "New", possible: false });
     expect(wall).toMatchObject({ have: "2 to place", possible: false });
   });
 
   test("names the ammo of a new weapon", () => {
-    const [crossbow, mortar] = cards();
+    const [crossbow, mortar, blunderbuss] = cards();
 
     expect(crossbow?.gain).toContain("Shoots carrot tops");
     expect(mortar?.gain).toContain("Shoots tomato vines");
+    expect(blunderbuss?.gain).toContain("Shoots pumpkin seeds");
   });
 
   test("compares a weapon with its next level in plain words", () => {

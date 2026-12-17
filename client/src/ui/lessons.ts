@@ -41,7 +41,19 @@ function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolea
   return nearest(self, tiles.flatMap((tile, index) => (fits(tile) ? [tileCenter(index)] : [])));
 }
 
-const hungry = (view: View) => [...view.slugs, ...view.crows].filter(({ full }) => !full);
+/** With a hungry enemy this close, only the fight is worth a lesson. */
+const FIGHT_NEAR = 8;
+const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build"];
+const IN_A_FIGHT: readonly Lesson[] = ["revive", "dodge", "shoot"];
+
+/** Enemies still after something: all but slugs and crows that have eaten and are leaving. */
+function hungry(view: View): readonly Point[] {
+  const leaving = new Set([...view.slugs, ...view.crows].filter(({ full }) => full).map(({ id }) => id));
+  return sightedEnemies(view).filter(({ id }) => !leaving.has(id));
+}
+
+/** A hungry enemy is close enough that only the fight matters. */
+export const isInAFight = (view: View, self: Point): boolean => hungry(view).some((enemy) => distance(enemy, self) < FIGHT_NEAR);
 
 const RULES: Readonly<Record<Lesson, Rule>> = {
   walk: () => line("walk", "WASD", "Walk around"),
@@ -107,7 +119,8 @@ export function lessonFor(view: View, self: Player, { tool, learned }: LessonCon
   if (view.phase === "morning") return null;
   if (self.hp === 0) return learned.has("ping") ? null : line("ping", "F", "Call your partner for help");
   const open = PRIORITY.filter((lesson) => !learned.has(lesson));
-  const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open;
+  const fitting = isInAFight(view, self) ? IN_A_FIGHT : view.phase === "night" ? AT_NIGHT : PRIORITY;
+  const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open.filter((lesson) => fitting.includes(lesson));
   for (const lesson of allowed) {
     const found = RULES[lesson](view, self, tool);
     if (found) return found;
@@ -137,7 +150,8 @@ export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;
 }
 
-export type EnemyKind = "slug" | "crow";
+/** Every kind worth a first meeting. The elites are kinds of their own here, because they fight differently. */
+export type EnemyKind = "slug" | "crow" | "beetle" | "spitter" | "ironback" | "queen";
 export interface Meeting {
   readonly enemy: EnemyKind;
   readonly id: number;
@@ -148,11 +162,33 @@ export interface Meeting {
 const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
   slug: { name: "Slug", warning: "Lunges when it rears up" },
   crow: { name: "Crow", warning: "Dives at the red ring" },
+  beetle: { name: "Beetle", warning: "Its back is soft" },
+  spitter: { name: "Spitter", warning: "Keep moving" },
+  ironback: { name: "Old Ironback", warning: "Charges three times. Its back is soft" },
+  queen: { name: "The Magpie Queen", warning: "Shoot her down while she calls" },
 };
+
+interface Sighted extends Point {
+  readonly id: number;
+  readonly enemy: EnemyKind;
+}
+
+// shortcut: beetles, spitters and the queen's flag come with the p2-enemies snapshot; read loosely until that branch is merged, then drop the cast.
+type PhaseTwo = Partial<{ readonly beetles: readonly (Point & { readonly id: number; readonly elite: boolean })[]; readonly spitters: readonly (Point & { readonly id: number })[] }>;
+
+/** Every enemy on the farm, as the kind it is met as. */
+export function sightedEnemies(view: View): readonly Sighted[] {
+  const { beetles = [], spitters = [] } = view as View & PhaseTwo;
+  return [
+    ...view.slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
+    ...view.crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: (crow as Partial<{ readonly queen: boolean }>).queen ? ("queen" as const) : ("crow" as const) })),
+    ...beetles.map(({ id, x, z, elite }) => ({ id, x, z, enemy: elite ? ("ironback" as const) : ("beetle" as const) })),
+    ...spitters.map(({ id, x, z }) => ({ id, x, z, enemy: "spitter" as const })),
+  ];
+}
 
 /** The first enemy of a kind not met before, once it is in sight. */
 export function meetingFor(view: View, isInView: (spot: Point) => boolean, learned: ReadonlySet<string>): Meeting | null {
-  const enemies = [...view.slugs.map((each) => ({ ...each, enemy: "slug" as const })), ...view.crows.map((each) => ({ ...each, enemy: "crow" as const }))];
-  const found = enemies.find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
+  const found = sightedEnemies(view).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
   return found ? { enemy: found.enemy, id: found.id, ...MEETINGS[found.enemy] } : null;
 }

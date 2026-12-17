@@ -2,13 +2,15 @@ import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, Slot, Tool } from "../../../shared/state";
 import type { Pixel } from "../scene/stage";
 import { onChange } from "./draw";
+import { frameNow } from "./frame";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
-import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor } from "./lessons";
+import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor, sightedEnemies } from "./lessons";
 
-/** How far a sign stays from the window's edges, and above the tool bar, in pixels. */
+/** How far a sign stays from the window's sides, in pixels. */
 const MARGIN = 16;
-const BOTTOM_ROOM = 136;
+/** How far a first-meeting card stands beside its enemy, in pixels. */
+const BESIDE = 40;
 /** How high above a spot on the ground a sign floats, as a share of the window's height: over a head, or over a thing. */
 export const OVER_HEAD = 0.17;
 export const OVER_THING = 0.08;
@@ -16,15 +18,36 @@ export const OVER_THING = 0.08;
 const MEETING_MS = 4000;
 /** Having gone this far, in meters, a player knows how to walk. */
 const WALKED = 1;
+/** A lesson shown this long without being done goes away, in milliseconds. */
+const LESSON_MS = 20_000;
 
 /** Puts a sign just above a spot, kept inside the window. Returns how far it had to be moved to stay in, in pixels. */
 export function placeAbove(sign: HTMLElement, at: Pixel, lift: number): Pixel {
   const { offsetWidth: width, offsetHeight: height } = sign;
   const wanted = { x: at.x - width / 2, y: at.y - lift * window.innerHeight - height };
-  const x = Math.min(Math.max(wanted.x, MARGIN), window.innerWidth - width - MARGIN);
-  const y = Math.min(Math.max(wanted.y, MARGIN), window.innerHeight - height - BOTTOM_ROOM);
+  const { x, y } = keptIn(wanted, width, height);
   sign.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
   return { x: x - wanted.x, y: y - wanted.y };
+}
+
+/** A sign's top left corner, moved inside the window and between the bands at the top and bottom. */
+function keptIn(wanted: Pixel, width: number, height: number): Pixel {
+  const { top, bottom } = frameNow();
+  return {
+    x: Math.min(Math.max(wanted.x, MARGIN), window.innerWidth - width - MARGIN),
+    y: Math.min(Math.max(wanted.y, top), bottom - height),
+  };
+}
+
+/** Puts a sign beside a spot, away from the player in the middle of the window if there is room, so it covers neither. */
+function placeBeside(sign: HTMLElement, at: Pixel): void {
+  const { offsetWidth: width, offsetHeight: height } = sign;
+  const right = at.x + BESIDE;
+  const left = at.x - BESIDE - width;
+  const isRightBetter = at.x >= window.innerWidth / 2 ? right + width <= window.innerWidth - MARGIN : left < MARGIN;
+  const x = isRightBetter ? right : left;
+  const kept = keptIn({ x, y: at.y - height / 2 }, width, height);
+  sign.style.translate = `${Math.round(kept.x)}px ${Math.round(kept.y)}px`;
 }
 
 const isInWindow = ({ x, y }: Pixel): boolean => x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
@@ -88,9 +111,9 @@ function createMeetingSign() {
     sign.classList.toggle("shown", shown !== null);
     if (!shown) return { met: null, showing: false };
     const { id } = shown.meeting;
-    const enemy = [...view.slugs, ...view.crows].find((each) => each.id === id);
+    const enemy = sightedEnemies(view).find((each) => each.id === id);
     if (enemy) shown.at = { x: enemy.x, z: enemy.z };
-    placeAbove(sign, screenAt(shown.at), OVER_THING);
+    placeBeside(sign, screenAt(shown.at));
     return { met: fresh ? `met-${fresh.enemy}` : null, showing: true };
   };
 }
@@ -101,6 +124,26 @@ export function createTeacher() {
   const drawLesson = createLessonSign();
   const drawMeeting = createMeetingSign();
   let start: Point | null = null;
+  /** The lesson on screen, since when, and in which phase it came. */
+  let shown: { lesson: string; phase: string; ms: number; last: number } | null = null;
+  /** Lessons leave after a while or with their phase, done or not, so none nags. */
+  const pick = (lesson: LessonLine | null, view: View): LessonLine | null => {
+    const now = performance.now();
+    if (shown && (shown.phase !== view.phase || shown.ms > LESSON_MS)) {
+      memory.skip(shown.lesson, view.day);
+      shown = null;
+      return null;
+    }
+    if (!lesson) {
+      // Time off screen does not count.
+      if (shown) shown.last = now;
+      return null;
+    }
+    if (shown?.lesson !== lesson.lesson) shown = { lesson: lesson.lesson, phase: view.phase, ms: 0, last: now };
+    shown.ms += now - shown.last;
+    shown.last = now;
+    return lesson;
+  };
   return {
     react(event: GameEvent, self: Slot): void {
       const lesson = lessonIn(event, self);
@@ -110,12 +153,13 @@ export function createTeacher() {
     update(state: WorldSignState, sprinting: boolean): void {
       const { view, self, tool, isBusy } = state;
       start ??= { x: self.x, z: self.z };
-      if (Math.hypot(self.x - start.x, self.z - start.z) > WALKED) memory.add("walk");
+      if (Math.hypot(self.x - start.x, self.z - start.z) > WALKED || self.input.x !== 0 || self.input.z !== 0) memory.add("walk");
       if (sprinting) memory.add("sprint");
       const { met, showing } = drawMeeting(memory.get(), state);
       if (met) memory.add(met);
-      const lesson = isBusy || showing ? null : lessonFor(view, self, { tool, learned: memory.get() });
-      drawLesson(lesson, state);
+      const learned = new Set([...memory.get(), ...memory.resting(view.day)]);
+      const lesson = isBusy || showing ? null : lessonFor(view, self, { tool, learned });
+      drawLesson(pick(lesson, view), state);
     },
   };
 }
