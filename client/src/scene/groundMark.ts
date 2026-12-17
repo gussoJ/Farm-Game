@@ -96,6 +96,10 @@ const SHAPES = {
     float cross = min(segment(vec2(-0.26, -0.26), vec2(0.26, 0.26)), segment(vec2(-0.26, 0.26), vec2(0.26, -0.26)));
     return max(max(smoothLine(cross, 0.065), smoothLine(away + 0.03, 0.03)), inside * stripes * 0.2);
   `,
+  /** Around one's own feet: a thin ring. */
+  own: /* glsl */ `
+    return smoothLine(length(spot) - size, 0.035);
+  `,
   /** Rings that run outward from a ping. */
   ripple: /* glsl */ `
     float away = length(spot);

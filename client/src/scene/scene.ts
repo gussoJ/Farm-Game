@@ -19,6 +19,7 @@ import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
+import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
 import { createRoad } from "./road";
 import { createScenery } from "./scenery";
@@ -105,6 +106,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const pings = createPings();
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
+  const ownMark = createOwnMark();
   const scuff = (spot: Point) => {
     effects.scuff(spot);
   };
@@ -128,7 +130,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let walkersHaveShadows = false;
 
   stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, pings.group);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -284,7 +286,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark]) part.reset();
       shadows.clear();
       stage.enterTitle();
     },
@@ -335,6 +337,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);
       aimMark.update(frame, seconds);
+      ownMark.update(frame, seconds);
       pings.update(enemyAt, seconds);
       castPatches(frame);
       scenery.update(phase === "night", seconds);

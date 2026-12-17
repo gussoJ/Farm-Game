@@ -2,7 +2,7 @@ import type { Action } from "../../shared/actions";
 import { walkingSpeed } from "../../shared/movement";
 import type { View } from "../../shared/snapshot";
 import type { Player, Point } from "../../shared/state";
-import { solidsOf } from "../../shared/structures";
+import { inStock, solidsOf } from "../../shared/structures";
 import { INTERPOLATION_TICKS, REVIVE_SECONDS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -14,6 +14,7 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import type { Actor, GameScene } from "./scene/scene";
+import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
 import { createHud } from "./ui/hud";
@@ -22,7 +23,8 @@ import { createHud } from "./ui/hud";
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player) => ({
+const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player, farm: View) => ({
+  emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
   rolling: roll > 0,
   ...{ slot, tool, hp, carrying, chopping },
   downed: hp === 0,
@@ -211,9 +213,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    const actors: Actor[] = [{ ...at, angle, ...looks(self), tool: pointing.tool, rolling: walker.isRolling() }];
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view), rolling: walker.isRolling() }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, ...looks(partner) });
+      actors.push({ ...partnerPose, ...looks(partner, view) });
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
@@ -237,7 +239,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       structures: view.structures,
       weapons: view.weapons,
       tech: view.tech,
-      build: pointing.build,
+      // With none left there is nothing to show a ghost of, only things to pick up.
+      build: pointing.build?.click === "nothing" && inStock(view, pointing.build.item) === 0 ? null : pointing.build,
       aimDistance: self.aimDistance,
       tiles: view.tiles,
       highlight: pointing.highlight,

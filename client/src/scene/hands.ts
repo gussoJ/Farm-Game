@@ -34,19 +34,21 @@ export interface HandsState {
   readonly bigCan: boolean;
   /** Levels of the crafted weapons. */
   readonly weapons: Farm["weapons"];
+  /** Holds something to build, but the farm has none left to place. */
+  readonly emptyHanded: boolean;
   /** How far through one left and one right pull of a crawl, in radians. */
   readonly stroke: number;
 }
 
 type Grip = "dish" | "can" | "bag" | "chop" | "weapon" | "crawl" | "none";
 
-function gripFor({ tool, downed, carrying, chopping }: HandsState): Grip {
+function gripFor({ tool, downed, carrying, chopping, emptyHanded }: HandsState): Grip {
   if (downed) return "crawl";
   if (carrying) return "dish";
   if (chopping) return "chop";
   if (isCrafted(tool)) return "weapon";
   // Something to build is carried like a dish.
-  if (isBuildable(tool)) return "dish";
+  if (isBuildable(tool)) return emptyHanded ? "none" : "dish";
   return tool === "can" ? "can" : tool === "seeds" ? "bag" : "none";
 }
 

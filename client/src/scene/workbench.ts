@@ -18,8 +18,15 @@ const MADE: Readonly<Record<Recipe, { readonly item: ItemKind; readonly scale: n
   wall: { item: "WallWhole", scale: 0.6 },
 };
 const UP = new Vector3(0, 1, 0);
-/** The table and the wall of tools behind it, without the gaps between their planks. */
-const solid = () => merge([new BoxGeometry(2.2, 0.92, 1).translate(0, 0.46, 0), new BoxGeometry(2.28, 1.98, 0.34).translate(0, 0.99, -0.38)]);
+type Triple = readonly [number, number, number];
+/** Width, height and depth, and the middle, of the table top, its legs, the wall of tools and the little roof. Solid, without the gaps between the planks. */
+const PARTS: readonly (readonly [size: Triple, middle: Triple])[] = [
+  [[2.2, 0.13, 1], [0, 0.85, 0.08]],
+  [[2.07, 0.82, 0.87], [0, 0.41, 0]],
+  [[2.14, 1.86, 0.14], [0, 0.93, -0.45]],
+  [[2.3, 0.13, 0.36], [0, 1.9, -0.38]],
+];
+const solid = () => merge(PARTS.map(([size, middle]) => new BoxGeometry(...size).translate(...middle)));
 
 interface Options {
   readonly hands: (slot: Slot, target: Vector3) => Vector3;
