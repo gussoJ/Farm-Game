@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-16. Current stage: M3 is live and waits for a playtest. M4, polish, is next.
+Last updated: 2026-12-16. Current stage: M3 is live. Phase 1 of the owner's new direction is being built.
 
 ## Done
 
@@ -92,9 +92,13 @@ Still needed before M3 is finished:
 
 * Playtest by both players.
 
+## In progress: phase 1 of the new direction
+
+On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. Phase 1 is described in `docs/PHASE1.md`. It is built on the branch `phase-1`, which also holds what was done for M4: music, instant feedback, faster pictures on slow laptops and smoother animation.
+
 ## Next
 
-* M4, polish. Gaps against the brief: music (the user picks it), a performance pass on integrated graphics, and the looks listed under Known issues.
+* Phases 2 to 5 of `docs/DIRECTION.md`, one branch and one pull request each, without asking in between.
 
 ## Decisions
 
