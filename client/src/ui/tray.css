@@ -716,6 +716,8 @@
   opacity: 1;
 }
 .cards .worth.fine::after {
-  content: "\2605";
-  font-size: 0.75rem;
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: url("/assets/icons/quality-golden.png") center / contain no-repeat;
 }

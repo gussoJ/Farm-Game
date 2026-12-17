@@ -62,6 +62,8 @@ export interface SlugState extends Point {
   readonly full: boolean;
   /** Covered in tomato. */
   readonly slowed: boolean;
+  /** Seconds of its meal eaten so far, if known. */
+  readonly meal?: number;
 }
 
 interface Crawl {

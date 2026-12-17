@@ -1101,17 +1101,14 @@
 }
 #stores .good::before,
 #stores .golden::before {
-  content: "\2605";
-  font-size: 0.75rem;
-}
-#stores .good::before {
-  color: var(--cream);
-  opacity: 0.85;
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: url("/assets/icons/quality-good.png") center / contain no-repeat;
 }
 #stores .golden {
   color: var(--gold);
 }
 #stores .golden::before {
-  color: var(--gold);
-  text-shadow: 0 0 4px rgb(243 192 82 / 70%);
+  background-image: url("/assets/icons/quality-golden.png");
 }
