@@ -81,6 +81,8 @@ const ARM_LENGTH = 2.6;
 const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
 const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3 } as const;
+/** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
+const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato" };
 
 /** A farm in full swing, for the title screen. */
@@ -97,7 +99,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const field = createField(models);
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
-  const crows = createCrows(models.crow);
+  const crows = createCrows(models);
   const shots = createShots(models);
   const kitchen = createKitchen(models);
   const van = createVan(models);
@@ -143,9 +145,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   stage.prepare();
 
   /** What was hit flinches, or dies. */
-  function strike({ type, enemy, id, angle }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
+  function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
     const kind = enemy === "slug" ? slugs : crows;
-    if (type === "hit") kind.hit(id, angle);
+    if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle);
   }
 
@@ -335,7 +337,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.hurt(slot, slot === self);
       }
       pests.length = 0;
-      pests.push(...frame.slugs, ...frame.crows);
+      for (const slug of frame.slugs) pests.push({ ...slug, eating: slug.act === "eat" });
+      for (const crow of frame.crows) pests.push({ ...crow, eating: crow.act === "peck" });
       for (const pest of pests) {
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
