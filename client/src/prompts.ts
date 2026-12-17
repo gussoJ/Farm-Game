@@ -1,3 +1,4 @@
+import { vanHasLeft } from "../../shared/bell";
 import { type Interaction, interactionFor } from "../../shared/actions";
 import { payNow, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
@@ -54,7 +55,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "refill":
       return tap("Refill the can");
     case "bell":
-      return { text: "Ring the bell for dusk", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
+      return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
@@ -72,6 +73,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "deliver": {
       if (!player.carrying) return tap("Deliver");
       const pay = payNow(worldOf(view).farm, player.carrying.dish);
+      if (vanHasLeft(view)) return tap("Put it in the crate. No pay now");
       return tap(vanIsHere(view) ? `Hand it over for ${pay}` : "Put it in the crate");
     }
   }
@@ -83,6 +85,7 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "revive":
       return view.players.find((each) => each.slot !== player.slot);
     case "refill":
+    case "bell":
       return WELL;
     case "harvest":
       return tileCenter(use.tile);
