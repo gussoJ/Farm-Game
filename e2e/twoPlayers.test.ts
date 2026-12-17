@@ -48,11 +48,21 @@ async function position(page: Page, who: "you" | "partner"): Promise<{ x: number
   return { x: x ?? NaN, z: z ?? NaN };
 }
 
-/** Walks straight to a spot by holding each key for as long as the distance takes, then corrects once. Front to back first, then sideways. */
+/** Close enough to a spot to count as there, in meters. */
+const ARRIVED = 0.3;
+/** Key presses on a busy machine last longer or shorter than asked, so a walk may need a few corrections. */
+const WALK_ATTEMPTS = 4;
+
+/**
+ * Walks straight to a spot by holding each key for as long as the distance takes, then corrects until it is there.
+ * Front to back first, then sideways. Fails where it stopped, so a missed spot is never mistaken for a missing prompt.
+ */
 async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let from = { x: NaN, z: NaN };
+  for (let attempt = 0; attempt < WALK_ATTEMPTS; attempt += 1) {
     await page.waitForTimeout(OVERLAY_REFRESH_MS);
-    const from = await position(page, "you");
+    from = await position(page, "you");
+    if (Math.hypot(goal.x - from.x, goal.z - from.z) < ARRIVED) return;
     for (const [gap, back, forward] of [
       [goal.z - from.z, "KeyW", "KeyS"],
       [goal.x - from.x, "KeyA", "KeyD"],
@@ -64,6 +74,10 @@ async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void>
       await page.keyboard.up(key);
     }
   }
+  await page.waitForTimeout(OVERLAY_REFRESH_MS);
+  from = await position(page, "you");
+  const off = Math.hypot(goal.x - from.x, goal.z - from.z);
+  expect(off, `walked to ${goal.x.toFixed(1)}, ${goal.z.toFixed(1)} but stopped at ${from.x.toFixed(1)}, ${from.z.toFixed(1)}`).toBeLessThan(ARRIVED * 2);
 }
 
 async function openOverlay(page: Page): Promise<void> {
@@ -134,6 +148,8 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
 });
 
 test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
+  // Three walks, each with its corrections.
+  test.setTimeout(60_000);
   const one = await createFarm(browser);
   const two = await followInvite(browser, one, "Bob");
   await startDay(one, two);
@@ -268,7 +284,8 @@ test("two players cook the first day's soup together and put it in the crate", a
   await cook.keyboard.press("KeyE");
 
   // The partner takes it off the stove, which proves both players share one kitchen.
-  await expect(runner.locator("#prompt")).toContainText("Take the Carrot Soup", { timeout: COOK_SECONDS * 1000 + 5000 });
+  // Cooking counts game seconds. A busy test machine runs the server's ticks slower than real time, so allow twice as long.
+  await expect(runner.locator("#prompt")).toContainText("Take the Carrot Soup", { timeout: COOK_SECONDS * 2000 + 5000 });
   await runner.keyboard.press("KeyE");
   await walkTo(runner, { x: stove.x, z: stove.z + 1 });
   await walkTo(runner, inFrontOf(KITCHEN.crate));

@@ -1,27 +1,28 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Mesh, Vector3 } from "three";
 import type { Point } from "../../../shared/state";
 import { KITCHEN } from "../../../shared/tuning";
+import { FENCE_LINE } from "../../../shared/world";
 import { noise } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { EARTH } from "./ground";
 
-/** How far the fence moved out when the farm grew from 24 m to 36 m across. The road was drawn for the small farm. */
-const GROWN = 6;
-/** Where the van stops: beside the crate, just outside the gateway in the fence. */
-const STOP = { x: 14.25 + GROWN, z: KITCHEN.crate.z } as const;
+/** Where the van stops: alongside the gateway in the east fence, outside it, with the crate just inside. */
+const STOP = { x: FENCE_LINE.east + 1.75, z: KITCHEN.crate.z } as const;
 /** Out of the woods, past the gateway, and back into the woods, so the van never has to reverse. */
 const CURVE = new CatmullRomCurve3(
   (
     [
-      [56, -31],
-      [33, -23],
-      [19.2, -15.4],
-      [STOP.x - GROWN, STOP.z],
-      [18.2, 0],
-      [31, 5.6],
-      [56, 10],
+      [58, -33],
+      [37, -23],
+      [26.5, -16.5],
+      [21.6, -13],
+      [STOP.x, STOP.z],
+      [21.8, -5.8],
+      [27, -0.5],
+      [36, 4],
+      [58, 9],
     ] as const
-  ).map(([x, z]) => new Vector3(x + GROWN, 0, z)),
+  ).map(([x, z]) => new Vector3(x, 0, z)),
 );
 const SAMPLES = 400;
 /** Half the width of the dirt, in meters. Beyond it, a band of thin grass. */

@@ -213,3 +213,23 @@ test("buying, crafting and sprinkling reach the client as well", () => {
 
   expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2, weapons: { mortar: 1 }, phase: "day" });
 });
+
+test("tonight reaches the client as only what the screen says: the kind, the next wave, its way in, and whether it is close", () => {
+  const wave = { from: ["west", "north"], slugs: ["greedy"], crows: 0, after: 30 } as const;
+  const night = { kind: "pincer", waves: [wave, { ...wave, from: ["east"] }], next: 1, countdown: 2.5 } as const;
+  const world = { ...start, farm: { ...start.farm, tonight: night } };
+
+  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", waves: 2, next: 1, from: ["east"], warning: true });
+  expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, countdown: 20 } } }, 0).night?.warning).toBe(false);
+  expect(viewOf(start, 0).night).toBeNull();
+});
+
+test("a wave counting down sends no header until it is close", () => {
+  const wave = { from: ["west"], slugs: ["greedy"], crows: 0, after: 30 } as const;
+  const night = { kind: "swarm", waves: [wave], next: 0, countdown: 20 } as const;
+  const before = { ...start, farm: { ...start.farm, secondsLeft: 50.5, tonight: night } };
+  const later = (countdown: number) => ({ ...before, farm: { ...before.farm, secondsLeft: 50.4, tonight: { ...night, countdown } } });
+
+  expect(diff(before, later(19.9), 1)).toBeNull();
+  expect(diff(before, later(2.9), 1)?.header?.night?.warning).toBe(true);
+});

@@ -9,9 +9,10 @@ import { decide } from "./decide";
 /** The bot is player two; its partner, player one, stands near plot A. */
 const partnerAt = { x: -5.6, z: -3.5 };
 const botAt = { x: -3, z: -3.5 };
-const thinkIn = (world: World, dice = 0.9) => decide(viewOf(world, 0), playerIn(world, 1), playerIn(world, 0), dice);
+const thinkIn = (world: World, dice = 0.9, partnerSowed = false) => decide(viewOf(world, 0), playerIn(world, 1), playerIn(world, 0), dice, partnerSowed);
 const world = (farm: Partial<Farm> = {}, bot: Partial<Player> = {}, partner: Partial<Player> = {}) =>
   testWorld({ farm, one: { ...partnerAt, ...partner }, two: { ...botAt, ...bot } });
+const distanceTo = ({ x, z }: { x: number; z: number }) => Math.hypot(x - partnerAt.x, z - partnerAt.z);
 const planted = (index: number, grown = 0, watered = false) =>
   testWorld().farm.tiles.map((tile, at) => (at === index ? { crop: "carrot" as const, grown, watered } : tile));
 
@@ -31,8 +32,21 @@ describe("the bot", () => {
     expect(thinkIn(world({ tiles: planted(5) }, { water: 0 }))).toMatchObject({ kind: "go", to: { x: WELL.x + 1.6, z: WELL.z } });
   });
 
+  test("leaves the last six seeds of a kind for its partner to learn with, until the partner has planted today", () => {
+    const few = world({ seeds: { carrot: 6, tomato: 0, pumpkin: 0 } });
+    expect(thinkIn(few)).not.toMatchObject({ tool: "seeds" });
+    expect(thinkIn(few, 0.9, true)).toMatchObject({ kind: "go", tool: "seeds" });
+    expect(thinkIn(world({ seeds: { carrot: 7, tomato: 0, pumpkin: 0 } }))).toMatchObject({ kind: "go", tool: "seeds" });
+  });
+
+  test("leaves the tile its partner points at or stands next to", () => {
+    const pointing = { angle: Math.atan2(tileCenter(5).z - partnerAt.z, tileCenter(5).x - partnerAt.x), aimDistance: distanceTo(tileCenter(5)) };
+    expect(thinkIn(world({ tiles: planted(5, 2) }, {}, pointing))).not.toMatchObject({ then: { tile: 5 } });
+    expect(thinkIn(world({ tiles: planted(5) }, {}, { ...tileCenter(5), x: tileCenter(5).x + 1 }))).not.toMatchObject({ then: { tile: 5 } });
+  });
+
   test("sows bare soil near its partner, but not plots far away", () => {
-    const intent = thinkIn(world({ seeds: { carrot: 3, tomato: 0, pumpkin: 0 } }));
+    const intent = thinkIn(world({ seeds: { carrot: 3, tomato: 0, pumpkin: 0 } }, {}, {}), 0.9, true);
     expect(intent).toMatchObject({ kind: "go", tool: "seeds", then: { type: "use", tool: "seeds", crop: "carrot" } });
     const tile = intent.kind === "go" && intent.then?.type === "use" ? intent.then.tile : -1;
     expect(Math.hypot(tileCenter(tile).x - partnerAt.x, tileCenter(tile).z - partnerAt.z)).toBeLessThanOrEqual(8);

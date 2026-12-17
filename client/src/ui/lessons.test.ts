@@ -141,3 +141,16 @@ describe("meeting an enemy", () => {
     expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
   });
 });
+
+describe("the bell", () => {
+  const gone = { phase: "day", secondsLeft: 30, report: { ...testWorld().farm.report, orderMet: true } } as const;
+
+  test("is taught at the well once the van has left, and not before", () => {
+    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "E", text: "Ring for the evening", at: WELL });
+    expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
+  });
+
+  test("is learned when anyone rings it", () => {
+    expect(lessonIn({ type: "bellRung", slot: 1 }, 0)).toBe("bell");
+  });
+});

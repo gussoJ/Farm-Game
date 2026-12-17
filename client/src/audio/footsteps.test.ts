@@ -35,7 +35,7 @@ test("being moved across the farm in one frame is not a step", () => {
 
 test("the ground under the feet decides the sound: the field, the paths along it and to the well, or grass", () => {
   expect(surfaceAt(tileCenter(0))).toBe("stepSoil");
-  expect(surfaceAt({ x: 5.4, z: -6.8 })).toBe("stepPath");
+  expect(surfaceAt({ x: 0, z: -5 })).toBe("stepPath");
   expect(surfaceAt({ x: WELL.x, z: WELL.z })).toBe("stepPath");
   expect(surfaceAt({ x: -15, z: 12 })).toBe("stepGrass");
 });

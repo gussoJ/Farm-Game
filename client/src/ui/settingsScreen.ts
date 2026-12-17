@@ -12,7 +12,7 @@ const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: stri
   { keys: ["Left click"], does: "Use a tool, shoot, build or pick up" },
   { keys: ["Shift"], does: "Run" },
   { keys: ["Space"], does: "Dodge, safe from attacks" },
-  { keys: ["E"], does: "Interact. Hold to chop or mend" },
+  { keys: ["E"], does: "Interact. Hold to chop, mend or ring the bell" },
   { keys: ["F"], does: "Show your partner a spot" },
   { keys: ["1", "2", "3", "4"], does: "Seeds, water, weapon, build" },
   { keys: ["1", "3", "4"], does: "Press again for the next one" },

@@ -103,9 +103,6 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
-    // shortcut: the bell borrows the ping until it has a sound of its own.
-    case "bellRung":
-      return "pinged";
     default:
       return event.type;
   }
