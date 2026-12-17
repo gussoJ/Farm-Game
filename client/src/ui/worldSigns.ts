@@ -78,7 +78,7 @@ function createMeetingSign() {
   /** Returns what was met just now, if anything, and whether a meeting is on screen. */
   return (learned: ReadonlySet<string>, { view, screenAt }: WorldSignState): { readonly met: string | null; readonly showing: boolean } => {
     const now = performance.now();
-    if (shown && now > shown.until) shown = null;
+    if (shown && (now > shown.until || view.phase !== "night")) shown = null;
     const fresh = shown ? null : view.phase === "night" ? meetingFor(view, (spot) => isInWindow(screenAt(spot)), learned) : null;
     if (fresh) {
       shown = { meeting: fresh, until: now + MEETING_MS, at: { x: 0, z: 0 } };
