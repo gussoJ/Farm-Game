@@ -168,9 +168,9 @@ function canGetAway(world: World, player: Player): boolean {
 /** True if a slug neither moved, ate nor chewed this tick, though there is always a crop, an exit or a player to go for. */
 function hasIdleSlug(before: World, { farm, players }: World): boolean {
   if (farm.phase !== "night" || players.every(({ hp }) => hp === 0)) return false;
-  return farm.slugs.some(({ id, x, z, eating }) => {
+  return farm.slugs.some(({ id, x, z, act, since, meal }) => {
     const old = before.farm.slugs.find((slug) => slug.id === id);
-    return old?.x === x && old.z === z && old.eating === eating;
+    return old?.x === x && old.z === z && old.act === act && old.since === since && old.meal === meal;
   });
 }
 
@@ -245,7 +245,9 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
     delivered: true, vanArrived: true, vanLeft: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
-    shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true, hurt: true,
+    shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
+    windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
+    nightKind: true, waveComing: true, waveCame: true,
   };
   // shortcut: nothing makes hazards until the new enemies arrive; drop this exception then.
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "hurt")).toEqual([]);

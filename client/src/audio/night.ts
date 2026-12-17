@@ -5,9 +5,9 @@ import type { LoopName } from "./sounds";
 /** Crows that just came in over the fence, or that dare to come back after a hit. */
 export function calling(before: readonly Crow[], now: readonly Crow[]): readonly Crow[] {
   if (before === now) return [];
-  return now.filter(({ id, scared }) => {
+  return now.filter(({ id, act }) => {
     const last = before.find((crow) => crow.id === id);
-    return !last || (last.scared > 0 && scared === 0);
+    return !last || (last.act === "flee" && act !== "flee");
   });
 }
 
@@ -20,6 +20,6 @@ export function nightLoops(
   return {
     wings: nearest(listener, crows.filter(({ height }) => height > 0)) ?? null,
     // Off the field there are no crops, so a slug that eats there is eating a wall.
-    chew: nearest(listener, slugs.filter((slug) => slug.eating > 0 && tileAt(slug) === null)) ?? null,
+    chew: nearest(listener, slugs.filter((slug) => slug.act === "eat" && tileAt(slug) === null)) ?? null,
   };
 }
