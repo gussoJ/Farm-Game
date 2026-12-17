@@ -58,6 +58,8 @@ export const SPAWN_Z = -4.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
+/** Most meters one tick pushes a player out of their partner: a gentle nudge, not a shove. */
+export const CROWD_PUSH = 0.04;
 /** Full health. */
 export const PLAYER_MAX_HP = 100;
 /** Crawling speed while downed, in meters per second. */
