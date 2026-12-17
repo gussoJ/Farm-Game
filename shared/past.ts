@@ -12,8 +12,8 @@ export function lagTicks({ lag }: Pick<Player, "lag">): number {
   return Math.min(LAG.most, Math.max(0, Math.ceil(lag - 1e-9)));
 }
 
-function placesOf({ slugs, crows }: Farm): Moment["enemies"] {
-  return [...slugs, ...crows].map(({ id, x, z }) => ({ id, x, z }));
+function placesOf({ slugs, crows, beetles, spitters }: Farm): Moment["enemies"] {
+  return [...slugs, ...crows, ...beetles, ...spitters].map(({ id, x, z }) => ({ id, x, z }));
 }
 
 /** Where `slot` sees each enemy right now. Enemies without a past are where they are. */
@@ -38,7 +38,11 @@ export function noteSeen(world: World, slot: Slot, seen: number | undefined, tic
 
 function hurt(player: Player, hazard: Hazard): Player {
   const hp = Math.max(0, player.hp - hazard.damage);
-  const knock = { x: Math.cos(hazard.angle) * HIT.knock, z: Math.sin(hazard.angle) * HIT.knock };
+  const side = Math.sign(Math.cos(hazard.angle) * (player.z - hazard.z) - Math.sin(hazard.angle) * (player.x - hazard.x)) || 1;
+  const along = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : hazard.angle;
+  const angle = hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : along;
+  const meters = hazard.throws ?? HIT.knock;
+  const knock = { x: Math.cos(angle) * meters, z: Math.sin(angle) * meters };
   const hurtPlayer = { ...player, hp, knock, safe: HIT.safeTicks };
   return hp > 0 ? hurtPlayer : { ...hurtPlayer, firing: false, tapped: false, reviving: false, chopping: null, repairing: null };
 }

@@ -193,12 +193,14 @@ describe("shooting", () => {
     expect(crawled(1)).toBeGreaterThan(crawled(5));
   });
 
-  test("crows are hit at any height, by seeds, bolts and bursts", () => {
+  test("crows within reach are hit by seeds, bolts and bursts, and shots pass below crows circling high", () => {
     for (const tool of ["shooter", "crossbow", "mortar"] as const) {
-      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, act: "leave", full: true, slowed: 9 })];
-      const after = run(tap(armed({ tool, aimDistance: 5 }, { crows })), 0.9);
+      const crow = aCrow({ x: 5, z: origin.z, height: CROW.carryHeight, act: "carry", loot: "carrot", full: true, slowed: 9 });
+      const low = run(tap(armed({ tool, aimDistance: 5 }, { crows: [crow] })), 0.9);
+      const high = run(tap(armed({ tool, aimDistance: 5 }, { crows: [{ ...crow, height: CROW.height, act: "leave", loot: null }] })), 0.9);
 
-      expect(after.events).toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));
+      expect(low.events).toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));
+      expect(high.events).not.toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));
     }
   });
 

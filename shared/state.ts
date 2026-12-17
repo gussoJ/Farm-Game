@@ -71,6 +71,12 @@ export interface Hazard extends Point {
   /** The enemy whose attack this is. */
   readonly by: number;
   readonly angle: number;
+  /** Meters it throws a player. Left out: HIT.knock. */
+  readonly throws?: number;
+  /** A ring that throws players away from its middle rather than along `angle`. */
+  readonly outward?: boolean;
+  /** Throws players to whichever side of `angle` they stand on, out of the way of what is coming. */
+  readonly aside?: boolean;
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -104,10 +110,16 @@ export interface Slug extends Point {
   readonly staggered?: number;
   /** Seconds since it was last hit. Its poise comes back after POISE.back. */
   readonly sinceHit?: number;
+  /** While `farm.secondsLeft` is above this, `foe` is the one who shot it. Left out: never shot. */
+  readonly foeUntil?: number;
+  /** This windup or leap is a bold slug's second try after a miss: quicker, and no third. */
+  readonly again?: boolean;
+  /** A day-one slug, teaching the short lunge before bold slugs leap. */
+  readonly lunges?: boolean;
 }
 
 /** What a crow is doing. */
-export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave";
+export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave" | "call";
 
 export interface Crow extends Point {
   readonly id: number;
@@ -135,17 +147,84 @@ export interface Crow extends Point {
   readonly staggered?: number;
   /** Seconds since it was last hit. Its poise comes back after POISE.back. */
   readonly sinceHit?: number;
+  /** The Magpie Queen: never lands, marks three crops at once and calls for help. */
+  readonly queen?: boolean;
+  /** The queen's marked tiles, dived at in this order. */
+  readonly marks?: readonly number[];
+  /** The queen has called her two crows. */
+  readonly called?: boolean;
+}
+
+/** What a beetle is doing. Staggered is not an act: see `staggered`. */
+export type BeetleAct = "march" | "scrape" | "charge" | "flipped" | "raise" | "slam" | "open" | "hurt" | "dig";
+
+/** The heavy one. Armored but in the back, charges, and slams whoever crowds it. */
+export interface Beetle extends Point {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: BeetleAct;
+  readonly since: number;
+  /** Which way it faces, or charges. */
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  /** Old Ironback. */
+  readonly elite: boolean;
+  /** Charges made in a row. Old Ironback turns over only on its last. */
+  readonly charges: number;
+  /** Seconds someone has stood within slam reach. */
+  readonly crowded: number;
+  readonly foe: Slot | null;
+  /** See Slug.foeUntil. */
+  readonly foeUntil?: number;
+}
+
+/** What a spitter is doing. */
+export type SpitterAct = "creep" | "back" | "swell" | "spit" | "hurt";
+
+/** The one that keeps you moving: stays away and spits where you will be. */
+export interface Spitter extends Point {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: SpitterAct;
+  readonly since: number;
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  readonly foe: Slot | null;
+  /** See Slug.foeUntil. */
+  readonly foeUntil?: number;
+}
+
+/** Something thrown in an arc: a spitter's glob, or a clod from Old Ironback. It hurts where it lands. */
+export interface Lob {
+  readonly id: number;
+  readonly kind: "glob" | "clod";
+  readonly from: Point;
+  readonly to: Point;
+  /** Seconds since it was thrown. */
+  readonly since: number;
+  /** Seconds it flies in all. */
+  readonly seconds: number;
+  /** Who threw it. */
+  readonly by: number;
 }
 
 /** The ways into the farm through the fence. */
 export type { EntranceId };
 
-/** Kinds of enemy, for the tables of poise and weak points. Beetles and spitters come in phase 2. */
-export type EnemyKind = "slug" | "crow";
+/** Kinds of enemy, for the tables of poise, weak points and targets. */
+export type EnemyKind = "slug" | "crow" | "beetle" | "spitter";
 /** Where a hit landed: on a weak point, on armor, or anywhere else. */
 export type Spot = "weak" | "armor" | "plain";
 
-/** A patch on the ground that slows what walks through it: a mortar's pulp, later a spitter's puddle. */
+/** A patch on the ground that slows what walks through it: a mortar's pulp slows enemies, a spitter's puddle players. */
 export interface Patch extends Point {
   readonly id: number;
   readonly kind: "pulp" | "spit";
@@ -159,6 +238,23 @@ export interface Patch extends Point {
 /** What sort of attack a night is. */
 export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege";
 
+/** Small groups with a point, from day 4 on. See docs/PHASE2.md section 6. */
+export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen";
+
+export interface Squad {
+  readonly kind: SquadKind;
+  readonly from: EntranceId;
+  readonly slugs: readonly Temper[];
+  readonly beetles: number;
+  readonly spitters: number;
+  readonly crows: number;
+  /** Seconds it comes after the rest of its wave: it starts that much further out. */
+  readonly late: number;
+}
+
+/** The two bosses, every fifth night. */
+export type EliteId = "ironback" | "queen";
+
 /** A group of enemies that comes in together. */
 export interface Wave {
   readonly from: readonly EntranceId[];
@@ -166,11 +262,17 @@ export interface Wave {
   readonly crows: number;
   /** Seconds after the last wave began, at the latest. */
   readonly after: number;
+  /** Squads on top of the loose slugs and crows. Left out: none. */
+  readonly squads?: readonly Squad[];
+  /** The night's elite comes with this wave. */
+  readonly elite?: EliteId;
 }
 
 /** The plan for a night, made at dusk. The same for both players, and saved. */
 export interface Night {
   readonly kind: NightKind;
+  /** The elite that ends this night, if it is a fifth one. */
+  readonly elite?: EliteId;
   readonly waves: readonly Wave[];
   /** Index of the next wave to come. Equal to the number of waves once all have come. */
   readonly next: number;
@@ -252,11 +354,14 @@ export interface Farm {
   readonly walls: number;
   readonly structures: readonly Structure[];
   readonly slugs: readonly Slug[];
-  /** Slugs and crows of tonight's waves that have not come yet. */
+  /** Slugs, beetles and spitters of tonight's waves that have not come yet, and crows. */
   readonly slugsToCome: number;
   readonly crows: readonly Crow[];
   readonly crowsToCome: number;
   readonly patches: readonly Patch[];
+  readonly beetles: readonly Beetle[];
+  readonly spitters: readonly Spitter[];
+  readonly lobs: readonly Lob[];
   /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
   readonly tonight: Night | null;
   readonly report: Report;
@@ -423,10 +528,10 @@ export type GameEvent =
   /** A crossbow bolt killed and flies on from `from` to `to`. */
   | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point)
   | { readonly type: "eaten"; readonly tile: number }
-  /** A slug rears up. It lunges along `angle` 0.7 s later; the angle is fixed after 0.45 s. */
-  | ({ readonly type: "windup"; readonly id: number; readonly angle: number } & Point)
-  /** A slug lunges 3 m along `angle`, from here. */
-  | ({ readonly type: "lunged"; readonly id: number; readonly angle: number } & Point)
+  /** A slug rears up. It lunges `meters` along `angle` after `seconds`; see SLUG and LEAP for when the angle is fixed. */
+  | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)
+  /** A slug lunges `meters` along `angle`, from here. */
+  | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or meal. */
   | { readonly type: "interrupted"; readonly id: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
@@ -442,7 +547,22 @@ export type GameEvent =
   /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. */
   | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number } & Point)
   /** Dusk: what tonight brings, and where the first wave comes in. */
-  | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[] }
+  | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[]; readonly elite?: EliteId }
+  /** A beetle lowers its horn to charge along `angle`, fixed after BEETLE.lockSeconds. */
+  | ({ readonly type: "scraped"; readonly id: number; readonly angle: number } & Point)
+  /** A charging beetle ran into something solid and turned over, or hit a wall. */
+  | ({ readonly type: "crashed"; readonly id: number; readonly flipped: boolean } & Point)
+  /** A beetle raises its shell; it comes down 0.8 s later in a ring. */
+  | ({ readonly type: "raised"; readonly id: number } & Point)
+  | ({ readonly type: "slammed"; readonly id: number } & Point)
+  /** A spitter's throat swells: it spits in 0.8 s. */
+  | ({ readonly type: "swelled"; readonly id: number } & Point)
+  /** A glob or clod landed. */
+  | ({ readonly type: "splashed"; readonly id: number; readonly kind: Lob["kind"] } & Point)
+  /** A spitter's glob stopped a turret. */
+  | { readonly type: "jammed"; readonly turret: number }
+  /** The Magpie Queen called two crows. */
+  | ({ readonly type: "called"; readonly id: number } & Point)
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
   | { readonly type: "waveComing"; readonly wave: number; readonly from: readonly EntranceId[]; readonly seconds: number }
   /** Wave `wave` has arrived. */
@@ -513,6 +633,9 @@ export function newFarm(seed: number): Farm {
     crows: [],
     crowsToCome: 0,
     patches: [],
+    beetles: [],
+    spitters: [],
+    lobs: [],
     tonight: null,
     report: EMPTY_REPORT,
     bell: null,

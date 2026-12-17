@@ -1,6 +1,6 @@
 import { stepWorld } from "./simulation";
-import { type Crow, EMPTY_TILE, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
-import { CROW, DAY_SECONDS, NIGHT_SECONDS, SLUG, TICK_HZ, WALL } from "./tuning";
+import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
+import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SLUG, TICK_HZ, WALL } from "./tuning";
 
 /** A farm with nothing planted, so tests only meet the crops they put there. */
 export function bareFarm(): Farm {
@@ -42,6 +42,14 @@ export function aSlug(changes: Partial<Slug> = {}): Slug {
 
 export function aCrow(changes: Partial<Crow> = {}): Crow {
   return { id: 2, x: 0, z: 0, hp: CROW.hp, height: CROW.height, act: "arrive", since: 0, angle: 0, target: null, loot: null, scares: 0, full: false, slowed: 0, ...changes };
+}
+
+export function aBeetle(changes: Partial<Beetle> = {}): Beetle {
+  return { id: 4, x: 0, z: 0, hp: BEETLE.hp, maxHp: BEETLE.hp, act: "march", since: 0, angle: 0, slowed: 0, elite: false, charges: 0, crowded: 0, foe: null, ...changes };
+}
+
+export function aSpitter(changes: Partial<Spitter> = {}): Spitter {
+  return { id: 5, x: 0, z: 0, hp: SPITTER.hp, maxHp: SPITTER.hp, act: "creep", since: 0, angle: 0, slowed: 0, foe: null, ...changes };
 }
 
 export function aStructure(changes: Partial<Structure> = {}): Structure {
