@@ -63,10 +63,9 @@ const COUNT = CORNERS.length;
 /** Shortest way between every two corners, row by row. Obstacles never move, so this is worked out once. */
 const BETWEEN: Float64Array = (() => {
   const known = new Float64Array(COUNT * COUNT);
-  CORNERS.forEach((from, row) =>
-    CORNERS.forEach((to, column) => {
+  CORNERS.forEach((from, row) => { CORNERS.forEach((to, column) => {
       known[row * COUNT + column] = row === column ? 0 : isClear(from, to) ? distance(from, to) : Infinity;
-    }),
+    }); },
   );
   // Floyd and Warshall: plain loops, because this runs while a server starts.
   for (let through = 0; through < COUNT; through += 1) {
