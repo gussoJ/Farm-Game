@@ -56,22 +56,20 @@ export function createWindmill(model: BufferGeometry) {
   };
 }
 
-/** Lets instanced plants lean in slow waves that cross the farm. All the work is on the graphics card. */
-export function swaying(material: MeshToonMaterial): MeshToonMaterial {
+export function blow(seconds: number): void {
+  wind.value += seconds;
+}
+
+/** The same lean for plants baked into one mesh in world space: `lift` is each point's height above its plant's ground. */
+export function swayingBaked(material: MeshToonMaterial): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
     shader.uniforms["wind"] = wind;
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace(
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;\nattribute float lift;").replace(
       "#include <begin_vertex>",
       /* glsl */ `#include <begin_vertex>
-      vec3 root = instanceMatrix[3].xyz;
-      float gust = sin(wind * 1.5 + root.x * 0.55 + root.z * 0.3) + 0.4 * sin(wind * 3.7 + root.x * 1.9 - root.z);
-      // Turned back into the plant's own directions, so the whole lawn leans the same way.
-      transformed += vec3(instanceMatrix[0].x, instanceMatrix[1].x, instanceMatrix[2].x) * gust * max(0.0, position.y) * ${LEAN.toFixed(3)};`,
+      float gust = sin(wind * 1.5 + position.x * 0.55 + position.z * 0.3) + 0.4 * sin(wind * 3.7 + position.x * 1.9 - position.z);
+      transformed.x += gust * lift * ${LEAN.toFixed(3)};`,
     );
   };
   return material;
-}
-
-export function blow(seconds: number): void {
-  wind.value += seconds;
 }

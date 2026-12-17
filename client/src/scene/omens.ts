@@ -4,7 +4,7 @@ import { ENTRANCES, type EntranceId } from "../../../shared/world";
 import { merge, type Models, skinnedIn } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
-import { copies } from "./chunks";
+import { baked } from "./chunks";
 import type { Plan } from "./land";
 
 /** How hard the trees shake when pests gather behind them, and how fast that dies down, per second. */
@@ -44,13 +44,12 @@ function rustling(): { readonly material: MeshToonMaterial; readonly strength: {
   const clock = { value: 0 };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { rustle: strength, rustleClock: clock });
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float rustle;\nuniform float rustleClock;").replace(
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float rustle;\nuniform float rustleClock;\nattribute float lift;").replace(
       "#include <begin_vertex>",
       /* glsl */ `#include <begin_vertex>
-      vec3 root = instanceMatrix[3].xyz;
-      float shake = sin(rustleClock * ${RUSTLE.rate.toFixed(1)} + root.x * 1.7 + root.z) + 0.5 * sin(rustleClock * 33.0 + root.z * 2.3);
-      transformed.x += shake * rustle * max(0.0, position.y) * ${RUSTLE.lean.toFixed(3)};
-      transformed.z += shake * rustle * max(0.0, position.y) * ${(RUSTLE.lean * 0.6).toFixed(3)};`,
+      float shake = sin(rustleClock * ${RUSTLE.rate.toFixed(1)} + position.x * 0.4 + position.z * 0.3) + 0.5 * sin(rustleClock * 33.0 + position.z * 0.5);
+      transformed.x += shake * rustle * lift * ${RUSTLE.lean.toFixed(3)};
+      transformed.z += shake * rustle * lift * ${(RUSTLE.lean * 0.6).toFixed(3)};`,
     );
   };
   return { material, strength, clock };
@@ -62,7 +61,7 @@ export function createOmens(models: Models, byWay: readonly Plan[], danger: Floa
   const ways: Way[] = ENTRANCES.map(() => ({ warned: false, rustle: 0, since: 0, glow: 0, flight: -1 }));
   const shakers = byWay.map((plan) => {
     const shaker = rustling();
-    for (const [model, spots] of Object.entries(plan)) group.add(copies(models.prop(model), spots, shaker.material));
+    group.add(baked(Object.entries(plan).map(([model, spots]) => ({ geometry: models.prop(model), spots })), shaker.material, { chunked: false }));
     return shaker;
   });
   const birds = new InstancedMesh(birdShape(models), toonMaterial(), FLOCK * ENTRANCES.length);

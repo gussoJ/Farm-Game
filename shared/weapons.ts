@@ -41,11 +41,12 @@ export function gunOf(weapon: Weapon, { weapons }: Pick<Farm, "weapons">): Gun |
   return { damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow" };
 }
 
-/** Shots left for a weapon. */
+/** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */
 export function ammoFor(weapon: Weapon, byproducts: CropCounts): number {
-  return weapon === "shooter" ? Infinity : byproducts[AMMO[weapon]];
+  return weapon === "shooter" ? Number.POSITIVE_INFINITY : byproducts[AMMO[weapon]];
 }
 
+/** Uses up the weapon's own ammo. The Seed Shooter spends nothing, so what the farm grew is kept for the others. */
 function spendAmmo(weapon: Weapon, byproducts: CropCounts): CropCounts {
   if (weapon === "shooter") return byproducts;
   return { ...byproducts, [AMMO[weapon]]: byproducts[AMMO[weapon]] - 1 };

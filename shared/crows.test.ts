@@ -100,3 +100,15 @@ describe("a crow", () => {
     expect(after.farm.crows).toEqual([]);
   });
 });
+
+describe("a raid", () => {
+  test("has its crows mark in turns, so there is always one to stop", () => {
+    const start = haunted({});
+    const two = { ...start.farm, crows: [aCrow({ id: 2, x: -15, z: 0 }), aCrow({ id: 5, x: 15, z: 0 })], tonight: { kind: "raid" as const, waves: [], next: 0, countdown: 0 } };
+    const frames = film({ ...start, farm: two }, 20);
+    const busy = (crow: Crow) => crow.act === "mark" || crow.act === "dive" || crow.act === "peck";
+
+    expect(Math.max(...frames.map(({ farm }) => farm.crows.filter(busy).length))).toBe(1);
+    expect(frames.flatMap((frame) => frame.events).filter((event) => event.type === "marked").length).toBeGreaterThanOrEqual(2);
+  });
+});

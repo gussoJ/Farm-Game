@@ -34,6 +34,7 @@ import { OutlinePass } from "./outlinePass";
 import { WORKBENCH } from "../../../shared/tuning";
 import { LANTERNS } from "./layout";
 import { ladderFor, newScaler, qualityFor, samplesFor, scalerStep } from "./resolution";
+import { HOLE, seeThrough } from "./seeThrough";
 import { CAMERA_OFFSET, cameraGoal } from "./view";
 import { SoftBloomPass } from "./softBloom";
 
@@ -55,7 +56,9 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
   high: { outlines: true, bloom: true, shadowPixels: 2048 },
 };
 /** The title shot: from the south-east corner over the plots, the kitchen and the barn to the windmill. */
-const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2 } as const;
+const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2, haze: 1.8 } as const;
+/** Height of a farmer's middle, in meters: what must stay visible behind trees. */
+const PLAYER_MIDDLE = 0.9;
 const STILL: Offset = { x: 0, y: 0 };
 /** Height of a lantern's glass, in meters (see tools/models/world.mjs). */
 const LANTERN_HEIGHT = 1.62;
@@ -208,6 +211,18 @@ export function createStage(canvas: HTMLCanvasElement) {
     sun.position.copy(sun.target.position).add(SUN_OFFSET);
   }
 
+  const buffer = new Vector2();
+  const onScreen = new Vector3();
+  /** Puts the see-through hole over the player, in the drawing buffer's pixels. */
+  function holeAround(player: Point): void {
+    renderer.getDrawingBufferSize(buffer);
+    onScreen.set(player.x, PLAYER_MIDDLE, player.z).project(camera);
+    seeThrough.center.value.set(((onScreen.x + 1) / 2) * buffer.x, ((onScreen.y + 1) / 2) * buffer.y);
+    seeThrough.depth.value = onScreen.z * 0.5 + 0.5;
+    seeThrough.radius.value = HOLE.radius * buffer.y;
+    seeThrough.soft.value = HOLE.soft * buffer.y;
+  }
+
   function draw(phase: Phase, seconds: number, shake: Offset): void {
     tune();
     blendMood(MOODS[phase], seconds);
@@ -268,6 +283,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       camera.lookAt(focus);
       fog.near = FOG.near * zoom;
       fog.far = FOG.far * zoom;
+      camera.updateMatrixWorld();
+      holeAround(target);
       draw(phase, seconds, shake);
     },
 
@@ -277,6 +294,10 @@ export function createStage(canvas: HTMLCanvasElement) {
       focus.set(TITLE_VIEW.at.x, 0, TITLE_VIEW.at.z);
       camera.position.set(TITLE_VIEW.from.x + drift * TITLE_VIEW.drift, TITLE_VIEW.from.y, TITLE_VIEW.from.z - drift * TITLE_VIEW.drift * 0.5);
       camera.lookAt(focus.x, TITLE_VIEW.at.y, focus.z);
+      seeThrough.center.value.set(-1e4, -1e4);
+      // The title looks far over the land, so its haze starts further out than in play.
+      fog.near = FOG.near * TITLE_VIEW.haze;
+      fog.far = FOG.far * TITLE_VIEW.haze;
       draw("morning", seconds, STILL);
     },
   };
