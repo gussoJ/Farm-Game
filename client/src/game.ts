@@ -236,11 +236,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       focus: at,
       aim: pointing.aim,
       actors,
-      slugs: view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, eating: slug.eating > 0, full: slug.full, slowed: slug.slowed > 0 })),
+      slugs: view.slugs.map((slug) => ({ ...spotOf(slug), id: slug.id, eating: slug.act === "eat", full: slug.full, slowed: slug.slowed > 0 })),
       crows: view.crows.map((crow) => ({
         ...spotOf(crow),
         ...{ id: crow.id, height: crow.height, full: crow.full },
-        ...{ eating: crow.eating > 0, scared: crow.scared > 0, slowed: crow.slowed > 0 },
+        ...{ eating: crow.act === "peck", scared: crow.act === "flee", slowed: crow.slowed > 0 },
       })),
       structures: view.structures,
       weapons: view.weapons,
