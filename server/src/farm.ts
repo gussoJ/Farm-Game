@@ -15,7 +15,7 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
-import { newFarm, newPlayer, type Player, type Slot, type World } from "../../shared/state";
+import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
   DAY_SECONDS,
@@ -26,6 +26,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
+import { gearedFor } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -33,6 +34,11 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: how many times faster day and dusk, or the night, pass. Never set on the live server. */
   readonly DEV_DAY_SPEED?: string;
   readonly DEV_NIGHT_SPEED?: string;
+  /** Local testing only: how many times faster dusk passes. Left out, dusk goes at DEV_DAY_SPEED. */
+  readonly DEV_DUSK_SPEED?: string;
+  /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
+  readonly DEV_START_DAY?: string;
+  readonly DEV_SEED?: string;
 }
 
 interface Save {
@@ -144,7 +150,7 @@ export class FarmServer extends Server<Env> {
     const previous = seated.find((each) => each.slot === slot);
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
-    const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
+    const world = this.world ?? { farm: this.newDevFarm(), players: [], shots: [], events: [] };
     const known = this.away.get(token) ?? newPlayer(slot, name);
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
     const player: Player = { ...known, x, z, slot, name };
@@ -194,9 +200,19 @@ export class FarmServer extends Server<Env> {
     this.published = this.world;
   }
 
+  private newDevFarm(): Farm {
+    const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
+    return gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+  }
+
+  private speedOf(phase: Phase): number {
+    const { DEV_DAY_SPEED: day, DEV_DUSK_SPEED: dusk, DEV_NIGHT_SPEED: night } = this.env;
+    return Number((phase === "night" ? night : phase === "dusk" ? (dusk ?? day) : day) ?? 1);
+  }
+
   private fastForward(world: World): World {
     const { farm } = world;
-    const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
+    const speed = this.speedOf(farm.phase);
     if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
     // Stops just short of the moment the van comes, because jumping over it would skip the van's pay.
     const vanComes = DAY_SECONDS - vanArrives(farm) + 0.01;
