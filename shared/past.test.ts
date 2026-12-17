@@ -167,7 +167,8 @@ describe("a player's shot", () => {
     // West of the boulder, flying east.
     const stopped = flyShots(at(10, 3), 0.5);
     expect(stopped.shots).toEqual([]);
-    expect(stopped.events).toEqual([{ type: "blocked", slot: 0, x: expect.closeTo(11.5, 1), z: 3 }]);
+    expect(stopped.events).toMatchObject([{ type: "blocked", slot: 0, z: 3 }]);
+    expect(stopped.events[0]?.type === "blocked" && stopped.events[0].x).toBeCloseTo(11.5, 1);
     expect(flyShots(at(10, 11.4), 0.3).shots).toHaveLength(1);
   });
 });
