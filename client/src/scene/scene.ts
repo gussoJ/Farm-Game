@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
+import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
@@ -18,6 +18,7 @@ import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
 import { createStep, spotAtBoard, spotBeside } from "./gait";
+import { createGarden } from "./garden";
 import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
@@ -85,6 +86,10 @@ export interface Frame {
   readonly crate: DishCounts;
   /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
   readonly impacts: readonly Impact[];
+  /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
+  readonly thorns?: readonly Thorn[];
+  readonly finds?: readonly Find[];
+  readonly compost?: number;
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -125,6 +130,18 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const field = createField(models, (at) => {
     effects.glint(at);
   });
+  const garden = createGarden(models, {
+    steam: (at) => {
+      effects.steam(at);
+    },
+    glint: (at) => {
+      effects.shine(at);
+    },
+    scent: (from, to) => {
+      effects.scent(from, to);
+    },
+  });
+  let grown: { tiles: readonly Tile[]; thorns: readonly Thorn[] } = { tiles: [], thorns: [] };
   const bonds = createBonds((from, to) => {
     effects.bond(tileCenter(from), tileCenter(to));
   });
@@ -166,7 +183,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, slime.mesh, slugs.group, crows.group, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -215,6 +232,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "eaten":
         slugs.burp(tileCenter(event.tile));
+        break;
+      case "pricked":
+        garden.pricked(event, grown);
         break;
       case "stole":
         effects.snatch(event.tile);
@@ -416,6 +436,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
       }
       bonds.update(frame.tiles, seconds);
+      grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
+      garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
       field.update(frame.tiles, frame.highlight, seconds);
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
@@ -458,6 +480,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       // Nothing has put a shadow patch yet on the first title, and an empty patch list draws them all at the farm's middle.
       shadows.clear();
       field.update(SHOW_TILES, null, seconds);
+      garden.update({ tiles: SHOW_TILES, thorns: [], finds: [], compost: 1, enemies: [] }, seconds);
       scenery.update(false, seconds);
       kitchen.begin(seconds);
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);

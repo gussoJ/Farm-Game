@@ -1,7 +1,7 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
 import type { CropId, DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
-import { KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
+import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
 import type { KickedUp } from "../farmer";
@@ -40,6 +40,11 @@ const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
 const POUR_SECONDS = 0.28;
 /** Speed of sparks leaving the barrel, and of what a hit throws onward, in meters per second. */
 const SPARK_SPEED = 4;
+/** Top of the compost heap, and how fast things thrown in fly, in meters and meters per second. */
+const HEAP_TOP = 0.8;
+const THROW_SPEED = 2.6;
+/** Speed of a marigold's smell toward a slug, in meters per second. */
+const SCENT_SPEED = 1.6;
 const HIT_PUSH = 1.4;
 const KILL_PUSH = 1.8;
 
@@ -191,6 +196,18 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         solid.emit(SOLID.dirt, at);
         solid.emit(SOLID.leaves, at);
         break;
+      case "fed":
+        solid.emit(SOLID.mulch, at);
+        puffs.emit(PUFFS.dust, at);
+        break;
+      case "uprooted":
+        solid.emit(SOLID.leaves, at);
+        solid.emit(SOLID.dirt, at);
+        break;
+      case "puffed":
+        puffs.emit(PUFFS.spores, at.setY(SLUG_MIDDLE));
+        solid.emit(SOLID.mulch, at.setY(SOIL));
+        break;
       case "eaten":
         solid.emit(SOLID.leaves, at);
         solid.emit(SOLID.dirt, at);
@@ -236,6 +253,14 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     puffs.emit(PUFFS.dust, at.setY(SOIL));
   }
 
+  function found(event: Extract<GameEvent, { type: "found" }>): void {
+    above(event, SOIL);
+    glowing.emit(GLOWING.ready, at);
+    if (event.kind === "mushrooms") glowing.emit(GLOWING.revived, hands(event.slot, from).setY(SOIL));
+    else if (event.kind === "crate") solid.emit(SOLID.seeds, hands(event.slot, from));
+    else solid.emit(SOLID.splinters, at);
+  }
+
   function toPlayer(event: PlayerEvent, own: boolean): void {
     switch (event.type) {
       case "shot":
@@ -259,6 +284,24 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         break;
       case "bought":
         solid.emit(SOLID.seeds, hands(event.slot, at));
+        break;
+      case "pricked":
+        solid.emit(SOLID.prick, above(event, SLUG_MIDDLE));
+        solid.emit(SOLID.goo, at);
+        break;
+      case "composted":
+        hands(event.slot, from);
+        push.set(COMPOST_HEAP.x - from.x, 0, COMPOST_HEAP.z - from.z).setLength(THROW_SPEED);
+        solid.emit(SOLID.leaves, from, push);
+        solid.emit(SOLID.mulch, above(COMPOST_HEAP, HEAP_TOP));
+        puffs.emit(PUFFS.steam, at);
+        break;
+      case "sown":
+        solid.emit(SOLID.dirt, above(squareCenter(event.square), SOIL));
+        puffs.emit(PUFFS.dust, at);
+        break;
+      case "found":
+        found(event);
         break;
       case "boughtTech":
         glowing.emit(GLOWING.ready, hands(event.slot, at));
@@ -321,6 +364,18 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Pulp drips off a tomato in flight, so its arc can be followed. */
     drip: (spot: Vector3, seconds: number): void => {
       if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
+    },
+    /** Something lying on the farm catches the light. */
+    shine(spot: Point): void {
+      glowing.emit(GLOWING.glint, above(spot, SOIL * 2));
+    },
+    steam(spot: Point): void {
+      puffs.emit(PUFFS.heap, above(spot, HEAP_TOP));
+    },
+    /** A marigold's smell drifts at a slug. */
+    scent(from: Point, to: Point): void {
+      push.set(to.x - from.x, 0, to.z - from.z).setLength(SCENT_SPEED);
+      puffs.emit(PUFFS.scent, above(from, SLUG_MIDDLE), push);
     },
     /** A mote off a golden crop. */
     glint(spot: Point): void {
