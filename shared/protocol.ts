@@ -64,8 +64,8 @@ const isOneOf =
   (value: unknown): value is T =>
     typeof value === "string" && Object.hasOwn(names, value);
 const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true };
-const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, wall: true };
-const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, ...BUILDABLES });
+const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, blunderbuss: true, wall: true };
+const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, ...BUILDABLES });
 const isBuildable = isOneOf(BUILDABLES);
 const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);

@@ -41,8 +41,8 @@ export function createShake(isOn: () => boolean) {
 export function createHitStop(isOn: () => boolean) {
   let left = 0;
   return {
-    start(): void {
-      if (isOn()) left = HIT_STOP_SECONDS;
+    start(seconds = HIT_STOP_SECONDS): void {
+      if (isOn()) left = Math.max(left, seconds);
     },
     /** How much of `seconds` the frozen things get to see. */
     pass(seconds: number): number {

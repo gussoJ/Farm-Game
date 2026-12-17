@@ -32,7 +32,7 @@ export function slotView(slot: ToolSlot, held: Tool, last: Tool | null, view: Vi
 
 /** The byproducts a weapon can shoot. Asks the real rule, so the two cannot disagree. */
 export function ammoOf(weapon: Weapon): readonly CropId[] {
-  return CROP_IDS.filter((crop) => ammoFor(weapon, { ...NO_CROPS, [crop]: 1 }) > 0);
+  return weapon === "shooter" ? [] : CROP_IDS.filter((crop) => ammoFor(weapon, { ...NO_CROPS, [crop]: 1 }) > 0);
 }
 
 interface Stock {
@@ -62,10 +62,7 @@ function leftOf(tool: Tool, view: View): number {
 }
 
 export function labelFor(tool: Tool, view: View): string {
-  if (tool === "shooter") {
-    const stocks = ammoIn(tool, view.byproducts).map(({ crop, count }) => `${BYPRODUCT_NAMES[crop]} ${count}`);
-    return `${WEAPON_NAMES[tool]}. Shoots any ammo: ${stocks.join(", ")}`;
-  }
+  if (tool === "shooter") return `${WEAPON_NAMES[tool]}. Never runs out`;
   if (isWeapon(tool)) return `${WEAPON_NAMES[tool]}, level ${view.weapons[tool]}. Shoots ${ammoName(tool)}, ${leftOf(tool, view)} left`;
   return isBuildable(tool) ? `${BUILD_NAMES[tool]}, ${leftOf(tool, view)} to place` : "";
 }

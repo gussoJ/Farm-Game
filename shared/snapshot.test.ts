@@ -145,7 +145,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       ...start.farm,
       day: 12,
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
-      weapons: { crossbow: 2, mortar: 1 },
+      weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
@@ -232,4 +232,22 @@ test("a wave counting down sends no header until it is close", () => {
 
   expect(diff(before, later(19.9), 1)).toBeNull();
   expect(diff(before, later(2.9), 1)?.header?.night?.warning).toBe(true);
+});
+
+test("mortar pulp is not sent again while it lies, only once when it dries", () => {
+  const pulp = { id: 99, kind: "pulp" as const, radius: 2, seconds: 4, dries: NIGHT_SECONDS - 4, x: 3, z: 3 };
+  let world = testWorld({ farm: { ...QUIET_NIGHT, secondsLeft: NIGHT_SECONDS } });
+  let view = viewOf(world, 0);
+  const sent: number[] = [];
+  world = { ...world, farm: { ...world.farm, patches: [pulp] } };
+  for (let tick = 1; tick <= 5 * TICK_HZ; tick += 1) {
+    const next = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(world, next, tick);
+    if (snapshot?.patches) sent.push(snapshot.patches.length);
+    if (snapshot) view = applySnapshot(view, snapshot);
+    world = next;
+  }
+
+  expect(sent).toEqual([0]);
+  expect(view.patches).toEqual([]);
 });

@@ -2,6 +2,7 @@ import { squareCenter, tileCenter } from "../../../shared/field";
 import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
+import type { Phase2Event } from "../scene/phase2";
 import { type SoundName, SOUNDS } from "./sounds";
 
 /** How loud the partner's actions are next to your own, even side by side. */
@@ -33,16 +34,22 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "killed":
     case "turretShot":
     case "burst":
+    case "blocked":
     case "pinged":
     case "windup":
     case "lunged":
     case "dived":
     case "dropped":
+    case "staggered":
+    case "finish":
+    case "ricochet":
       return event;
     case "marked":
     case "stole":
       return tileCenter(event.tile);
     case "hurt":
+      return event.slot === slot ? self : partner;
+    case "perfectDodge":
       return event.slot === slot ? self : partner;
     case "interrupted":
     case "escaped":
@@ -90,7 +97,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
-const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar" };
+const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
 
 /** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
 function soundOf(event: GameEvent, { downed }: Ears): SoundName {
@@ -98,9 +105,14 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     case "shot":
       return SHOTS[event.weapon];
     case "hit":
+      if (event.armored) return "clink";
+      if (event.weak) return "weakHit";
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
       return event.enemy === "crow" ? "crowKilled" : "killed";
+    // A seed off wood or stone: the same small tink as off a shell.
+    case "blocked":
+      return "clink";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     default:
@@ -121,4 +133,16 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   return [cue, ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+}
+
+/** The sound of a phase 2 event. shortcut: until the rules send these as game events, the game calls this itself. */
+export function phase2Sound(event: Phase2Event): SoundName {
+  switch (event.type) {
+    case "struck":
+      return event.armored ? "clink" : event.weak ? "weakHit" : "hit";
+    case "felled":
+      return event.finished ? "finish" : event.enemy === "beetle" ? "beetleKilled" : "spitterKilled";
+    default:
+      return event.type;
+  }
 }

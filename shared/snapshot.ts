@@ -1,4 +1,4 @@
-import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Patch, Player, Slot, Slug, Structure, Tile, World } from "./state";
 import { WAVE_WARNING_SECONDS } from "./tuning";
 
 /** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
@@ -64,6 +64,7 @@ export interface View extends Header {
   readonly structures: readonly Structure[];
   readonly slugs: readonly Slug[];
   readonly crows: readonly Crow[];
+  readonly patches: readonly Patch[];
   readonly players: readonly Player[];
 }
 
@@ -84,6 +85,8 @@ export interface Snapshot {
   readonly slugsGone?: readonly number[];
   readonly crows?: readonly Crow[];
   readonly crowsGone?: readonly number[];
+  /** All of them, whenever one lands or dries. */
+  readonly patches?: readonly Patch[];
   /** Slugs and crows that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
   readonly moved?: readonly Motion[];
   readonly aged?: number;
@@ -110,8 +113,8 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 }
 
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, slugs, crows } = world.farm;
-  return { ...header(world.farm), tick, tiles, structures, slugs, crows, players: world.players };
+  const { tiles, structures, slugs, crows, patches } = world.farm;
+  return { ...header(world.farm), tick, tiles, structures, slugs, crows, patches, players: world.players };
 }
 
 function headerChanged(before: Farm, after: Farm): boolean {
@@ -207,6 +210,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
     ...(moved.length > 0 && { moved, aged: seconds }),
     ...(crows.gone.length > 0 && { crowsGone: crows.gone }),
+    ...(after.farm.patches !== before.farm.patches && { patches: after.farm.patches }),
     ...(players.changed.length > 0 && { players: players.changed.map((player) => changeOf(before.players, player)) }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
     ...(after.events.length > 0 && { events: after.events }),
@@ -253,6 +257,7 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
     slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
+    patches: snapshot.patches ?? view.patches,
     players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),
   };
 }

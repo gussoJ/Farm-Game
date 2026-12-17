@@ -147,6 +147,11 @@ window.drawIcons = async (folder) => {
     crow: [monster(models.crow, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     ...shapes(models),
     mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
+    blunderbuss: [models.prop("Blunderbuss"), { tilt: 0.35, turn: 1.1, roll: 0.3 }],
+    beetle: [monster(models.beetle, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
+    ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
+    spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
+    magpie: [monster(models.magpie, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
     bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
     // Brass parts for a plain stove, so it needs one underneath.

@@ -15,6 +15,7 @@ const TOP = new Vector3(WORKBENCH.x, 0.95, WORKBENCH.z + 0.1);
 const MADE: Readonly<Record<Recipe, { readonly item: ItemKind; readonly scale: number }>> = {
   crossbow: { item: "Crossbow", scale: 1.15 },
   mortar: { item: "Mortar", scale: 1.15 },
+  blunderbuss: { item: "Blunderbuss", scale: 1.15 },
   wall: { item: "WallWhole", scale: 0.6 },
 };
 const UP = new Vector3(0, 1, 0);
