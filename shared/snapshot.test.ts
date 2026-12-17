@@ -219,7 +219,7 @@ test("tonight reaches the client as only what the screen says: the kind, the nex
   const night = { kind: "pincer", waves: [wave, { ...wave, from: ["east"] }], next: 1, countdown: 2.5 } as const;
   const world = { ...start, farm: { ...start.farm, tonight: night } };
 
-  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", waves: 2, next: 1, from: ["east"], warning: true });
+  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", waves: 2, next: 1, from: ["east"], ways: ["west", "north", "east"], warning: true });
   expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, countdown: 20 } } }, 0).night?.warning).toBe(false);
   expect(viewOf(start, 0).night).toBeNull();
 });

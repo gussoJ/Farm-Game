@@ -293,7 +293,7 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      drawNight(view, self, partner, pointAt);
+      drawNight(view, self, partner, pointAt, screenAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
