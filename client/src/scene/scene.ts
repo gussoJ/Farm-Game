@@ -95,6 +95,17 @@ const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_R
   watered: index % 3 !== 0,
 }));
 const SHOW_STOVES = COLD_STOVES;
+/** What the farmers do on the title screen. */
+const TITLE_WORK = {
+  idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0 }, emptyHanded: false, rolling: false },
+  waterer: { x: -1.6, z: 0.9, angle: Math.PI },
+  carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
+  from: { x: 0.6, z: -3.2 },
+  to: { x: 4.4, z: -8.6 },
+  toward: -0.95,
+  walkMs: 2_600,
+  waterMs: 2_200,
+} as const;
 
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
@@ -214,6 +225,21 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmers[event.slot].gesture("Interact");
         break;
     }
+  }
+
+  /** On the title screen: one farmer waters a plot, the other carries soup to the kitchen and back. */
+  function showFarmersAtWork(now: number, seconds: number): void {
+    const walked = (Math.sin(now / TITLE_WORK.walkMs) + 1) / 2;
+    const shown = [
+      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z },
+      { ...TITLE_WORK.carrier, x: TITLE_WORK.from.x + (TITLE_WORK.to.x - TITLE_WORK.from.x) * walked, z: TITLE_WORK.from.z + (TITLE_WORK.to.z - TITLE_WORK.from.z) * walked, angle: Math.cos(now / TITLE_WORK.walkMs) > 0 ? TITLE_WORK.toward : TITLE_WORK.toward + Math.PI },
+    ];
+    shown.forEach((state, index) => {
+      const slot: Slot = index === 0 ? 0 : 1;
+      farmers[slot].root.visible = true;
+      farmers[slot].update({ ...TITLE_WORK.idle, ...state }, () => hands(slot, new Vector3()), seconds);
+    });
+    if (Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
   }
 
   /** Sends off the picture of a shot. */
@@ -403,6 +429,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
       gates.update(false, 0, seconds);
+      showFarmersAtWork(now, seconds);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });

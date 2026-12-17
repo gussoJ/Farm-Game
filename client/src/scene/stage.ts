@@ -54,6 +54,8 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
   medium: { outlines: true, bloom: false, shadowPixels: 1024 },
   high: { outlines: true, bloom: true, shadowPixels: 2048 },
 };
+/** The title shot: from the south-east corner over the plots, the kitchen and the barn to the windmill. */
+const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2 } as const;
 const STILL: Offset = { x: 0, y: 0 };
 /** Height of a lantern's glass, in meters (see tools/models/world.mjs). */
 const LANTERN_HEIGHT = 1.62;
@@ -271,10 +273,10 @@ export function createStage(canvas: HTMLCanvasElement) {
 
     /** A slow circle around the farm, for the title screen. */
     renderOrbit: (now: number, seconds: number): void => {
-      const turn = now / 24_000;
-      focus.set(0, 0, -1);
-      camera.position.set(Math.sin(turn) * 5, 8.5, 15).add(focus);
-      camera.lookAt(focus.x, 0.5, focus.z - 2);
+      const drift = Math.sin(now / 9_000);
+      focus.set(TITLE_VIEW.at.x, 0, TITLE_VIEW.at.z);
+      camera.position.set(TITLE_VIEW.from.x + drift * TITLE_VIEW.drift, TITLE_VIEW.from.y, TITLE_VIEW.from.z - drift * TITLE_VIEW.drift * 0.5);
+      camera.lookAt(focus.x, TITLE_VIEW.at.y, focus.z);
       draw("morning", seconds, STILL);
     },
   };
