@@ -71,7 +71,7 @@ export function upgradeFor(view: View, tech: TechId): Upgrade {
 
 /** What each plant that guards the field does, in one honest line. */
 export const GUARD_DOES: Readonly<Record<DefenseId, string>> = {
-  marigold: "Slugs leave the crops beside it alone while they can reach others. Crows do not care.",
+  marigold: "Slugs spare the crops beside it while others are in reach. Not crows.",
   thornbush: `Slugs crawling through lose ${THORN.damage} health and slow down. ${DEFENSES.thornbush.uses} pricks. Grows on open ground too.`,
   puffball: `Bursts when an enemy comes close or it is shot: ${PUFFBALL.damage} damage to all around.`,
 };
