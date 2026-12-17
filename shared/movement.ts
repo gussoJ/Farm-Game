@@ -1,3 +1,4 @@
+import { clampToOpen } from "./world";
 import { mapChanged, type MoveInput, type Player, type Point, type QueuedMove } from "./state";
 import {
   CONTACT_GAP,
@@ -43,7 +44,8 @@ export function isInside({ x, z }: Point, box: Box, margin: number): boolean {
  */
 export function slide(from: Point, by: Point, solids: readonly Box[] = OBSTACLES): Point {
   if (by.x === 0 && by.z === 0) return from;
-  const wanted = { x: clampToFarm(from.x + by.x), z: clampToFarm(from.z + by.z) };
+  // Players never leave open ground: the ways in are for enemies.
+  const wanted = clampToOpen({ x: from.x + by.x, z: from.z + by.z });
   // Someone already inside something may always walk out.
   if (solids.some((box) => isInside(from, box, PLAYER_RADIUS))) return wanted;
   const gap = PLAYER_RADIUS + CONTACT_GAP;

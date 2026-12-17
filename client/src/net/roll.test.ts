@@ -11,7 +11,7 @@ const FRAME_MS = 1000 / 60;
 const TICK_MS = 1000 / TICK_HZ;
 const STOP = { x: 0, z: 0 } as const;
 const RIGHT = { x: 1, z: 0 } as const;
-const OPEN = { x: 0, z: -5 } as const;
+const OPEN = { x: 2.5, z: -5 } as const;
 const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
 
 type Key = readonly [atMs: number, key: MoveInput | "roll" | "shift" | "unshift"];
