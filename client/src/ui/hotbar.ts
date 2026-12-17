@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import { type CropId, NO_CROPS, type Player, type Tool, type Weapon } from "../../../shared/state";
+import { type CropCounts, type CropId, NO_CROPS, type Player, type Tool, type Weapon } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import { BUILD_NAMES, BYPRODUCT_NAMES, CROP_NAMES, WEAPON_NAMES } from "../names";
@@ -35,6 +35,21 @@ export function ammoOf(weapon: Weapon): readonly CropId[] {
   return CROP_IDS.filter((crop) => ammoFor(weapon, { ...NO_CROPS, [crop]: 1 }) > 0);
 }
 
+interface Stock {
+  readonly crop: CropId;
+  readonly count: number;
+}
+
+/**
+ * What a weapon can shoot right now. The Seed Shooter gets each kind by itself and never a sum,
+ * because it is the very ammo the other weapons live on.
+ */
+export function ammoIn(weapon: Weapon, byproducts: CropCounts): readonly Stock[] {
+  const kinds = ammoOf(weapon).map((crop) => ({ crop, count: byproducts[crop] }));
+  const some = kinds.filter(({ count }) => count > 0);
+  return some.length > 0 ? some : kinds.slice(0, 1);
+}
+
 export function ammoName(weapon: Weapon): string {
   const kinds = ammoOf(weapon);
   return kinds.length === 1 && kinds[0] ? BYPRODUCT_NAMES[kinds[0]] : "carrot tops, vines or pumpkin seeds";
@@ -47,10 +62,11 @@ function leftOf(tool: Tool, view: View): number {
 }
 
 export function labelFor(tool: Tool, view: View): string {
-  if (isWeapon(tool)) {
-    const level = tool === "shooter" ? "" : `, level ${view.weapons[tool]}`;
-    return `${WEAPON_NAMES[tool]}${level}. Shoots ${ammoName(tool)}, ${leftOf(tool, view)} left`;
+  if (tool === "shooter") {
+    const stocks = ammoIn(tool, view.byproducts).map(({ crop, count }) => `${BYPRODUCT_NAMES[crop]} ${count}`);
+    return `${WEAPON_NAMES[tool]}. Shoots any ammo: ${stocks.join(", ")}`;
   }
+  if (isWeapon(tool)) return `${WEAPON_NAMES[tool]}, level ${view.weapons[tool]}. Shoots ${ammoName(tool)}, ${leftOf(tool, view)} left`;
   return isBuildable(tool) ? `${BUILD_NAMES[tool]}, ${leftOf(tool, view)} to place` : "";
 }
 
@@ -72,7 +88,8 @@ function setPressed(button: HTMLButtonElement, pressed: boolean): void {
 
 interface Other<T> {
   readonly item: T;
-  readonly count: number;
+  /** Null if a number would mislead. */
+  readonly count: number | null;
   readonly label: string;
 }
 
@@ -100,27 +117,44 @@ function createOthers<T extends string>(selector: string, items: readonly T[], p
       if (!other) continue;
       button.classList.toggle("next", at === 0);
       button.classList.toggle("none", other.count === 0);
-      setText(count, String(other.count));
+      setText(count, String(other.count ?? ""));
       setLabel(button, other.label);
     }
   };
 }
 
-/** A weapon that takes only one kind of ammo wears it as a badge. */
+/** A weapon wears its ammo as a badge: one kind, or all of them in a bunch. */
 function toolPictures(tool: Tool): readonly HTMLElement[] {
-  const [only, ...more] = isWeapon(tool) ? ammoOf(tool) : [];
-  if (!only || more.length > 0) return [icon(tool)];
-  const badge = icon(`ammo-${only}`);
-  badge.className = "badge";
-  return [icon(tool), badge];
+  if (!isWeapon(tool)) return [icon(tool)];
+  const badges = ammoOf(tool).map((crop) => Object.assign(icon(`ammo-${crop}`), { className: "badge" }));
+  return [icon(tool), ...badges];
+}
+
+/** The number on the plate of a weapon or a building. A weapon has one line for each kind of ammo it can shoot. */
+function createPlate(slot: "weapon" | "build") {
+  const plate = element(`#tool-${slot} output`, HTMLElement);
+  const drawAmmo = onChange<string>((json) => {
+    const stocks = JSON.parse(json) as readonly Stock[];
+    plate.dataset["kinds"] = String(stocks.length);
+    plate.replaceChildren(
+      ...stocks.map(({ crop, count }) => {
+        const line = document.createElement("span");
+        line.append(icon(`ammo-${crop}`), String(count));
+        return line;
+      }),
+    );
+  });
+  return (tool: Tool | null, view: View): void => {
+    if (tool && isWeapon(tool)) drawAmmo(JSON.stringify(ammoIn(tool, view.byproducts)));
+    else setText(plate, tool ? String(leftOf(tool, view)) : "");
+  };
 }
 
 /** Key 3 or 4: one thing large, with how much is left of it, and the others beside it. */
 function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpty: string, { onPick, onPickSlot }: Options) {
   const button = element(`#tool-${slot}`, HTMLButtonElement);
-  const picture = element(`#tool-${slot} .tool`, HTMLImageElement);
-  const ammo = element(`#tool-${slot} .ammo`, HTMLElement);
-  const count = element(`#tool-${slot} output`, HTMLElement);
+  const picture = element(`#tool-${slot} > img`, HTMLImageElement);
+  const drawPlate = createPlate(slot);
   onGameClick(button, () => {
     onPickSlot(slot);
   });
@@ -128,21 +162,20 @@ function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpt
   const drawShown = onChange<Tool | null>((tool) => {
     button.disabled = tool === null;
     picture.hidden = tool === null;
-    if (tool === null) return;
-    picture.src = iconOf(tool);
-    ammo.replaceChildren(...(isWeapon(tool) ? ammoOf(tool).map((crop) => icon(`ammo-${crop}`)) : []));
+    if (tool) picture.src = iconOf(tool);
   });
+  // The Seed Shooter has no stock of its own, so beside the others it only shows that it takes theirs.
+  const countOf = (tool: Tool, view: View) => (tool === "shooter" && leftOf(tool, view) > 0 ? null : leftOf(tool, view));
   let last: Tool | null = null;
   return (view: View, held: Tool): void => {
     if (slotOf(held) === slot) last = held;
     const { shown, others } = slotView(slot, held, last, view);
-    const left = shown ? leftOf(shown, view) : 0;
     drawShown(shown);
+    drawPlate(shown, view);
     setPressed(button, shown === held);
-    button.classList.toggle("none", shown !== null && left === 0);
-    setText(count, shown ? String(left) : "");
+    button.classList.toggle("none", shown !== null && leftOf(shown, view) === 0);
     setLabel(button, shown ? labelFor(shown, view) : onEmpty);
-    drawOthers(others.map((tool) => ({ item: tool, count: leftOf(tool, view), label: labelFor(tool, view) })));
+    drawOthers(others.map((tool) => ({ item: tool, count: countOf(tool, view), label: labelFor(tool, view) })));
   };
 }
 

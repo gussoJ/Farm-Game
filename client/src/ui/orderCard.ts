@@ -4,7 +4,7 @@ import type { DishId } from "../../../shared/state";
 import { DISH_NAMES } from "../names";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
-import { orderLines, orderNews, tipFor, type VanStatus, vanStatus } from "./order";
+import { orderLines, orderNews, showsResult, tipFor, type VanStatus, vanStatus } from "./order";
 import { clockText } from "./sky";
 import { createStreak } from "./streak";
 
@@ -113,7 +113,7 @@ export function createOrderCard() {
   return (view: View, secondsLeft: number): void => {
     const van = vanStatus(view.phase, secondsLeft);
     card.hidden = van.kind === "away";
-    settled.hidden = view.phase !== "dusk" && view.phase !== "night";
+    settled.hidden = !showsResult(view.phase, secondsLeft);
     if (!settled.hidden) {
       const met = view.report.orderMet === true;
       settled.classList.toggle("met", met);

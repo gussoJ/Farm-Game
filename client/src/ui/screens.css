@@ -43,6 +43,13 @@
   top: 16px;
   right: calc(var(--right) + 32px);
   bottom: auto;
+  transition: right var(--settle);
+}
+/* With the purse put away for the night, the corner is free. */
+@media (width > 50em) {
+  #hud:has(#purse[hidden]) ~ #menu {
+    right: 16px;
+  }
 }
 #title[hidden] ~ #menu #open-credits {
   display: none;

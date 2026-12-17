@@ -98,7 +98,7 @@
 /* The sun crosses by day, the moon by night. */
 #sky {
   position: relative;
-  width: 240px;
+  width: max(240px, 13rem);
   text-align: center;
 }
 #sky > :not(#news) {
@@ -340,6 +340,27 @@
   width: 32px;
   height: 32px;
   transform-origin: 0 0;
+}
+
+/* What the night has no use for leaves to the side, instead of vanishing. */
+#purse,
+#settled {
+  transition:
+    opacity 200ms ease,
+    transform var(--settle),
+    display 240ms allow-discrete;
+}
+#purse[hidden],
+#settled[hidden] {
+  opacity: 0;
+  transform: translateX(32px);
+}
+@starting-style {
+  #purse,
+  #settled {
+    opacity: 0;
+    transform: translateX(32px);
+  }
 }
 
 /* Money and crops */

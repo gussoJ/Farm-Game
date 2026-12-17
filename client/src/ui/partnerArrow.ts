@@ -11,7 +11,7 @@ const CLEARANCE = 36;
 const STEPS = 40;
 /** Signs move rarely, and measuring them is slow. In milliseconds. */
 const MEASURE_EVERY = 250;
-const SIGNS = "#farm, #guide, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #tray, #menu, #debug";
+const SIGNS = "#farm, #guide, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #body, #tray, #menu, #debug";
 
 export interface Pointer extends Pixel {
   /** Degrees clockwise from pointing right. */
@@ -24,6 +24,8 @@ export interface Covered {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+  /** Room kept free for signs that may not be up right now. Things in it can be seen, but arrows stay out. */
+  readonly reserved?: boolean;
 }
 
 const isUnder = ({ x, y }: Pixel, signs: readonly Covered[], gap: number): boolean =>
@@ -44,7 +46,7 @@ function edgeSpots(width: number, height: number, margin: number): readonly Pixe
  */
 export function pointTo(at: Pixel, width: number, height: number, signs: readonly Covered[] = [], room = CLEARANCE): Pointer | null {
   const isInWindow = at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height;
-  if (isInWindow && !isUnder(at, signs, 0)) return null;
+  if (isInWindow && !isUnder(at, signs.filter(({ reserved }) => !reserved), 0)) return null;
   const dx = at.x - width / 2;
   const dy = at.y - height / 2;
   const spot = (share: number): Pixel => ({ x: width / 2 + dx * share, y: height / 2 + dy * share });
@@ -68,7 +70,10 @@ export function createSignMap(more = ""): () => readonly Covered[] {
     const now = performance.now();
     if (now - measuredAt < MEASURE_EVERY) return signs;
     measuredAt = now;
-    signs = [...document.querySelectorAll(SIGNS + more)].map((sign) => sign.getBoundingClientRect()).filter(({ width }) => width > 0);
+    const up = [...document.querySelectorAll(SIGNS + more)].map((sign) => sign.getBoundingClientRect()).filter(({ width }) => width > 0);
+    // The E sign comes and goes all the time, so arrows never go where it would be.
+    const { left, top, right, bottom } = element("#bottom", HTMLElement).getBoundingClientRect();
+    signs = [...up, { left, top, right, bottom, reserved: true }];
     return signs;
   };
 }

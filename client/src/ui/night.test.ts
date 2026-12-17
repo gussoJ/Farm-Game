@@ -4,7 +4,7 @@ import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
 import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
-import { lastEnemies, nightNews } from "./night";
+import { lastEnemies, nightNews, toPointAt } from "./night";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "night", secondsLeft: 20, ...farm } }), 0);
 
@@ -25,15 +25,16 @@ describe("the end of a night", () => {
 
   test("promises dawn once everyone is gone, and not in a lull between two waves", () => {
     expect(nightNews(viewWith({}))?.kind).toBe("dawn");
-    expect(nightNews(viewWith({ slugsToCome: 2 }))).toBeNull();
+    expect(nightNews(viewWith({ slugsToCome: 2 }))).toEqual({ kind: "lull", text: "Quiet for now. More are coming" });
+    expect(nightNews(viewWith({ crowsToCome: 1 }))?.kind).toBe("lull");
     expect(nightNews(viewWith({ phase: "day" }))).toBeNull();
   });
 
-  test.each([1, 5, 12])("never counts while the rules still have more to send, on day %i", (day) => {
+  test.each([1, 5, 12])("never counts, and never promises dawn, while the rules still have more to send, on day %i", (day) => {
     let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3, nextCrowIn: 30 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
     for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
-      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect(nightNews(viewOf(world, 0))).toBeNull();
+      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect([undefined, "lull"]).toContain(nightNews(viewOf(world, 0))?.kind);
     }
   });
 });
@@ -52,5 +53,30 @@ describe("arrows to the last enemies", () => {
     expect(lastEnemies(viewWith({ slugs: many }), undefined)).toEqual([]);
     expect(lastEnemies(viewWith({ slugs: many.slice(1) }), undefined)).toHaveLength(3);
     expect(lastEnemies(viewWith({ slugs: [aSlug({ full: true }), aSlug({ id: 4 })] }), undefined).map(({ id }) => id)).toEqual([4]);
+  });
+});
+
+describe("arrows to crows", () => {
+  const many = [1, 2, 3, 4, 5].map((id) => aSlug({ id }));
+  const here = { x: 0, z: 0 };
+  const hidden = () => false;
+
+  test("show the closest one that cannot be seen, however many enemies there are and wherever the partner is", () => {
+    const crows = [aCrow({ id: 10, x: -11 }), aCrow({ id: 11, x: 9 })];
+    const view = viewWith({ slugs: many, crows, slugsToCome: 3 });
+
+    expect(toPointAt(view, here, { x: 9, z: 0 }, hidden)).toEqual([{ id: 11, enemy: "crow", x: 9, z: 0 }]);
+    expect(toPointAt(view, here, undefined, ({ x }) => x > 0).map(({ id }) => id)).toEqual([10]);
+    expect(toPointAt(view, here, undefined, () => true)).toEqual([]);
+  });
+
+  test("leave out crows that are fed or scared off", () => {
+    const crows = [aCrow({ id: 10, x: 9, full: true }), aCrow({ id: 11, x: 9, scared: 4 })];
+
+    expect(toPointAt(viewWith({ slugs: many, crows, slugsToCome: 3 }), here, undefined, hidden)).toEqual([]);
+  });
+
+  test("never point twice at one of the last enemies", () => {
+    expect(toPointAt(viewWith({ crows: [aCrow({ id: 10, x: 9 })] }), here, undefined, hidden).map(({ id }) => id)).toEqual([10]);
   });
 });

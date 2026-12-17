@@ -180,9 +180,9 @@ function createBottom(options: Options) {
   const drawRoll = createRollSign();
   const drawTray = createTray(options);
   return (state: HudState): void => {
-    const { view, self, tool, build, prompt } = state;
+    const { view, self, tool, build, prompt, craft } = state;
     drawPrompt(prompt);
-    drawNote(noteFor(view, self, tool, build), prompt !== null);
+    drawNote(noteFor(view, self, tool, build, craft), prompt !== null);
     drawHealth(Math.ceil(self.hp));
     drawRoll(self);
     drawTray(state);
@@ -247,7 +247,7 @@ export function createHud(options: Options) {
       drawNight(view, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
-      purse.update(view, state.seconds);
+      purse.update(view, state.seconds, state.craft !== null);
       drawOrder(view, secondsLeft);
       guide.update(view, self, state.tool, screenAt, pointAt);
       drawBottom(state);

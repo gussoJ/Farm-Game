@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_CROPS, type Player, type Tool } from "../../../shared/state";
-import { aCrow, aStructure, playerIn, testWorld } from "../../../shared/testWorld";
+import { aCrow, aSlug, aStructure, playerIn, testWorld } from "../../../shared/testWorld";
 import { CROWS_FROM_DAY, WORKBENCH } from "../../../shared/tuning";
 import { defenseHint } from "./defenseHints";
 import { createMemory, hasSwitched, parseLearned, type Skill, skillIn } from "./learned";
@@ -9,11 +9,12 @@ import { createMemory, hasSwitched, parseLearned, type Skill, skillIn } from "./
 interface Case {
   farm?: Partial<Farm>;
   self?: Partial<Player>;
+  partner?: Partial<Player>;
   tool?: Tool;
   knows?: readonly Skill[];
 }
-function hint({ farm = {}, self = {}, tool = "shooter", knows = [] }: Case) {
-  const world = testWorld({ farm: { day: 2, phase: "dusk", crops: NO_CROPS, ...farm }, one: self });
+function hint({ farm = {}, self = {}, partner = {}, tool = "shooter", knows = [] }: Case) {
+  const world = testWorld({ farm: { day: 2, phase: "dusk", crops: NO_CROPS, ...farm }, one: self, two: partner });
   return defenseHint(viewOf(world, 0), playerIn(world, 0), tool, new Set(knows));
 }
 const noTech = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
@@ -46,6 +47,28 @@ describe("building", () => {
     expect(hint({ farm: { phase: "day", tech: { ...noTech, turret: 1 } } })?.title).toBe("Place the Scarecrow Turret");
   });
 
+  test("is about the thing in hand when the farm owns several", () => {
+    const farm = { walls: 1, tech: { ...noTech, turret: 1, sprinkler: 1 } };
+
+    expect(hint({ farm, tool: "sprinkler" })).toMatchObject({ title: "Place the Sprinkler" });
+    expect(hint({ farm, tool: "turret" })).toMatchObject({ title: "Place the Scarecrow Turret", detail: "Click free ground next to the field." });
+    expect(hint({ farm, tool: "seeds" })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("does not talk about something else while a thing the player knows is in hand", () => {
+    const farm = { walls: 1, tech: { ...noTech, turret: 1 } };
+
+    expect(hint({ farm, tool: "wall", knows: ["wall"] })).toBeNull();
+    expect(hint({ farm: { ...farm, walls: 0 }, tool: "wall", knows: ["wall"] })?.title).toBe("Place the Scarecrow Turret");
+  });
+
+  test("says that a sprinkler starts tomorrow, so nobody puts the can away today", () => {
+    const detail = hint({ farm: { tech: { ...noTech, sprinkler: 1 } }, tool: "sprinkler" })?.detail;
+
+    expect(detail).toContain("tomorrow morning");
+    expect(detail).toContain("today still needs the can");
+  });
+
   test("is over once one stands, and waits for daylight when the night allows only walls", () => {
     const tech = { ...noTech, turret: 1 };
     expect(hint({ farm: { tech, structures: [aStructure({ kind: "turret" })] } })).toBeNull();
@@ -58,9 +81,22 @@ describe("building", () => {
 describe("at night", () => {
   const night = { phase: "night", day: CROWS_FROM_DAY } as const;
 
+  const bitten = { x: 0, z: 0, hp: 90 };
+  const close = { ...night, walls: 1, slugs: [aSlug({ x: 1.5 })] };
+
   test("a first bite comes before everything else", () => {
-    expect(hint({ farm: { ...night, walls: 1 }, self: { hp: 90 } })?.detail).toContain("[Space]");
-    expect(hint({ farm: { ...night, walls: 1 }, self: { hp: 90 }, knows: ["roll"] })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: close, self: bitten })?.detail).toContain("[Space]");
+    expect(hint({ farm: close, self: bitten, knows: ["roll"] })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("rolling is explained only while a hungry slug is close", () => {
+    expect(hint({ farm: { ...close, slugs: [aSlug({ x: 6 })] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: { ...close, slugs: [aSlug({ x: 1.5, full: true })] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+    expect(hint({ farm: { ...close, slugs: [] }, self: bitten })?.title).toBe("Place the Pumpkin Wall");
+  });
+
+  test("nothing competes with a partner who needs help", () => {
+    expect(hint({ farm: close, self: bitten, partner: { hp: 0 } })).toBeNull();
   });
 
   test("a downed player learns to call for help", () => {
