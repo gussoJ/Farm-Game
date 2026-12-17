@@ -1,13 +1,13 @@
-import { besideOnEdge, edgeSpot, loseCrop, type Moved, moveToward, nearestExit, nextArrival, plantedTiles } from "./enemies";
+import { besideOnEdge, countDown, edgeSpot, loseCrop, type Moved, moveToward, nearestExit, nextArrival, plantedTiles } from "./enemies";
 import { slugHp, slugSpeed, slugWave } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Player, type Point, type Slug } from "./state";
-import { wallInTheWay } from "./structures";
+import { aroundTurret, wallInTheWay } from "./structures";
 import { SLOWED_SPEED, SLUG, WALL } from "./tuning";
 
 function spawn(farm: Farm, seconds: number): Farm {
   if (farm.slugsToCome === 0) return farm;
-  const nextSlugIn = farm.nextSlugIn - seconds;
+  const nextSlugIn = countDown(farm, farm.nextSlugIn, seconds);
   if (nextSlugIn > 0) return { ...farm, nextSlugIn };
   const waveSize = slugWave(farm);
   // Every second slug of a wave comes beside the one before it, so waves are pairs from several sides.
@@ -32,7 +32,7 @@ function withSlug({ farm, events }: Moved, next: Slug): Moved {
 function crawl(moved: Moved, slug: Slug, next: Point, seconds: number): Moved {
   const { farm, events } = moved;
   const speed = slugSpeed(farm) * (slug.slowed > 0 ? SLOWED_SPEED : 1);
-  const spot = moveToward(slug, next, speed * seconds);
+  const spot = aroundTurret(farm, slug, moveToward(slug, next, speed * seconds), next);
   const wall = wallInTheWay(farm, slug, spot);
   if (!wall) return withSlug(moved, { ...slug, ...spot, eating: 0 });
   const chewed = { ...wall, hp: wall.hp - WALL.chewDamage * seconds };

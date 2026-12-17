@@ -1,10 +1,10 @@
-import { edgeSpot, loseCrop, type Moved, moveToward, nearestExit, nextArrival, plantedTiles } from "./enemies";
+import { countDown, edgeSpot, loseCrop, type Moved, moveToward, nearestExit, nextArrival, plantedTiles } from "./enemies";
 import { type Crow, distance, type Farm, nearest } from "./state";
 import { CROW, SLOWED_SPEED } from "./tuning";
 
 function spawn(farm: Farm, seconds: number): Farm {
   if (farm.crowsToCome === 0) return farm;
-  const nextCrowIn = farm.nextCrowIn - seconds;
+  const nextCrowIn = countDown(farm, farm.nextCrowIn, seconds);
   if (nextCrowIn > 0) return { ...farm, nextCrowIn };
   const [spot, random] = edgeSpot(farm.random);
   const crowsToCome = farm.crowsToCome - 1;

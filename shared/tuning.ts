@@ -319,6 +319,8 @@ export const NIGHT_DAYS_PER_TIER = 2;
 export const DAWN_AFTER_LAST = 8;
 /** Enemies arrive evenly over this many seconds, so the last ones can still be fought before dawn. */
 export const NIGHT_SPAWN_SECONDS = 140;
+/** Longest wait for the next enemies while none are on the farm, so quick shooters do not stand around. */
+export const NIGHT_LULL_SECONDS = 5;
 /** Slugs come in waves. Days it takes for the waves to grow by one slug. */
 export const DAYS_PER_EXTRA_IN_WAVE = 2;
 /** Most slugs in one wave. */

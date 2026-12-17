@@ -38,7 +38,6 @@ const CAMERA_RATE = 7;
 const MOOD_RATE = 0.8;
 /** How far the view leans toward the aim, as a share of the distance to the pointer. */
 const LOOK_AHEAD = 0.12;
-const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 const SUN_OFFSET = new Vector3(-9, 16, 8);
 /** Half the width of the area that gets shadows, in meters. Follows the camera. */
 const SHADOW_REACH = 17;
@@ -130,6 +129,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const raycaster = new Raycaster();
   const screen = new Vector2();
   const hit = new Vector3();
+  const level = new Plane(new Vector3(0, 1, 0), 0);
 
   function blendMood(mood: Mood, seconds: number): void {
     const ease = 1 - Math.exp(-MOOD_RATE * seconds);
@@ -185,11 +185,12 @@ export function createStage(canvas: HTMLCanvasElement) {
       renderer.setRenderTarget(null);
     },
 
-    /** Where a spot on the screen touches the ground. */
-    groundAt: (clientX: number, clientY: number): Point | null => {
+    /** Where a spot on the screen touches the ground, or is at some height above it. */
+    groundAt: (clientX: number, clientY: number, height = 0): Point | null => {
       screen.set((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
       raycaster.setFromCamera(screen, camera);
-      return raycaster.ray.intersectPlane(GROUND, hit) ? { x: hit.x, z: hit.z } : null;
+      level.constant = -height;
+      return raycaster.ray.intersectPlane(level, hit) ? { x: hit.x, z: hit.z } : null;
     },
 
     /** Where a spot on the ground appears on the screen, in pixels. Off-screen spots land outside the window. */

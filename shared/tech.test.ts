@@ -45,6 +45,12 @@ test("the Big Watering Can holds twice as much", () => {
   expect(playerIn(after, 0).water).toBe(CAN_USES * 2);
 });
 
+test("the Big Watering Can comes full, for both players", () => {
+  const after = applyAction(morning(10_000), 0, { type: "buyTech", tech: "bigCan" });
+
+  expect(after.players.map(({ water }) => water)).toEqual([CAN_USES * 2, CAN_USES * 2]);
+});
+
 describe("the Quick Stove", () => {
   const quick = { ...none, quickStove: 1 };
   const secondsUntil = (stage: "done" | "warning" | null, tech: typeof none) => {

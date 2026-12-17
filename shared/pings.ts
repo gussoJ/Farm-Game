@@ -29,7 +29,11 @@ function meaningOf({ farm, players }: World, { slot }: Player, spot: Point): Mea
 /** Anyone can ping at any time, even while downed or alone. */
 export function ping(world: World, player: Player, { x, z }: Point): World {
   if (player.pingCooldown > 0) return world;
-  const meaning = meaningOf(world, player, { x: clampToFarm(x), z: clampToFarm(z) });
+  // Someone who is down can only mean themselves.
+  const meaning: Meaning =
+    player.hp === 0
+      ? { kind: "partner", id: player.slot, x: player.x, z: player.z }
+      : meaningOf(world, player, { x: clampToFarm(x), z: clampToFarm(z) });
   return {
     ...world,
     players: world.players.map((each) => (each.slot === player.slot ? { ...each, pingCooldown: PING_COOLDOWN } : each)),

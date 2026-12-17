@@ -16,9 +16,12 @@ export function canBuyTech({ phase, money, tech }: Pick<Farm, "phase" | "money" 
 export function buyTech(world: World, slot: Slot, id: TechId): World {
   const { farm } = world;
   if (!canBuyTech(farm, id)) return world;
+  const next = { ...farm, money: farm.money - TECH[id].price, tech: { ...farm.tech, [id]: farm.tech[id] + 1 } };
   return {
     ...world,
-    farm: { ...farm, money: farm.money - TECH[id].price, tech: { ...farm.tech, [id]: farm.tech[id] + 1 } },
+    farm: next,
+    // The bigger can comes full, or it would look like the old one until the next trip to the well.
+    players: id === "bigCan" ? world.players.map((player) => ({ ...player, water: canSize(next) })) : world.players,
     events: [...world.events, { type: "boughtTech", slot, tech: id }],
   };
 }

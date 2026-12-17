@@ -24,6 +24,12 @@ test("a ping means whatever it points at, and sits right on it", () => {
   expect(meaning(lawn)).toEqual({ type: "pinged", slot: 0, kind: "place", id: null, ...lawn });
 });
 
+test("someone who is down means themselves, wherever they point", () => {
+  const world = testWorld({ one: { ...lawn, hp: 0 }, farm: { slugs: [aSlug(tileCenter(8))] } });
+
+  expect(applyAction(world, 0, ping(tileCenter(8))).events.at(-1)).toEqual({ type: "pinged", slot: 0, kind: "partner", id: 0, ...lawn });
+});
+
 test("bare soil and a partner who is fine are just places", () => {
   expect(meaning(tileCenter(9))).toMatchObject({ kind: "place" });
   expect(meaning(lawn, {}, { ...lawn, hp: 10 })).toMatchObject({ kind: "place" });

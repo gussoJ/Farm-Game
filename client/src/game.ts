@@ -106,6 +106,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     status = next;
     onStatus(next);
     if (next !== "connected") return;
+    const self = client.self();
+    if (!started && self) controls.takeUp(self.tool);
     controls.resend();
     if (started) return;
     started = true;

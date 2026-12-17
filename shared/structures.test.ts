@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
 import { isInside } from "./movement";
+import { stepWorld } from "./simulation";
 import { type Buildable, distance, type Farm, type Player, type World } from "./state";
 import { freeSpot, inStock, solidsOf } from "./structures";
 import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
@@ -229,6 +230,35 @@ describe("the Scarecrow Turret", () => {
     const slugs = [aSlug({ id: 10, x: spot.x + 4, z: spot.z, slowed: 60 })];
     const after = run(guarded({ crows, slugs }), 0.6);
     expect(after.events.filter((event) => event.type === "hit")).toMatchObject([{ enemy: "slug" }]);
+  });
+});
+
+describe("a slug with a turret in its way", () => {
+  const tiles = testWorld().farm.tiles.map((tile, index) => (index === 2 ? { ...tile, crop: "carrot" as const } : tile));
+  const goal = tileCenter(2);
+  /** On the straight line from the slug to the only crop. */
+  const square = squareOn(goal.x, goal.z - 3 * TILE_SIZE);
+  const post = squareCenter(square);
+  const crawling = (structures: Farm["structures"], x = post.x) =>
+    testWorld({ farm: { ...QUIET_NIGHT, tiles, structures, slugs: [aSlug({ x, z: post.z - 3, hp: 1e6 })] }, one: away, two: away });
+
+  test.each([0, 0.2, -0.5])("goes around it and still gets its crop, %s meters off the middle", (offset) => {
+    const turret = aStructure({ kind: "turret", square });
+    let world = crawling([turret], post.x + offset);
+    let closest = Infinity;
+    for (let tick = 0; tick < 14 * TICK_HZ; tick += 1) {
+      world = stepWorld(world, 1 / TICK_HZ);
+      for (const slug of world.farm.slugs) closest = Math.min(closest, distance(slug, post));
+    }
+
+    expect(closest).toBeGreaterThan(TURRET.halfWidth + SLUG.clearance - 0.05);
+    expect(world.farm.report.eaten).toBe(1);
+  });
+
+  test("squeezes through where there is no room to go around", () => {
+    const row = [square - 1, square, square + 1].map((each, index) => aStructure({ id: 50 + index, kind: "turret", square: each }));
+
+    expect(run(crawling(row), 16).farm.report.eaten).toBe(1);
   });
 });
 

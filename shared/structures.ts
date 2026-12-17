@@ -40,6 +40,27 @@ export function freeSpot(farm: Built, from: Point): Point {
   return nearest(from, squares.filter(isFree)) ?? from;
 }
 
+/** How close slugs come to the middle of a turret, in meters. */
+const TURRET_GAP = TURRET.halfWidth + SLUG.clearance;
+
+/**
+ * Where a slug's step ends if a turret stands in its way: further around it, on the side closer to its goal.
+ * Where there is no room for that, between two turrets or beside a wall, it squeezes through.
+ */
+export function aroundTurret(farm: Built, from: Point, to: Point, goal: Point): Point {
+  const turrets = farm.structures.filter(({ kind }) => kind === "turret").map(({ square }) => squareCenter(square));
+  const turret = turrets.find((each) => distance(to, each) < TURRET_GAP && distance(to, each) < distance(from, each));
+  if (!turret || distance(goal, turret) <= TURRET_GAP) return to;
+  const gap = Math.min(TURRET_GAP, distance(from, turret));
+  if (gap < TURRET_GAP / 2) return to;
+  const angle = Math.atan2(from.z - turret.z, from.x - turret.x);
+  const turn = Math.sin(Math.atan2(goal.z - turret.z, goal.x - turret.x) - angle) < 0 ? -1 : 1;
+  const ahead = angle + (turn * distance(from, to)) / gap;
+  const spot = { x: turret.x + Math.cos(ahead) * gap, z: turret.z + Math.sin(ahead) * gap };
+  const isCramped = turrets.some((each) => each !== turret && distance(spot, each) < TURRET_GAP) || wallInTheWay(farm, from, spot);
+  return isCramped ? to : spot;
+}
+
 /** The wall a slug runs into on this step. One that it is already leaving does not stop it. */
 export function wallInTheWay({ structures }: Built, from: Point, to: Point): Structure | undefined {
   return structures.find((each) => {

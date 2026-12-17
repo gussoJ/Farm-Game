@@ -1,5 +1,5 @@
 import { type Action, type Interaction, interactionFor } from "../../shared/actions";
-import { craftCost, isAtWorkbench } from "../../shared/crafting";
+import { isAtWorkbench } from "../../shared/crafting";
 import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import {
@@ -19,6 +19,7 @@ import { isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
 import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
+import { aimAt, type PointedAt, standingAt } from "./pointing";
 import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
 import { isBuildable, nextTool, slotOf, TOOL_SLOTS, type ToolSlot } from "./toolbelt";
 
@@ -28,13 +29,16 @@ const AIM_STEP = 0.04;
 const FAR_STEP = 0.3;
 /** How long to wait for the server before trying the same tile again, in milliseconds. */
 const REPEAT_MS = 600;
+/** A second click on the same square this soon is the rest of a double-click, in milliseconds. */
+const DOUBLE_CLICK_MS = 450;
 /** How long "too far away" stays up after a click, in milliseconds. */
 const TOO_FAR_MS = 1500;
 
 interface Options {
   readonly canvas: HTMLCanvasElement;
   readonly send: (action: Action) => void;
-  readonly groundAt: (clientX: number, clientY: number) => Point | null;
+  /** Where a spot on the screen is at a height above the ground. */
+  readonly groundAt: (clientX: number, clientY: number, height: number) => Point | null;
   /** Dodge-rolls, facing this way. */
   readonly roll: (facing: number) => void;
   /** Ends with the game. */
@@ -104,6 +108,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   let pingWanted = false;
   /** The button went down to build, so holding it lays a row. Not after picking up, or that would put it right back. */
   let laying = false;
+  /** Where the button last went down to build. */
+  let lastBuild = { square: -1, at: -Infinity };
   let shooting = false;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
@@ -216,17 +222,26 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   }
 
   /** What a click would do with the thing in hand, at the square under the pointer. */
-  function buildSpot(view: View, self: Player, aim: Point | null): BuildSpot | null {
-    const square = aim && squareAt(aim);
+  function buildSpot(view: View, self: Player, pointed: PointedAt): BuildSpot | null {
+    const ground = pointed(0);
+    const square = ground && squareAt(ground);
     if (square === null || !isBuildable(tool) || self.hp === 0 || self.carrying) return null;
     const world = worldOf(view);
-    const canBuild = canPlace(world, self, tool, square) && view.players.length === PLAYER_SLOTS.length;
-    return { item: tool, square, click: canBuild ? "place" : canPickUp(world, self, square) ? "pickUp" : "nothing" };
+    if (canPlace(world, self, tool, square) && view.players.length === PLAYER_SLOTS.length) return { item: tool, square, click: "place" };
+    // Tall things cover the squares behind them, so pointing at a turret's hat has to mean the turret.
+    const standing = standingAt(pointed, view.structures) ?? square;
+    return canPickUp(world, self, standing) ? { item: tool, square: standing, click: "pickUp" } : { item: tool, square, click: "nothing" };
   }
 
   /** `pressed` is true only on the frame the button went down. */
-  function useBuildSpot({ item, square, click }: BuildSpot, pressed: boolean): void {
-    if (pressed) laying = click === "place";
+  function useBuildSpot({ item, square, click }: BuildSpot, pressed: boolean, now: number): void {
+    if (pressed) {
+      const isDouble = square === lastBuild.square && now - lastBuild.at < DOUBLE_CLICK_MS;
+      lastBuild = { square, at: now };
+      laying = click === "place" && !isDouble;
+      // Otherwise a double-click would undo itself.
+      if (isDouble) return;
+    }
     if (pressed && click === "pickUp") send({ type: "pickUp", square });
     if (laying && click === "place") send({ type: "place", item, square });
   }
@@ -249,6 +264,11 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     pickDish: (next: DishId): void => {
       chosenDish = next;
     },
+    /** Takes up whatever the player held before the page was closed. */
+    takeUp(held: Tool): void {
+      tool = held;
+      remembered.set(slotOf(tool), tool);
+    },
     /** Sends everything again after a reconnect, because the server starts from scratch. */
     resend(): void {
       shooting = false;
@@ -258,14 +278,19 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
       known = view;
-      const aim = pointer && groundAt(pointer.x, pointer.y);
+      const mouse = pointer;
+      const pointed: PointedAt = (height) => mouse && groundAt(mouse.x, mouse.y, height);
+      const ground = pointed(0);
+      const marked = aimAt(pointed, view.crows);
+      const aim = isWeapon(tool) ? marked : ground;
       const angle = aim ? Math.atan2(aim.z - at.z, aim.x - at.x) : null;
       const far = aim ? distance(at, aim) : 0;
       if (angle !== null && self.hp > 0 && view.phase !== "morning") sendAim(angle, far, now);
 
       if (rollWanted && self.hp > 0) roll(angle ?? self.angle);
       rollWanted = false;
-      const spot = aim ?? at;
+      // Someone who is down points at themselves, whatever the mouse is over.
+      const spot = (self.hp > 0 && marked) || at;
       if (pingWanted) send({ type: "ping", x: spot.x, z: spot.z });
       pingWanted = false;
 
@@ -274,10 +299,10 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const pressed = clicked;
       const working = mouseHeld || clicked;
       clicked = false;
-      const hovered = aim ? tileAt(aim) : null;
+      const hovered = ground ? tileAt(ground) : null;
       let highlight: number | null = null;
-      const build = buildSpot(view, self, aim);
-      if (build && working) useBuildSpot(build, pressed);
+      const build = buildSpot(view, self, pointed);
+      if (build && working) useBuildSpot(build, pressed, now);
       if (isWeapon(tool)) {
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         else shoot(false);
@@ -305,8 +330,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
         if (!interactHeld) send({ ...interact, down: false });
       }
       const isAtBench = canCraftHere(view, self);
-      // Walking away, or a weapon that is as good as it gets, goes back to the suggestion.
-      if (!isAtBench || (chosenRecipe && !craftCost(view, chosenRecipe))) chosenRecipe = null;
+      // Walking away goes back to the suggestion. A weapon that is as good as it gets stays, so E never spends crops on the next one.
+      if (!isAtBench) chosenRecipe = null;
       craft = !offered && isAtBench ? (chosenRecipe ?? suggestRecipe(view)) : null;
       const canCraft = craft !== null && wouldWork(view, self, { type: "craft", recipe: craft });
       if (interactWanted && craft && canCraft) {

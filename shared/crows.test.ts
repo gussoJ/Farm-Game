@@ -4,8 +4,8 @@ import { tileCenter } from "./field";
 import { enemiesTonight, slugHp, slugSpeed, slugWave } from "./phases";
 import { stepWorld } from "./simulation";
 import type { Crow, Farm, Slug, World } from "./state";
-import { aCrow, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROW, CROWS_FROM_DAY, DAWN_AFTER_LAST, FARM_HALF_SIZE, MAX_SLUG_WAVE, NIGHT_DAYS_PER_TIER, NIGHT_ENEMIES_PER_CROP, NIGHT_MAX_CROWS, NIGHT_SECONDS, PAIR_SPREAD, PLAYER_MAX_HP, SLUG, TICK_HZ, WAVE_GAP_SECONDS, WELL } from "./tuning";
+import { aCrow, aSlug, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { CROW, CROWS_FROM_DAY, DAWN_AFTER_LAST, FARM_HALF_SIZE, MAX_SLUG_WAVE, NIGHT_DAYS_PER_TIER, NIGHT_ENEMIES_PER_CROP, NIGHT_LULL_SECONDS, NIGHT_MAX_CROWS, NIGHT_SECONDS, PAIR_SPREAD, PLAYER_MAX_HP, SLUG, TICK_HZ, WAVE_GAP_SECONDS, WELL } from "./tuning";
 
 const away = { x: 11, z: 11 };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? { ...tile, crop: "carrot", grown: 1 } : tile));
@@ -132,6 +132,16 @@ describe("a night's enemies", () => {
     expect(((lastWave.at(-1)?.tick ?? 0) - (lastWave[0]?.tick ?? 0)) / TICK_HZ).toBeCloseTo((size - 1) * WAVE_GAP_SECONDS, 0);
     const [first, second] = lastWave.slice(size % 2);
     expect(Math.hypot((first?.x ?? 0) - (second?.x ?? 0), (first?.z ?? 0) - (second?.z ?? 0))).toBeLessThan(PAIR_SPREAD + 0.5);
+  });
+
+  test("do not keep players waiting once the farm is clear, but come no sooner while some are left", () => {
+    const later = { ...QUIET_NIGHT, slugsToCome: 4, nextSlugIn: 30, crowsToCome: 1, nextCrowIn: 30 };
+    const arrived = ({ farm }: World) => farm.slugs.length + farm.crows.length;
+
+    expect(arrived(run(testWorld({ farm: later, one: away, two: away }), NIGHT_LULL_SECONDS - 0.5))).toBe(0);
+    expect(arrived(run(testWorld({ farm: later, one: away, two: away }), NIGHT_LULL_SECONDS + 0.5))).toBeGreaterThan(1);
+    const busy = testWorld({ farm: { ...later, tiles: planted(1), slugs: [aSlug({ x: -12, z: -12 })] }, one: away, two: away });
+    expect(arrived(run(busy, NIGHT_LULL_SECONDS + 0.5))).toBe(1);
   });
 
   test("have all arrived before the night ends", () => {

@@ -2,7 +2,7 @@ import { tileCenter } from "./field";
 import { clampToFarm } from "./movement";
 import { nextRandom } from "./random";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, type Point } from "./state";
-import { FARM_HALF_SIZE, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, PAIR_SPREAD, WAVE_GAP_SECONDS } from "./tuning";
+import { FARM_HALF_SIZE, NIGHT_LULL_SECONDS, NIGHT_SECONDS, NIGHT_SPAWN_SECONDS, PAIR_SPREAD, WAVE_GAP_SECONDS } from "./tuning";
 
 /** What is left of a night after moving some enemies. */
 export interface Moved {
@@ -24,6 +24,11 @@ export function nextArrival(secondsLeft: number, toCome: number, waveSize = 1): 
   if (toCome === 0) return 0;
   if (toCome % waveSize !== 0) return WAVE_GAP_SECONDS;
   return (Math.max(0, secondsLeft - (NIGHT_SECONDS - NIGHT_SPAWN_SECONDS)) * waveSize) / toCome;
+}
+
+/** Counts down to the next arrival. On an empty farm it never takes long. */
+export function countDown({ slugs, crows }: Pick<Farm, "slugs" | "crows">, left: number, seconds: number): number {
+  return (slugs.length + crows.length === 0 ? Math.min(left, NIGHT_LULL_SECONDS) : left) - seconds;
 }
 
 /** A spot on the edge near where the one before it came from. */
