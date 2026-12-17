@@ -56,6 +56,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       return tap("Refill the can");
     case "bell":
       return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
+    case "finish":
+      return tap("Finish it");
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
@@ -89,6 +91,8 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
       return WELL;
     case "harvest":
       return tileCenter(use.tile);
+    case "finish":
+      return [...view.slugs, ...view.crows].find((each) => each.id === use.id);
     case "repair": {
       const wall = view.structures.find((each) => each.id === use.wall);
       return wall && squareCenter(wall.square);

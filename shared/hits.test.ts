@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { type Blow, isFromBehind, settleHits, strikeEnemy } from "./hits";
-import type { Farm, Gun } from "./state";
-import { aCrow, aSlug, testWorld } from "./testWorld";
-import { CROW, MORTAR, POISE, SHOOTER, SLUG, WEAK_DAMAGE } from "./tuning";
+import type { Farm, Gun, Player, Slug, World } from "./state";
+import { aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
+import { CROW, FINISH, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, WEAK_DAMAGE } from "./tuning";
 
 const SEED: Gun = { damage: SHOOTER.damage, cooldown: SHOOTER.cooldown, pierces: false, splash: 0, slowSeconds: 0, poise: SHOOTER.poise, armored: SHOOTER.armored };
 const seed: Blow = { gun: SEED, angle: 0, slot: 0, from: { x: -3, z: 0 } };
@@ -105,5 +106,44 @@ describe("weak points", () => {
     expect(isFromBehind(0, 0, Math.PI / 3)).toBe(true);
     expect(isFromBehind(0, Math.PI, Math.PI / 3)).toBe(false);
     expect(isFromBehind(0, Math.PI / 2, Math.PI / 3)).toBe(false);
+  });
+});
+
+describe("a finishing blow", () => {
+  const press = (world: World) => applyAction(world, 0, { type: "interact", down: true, tile: null, dish: null });
+  const night = (slugs: Farm["slugs"], one: Partial<Player> = {}, farm: Partial<Farm> = {}, two: Partial<Player> = { x: -11, z: 11 }) =>
+    testWorld({ farm: { ...QUIET_NIGHT, slugs, ...farm }, one: { x: 0, z: -2.5, ...one }, two });
+  const near = (changes: Partial<Slug> = {}) => aSlug({ x: 1, z: -2.5, staggered: 1, ...changes });
+
+  test("kills a staggered slug next to the player, and says so", () => {
+    const after = press(night([near()]));
+
+    expect(after.farm.slugs).toEqual([]);
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "finish", slot: 0, enemy: "slug", id: 1 }));
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "killed", enemy: "slug", id: 1 }));
+  });
+
+  test("comes before every other use of E, even helping a partner up", () => {
+    const after = press(night([near()], {}, {}, { x: -0.6, z: -2.5, hp: 0 }));
+
+    expect(after.farm.slugs).toEqual([]);
+    expect(playerIn(after, 0).reviving).toBe(false);
+  });
+
+  test("gives health, stamina, ammo for each crafted weapon, and a moment nothing can hurt", () => {
+    const farm = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 2 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+
+    const after = press(night([near()], { hp: 50, stamina: 10 }, farm));
+
+    expect(playerIn(after, 0)).toMatchObject({ hp: 50 + FINISH.hp, stamina: 10 + FINISH.stamina, safe: Math.round(FINISH.seconds * TICK_HZ) });
+    expect(after.farm.byproducts).toEqual({ carrot: FINISH.ammo, tomato: 0, pumpkin: FINISH.ammo });
+  });
+
+  test("needs the enemy to be staggered and within reach", () => {
+    const calm = night([near({ staggered: 0 })]);
+    const far = night([near({ x: FINISH.reach + 0.5 })]);
+
+    expect(press(calm).farm.slugs).toHaveLength(1);
+    expect(press(far).farm.slugs).toHaveLength(1);
   });
 });

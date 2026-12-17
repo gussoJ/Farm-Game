@@ -5,7 +5,7 @@ import { hurtPlayers, noteSeen } from "./past";
 import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
 import { aSlug, playerIn, testWorld } from "./testWorld";
-import { HIT, LAG, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
+import { HIT, LAG, PERFECT, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const SPOT = { x: 3, z: -5 } as const;
@@ -55,14 +55,20 @@ describe("a dodge in time on the player's screen", () => {
    * screen shows tick `pressedAt`. Their message carries `seen` and is applied in the step `lag` ticks after it.
    */
   function play(lag: number, pressedAt: number | null): Player {
+    return playWorld(lag, pressedAt).player;
+  }
+
+  function playWorld(lag: number, pressedAt: number | null) {
     let world = night({ lag, lagWanted: lag });
+    const events: World["events"][number][] = [];
     for (let step = 1; step <= HIT_TICK + LAG.most + 2; step += 1) {
       if (pressedAt !== null && step === Math.floor(pressedAt) + lag) {
         world = applyAction(world, 0, { type: "roll", x: 0, z: -1, seq: 1, seen: Math.floor(pressedAt) });
       }
-      world = tick(world, step === HIT_TICK ? [HAZARD] : []);
+      world = tick({ ...world, events: [] }, step === HIT_TICK ? [HAZARD] : []);
+      events.push(...world.events);
     }
-    return playerIn(world, 0);
+    return { player: playerIn(world, 0), events };
   }
 
   for (const lag of [0, 2, 5]) {
@@ -77,6 +83,20 @@ describe("a dodge in time on the player's screen", () => {
   test("too late does not save them", () => {
     expect(play(2, HIT_TICK + 1).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
   });
+
+  for (const lag of [0, 2, 5]) {
+    test(`just before the hit is perfect with ${lag} ticks of lag: stamina back, a stronger next shot, and an event`, () => {
+      const { player, events } = playWorld(lag, HIT_TICK - 0.1 * TICK_HZ);
+      const plain = playWorld(lag, HIT_TICK - 0.25 * TICK_HZ);
+
+      expect(events).toContainEqual({ type: "perfectDodge", slot: 0 });
+      expect(player.empowered).toBe(PERFECT.seconds);
+      // Both have had time to get their breath back by the end; the perfect one gets there first.
+      expect(player.stamina).toBeGreaterThanOrEqual(plain.player.stamina);
+      expect(plain.player.hp).toBe(PLAYER_MAX_HP);
+      expect(plain.events.map(({ type }) => type)).not.toContain("perfectDodge");
+    });
+  }
 });
 
 describe("measuring lag", () => {

@@ -1,6 +1,6 @@
 import type { Action } from "../../../shared/actions";
 import { type Box, canRoll, type Move, rollDirection } from "../../../shared/movement";
-import type { MoveInput, Player } from "../../../shared/state";
+import type { MoveInput, Player, Point } from "../../../shared/state";
 import { ROLL } from "../../../shared/tuning";
 import { createPrediction, type Predicted } from "./prediction";
 
@@ -66,6 +66,9 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       go(keys, false, at);
       return state.roll > 0 ? "remembered" : "rolled";
     },
+
+    /** Our own shot pushed us back. */
+    kick: (by: Point, at: number): void => { prediction.kick(by, at); },
 
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,

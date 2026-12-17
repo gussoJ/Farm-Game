@@ -1,9 +1,9 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
-import type { Player, Point, Tool } from "../../shared/state";
+import type { GameEvent, Player, Point, Tool } from "../../shared/state";
 import { isSafe, isSprinting, rollStage } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -16,7 +16,7 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
-import type { Actor, GameScene } from "./scene/scene";
+import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
@@ -91,7 +91,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     onView: receive,
     onEvent: (event) => {
       const alreadyShown = early.confirm(event, performance.now());
-      scene.react(event, alreadyShown ? "confirmed" : "server");
+      show(event, alreadyShown ? "confirmed" : "server");
       const view = client.view();
       if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? []);
       const slot = client.self()?.slot;
@@ -125,7 +125,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     const event = view && self && early.foresee(view, self, action, performance.now());
     if (event) {
-      scene.react(event, "early");
+      show(event, "early");
       audio.react(event, self.slot, view.players);
     }
     client.send(action);
@@ -239,6 +239,17 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }, signal);
   }
 
+  /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
+  function show(event: GameEvent, source: EventSource): void {
+    if (event.type === "shot" && event.weapon === "blunderbuss") {
+      if (source !== "confirmed") scene.blunderbuss(event.slot, event, client.view()?.weapons.blunderbuss ?? 1);
+      return;
+    }
+    scene.react(event, source);
+    const isPhase2 = event.type === "finish" || event.type === "perfectDodge" || event.type === "ricochet";
+    if (isPhase2 && source !== "confirmed" && !document.hidden) scene.reactPhase2(event);
+  }
+
   /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     if (!isWeapon(tool)) return;
@@ -246,7 +257,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const event = { type: "shot", slot: self.slot, weapon: tool, x, z, angle, distance: shotReach({ x, z, angle, aimDistance }, tool) } as const;
     early.fired(event, now);
     ownShots.add(event, now);
-    scene.react(event, "early");
+    if (tool === "blunderbuss") walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    show(event, "early");
     audio.react(event, self.slot, client.view()?.players ?? []);
   }
 

@@ -1,6 +1,6 @@
-import { isSafe } from "./movement";
+import { isSafe, rollStage } from "./movement";
 import { distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type World } from "./state";
-import { HIT, LAG, PLAYER_RADIUS } from "./tuning";
+import { HIT, LAG, PERFECT, PLAYER_RADIUS, ROLL, STAMINA, TICK_HZ } from "./tuning";
 
 /**
  * Players see enemies a moment late. So a player's shots are judged against where enemies were on that player's screen,
@@ -47,13 +47,30 @@ function hurt(player: Player, hazard: Hazard): Player {
  * Call once every tick of the night, after enemies have moved, with the places that hurt in this tick (often none).
  * Remembers the tick, and hurts each player with the hazards of the tick their screen shows now.
  */
+/**
+ * A dodge begun at most PERFECT.before before a hit it escaped, as the player saw it, is perfect: stamina back and a
+ * stronger next shot. Once per dodge, since the stronger shot is still waiting.
+ */
+function dodged(player: Player): Player | null {
+  const isPerfect = player.hp > 0 && player.safe === 0 && player.roll > 0 && rollStage(player) / TICK_HZ <= PERFECT.before;
+  if (!isPerfect || player.empowered > 0 || !isSafe(player)) return null;
+  return { ...player, stamina: Math.min(STAMINA.max, player.stamina + PERFECT.stamina), empowered: PERFECT.seconds };
+}
+
 export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
   const past = [{ enemies: placesOf(world.farm), hazards }, ...(world.past ?? [])].slice(0, LAG.most + 1);
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
-    if (isSafe(player)) return player;
-    const hazard = past[lagTicks(player)]?.hazards.find((each) => distance(each, player) <= each.radius + PLAYER_RADIUS);
-    if (!hazard) return player;
+    const seen = past[lagTicks(player)]?.hazards ?? [];
+    // A dodge carries the player away, so whether it escaped something counts from where it began.
+    const rolled = ROLL.steps.slice(0, rollStage(player)).reduce((sum, step) => sum + step, 0);
+    if (isSafe(player) && seen.some((each) => distance(each, player) <= each.radius + PLAYER_RADIUS + rolled)) {
+      const perfect = dodged(player);
+      if (perfect) events.push({ type: "perfectDodge", slot: player.slot });
+      return perfect ?? player;
+    }
+    const hazard = seen.find((each) => distance(each, player) <= each.radius + PLAYER_RADIUS);
+    if (!hazard || isSafe(player)) return player;
     const { slot, x, z } = player;
     const after = hurt(player, hazard);
     events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, x, z });

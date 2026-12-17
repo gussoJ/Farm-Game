@@ -9,6 +9,8 @@ const SMOOTHING_RATE = 12;
 const SNAP_DISTANCE = 3;
 /** How long to remember when each move began, in milliseconds. Longer than any playable ping. */
 const MEMORY_MS = 3000;
+/** How long our own shot's kick waits for the server to fire it too, in milliseconds. */
+const KICK_MS = 1000;
 
 /** What the player looks like now: the last whole tick, and where to draw them between ticks. */
 export interface Predicted {
@@ -30,6 +32,13 @@ function isOvertaken(server: Player, plans: readonly Move[]): boolean {
   return server.roll === 0 && server.queued.length === 0 && late > 0 && late <= TIMING.most;
 }
 
+/** Goes on from `first` with a push added, for `more` ticks. */
+function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number) {
+  const knock = { x: first.state.knock.x + by.x, z: first.state.knock.z + by.z };
+  const rest = advance({ ...first.state, knock }, first.left + more, solids);
+  return { ...rest, began: [...first.began, ...rest.began.map((each) => ({ ...each, at: each.at + split }))] };
+}
+
 /**
  * Moves your own character at once instead of waiting for the server.
  *
@@ -46,13 +55,17 @@ export function createPrediction(start: Player, startedAt: number) {
   let offset: Point = { x: 0, z: 0 };
   let drawnAt = startedAt;
   let largest = 0;
+  /** Our own shot's push, until the server's word carries it. */
+  let kicked: { readonly by: Point; readonly at: number } | null = null;
 
   /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
   function replay(now: number, solids: readonly Box[], firing: boolean) {
     // Moves the server holds back are ours, and our own record says best when each began.
     const queued = plans.map((move) => waiting(move, base.sprinting));
     const ticks = Math.max(0, (now - baseAt) / TICK_MS);
-    const played = advance({ ...base, firing, phase: 0, queued }, ticks, solids);
+    // The kick starts on the first whole tick after the shot, or at once if the server's word is from after it.
+    const split = kicked ? Math.max(0, Math.ceil((kicked.at - baseAt) / TICK_MS)) : ticks;
+    const played = split < ticks && kicked ? kickedAt(advance({ ...base, firing, phase: 0, queued }, split, solids), kicked.by, ticks - split, solids, split) : advance({ ...base, firing, phase: 0, queued }, ticks, solids);
     for (const { seq, at } of played.began) starts.set(seq, baseAt + at * TICK_MS);
     return played;
   }
@@ -73,11 +86,18 @@ export function createPrediction(start: Player, startedAt: number) {
       return after;
     },
 
+    /** Our own shot pushed us back by `by`: shown at once, and the server will push the same. */
+    kick(by: Point, now: number): void {
+      kicked = { by, at: now };
+    },
+
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */
     reconcile(server: Player, now: number, solids: readonly Box[], firing: boolean): void {
       // Sent before our next move reached it, but from after that move began: the server plays it again from then.
       if (isOvertaken(server, plans)) return;
       const before = draw(now, solids, firing).drawn;
+      // shortcut: a kick the server never sends back is dropped after KICK_MS, fine while kicks come one per shot.
+      if (kicked && (server.knock.x !== 0 || server.knock.z !== 0 || now - kicked.at > KICK_MS)) kicked = null;
       const began = starts.get(server.moveSeq);
       plans = plans.filter(({ seq }) => seq > server.moveSeq);
       base = server;
