@@ -50,7 +50,8 @@ export function createMuzzleFlashes(muzzle: (slot: Slot, target: Vector3) => num
   const flashes = PLAYER_SLOTS.map((slot) => {
     const mesh = new Mesh(shapes.shooter, material);
     mesh.visible = false;
-    return { slot, mesh, left: 0, weapon: "shooter" as Weapon };
+    const weapon: Weapon = "shooter";
+    return { slot, mesh, left: 0, weapon };
   });
   return {
     meshes: flashes.map(({ mesh }) => mesh),
