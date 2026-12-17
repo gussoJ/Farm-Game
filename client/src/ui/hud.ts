@@ -1,5 +1,6 @@
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, Sowable, TechId, Tool } from "../../../shared/state";
+import { tileCenter } from "../../../shared/field";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
@@ -27,6 +28,7 @@ import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
+import { createTileLine, tileLine } from "./tileLine";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
@@ -49,6 +51,8 @@ export interface HudState {
   readonly tool: Tool;
   readonly prompt: Prompt | null;
   readonly crop: Sowable;
+  /** The tile the seeds or compost in hand would go on. */
+  readonly tile: number | null;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
   /** What the workbench offers, while standing at it. */
@@ -255,6 +259,7 @@ export function createHud(options: Options) {
   const purse = createPurse();
   const teacher = createTeacher();
   const drawSigns = createSigns();
+  const drawTileLine = createTileLine();
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
@@ -299,6 +304,9 @@ export function createHud(options: Options) {
       purse.update(view, state.seconds, self);
       drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
       const isBusy = drawSigns(state);
+      const { tile } = state;
+      const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
+      drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
