@@ -3,7 +3,7 @@ import { clampToFarm } from "./movement";
 import { enemiesTonight, slugHp } from "./phases";
 import { nextRandom } from "./random";
 import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Temper, Wave } from "./state";
-import { ENTRANCES, entranceById } from "./world";
+import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
   CROW,
   DAY_ONE_SLUGS,
@@ -26,15 +26,6 @@ const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"]
 /** The first three nights teach one thing each. */
 const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
 export const ENTRANCE_IDS: readonly EntranceId[] = ENTRANCES.map(({ id }) => id);
-// shortcut: the ways in of land bought in phase 4 have no opposite yet; p1-enemies should pick from entrancesFor(farm.land).
-const OPPOSITE: Readonly<Partial<Record<EntranceId, EntranceId>>> = {
-  west: "east",
-  east: "west",
-  north: "south",
-  south: "north",
-  southWest: "gate",
-  gate: "southWest",
-};
 
 /** A random pick, and the random state after it. */
 function pick<T>(options: readonly T[], random: number): readonly [T, number] {
@@ -50,11 +41,12 @@ function kindOf(day: number, last: NightKind | undefined, random: number): reado
 }
 
 /** Which ways in each of the four waves uses. The first is announced at dusk. */
-function waysIn(kind: NightKind, random: number): readonly [readonly (readonly EntranceId[])[], number] {
-  const [first, afterFirst] = pick(ENTRANCE_IDS, random);
-  const [second, afterSecond] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== OPPOSITE[first]), afterFirst);
-  const [third, next] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== second), afterSecond);
-  const facing = OPPOSITE[first] ?? second;
+function waysIn(kind: NightKind, random: number, land: Owned): readonly [readonly (readonly EntranceId[])[], number] {
+  const open = entrancesFor(land).map(({ id }) => id);
+  const [first, afterFirst] = pick(open, random);
+  const facing = farthestWay(first, land);
+  const [second, afterSecond] = pick(open.filter((id) => id !== first && id !== facing), afterFirst);
+  const [third, next] = pick(open.filter((id) => id !== first && id !== second), afterSecond);
   const plans: Readonly<Record<NightKind, readonly (readonly EntranceId[])[]>> = {
     swarm: [[first], [second], [first, second], [first, second, third]],
     pincer: [[first], [first, facing], [first, facing], [first, facing]],
@@ -114,7 +106,7 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const crows = kind === "raid" ? Math.min(usual.slugs + usual.crows - 1, usual.crows * RAID_CROWS) : usual.crows;
   const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
   const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : 1)));
-  const [ways, afterWays] = waysIn(kind, afterKind);
+  const [ways, afterWays] = waysIn(kind, afterKind, farm.land);
   const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
   let random = afterWays;

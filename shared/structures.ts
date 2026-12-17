@@ -13,8 +13,8 @@ import {
   type Structure,
   type World,
 } from "./state";
-import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, OBSTACLES, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
-import { isBuildableGround, SQUARE_COUNT, squareBox } from "./world";
+import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
+import { closedLand, isBuildableGround, SQUARE_COUNT, squareBox, WORLD_OBSTACLES } from "./world";
 
 /** How much of its square each thing fills, from the middle out. Nobody can bump into a sprinkler. */
 const HALF_WIDTH = { wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0, glueTrap: 0 } as const;
@@ -28,8 +28,9 @@ const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box => ({
 });
 
 /** Everything a player cannot walk through. */
-export function solidsOf({ structures }: Built): readonly Box[] {
-  return [...OBSTACLES, ...structures.filter(({ kind }) => kind !== "sprinkler").map(boxOf)];
+export function solidsOf({ structures, land }: Built & Partial<Pick<Farm, "land">>): readonly Box[] {
+  const stands = structures.filter(({ kind }) => kind !== "sprinkler" && kind !== "glueTrap").map(boxOf);
+  return [...WORLD_OBSTACLES, ...(land ? closedLand(land) : []), ...stands];
 }
 
 /** The closest place to `from` where someone can stand. Someone may have built there while they were away. */

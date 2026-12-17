@@ -4,7 +4,7 @@ import { nearestByRoute } from "./route";
 import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
-import { ENTRANCES, FENCE, OBSTACLES, WORLD_BOUNDS } from "./world";
+import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
@@ -20,8 +20,8 @@ export function nearestExit({ x, z }: Point, beyond = 0): Point {
 }
 
 /** Where a slug that leaves is gone: out in the trees beyond the way in it can reach soonest. */
-export function wayOut(from: Point): Point {
-  return nearestByRoute(from, ENTRANCES.map(({ spawn }) => spawn))?.goal ?? nearestExit(from);
+export function wayOut(from: Point, land: Owned = HOME_ONLY): Point {
+  return nearestByRoute(from, entrancesFor(land).map(({ spawn }) => spawn), land)?.goal ?? nearestExit(from);
 }
 
 /** The closest point inside the world. */
@@ -49,8 +49,8 @@ export function plantedTiles({ tiles }: Pick<Farm, "tiles">): readonly (Point & 
 }
 
 /** Everything an enemy on the ground cannot be pushed into. Slugs find their own way around turrets. */
-function solidsFor({ structures }: Pick<Farm, "structures">): readonly Box[] {
-  return [...FENCE, ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
+function solidsFor({ structures, land }: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>): readonly Box[] {
+  return [...fenceFor(land), ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
 }
 
 const isFree = (spot: Point, solids: readonly Box[]) => {
@@ -63,10 +63,10 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
  * Something already too close may always move, but never into a fixed obstacle such as the hay, unless it is in it already.
  * Walls it may push into: slugs chew through those.
  */
-export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
+export function pushed(farm: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
   if (isFree(to, solids)) return to;
-  const isIn = (spot: Point) => OBSTACLES.some((box) => isInside(spot, box, 0));
+  const isIn = (spot: Point) => WORLD_OBSTACLES.some((box) => isInside(spot, box, 0));
   const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
   if (isFree(from, solids)) return sideways.find((spot) => isFree(spot, solids)) ?? from;
   if (!isIn(to) || isIn(from)) return to;

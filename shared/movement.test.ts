@@ -43,7 +43,7 @@ describe("walking", () => {
   });
 
   test("stops at the edge of the farm", () => {
-    expect(walk({ x: FARM_HALF_SIZE, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBe(FARM_HALF_SIZE);
+    expect(walk({ x: FARM_HALF_SIZE - 1, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBeCloseTo(FARM_HALF_SIZE, 2);
   });
 
   test("slides along an obstacle instead of walking through it or sticking", () => {

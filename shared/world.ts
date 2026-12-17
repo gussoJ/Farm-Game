@@ -1,7 +1,7 @@
 // The fixed world: zones, plots, the fence and its ways in, and what stands where. x runs east, z runs south, in meters.
 import type { Box } from "./movement";
 import type { LandId, Point } from "./state";
-import { GRID, OBSTACLES, type ObstacleKind, PLOT_COLUMNS, PLOT_ROWS, TILE_COUNT, TILE_SIZE } from "./tuning";
+import { GRID, LAND_OBSTACLES, type Obstacle, OBSTACLES, type ObstacleKind, PLAYER_RADIUS, PLOT_COLUMNS, PLOT_ROWS, TILE_COUNT, TILE_SIZE } from "./tuning";
 
 export { OBSTACLES, type ObstacleKind } from "./tuning";
 
@@ -17,6 +17,12 @@ export interface Zone {
 export type Owned = Readonly<Record<LandId, boolean>>;
 /** Only the home farm: what everything defaults to. */
 export const HOME_ONLY: Owned = { south: false, east: false, west: false, north: false };
+/** Every piece of land. */
+export const EVERY_LAND: Owned = { south: true, east: true, west: true, north: true };
+export const LAND_IDS: readonly LandId[] = ["south", "east", "west", "north"];
+
+/** Everything that stands in the world, on the home farm and beyond. Land beyond has its things whether it is bought or not. */
+export const WORLD_OBSTACLES: readonly Obstacle[] = [...OBSTACLES, ...LAND_IDS.flatMap((land): readonly Obstacle[] => LAND_OBSTACLES[land])];
 
 const HOME: Zone = { id: "home", minX: -18, maxX: 18, minZ: -15, maxZ: 15 };
 
@@ -143,6 +149,24 @@ export function clampToOpen(point: Point, land: Owned = HOME_ONLY): Point {
     Math.hypot(spot.x - point.x, spot.z - point.z) < Math.hypot(best.x - point.x, best.z - point.z) ? spot : best,
   );
 }
+
+/**
+ * Land not bought, as boxes players cannot walk into. Each starts a player's width beyond the edge of what is theirs,
+ * so they stop at that edge, as they did when only the home farm was open.
+ */
+export function closedLand(land: Owned): readonly Box[] {
+  // A player stops a contact gap inside the edge, so rounding never puts them across it.
+  const inset = PLAYER_RADIUS;
+  return ZONES.filter(({ id }) => !isOwned(id, land)).map(({ minX, maxX, minZ, maxZ }) => ({
+    x: (minX + maxX) / 2,
+    z: (minZ + maxZ) / 2,
+    halfWidth: (maxX - minX) / 2 - inset,
+    halfDepth: (maxZ - minZ) / 2 - inset,
+  }));
+}
+
+/** What a player on the home farm alone cannot walk through, before anything is built. */
+export const HOME_SOLIDS: readonly Box[] = [...WORLD_OBSTACLES, ...closedLand(HOME_ONLY)];
 
 // --- The fence ---
 /** How far outside open ground the fence stands, in meters. */
@@ -319,6 +343,14 @@ export function fenceFor(land: Owned = HOME_ONLY): readonly Box[] {
 /** The home farm's ways in. */
 export const ENTRANCES: readonly Entrance[] = entrancesFor(HOME_ONLY);
 
+/** The open way in most nearly across the farm from this one, seen from the farm's middle: where a pincer's second half comes from. */
+export function farthestWay(id: EntranceId, land: Owned = HOME_ONLY): EntranceId {
+  const from = entranceById(id);
+  const facing = (way: Point) => (way.x * from.x + way.z * from.z) / (Math.hypot(way.x, way.z) * Math.hypot(from.x, from.z));
+  const others = entrancesFor(land).filter((each) => each.id !== id);
+  return others.reduce((best, each) => (facing(each) < facing(best) ? each : best), others[0] ?? from).id;
+}
+
 export function entranceById(id: EntranceId): Entrance {
   const found = ALL_ENTRANCES.find((each) => each.id === id);
   if (!found) throw new Error(`No way in called ${id}`);
@@ -332,7 +364,7 @@ export const FENCE: readonly Box[] = fenceFor(HOME_ONLY);
 /** The van drives through the gateway to the crate. Nothing may be built there. */
 export const VAN_LANE: Box = { x: 17.6, z: -9.6, halfWidth: 1.2, halfDepth: 1.6 };
 
-const KEEP_CLEAR: ReadonlySet<ObstacleKind> = new Set(["kitchen", "crate", "well", "workbench"]);
+const KEEP_CLEAR: ReadonlySet<ObstacleKind> = new Set(["kitchen", "crate", "well", "workbench", "barn"]);
 
 /** Gap between two boxes, in meters along the axis where they are furthest apart. Below 0 when they overlap. */
 export function gapBetween(a: Box, b: Box): number {
@@ -351,5 +383,5 @@ export function isBuildableGround(square: number, onSoil: boolean, clearance: nu
   if (!isOpen(center, land) || (tileAt(center) !== null) !== onSoil) return false;
   const box = squareBox(square);
   if (gapBetween(box, VAN_LANE) < 0) return false;
-  return OBSTACLES.every((each) => gapBetween(box, each) >= (KEEP_CLEAR.has(each.kind) ? clearance : 0));
+  return WORLD_OBSTACLES.every((each) => gapBetween(box, each) >= (KEEP_CLEAR.has(each.kind) ? clearance : 0));
 }

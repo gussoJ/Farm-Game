@@ -1,4 +1,4 @@
-import { clampToOpen } from "./world";
+import { clampToOpen, EVERY_LAND, HOME_SOLIDS } from "./world";
 import { type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
 import {
   CONTACT_GAP,
@@ -6,7 +6,6 @@ import {
   FARM_HALF_SIZE,
   HIT,
   LAG,
-  OBSTACLES,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   ROLL,
@@ -43,18 +42,18 @@ export function isInside({ x, z }: Point, box: Box, margin: number): boolean {
  * Where a step of `by` meters ends. It stops exactly where it touches something.
  * Each axis is tried alone, which lets a player slide along a wall and round a corner instead of sticking.
  */
-export function slide(from: Point, by: Point, solids: readonly Box[] = OBSTACLES): Point {
+export function slide(from: Point, by: Point, solids: readonly Box[] = HOME_SOLIDS): Point {
   if (by.x === 0 && by.z === 0) return from;
-  // Players never leave open ground: the ways in are for enemies.
-  const wanted = clampToOpen({ x: from.x + by.x, z: from.z + by.z });
-  // Someone already inside something may always walk out.
-  if (solids.some((box) => isInside(from, box, PLAYER_RADIUS))) return wanted;
+  // Players never leave the land: the ways in are for enemies. Land not bought is in `solids` (closedLand).
+  const wanted = clampToOpen({ x: from.x + by.x, z: from.z + by.z }, EVERY_LAND);
+  // Someone already inside something may always walk out of it, but not into anything else.
+  const around = solids.filter((box) => !isInside(from, box, PLAYER_RADIUS));
   const gap = PLAYER_RADIUS + CONTACT_GAP;
-  const x = solids.reduce((reached, box) => {
+  const x = around.reduce((reached, box) => {
     if (!isInside({ x: reached, z: from.z }, box, PLAYER_RADIUS)) return reached;
     return box.x + Math.sign(from.x - box.x) * (box.halfWidth + gap);
   }, wanted.x);
-  const z = solids.reduce((reached, box) => {
+  const z = around.reduce((reached, box) => {
     if (!isInside({ x, z: reached }, box, PLAYER_RADIUS)) return reached;
     return box.z + Math.sign(from.z - box.z) * (box.halfDepth + gap);
   }, wanted.z);
@@ -62,7 +61,7 @@ export function slide(from: Point, by: Point, solids: readonly Box[] = OBSTACLES
 }
 
 /** Where a walk of `seconds` at an even `speed` ends. */
-export function walk(from: Point, input: MoveInput, speed: number, seconds: number, solids: readonly Box[] = OBSTACLES): Point {
+export function walk(from: Point, input: MoveInput, speed: number, seconds: number, solids: readonly Box[] = HOME_SOLIDS): Point {
   const length = Math.hypot(input.x, input.z);
   if (length === 0) return from;
   const step = (speed * seconds) / length;
@@ -167,7 +166,7 @@ function settleLag({ lag, lagWanted }: Player): number {
 }
 
 /** One whole tick of the move under way: walking, dodging, knockback and stamina. Waiting moves wait. */
-export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES): Player {
+export function stepTick(player: Player, solids: readonly Box[] = HOME_SOLIDS): Player {
   const velocity = velocityOf(player);
   const knocked = knockStep(player);
   const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
@@ -221,7 +220,7 @@ export interface Began {
  * Plays `ticks` of time: whole ticks of each move, and every waiting move at its moment, even between ticks.
  * The server plays one tick at a time; the client plays from the server's word up to now, with the same result.
  */
-export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES) {
+export function advance(player: Player, ticks: number, solids: readonly Box[] = HOME_SOLIDS) {
   let state = player;
   let left = inMillionths(ticks);
   const began: Began[] = [];
@@ -244,7 +243,7 @@ export function advance(player: Player, ticks: number, solids: readonly Box[] = 
  * One server tick of one player. A move that began between ticks leaves this player a part of a tick behind the
  * server's clock, kept in `phase` and made up later.
  */
-export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES): Player {
+export function stepPlayer(player: Player, solids: readonly Box[] = HOME_SOLIDS): Player {
   const { state, left } = advance(player, 1 + player.phase, solids);
   return { ...state, phase: left };
 }
@@ -318,7 +317,7 @@ function isAtRest(player: Player): boolean {
 }
 
 /** Moves everyone on by whole ticks, so the client can predict them exactly. `seconds` is normally one tick. */
-export function movePlayers(players: readonly Player[], seconds: number, solids: readonly Box[] = OBSTACLES): readonly Player[] {
+export function movePlayers(players: readonly Player[], seconds: number, solids: readonly Box[] = HOME_SOLIDS): readonly Player[] {
   let moved = players;
   for (let tick = 0; tick < Math.round(seconds * TICK_HZ); tick += 1) {
     moved = mapChanged(moved, (player) => (isAtRest(player) ? player : stepPlayer(player, solids)));
@@ -337,7 +336,7 @@ function moveOnce(world: World, solids: readonly Box[]): World {
 }
 
 /** Moves everyone on by whole ticks, as movePlayers does, and keeps what late moves need. */
-export function moveAll(world: World, seconds: number, solids: readonly Box[] = OBSTACLES): World {
+export function moveAll(world: World, seconds: number, solids: readonly Box[] = HOME_SOLIDS): World {
   let moved = world;
   for (let tick = 0; tick < Math.round(seconds * TICK_HZ); tick += 1) moved = moveOnce(moved, solids);
   return moved;

@@ -58,7 +58,7 @@ function inTheWay(farm: Farm, slug: Slug, standing: readonly Player[], next: Poi
 /** On a siege, the wall nearest a slug, if anything was built. */
 function siegeWall(farm: Farm, slug: Slug): Point | undefined {
   if (twistOf(farm) !== "siege") return undefined;
-  return nearestByRoute(slug, farm.structures.filter(({ kind }) => kind === "wall").map(({ square }) => squareCenter(square)))?.goal;
+  return nearestByRoute(slug, farm.structures.filter(({ kind }) => kind === "wall").map(({ square }) => squareCenter(square)), farm.land)?.goal;
 }
 
 /** The crop it heads for: the nearest one it likes, or else the nearest of any. On a siege, the one nearest the kitchen. */
@@ -66,10 +66,10 @@ function mealOf(farm: Farm, slug: Slug) {
   const planted = edibleTiles(farm);
   if (twistOf(farm) === "siege") {
     const byKitchen = [...planted].sort((a, b) => distance(a, KITCHEN.board) - distance(b, KITCHEN.board))[0];
-    return byKitchen ? nearestByRoute(slug, [byKitchen]) : null;
+    return byKitchen ? nearestByRoute(slug, [byKitchen], farm.land) : null;
   }
   const liked = planted.filter(({ tile }) => farm.tiles[tile]?.crop === slug.likes);
-  return nearestByRoute(slug, liked.length > 0 ? liked : planted);
+  return nearestByRoute(slug, liked.length > 0 ? liked : planted, farm.land);
 }
 
 /** Ticks add up with rounding errors, so an act ends a hair early rather than a tick late. */
@@ -112,16 +112,16 @@ const crawl: ActStep = (moved, slug, { standing }, seconds) => {
   if (slug.full) return withSlug(moved, become(slug, "leave"));
   const prey = preyOf(slug, standing);
   if (prey && distance(prey, slug) <= SLUG.reach) return attack(moved, slug, prey, seconds);
-  if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
+  if (prey) return crawlTo(moved, slug, routeTo(slug, prey, moved.farm.land).next, seconds);
   const wall = siegeWall(moved.farm, slug);
-  if (wall) return crawlTo(moved, slug, routeTo(slug, wall).next, seconds);
+  if (wall) return crawlTo(moved, slug, routeTo(slug, wall, moved.farm.land).next, seconds);
   const meal = mealOf(moved.farm, slug);
   if (meal && meal.route.length <= 0.01) return withSlug(moved, become(slug, "eat"));
   const blocker = meal && inTheWay(moved.farm, slug, standing, meal.route.next);
   if (blocker) return attack(moved, slug, blocker, seconds);
   if (meal) return crawlTo(moved, slug, meal.route.next, seconds);
   // Nothing left to eat: it goes for whoever is closest, so it never just sits there.
-  const anyone = nearestByRoute(slug, standing);
+  const anyone = nearestByRoute(slug, standing, moved.farm.land);
   return anyone ? crawlTo(moved, slug, anyone.route.next, seconds) : withSlug(moved, slug);
 };
 
@@ -179,9 +179,9 @@ const retreat: ActStep = (moved, slug, _scene, seconds) => {
 
 /** Full, it crawls off the farm and is gone. A wall in its way is chewed through. */
 const leave: ActStep = (moved, slug, _scene, seconds) => {
-  const exit = wayOut(slug);
+  const exit = wayOut(slug, moved.farm.land);
   if (distance(slug, exit) <= 0.01) return withoutSlug(moved, slug);
-  return crawlTo(moved, { ...slug, full: true }, routeTo(slug, exit).next, seconds);
+  return crawlTo(moved, { ...slug, full: true }, routeTo(slug, exit, moved.farm.land).next, seconds);
 };
 
 /** What each act does on one tick. A new kind of enemy brings a table of its own. */
