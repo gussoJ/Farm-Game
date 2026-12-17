@@ -24,9 +24,10 @@ import { createHud } from "./ui/hud";
 const MAX_FRAME_SECONDS = 0.1;
 
 /** Everything about a player that shows, except where they are. */
-const looks = ({ slot, tool, hp, revive, carrying, chopping, roll }: Player, farm: View) => ({
+const looks = ({ slot, tool, hp, revive, carrying, chopping, roll, sprinting }: Player, farm: View) => ({
   emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
   rolling: roll > 0,
+  sprinting,
   ...{ slot, tool, hp, carrying, chopping },
   downed: hp === 0,
   revive: revive / REVIVE_SECONDS,
@@ -225,7 +226,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
-    audio.listenAt({ ...at, downed: self.hp === 0 }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);

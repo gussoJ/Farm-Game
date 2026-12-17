@@ -42,6 +42,12 @@ const SQUASH_RATE = 8;
 /** A roll turns into its direction at once, and a crawl slowly. Both per second. */
 const ROLL_TURN_RATE = 45;
 const CRAWL_TURN_RATE = 4;
+/** A sprint leans the body forward, in radians, and kicks up a puff every so many meters. */
+const SPRINT = { lean: 0.28, rate: 8, dustMeters: 1.1 } as const;
+/** The share of a roll, from its start, during which nothing can hurt the farmer. Ticks 1 to 6 of 10 in the rules. */
+const SAFE_SHARE = (ROLL.safe.to + 1) / ROLL.ticks;
+/** A blow throws the upper body back, in radians, and it comes forward again at this rate, per second. */
+const STAGGER = { lean: 0.45, rate: 6 } as const;
 /** Seconds to blend into a roll, and out of it again. */
 const ROLL_FADE = { in: 0.09, out: 0.18 } as const;
 /** The moment of the Roll clip at which the farmer rests on one knee, in seconds. */
@@ -70,6 +76,8 @@ export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
   /** Aim direction in radians, as in the game rules. */
   readonly angle: number;
   readonly rolling: boolean;
+  /** Running flat out. Optional until the game passes it. */
+  readonly sprinting?: boolean;
 }
 
 function half(clip: AnimationClip, layer: Layer): AnimationClip {
@@ -97,8 +105,10 @@ const UP = new Vector3(0, 1, 0);
 const side = new Vector3();
 const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from.x);
 
-/** `scuff` is called where a roll begins and where it ends. */
-export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point) => void) {
+/** What the feet kick up: dust where a roll begins and ends, small puffs while sprinting, and a bright trail while a roll is safe. */
+export type KickedUp = "scuff" | "dust" | "trail";
+
+export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point, kind: KickedUp) => void) {
   const root = clone(model.root);
   const isShooter = (material: string) => material.startsWith("Shooter_");
   const originals = skinnedIn(root);
@@ -161,6 +171,9 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   /** How far the legs are turned under the body, and how far the body bends over something, both in radians. */
   let legs = 0;
   let bend = 0;
+  let sprint = 0;
+  let stagger = 0;
+  let dusted = 0;
   let recoil = 0;
   let flash = 0;
   /** 1 just after a blow, below 0 while springing up, fading to 0. */
@@ -181,9 +194,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean;
     for (const half of [bones.waist, bones.back]) {
       half.turn(UP, legs / 2);
-      half.turn(side, bend / 2);
+      half.turn(side, lean / 2);
     }
     bones.head.add(PRONE.look, prone);
     recoil = Math.max(0, recoil - seconds / RECOIL_SECONDS);
@@ -193,6 +207,16 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     squash *= Math.exp(-SQUASH_RATE * seconds);
     const wide = BODY_SCALE * (1 + squash * SQUASH * 0.6);
     root.scale.set(wide, BODY_SCALE * (1 - squash * SQUASH), wide);
+  }
+
+  /** Leans into a sprint and leaves puffs behind it. */
+  function kickDust(state: FarmerState, gap: number, seconds: number): void {
+    const sprinting = state.sprinting === true && !state.downed && tumble.stage() === null;
+    sprint += (Number(sprinting) - sprint) * (1 - Math.exp(-SPRINT.rate * seconds));
+    dusted = sprinting && gap < JUMP ? dusted + gap : 0;
+    if (dusted < SPRINT.dustMeters) return;
+    dusted = 0;
+    scuff(state, "dust");
   }
 
   /** Legs, arms and speed for this frame, once it is known which way the farmer faces. */
@@ -232,6 +256,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     hurt(): void {
       flash = 1;
       squash = 1;
+      stagger = 1;
     },
     /** Springs up, glad to be back. */
     cheer(): void {
@@ -266,8 +291,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       last = { x, z };
       const moving = speed > STILL_SPEED;
       const { started, ended } = tumble.update(state.rolling && !downed, pace, seconds);
-      if (started || ended) scuff(state);
-      const rolling = tumble.stage() !== null;
+      if (started || ended) scuff(state, "scuff");
+      const stage = tumble.stage();
+      const rolling = stage !== null;
+      if (stage && stage.share < SAFE_SHARE) scuff(state, "trail");
+      kickDust(state, gap, seconds);
       // Whoever works looks at their work.
       const work = chopping ? KITCHEN.board : helping;
       const aiming = isWeapon(tool) && !downed && !rolling && !state.carrying && !work;
@@ -275,6 +303,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       facing += wrap(wanted - facing) * (1 - Math.exp(-(rolling ? ROLL_TURN_RATE : downed ? CRAWL_TURN_RATE : TURN_RATE) * seconds));
 
       bend += ((chopping ? BEND.chop : helping ? BEND.help : 0) - bend) * (1 - Math.exp(-BEND.rate * seconds));
+      stagger *= Math.exp(-STAGGER.rate * seconds);
       prone += (Number(downed) - prone) * (1 - Math.exp(-PRONE.rate * seconds));
       if (moving && downed) stroke += (speed * seconds * Math.PI * 2) / STROKE_METERS;
       const back = PRONE.middle * BODY_SCALE * prone;
@@ -295,6 +324,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       prone = 0;
       legs = 0;
       bend = 0;
+      sprint = 0;
+      stagger = 0;
       tumble.reset();
     },
     dispose(): void {

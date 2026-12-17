@@ -63,6 +63,7 @@ export const GLOWING = {
   bang: { colors: glow(PALETTE.gold, PALETTE.carrot, PALETTE.cream), count: 14, from: 0.25, out: 4.5, up: 3, size: 0.06, life: 0.32, gravity: 6, kind: "streak" },
   twinkle: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.1, out: 0.9, up: 1.3, size: 0.045, life: 0.35, gravity: 2, kind: "streak" },
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
+  dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
   revived: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 28, from: 0.7, out: 1.2, up: 4.6, size: 0.06, life: 0.8, gravity: 5, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

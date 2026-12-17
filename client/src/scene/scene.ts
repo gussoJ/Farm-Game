@@ -29,6 +29,7 @@ import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
 import { createTelegraphs } from "./telegraph";
+import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
 
@@ -112,8 +113,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
   const telegraphs = createTelegraphs();
-  const scuff = (spot: Point) => {
-    effects.scuff(spot);
+  const scuff = (spot: Point, kind: KickedUp) => {
+    effects.scuff(spot, kind);
   };
   const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
   const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));

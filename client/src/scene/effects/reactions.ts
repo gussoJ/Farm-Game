@@ -4,6 +4,7 @@ import type { DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/
 import { KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
+import type { KickedUp } from "../farmer";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -27,6 +28,10 @@ const STAIN = { color: new Color(PALETTE.red), size: 0.86, strength: 0.85, life:
 const BITES = 7;
 /** Drops a second off a flying tomato. */
 const DRIPS = 26;
+/** Waist height of a rolling farmer, where the safe trail is drawn, in meters. */
+const DODGE_HEIGHT = 0.6;
+/** A sprint's puff is a smaller scuff. */
+const SPRINT_DUST = { ...PUFFS.scuff, count: 2, size: 0.15, out: 0.6, life: 0.35 } as const;
 const SPRAYS = 46;
 /** How far apart a sprinkler's two nozzles are from its middle, and how fast the water leaves, in meters and meters per second. */
 const NOZZLE = { out: 0.3, least: 0.8, most: 3.1 } as const;
@@ -274,9 +279,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       solid.emit(SOLID.chips, hands(slot, at));
       if (own) shake.add(SHAKE.hurt);
     },
-    /** Dust where a roll begins and ends. */
-    scuff(spot: Point): void {
-      puffs.emit(PUFFS.scuff, above(spot, SOIL));
+    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt. */
+    scuff(spot: Point, kind: KickedUp): void {
+      if (kind === "trail") glowing.emit(GLOWING.dodge, above(spot, DODGE_HEIGHT));
+      else puffs.emit(kind === "dust" ? SPRINT_DUST : PUFFS.scuff, above(spot, SOIL));
     },
     /** Something arrived in someone's hands. */
     twinkle: (spot: Vector3): void => {
