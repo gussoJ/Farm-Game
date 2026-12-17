@@ -4,8 +4,6 @@ import {
   CAN_USES,
   CROPS,
   type DISHES,
-  FIELD_COLUMNS,
-  FIELD_ROWS,
   PLAYER_MAX_HP,
   type PLAYER_SLOTS,
   KITCHEN,
@@ -18,6 +16,7 @@ import {
   START_PLANTED,
   START_SEEDS,
   type TECH,
+  TILE_COUNT,
 } from "./tuning";
 
 export type Slot = (typeof PLAYER_SLOTS)[number];
@@ -431,7 +430,7 @@ export function newFarm(seed: number): Farm {
     order,
     crate: NO_DISHES,
     stoves: COLD_STOVES,
-    tiles: Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) =>
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
     weapons: { crossbow: 0, mortar: 0 },
