@@ -3,7 +3,7 @@ import type { Carried, Farm, Point, Pot, Tool } from "../../../shared/state";
 import { KITCHEN } from "../../../shared/tuning";
 import { isBuildable } from "../toolbelt";
 import { createArm } from "./arms";
-import { CARRIED, createHeld, isCrafted } from "./held";
+import { CARRIED, createHeld, isCrafted, isHeldItem } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 
@@ -70,7 +70,7 @@ function itemFor(grip: Grip, { carrying, tool, bigCan }: HandsState): ItemKind |
   if (grip === "can") return bigCan ? "BigWateringCan" : "WateringCan";
   if (grip === "bag") return "SeedBag";
   if (grip === "chop") return "Knife";
-  if (grip === "weapon") return tool === "mortar" ? "Mortar" : "Crossbow";
+  if (grip === "weapon") return tool === "mortar" ? "Mortar" : (tool as string) === "blunderbuss" ? "Blunderbuss" : "Crossbow";
   if (grip !== "dish") return null;
   if (carrying) return DISH_ITEMS[carrying.dish][carrying.cooked ? "cooked" : "chopped"];
   return isBuildable(tool) ? CARRIED[tool].item : null;
@@ -247,7 +247,7 @@ export function createHands(root: Object3D) {
         // Down flat on the food, and up with the tip first.
         turn.setFromEuler(euler.set(0.12 - raised() * CHOP.tip, yaw, 0, "YXZ"));
         items.draw(shown, matrix.compose(arms.right.wrist(spot), turn, point.setScalar(CHOP.scale * size)));
-      } else if (shown === "Crossbow" || shown === "Mortar") held.draw(items, shown, size);
+      } else if (isHeldItem(shown)) held.draw(items, shown, size);
       else if (isFood(shown)) items.draw(shown, hopMatrix(hop, locate(dishAt(), spot), yaw, DISH.scale));
       else {
         const { scale } = Object.values(CARRIED).find(({ item }) => item === shown) ?? CARRIED.wall;

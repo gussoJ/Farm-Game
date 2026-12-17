@@ -70,3 +70,5 @@ export const BEETLE_ATTACK = { scrape: 0.9, lock: 0.5, reach: 9, charge: 9 / 8, 
 export const SPITTER_ATTACK = { swell: 0.8, flight: 0.9, ring: 1.1, puddle: 3, stagger: 1.8 } as const;
 export const FINISH_SECONDS = 0.4;
 export const PERFECT_DODGE_SECONDS = 0.15;
+/** The Pumpkin Blunderbuss: seeds a shot (and two more at level 2), cone half-width in radians, meters, seconds between shots, and how fast the seeds fly. */
+export const BLUNDERBUSS = { seeds: 7, extra: 2, cone: 0.38, range: 4.5, kick: 0.5, reload: 1.1, speed: 22 } as const;

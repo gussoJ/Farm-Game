@@ -48,7 +48,7 @@ const jobs = {
     kind: "farmer",
     file: find("Individual Characters/glTF/Farmer.gltf"),
     shooter: find("Individual Characters/glTF/Swat.gltf"),
-    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve"],
+    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve", "Kick_Right"],
     strides: ["Run", "Run_Back", "Run_Left", "Run_Right"],
   },
   "slug.glb": {

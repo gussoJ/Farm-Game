@@ -37,6 +37,7 @@ const TRAIL: Readonly<Record<ShotLook, { readonly length: number; readonly width
   bolt: { length: 2.6, width: 1.5, color: glow(PALETTE.carrot, 2.2) },
   tomato: { length: 0, width: 0, color: glow(PALETTE.red, 1) },
   pellet: { length: 1.1, width: 0.9, color: glow(PALETTE.blue, 5) },
+  pumpkin: { length: 0.7, width: 0.8, color: glow(PALETTE.cream, 2.2) },
 };
 const SEED_SHAPE = new Vector3(2.6, 0.8, 0.8);
 const BOLT_SCALE = 1.15;

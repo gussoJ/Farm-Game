@@ -2,6 +2,7 @@ import { Color, DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute,
 import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
+import type { Point } from "../../../shared/state";
 import type { Lob, Patch, Phase2State } from "./phase2";
 
 /** Most globs, clods and patches at once. */
@@ -71,7 +72,7 @@ export function createLobs(models: Models) {
     mesh.frustumCulled = false;
     mesh.count = 0;
   }
-  glob.castShadow = clod.castShadow = true;
+  clod.castShadow = true;
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const size = new Vector3();
@@ -101,6 +102,13 @@ export function createLobs(models: Models) {
 
   return {
     meshes,
+    /** Calls `each` with every glob in the air, for its shadow patch. */
+    eachGlob(each: (at: Point) => void, { globs }: Phase2State): void {
+      for (const lob of globs) {
+        const t = clamp(lob.since / lob.seconds);
+        each({ x: lob.from.x + (lob.to.x - lob.from.x) * t, z: lob.from.z + (lob.to.z - lob.from.z) * t });
+      }
+    },
     update({ globs, clods, patches: lying }: Phase2State): void {
       for (const mesh of meshes) mesh.count = 0;
       for (const each of globs) fly(glob, each, ARC.glob, SIZE.glob);

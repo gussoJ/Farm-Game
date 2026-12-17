@@ -70,7 +70,8 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
   const material = kind === "spitter" ? throated(toonMaterial(), sacMiddle(mesh), uniforms) : toonMaterial();
   for (const part of skinnedIn(root)) {
     part.material = material;
-    part.castShadow = true;
+    // Spitters get a patch below instead, which keeps a full fight within its draws.
+    part.castShadow = kind === "beetle";
     part.frustumCulled = false;
   }
   // The model's own size, so it can be fitted to the farm's meters.
@@ -221,6 +222,10 @@ export function createBrutes(models: Models) {
   return {
     group,
     at: (kind: Kind, id: number): Point | null => alive.get(key(kind, id))?.at() ?? null,
+    /** Calls `each` with the spot below every spitter, for its shadow patch. */
+    eachSpitter(each: (at: Point) => void): void {
+      for (const [name, brute] of alive) if (name.startsWith("spitter")) each(brute.at());
+    },
     hit: (kind: Kind, id: number, angle: number, strength: number) => alive.get(key(kind, id))?.hit(angle, strength),
     /** Call before the next update, which no longer has this one. */
     kill(kind: Kind, id: number, angle: number, finished: boolean): void {

@@ -5,6 +5,7 @@ import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
 import { createDecals, splat } from "../decals";
+import { createCombatEffects } from "./combat";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
 import { createFlights } from "./flights";
@@ -32,6 +33,7 @@ interface Moment {
 
 interface Options extends Surroundings {
   readonly models: Models;
+  readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
   readonly canShake: () => boolean;
   readonly canFreeze: () => boolean;
 }
@@ -64,7 +66,7 @@ function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: numbe
 }
 
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
-export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, canShake, canFreeze }: Options) {
+export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, canShake, canFreeze }: Options) {
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
@@ -90,8 +92,14 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, can
     },
   });
 
+  const hold = (seconds: number): void => {
+    hitStop.start(seconds);
+  };
+  const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, hold });
+
   return {
     ...reactions,
+    combat,
     group,
     /** Moves everything on. Returns how much time the slugs should see, which is none during a hit-stop. */
     update({ seconds, actors, pests }: Moment): number {
@@ -101,6 +109,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, can
       rings.update(actors, seconds);
       shake.update(seconds);
       flashes.update(seconds);
+      combat.update(seconds);
       for (const part of frozen) part.update(passed);
       return passed;
     },

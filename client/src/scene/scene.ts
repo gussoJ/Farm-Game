@@ -32,7 +32,8 @@ import { createStructures } from "./structures";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
-import { NO_PHASE2, type Phase2State } from "./phase2";
+import { createEnemyBars } from "./enemyBars";
+import { BLUNDERBUSS, NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
 import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay } from "./van";
 import { createWorkbench } from "./workbench";
@@ -95,7 +96,11 @@ const ARM_LENGTH = 2.6;
 /** Drops of slime on the ground at once. */
 const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
-const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3 } as const;
+const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3, spitter: 0.8, glob: 0.25 } as const;
+/** A shot off armor only nudges. */
+const ARMORED_JOLT = 0.2;
+/** A bolt that glances off a shell flies on at this height, in meters. */
+const RICOCHET_HEIGHT = 0.6;
 /** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato" };
@@ -117,6 +122,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const crows = createCrows(models);
   const brutes = createBrutes(models);
   const lobs = createLobs(models);
+  const bars = createEnemyBars();
   const shots = createShots(models);
   const kitchen = createKitchen(models);
   const van = createVan(models);
@@ -140,6 +146,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     ...{ models, hands, muzzle },
     turretMuzzle: (turret, target) => structures.turret(turret)?.muzzle(target) ?? null,
     crowAt: crows.at,
+    enemyAt: (kind, id) => brutes.at(kind, id),
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,
   });
@@ -151,7 +158,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let walkersHaveShadows = false;
 
   stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -173,6 +180,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   function act(event: GameEvent): void {
     switch (event.type) {
       case "shot":
+        effects.combat.fired(event.slot);
         if (event.weapon === "shooter") farmers[event.slot].gesture("Gun_Shoot");
         farmers[event.slot].kick(event.weapon);
         break;
@@ -240,6 +248,46 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     }
   }
 
+  /** Beetles, spitters and the new moves, until the rules send them as game events. */
+  function reactPhase2(event: Phase2Event): void {
+    effects.combat.react(event, "slot" in event && event.slot === self);
+    switch (event.type) {
+      case "struck":
+        brutes.hit(event.enemy, event.id, event.angle, event.armored ? ARMORED_JOLT : hitStrength(event.damage));
+        bars.hit(event.enemy, event.id);
+        break;
+      case "felled":
+        brutes.kill(event.enemy, event.id, event.angle, event.finished);
+        break;
+      case "finish":
+        farmers[event.slot].finish();
+        break;
+      case "perfectDodge":
+        effects.combat.halo(farmers[event.slot].root.position);
+        break;
+      case "ricochet": {
+        const angle = Math.atan2(event.to.z - event.from.z, event.to.x - event.from.x);
+        barrel.set(event.from.x, RICOCHET_HEIGHT, event.from.z);
+        shots.add("bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** The blunderbuss goes off: a fan of pumpkin seeds from the barrel, a flash, smoke and a kick. */
+  function blunderbuss(slot: Slot, { x, z, angle }: Point & { readonly angle: number }, level: number): void {
+    const seeds = BLUNDERBUSS.seeds + (level > 1 ? BLUNDERBUSS.extra : 0);
+    muzzle(slot, barrel);
+    for (let index = 0; index < seeds; index += 1) {
+      const spread = (index / (seeds - 1) - 0.5) * 2 * BLUNDERBUSS.cone;
+      shots.add("pumpkin", slot, { x, z, angle: angle + spread }, BLUNDERBUSS.range * (0.85 + Math.random() * 0.15), barrel);
+    }
+    effects.combat.blunderbuss(slot, slot === self);
+    farmers[slot].kick("blunderbuss");
+  }
+
   /** What the interact key would use, or a click would pick up, as something to draw a line around. */
   function outlined(target: Pointing["target"], build: Pointing["build"]): Outlined | null {
     if (build?.click === "pickUp") return structures.outlineAt(build.square);
@@ -284,8 +332,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
 
   /** Patches below whoever flies, and below everyone when there are no real shadows. */
-  function castPatches(actors: readonly Actor[], crawling: readonly SlugState[]): void {
+  function castPatches(actors: readonly Actor[], crawling: readonly SlugState[], phase2: Phase2State): void {
     shadows.clear();
+    brutes.eachSpitter((at) => {
+      shadows.put(at, SHADOW.spitter);
+    });
+    lobs.eachGlob((at) => {
+      shadows.put(at, SHADOW.glob);
+    }, phase2);
     crows.eachSpot((at) => {
       shadows.put(at, SHADOW.crow);
       // Twice, so it is darker than a farmer's and easy to follow.
@@ -339,6 +393,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       act(event);
     },
 
+    reactPhase2,
+    blunderbuss,
+
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
       const actors: Actor[] = [];
@@ -380,6 +437,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
       lobs.update(phase2);
+      bars.update(phase2, brutes.at, seconds);
       telegraphs.update(frame.slugs, frame.crows, seconds, phase2);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
@@ -391,7 +449,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       aimMark.update(frame, seconds);
       ownMark.update({ self: frame.self, actors }, seconds);
       pings.update(enemyAt, seconds);
-      castPatches(actors, frame.slugs);
+      castPatches(actors, frame.slugs, phase2);
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds);
       gates.update(van.group.visible, seconds);
