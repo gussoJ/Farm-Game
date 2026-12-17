@@ -142,6 +142,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     started = true;
     hud = createHud({
       code,
+      signal,
       onReady: (ready) => {
         client.send({ type: "ready", ready });
         if (ready) audio.ui("ready");
