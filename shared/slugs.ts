@@ -41,6 +41,16 @@ export function preyOf(slug: Slug, standing: readonly Player[]): Player | undefi
   return slug.temper === "bold" ? near.reduce<Player | undefined>((best, each) => (best && distance(best, slug) <= distance(each, slug) ? best : each), undefined) : undefined;
 }
 
+/** A player close in front of a slug that is not shy, on its way to `next`. Even a greedy slug will not crawl around them. */
+function inTheWay(slug: Slug, standing: readonly Player[], next: Point): Player | undefined {
+  if (slug.temper === "shy") return undefined;
+  const heading = angleTo(slug, next);
+  return standing.find((each) => {
+    const off = angleTo(slug, each) - heading;
+    return distance(each, slug) <= SLUG.guardReach && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= SLUG.guardAngle;
+  });
+}
+
 /** The crop it heads for: the nearest one it likes, or else the nearest of any. */
 function mealOf(farm: Farm, slug: Slug) {
   const planted = plantedTiles(farm);
@@ -78,6 +88,8 @@ const crawl: ActStep = (moved, slug, { standing }, seconds) => {
   if (prey) return crawlTo(moved, slug, routeTo(slug, prey).next, seconds);
   const meal = mealOf(moved.farm, slug);
   if (meal && meal.route.length <= 0.01) return withSlug(moved, become(slug, "eat"));
+  const blocker = meal && inTheWay(slug, standing, meal.route.next);
+  if (blocker) return windUp(moved, slug, angleTo(slug, blocker));
   if (meal) return crawlTo(moved, slug, meal.route.next, seconds);
   // Nothing left to eat: it goes for whoever is closest, so it never just sits there.
   const anyone = nearestByRoute(slug, standing);
@@ -100,8 +112,14 @@ const windup: ActStep = (moved, slug, { standing }) => {
   }
   const prey = preyOf(slug, standing);
   const isAiming = slug.since < SLUG.aimSeconds && prey && distance(prey, slug) <= SLUG.reach * 1.5;
-  return withSlug(moved, isAiming ? { ...slug, angle: angleTo(slug, prey) } : slug);
+  return withSlug(moved, isAiming ? { ...slug, angle: angleTo(slug, landingOf(slug, prey)) } : slug);
 };
+
+/** Where a player walking on will be when a lunge started now would reach them. Walking straight on is not enough to dodge. */
+function landingOf(slug: Slug, { x, z, velocity }: Player): Point {
+  const seconds = (SLUG.windupSeconds - slug.since + distance(slug, { x, z }) / (SLUG.lungeMeters / SLUG.lungeSeconds)) * SLUG.leadShare;
+  return { x: x + velocity.x * seconds, z: z + velocity.z * seconds };
+}
 
 /** Shoots forward along its angle. Whatever stands where it passes is hurt; a wall it runs into takes a bite. */
 const lunge: ActStep = (moved, slug, _scene, seconds) => {
