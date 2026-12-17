@@ -269,6 +269,10 @@ export const PUFFBALL = {
   radius: 2,
   damage: 25,
   slowSeconds: 3,
+  /** Meters from its middle within which a passing shot hits it. */
+  shotReach: 0.6,
+  /** A crow lower than this, in meters, sets it off and is caught in it. */
+  lowCrow: 1.5,
 } as const;
 /** Things that lie on the farm in the morning and are gone by dusk. */
 export const FINDS = {

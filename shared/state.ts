@@ -422,6 +422,8 @@ export type GameEvent =
   | { readonly type: "composted"; readonly slot: Slot }
   /** Compost went on a tile. */
   | { readonly type: "fed"; readonly slot: Slot; readonly tile: number }
+  /** A thornbush was sown on open ground. */
+  | { readonly type: "sown"; readonly slot: Slot; readonly square: number }
   /** A defensive plant was picked off its tile. */
   | { readonly type: "uprooted"; readonly slot: Slot; readonly tile: number }
   /** A thornbush pricked slug `id`, at the slug. */

@@ -267,11 +267,11 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
     nightKind: true, waveComing: true, waveCame: true,
-    composted: true, fed: true, uprooted: true, pricked: true, puffed: true, found: true,
+    composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // shortcut: phase 3 events are listed but not yet made by the rules; take each out of `notYet` as it is built.
-  const notYet = ["bellRung", "composted", "fed", "uprooted", "pricked", "puffed", "found"];
+  const notYet = ["bellRung", "composted", "fed", "sown", "uprooted", "pricked", "puffed", "found"];
   expect(Object.keys(everything).filter((type) => !seen.has(type) && !notYet.includes(type))).toEqual([]);
 });
 

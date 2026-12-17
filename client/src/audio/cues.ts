@@ -60,6 +60,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "repaired":
     case "broken":
     case "sprinkled":
+    case "sown":
       return squareCenter(event.square);
     case "crafted":
       return WORKBENCH;
@@ -113,6 +114,7 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     // shortcut: phase 3 events borrow near sounds until they get their own.
     case "composted":
     case "fed":
+    case "sown":
       return "planted";
     case "uprooted":
       return "harvested";

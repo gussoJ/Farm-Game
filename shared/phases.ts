@@ -2,6 +2,7 @@ import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { planNight } from "./nights";
 import { nextRandom } from "./random";
 import { placeFinds } from "./finds";
+import { growThorns } from "./plants";
 import { cleared, dawnTiles } from "./soil";
 import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, total, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
@@ -103,6 +104,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       phase: "morning",
       secondsLeft: 0,
       tiles: dawn.tiles,
+      thorns: growThorns(farm.thorns),
       finds,
       nextId,
       slugs: [],
