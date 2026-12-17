@@ -1,5 +1,5 @@
 import { orderFor } from "./economy";
-import type { EntranceId } from "./standIn";
+import type { EntranceId } from "./world";
 import {
   CAN_USES,
   CROPS,
@@ -60,15 +60,6 @@ export interface Tile {
   /** Watered days so far. */
   readonly grown: number;
   readonly watered: boolean;
-}
-
-/** A place that hurts during one tick. `angle` is the way it knocks a player. */
-export interface Hazard extends Point {
-  readonly radius: number;
-  readonly damage: number;
-  /** The enemy whose attack this is. */
-  readonly by: number;
-  readonly angle: number;
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -367,8 +358,6 @@ export type GameEvent =
   | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
   /** A crow carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
-  /** An enemy's attack hurt a player. `angle` is the way it knocks them. */
-  | { readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number }
   /** Dusk: what tonight brings, and where the first wave comes in. */
   | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[] }
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */

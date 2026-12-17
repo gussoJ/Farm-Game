@@ -1,4 +1,5 @@
-import { distance, type Crow, type Farm, type GameEvent, type Gun, nearest, type Point, type Shot, type Slug, type World } from "./state";
+import { strikeEnemy } from "./hits";
+import { distance, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
 import { CROW, SLUG } from "./tuning";
 
 /** Less flying time than this is a rounding leftover, in seconds. */
@@ -39,20 +40,6 @@ function hitsOf(from: Shot, to: Shot, targets: readonly Target[]): readonly Targ
   return first ? [first] : [];
 }
 
-/** Takes health from one enemy. `change` is what else the hit does to it. Without health left it is gone. */
-function wound<T extends Slug | Crow>(all: readonly T[], id: number, { damage, slowSeconds }: Gun, change: Partial<T>): readonly T[] {
-  return all.flatMap((each) => {
-    if (each.id !== id) return [each];
-    const hp = each.hp - damage;
-    return hp > 0 ? [{ ...each, ...change, hp, slowed: Math.max(each.slowed, slowSeconds) }] : [];
-  });
-}
-
-function strike(farm: Farm, { enemy, id }: Target, gun: Gun): Farm {
-  if (enemy === "slug") return { ...farm, slugs: wound(farm.slugs, id, gun, {}) };
-  return { ...farm, crows: wound(farm.crows, id, gun, { act: "flee", since: 0 }) };
-}
-
 /** Moves every shot along, whoever or whatever fired it. */
 export function flyShots(world: World, seconds: number): World {
   if (world.shots.length === 0) return world;
@@ -68,11 +55,12 @@ export function flyShots(world: World, seconds: number): World {
     const hasLanded = moved.seconds <= LANDED;
     if (hasLanded && gun.splash > 0) events.push({ type: "burst", slot, x, z, radius: gun.splash });
     for (const target of hits) {
-      farm = strike(farm, target, gun);
-      const survived = [...farm.slugs, ...farm.crows].some(({ id }) => id === target.id);
       const knocked = gun.splash > 0 ? Math.atan2(target.z - z, target.x - x) : angle;
+      const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot });
+      farm = struck.farm;
+      const survived = [...farm.slugs, ...farm.crows].some(({ id }) => id === target.id);
       const { enemy, id } = target;
-      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage: gun.damage, angle: knocked, x: target.x, z: target.z });
+      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage: struck.damage, angle: knocked, x: target.x, z: target.z }, ...struck.events);
     }
     if (hasLanded || (hits.length > 0 && !gun.pierces)) return [];
     return [{ ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }];
