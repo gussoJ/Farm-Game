@@ -23,16 +23,6 @@
 #partner-arrow.down svg {
   fill: var(--danger);
 }
-#goal svg {
-  fill: var(--gold);
-  stroke: var(--enamel-deep);
-  animation: nudge 600ms ease-in-out infinite alternate;
-}
-@keyframes nudge {
-  to {
-    scale: 1.15;
-  }
-}
 
 
 /* A ping: the pinger's color, and what they mean by it. */

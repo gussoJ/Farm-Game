@@ -34,26 +34,14 @@
   #settled {
     grid-area: 2 / 2;
   }
-  #guide {
-    grid-area: 3 / 1 / auto / span 2;
-    max-width: 20rem;
-  }
   #stoves {
     grid-area: 3 / 2;
   }
-  /* Both only share a row while something cooks. */
-  #top:has(#stoves.shown) #guide {
-    grid-column: 1;
-  }
   #farm,
-  #guide,
   #purse,
   #settled {
     padding: 12px;
     font-size: 0.875rem;
-  }
-  #guide h2 {
-    font-size: 1.125rem;
   }
   #purse {
     gap: 4px;

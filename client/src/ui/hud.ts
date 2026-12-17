@@ -9,7 +9,6 @@ import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
-import { createGuide } from "./guide";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
 import { createMorning } from "./morning";
@@ -22,10 +21,11 @@ import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
-import { createRollSign } from "./roll";
 import { purchaseOf } from "./shop";
 import { createSky } from "./sky";
+import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
+import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
 const LOW_HEALTH = 0.35;
@@ -135,7 +135,7 @@ function createPartnerSign(code: string) {
   return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
     setText(status, statusText(state));
-    sign.classList.toggle("down", partner?.hp === 0);
+    sign.dataset["voice"] = partner ? partnerVoice(partner) : "calm";
     placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
     bar.hidden = partner === undefined;
@@ -172,19 +172,29 @@ function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }
   };
 }
 
-/** Everything at the bottom: what E and the mouse do here, the player's own body, and the tray. */
-function createBottom(options: Options) {
+/** What E and the mouse do here, next to the thing they do it to. Returns true while it says something. */
+function createSigns() {
+  const signs = element("#signs", HTMLElement);
   const drawPrompt = createPromptSign();
   const drawNote = createNote();
+  return (state: HudState): boolean => {
+    const { view, self, tool, build, prompt, craft, screenAt } = state;
+    const note = noteFor(view, self, tool, build, craft);
+    drawPrompt(prompt);
+    drawNote(note, prompt !== null);
+    if (!prompt && !note) return false;
+    const at = prompt?.at ?? self;
+    placeAbove(signs, screenAt(at), prompt?.at ? OVER_THING : OVER_HEAD);
+    return true;
+  };
+}
+
+/** The player's own body, and the tray. */
+function createBottom(options: Options) {
   const drawHealth = createBar("#health");
-  const drawRoll = createRollSign();
   const drawTray = createTray(options);
   return (state: HudState): void => {
-    const { view, self, tool, build, prompt, craft } = state;
-    drawPrompt(prompt);
-    drawNote(noteFor(view, self, tool, build, craft), prompt !== null);
-    drawHealth(Math.ceil(self.hp));
-    drawRoll(self);
+    drawHealth(Math.ceil(state.self.hp));
     drawTray(state);
   };
 }
@@ -213,12 +223,20 @@ export function createHud(options: Options) {
   const drawBottom = createBottom(options);
   const stoves = createStoveDials();
   const purse = createPurse();
-  const guide = createGuide();
+  const teacher = createTeacher();
+  const drawSigns = createSigns();
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
+  let isTabbed = false;
+  // Tab opens the whole order. In the morning it moves between buttons as usual.
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    if (!event.repeat) isTabbed = !isTabbed;
+  });
 
   return {
     /** Shows something that just happened. `view` already includes it. */
@@ -227,7 +245,7 @@ export function createHud(options: Options) {
       if (event.type === "pinged") pings.add(event, view, self);
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
-      guide.react(event, self);
+      teacher.react(event, self);
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
@@ -247,9 +265,10 @@ export function createHud(options: Options) {
       drawNight(view, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
-      purse.update(view, state.seconds, state.craft !== null);
-      drawOrder(view, secondsLeft);
-      guide.update(view, self, state.tool, screenAt, pointAt);
+      purse.update(view, state.seconds, self);
+      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      const isBusy = drawSigns(state);
+      teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, false);
       drawBottom(state);
       morning.update(view, self, partner);
     },

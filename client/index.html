@@ -130,10 +130,6 @@
               <button id="copy">Copy invite link</button>
             </div>
           </section>
-          <section id="guide" class="sign" aria-label="What to do next" hidden>
-            <h2 id="guide-title"></h2>
-            <p id="guide-detail"></p>
-          </section>
         </div>
 
         <div id="overhead">
@@ -263,39 +259,41 @@
         <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
         <span></span>
       </div>
-      <div id="goal" class="pointer" aria-hidden="true" hidden>
-        <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
-      </div>
 
+      <div id="signs">
+        <p id="note">
+          <svg class="mouse" viewBox="0 0 28 40" aria-hidden="true">
+            <path class="button" d="M13 2.5A10.5 10.5 0 0 0 3 13v4h10z" />
+            <rect x="3" y="2.5" width="22" height="35" rx="11" />
+            <path d="M3 17h22M14 2.5V17" />
+          </svg>
+          <svg class="bang" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 29 27H3z" /><path d="M16 12v7M16 23v.1" /></svg>
+          <span id="note-how" class="unseen"></span><span id="note-text"></span><span id="note-left" class="left"></span>
+        </p>
+        <p id="prompt">
+          <span class="key" aria-hidden="true"
+            ><svg viewBox="0 0 48 48">
+              <circle class="rail" cx="24" cy="24" r="21" />
+              <circle class="level" cx="24" cy="24" r="21" pathLength="1" stroke-dasharray="0 1" /></svg
+            ><kbd></kbd></span
+          ><span id="prompt-how"></span><span id="prompt-text"></span><span id="prompt-left" class="left" hidden><img src="/assets/icons/ammo-pumpkin.png" alt="" /><span></span></span>
+        </p>
+      </div>
+      <p id="lesson" class="world-sign" role="status">
+        <span class="key"
+          ><kbd></kbd
+          ><svg class="mouse" viewBox="0 0 28 40" aria-label="Click">
+            <path class="button" d="M13 2.5A10.5 10.5 0 0 0 3 13v4h10z" />
+            <rect x="3" y="2.5" width="22" height="35" rx="11" />
+            <path d="M3 17h22M14 2.5V17" /></svg></span
+        ><span class="words"></span>
+        <svg class="toward" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
+      </p>
+      <p id="meeting" class="world-sign" role="alert"><strong></strong><span></span></p>
       <div id="bottom">
-        <div id="signs">
-          <p id="note">
-            <svg class="mouse" viewBox="0 0 28 40" aria-hidden="true">
-              <path class="button" d="M13 2.5A10.5 10.5 0 0 0 3 13v4h10z" />
-              <rect x="3" y="2.5" width="22" height="35" rx="11" />
-              <path d="M3 17h22M14 2.5V17" />
-            </svg>
-            <svg class="bang" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 29 27H3z" /><path d="M16 12v7M16 23v.1" /></svg>
-            <span id="note-how" class="unseen"></span><span id="note-text"></span><span id="note-left" class="left"></span>
-          </p>
-          <p id="prompt">
-            <span class="key" aria-hidden="true"
-              ><svg viewBox="0 0 48 48">
-                <circle class="rail" cx="24" cy="24" r="21" />
-                <circle class="level" cx="24" cy="24" r="21" pathLength="1" stroke-dasharray="0 1" /></svg
-              ><kbd></kbd></span
-            ><span id="prompt-how"></span><span id="prompt-text"></span><span id="prompt-left" class="left" hidden><img src="/assets/icons/ammo-pumpkin.png" alt="" /><span></span></span>
-          </p>
-        </div>
         <div id="body">
           <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
-          <div id="roll" aria-hidden="true">
-            <svg viewBox="0 0 48 48">
-              <circle class="rail" cx="24" cy="24" r="20" />
-              <circle class="level" cx="24" cy="24" r="20" pathLength="1" />
-              <path class="turn" d="M15.5 27a9 9 0 1 0 1.7-9.2M16 12.5v6h6" />
-            </svg>
-          </div>
+          <div id="stamina" aria-hidden="true"><span></span></div>
         </div>
         <div id="tray">
           <div id="hotbar" data-face="tools">
