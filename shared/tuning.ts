@@ -195,11 +195,6 @@ export const MAX_SEEDS_PER_PURCHASE = 24;
 export const START_MONEY = 30;
 /** Carrot tops on a new farm. */
 export const START_AMMO = 50;
-/**
- * Each morning tops ammo up to this many times the hits the coming night needs, so no night is hopeless.
- * Two players often shoot the same slug, so even good aim wastes about half the seeds.
- */
-export const MORNING_AMMO_MARGIN = 2.5;
 
 // --- Cooking ---
 /** `needs`: crops per dish. `price`: what the van pays at the full rate. */
@@ -247,7 +242,7 @@ export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 /** The starter weapon. Any byproduct is ammo. */
 export const SHOOTER = {
   /** Health removed per hit. */
-  damage: 5,
+  damage: 4,
   /** Seconds between shots while the trigger is held. */
   cooldown: 0.3,
   /** Seed speed in meters per second. */
@@ -263,9 +258,9 @@ export const CROSSBOW = {
   range: 12,
   /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts. */
   levels: [
-    { cost: { carrot: 4 }, damage: 12, cooldown: 0.6 },
-    { cost: { carrot: 6 }, damage: 15, cooldown: 0.5 },
-    { cost: { carrot: 8 }, damage: 20, cooldown: 0.45 },
+    { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
+    { cost: { carrot: 6 }, damage: 11, cooldown: 0.6 },
+    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55 },
   ],
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
@@ -276,9 +271,9 @@ export const MORTAR = {
   flightSeconds: 0.8,
   /** One entry per level, as above. `splash`: how far the burst reaches, in meters. `slowSeconds`: how long it slows what it hits. */
   levels: [
-    { cost: { tomato: 4 }, damage: 16, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
-    { cost: { tomato: 6 }, damage: 22, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 30, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
+    { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
+    { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
+    { cost: { tomato: 8 }, damage: 22, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
   ],
 } as const;
 /** Speed of a slowed enemy, as a share of its usual speed. */
@@ -314,13 +309,13 @@ export const SPRINKLER_REACH = 1;
 /** The Scarecrow Turret. Shoots the nearest slug in range and ignores crows. Needs no ammo. */
 export const TURRET = {
   /** Health removed per hit. */
-  damage: 5,
+  damage: 6,
   /** Seconds between shots. */
-  cooldown: 0.8,
+  cooldown: 0.6,
   /** Shot speed in meters per second. */
   speed: 18,
   /** How far it sees and shoots, in meters. */
-  range: 6,
+  range: 7,
   /** Half the width of its post, which players cannot walk through, in meters. */
   halfWidth: 0.3,
 } as const;
@@ -328,11 +323,11 @@ export const TURRET = {
 // --- Enemies ---
 export const SLUG = {
   /** Health on the first night. */
-  hp: 70,
+  hp: 52,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 10,
+  hpPerDay: 5,
   /** Most health a slug can have. */
-  maxHp: 220,
+  maxHp: 140,
   /** Meters per second on the first night. */
   speed: 0.9,
   /** Extra speed each following night. */
@@ -381,7 +376,7 @@ export const SLUG = {
   /** Reach of a lunge around the slug, in meters. */
   lungeRadius: 0.6,
   /** Health a lunge takes from a player. */
-  lungeDamage: 30,
+  lungeDamage: 45,
   /** Health a lunge takes from a wall. */
   wallDamage: 16,
   /** Seconds it lies flat after a lunge. The time to punish it. */
@@ -420,7 +415,7 @@ export const CROW = {
   diveSpeed: 10,
   /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
   diveRadius: 0.7,
-  diveDamage: 15,
+  diveDamage: 25,
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */
@@ -454,7 +449,7 @@ export const NIGHT_MAX_CROWS = 5;
 /** Most of a night's enemies that can be crows, as a share. */
 export const NIGHT_CROW_SHARE = 0.4;
 /** Enemies come for the crops: at most this many for each one planted. Each eats one, so part of the field always survives. */
-export const NIGHT_ENEMIES_PER_CROP = 0.6;
+export const NIGHT_ENEMIES_PER_CROP = 0.66;
 /** Fewest enemies in one night, however empty the field is. */
 export const NIGHT_MIN_ENEMIES = 2;
 /** Each tech tier a farm has reached makes its nights as hard as this many days later. */
@@ -480,8 +475,8 @@ export const WAVE_SHORTEST_SECONDS = 15;
 export const DAY_ONE_SLUGS = [1, 1, 1, 3] as const;
 /** Share of a night's slugs of each temper, and the first day each can come. */
 export const TEMPERS = {
-  greedy: { share: 0.4, fromDay: 1 },
-  bold: { share: 0.45, fromDay: 2 },
+  greedy: { share: 0.3, fromDay: 1 },
+  bold: { share: 0.55, fromDay: 2 },
   shy: { share: 0.15, fromDay: 3 },
 } as const;
 /** A hunt night: this share of its slugs is bold. */
