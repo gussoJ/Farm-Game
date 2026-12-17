@@ -1112,3 +1112,24 @@
 #stores .golden::before {
   background-image: url("/assets/icons/quality-golden.png");
 }
+
+/* The running count while picking: a big number, the bonus beside it, and a cheer for a surprise. */
+#pick-count {
+  min-height: 32px;
+  padding: 2px 12px;
+  gap: 8px;
+}
+#pick-count .count {
+  font: 800 1.25rem/1 "Figtree", sans-serif;
+  color: var(--gold);
+}
+#pick-count .bonus {
+  font: 700 0.875rem/1 "Figtree", sans-serif;
+}
+#pick-count .joy {
+  font: 800 1rem/1.1 var(--lettering);
+  color: var(--gold);
+}
+#pick-count span:empty {
+  display: none;
+}

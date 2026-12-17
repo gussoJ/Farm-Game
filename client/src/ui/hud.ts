@@ -28,6 +28,7 @@ import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
+import { createPickCount } from "./picking";
 import { createTileLine, tileLine } from "./tileLine";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
@@ -260,6 +261,7 @@ export function createHud(options: Options) {
   const teacher = createTeacher();
   const drawSigns = createSigns();
   const drawTileLine = createTileLine();
+  const pickCount = createPickCount();
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
@@ -282,6 +284,7 @@ export function createHud(options: Options) {
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
+      pickCount.react(event, self);
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
@@ -308,6 +311,7 @@ export function createHud(options: Options) {
       const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
       const { tile } = state;
       const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
+      pickCount.update(screenAt);
       drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
