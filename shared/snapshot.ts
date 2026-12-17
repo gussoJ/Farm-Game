@@ -21,6 +21,7 @@ type Header = Pick<
   | "walls"
   | "slugsToCome"
   | "crowsToCome"
+  | "bell"
 >;
 
 /** What a client knows about the farm. */
@@ -52,10 +53,10 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
-  const { weapons, tech, walls, slugsToCome, crowsToCome } = farm;
+  const { weapons, tech, walls, slugsToCome, crowsToCome, bell } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
-    ...{ weapons, tech, walls, slugsToCome, crowsToCome },
+    ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell },
   };
 }
 
@@ -76,7 +77,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "report", "weapons", "tech", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell"] as const),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   return newSecond || stovesChanged(before.stoves, after.stoves) || keys.some((key) => before[key] !== after[key]);

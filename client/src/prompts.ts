@@ -5,7 +5,7 @@ import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
 import { type DishId, distance, type Player, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
-import { CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 
@@ -50,6 +50,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       return { text: `Help ${partner?.name ?? "your partner"} up`, hold: true, usable: true, progress: (partner?.revive ?? 0) / REVIVE_SECONDS };
     case "refill":
       return tap("Refill the can");
+    case "bell":
+      return { text: "Ring the bell for dusk", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");

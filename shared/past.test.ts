@@ -22,7 +22,7 @@ describe("being hit", () => {
     const hit = tick(night(), [{ ...HAZARD, angle: Math.PI / 2 }]);
 
     expect(playerIn(hit, 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
-    expect(hit.events).toEqual([{ type: "hurt", slot: 0, by: 7, damage: 18, angle: Math.PI / 2 }]);
+    expect(hit.events).toEqual([{ type: "hurt", slot: 0, by: 7, damage: 18, angle: Math.PI / 2, ...SPOT }]);
     let after = hit;
     for (let each = 0; each < 3; each += 1) after = tick(after);
     expect(playerIn(after, 0).z - SPOT.z).toBeGreaterThan(HIT.knock * 0.8);

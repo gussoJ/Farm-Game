@@ -1,5 +1,5 @@
 import { orderFor } from "./economy";
-import type { EntranceId } from "./standIn";
+import type { EntranceId } from "./world";
 import {
   CAN_USES,
   CROPS,
@@ -190,7 +190,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 3;
+  readonly version: 4;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -225,6 +225,8 @@ export interface Farm {
   /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
   readonly tonight: Night | null;
   readonly report: Report;
+  /** Who is ringing the well's bell to start dusk early, and for how many seconds so far. */
+  readonly bell: { readonly slot: Slot; readonly seconds: number } | null;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -323,6 +325,8 @@ export type GameEvent =
   | { readonly type: "delivered"; readonly slot: Slot; readonly dish: DishId; readonly paid: number }
   | { readonly type: "vanArrived"; readonly paid: number; readonly tip: number }
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
+  /** Someone rang the well's bell, so dusk starts now. */
+  | { readonly type: "bellRung"; readonly slot: Slot }
   | { readonly type: "bought"; readonly slot: Slot; readonly crop: CropId; readonly count: number }
   | { readonly type: "boughtTech"; readonly slot: Slot; readonly tech: TechId }
   /** `level` is the weapon's new level, and always 1 for a wall. */
@@ -361,8 +365,8 @@ export type GameEvent =
   | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
   /** A crow carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
-  /** An enemy's attack hurt a player. `angle` is the way it knocks them. */
-  | { readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number }
+  /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. */
+  | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number } & Point)
   /** Dusk: what tonight brings, and where the first wave comes in. */
   | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[] }
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
@@ -406,7 +410,7 @@ export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 3,
+    version: 4,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -432,6 +436,7 @@ export function newFarm(seed: number): Farm {
     crowsToCome: 0,
     tonight: null,
     report: EMPTY_REPORT,
+    bell: null,
     nextId: 1,
     random,
   };

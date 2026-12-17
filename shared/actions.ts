@@ -1,4 +1,6 @@
+import { canRing } from "./bell";
 import { craft } from "./crafting";
+import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
 import { isReady, tileCenter } from "./field";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
@@ -17,6 +19,7 @@ import {
   type Recipe,
   type Slot,
   type TechId,
+  type Tile,
   type Tool,
   type World,
 } from "./state";
@@ -54,7 +57,7 @@ type Work = Extract<Action, { type: "use" | "shoot" | "interact" | "craft" | "pl
 
 export type Interaction =
   | KitchenUse
-  | { readonly kind: "revive" | "refill" }
+  | { readonly kind: "revive" | "refill" | "bell" }
   | { readonly kind: "harvest"; readonly tile: number }
   | { readonly kind: "repair"; readonly wall: number };
 
@@ -83,11 +86,16 @@ function plant(world: World, player: Player, index: number, crop: CropId): World
   };
 }
 
+const isThirsty = (tile: Tile | undefined): boolean => tile?.crop != null && !tile.watered && !isReady(tile);
+
+/** One pour waters the tile pointed at and the one behind it, seen from the player. */
 function water(world: World, player: Player, index: number): World {
-  const tile = world.farm.tiles[index];
-  if (!tile?.crop || tile.watered || isReady(tile) || player.water === 0 || !canReach(player, index)) return world;
-  const wet = { ...world, farm: { ...world.farm, tiles: changeTile(world, index, { ...tile, watered: true }) } };
-  return changePlayer(wet, player, { water: player.water - 1 }, { type: "watered", slot: player.slot, tile: index });
+  if (player.water === 0 || !canReach(player, index)) return world;
+  const wetted = [index, tileBehind(player, index)].filter((each): each is number => each !== null && isThirsty(world.farm.tiles[each]));
+  if (wetted.length === 0) return world;
+  const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
+  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile }));
+  return changePlayer({ ...world, farm: { ...world.farm, tiles } }, player, { water: player.water - 1 }, ...events);
 }
 
 function harvest(world: World, player: Player, index: number): World {
@@ -115,6 +123,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
   if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
+  if (canRing(world, player)) return { kind: "bell" };
   const target = tile === null ? undefined : world.farm.tiles[tile];
   if (tile !== null && target && isReady(target) && canReach(player, tile)) return { kind: "harvest", tile };
   const wall = world.farm.phase === "morning" ? null : wallToRepair(world.farm, player);
@@ -129,6 +138,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
       return changePlayer(world, player, { reviving: true });
     case "refill":
       return changePlayer(world, player, { water: canSize(world.farm) }, { type: "refilled", slot: player.slot });
+    case "bell":
+      return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
     case "harvest":
       return harvest(world, player, interaction.tile);
     case "repair":
@@ -177,6 +188,12 @@ function move(world: World, player: Player, { type, seq, x, z, sprint }: Extract
   return changePlayer(world, player, moved, ...(rolled ? [{ type: "rolled", slot: player.slot } as const] : []));
 }
 
+/** Stops whatever interact was held for. */
+function letGo(world: World, player: Player): World {
+  const released = changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+  return world.farm.bell?.slot === player.slot ? { ...released, farm: { ...released.farm, bell: null } } : released;
+}
+
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
 export function applyAction(world: World, slot: Slot, action: Action): World {
   const player = world.players.find((each) => each.slot === slot);
@@ -203,7 +220,7 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });
     case "interact":
-      return action.down ? work(world, player, action) : changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+      return action.down ? work(world, player, action) : letGo(world, player);
     default:
       return work(world, player, action);
   }

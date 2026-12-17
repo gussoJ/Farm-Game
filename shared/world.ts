@@ -157,7 +157,7 @@ function entrance(id: EntranceId, side: Side, along: number): Entrance {
   return { id, side, ...point, width: ENTRANCE_WIDTH, spawn: { x: point.x + out.x * SPAWN_OUT, z: point.z + out.z * SPAWN_OUT } };
 }
 
-/** Six ways in. The gate is the van's. */
+/** Six ways in. The gateway is the van's. */
 export const ENTRANCES: readonly Entrance[] = [
   entrance("west", "west", 2),
   entrance("southWest", "south", -10),
@@ -176,7 +176,10 @@ export function entranceById(id: EntranceId): Entrance {
 /** The pieces of one side between its ways in. */
 function fenceSide(side: Side): readonly Box[] {
   const isUpright = side === "west" || side === "east";
-  const [from, to] = isUpright ? [FENCE_LINE.north, FENCE_LINE.south] : [FENCE_LINE.west, FENCE_LINE.east];
+  // Each side reaches past the corner by the fence's thickness, so corners are closed.
+  const [from, to] = isUpright
+    ? [FENCE_LINE.north - FENCE_HALF, FENCE_LINE.south + FENCE_HALF]
+    : [FENCE_LINE.west - FENCE_HALF, FENCE_LINE.east + FENCE_HALF];
   const gaps = ENTRANCES.filter((each) => each.side === side)
     .map((each) => (isUpright ? each.z : each.x))
     .sort((a, b) => a - b);
@@ -185,7 +188,7 @@ function fenceSide(side: Side): readonly Box[] {
     const start = edges[index * 2] ?? from;
     const end = edges[index * 2 + 1] ?? to;
     const middle = (start + end) / 2;
-    const half = (end - start) / 2 + FENCE_HALF;
+    const half = (end - start) / 2;
     const across = FENCE_LINE[side];
     return isUpright
       ? { x: across, z: middle, halfWidth: FENCE_HALF, halfDepth: half }
@@ -197,7 +200,7 @@ function fenceSide(side: Side): readonly Box[] {
 export const FENCE: readonly Box[] = (["north", "south", "west", "east"] as const).flatMap(fenceSide);
 
 // --- Building ---
-/** The van drives through the gate to the crate. Nothing may be built there. */
+/** The van drives through the gateway to the crate. Nothing may be built there. */
 export const VAN_LANE: Box = { x: 17.6, z: -9.6, halfWidth: 1.2, halfDepth: 1.6 };
 
 const KEEP_CLEAR: ReadonlySet<ObstacleKind> = new Set(["kitchen", "crate", "well", "workbench"]);
