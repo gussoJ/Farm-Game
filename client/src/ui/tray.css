@@ -227,7 +227,7 @@
   display: grid;
   justify-items: center;
   align-items: end;
-  min-height: 86px;
+  min-height: 5.375rem;
 }
 #tray > * {
   transition:
@@ -253,10 +253,11 @@
 #hotbar button:hover {
   background: var(--enamel-lit);
 }
+/* Sized like its numbers, so they never grow over the pictures. */
 #hotbar .slot > button {
-  width: 80px;
-  height: 80px;
-  padding: 8px;
+  width: 5rem;
+  height: 5rem;
+  padding: 0.5rem;
   border-radius: 16px;
   box-shadow:
     inset 0 0 0 3px var(--enamel),
@@ -271,41 +272,12 @@
     0 14px 0 var(--enamel-deep);
 }
 #hotbar .slot > button > img {
-  width: 52px;
-  height: 52px;
-  margin: 4px auto 0;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: 0.25rem auto 0;
 }
-/* What the weapon in hand shoots, and how much of it there is, on a plate of its own. */
-#hotbar #tool-weapon {
-  width: 104px;
-}
-#hotbar #tool-weapon > .tool {
-  width: 46px;
-  height: 46px;
-  margin-top: -12px;
-}
-.ammo:not(:empty) {
-  position: absolute;
-  inset: auto 8px 8px;
-  display: flex;
-  align-items: center;
-  height: 24px;
-  padding-left: 4px;
-  border-radius: 8px;
-  background: var(--enamel-deep);
-}
-#hotbar .ammo img {
-  width: 24px;
-  height: 24px;
-  margin: 0;
-}
-#hotbar .ammo img + img {
-  margin-left: -10px;
-}
-#hotbar #tool-weapon output {
-  right: 14px;
-  bottom: 9px;
-  font-size: 1.25rem;
+#hotbar .slot > #tool-weapon {
+  width: 6.75rem;
 }
 /* Nothing to place: a dent where a tool would be. */
 #hotbar #tool-build:disabled {
@@ -335,6 +307,45 @@
 #hotbar .none output {
   color: var(--danger);
 }
+/* What the weapon in hand shoots, on a plate of its own: one kind along the bottom, several in a column. */
+#hotbar #tool-weapon output {
+  inset: auto 0.5rem 0.5rem;
+  border-radius: 8px;
+  font-size: 1.25rem;
+  background: var(--enamel-deep);
+}
+#tool-weapon output span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.5rem 0 0.25rem;
+}
+#tool-weapon output img {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+#hotbar #tool-weapon > img {
+  width: 2.875rem;
+  height: 2.875rem;
+  margin-top: -0.75rem;
+}
+#hotbar #tool-weapon:not(:has([data-kinds="1"])) > img {
+  margin: 0 auto 0 -0.125rem;
+}
+#hotbar #tool-weapon output:not([data-kinds="1"]) {
+  inset: 0.5rem 0.5rem 0.5rem auto;
+  display: grid;
+  align-content: space-evenly;
+  width: 3.375rem;
+  font-size: 0.9375rem;
+}
+#tool-weapon output:not([data-kinds="1"]) span {
+  padding: 0 0.3125rem 0 0.125rem;
+}
+#tool-weapon output:not([data-kinds="1"]) img {
+  width: 1.25rem;
+  height: 1.25rem;
+}
 /* None left is normal for things that are standing on the farm. */
 #hotbar #tool-build.none output {
   color: var(--cream);
@@ -342,16 +353,16 @@
 .others {
   display: grid;
   align-content: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .others button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 64px;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 10px 0 6px;
+  width: 4rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.625rem 0 0.375rem;
   border-radius: 10px;
   font: 800 1rem/1 "Figtree", sans-serif;
   box-shadow: 0 4px 0 var(--enamel-deep);
@@ -360,14 +371,17 @@
   order: -1;
 }
 #hotbar #other-weapons button {
-  width: 80px;
+  width: 5.25rem;
 }
 #hotbar .others img {
-  height: 28px;
+  height: 1.75rem;
 }
 #hotbar .others .badge {
-  height: 22px;
-  margin: 8px auto 0 -12px;
+  height: 1.375rem;
+  margin: 0.5rem auto 0 -0.75rem;
+}
+#hotbar .others .badge:has(+ .badge) {
+  margin-right: 0;
 }
 
 #hands {
@@ -424,9 +438,10 @@
   justify-items: center;
   align-content: start;
   gap: 4px;
-  width: 144px;
-  height: 128px;
-  padding: 12px 8px 8px;
+  width: 9rem;
+  height: 100%;
+  min-height: 128px;
+  padding: 12px 8px 10px;
   border-radius: 16px;
   background: var(--enamel);
   box-shadow:
@@ -459,6 +474,7 @@
 }
 .needs {
   display: flex;
+  align-self: end;
   gap: 8px;
 }
 .need {
@@ -468,8 +484,8 @@
   font: 700 0.9375rem/1 "Figtree", sans-serif;
 }
 .need img {
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 .need.short {
   color: var(--danger);
@@ -509,14 +525,14 @@
   gap: 12px;
 }
 #bench .cards button {
-  width: 168px;
+  width: 10.5rem;
   padding-top: 16px;
 }
 #bench .cards {
   margin-top: 12px;
 }
 #bench .aside {
-  max-width: 34rem;
+  max-width: min(42rem, calc(100vw - 32px));
   padding: 8px 20px;
   border-radius: 16px;
   text-align: center;

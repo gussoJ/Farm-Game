@@ -165,8 +165,21 @@
     max-width: 8rem;
   }
   #hotbar .slot > button,
-  #hotbar #tool-weapon {
+  #hotbar .slot > #tool-weapon {
     width: 100%;
+    height: 80px;
+  }
+  #hotbar .slot > button > img {
+    max-width: 52px;
+    max-height: 52px;
+  }
+  #hotbar .others button,
+  #hotbar #other-weapons button {
+    height: 36px;
+    min-height: 36px;
+  }
+  #hotbar .others img {
+    max-height: 28px;
   }
   #hotbar .slot > button[aria-pressed="true"] {
     transform: translateY(-3px);
