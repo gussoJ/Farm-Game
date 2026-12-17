@@ -5,8 +5,10 @@ import { noise } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { EARTH } from "./ground";
 
+/** How far the fence moved out when the farm grew from 24 m to 36 m across. The road was drawn for the small farm. */
+const GROWN = 6;
 /** Where the van stops: beside the crate, just outside the gateway in the fence. */
-const STOP = { x: 14.25, z: KITCHEN.crate.z } as const;
+const STOP = { x: 14.25 + GROWN, z: KITCHEN.crate.z } as const;
 /** Out of the woods, past the gateway, and back into the woods, so the van never has to reverse. */
 const CURVE = new CatmullRomCurve3(
   (
@@ -14,12 +16,12 @@ const CURVE = new CatmullRomCurve3(
       [56, -31],
       [33, -23],
       [19.2, -15.4],
-      [STOP.x, STOP.z],
+      [STOP.x - GROWN, STOP.z],
       [18.2, 0],
       [31, 5.6],
       [56, 10],
     ] as const
-  ).map(([x, z]) => new Vector3(x, 0, z)),
+  ).map(([x, z]) => new Vector3(x + GROWN, 0, z)),
 );
 const SAMPLES = 400;
 /** Half the width of the dirt, in meters. Beyond it, a band of thin grass. */

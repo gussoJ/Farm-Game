@@ -81,8 +81,11 @@ describe("a crow", () => {
 
     expect(playerIn(run(diving, 1), 0).hp).toBe(PLAYER_MAX_HP);
     expect(playerIn(run({ ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop } : each)) }, 1), 0).hp).toBeLessThan(PLAYER_MAX_HP - CROW.diveDamage / 3);
-    const rolling = { ...diving, players: diving.players.map((each) => (each.slot === 0 ? { ...each, ...crop, roll: 20 } : each)) };
-    expect(playerIn(run(rolling, 0.5), 0).hp).toBe(PLAYER_MAX_HP);
+    // A dodge is safe for 0.3 s, so the crow starts close enough to land in that time.
+    const close = haunted({ x: crop.x - 1.5, z: crop.z, act: "dive", target: 9, height: CROW.height });
+    const onCrop = (changes: Partial<Player>) => ({ ...close, players: close.players.map((each) => (each.slot === 0 ? { ...each, ...crop, ...changes } : each)) });
+    expect(playerIn(run(onCrop({}), 0.25), 0).hp).toBeLessThan(PLAYER_MAX_HP);
+    expect(playerIn(run(onCrop({ roll: 1 }), 0.25), 0).hp).toBe(PLAYER_MAX_HP);
   });
 
   test("goes back to circling if its crop is harvested before it lands", () => {

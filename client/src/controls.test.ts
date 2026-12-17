@@ -123,8 +123,8 @@ describe("on the farm", () => {
   });
 
   test("a double-click builds once, and a later click picks up", () => {
-    const { controls, send, frame, point, click, self } = play({ x: 0, z: -5 });
-    const square = squareAt({ x: 0, z: -6.5 }) ?? -1;
+    const { controls, send, frame, point, click, self } = play({ x: 2, z: -6.5 });
+    const square = squareAt({ x: 3.5, z: -6.5 }) ?? -1;
     controls.pick("wall");
     point(squareCenter(square));
     send.mockClear();

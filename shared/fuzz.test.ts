@@ -261,8 +261,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
     nightKind: true, waveComing: true, waveCame: true,
   };
-  // shortcut: nothing makes hazards until the new enemies arrive; drop this exception then.
-  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "hurt")).toEqual([]);
+  // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
+  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung")).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", () => {
