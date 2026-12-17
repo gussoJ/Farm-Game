@@ -45,11 +45,12 @@ const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
     item: "Mortar",
     better: ["MortarII", "MortarIII"],
     load: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95, seconds: 0.75 },
-    at: [-0.16, -0.16, 0.26],
-    left: [0.04, -0.16, 0.34],
+    // Carried high against the chest, so the arms do not drag the farmer into a crouch as they run.
+    at: [-0.15, -0.04, 0.26],
+    left: [0.04, -0.06, 0.34],
     muzzle: [0, 0.04, 0.72],
     scale: 1,
-    pitch: 0.5,
+    pitch: 0.38,
     recoil: { back: 0.34, up: 0.42, seconds: 0.62, snap: 1.6, cock: 0 },
   },
   // Held low at the hip, thrown far back and up by each shot, then slowly tipped down to load again.
