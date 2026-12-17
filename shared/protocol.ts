@@ -78,11 +78,15 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 
-/** `seen` and `sprint` may be left out. If they are there, they must make sense. */
-function optional(fields: Record<string, unknown>): { readonly seen?: number; readonly sprint?: boolean } | null {
-  const { seen, sprint } = fields;
-  if ((seen !== undefined && !isWhole(seen)) || (sprint !== undefined && !isFlag(sprint))) return null;
-  return { ...(seen !== undefined && { seen }), ...(sprint !== undefined && { sprint }) };
+/** More ticks than any move lasts in a day, so `after` cannot be absurd. */
+const MOST_AFTER = 1e7;
+
+/** `seen`, `sprint` and `after` may be left out. If they are there, they must make sense. */
+function optional(fields: Record<string, unknown>): { readonly seen?: number; readonly sprint?: boolean; readonly after?: number } | null {
+  const { seen, sprint, after } = fields;
+  const isAfter = typeof after === "number" && Number.isFinite(after) && after >= 0 && after <= MOST_AFTER;
+  if ((seen !== undefined && !isWhole(seen)) || (sprint !== undefined && !isFlag(sprint)) || (after !== undefined && !isAfter)) return null;
+  return { ...(seen !== undefined && { seen }), ...(sprint !== undefined && { sprint }), ...(after !== undefined && isAfter && { after }) };
 }
 
 function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Action | null {

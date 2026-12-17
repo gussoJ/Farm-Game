@@ -1,6 +1,6 @@
-import { type Box, type Move, stepPlayer, takeMove } from "../../../shared/movement";
-import type { Player, Point } from "../../../shared/state";
-import { TICK_HZ } from "../../../shared/tuning";
+import { advance, type Box, type Move, stepTick } from "../../../shared/movement";
+import type { Player, Point, QueuedMove } from "../../../shared/state";
+import { TICK_HZ, TIMING } from "../../../shared/tuning";
 
 const TICK_MS = 1000 / TICK_HZ;
 /** How quickly a correction is blended away, per second. */
@@ -10,12 +10,6 @@ const SNAP_DISTANCE = 3;
 /** How long to remember when each move began, in milliseconds. Longer than any playable ping. */
 const MEMORY_MS = 3000;
 
-interface Planned {
-  readonly move: Move;
-  /** Client time it was pressed. */
-  readonly at: number;
-}
-
 /** What the player looks like now: the last whole tick, and where to draw them between ticks. */
 export interface Predicted {
   readonly state: Player;
@@ -24,76 +18,72 @@ export interface Predicted {
 
 const lerp = (from: Point, to: Point, t: number): Point => ({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });
 
-/** Every move number the server already has, started or waiting. */
-const knownTo = (server: Player): number => Math.max(server.moveSeq, ...server.queued.map(({ seq }) => seq));
+const waiting = ({ seq, x, z, roll, sprint, after }: Move, sprinting: boolean): QueuedMove => ({
+  ...{ seq, x, z, roll, sprint: sprint ?? sprinting },
+  ...(after !== undefined && { after }),
+});
+
+/** The server's word is from past the moment our next move began, which it will go back to when that move arrives. */
+function isOvertaken(server: Player, plans: readonly Move[]): boolean {
+  const next = plans.find(({ seq }) => seq > server.moveSeq);
+  const late = server.moveTicks - (next?.after ?? server.moveTicks);
+  return server.roll === 0 && server.queued.length === 0 && late > 0 && late <= TIMING.most;
+}
 
 /**
  * Moves your own character at once instead of waiting for the server.
  *
- * The server reports "after N ticks of your move S, this is you". Each move runs in whole ticks from the moment it
- * began, on both sides, with the very same rules. So the client starts from the server's word at the moment it
- * describes, and plays its own moves the server has not seen yet on top. Any difference is blended away in the drawing.
+ * The server reports "after N ticks of your move S, this is you". Each move says how many ticks into the move before
+ * it began, and both sides play the same rules from there. So the client starts from the server's word at the moment
+ * it describes, and plays its own moves the server has not seen yet on top. Any difference is blended away.
  */
 export function createPrediction(start: Player, startedAt: number) {
   let base = start;
   let baseAt = startedAt;
-  let plans: readonly Planned[] = [];
+  let plans: readonly Move[] = [];
   /** Client time each move began, which ties the server's tick count to the client's clock. */
   let starts = new Map<number, number>([[start.moveSeq, startedAt - start.moveTicks * TICK_MS]]);
   let offset: Point = { x: 0, z: 0 };
   let drawnAt = startedAt;
-
-  /** Plays everything from the server's word up to `now`. */
-  function replay(now: number, solids: readonly Box[], firing: boolean): Predicted {
-    let state: Player = { ...base, firing };
-    let t = baseAt;
-    const waiting = [...plans];
-    for (;;) {
-      const plan = waiting[0];
-      const planAt = plan && Math.max(plan.at, t);
-      if (plan && planAt !== undefined && planAt < t + TICK_MS && planAt <= now) {
-        waiting.shift();
-        if (state.roll > 0) {
-          state = takeMove(state, plan.move);
-          continue;
-        }
-        // A move starts between ticks, from wherever the player is drawn at that moment.
-        state = takeMove({ ...state, ...lerp(state, stepPlayer(state, solids), (planAt - t) / TICK_MS) }, plan.move);
-        t = planAt;
-        starts.set(plan.move.seq, t);
-        continue;
-      }
-      if (t + TICK_MS > now) break;
-      const seq = state.moveSeq;
-      state = stepPlayer(state, solids);
-      t += TICK_MS;
-      // A move that waited for a dodge starts on the tick it ends.
-      if (state.moveSeq !== seq) starts.set(state.moveSeq, t);
-    }
-    return { state, drawn: lerp(state, stepPlayer(state, solids), (now - t) / TICK_MS) };
-  }
-
   let largest = 0;
 
+  /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
+  function replay(now: number, solids: readonly Box[], firing: boolean) {
+    // Moves the server holds back are ours, and our own record says best when each began.
+    const queued = plans.map((move) => waiting(move, base.sprinting));
+    const ticks = Math.max(0, (now - baseAt) / TICK_MS);
+    const played = advance({ ...base, firing, phase: 0, queued }, ticks, solids);
+    for (const { seq, at } of played.began) starts.set(seq, baseAt + at * TICK_MS);
+    return played;
+  }
+
+  function draw(now: number, solids: readonly Box[], firing: boolean): Predicted {
+    const { state, left } = replay(now, solids, firing);
+    return { state, drawn: lerp(state, stepTick(state, solids), left) };
+  }
+
   return {
-    /** Adds a move or dodge pressed at `now`. */
-    plan(move: Move, now: number): void {
-      plans = [...plans, { move, at: now }];
+    /** Adds a move or dodge pressed at `now`. Returns how many ticks into the move before it began, for the server. */
+    plan(move: Move, now: number, solids: readonly Box[], firing: boolean): number {
+      const { state, left } = replay(now, solids, firing);
+      const before = plans.at(-1)?.seq ?? base.moveSeq;
+      // Behind a move that has not started yet, such as the one after a dodge, it starts together with it.
+      const after = state.moveSeq === before ? state.moveTicks + left : 0;
+      plans = [...plans, { ...move, after }];
+      return after;
     },
 
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */
     reconcile(server: Player, now: number, solids: readonly Box[], firing: boolean): void {
-      const before = replay(now, solids, firing).drawn;
+      // Sent before our next move reached it, but from after that move began: the server plays it again from then.
+      if (isOvertaken(server, plans)) return;
+      const before = draw(now, solids, firing).drawn;
       const began = starts.get(server.moveSeq);
-      const known = knownTo(server);
-      plans = plans.filter(({ move }) => move.seq > known);
+      plans = plans.filter(({ seq }) => seq > server.moveSeq);
       base = server;
-      // The server has not seen the next move yet, but on this client it began here, so the server's word is about then.
-      // Not during a dodge, where the next move waits for its end anyway.
-      const next = (server.roll === 0 && plans[0]?.at) || now;
-      baseAt = Math.min(now, next, began === undefined ? now : began + server.moveTicks * TICK_MS);
+      baseAt = began === undefined ? now : began + server.moveTicks * TICK_MS;
       starts = new Map([...starts].filter(([seq, at]) => seq >= server.moveSeq || now - at < MEMORY_MS));
-      const after = replay(now, solids, firing).drawn;
+      const after = draw(now, solids, firing).drawn;
       const dx = before.x - after.x;
       const dz = before.z - after.z;
       largest = Math.max(largest, Math.hypot(dx, dz));
@@ -105,7 +95,7 @@ export function createPrediction(start: Player, startedAt: number) {
       const keep = Math.exp((-SMOOTHING_RATE * Math.max(0, now - drawnAt)) / 1000);
       drawnAt = now;
       offset = { x: offset.x * keep, z: offset.z * keep };
-      const { state, drawn } = replay(now, solids, firing);
+      const { state, drawn } = draw(now, solids, firing);
       return { state, drawn: { x: drawn.x + offset.x, z: drawn.z + offset.z } };
     },
 

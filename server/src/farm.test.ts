@@ -259,7 +259,9 @@ test("sends snapshots to both players while one moves, and nothing once they sto
 
   say(ann, { type: "move", x: 1, z: 0, seq: 1 });
   vi.advanceTimersByTime(500);
-  expect(snapshots(bob).at(-1)?.players).toMatchObject([{ slot: 0, moveSeq: 1 }]);
+  // Only what changed is sent, so the new move shows up once and the walking after it in later snapshots.
+  expect(snapshots(bob).flatMap((each) => each.players ?? [])).toContainEqual(expect.objectContaining({ slot: 0, moveSeq: 1 }));
+  expect(snapshots(bob).at(-1)?.players).toMatchObject([{ slot: 0 }]);
 
   say(ann, { type: "move", x: 0, z: 0, seq: 2 });
   vi.advanceTimersByTime(100);

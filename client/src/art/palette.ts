@@ -55,6 +55,9 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
   Gold: "gold",
   Hay: "gold",
   Water: "blue",
+  Blue: "blue",
+  Mud: "mud",
+  Leaves: "leaf",
   DeepWater: "slate",
 };
 
@@ -123,6 +126,6 @@ export const MOODS: Readonly<Record<Phase, Mood>> = {
   day: { sky: 0xbfe2ea, sun: 0xffedc8, sunStrength: 2.7, fill: 0xd8ecf5, fillStrength: 1.15, bounce: 0x9a9a5c, lamps: 0 },
   // Warm sun, but a cool fill, so soil, paths and grass keep their own colors.
   dusk: { sky: 0xe8a07c, sun: 0xffc49a, sunStrength: 1.9, fill: 0xa9a6d6, fillStrength: 1.15, bounce: 0x6e6670, lamps: 0.8 },
-  // Blue moonlight, clearly darker than day. Lanterns make warm pools.
-  night: { sky: 0x16223f, sun: 0x8aa8ff, sunStrength: 0.75, fill: 0x5470c4, fillStrength: 1.0, bounce: 0x26335e, lamps: 1 },
+  // Deep blue moonlight, clearly a night. Lanterns make warm pools.
+  night: { sky: 0x0c1630, sun: 0x8aa6f5, sunStrength: 1.4, fill: 0x4a62b8, fillStrength: 1.4, bounce: 0x1c2550, lamps: 1 },
 };

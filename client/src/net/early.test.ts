@@ -53,6 +53,14 @@ describe("a player's own action", () => {
       expect(early.apply(view, self, 9000).players[0]?.chopping).toBeNull();
     });
 
+    test("is dropped within a second if the server refuses it, as when the partner took the board first", () => {
+      const { view, self, early } = start({ crops }, board);
+      early.foresee(view, self, chop, 0);
+
+      expect(early.apply(view, self, 900).players[0]?.chopping).not.toBeNull();
+      expect(early.apply(view, self, 1100).players[0]?.chopping).toBeNull();
+    });
+
     test("leaves the rest to the server once it has started", () => {
       const { view, self, early } = start({ crops }, board);
       early.foresee(view, self, chop, 0);
@@ -186,7 +194,7 @@ describe("shooting", () => {
   });
 
   test("an empty weapon still says so at once", () => {
-    const out = start({ byproducts: NO_CROPS });
+    const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0 } }, { tool: "crossbow" });
 
     expect(out.early.foresee(out.view, out.self, pull, 0)?.type).toBe("empty");
   });

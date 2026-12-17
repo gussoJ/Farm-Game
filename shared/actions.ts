@@ -7,7 +7,7 @@ import { isThirsty, tileCenter } from "./field";
 import { stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
-import { takeMove } from "./movement";
+import { arrive } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
@@ -25,7 +25,7 @@ import {
   type Tool,
   type World,
 } from "./state";
-import { pickUp, place, wallToRepair } from "./structures";
+import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { ammoFor, gunOf, isWeapon } from "./weapons";
@@ -36,8 +36,11 @@ interface Seen {
 }
 
 export type Action =
-  /** `seq` counts up, so the client can match server positions to its own prediction. `sprint`: Shift is held. */
-  | ({ readonly type: "move" | "roll"; readonly seq: number; readonly sprint?: boolean } & MoveInput & Seen)
+  /**
+   * `seq` counts up, so the client can match server positions to its own prediction. `sprint`: Shift is held.
+   * `after`: ticks into the move before at which this one began on the client.
+   */
+  | ({ readonly type: "move" | "roll"; readonly seq: number; readonly sprint?: boolean; readonly after?: number } & MoveInput & Seen)
   /** `distance` is how many meters away the player points. */
   | ({ readonly type: "aim"; readonly angle: number; readonly distance: number } & Seen)
   | { readonly type: "tool"; readonly tool: Tool }
@@ -157,10 +160,12 @@ function work(world: World, player: Player, action: Work): World {
 }
 
 /** Moves and dodges. A dodge that starts at once is worth a sound; one that waits for the dodge under way is not. */
-function move(world: World, player: Player, { type, seq, x, z, sprint }: Extract<Action, { type: "move" | "roll" }>): World {
-  const moved = takeMove(player, { seq, x, z, roll: type === "roll", ...(sprint !== undefined && { sprint }) });
-  const rolled = moved.roll > 0 && player.roll === 0;
-  return changePlayer(world, player, moved, ...(rolled ? [{ type: "rolled", slot: player.slot } as const] : []));
+function move(world: World, player: Player, { type, seq, x, z, sprint, after }: Extract<Action, { type: "move" | "roll" }>): World {
+  const wanted = { seq, x, z, roll: type === "roll", ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+  const arrived = arrive(world, player, wanted, solidsOf(world.farm));
+  const moved = arrived.players.find(({ slot }) => slot === player.slot);
+  const rolled = moved !== undefined && moved.roll > 0 && moved.moveSeq !== player.moveSeq;
+  return rolled ? { ...arrived, events: [...arrived.events, { type: "rolled", slot: player.slot }] } : arrived;
 }
 
 /** Stops whatever interact was held for. */

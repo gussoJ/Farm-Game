@@ -66,11 +66,13 @@ export interface MoveInput {
   readonly z: Axis;
 }
 
-/** A move or dodge that arrived during a dodge. It starts as soon as the dodge allows. */
+/** A move or dodge waiting for its moment: the end of a dodge, or `after`. */
 export interface QueuedMove extends MoveInput {
   readonly seq: number;
   readonly roll: boolean;
   readonly sprint: boolean;
+  /** Ticks into the move before it at which this one began on the client, so both sides start it at the same moment. */
+  readonly after?: number;
 }
 
 export interface Tile {
@@ -341,8 +343,10 @@ export interface Player extends Point {
   readonly rest: number;
   /** How many ticks into a dodge, from 1 to ROLL.ticks, in the direction of `input`. 0 means not dodging. */
   readonly roll: number;
-  /** Moves and dodges that arrived during a dodge, started in order as soon as it allows. */
+  /** Moves and dodges that arrived early or during a dodge, started in order as soon as each may. */
   readonly queued: readonly QueuedMove[];
+  /** Part of a tick this player's moves are behind the server's clock, from starting a move between ticks. Below 1. */
+  readonly phase: number;
   /** Ticks left in which nothing can hurt, after a hit. */
   readonly safe: number;
   /** Meters of knockback still to come. Pushed out over a few ticks. */
@@ -497,6 +501,8 @@ export interface World {
   readonly events: readonly GameEvent[];
   /** The last few ticks, newest first, for judging fairly what each player saw. Never saved or sent. See past.ts. */
   readonly past?: readonly Moment[];
+  /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
+  readonly trail?: readonly (readonly Player[])[];
 }
 
 /** One tick as players will see it a moment later. */
@@ -603,6 +609,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     knock: { x: 0, z: 0 },
     lag: 0,
     lagWanted: 0,
+    phase: 0,
     tool: "seeds",
     hp: PLAYER_MAX_HP,
     revive: 0,

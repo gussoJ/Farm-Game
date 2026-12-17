@@ -3,6 +3,7 @@ import { isReady, isThirsty, tileAt, tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, distance, type MoveInput, nearest, type Player, type Point, type Tool, total } from "../../../shared/state";
 import { COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, KITCHEN, SHOOTER, SOIL, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { AMMO } from "../../../shared/weapons";
 import { wouldWork } from "../net/farmClient";
 import { wayOut } from "./danger";
 
@@ -56,16 +57,23 @@ function seedToSow(view: View, partnerSowed: boolean, last: CropId | null = null
   return crops.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
 
-/** Byproducts of one kind the bot keeps as ammunition before it makes compost of the rest. */
-const AMMO_KEPT = 20;
+/** Byproducts the bot keeps of each kind a crafted weapon shoots, before it makes compost of the rest. */
+const AMMO_KEPT = 40;
+
+/** Byproducts of the kind the heap would take that are not needed as ammunition. The Seed Shooter needs none. */
+function spareByproducts({ byproducts, weapons }: View): number {
+  const kind = (Object.keys(byproducts) as CropId[]).sort((a, b) => byproducts[b] - byproducts[a])[0];
+  if (!kind) return 0;
+  const isAmmo = (Object.keys(AMMO) as (keyof typeof AMMO)[]).some((weapon) => weapons[weapon] > 0 && AMMO[weapon] === kind);
+  return byproducts[kind] - (isAmmo ? AMMO_KEPT : 0);
+}
 
 /** Picks up a find nearby, or turns spare byproducts into compost when there is none to use. */
 function spare(view: View, self: Player, near: Point): Intent | null {
   if (view.phase !== "day") return null;
   const find = nearest(self, view.finds.filter((each) => distance(each, near) <= WORK_RADIUS));
   if (find) return { kind: "go", to: find, then: PRESS };
-  const most = Math.max(...Object.values(view.byproducts));
-  if (view.compost > 0 || most < AMMO_KEPT + COMPOST.byproducts) return null;
+  if (view.compost > 0 || spareByproducts(view) < COMPOST.byproducts) return null;
   return { kind: "go", to: COMPOST_HEAP, then: PRESS };
 }
 
@@ -76,13 +84,13 @@ function isPartners(partner: Player | undefined, index: number): boolean {
   return pointed === index || distance(tileCenter(index), partner) <= PARTNERS_REACH;
 }
 
-/** Harvests, waters and sows near the partner, nearest first. */
+/** Harvests, waters and sows near the partner, nearest first. While the partner cooks, anywhere in the field. */
 function farm(view: View, self: Player, partner: Player | undefined, partnerSowed: boolean): Intent | null {
   if (view.phase !== "day" && view.phase !== "dusk") return null;
-  const near = partner ?? self;
+  const isCooking = partner !== undefined && view.phase === "day" && distance(partner, KITCHEN.board) <= KITCHEN_AWAY;
   const tiles = view.tiles
     .map((tile, index) => ({ ...tileCenter(index), tile, index }))
-    .filter((each) => distance(each, near) <= WORK_RADIUS && !isPartners(partner, each.index));
+    .filter((each) => (isCooking || distance(each, partner ?? self) <= WORK_RADIUS) && !isPartners(partner, each.index));
   const ripe = nearest(self, tiles.filter(({ tile }) => isReady(tile)));
   if (ripe) return { kind: "go", to: ripe, then: { type: "interact", down: true, tile: ripe.index, dish: null } };
   const thirsty = nearest(self, tiles.filter(({ tile }) => isThirsty(tile)));
@@ -93,7 +101,7 @@ function farm(view: View, self: Player, partner: Player | undefined, partnerSowe
   const bare = nearest(self, tiles.filter(({ tile }) => !tile.crop && !tile.guard && seedToSow(view, partnerSowed)));
   const crop = bare && seedToSow(view, partnerSowed, bare.tile.last);
   if (bare && crop) return { kind: "go", to: bare, tool: "seeds", then: { type: "use", tool: "seeds", tile: bare.index, crop } };
-  return spare(view, self, near);
+  return spare(view, self, partner ?? self);
 }
 
 /** Shoots the nearest enemy in range that has not eaten yet; whoever has eaten leaves by itself. */
@@ -115,6 +123,8 @@ export function decide(view: View, self: Player, partner: Player | undefined, di
   if (partner?.hp === 0) return { kind: "revive", partner };
   const job = fight(view, self) ?? kitchen(view, self, partner) ?? farm(view, self, partner, partnerSowed);
   if (job) return job;
+  // Standing by a partner who cooks only gets in the way.
+  if (partner && view.phase === "day" && distance(partner, KITCHEN.board) <= KITCHEN_AWAY) return { kind: "wait" };
   return partner && distance(self, partner) > FOLLOW_DISTANCE ? { kind: "go", to: partner } : { kind: "wait" };
 }
 

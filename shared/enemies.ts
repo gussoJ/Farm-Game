@@ -1,7 +1,7 @@
 import { cleared, tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
-import { distance, type Farm, type GameEvent, type Hazard, type Point } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
 import { ENTRANCES, FENCE, OBSTACLES, WORLD_BOUNDS } from "./world";
@@ -67,9 +67,10 @@ export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): 
   const solids = solidsFor(farm);
   if (isFree(to, solids)) return to;
   const isIn = (spot: Point) => OBSTACLES.some((box) => isInside(spot, box, 0));
-  if (!isFree(from, solids)) return isIn(to) && !isIn(from) ? from : to;
-  const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }].find((spot) => isFree(spot, solids));
-  return sideways ?? from;
+  const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
+  if (isFree(from, solids)) return sideways.find((spot) => isFree(spot, solids)) ?? from;
+  if (!isIn(to) || isIn(from)) return to;
+  return sideways.find((spot) => !isIn(spot)) ?? from;
 }
 
 export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved {
@@ -82,4 +83,9 @@ export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved
     events: [...events, { type: "eaten", tile: eaten }],
     hazards,
   };
+}
+
+/** Tonight's kind, whose twist changes how enemies behave. Day one has none: it is for learning the lunge. */
+export function twistOf(farm: Farm): NightKind | undefined {
+  return farm.day > 1 ? farm.tonight?.kind : undefined;
 }

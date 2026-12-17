@@ -54,6 +54,8 @@ interface Session {
 }
 
 const SAVE_KEY = "save";
+/** Ticks played at once at most to catch up after a stall; beyond that the clock starts over. */
+const MOST_CATCH_UP = 5;
 
 /** One farm, shared by two players. The server owns all game state. */
 export class FarmServer extends Server<Env> {
@@ -69,6 +71,8 @@ export class FarmServer extends Server<Env> {
   private published: World | null = null;
   private savedAt = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** When tick 0 would have been, had every tick come on time. */
+  private clockFrom: number | undefined;
 
   override async onStart(): Promise<void> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
@@ -154,8 +158,12 @@ export class FarmServer extends Server<Env> {
     this.seats = { ...this.seats, [slot]: token };
     connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
     this.save();
+    this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
     this.timer ??= setInterval(() => {
-      this.tick();
+      // Timers run late on a busy machine; catching up keeps the game's clock on the players' clocks.
+      const due = Math.floor((Date.now() - (this.clockFrom ?? 0)) / (1000 / TICK_HZ)) - this.tickCount;
+      for (let tick = 0; tick < Math.min(due, MOST_CATCH_UP); tick += 1) this.tick();
+      if (due > MOST_CATCH_UP) this.clockFrom = Date.now() - this.tickCount * (1000 / TICK_HZ);
     }, 1000 / TICK_HZ);
   }
 
@@ -224,6 +232,7 @@ export class FarmServer extends Server<Env> {
     // An empty farm must not keep ticking: running time counts against the free plan.
     clearInterval(this.timer ?? null);
     this.timer = undefined;
+    this.clockFrom = undefined;
     this.save();
   }
 }
