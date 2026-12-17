@@ -86,7 +86,7 @@ export function createGates(models: Models) {
     const slid = open * open * (3 - 2 * open) * SLIDE;
     const rattle = open > 0 && open < 1 ? Math.abs(Math.sin(clock * RATTLE.rate)) * RATTLE.size : 0;
     [-1, 1].forEach((side, index) => {
-      const hinge = besideWay("gateway", side * (HALF_GATE[0] + 0.04 + slid), RAIL);
+      const hinge = besideWay("gate", side * (HALF_GATE[0] + 0.04 + slid), RAIL);
       put(2 + index, { ...hinge, y: rattle, turn: side < 0 ? -Math.PI / 2 : Math.PI / 2 });
     });
     gates.instanceMatrix.needsUpdate = true;

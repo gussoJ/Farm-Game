@@ -12,7 +12,7 @@ import { blow, createWindmill, swaying } from "./wind";
 
 /** The east fence line, where the van's gateway is. Kept for the kitchen's torches and the van's tests. */
 export const FENCE_LINE = FENCES.east;
-const GATEWAY_WAY = ENTRANCES.find(({ id }) => id === "gateway") ?? { z: 0, width: 0 };
+const GATEWAY_WAY = ENTRANCES.find(({ id }) => id === "gate") ?? { z: 0, width: 0 };
 export const GATEWAY = { z: GATEWAY_WAY.z, half: GATEWAY_WAY.width / 2 } as const;
 /** Whether the east fence is open here, so the crate can be loaded into the van. */
 export const isGateway = (z: number): boolean => Math.abs(z - GATEWAY.z) <= GATEWAY.half;

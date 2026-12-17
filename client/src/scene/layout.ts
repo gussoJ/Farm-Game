@@ -31,7 +31,7 @@ const COOKS = { x: 8, z: KITCHEN.board.z + 1.25 } as const;
 /** Every day's walks: between the plots, to the well, the kitchen, the workbench, and out through each way in. */
 export const PATHS: readonly Path[] = [
   { points: [out("north", 0), { x: -4, z: -12.6 }, { x: -2.6, z: -10.6 }, { x: 0, z: -6 }, { x: 0, z: -3.4 }, HAY, { x: 0.6, z: 11 }, { x: 4, z: 14 }, out("south", 0)], width: 1.6 },
-  { points: [{ x: 0, z: -6 }, { x: 4.6, z: -9.6 }, COOKS, { x: 12.4, z: -10.1 }, KITCHEN.crate, out("gateway", 0)], width: 1.5 },
+  { points: [{ x: 0, z: -6 }, { x: 4.6, z: -9.6 }, COOKS, { x: 12.4, z: -10.1 }, KITCHEN.crate, out("gate", 0)], width: 1.5 },
   { points: [{ x: -0.6, z: -6.2 }, { x: -6, z: -6.3 }, { x: WORKBENCH.x + 1.2, z: WORKBENCH.z + 1.15 }], width: 1.2 },
   { points: [out("west", 0), { x: -15.2, z: 3.7 }, { x: -9.4, z: 3.7 }, HAY, { x: 9.4, z: 3.5 }, { x: 12.6, z: 5.6 }, { x: 15.4, z: 6.8 }, out("east", 0)], width: 1.4 },
   { points: [out("southWest", 0), { x: -9.8, z: 12.2 }, { x: -9.6, z: 7 }, { x: -9.4, z: 3.5 }], width: 1.2 },
@@ -137,13 +137,13 @@ export function besideWay(id: EntranceId, along: number, outward: number): Point
 }
 
 /** Which side of each way in has its lantern, so the light falls on the gap and not on a building. */
-const LANTERN_SIDE: Readonly<Record<EntranceId, 1 | -1>> = { west: -1, southWest: 1, south: -1, gateway: -1, east: -1, north: 1 };
+const LANTERN_SIDE: Readonly<Record<EntranceId, 1 | -1>> = { west: -1, southWest: 1, south: -1, gate: -1, east: -1, north: 1 };
 /** How far the lantern's arm reaches from its post, in meters (see tools/models/world.mjs). */
 const LANTERN_ARM = 0.44;
 
 /** A lantern on a post just outside the fence at every way in, its arm over the jamb, and one on the bell's post. */
 export const LANTERNS: readonly (Placement & { readonly light: Point })[] = [
-  ...(["west", "southWest", "south", "gateway", "east", "north"] as const).map((id) => {
+  ...(["west", "southWest", "south", "gate", "east", "north"] as const).map((id) => {
     const side = LANTERN_SIDE[id];
     const post = besideWay(id, side * (entranceById(id).width / 2 + 0.5), 0.35);
     const light = besideWay(id, side * (entranceById(id).width / 2 + 0.5 - LANTERN_ARM), 0.35);
