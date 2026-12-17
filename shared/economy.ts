@@ -1,8 +1,9 @@
 import { nextRandom } from "./random";
-import type { CropId, DishCounts, DishId, Farm, World } from "./state";
+import type { CropId, DefenseId, DishCounts, DishId, Farm, SeedId, World } from "./state";
 import {
   CROPS,
   DAY_SECONDS,
+  DEFENSES,
   DAYS_PER_EXTRA_DISH,
   DISH_FROM_DAY,
   DISHES,
@@ -110,9 +111,14 @@ export function orderFor(day: number, random: number): readonly [order: DishCoun
   return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
 }
 
-export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: CropId, count: number): World {
+/** What one seed costs in the shop, crop or defensive plant. */
+export function seedPrice(seed: SeedId): number {
+  return seed in CROPS ? CROPS[seed as CropId].seedPrice : DEFENSES[seed as DefenseId].seedPrice;
+}
+
+export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: SeedId, count: number): World {
   const { farm } = world;
-  const price = CROPS[crop].seedPrice * count;
+  const price = seedPrice(crop) * count;
   const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
   if (farm.phase !== "morning" || !isFairCount || price > farm.money) return world;
   return {

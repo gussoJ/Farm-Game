@@ -3,14 +3,14 @@ import { mostValuable } from "./crows";
 import { tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
 import { stepWorld } from "./simulation";
-import type { Crow, Gun, Player, Tile, World } from "./state";
+import { EMPTY_TILE, type Crow, type Gun, type Player, type Tile, type World } from "./state";
 import { aCrow, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROW, PLAYER_MAX_HP, TICK_HZ } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const away = { x: 11, z: -11 };
-const pumpkin: Tile = { crop: "pumpkin", grown: 3, watered: false };
-const carrot: Tile = { crop: "carrot", grown: 1, watered: false };
+const pumpkin: Tile = { ...EMPTY_TILE, crop: "pumpkin", grown: 3, watered: false };
+const carrot: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 /** A cheap carrot on tile 0 and a nearly grown pumpkin on tile 9. */
 const field = bareFarm().tiles.map((tile, index) => (index === 0 ? carrot : index === 9 ? pumpkin : tile));
 

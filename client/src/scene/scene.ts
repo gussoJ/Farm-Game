@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type DishCounts, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
+import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
@@ -100,6 +100,7 @@ const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
+  ...EMPTY_TILE,
   crop: (["pumpkin", "tomato", "carrot", "carrot"] as const)[Math.floor(index / FIELD_COLUMNS)] ?? "carrot",
   grown: [4, 3, 2, 1][Math.floor(index / FIELD_COLUMNS)] ?? 1,
   watered: index % 3 !== 0,

@@ -112,7 +112,7 @@ function harvest(world: World, player: Player, index: number): World {
       tiles: changeTile(world, index, { ...EMPTY_TILE, watered }),
       report: { ...farm.report, harvested: farm.report.harvested + 1 },
     },
-    events: [...world.events, { type: "harvested", slot: player.slot, tile: index, crop }],
+    events: [...world.events, { type: "harvested", slot: player.slot, tile: index, crop, quality: "normal", count: 1, extra: 0, note: 0, surprise: null }],
   };
 }
 

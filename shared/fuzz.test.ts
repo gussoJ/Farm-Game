@@ -3,15 +3,15 @@ import { type Action, applyAction } from "./actions";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
 import { isInside, walk } from "./movement";
 import { encode, parseClientMessage } from "./protocol";
+import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DishId, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
+import { type CropId, type DishId, EMPTY_TILE, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { isOpen, WORLD_BOUNDS } from "./world";
 import {
-  CROPS,
   CROSSBOW,
   CROW,
   DAY_SECONDS,
@@ -21,6 +21,7 @@ import {
   OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
+  SOIL,
   TECH,
   TICK_HZ,
   VAN_ARRIVES,
@@ -60,10 +61,16 @@ function randomWorld(dice: Dice): World {
     ...newFarm(dice.below(1e9)),
     day,
     money: dice.below(1500),
-    seeds: some(12),
+    seeds: { ...some(12), marigold: dice.below(4), thornbush: dice.below(4), puffball: dice.below(4) },
     crops: some(16),
     byproducts: some(60),
-    tiles: newFarm(1).tiles.map(() => ({ crop: dice.pick([null, "carrot", "tomato", "pumpkin"]), grown: dice.below(2), watered: dice.chance(0.5) })),
+    tiles: newFarm(1).tiles.map(() => ({
+      ...EMPTY_TILE,
+      crop: dice.pick([null, "carrot", "tomato", "pumpkin"]),
+      grown: dice.below(2),
+      watered: dice.chance(0.5),
+      soil: dice.below(SOIL.most + 1),
+    })),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4) },
     walls: dice.below(6),
     ...dice.pick<Partial<Farm>>([
@@ -129,7 +136,7 @@ function earnings(events: readonly GameEvent[]): number {
   return events.reduce((sum, event) => {
     if (event.type === "vanArrived") return sum + event.paid + event.tip;
     if (event.type === "delivered") return sum + event.paid;
-    if (event.type === "bought") return sum - event.count * CROPS[event.crop].seedPrice;
+    if (event.type === "bought") return sum - event.count * seedPrice(event.crop);
     return event.type === "boughtTech" ? sum - TECH[event.tech].price : sum;
   }, 0);
 }
@@ -260,9 +267,12 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
     nightKind: true, waveComing: true, waveCame: true,
+    composted: true, fed: true, uprooted: true, pricked: true, puffed: true, found: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung")).toEqual([]);
+  // shortcut: phase 3 events are listed but not yet made by the rules; take each out of `notYet` as it is built.
+  const notYet = ["bellRung", "composted", "fed", "uprooted", "pricked", "puffed", "found"];
+  expect(Object.keys(everything).filter((type) => !seen.has(type) && !notYet.includes(type))).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", () => {

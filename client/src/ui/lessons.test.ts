@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm, Player, Tile, Tool } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aSlug, playerIn, testWorld } from "../../../shared/testWorld";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
 
-const young: Tile = { crop: "carrot", grown: 1, watered: false };
-const ripe: Tile = { crop: "carrot", grown: 9, watered: false };
+const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
+const ripe: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 9, watered: false };
 const everything = (but: readonly Lesson[] = []) => new Set<string>(LESSONS.filter((lesson) => !but.includes(lesson)));
 
 interface Case {
@@ -30,7 +30,7 @@ describe("the first day", () => {
   test("then runs through the farm work in the order of the story", () => {
     const order: Lesson[] = [];
     let learned = new Set<string>();
-    const tiles = [ripe, young, ...Array.from({ length: 10 }, () => ({ crop: null, grown: 0, watered: false }))];
+    const tiles = [ripe, young, ...Array.from({ length: 10 }, () => EMPTY_TILE)];
     for (let step = 0; step < 6; step += 1) {
       const next = lesson({ learned, farm: { tiles } });
       if (!next) break;

@@ -81,7 +81,7 @@ describe("the Quick Stove", () => {
 
 describe("the sprinkler", () => {
   const squareOf = (tile: number) => squareAt(tileCenter(tile)) ?? -1;
-  const growing = { crop: "carrot", grown: 0, watered: false } as const;
+  const growing = { ...EMPTY_TILE, crop: "carrot", grown: 0, watered: false } as const;
 
   test("reaches nine tiles in the middle of a plot, and never past its edge", () => {
     const tiles = bareFarm().tiles.length;

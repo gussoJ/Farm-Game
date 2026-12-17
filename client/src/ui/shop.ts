@@ -1,8 +1,8 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Slot, TechId } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, SeedId, Slot, TechId } from "../../../shared/state";
 import { canBuyTech } from "../../../shared/tech";
-import { BIG_CAN_FACTOR, CAN_USES, CROPS, DISHES, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH } from "../../../shared/tuning";
+import { BIG_CAN_FACTOR, CAN_USES, CROPS, DEFENSES, DISHES, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH } from "../../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, TECH_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { copyOf, icon, iconOf, play } from "./draw";
@@ -14,7 +14,7 @@ const PURCHASES_SHOWN = 3;
 
 export interface Purchase {
   readonly slot: Slot;
-  readonly what: CropId | TechId;
+  readonly what: SeedId | TechId;
   readonly count: number;
 }
 
@@ -34,6 +34,7 @@ export function addPurchase(list: readonly Purchase[], { slot, what, count }: Pu
 /** For example "5 carrot seeds" or "a Sprinkler". */
 export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
   if (what in CROPS) return `${count} ${CROP_NAMES[what as CropId].one} ${count === 1 ? "seed" : "seeds"}`;
+  if (what in DEFENSES) return `${count} ${what} ${count === 1 ? "seed" : "seeds"}`;
   const tech = what as TechId;
   if (count > 1) return `${count} ${TECH_NAMES[tech]}s`;
   return `${TECH[tech].limit === 1 ? "the" : "a"} ${TECH_NAMES[tech]}`;

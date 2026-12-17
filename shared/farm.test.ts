@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { enemiesTonight, slugHp } from "./phases";
 import { stepWorld } from "./simulation";
 import { tileCenter } from "./field";
-import { newPlayer, NO_CROPS, type Player, type Slug, type Tile, total, type World } from "./state";
+import { EMPTY_TILE, newPlayer, NO_CROPS, NO_SEEDS, type Player, type Slug, type Tile, total, type World } from "./state";
 import { aSlug, bareFarm, playerIn } from "./testWorld";
 import {
   BOTH_DOWN_CROPS_LOST,
@@ -30,8 +30,8 @@ import {
 } from "./tuning";
 
 const TILE = 8;
-const ripe: Tile = { crop: "carrot", grown: CROPS.carrot.days, watered: false };
-const young: Tile = { crop: "carrot", grown: 0, watered: false };
+const ripe: Tile = { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days, watered: false };
+const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 0, watered: false };
 
 /** Two players standing next to `TILE`, with the day under way. */
 function world(changes: { farm?: Partial<World["farm"]>; one?: Partial<Player>; two?: Partial<Player> } = {}): World {
@@ -76,7 +76,7 @@ describe("planting and watering", () => {
 
   test.each([
     ["the tile is taken", world({ farm: { tiles: tiles([TILE, young]) } })],
-    ["there are no seeds", world({ farm: { seeds: NO_CROPS } })],
+    ["there are no seeds", world({ farm: { seeds: NO_SEEDS } })],
     ["the player is too far away", world({ one: { x: -11, z: -11 } })],
     ["the player is downed", world({ one: { hp: 0 } })],
     ["it is morning", world({ farm: { phase: "morning" } })],
@@ -128,14 +128,14 @@ describe("harvesting", () => {
   });
 
   test("each crop gives itself and its own byproduct", () => {
-    const pumpkin: Tile = { crop: "pumpkin", grown: CROPS.pumpkin.days, watered: false };
+    const pumpkin: Tile = { ...EMPTY_TILE, crop: "pumpkin", grown: CROPS.pumpkin.days, watered: false };
     const grab = { type: "interact", down: true, tile: TILE, dish: null } as const;
 
     const after = applyAction(world({ farm: { tiles: tiles([TILE, pumpkin]) } }), 0, grab);
 
     expect(after.farm.crops.pumpkin).toBe(1);
     expect(after.farm.byproducts.pumpkin).toBe(CROPS.pumpkin.byproduct);
-    expect(after.events).toEqual([{ type: "harvested", slot: 0, tile: TILE, crop: "pumpkin" }]);
+    expect(after.events).toMatchObject([{ type: "harvested", slot: 0, tile: TILE, crop: "pumpkin" }]);
   });
 
   test("a carrot that is still growing stays in the ground", () => {
@@ -188,7 +188,7 @@ describe("the day", () => {
 
     const after = run(before, 0.1);
 
-    expect(after.farm.tiles[0]).toEqual({ crop: "carrot", grown: 1, watered: false });
+    expect(after.farm.tiles[0]).toMatchObject({ crop: "carrot", grown: 1, watered: false });
     expect(after.farm.tiles[1]).toEqual(young);
     expect(player(after, 0).hp).toBe(PLAYER_MAX_HP);
   });
@@ -205,7 +205,7 @@ describe("the day", () => {
 
 test("however badly a night went, the morning brings enough ammo to win the next one with a third of shots missing", () => {
   for (const day of [1, 2, 5, 30]) {
-    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, byproducts: NO_CROPS, seeds: NO_CROPS } });
+    const broke = world({ farm: { phase: "night", secondsLeft: 0.01, day, byproducts: NO_CROPS, seeds: NO_SEEDS } });
 
     const { farm } = run(broke, 0.05);
 
@@ -217,7 +217,7 @@ test("however badly a night went, the morning brings enough ammo to win the next
 });
 
 test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
-  const growing: Tile = { crop: "carrot", grown: 1, watered: true };
+  const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: true };
   for (const planted of [4, 6, 12, 24]) {
     const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
     const dusk = world({
@@ -257,7 +257,7 @@ describe("dawn", () => {
 });
 
 describe("a slug that has eaten", () => {
-  const planted: Tile = { crop: "carrot", grown: 1, watered: false };
+  const planted: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
   const spot = tileCenter(TILE);
   const farAway = { one: { x: 11, z: 11 }, two: { x: 11, z: 11 } };
   const feast = (slugs: readonly Slug[]) =>
@@ -289,7 +289,7 @@ describe("a slug that has eaten", () => {
 });
 
 test("a night nobody defends costs at most one crop for each slug, so the farm always survives it", () => {
-  const full: Tile = { crop: "carrot", grown: 1, watered: true };
+  const full: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: true };
   const before = world({
     farm: { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: NIGHT_BASE_SLUGS, tiles: bareFarm().tiles.map(() => full) },
     one: { x: 11, z: 11 },

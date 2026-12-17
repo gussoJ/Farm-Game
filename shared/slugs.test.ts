@@ -3,15 +3,15 @@ import { squareAt, tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
 import { slugSpeed } from "./phases";
 import { stepWorld } from "./simulation";
-import { distance, type Gun, type Player, type Slug, type World } from "./state";
+import { EMPTY_TILE, distance, type Gun, type Player, type Slug, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { KNOCKBACK, PLAYER_MAX_HP, SLUG, TICK_HZ, WALL, WELL } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const BOLT: Gun = { ...SEED, damage: 12, pierces: true };
 const away = { x: 11, z: -11 };
-const carrot = { crop: "carrot", grown: 0, watered: false } as const;
-const tomato = { crop: "tomato", grown: 0, watered: false } as const;
+const carrot = { ...EMPTY_TILE, crop: "carrot", grown: 0, watered: false } as const;
+const tomato = { ...EMPTY_TILE, crop: "tomato", grown: 0, watered: false } as const;
 
 function night(slugs: readonly Slug[], one: Partial<Player> = away, tiles = bareFarm().tiles): World {
   return testWorld({ farm: { ...QUIET_NIGHT, slugs, tiles }, one, two: away });

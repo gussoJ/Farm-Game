@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { planNight, split } from "./nights";
 import { enemiesTonight } from "./phases";
 import { stepWorld } from "./simulation";
-import type { Farm, GameEvent, Night, Tile, World } from "./state";
+import { EMPTY_TILE, type Farm, type GameEvent, type Night, type Tile, type World } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_ENEMIES_PER_CROP, TICK_HZ, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
 const away = { x: 11, z: -11 };
-const growing: Tile = { crop: "carrot", grown: 1, watered: false };
+const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? growing : tile));
 const farmOn = (day: number, crops = 24, changes: Partial<Farm> = {}): Farm => ({ ...bareFarm(), day, tiles: planted(crops), ...changes });
 const enemiesOf = ({ waves }: Night) => waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows, 0);

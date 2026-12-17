@@ -1,6 +1,6 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
 import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
-import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
 
@@ -38,7 +38,12 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "lunged":
     case "dived":
     case "dropped":
+    case "pricked":
+    case "puffed":
+    case "found":
       return event;
+    case "composted":
+      return COMPOST_HEAP;
     case "marked":
     case "stole":
       return tileCenter(event.tile);
@@ -62,6 +67,8 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "watered":
     case "harvested":
     case "eaten":
+    case "fed":
+    case "uprooted":
       return tileCenter(event.tile);
     case "cooking":
     case "taken":
@@ -103,6 +110,18 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowKilled" : "killed";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
+    // shortcut: phase 3 events borrow near sounds until they get their own.
+    case "composted":
+    case "fed":
+      return "planted";
+    case "uprooted":
+      return "harvested";
+    case "pricked":
+      return "hit";
+    case "puffed":
+      return "burst";
+    case "found":
+      return "pickedUp";
     default:
       return event.type;
   }

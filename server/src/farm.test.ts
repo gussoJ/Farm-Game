@@ -307,9 +307,9 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   // It was saved at night, so it wakes up the next morning.
   expect(welcome.view).toMatchObject({ day: 6, phase: "morning", crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 4, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 5, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-4")).toEqual(before);
+  expect(saved.get("save-before-version-5")).toEqual(before);
 });
 
 test("a farm saved in milestone 3 opens with everything it had, and the old save is kept", async () => {
@@ -323,8 +323,8 @@ test("a farm saved in milestone 3 opens with everything it had, and the old save
   const { day, money, raises, seeds, crops, weapons } = SAVED_IN_M3;
   expect(welcome.slot).toBe(1);
   expect(welcome.view).toMatchObject({ day: day + 1, money, raises, seeds, crops, weapons, slugs: [], crows: [] });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 4, money } });
-  expect(saved.get("save-before-version-4")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 5, money } });
+  expect(saved.get("save-before-version-5")).toEqual(before);
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
