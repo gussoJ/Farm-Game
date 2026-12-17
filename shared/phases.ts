@@ -1,6 +1,7 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { planNight } from "./nights";
 import { nextRandom } from "./random";
+import { placeFinds } from "./finds";
 import { cleared, dawnTiles } from "./soil";
 import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, total, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
@@ -91,7 +92,8 @@ export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random);
-  const { tiles, random } = dawnTiles({ tiles: farm.tiles, random: ordered });
+  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered });
+  const { finds, random, nextId } = placeFinds({ ...farm, ...dawn });
   const missingAmmo = Math.max(0, ammoForNight({ ...farm, day: farm.day + 1 }) - total(farm.byproducts));
   return {
     ...world,
@@ -100,7 +102,9 @@ export function endNight(world: World, cropsTrampled: number): World {
       day: farm.day + 1,
       phase: "morning",
       secondsLeft: 0,
-      tiles,
+      tiles: dawn.tiles,
+      finds,
+      nextId,
       slugs: [],
       slugsToCome: 0,
       crows: [],
@@ -133,7 +137,7 @@ function endDay(world: World): World {
   const announced = { type: "nightKind", kind: tonight.kind, from: tonight.waves[0]?.from ?? [] } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, tonight, random },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, finds: [], tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
     events: [...settled.events, announced],
   };
