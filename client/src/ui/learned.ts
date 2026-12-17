@@ -18,7 +18,7 @@ function readSkips(text: string | null): ReadonlyMap<string, Skip> {
   return new Map(entries);
 }
 /** Everything worth remembering: lessons done, and enemies met. */
-const KNOWN: readonly string[] = [...LESSONS, "met-slug", "met-crow"];
+const KNOWN: readonly string[] = [...LESSONS, ...["slug", "crow", "beetle", "spitter", "ironback", "queen"].map((enemy) => `met-${enemy}`)];
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 

@@ -10,6 +10,7 @@ import { squareCenter, tileCenter } from "../../shared/field";
 import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
+import { isInAFight } from "./ui/lessons";
 import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
@@ -142,9 +143,6 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
 
 /** Farm work that can wait. In a fight its sign would only be in the way. */
 const isChore = ({ kind }: Interaction): boolean => kind === "harvest" || kind === "refill";
-const FIGHT_NEAR = 8;
-const isInAFight = (view: View, player: Player): boolean =>
-  [...view.slugs, ...view.crows].some((enemy) => !enemy.full && distance(enemy, player) < FIGHT_NEAR);
 
 /** What to show above the hotbar, given where the player stands. */
 export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {

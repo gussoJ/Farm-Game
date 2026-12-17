@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
 import type { Farm, Player, Tile, Tool } from "../../../shared/state";
-import { aSlug, playerIn, testWorld } from "../../../shared/testWorld";
+import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
 
@@ -139,6 +139,15 @@ describe("meeting an enemy", () => {
     const slugs = [aSlug({ id: 4, x: 2, z: 2 })];
     expect(meetingFor(view({ slugs }), () => true, new Set(["met-slug"]))).toBeNull();
     expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
+  });
+
+  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
+    const at = { x: 2, z: 2 };
+    const seen = (enemies: object) => meetingFor({ ...view({}), ...enemies }, () => true, new Set());
+    expect(seen({ beetles: [{ id: 5, ...at, elite: false }] })).toMatchObject({ enemy: "beetle", name: "Beetle", warning: "Its back is soft" });
+    expect(seen({ beetles: [{ id: 6, ...at, elite: true }] })).toMatchObject({ enemy: "ironback", name: "Old Ironback" });
+    expect(seen({ spitters: [{ id: 7, ...at }] })).toMatchObject({ enemy: "spitter", name: "Spitter", warning: "Keep moving" });
+    expect(seen({ crows: [{ ...aCrow({ id: 8, ...at }), queen: true }] })).toMatchObject({ enemy: "queen", name: "The Magpie Queen" });
   });
 });
 

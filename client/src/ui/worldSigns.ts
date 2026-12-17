@@ -5,7 +5,7 @@ import { onChange } from "./draw";
 import { frameNow } from "./frame";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
-import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor } from "./lessons";
+import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor, sightedEnemies } from "./lessons";
 
 /** How far a sign stays from the window's sides, in pixels. */
 const MARGIN = 16;
@@ -111,7 +111,7 @@ function createMeetingSign() {
     sign.classList.toggle("shown", shown !== null);
     if (!shown) return { met: null, showing: false };
     const { id } = shown.meeting;
-    const enemy = [...view.slugs, ...view.crows].find((each) => each.id === id);
+    const enemy = sightedEnemies(view).find((each) => each.id === id);
     if (enemy) shown.at = { x: enemy.x, z: enemy.z };
     placeBeside(sign, screenAt(shown.at));
     return { met: fresh ? `met-${fresh.enemy}` : null, showing: true };
