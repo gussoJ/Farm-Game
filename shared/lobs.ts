@@ -28,7 +28,7 @@ export function stepLobs(moved: Moved, seconds: number): Moved {
   const landed = flown.filter((lob) => lob.since >= lob.seconds - 1e-9);
   const puddles: Patch[] = landed
     .filter((lob) => lob.kind === "glob")
-    .map((lob, index) => ({ id: moved.farm.nextId + index, kind: "spit", ...lob.to, radius: SPITTER.globRadius, since: 0, seconds: SPITTER.puddleSeconds }));
+    .map((lob, index) => ({ id: moved.farm.nextId + index, kind: "spit", ...lob.to, radius: SPITTER.globRadius, seconds: SPITTER.puddleSeconds, dries: moved.farm.secondsLeft - SPITTER.puddleSeconds }));
   const events: GameEvent[] = landed.map((lob) => ({ type: "splashed", id: lob.id, kind: lob.kind, ...lob.to }));
   const farm = { ...moved.farm, lobs: flown.filter((lob) => !landed.includes(lob)), patches: [...patches, ...puddles], nextId: moved.farm.nextId + puddles.length };
   const next = { farm, events: [...moved.events, ...events], hazards: [...moved.hazards, ...landed.map(landing)] };

@@ -92,11 +92,11 @@ export interface Snapshot {
   readonly beetlesGone?: readonly number[];
   readonly spitters?: readonly Spitter[];
   readonly spittersGone?: readonly number[];
-  /** Lobs and patches are sent once, when they come; they age by the ticks between snapshots. */
+  /** Lobs are sent once, when they come; they age by the ticks between snapshots. */
   readonly lobs?: readonly Lob[];
   readonly lobsGone?: readonly number[];
+  /** All of them, whenever one lands or dries. */
   readonly patches?: readonly Patch[];
-  readonly patchesGone?: readonly number[];
   /** Enemies that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
   readonly moved?: readonly Motion[];
   readonly aged?: number;
@@ -222,7 +222,6 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const spitterMoves = motions(before.farm.spitters, spitters.changed, seconds);
   const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved].map(motionOf);
   const lobs = arrivals(before.farm.lobs, after.farm.lobs);
-  const patches = arrivals(before.farm.patches, after.farm.patches);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
     // The clock stops and starts with the partner's arrival, so clients need the exact time left then.
@@ -241,8 +240,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(spitters.gone.length > 0 && { spittersGone: spitters.gone }),
     ...(lobs.changed.length > 0 && { lobs: lobs.changed }),
     ...(lobs.gone.length > 0 && { lobsGone: lobs.gone }),
-    ...(patches.changed.length > 0 && { patches: patches.changed }),
-    ...(patches.gone.length > 0 && { patchesGone: patches.gone }),
+    ...(after.farm.patches !== before.farm.patches && { patches: after.farm.patches }),
     ...(players.changed.length > 0 && { players: players.changed.map((player) => changeOf(before.players, player)) }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
     ...(after.events.length > 0 && { events: after.events }),
@@ -279,7 +277,7 @@ function withChange(players: readonly Player[], change: PlayerChange): Player {
   return was ? { ...was, ...change } : (change as Player);
 }
 
-/** Lobs and patches the client already knows, `seconds` older. */
+/** Lobs the client already knows, `seconds` older. */
 function older<T extends { readonly since: number }>(items: readonly T[], seconds: number): readonly T[] {
   return seconds > 0 && items.length > 0 ? items.map((item) => ({ ...item, since: item.since + seconds })) : items;
 }
@@ -298,7 +296,7 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     beetles: merge(move(view.beetles, snapshot), snapshot.beetles, snapshot.beetlesGone, byId),
     spitters: merge(move(view.spitters, snapshot), snapshot.spitters, snapshot.spittersGone, byId),
     lobs: merge(older(view.lobs, passed), snapshot.lobs, snapshot.lobsGone, byId),
-    patches: merge(older(view.patches, passed), snapshot.patches, snapshot.patchesGone, byId),
+    patches: snapshot.patches ?? view.patches,
     players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),
   };
 }

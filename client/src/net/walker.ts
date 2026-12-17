@@ -70,6 +70,9 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
     /** Our own shot pushed us back. */
     kick: (by: Point, at: number): void => { prediction.kick(by, at); },
 
+    /** Whether a push of ours is still waiting for the server to carry it. */
+    isKicked: (): boolean => prediction.isKicked(),
+
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,
     error: prediction.error,

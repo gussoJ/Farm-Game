@@ -1,7 +1,8 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type DishCounts, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
-import { FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
+import { spread } from "../../../shared/weapons";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
 import type { Impact } from "../net/ownShots";
@@ -34,7 +35,7 @@ import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
-import { BLUNDERBUSS, NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
+import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
 import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench } from "./workbench";
@@ -197,6 +198,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** What the farmers, the pests and the things that were built do about an event. Effects come on top. */
   function act(event: GameEvent): void {
     switch (event.type) {
+      case "blocked":
+        effects.scuff(event, "scuff");
+        break;
       case "shot":
         effects.combat.fired(event.slot);
         if (event.weapon === "shooter") farmers[event.slot].gesture("Gun_Shoot");
@@ -311,11 +315,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   /** The blunderbuss goes off: a fan of pumpkin seeds from the barrel, a flash, smoke and a kick. */
   function blunderbuss(slot: Slot, { x, z, angle }: Point & { readonly angle: number }, level: number): void {
-    const seeds = BLUNDERBUSS.seeds + (level > 1 ? BLUNDERBUSS.extra : 0);
+    const seeds = (BLUNDERBUSS.levels[level - 1] ?? BLUNDERBUSS.levels[0]).seeds;
     muzzle(slot, barrel);
-    for (let index = 0; index < seeds; index += 1) {
-      const spread = (index / (seeds - 1) - 0.5) * 2 * BLUNDERBUSS.cone;
-      shots.add("pumpkin", slot, { x, z, angle: angle + spread }, BLUNDERBUSS.range * (0.85 + Math.random() * 0.15), barrel);
+    for (const way of spread(angle, seeds)) {
+      shots.add("pumpkin", slot, { x, z, angle: way }, BLUNDERBUSS.range * (0.85 + Math.random() * 0.15), barrel);
     }
     effects.combat.blunderbuss(slot, slot === self);
     farmers[slot].kick("blunderbuss");

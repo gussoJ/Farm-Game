@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import type { GameEvent, Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, rollStage } from "../../shared/movement";
+import { isSafe, isSprinting, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
@@ -16,6 +16,7 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
+import { lying, NO_PHASE2 } from "./scene/phase2";
 import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
@@ -294,6 +295,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (feels(self.hp, seconds) && self.hp > 0) audio.ui("bitten");
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
+    // Standing inside the partner, the server nudges us out: show it now, the same way.
+    const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
+    if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
     if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
@@ -331,6 +335,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,
+      phase2: { ...NO_PHASE2, patches: lying(view.patches, view.secondsLeft) },
       van: vanTimes(view),
       stoves: view.stoves,
       crate: view.crate,

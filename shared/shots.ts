@@ -88,7 +88,7 @@ function bounce(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, 
 /** A level 3 mortar's tomato leaves pulp where it bursts. */
 function splatter(farm: Farm, { gun }: Shot, at: Point): Farm {
   if (!gun.pulp) return farm;
-  const patch = { id: farm.nextId, kind: "pulp" as const, radius: gun.splash, since: 0, seconds: gun.pulp, x: at.x, z: at.z };
+  const patch = { id: farm.nextId, kind: "pulp" as const, radius: gun.splash, seconds: gun.pulp, dries: farm.secondsLeft - gun.pulp, x: at.x, z: at.z };
   return { ...farm, patches: [...farm.patches, patch], nextId: farm.nextId + 1 };
 }
 
@@ -112,6 +112,7 @@ export function flyShots(world: World, seconds: number): World {
     const moved = { ...shot, x, z, seconds: blocked === null ? shot.seconds - time : 0 };
     const hits = hitsOf(shot, moved, targetsOf(farm, shot, sight(slot)));
     const hasLanded = moved.seconds <= LANDED;
+    if (blocked !== null && hits.length === 0) events.push({ type: "blocked", slot, x, z });
     if (hasLanded && gun.splash > 0) {
       events.push({ type: "burst", slot, x, z, radius: gun.splash });
       farm = splatter(farm, shot, moved);

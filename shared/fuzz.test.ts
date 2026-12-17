@@ -259,7 +259,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
-    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true,
+    planted: true, watered: true, harvested: true, chopped: true, cooking: true, taken: true, done: true, burnt: true, blocked: true,
     delivered: true, vanArrived: true, vanLeft: true, bellRung: true, bought: true, boughtTech: true, crafted: true, placed: true, pickedUp: true,
     repaired: true, broken: true, sprinkled: true, refilled: true, empty: true, downed: true, revived: true, rolled: true, pinged: true,
     shot: true, turretShot: true, burst: true, hit: true, killed: true, eaten: true,
@@ -268,8 +268,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  // The Magpie Queen calls her crows only at half health on a tenth night; queen.test.ts covers it.
-  const PENDING = new Set(["called"]);
+  // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
+  const PENDING = new Set(["called", "raised", "slammed"]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

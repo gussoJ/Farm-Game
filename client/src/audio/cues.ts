@@ -34,6 +34,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "killed":
     case "turretShot":
     case "burst":
+    case "blocked":
     case "pinged":
     case "windup":
     case "lunged":
@@ -109,6 +110,9 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
       return event.enemy === "crow" ? "crowKilled" : "killed";
+    // A seed off wood or stone: the same small tink as off a shell.
+    case "blocked":
+      return "clink";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     default:

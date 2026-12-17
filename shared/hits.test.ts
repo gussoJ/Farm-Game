@@ -185,9 +185,11 @@ describe("level 3 weapons", () => {
     const landed = flyShots({ ...world, shots: [fired(tomato, 0.1)] }, 0.2);
     const [patch] = landed.farm.patches;
     const slowed = settleHits({ ...landed.farm, slugs: [aSlug({ x: 4, z: 0 })] }, 0.05);
-    const dried = settleHits(landed.farm, MORTAR.levels[2].pulp + 0.1);
+    const later = (seconds: number) => settleHits({ ...landed.farm, secondsLeft: landed.farm.secondsLeft - seconds }, 0.05);
+    const dried = later(MORTAR.levels[2].pulp + 0.1);
 
     expect(patch).toMatchObject({ kind: "pulp", x: 4, z: 0, radius: MORTAR.levels[2].splash });
+    expect(later(MORTAR.levels[2].pulp - 0.1).patches).toEqual([patch]);
     expect(slowed.slugs[0]?.slowed).toBeGreaterThan(0);
     expect(dried.patches).toEqual([]);
   });

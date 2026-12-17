@@ -146,7 +146,7 @@ export class FarmServer extends Server<Env> {
 
     const world = this.world ?? { farm: newFarm(randomSeed()), players: [], shots: [], events: [] };
     const known = this.away.get(token) ?? newPlayer(slot, name);
-    const { x, z } = freeSpot(world.farm, known);
+    const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
     const player: Player = { ...known, x, z, slot, name };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.

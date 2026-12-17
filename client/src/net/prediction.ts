@@ -91,6 +91,8 @@ export function createPrediction(start: Player, startedAt: number) {
       kicked = { by, at: now };
     },
 
+    isKicked: (): boolean => kicked !== null,
+
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */
     reconcile(server: Player, now: number, solids: readonly Box[], firing: boolean): void {
       // Sent before our next move reached it, but from after that move began: the server plays it again from then.

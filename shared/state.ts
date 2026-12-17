@@ -229,10 +229,10 @@ export interface Patch extends Point {
   readonly id: number;
   readonly kind: "pulp" | "spit";
   readonly radius: number;
-  /** Seconds since it landed. */
-  readonly since: number;
   /** Seconds it lasts in all. */
   readonly seconds: number;
+  /** The night's `secondsLeft` when it is dry. Fixed, so a patch is sent once and not every tick. */
+  readonly dries: number;
 }
 
 /** What sort of attack a night is. */
@@ -502,6 +502,8 @@ export type GameEvent =
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
+  /** A shot stopped by an oak, a boulder or the hay, where it stopped. */
+  | ({ readonly type: "blocked"; readonly slot: Slot | null } & Point)
   /** `slot` is null when a turret did it. `angle` is the way the enemy was knocked. */
   | ({
       readonly type: "hit" | "killed";

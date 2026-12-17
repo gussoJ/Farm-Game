@@ -58,6 +58,8 @@ export const SPAWN_Z = -4.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
+/** Most meters one tick pushes a player out of their partner: a gentle nudge, not a shove. */
+export const CROWD_PUSH = 0.04;
 /** Full health. */
 export const PLAYER_MAX_HP = 100;
 /** Crawling speed while downed, in meters per second. */
@@ -149,7 +151,7 @@ export const OBSTACLES = [
   { kind: "oak", x: -14, z: 9.8, halfWidth: 0.7, halfDepth: 0.7, stopsShots: true },
   { kind: "boulder", x: 12.6, z: 3, halfWidth: 1.1, halfDepth: 0.8, stopsShots: true },
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
-  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: true },
+  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
 ] as const satisfies readonly {
   readonly kind: ObstacleKind;
