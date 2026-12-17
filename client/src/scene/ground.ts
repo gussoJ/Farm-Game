@@ -18,9 +18,9 @@ const GROUND_SIZE = 400;
 /** Path edges are drawn several times, wider and fainter, so the shader has a slope to cut along. */
 const SOFT_EDGE = [0.9, 0.5, 0.2, 0] as const;
 /** How much the ground is lifted at night, as a share of its own color, so a dark slug reads against it. */
-const MOONLIT = 0.2;
+const MOONLIT = 0.42;
 /** The cool tint the moon adds to the ground, so the night reads blue rather than green. */
-const MOON_TINT = new Color(0x1c3070);
+const MOON_TINT = new Color(0x2a3c9a);
 /** Meters over which one kind of land blends into the next. */
 const ZONE_BLUR = 3;
 
@@ -152,7 +152,7 @@ const PAINT = /* glsl */ `
 const DANGER = /* glsl */ `
   #include <emissivemap_fragment>
   // Moonlit ground: lifted a little at night, so dark pests stand out against it.
-  totalEmissiveRadiance += (diffuseColor.rgb * 0.5 + moonColor) * moonlit * ${MOONLIT.toFixed(2)};
+  totalEmissiveRadiance += (diffuseColor.rgb * 0.25 + moonColor) * moonlit * ${MOONLIT.toFixed(2)};
   for (int way = 0; way < ${ENTRANCES.length}; way++) {
     float near = 1.0 - smoothstep(1.5, 7.5, distance(vGround, wayOut[way]));
     float ripple = 0.85 + 0.15 * sin(dangerTime * 3.0 + distance(vGround, wayOut[way]) * 1.3);
