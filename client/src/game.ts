@@ -16,6 +16,7 @@ import { joinFarm } from "./net/farmClient";
 import { createServerClock, createTrack, type Track } from "./net/interpolation";
 import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
+import { lying, NO_PHASE2 } from "./scene/phase2";
 import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
@@ -334,6 +335,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,
+      phase2: { ...NO_PHASE2, patches: lying(view.patches, view.secondsLeft) },
       van: vanTimes(view),
       stoves: view.stoves,
       crate: view.crate,

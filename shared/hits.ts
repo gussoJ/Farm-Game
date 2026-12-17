@@ -173,7 +173,8 @@ function stuckIn(patches: readonly Patch[], slug: Slug): Slug {
 
 /** Each tick: poise and staggers, and pulp that slows slugs until it dries. */
 export function settleHits(farm: Farm, seconds: number): Farm {
-  const patches = farm.patches.length === 0 ? farm.patches : farm.patches.map((each) => ({ ...each, since: each.since + seconds })).filter((each) => each.since < each.seconds);
+  const wet = farm.patches.filter((each) => farm.secondsLeft > each.dries);
+  const patches = wet.length === farm.patches.length ? farm.patches : wet;
   const slugs = farm.slugs.map((slug) => stuckIn(patches, settle("slug", slug, seconds)));
   const crows = farm.crows.map((crow) => settle("crow", crow, seconds));
   return { ...farm, slugs, crows, patches };

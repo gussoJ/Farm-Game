@@ -148,12 +148,12 @@ export type Spot = "weak" | "armor" | "plain";
 /** A patch on the ground that slows what walks through it: a mortar's pulp, later a spitter's puddle. */
 export interface Patch extends Point {
   readonly id: number;
-  readonly kind: "pulp";
+  readonly kind: "pulp" | "spit";
   readonly radius: number;
-  /** Seconds since it landed. */
-  readonly since: number;
   /** Seconds it lasts in all. */
   readonly seconds: number;
+  /** The night's `secondsLeft` when it is dry. Fixed, so a patch is sent once and not every tick. */
+  readonly dries: number;
 }
 
 /** What sort of attack a night is. */

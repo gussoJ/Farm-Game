@@ -1,6 +1,5 @@
 import type { Point, Slot } from "../../../shared/state";
-import { CROSSBOW, CROW, MORTAR, SHOOTER, TICK_HZ, TURRET } from "../../../shared/tuning";
-import { BLUNDERBUSS } from "./phase2";
+import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, TICK_HZ, TURRET } from "../../../shared/tuning";
 
 /** What flies: the Seed Shooter's seeds, the crossbow's bolts, the mortar's tomatoes, the turret's pellets and the blunderbuss's pumpkin seeds. */
 export type ShotLook = "seed" | "bolt" | "tomato" | "pellet" | "pumpkin";
