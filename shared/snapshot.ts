@@ -67,6 +67,9 @@ export interface View extends Header {
 /** An enemy that only moved and grew older: its id, where it is, which way it faces, and for a crow how high it flies. */
 export type Motion = readonly [id: number, x: number, z: number, angle: number, height?: number];
 
+/** What changed about a player: every field for one who just joined, else only those that changed. */
+export type PlayerChange = Partial<Player> & Pick<Player, "slot">;
+
 /** The difference between two ticks. A missing field did not change. */
 export interface Snapshot {
   readonly tick: number;
@@ -81,7 +84,7 @@ export interface Snapshot {
   /** Slugs and crows that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
   readonly moved?: readonly Motion[];
   readonly aged?: number;
-  readonly players?: readonly Player[];
+  readonly players?: readonly PlayerChange[];
   readonly playersGone?: readonly Slot[];
   readonly events?: readonly GameEvent[];
 }
@@ -167,6 +170,16 @@ function motions<T extends Enemy>(before: readonly T[], changed: readonly T[], s
   return { moved: changed.filter(onlyMoved), whole: changed.filter((each) => !onlyMoved(each)) };
 }
 
+/** Only the fields of `player` that are not the very same as before. */
+function changeOf(before: readonly Player[], player: Player): PlayerChange {
+  const was = before.find(({ slot }) => slot === player.slot);
+  if (!was) return player;
+  // Small parts like `knock` are often rebuilt with the same numbers, so those are compared by value.
+  const isSame = (a: unknown, b: unknown) => a === b || (typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
+  const keys = (Object.keys(player) as (keyof Player)[]).filter((key) => !isSame(player[key], was[key]));
+  return Object.fromEntries([["slot", player.slot], ...keys.map((key) => [key, player[key]])]) as PlayerChange;
+}
+
 /** What to send so a client at `before` catches up to `after`, or null if nothing changed. */
 export function diff(before: World, after: World, tick: number): Snapshot | null {
   const tiles = after.farm.tiles.flatMap((tile, index) =>
@@ -191,7 +204,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
     ...(moved.length > 0 && { moved, aged: seconds }),
     ...(crows.gone.length > 0 && { crowsGone: crows.gone }),
-    ...(players.changed.length > 0 && { players: players.changed }),
+    ...(players.changed.length > 0 && { players: players.changed.map((player) => changeOf(before.players, player)) }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
     ...(after.events.length > 0 && { events: after.events }),
   };
@@ -221,6 +234,12 @@ function move<T extends Enemy>(items: readonly T[], { moved, aged: seconds }: Sn
   });
 }
 
+/** A player as they are after `change`. A player the view does not know yet comes whole. */
+function withChange(players: readonly Player[], change: PlayerChange): Player {
+  const was = players.find(({ slot }) => slot === change.slot);
+  return was ? { ...was, ...change } : (change as Player);
+}
+
 export function applySnapshot(view: View, snapshot: Snapshot): View {
   const changedTiles = new Map(snapshot.tiles);
   return {
@@ -231,6 +250,6 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
     slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
-    players: merge(view.players, snapshot.players, snapshot.playersGone, (player) => player.slot),
+    players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),
   };
 }

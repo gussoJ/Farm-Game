@@ -15,6 +15,7 @@ import {
   DUSK_SECONDS,
   FARM_HALF_SIZE,
   FREE_SEEDS,
+  DAY_ONE_SLUGS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
   PLAYER_MAX_HP,
@@ -166,7 +167,8 @@ describe("the day", () => {
     // One slug at a meal that never ends, far from both players, so only the clock can end the night.
     const slug = aSlug({ ...tileCenter(TILE), act: "eat", meal: -NIGHT_SECONDS * 2 });
     const players = night.players.map((player) => ({ ...player, x: 11, z: 11 }));
-    const peaceful = { ...night, players, farm: { ...night.farm, tiles: tiles([TILE, young]), slugsToCome: 0, crowsToCome: 0, slugs: [slug] } };
+    const tonight = night.farm.tonight && { ...night.farm.tonight, next: night.farm.tonight.waves.length };
+    const peaceful = { ...night, players, farm: { ...night.farm, tonight, tiles: tiles([TILE, young]), slugsToCome: 0, crowsToCome: 0, slugs: [slug] } };
     const lateNight = run(peaceful, NIGHT_SECONDS - 1);
     expect(lateNight.farm).toMatchObject({ phase: "night", day: 1 });
     expect(run(lateNight, 1.1).farm).toMatchObject({ phase: "morning", day: 2 });
@@ -319,8 +321,8 @@ describe("slugs", () => {
       return seen.size;
     };
 
-    expect(count(1)).toBe(NIGHT_BASE_SLUGS);
-    expect(count(4)).toBeGreaterThan(NIGHT_BASE_SLUGS);
+    expect(count(1)).toBe(DAY_ONE_SLUGS.reduce((sum, each) => sum + each, 0));
+    expect(count(4)).toBeGreaterThan(count(1));
   });
 
   test("a slug walks to the nearest crop and eats it in five seconds", () => {

@@ -328,11 +328,11 @@ export const TURRET = {
 // --- Enemies ---
 export const SLUG = {
   /** Health on the first night. */
-  hp: 52,
+  hp: 70,
   /** Extra health each following night. A full field cannot attract ever more slugs, so later ones are tougher instead. */
-  hpPerDay: 6,
+  hpPerDay: 10,
   /** Most health a slug can have. */
-  maxHp: 140,
+  maxHp: 220,
   /** Meters per second on the first night. */
   speed: 0.9,
   /** Extra speed each following night. */
@@ -340,7 +340,7 @@ export const SLUG = {
   /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
   maxSpeed: 1.6,
   /** Seconds to eat one crop. */
-  eatSeconds: 5,
+  eatSeconds: 8,
   /** Distance from the middle at which shots hit it and it can bite, in meters. */
   radius: 0.55,
   /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
@@ -361,16 +361,20 @@ export const SLUG = {
   forgetRange: 13,
   /** How close a player must be for a slug to attack, in meters. */
   reach: 3.8,
+  /** Most slugs winding up or lunging at one player at once; the others circle. One on a hunt. */
+  attackersAtOnce: 2,
+  /** Radians around a player a waiting slug aims each step, so it circles. */
+  circleStep: 0.5,
   /** A player closer than this, in front of a slug on its way to a crop, gets lunged at even by a greedy one. */
   guardReach: 2,
   /** Radians either side of the way it crawls that count as in front. */
   guardAngle: 0.6,
   /** Seconds it rears up before a lunge. Long enough to see and dodge. */
-  windupSeconds: 0.6,
+  windupSeconds: 0.7,
   /** Share of a walking player's way it allows for when it aims: 1 would be perfect. */
   leadShare: 0.8,
   /** Seconds into the windup when its aim is fixed. After this, stepping aside works. */
-  aimSeconds: 0.5,
+  aimSeconds: 0.35,
   /** Meters of one lunge. */
   lungeMeters: 3.5,
   lungeSeconds: 0.35,
@@ -450,7 +454,7 @@ export const NIGHT_MAX_CROWS = 5;
 /** Most of a night's enemies that can be crows, as a share. */
 export const NIGHT_CROW_SHARE = 0.4;
 /** Enemies come for the crops: at most this many for each one planted. Each eats one, so part of the field always survives. */
-export const NIGHT_ENEMIES_PER_CROP = 2 / 3;
+export const NIGHT_ENEMIES_PER_CROP = 0.6;
 /** Fewest enemies in one night, however empty the field is. */
 export const NIGHT_MIN_ENEMIES = 2;
 /** Each tech tier a farm has reached makes its nights as hard as this many days later. */
@@ -459,17 +463,21 @@ export const NIGHT_DAYS_PER_TIER = 2;
 export const DAWN_AFTER_LAST = 5;
 /** The four waves of a night. `slugs` and `crows`: share of the night's enemies in each. `after`: latest start, in seconds after the wave before. */
 export const WAVES = [
-  { name: "opening", slugs: 0.15, crows: 0, after: 0 },
-  { name: "escalation", slugs: 0.25, crows: 0.35, after: 35 },
-  { name: "heavy", slugs: 0.3, crows: 0.3, after: 45 },
-  { name: "final", slugs: 0.3, crows: 0.35, after: 45 },
+  { name: "opening", slugs: 0.1, crows: 0, after: 0 },
+  { name: "escalation", slugs: 0.2, crows: 0.4, after: 35 },
+  { name: "heavy", slugs: 0.3, crows: 0.2, after: 45 },
+  { name: "final", slugs: 0.4, crows: 0.4, after: 45 },
 ] as const;
 /** Seconds from nightfall to the first wave. */
-export const FIRST_WAVE_SECONDS = 5;
-/** Once at most this many enemies are left, the next wave comes within WAVE_WARNING_SECONDS. */
+export const FIRST_WAVE_SECONDS = 8;
+/** Once at most this many enemies are left, the next wave comes after a pause of WAVE_WARNING_SECONDS. */
 export const WAVE_LULL_ENEMIES = 1;
-/** Seconds of warning before each wave: a rustle and a marker where it comes in. */
-export const WAVE_WARNING_SECONDS = 3;
+/** Seconds of pause before each wave, to breathe and move to its way in. The horn sounds as it begins. */
+export const WAVE_WARNING_SECONDS = 6;
+/** Seconds a wave has the farm to itself before a lull can start the pause, so a small wave is still a fight. */
+export const WAVE_SHORTEST_SECONDS = 15;
+/** Day one teaches the lunge: one slow bold slug a wave, then three at once. */
+export const DAY_ONE_SLUGS = [1, 1, 1, 3] as const;
 /** Share of a night's slugs of each temper, and the first day each can come. */
 export const TEMPERS = {
   greedy: { share: 0.4, fromDay: 1 },
@@ -477,11 +485,15 @@ export const TEMPERS = {
   shy: { share: 0.15, fromDay: 3 },
 } as const;
 /** A hunt night: this share of its slugs is bold. */
-export const HUNT_BOLD_SHARE = 0.7;
+export const HUNT_BOLD_SHARE = 1;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
-/** A swarm night: its slugs have this share of the usual health. */
-export const SWARM_HP = 0.7;
+/** A swarm night: small slugs that fall to two seeds, crawl this much faster and come this many times as many. */
+export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
+/** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
+export const NIGHT_MOST_PER_CROP = 2 / 3;
+/** A siege night: its slugs have this much of the usual health. */
+export const SIEGE_HP = 1.25;
 /** Meters between slugs that come in through the same way together. */
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
