@@ -8,7 +8,7 @@ const WATER = new Color(PALETTE.slate).lerp(new Color(PALETTE.pine), 0.35).multi
 /** How bright the soft glint of sky on the water gets, and how slowly it drifts. */
 const GLINT = { strength: 0.12, drift: 0.12 } as const;
 /** The water sits just above the pond model's own discs, inside its ring of stones, in meters. */
-const SURFACE = { y: 0.08, inset: 0.82 } as const;
+const SURFACE = { y: 0.08, inset: 0.95 } as const;
 
 /** Dark water with a slow glint and faint ripples, laid over the pond. */
 export function createWater(pond: Placement & { readonly size: readonly [number, number, number] }) {

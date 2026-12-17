@@ -16,7 +16,7 @@ const OPEN_SECONDS = 1.1;
 /** A heavy gate trembles while it moves. */
 const RATTLE = { size: 0.012, rate: 46 } as const;
 /** The farm gate stands open, swung out past square so pests and players see it is a way through. */
-const SWUNG = 1.45;
+const SWUNG = Math.PI - 0.18;
 /** How bright the lantern glass is by day, and how much brighter at night. Over 1.3 it blooms. */
 const GLASS = { day: 0.75, night: 2.6 } as const;
 
@@ -69,7 +69,7 @@ export function createGates(models: Models) {
   gates.castShadow = true;
   gates.receiveShadow = true;
   gates.frustumCulled = false;
-  const glass = new MeshBasicMaterial({ color: PALETTE.gold });
+  const glass = new MeshBasicMaterial({ color: PALETTE.gold, vertexColors: true });
   const lights = copies(models.prop("LanternGlass"), LANTERNS, glass, { castShadow: false, chunked: false });
   const put = (index: number, spot: Placement) => gates.setMatrixAt(index, matrixOf(gate, { ...spot, size: HALF_GATE }));
   [-1, 1].forEach((side, index) => {

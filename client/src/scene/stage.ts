@@ -56,7 +56,7 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
   high: { outlines: true, bloom: true, shadowPixels: 2048 },
 };
 /** The title shot: from the south-east corner over the plots, the kitchen and the barn to the windmill. */
-const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2 } as const;
+const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2, haze: 1.8 } as const;
 /** Height of a farmer's middle, in meters: what must stay visible behind trees. */
 const PLAYER_MIDDLE = 0.9;
 const STILL: Offset = { x: 0, y: 0 };
@@ -295,6 +295,9 @@ export function createStage(canvas: HTMLCanvasElement) {
       camera.position.set(TITLE_VIEW.from.x + drift * TITLE_VIEW.drift, TITLE_VIEW.from.y, TITLE_VIEW.from.z - drift * TITLE_VIEW.drift * 0.5);
       camera.lookAt(focus.x, TITLE_VIEW.at.y, focus.z);
       seeThrough.center.value.set(-1e4, -1e4);
+      // The title looks far over the land, so its haze starts further out than in play.
+      fog.near = FOG.near * TITLE_VIEW.haze;
+      fog.far = FOG.far * TITLE_VIEW.haze;
       draw("morning", seconds, STILL);
     },
   };

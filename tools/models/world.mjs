@@ -124,7 +124,8 @@ export const world = {
     tub("DarkWood", "DarkWood", [0.28, 0.08, 0.28], [0.44, 1.82, 0]),
     ...corners(0.09, 0.09).map(([x, z]) => post("DarkWood", [0.03, 0.32, 0.03], [0.44 + x, 1.52, z])),
   ],
-  LanternGlass: [tub("Gold", "Gold", [0.18, 0.3, 0.18], [0.44, 1.52, 0])],
+  // Pale glass with darker hoops, lit from inside at night.
+  LanternGlass: [tub("Cream", "Gold", [0.2, 0.3, 0.2], [0.44, 1.52, 0])],
   // An old horse plough left in the east field: two handles, a beam, a share and a little wheel.
   Plough: [
     plank("Wood", [1.9, 0.1, 0.12], [0.1, 0.35, 0], [0, 0, 8]),

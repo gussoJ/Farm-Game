@@ -1,13 +1,12 @@
 // Trees and other big things that stand between the camera and the player are drawn see-through, in a dither, around the player.
-import type { Material, Vector2 } from "three";
-import { Vector2 as Point2 } from "three";
+import { type Material, Vector2 as Point2 } from "three";
 
 /** Radius of the see-through hole, as a share of the screen's height, and the width of its soft edge. */
 export const HOLE = { radius: 0.13, soft: 0.05 } as const;
 
 /** Where the player is on screen (drawing-buffer pixels), how deep, and how big the hole is. Set by the stage every frame. */
 export const seeThrough = {
-  center: { value: new Point2(-1e4, -1e4) as Vector2 },
+  center: { value: new Point2(-1e4, -1e4) },
   depth: { value: 0 },
   radius: { value: 1 },
   soft: { value: 1 },
