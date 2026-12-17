@@ -20,6 +20,7 @@ import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
+import { createOmens } from "./omens";
 import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
 import { createRoad } from "./road";
@@ -107,6 +108,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const van = createVan(models);
   const gates = createGates(models);
   const ground = createGround();
+  const omens = createOmens(models, scenery.rustlers, ground.danger);
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
@@ -136,7 +138,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, field.group, slime.mesh, slugs.group, crows.group, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, slime.mesh, slugs.group, crows.group, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -322,6 +324,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       if (source === "confirmed") return;
       // Effects first, while whatever died or broke is still where it was.
       effects.react(event, "slot" in event && event.slot === self);
+      omens.react(event);
       act(event);
     },
 
@@ -375,6 +378,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       van.update(timeOfDay(phase, secondsLeft), seconds);
       gates.update(van.group.visible, stage.lamps(), seconds);
       ground.tick(seconds);
+      omens.update(phase, seconds);
       kitchen.update(
         {
           isQuick: frame.tech.quickStove > 0,

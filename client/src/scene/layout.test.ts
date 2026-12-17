@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Box } from "../../../shared/movement";
 import { OBSTACLES } from "../../../shared/tuning";
 import { ENTRANCES, FENCE, gapBetween } from "../../../shared/world";
-import { blocksTheWay, landPlan, SOLID_RADIUS } from "./land";
+import { blocksTheWay, landPlan, SOLID_RADIUS, splitRustlers } from "./land";
 import { fenceSections, footprintOf, SOLIDS } from "./layout";
 
 /** How far the art may differ from the rules' box before a player would notice, in meters. */
@@ -40,5 +40,15 @@ describe("the art of the home farm", () => {
     for (const [model, spots] of solid) {
       for (const spot of spots) expect(blocksTheWay(spot, (SOLID_RADIUS[model] ?? 0) * (spot.scale ?? 1)), `${model} at ${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`).toBe(false);
     }
+  });
+});
+
+describe("the plants that rustle", () => {
+  test("are those near where pests gather, with nothing lost or counted twice", () => {
+    const plan = landPlan();
+    const { rest, byWay } = splitRustlers(plan);
+    const count = (each: Readonly<Record<string, readonly unknown[]>>) => Object.values(each).reduce((sum, spots) => sum + spots.length, 0);
+    expect(count(rest) + byWay.reduce((sum, way) => sum + count(way), 0)).toBe(count(plan));
+    expect(byWay.every((way) => count(way) > 0)).toBe(true);
   });
 });

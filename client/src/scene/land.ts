@@ -165,3 +165,22 @@ function hedge(): Plan {
 export function landPlan(): Plan {
   return join(woods(), woodlandFloor(), eastField(), southPaddock(), northGrounds(), lawn(), hedge());
 }
+
+/** Models that rustle when pests gather behind them. */
+const RUSTLING = /Tree|Willow|Bush|Corn|^Grass$/;
+/** How far from where pests gather a plant still rustles, in meters. */
+const RUSTLE_REACH = 8;
+
+/** Splits off the plants around where pests gather for each way in, in the order of ENTRANCES. */
+export function splitRustlers(plan: Plan): { readonly rest: Plan; readonly byWay: readonly Plan[] } {
+  const rest: Record<string, Placement[]> = {};
+  const byWay: Record<string, Placement[]>[] = ENTRANCES.map(() => ({}));
+  for (const [model, spots] of Object.entries(plan)) {
+    for (const spot of spots) {
+      const way = RUSTLING.test(model) ? ENTRANCES.findIndex(({ spawn }) => Math.hypot(spot.x - spawn.x, spot.z - spawn.z) < RUSTLE_REACH) : -1;
+      const into = byWay[way] ?? rest;
+      (into[model] ??= []).push(spot);
+    }
+  }
+  return { rest, byWay };
+}

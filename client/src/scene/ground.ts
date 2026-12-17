@@ -181,7 +181,7 @@ export function createGround(): Ground {
     wayOut: { value: ENTRANCES.map(({ x, z, spawn }) => new Vector2((x * 2 + spawn.x) / 3, (z * 2 + spawn.z) / 3)) },
     danger: { value: danger },
     dangerTime: time,
-    dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.55) },
+    dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.9) },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);

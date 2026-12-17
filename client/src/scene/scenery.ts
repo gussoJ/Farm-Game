@@ -6,7 +6,7 @@ import { toonMaterial } from "../art/toon";
 import { copies, matrixOf } from "./chunks";
 import { createFireflies } from "./effects/fireflies";
 import type { Outlined } from "./glow";
-import { landPlan, type Plan } from "./land";
+import { landPlan, type Plan, splitRustlers } from "./land";
 import { BELL, type Placement, SOLIDS } from "./layout";
 import { blow, createWindmill, swaying } from "./wind";
 
@@ -65,7 +65,8 @@ function planted(models: Models, plan: Plan): Object3D[] {
 }
 
 export function createScenery(models: Models) {
-  const { Windmill: windmills = [], ...rest } = landPlan();
+  const { rest: still, byWay } = splitRustlers(landPlan());
+  const { Windmill: windmills = [], ...rest } = still;
   const windmill = createWindmill(models.prop("Windmill"));
   const [mill] = windmills;
   if (mill) windmill.root.applyMatrix4(matrixOf(models.prop("Windmill"), mill));
@@ -83,6 +84,8 @@ export function createScenery(models: Models) {
   ];
   return {
     objects,
+    /** The plants around where pests gather, for each way in, drawn by the omens. */
+    rustlers: byWay,
     well: { geometry: well.geometry, matrix: well.matrix } satisfies Outlined,
     /** Wind in the grass and the windmill, and fireflies after dark. */
     update(isNight: boolean, seconds: number): void {
