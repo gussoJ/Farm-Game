@@ -119,7 +119,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 3;
+  readonly version: 4;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -153,6 +153,8 @@ export interface Farm {
   readonly crowsToCome: number;
   readonly nextCrowIn: number;
   readonly report: Report;
+  /** Who is ringing the well's bell to start dusk early, and for how many seconds so far. */
+  readonly bell: { readonly slot: Slot; readonly seconds: number } | null;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -285,7 +287,7 @@ export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 3,
+    version: 4,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -312,6 +314,7 @@ export function newFarm(seed: number): Farm {
     crowsToCome: 0,
     nextCrowIn: 0,
     report: EMPTY_REPORT,
+    bell: null,
     nextId: 1,
     random,
   };
