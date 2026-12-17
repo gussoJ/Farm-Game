@@ -45,6 +45,13 @@ export const LAG = {
   /** How slowly the measurement forgets a large value, per message. Jitter makes single measurements low. */
   forget: 0.05,
 } as const;
+/** Moves that say when they began on the client. */
+export const TIMING = {
+  /** Ticks a move may start earlier than it arrived, or wait after it arrived, so nobody can bend time much. */
+  most: 3,
+  /** Moves that may wait at once. More start as they arrive. */
+  waiting: 8,
+} as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
 export const SPAWN_Z = -4.5;

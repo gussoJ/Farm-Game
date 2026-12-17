@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
-import { newPlayer, type Player } from "./state";
-import { playerIn, testWorld } from "./testWorld";
-import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
+import { newPlayer, type Player, type World } from "./state";
+import { playerIn, run, testWorld } from "./testWorld";
+import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
 
 const origin = { x: 0, z: 0 };
 const TICK = 1 / TICK_HZ;
@@ -177,5 +177,42 @@ describe("the dodge", () => {
     for (let facing = -Math.PI; facing <= Math.PI; facing += 0.05) {
       expect(rollDirection(standing, facing)).not.toEqual(standing);
     }
+  });
+});
+
+describe("a move that says when it began", () => {
+  const LEFT = { x: -1, z: 0, roll: false, sprint: true } as const;
+  /** Player one sprinting right for `ticks` server ticks. */
+  function running(count: number): World {
+    let world = applyAction(testWorld({ one: OPEN }), 0, { type: "move", ...RIGHT, sprint: true, after: 0 });
+    for (let tick = 0; tick < count; tick += 1) world = run(world, TICK);
+    return world;
+  }
+  /** Where the player is after the turn, from the server's ticks alone, as if every message arrived exactly in time. */
+  function onTime(after: number, count: number): Player {
+    let world = running(Math.floor(after));
+    world = applyAction(world, 0, { type: "move", ...LEFT, seq: 2, after });
+    return playerIn(run(world, (count - Math.floor(after)) * TICK), 0);
+  }
+
+  test("that arrives late is played from when it began, the same as if it had come in time", () => {
+    const late = applyAction(running(6), 0, { type: "move", ...LEFT, seq: 2, after: 4.4 });
+
+    expect(playerIn(run(late, 4 * TICK), 0)).toEqual(onTime(4.4, 10));
+  });
+
+  test("that arrives early waits for its moment", () => {
+    const early = applyAction(running(3), 0, { type: "move", ...LEFT, seq: 2, after: 4.4 });
+
+    expect(playerIn(early, 0).moveSeq).toBe(1);
+    expect(playerIn(run(early, 7 * TICK), 0)).toEqual(onTime(4.4, 10));
+  });
+
+  test("cannot bend time by more than a few ticks either way", () => {
+    const tooLate = applyAction(running(10), 0, { type: "move", ...LEFT, seq: 2, after: 10 - TIMING.most - 1 });
+    const tooEarly = applyAction(running(2), 0, { type: "move", ...LEFT, seq: 2, after: 50 });
+
+    expect(playerIn(tooLate, 0)).toMatchObject({ moveSeq: 2, moveTicks: 0, x: playerIn(running(10), 0).x });
+    expect(playerIn(run(tooEarly, (TIMING.most + 1) * TICK), 0).moveSeq).toBe(2);
   });
 });
