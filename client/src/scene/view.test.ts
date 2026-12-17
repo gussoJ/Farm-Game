@@ -21,7 +21,7 @@ describe("the camera", () => {
   test("looks a little ahead of the player, so the player stands above the middle of the screen", () => {
     const { focus } = cameraGoal("day", HERE, null, null);
     expect(focus.x).toBe(HERE.x);
-    expect(focus.z).toBeGreaterThan(HERE.z + 1);
+    expect(focus.z).toBeGreaterThan(HERE.z + 0.3);
   });
 
   test("leans toward the pointer, but only so far", () => {

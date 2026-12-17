@@ -11,7 +11,7 @@ const APART = { from: 10, to: 20, most: 0.15 } as const;
 /** How far the view leans toward the pointer, as a share of the distance to it, and at most how many meters. */
 const LOOK_AHEAD = { share: 0.14, most: 3 } as const;
 /** The camera looks this far in front (south) of the player, in meters at zoom 1, so the player stands above the middle and the tool bar hides nothing ahead. */
-const LIFT = 1.1;
+const LIFT = 0.45;
 /** The view's middle stays within this many meters of the fence, so the land beyond is seen but never the end of the world. */
 const EDGE = { side: 4, back: 3, front: 5 } as const;
 
