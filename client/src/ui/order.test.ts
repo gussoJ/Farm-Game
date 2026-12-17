@@ -40,6 +40,7 @@ describe("the van", () => {
 
   test.each(["morning", "dusk", "night"] as const)("is away at %s", (phase) => {
     expect(vanStatus(phase, 10)).toEqual({ kind: "away" });
+    expect(vanStatus("day", 100, true)).toEqual({ kind: "away" });
   });
 });
 
@@ -74,5 +75,6 @@ describe("the day's result", () => {
     expect(showsResult("dusk", 1)).toBe(false);
     expect(showsResult("night", NIGHT_SECONDS)).toBe(false);
     expect(showsResult("day", 10)).toBe(false);
+    expect(showsResult("day", 100, true)).toBe(true);
   });
 });

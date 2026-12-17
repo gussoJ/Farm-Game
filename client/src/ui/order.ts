@@ -29,8 +29,9 @@ export function orderLines({ order, crate }: Pick<View, "order" | "crate">): rea
   }));
 }
 
-export function vanStatus(phase: Phase, secondsLeft: number): VanStatus {
-  if (phase !== "day") return { kind: "away" };
+/** `hasLeft`: the van took a full order early and is gone for the day. */
+export function vanStatus(phase: Phase, secondsLeft: number, hasLeft = false): VanStatus {
+  if (phase !== "day" || hasLeft) return { kind: "away" };
   if (vanIsHere({ phase, secondsLeft })) {
     return { kind: "here", seconds: secondsLeft, percent: Math.round(payRate(secondsLeft) * 100) };
   }
@@ -41,8 +42,8 @@ export function vanStatus(phase: Phase, secondsLeft: number): VanStatus {
 /** How long into dusk the day's result stays up, in seconds. After that there are other things to think about. */
 const RESULT_SECONDS = 12;
 
-export function showsResult(phase: Phase, secondsLeft: number): boolean {
-  return phase === "dusk" && secondsLeft > DUSK_SECONDS - RESULT_SECONDS;
+export function showsResult(phase: Phase, secondsLeft: number, hasLeft = false): boolean {
+  return (phase === "day" && hasLeft) || (phase === "dusk" && secondsLeft > DUSK_SECONDS - RESULT_SECONDS);
 }
 
 /** The tip for having the whole order in the crate as the van arrives. Asks the real rule, so the two cannot disagree. */
