@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
-import { cuesFor, type Ears } from "./cues";
+import { cuesFor, type Ears, phase2Sound } from "./cues";
 
 const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
@@ -97,4 +97,14 @@ test("a turret is heard from where it stands, and a wall that breaks from anywhe
 
   expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
+});
+
+describe("phase2Sound", () => {
+  test("a shot off armor clinks, a weak point rings, and a finishing blow has its own sound", () => {
+    const struck = { type: "struck", enemy: "beetle", id: 1, damage: 9, angle: 0, x: 0, z: 0 } as const;
+    expect(phase2Sound({ ...struck, weak: false, armored: true })).toBe("clink");
+    expect(phase2Sound({ ...struck, weak: true, armored: false })).toBe("weakHit");
+    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: true, x: 0, z: 0 })).toBe("finish");
+    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: false, x: 0, z: 0 })).toBe("spitterKilled");
+  });
 });

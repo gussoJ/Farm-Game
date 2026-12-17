@@ -81,6 +81,7 @@ interface Shown {
   readonly at: Vector3;
   value: number;
   strong: boolean;
+  size: number;
   age: number;
 }
 
@@ -112,13 +113,13 @@ export function createNumbers() {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 10;
-  const pool = Array.from({ length: CAPACITY }, (): Shown => ({ at: new Vector3(), value: 0, strong: false, age: LIFE_SECONDS }));
+  const pool = Array.from({ length: CAPACITY }, (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS }));
   let next = 0;
 
-  function place({ at, value, strong, age }: Shown, first: number): number {
+  function place({ at, value, strong, size: scale, age }: Shown, first: number): number {
     const t = age / LIFE_SECONDS;
     const pop = 1 + 0.7 * Math.exp(-age * 22);
-    const size = DIGIT_SIZE * pop * (strong ? 1.35 : 1);
+    const size = DIGIT_SIZE * pop * scale * (strong ? 1.35 : 1);
     const y = at.y + RISE * (1 - (1 - t) ** 3);
     const digits = value < 10 ? 1 : value < 100 ? 2 : MAX_DIGITS;
     for (let index = 0; index < digits; index += 1) {
@@ -131,14 +132,14 @@ export function createNumbers() {
 
   return {
     mesh,
-    /** Shows a whole number from 0 to 999. `strong` is for the final blow. */
-    add(value: number, { x, y, z }: Vector3, strong: boolean): void {
+    /** Shows a whole number from 0 to 999. `strong` is gold, for the final blow or a weak point; `size` makes it bigger still. */
+    add(value: number, { x, y, z }: Vector3, strong: boolean, size = 1): void {
       const shown = pool[next];
       next = (next + 1) % CAPACITY;
       if (!shown) return;
       // Scattered a little, so quick hits on one slug do not cover each other.
       shown.at.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.3);
-      Object.assign(shown, { value: Math.min(999, Math.round(value)), strong, age: 0 });
+      Object.assign(shown, { value: Math.min(999, Math.round(value)), strong, size, age: 0 });
     },
     update(seconds: number): void {
       let drawn = 0;

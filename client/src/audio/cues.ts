@@ -2,6 +2,7 @@ import { squareCenter, tileCenter } from "../../../shared/field";
 import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
+import type { Phase2Event } from "../scene/phase2";
 import { type SoundName, SOUNDS } from "./sounds";
 
 /** How loud the partner's actions are next to your own, even side by side. */
@@ -121,4 +122,16 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   return [cue, ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+}
+
+/** The sound of a phase 2 event. shortcut: until the rules send these as game events, the game calls this itself. */
+export function phase2Sound(event: Phase2Event): SoundName {
+  switch (event.type) {
+    case "struck":
+      return event.armored ? "clink" : event.weak ? "weakHit" : "hit";
+    case "felled":
+      return event.finished ? "finish" : event.enemy === "beetle" ? "beetleKilled" : "spitterKilled";
+    default:
+      return event.type;
+  }
 }
