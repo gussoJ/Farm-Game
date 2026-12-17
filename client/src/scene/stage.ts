@@ -23,14 +23,14 @@ import {
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Phase, Point } from "../../../shared/state";
 import { type Mood, MOODS, PALETTE } from "../art/palette";
 import type { Quality } from "../settings";
 import { drawNudged, type Offset } from "./effects/feel";
 import { OutlinePass } from "./outlinePass";
+import { ladderFor, newScaler, samplesFor, scalerStep } from "./resolution";
+import { SoftBloomPass } from "./softBloom";
 
-const MAX_PIXEL_RATIO = 2;
 /** Camera position relative to what it looks at: down at about 50 degrees. */
 const CAMERA_OFFSET = new Vector3(0, 10.7, 9);
 const NIGHT_ZOOM = 1.12;
@@ -75,7 +75,6 @@ export function createStage(canvas: HTMLCanvasElement) {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
 
   const scene = new Scene();
   const start = MOODS.morning;
@@ -102,7 +101,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const outlines = new OutlinePass(camera);
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  const bloom = new SoftBloomPass(new Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
   composer.addPass(outlines);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -111,7 +110,27 @@ export function createStage(canvas: HTMLCanvasElement) {
   let zoom = 1;
   let lampLevel = 0;
   let onTitle = true;
+  let scaler = newScaler();
+  let ladder = ladderFor(window.devicePixelRatio, window.innerHeight);
+  let ratio = 0;
+  let quality: Quality = "high";
+  /** Edge smoothing is part of the render targets, so changing it rebuilds them. */
+  const setSamples = (samples: number): void => {
+    for (const buffer of [composer.renderTarget1, composer.renderTarget2]) {
+      if (buffer.samples === samples) continue;
+      buffer.samples = samples;
+      buffer.dispose();
+    }
+  };
   const resize = () => {
+    ladder = ladderFor(window.devicePixelRatio, window.innerHeight);
+    const wanted = ladder[Math.min(scaler.rung, ladder.length - 1)] ?? 1;
+    if (wanted !== ratio) {
+      ratio = wanted;
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
+    }
+    setSamples(samplesFor(quality, ratio));
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -144,8 +163,10 @@ export function createStage(canvas: HTMLCanvasElement) {
     for (const { light, strength } of lamps) light.intensity = strength * lampLevel;
   }
 
-  function setQuality(quality: Quality): void {
-    const wanted = QUALITY[quality];
+  function setQuality(name: Quality): void {
+    const wanted = QUALITY[name];
+    quality = name;
+    scaler = newScaler();
     outlines.enabled = wanted.outlines;
     bloom.enabled = wanted.bloom;
     sun.castShadow = wanted.shadowPixels > 0;
@@ -153,9 +174,22 @@ export function createStage(canvas: HTMLCanvasElement) {
     // The next frame that needs a shadow map makes one of the new size.
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
+    resize();
+  }
+
+  let lastDraw = 0;
+  /** Lowers the resolution when frames come slowly, and raises it again when there is room. */
+  function tune(): void {
+    const now = performance.now();
+    const gap = (now - lastDraw) / 1000;
+    lastDraw = now;
+    const before = scaler.rung;
+    scaler = scalerStep(scaler, gap, ladder.length);
+    if (scaler.rung !== before) resize();
   }
 
   function draw(phase: Phase, seconds: number, shake: Offset): void {
+    tune();
     blendMood(MOODS[phase], seconds);
     // Moving the shadow area in whole steps stops shadow edges from shimmering as the camera moves.
     const step = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
