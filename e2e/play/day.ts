@@ -5,8 +5,8 @@ import { DISH_IDS } from "../../shared/economy";
 import { isReady, tileCenter } from "../../shared/field";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropId, nearest, type Player, type Point } from "../../shared/state";
-import { BELL_SECONDS, CHOP_SECONDS, COOK_SECONDS, CROPS, KITCHEN, TECH, WELL } from "../../shared/tuning";
+import { type CropId, type DishId, nearest, type Player, type Point } from "../../shared/state";
+import { BELL_SECONDS, CHOP_SECONDS, COOK_SECONDS, CROPS, DISHES, KITCHEN, TECH, WELL } from "../../shared/tuning";
 import { suggestDish, underWay } from "../../client/src/recipe";
 import type { Hands } from "./hands";
 
@@ -17,7 +17,8 @@ const TILE_NEAR = 1.4;
 const KITCHEN_NEAR = 0.5;
 /** Seeds of a kind worth buying more of when fewer are left. */
 const FEW_SEEDS = 6;
-const BUY_COUNT = 10;
+/** The bigger bundle the shop sells. */
+const BUY_COUNT = 5;
 
 export interface Job {
   /** Same key, same job: no new reaction needed. */
@@ -69,7 +70,8 @@ export function dayJob(view: View, me: Player): Job | null {
 
 /** The crop the order uses most that is running low. */
 function seedToBuy(view: View): CropId | null {
-  const wanted = (crop: CropId) => DISH_IDS.reduce((sum, dish) => sum + view.order[dish], 0) + (view.crops[crop] === 0 ? 1 : 0);
+  const needs = (dish: DishId, crop: CropId): number => (DISHES[dish].needs as Partial<Record<CropId, number>>)[crop] ?? 0;
+  const wanted = (crop: CropId) => DISH_IDS.reduce((sum, dish) => sum + view.order[dish] * needs(dish, crop), 0);
   const low = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] < FEW_SEEDS && view.money >= CROPS[crop].seedPrice * BUY_COUNT);
   return low.sort((a, b) => wanted(b) - wanted(a) || CROPS[b].seedPrice - CROPS[a].seedPrice)[0] ?? null;
 }
