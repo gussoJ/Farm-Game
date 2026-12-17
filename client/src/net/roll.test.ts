@@ -3,6 +3,7 @@ import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
 import { solidsOf } from "../../../shared/structures";
 import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
+import { hurtPlayers } from "../../../shared/past";
 import { playerIn, run, testWorld } from "../../../shared/testWorld";
 import { PLAYER_SPEED, ROLL, SPRINT_SPEED, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
@@ -24,10 +25,12 @@ interface Options {
   readonly offset?: number;
   readonly structures?: readonly Structure[];
   readonly start?: Partial<Player>;
+  /** When an enemy's attack lands on the player, in milliseconds. */
+  readonly hitAt?: number;
 }
 
 /** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {} }: Options) {
+function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt }: Options) {
   let server: World = testWorld({ farm: { structures }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
   const inbox: { at: number; action: Action }[] = [];
   const outbox: { at: number; player: Player }[] = [];
@@ -56,6 +59,9 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
     for (; nextTick <= now; nextTick += TICK_MS) {
       for (const { action } of inbox.splice(0, inbox.filter(({ at }) => at <= nextTick).length)) server = applyAction(server, 0, action);
       server = run(server, 1 / TICK_HZ);
+      if (hitAt !== undefined && nextTick >= hitAt && nextTick < hitAt + TICK_MS) {
+        server = hurtPlayers(server, [{ ...playerIn(server, 0), radius: 1, damage: 10, by: 1, angle: 0 }]);
+      }
       count += 1;
       outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
@@ -163,6 +169,15 @@ describe("predicted walking", () => {
 
     expect(error(path)).toBeLessThan(((TICK_MS / 1000) * SPRINT_SPEED) * 1.5);
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);
+  });
+
+  test("a knockback from the server slides the player away, with no jump", () => {
+    const { path, server } = play([[0, { x: 0, z: 1 }], [400, STOP]], 1500, { delay: jittery, offset: 7, hitAt: 600 });
+    const steps = path.slice(1).map(({ drawn }, index) => Math.hypot(drawn.x - (path[index]?.drawn.x ?? 0), drawn.z - (path[index]?.drawn.z ?? 0)));
+
+    expect(server.hp).toBeLessThan(100);
+    expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);
+    expect(Math.max(...steps)).toBeLessThan(((PLAYER_SPEED * FRAME_MS) / 1000) * 2);
   });
 
   test("corrections never show as a jump, even on a slow connection", () => {

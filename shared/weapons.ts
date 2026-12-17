@@ -15,6 +15,7 @@ import {
   type Weapon,
   type World,
 } from "./state";
+import { blockedAlong } from "./shots";
 import { CROSSBOW, MORTAR, SHOOTER, TURRET } from "./tuning";
 
 const DIRECT = { pierces: false, splash: 0, slowSeconds: 0 } as const;
@@ -55,7 +56,16 @@ export function flightDistance(weapon: Weapon, aimDistance: number): number {
   return weapon === "crossbow" ? CROSSBOW.range : SHOOTER.range;
 }
 
-function shotFrom({ slot, x, z, angle, aimDistance }: Player, weapon: Weapon, gun: Gun): Shot {
+/** Meters this player's shot flies if no enemy stops it: to the end of its range, or to the first oak, boulder or hay in the way. */
+export function shotReach({ x, z, angle, aimDistance }: Pick<Player, "x" | "z" | "angle" | "aimDistance">, weapon: Weapon): number {
+  const meters = flightDistance(weapon, aimDistance);
+  if (weapon === "mortar") return meters;
+  const blocked = blockedAlong({ x, z }, { x: x + Math.cos(angle) * meters, z: z + Math.sin(angle) * meters });
+  return meters * (blocked ?? 1);
+}
+
+function shotFrom(player: Player, weapon: Weapon, gun: Gun): Shot {
+  const { slot, x, z, angle, aimDistance } = player;
   const meters = flightDistance(weapon, aimDistance);
   const seconds = weapon === "mortar" ? MORTAR.flightSeconds : meters / (weapon === "crossbow" ? CROSSBOW : SHOOTER).speed;
   return { slot, gun, x, z, angle, speed: meters / seconds, seconds, struck: [] };
@@ -75,7 +85,7 @@ export function pullTriggers(world: World, seconds: number): World {
     }
     farm = { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) };
     shots.push(shotFrom(player, weapon, gun));
-    events.push({ type: "shot", slot, weapon, x, z, angle, distance: flightDistance(weapon, player.aimDistance) });
+    events.push({ type: "shot", slot, weapon, x, z, angle, distance: shotReach(player, weapon) });
     return { ...player, tapped: false, cooldown: gun.cooldown };
   });
   if (players === world.players) return world;
