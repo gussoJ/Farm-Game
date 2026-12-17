@@ -47,6 +47,15 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
   Yellow: "gold",
   Mushroom_Top: "red",
   Mushroom_Bottom: "cream",
+  Mushroom1: "cream",
+  LightBrown: "soil",
+  DarkBrown: "mud",
+  Pink: "cream",
+  Cream: "cream",
+  Gold: "gold",
+  Hay: "gold",
+  Water: "blue",
+  DeepWater: "slate",
 };
 
 /** Between the ground and the leaves, so tufts look like part of the lawn. */

@@ -106,6 +106,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const kitchen = createKitchen(models);
   const van = createVan(models);
   const gates = createGates(models);
+  const ground = createGround();
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
@@ -135,7 +136,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, field.group, slime.mesh, slugs.group, crows.group, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -370,7 +371,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       castPatches(actors, frame.slugs);
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds);
-      gates.update(van.group.visible, seconds);
+      gates.update(van.group.visible, stage.lamps(), seconds);
+      ground.tick(seconds);
       kitchen.update(
         {
           isQuick: frame.tech.quickStove > 0,
@@ -393,7 +395,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.begin(seconds);
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
-      gates.update(false, seconds);
+      gates.update(false, 0, seconds);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });
