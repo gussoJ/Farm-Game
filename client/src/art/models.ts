@@ -51,7 +51,7 @@ const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene,
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [farmer, slug, crow, ...props] = await Promise.all(
-    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb"].map((file) => loader.loadAsync(file)),
+    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb"].map((file) => loader.loadAsync(file)),
   );
   if (!farmer || !slug || !crow) throw new Error("A model file is missing");
 

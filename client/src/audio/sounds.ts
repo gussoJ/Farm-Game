@@ -444,6 +444,19 @@ export const SOUNDS = named({
       { wave: "noise", at: strike * 1.3, fall: 0.03, gain: gain * 0.2, filter: { type: "band", at: 1200, q: 1 } },
     ]),
   },
+  bellRung: {
+    note: "A small iron bell on the well, struck twice. The evening starts now.",
+    level: -21,
+    voices: 1,
+    carries: true,
+    // Iron rings out of tune with itself: partials at odd ratios, the clang dying first.
+    source: [0, 0.32].flatMap((at, strike): readonly Layer[] => [
+      ...ring(880, 1.4, at, strike ? 0.8 : 1),
+      { wave: "sine", pitch: 880 * 2.76, at, fall: 0.5, gain: 0.22 },
+      { wave: "sine", pitch: 880 * 5.4, at, fall: 0.18, gain: 0.1 },
+      { wave: "noise", at, fall: 0.02, gain: 0.35, filter: { type: "band", at: 3200, q: 1.2 } },
+    ]),
+  },
   night: {
     note: "Two low notes rubbing against each other. Something is in the grass.",
     level: -24,

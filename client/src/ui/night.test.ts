@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm, Night } from "../../../shared/state";
+import type { NightView } from "../../../shared/snapshot";
+import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
 import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
@@ -82,19 +83,18 @@ describe("arrows to crows", () => {
 });
 
 describe("the wave line", () => {
-  const wave = { from: ["west"], slugs: ["greedy"], crows: 0, after: 30 } as const;
-  const tonight = (changes: Partial<Night> = {}): Night => ({ kind: "pincer", waves: [wave, { ...wave, from: ["east", "north"] }, wave, wave], next: 0, countdown: 20, ...changes });
+  const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", waves: 4, next: 0, from: ["west"], warning: false, ...changes });
 
   test("names the kind of night and the first way in at dusk", () => {
     expect(waveLine("dusk", tonight())).toMatchObject({ text: "A pincer tonight", from: "From the west", loud: true });
   });
 
   test("speaks up with the way in when a wave is about to come", () => {
-    expect(waveLine("night", tonight({ next: 1, countdown: 2 }))).toMatchObject({ text: "Wave 2 of 4", from: "From the east and north", loud: true });
+    expect(waveLine("night", tonight({ next: 1, from: ["east", "north"], warning: true }))).toMatchObject({ text: "Wave 2 of 4", from: "From the east and north", loud: true });
   });
 
   test("is quiet in between", () => {
-    expect(waveLine("night", tonight({ next: 2, countdown: 20 }))).toEqual({ text: "Wave 2 of 4", from: null, angle: null, loud: false });
+    expect(waveLine("night", tonight({ next: 2 }))).toEqual({ text: "Wave 2 of 4", from: null, angle: null, loud: false });
   });
 
   test("points the way in, west to the left of the screen", () => {

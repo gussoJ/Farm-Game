@@ -89,6 +89,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  /* Wider than the clock when it names a way in: it grows to both sides. */
+  position: relative;
+  left: 50%;
+  max-width: none;
+  margin: 6px 0 0;
+  translate: -50% 0;
   font-size: 0.875rem;
 }
 #night-note.loud {

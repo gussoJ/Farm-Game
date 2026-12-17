@@ -7,11 +7,13 @@ import {
   Fog,
   HalfFloatType,
   HemisphereLight,
+  Matrix4,
   type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
   PointLight,
+  Quaternion,
   Raycaster,
   Scene,
   UnsignedInt248Type,
@@ -21,6 +23,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { Phase, Point } from "../../../shared/state";
@@ -28,19 +31,21 @@ import { type Mood, MOODS, PALETTE } from "../art/palette";
 import type { Quality } from "../settings";
 import { drawNudged, type Offset } from "./effects/feel";
 import { OutlinePass } from "./outlinePass";
-import { ladderFor, newScaler, samplesFor, scalerStep } from "./resolution";
+import { WORKBENCH } from "../../../shared/tuning";
+import { LANTERNS } from "./layout";
+import { ladderFor, newScaler, qualityFor, samplesFor, scalerStep } from "./resolution";
+import { CAMERA_OFFSET, cameraGoal } from "./view";
 import { SoftBloomPass } from "./softBloom";
 
-/** Camera position relative to what it looks at: down at about 50 degrees. */
-const CAMERA_OFFSET = new Vector3(0, 10.7, 9);
-const NIGHT_ZOOM = 1.12;
 const CAMERA_RATE = 7;
+/** Zooming is slower than following, so it never pumps. */
+const ZOOM_RATE = 1.6;
 const MOOD_RATE = 0.8;
-/** How far the view leans toward the aim, as a share of the distance to the pointer. */
-const LOOK_AHEAD = 0.12;
 const SUN_OFFSET = new Vector3(-9, 16, 8);
 /** Half the width of the area that gets shadows, in meters. Follows the camera. */
-const SHADOW_REACH = 17;
+const SHADOW_REACH = 23;
+/** Fog, in meters from the camera at zoom 1: the land beyond the farm fades, the farm never does. */
+const FOG = { near: 30, far: 82 } as const;
 /** Only things brighter than plain sunlit white glow. */
 const BLOOM = { strength: 0.35, radius: 0.5, threshold: 1.3 } as const;
 /** What each graphics setting draws. No shadow pixels means no shadows at all. */
@@ -49,19 +54,17 @@ const QUALITY: Readonly<Record<Quality, { readonly outlines: boolean; readonly b
   medium: { outlines: true, bloom: false, shadowPixels: 1024 },
   high: { outlines: true, bloom: true, shadowPixels: 2048 },
 };
+/** The title shot: from the south-east corner over the plots, the kitchen and the barn to the windmill. */
+const TITLE_VIEW = { from: { x: 9, y: 9.5, z: 13 }, at: { x: -6, y: 2.2, z: -10 }, drift: 1.2 } as const;
 const STILL: Offset = { x: 0, y: 0 };
-/** Warm pools of light at night: where, and how strong. */
+/** Height of a lantern's glass, in meters (see tools/models/world.mjs). */
+const LANTERN_HEIGHT = 1.62;
+/** Warm pools of light at night: a lantern at each way in and at the bell, the kitchen and the workbench. */
 const LAMPS = [
-  // Inside the barn, so it shines out over the gate.
-  { x: 5.8, y: 1.8, z: -14.4, strength: 26 },
-  // Just in front of the torch at the well.
-  { x: -6.3, y: 2.1, z: -2.7, strength: 13 },
-  // In front of the workbench, beside its torch.
-  { x: -7.7, y: 4.6, z: 5.2, strength: 27 },
-  // Between the two torches of the gateway.
-  { x: 11.9, y: 2.3, z: -7.6, strength: 18 },
-  // In front of the counter, between its two torches, and high enough not to dazzle whoever cooks there.
-  { x: 5.2, y: 4.8, z: -7.2, strength: 40 },
+  ...LANTERNS.map(({ light }) => ({ ...light, y: LANTERN_HEIGHT, strength: 9, reach: 7.5 })),
+  // In front of the counter, high enough not to dazzle whoever cooks there.
+  { x: 8, y: 3.6, z: -9.6, strength: 30, reach: 9 },
+  { x: WORKBENCH.x + 0.6, y: 3.2, z: WORKBENCH.z + 1.8, strength: 20, reach: 8 },
 ] as const;
 
 export interface Pixel {
@@ -80,15 +83,16 @@ export function createStage(canvas: HTMLCanvasElement) {
   const start = MOODS.morning;
   const sky = new Color(start.sky);
   scene.background = sky;
-  scene.fog = new Fog(sky, 20, 52);
+  const fog = new Fog(sky, FOG.near, FOG.far);
+  scene.fog = fog;
   const sun = new DirectionalLight(start.sun, start.sunStrength);
   Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 50 });
   sun.shadow.normalBias = 0.04;
   // Soft purple-gray shadows, never black.
   sun.shadow.intensity = 0.75;
   const fill = new HemisphereLight(start.fill, start.bounce, start.fillStrength);
-  const lamps = LAMPS.map(({ x, y, z, strength }) => {
-    const light = new PointLight(PALETTE.gold, 0, 9, 1.6);
+  const lamps = LAMPS.map(({ x, y, z, strength, reach }) => {
+    const light = new PointLight(PALETTE.gold, 0, reach, 1.6);
     light.position.set(x, y, z);
     return { light, strength };
   });
@@ -105,6 +109,9 @@ export function createStage(canvas: HTMLCanvasElement) {
   composer.addPass(outlines);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // Last, so the outlines drawn after the scene's own smoothing get smoothed too.
+  const smoothing = new FXAAPass();
+  composer.addPass(smoothing);
 
   const focus = new Vector3();
   let zoom = 1;
@@ -171,6 +178,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     bloom.enabled = wanted.bloom;
     sun.castShadow = wanted.shadowPixels > 0;
     if (sun.castShadow) sun.shadow.mapSize.setScalar(wanted.shadowPixels);
+    smoothing.enabled = wanted.outlines;
     // The next frame that needs a shadow map makes one of the new size.
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
@@ -188,13 +196,23 @@ export function createStage(canvas: HTMLCanvasElement) {
     if (scaler.rung !== before) resize();
   }
 
+  // The sun never turns, so its axes are fixed. Moving the shadow area in whole texels along them keeps shadow edges still.
+  const sunTurn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(SUN_OFFSET, new Vector3(), new Vector3(0, 1, 0)));
+  const sunTurnBack = sunTurn.clone().invert();
+  const inSunAxes = new Vector3();
+  function snapShadows(): void {
+    const step = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
+    inSunAxes.set(focus.x, 0, focus.z).applyQuaternion(sunTurnBack);
+    inSunAxes.set(Math.round(inSunAxes.x / step) * step, Math.round(inSunAxes.y / step) * step, inSunAxes.z);
+    sun.target.position.copy(inSunAxes.applyQuaternion(sunTurn));
+    sun.position.copy(sun.target.position).add(SUN_OFFSET);
+  }
+
   function draw(phase: Phase, seconds: number, shake: Offset): void {
     tune();
     blendMood(MOODS[phase], seconds);
     // Moving the shadow area in whole steps stops shadow edges from shimmering as the camera moves.
-    const step = (SHADOW_REACH * 2) / sun.shadow.mapSize.x;
-    sun.target.position.set(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step);
-    sun.position.copy(sun.target.position).add(SUN_OFFSET);
+    snapShadows();
     drawNudged(camera, shake, () => {
       composer.render(seconds);
     });
@@ -202,6 +220,12 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   return {
     setQuality,
+    /** A first graphics setting for this computer's graphics card, or null when high is fine. */
+    suggestedQuality: (): Quality | null => {
+      const context = renderer.getContext();
+      const info = context.getExtension("WEBGL_debug_renderer_info");
+      return qualityFor(String(context.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER)));
+    },
     enterTitle: (): void => {
       onTitle = true;
       resize();
@@ -236,23 +260,23 @@ export function createStage(canvas: HTMLCanvasElement) {
     /** How bright lanterns are right now, from 0 to 1. */
     lamps: () => lampLevel,
 
-    render: (target: Point, aim: Point | null, phase: Phase, seconds: number, shake: Offset): void => {
-      const ease = 1 - Math.exp(-CAMERA_RATE * seconds);
-      wanted.set(target.x, 0, target.z);
-      if (aim) wanted.lerp(hit.set(aim.x, 0, aim.z), LOOK_AHEAD);
-      focus.lerp(wanted, ease);
-      zoom += ((phase === "night" ? NIGHT_ZOOM : 1) - zoom) * ease;
-      camera.position.copy(CAMERA_OFFSET).multiplyScalar(zoom).add(focus);
+    render: (target: Point, aim: Point | null, partner: Point | null, phase: Phase, seconds: number, shake: Offset): void => {
+      const goal = cameraGoal(phase, target, aim, partner);
+      focus.lerp(wanted.set(goal.focus.x, 0, goal.focus.z), 1 - Math.exp(-CAMERA_RATE * seconds));
+      zoom += (goal.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
+      camera.position.set(0, CAMERA_OFFSET.y, CAMERA_OFFSET.z).multiplyScalar(zoom).add(focus);
       camera.lookAt(focus);
+      fog.near = FOG.near * zoom;
+      fog.far = FOG.far * zoom;
       draw(phase, seconds, shake);
     },
 
     /** A slow circle around the farm, for the title screen. */
     renderOrbit: (now: number, seconds: number): void => {
-      const turn = now / 24_000;
-      focus.set(0, 0, -1);
-      camera.position.set(Math.sin(turn) * 5, 8.5, 15).add(focus);
-      camera.lookAt(focus.x, 0.5, focus.z - 2);
+      const drift = Math.sin(now / 9_000);
+      focus.set(TITLE_VIEW.at.x, 0, TITLE_VIEW.at.z);
+      camera.position.set(TITLE_VIEW.from.x + drift * TITLE_VIEW.drift, TITLE_VIEW.from.y, TITLE_VIEW.from.z - drift * TITLE_VIEW.drift * 0.5);
+      camera.lookAt(focus.x, TITLE_VIEW.at.y, focus.z);
       draw("morning", seconds, STILL);
     },
   };

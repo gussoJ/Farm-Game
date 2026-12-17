@@ -28,3 +28,23 @@ test("changes are saved, announced, and still there next time", () => {
   expect(heard).toHaveBeenLastCalledWith(expect.objectContaining({ shake: false, music: 0.6 }));
   expect(createSettings(storage).get().shake).toBe(false);
 });
+
+test("a suggested graphics setting is used until the player chooses one, and never saved", () => {
+  const storage = fakeStorage(null);
+  const settings = createSettings(storage);
+  settings.change({ music: 0.3 });
+
+  settings.suggest({ quality: "medium" });
+
+  expect(settings.get().quality).toBe("medium");
+  expect(createSettings(storage).get().quality).toBe("high");
+});
+
+test("a graphics setting the player chose is kept over a suggestion", () => {
+  const storage = fakeStorage('{"quality":"high"}');
+  const settings = createSettings(storage);
+
+  settings.suggest({ quality: "low" });
+
+  expect(settings.get().quality).toBe("high");
+});

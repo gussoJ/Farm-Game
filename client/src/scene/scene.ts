@@ -21,6 +21,7 @@ import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
+import { createOmens } from "./omens";
 import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
 import { createRoad } from "./road";
@@ -102,6 +103,17 @@ const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_R
   watered: index % 3 !== 0,
 }));
 const SHOW_STOVES = COLD_STOVES;
+/** What the farmers do on the title screen. */
+const TITLE_WORK = {
+  idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0 }, emptyHanded: false, rolling: false },
+  waterer: { x: -1.6, z: 0.9, angle: Math.PI },
+  carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
+  from: { x: 0.6, z: -3.2 },
+  to: { x: 4.4, z: -8.6 },
+  toward: -0.95,
+  walkMs: 2_600,
+  waterMs: 2_200,
+} as const;
 
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
@@ -114,6 +126,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const kitchen = createKitchen(models);
   const van = createVan(models);
   const gates = createGates(models);
+  const ground = createGround();
+  const omens = createOmens(models, scenery.rustlers, ground.danger);
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
@@ -143,12 +157,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(...createGround(), createRoad(), ...scenery.objects, gates.mesh, field.group, slime.mesh, slugs.group, crows.group, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, slime.mesh, slugs.group, crows.group, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
   }
+  const suggested = stage.suggestedQuality();
+  if (suggested) settings.suggest({ quality: suggested });
   settings.watch(({ quality }) => {
     stage.setQuality(quality);
     walkersHaveShadows = quality !== "low";
@@ -217,6 +233,21 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmers[event.slot].gesture("Interact");
         break;
     }
+  }
+
+  /** On the title screen: one farmer waters a plot, the other carries soup to the kitchen and back. */
+  function showFarmersAtWork(now: number, seconds: number): void {
+    const walked = (Math.sin(now / TITLE_WORK.walkMs) + 1) / 2;
+    const shown = [
+      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z },
+      { ...TITLE_WORK.carrier, x: TITLE_WORK.from.x + (TITLE_WORK.to.x - TITLE_WORK.from.x) * walked, z: TITLE_WORK.from.z + (TITLE_WORK.to.z - TITLE_WORK.from.z) * walked, angle: Math.cos(now / TITLE_WORK.walkMs) > 0 ? TITLE_WORK.toward : TITLE_WORK.toward + Math.PI },
+    ];
+    shown.forEach((state, index) => {
+      const slot: Slot = index === 0 ? 0 : 1;
+      farmers[slot].root.visible = true;
+      farmers[slot].update({ ...TITLE_WORK.idle, ...state }, () => hands(slot, new Vector3()), seconds);
+    });
+    if (Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
   }
 
   /** Sends off the picture of a shot. */
@@ -329,6 +360,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       if (source === "confirmed") return;
       // Effects first, while whatever died or broke is still where it was.
       effects.react(event, "slot" in event && event.slot === self);
+      omens.react(event);
       act(event);
     },
 
@@ -384,7 +416,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       castPatches(actors, frame.slugs);
       scenery.update(phase === "night", seconds);
       van.update(timeOfDay(phase, secondsLeft), seconds);
-      gates.update(van.group.visible, seconds);
+      gates.update(van.group.visible, stage.lamps(), seconds);
+      ground.tick(seconds);
+      omens.update(phase, seconds);
       kitchen.update(
         {
           isQuick: frame.tech.quickStove > 0,
@@ -398,7 +432,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         seconds,
       );
       glow.update(outlined(frame.target, frame.build), seconds);
-      stage.render(frame.focus, frame.aim, phase, seconds, effects.shake());
+      const partner = frame.actors.find(({ slot }) => slot !== frame.self) ?? null;
+      stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },
 
     renderTitle(now: number, seconds: number): void {
@@ -407,7 +442,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.begin(seconds);
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
-      gates.update(false, seconds);
+      gates.update(false, 0, seconds);
+      showFarmersAtWork(now, seconds);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });

@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Farm, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
@@ -71,6 +71,8 @@ interface Options {
   /** Picks what the workbench makes next. */
   readonly onPickRecipe: (recipe: Recipe) => void;
   readonly onBuyTech: (tech: TechId) => void;
+  /** Aborted when the player leaves the farm. */
+  readonly signal: AbortSignal;
 }
 
 function statusText({ status, partner }: HudState): string {
@@ -194,7 +196,7 @@ function createSigns() {
 }
 
 /** A thin line under the health while running or dodging has used some up. It blinks when a dodge was wanted but is too dear. */
-function createStamina() {
+function createStamina(signal: AbortSignal) {
   const line = element("#stamina", HTMLElement);
   const level = element("#stamina span", HTMLElement);
   let stamina: number = STAMINA.max;
@@ -203,7 +205,7 @@ function createStamina() {
     play(line, [{ opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], BLINK_MS);
     line.classList.add("blink");
     setTimeout(() => { line.classList.remove("blink"); }, BLINK_MS);
-  });
+  }, { signal });
   const draw = onChange<string>((share) => (level.style.transform = `scaleX(${share})`));
   return (self: Player): void => {
     stamina = self.stamina;
@@ -215,7 +217,7 @@ function createStamina() {
 /** The player's own body, and the tray. */
 function createBottom(options: Options) {
   const drawHealth = createBar("#health");
-  const drawStamina = createStamina();
+  const drawStamina = createStamina(options.signal);
   const drawTray = createTray(options);
   return (state: HudState): void => {
     drawHealth(Math.ceil(state.self.hp));
@@ -261,7 +263,7 @@ export function createHud(options: Options) {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
     event.preventDefault();
     if (!event.repeat) isTabbed = !isTabbed;
-  });
+  }, { signal: options.signal });
 
   return {
     /** Shows something that just happened. `view` already includes it. */
@@ -287,9 +289,7 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      // shortcut: View has no `tonight` until p1-player sends it in the snapshot header; until then the wave line stays empty.
-      const tonight = "tonight" in view ? (view as View & Pick<Farm, "tonight">).tonight : null;
-      drawNight(view, tonight, self, partner, pointAt);
+      drawNight(view, self, partner, pointAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
