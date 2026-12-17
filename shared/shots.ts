@@ -69,11 +69,31 @@ function hitsOf(from: Shot, to: Shot, targets: readonly Target[]): readonly Targ
   return first ? [first] : [];
 }
 
+/** A level 3 bolt that killed flies on once from the kill to the nearest enemy it has not struck, if one is near. */
+function bounce(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): { readonly shot: Shot; readonly to: Point } | null {
+  const reach = shot.gun.ricochet ?? 0;
+  const next = nearest(kill, targetsOf(farm, shot, seen).filter((each) => distance(kill, each) <= reach));
+  if (!next) return null;
+  const from = { x: kill.x, z: kill.z };
+  const angle = Math.atan2(next.z - from.z, next.x - from.x);
+  // A little past the target, so it is not stopped short by rounding.
+  const seconds = (distance(from, next) + next.radius) / shot.speed;
+  return { shot: { ...shot, ...from, from, angle, seconds, gun: { ...shot.gun, ricochet: 0 } }, to: { x: next.x, z: next.z } };
+}
+
+/** A level 3 mortar's tomato leaves pulp where it bursts. */
+function splatter(farm: Farm, { gun }: Shot, at: Point): Farm {
+  if (!gun.pulp) return farm;
+  const patch = { id: farm.nextId, kind: "pulp" as const, radius: gun.splash, since: 0, seconds: gun.pulp, x: at.x, z: at.z };
+  return { ...farm, patches: [...farm.patches, patch], nextId: farm.nextId + 1 };
+}
+
 /** Moves every shot along, whoever or whatever fired it. */
 export function flyShots(world: World, seconds: number): World {
   if (world.shots.length === 0) return world;
   let { farm } = world;
   const events: GameEvent[] = [];
+  const bounces: Shot[] = [];
   const seenBy = new Map<Shot["slot"], ReadonlyMap<number, Point>>();
   const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map();
   const shots = world.shots.flatMap((shot) => {
@@ -88,7 +108,11 @@ export function flyShots(world: World, seconds: number): World {
     const moved = { ...shot, x, z, seconds: blocked === null ? shot.seconds - time : 0 };
     const hits = hitsOf(shot, moved, targetsOf(farm, shot, sight(slot)));
     const hasLanded = moved.seconds <= LANDED;
-    if (hasLanded && gun.splash > 0) events.push({ type: "burst", slot, x, z, radius: gun.splash });
+    if (hasLanded && gun.splash > 0) {
+      events.push({ type: "burst", slot, x, z, radius: gun.splash });
+      farm = splatter(farm, shot, moved);
+    }
+    const struckNow = [...shot.struck, ...hits.map(({ id }) => id)];
     for (const target of hits) {
       const knocked = gun.splash > 0 ? Math.atan2(target.z - z, target.x - x) : angle;
       const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot, from: shot.from });
@@ -97,9 +121,14 @@ export function flyShots(world: World, seconds: number): World {
       const { enemy, id } = target;
       const { damage, poise, weak, armored } = struck;
       events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle: knocked, x: target.x, z: target.z }, ...struck.events);
+      const next = survived ? null : bounce(farm, { ...moved, struck: struckNow }, target, sight(slot));
+      if (next) {
+        bounces.push(next.shot);
+        events.push({ type: "ricochet", from: next.shot.from, to: next.to, ...next.shot.from });
+      }
     }
     if (hasLanded || (hits.length > 0 && !gun.pierces)) return [];
-    return [{ ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }];
+    return [{ ...moved, struck: struckNow }];
   });
-  return { ...world, farm, shots, events: [...world.events, ...events] };
+  return { ...world, farm, shots: [...shots, ...bounces], events: [...world.events, ...events] };
 }

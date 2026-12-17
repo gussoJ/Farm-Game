@@ -8,6 +8,7 @@ import {
   LAG,
   OBSTACLES,
   PLAYER_RADIUS,
+  HEAVY_WALK,
   PLAYER_SPEED,
   ROLL,
   SPEED_CHANGE_PER_TICK,
@@ -76,7 +77,8 @@ export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, in
 
 export function walkingSpeed(player: Player): number {
   if (player.hp === 0) return DOWNED_SPEED;
-  return isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED;
+  const heavy = player.tool === "mortar" || player.tool === "blunderbuss" ? HEAVY_WALK : 1;
+  return (isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED) * heavy;
 }
 
 /** The way a player rolls: where they walk, or if they stand still, the closest of the eight ways they can walk. */

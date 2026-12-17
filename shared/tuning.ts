@@ -309,6 +309,8 @@ export const BLUNDERBUSS = {
     { cost: { pumpkin: 4 }, damage: 6, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
+export const PULP_SLOW = 0.25;
 /** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
 export const HEAVY_WALK = 0.9;
 /** Speed of a slowed enemy, as a share of its usual speed. */

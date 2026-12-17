@@ -262,7 +262,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     nightKind: true, waveComing: true, waveCame: true, staggered: true, finish: true, perfectDodge: true, ricochet: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
-  // shortcut: phase 2 events not built yet are left out; remove each from PENDING as it is built.
+  // Random presses almost never time a dodge, finish a staggered enemy or own a level 3 crossbow; hits.test.ts and past.test.ts cover those.
   const PENDING = new Set(["staggered", "finish", "perfectDodge", "ricochet"]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });

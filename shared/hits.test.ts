@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { type Blow, isFromBehind, settleHits, strikeEnemy } from "./hits";
-import type { Farm, Gun, Player, Slug, World } from "./state";
+import { flyShots } from "./shots";
+import type { Farm, Gun, Player, Shot, Slug, World } from "./state";
+import { gunOf } from "./weapons";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { CROW, FINISH, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, WEAK_DAMAGE } from "./tuning";
 
@@ -145,5 +147,48 @@ describe("a finishing blow", () => {
 
     expect(press(calm).farm.slugs).toHaveLength(1);
     expect(press(far).farm.slugs).toHaveLength(1);
+  });
+});
+
+describe("level 3 weapons", () => {
+  const fired = (gun: Gun, seconds: number): Shot => ({
+    slot: 0, gun, from: { x: 0, z: 0 }, x: 0, z: 0, angle: 0, speed: 40, seconds, struck: [],
+  });
+  const quiet = (slugs: Farm["slugs"]) => testWorld({ farm: { ...QUIET_NIGHT, slugs }, one: { x: 0, z: 0 }, two: { x: -11, z: 11 } });
+  const bolt = gunOf("crossbow", { weapons: { crossbow: 3, mortar: 0, blunderbuss: 0 } });
+  const tomato = gunOf("mortar", { weapons: { crossbow: 0, mortar: 3, blunderbuss: 0 } });
+
+  test("a crossbow bolt that kills bounces once to the nearest enemy within 5 m, and says so", () => {
+    if (!bolt) throw new Error("no crossbow");
+    const world = quiet([aSlug({ id: 1, x: 2, z: 0, hp: 1 }), aSlug({ id: 2, x: 2, z: 4, hp: 100 }), aSlug({ id: 3, x: 2, z: -8, hp: 100 })]);
+
+    let after = flyShots({ ...world, shots: [fired(bolt, 0.1)] }, 0.1);
+    for (let each = 0; each < 10; each += 1) after = flyShots({ ...after, events: [] }, 0.05);
+
+    expect(after.farm.slugs.map(({ id, hp }) => [id, hp])).toEqual([[2, 100 - bolt.damage], [3, 100]]);
+    expect(after.shots).toEqual([]);
+  });
+
+  test("the bounce is an event from the kill to the next enemy", () => {
+    if (!bolt) throw new Error("no crossbow");
+    const world = quiet([aSlug({ id: 1, x: 2, z: 0, hp: 1 }), aSlug({ id: 2, x: 2, z: 4, hp: 100 })]);
+
+    const after = flyShots({ ...world, shots: [fired(bolt, 0.1)] }, 0.1);
+
+    expect(after.events).toContainEqual({ type: "ricochet", from: { x: 2, z: 0 }, to: { x: 2, z: 4 }, x: 2, z: 0 });
+  });
+
+  test("a mortar burst leaves pulp that slows slugs in it until it dries", () => {
+    if (!tomato) throw new Error("no mortar");
+    const world = quiet([]);
+
+    const landed = flyShots({ ...world, shots: [fired(tomato, 0.1)] }, 0.2);
+    const [patch] = landed.farm.patches;
+    const slowed = settleHits({ ...landed.farm, slugs: [aSlug({ x: 4, z: 0 })] }, 0.05);
+    const dried = settleHits(landed.farm, MORTAR.levels[2].pulp + 0.1);
+
+    expect(patch).toMatchObject({ kind: "pulp", x: 4, z: 0, radius: MORTAR.levels[2].splash });
+    expect(slowed.slugs[0]?.slowed).toBeGreaterThan(0);
+    expect(dried.patches).toEqual([]);
   });
 });

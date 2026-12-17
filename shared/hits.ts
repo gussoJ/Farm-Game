@@ -1,7 +1,7 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
-import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
-import { CROW, FINISH, KNOCKBACK, POISE, SLUG, WEAK_DAMAGE } from "./tuning";
+import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Patch, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
+import { CROW, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, WEAK_DAMAGE } from "./tuning";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -165,11 +165,18 @@ function settle<T extends Poised>(kind: EnemyKind, enemy: T, seconds: number): T
   return { ...enemy, staggered: Math.max(0, staggered - seconds), sinceHit: later, poise: later >= POISE.back ? most : enemy.poise };
 }
 
-/** Each tick: poise and staggers. */
+/** Slugs in pulp stay slowed a moment after. */
+function stuckIn(patches: readonly Patch[], slug: Slug): Slug {
+  const isIn = patches.some((patch) => distance(patch, slug) <= patch.radius);
+  return isIn && slug.slowed < PULP_SLOW ? { ...slug, slowed: PULP_SLOW } : slug;
+}
+
+/** Each tick: poise and staggers, and pulp that slows slugs until it dries. */
 export function settleHits(farm: Farm, seconds: number): Farm {
-  const slugs = farm.slugs.map((slug) => settle("slug", slug, seconds));
+  const patches = farm.patches.length === 0 ? farm.patches : farm.patches.map((each) => ({ ...each, since: each.since + seconds })).filter((each) => each.since < each.seconds);
+  const slugs = farm.slugs.map((slug) => stuckIn(patches, settle("slug", slug, seconds)));
   const crows = farm.crows.map((crow) => settle("crow", crow, seconds));
-  return { ...farm, slugs, crows };
+  return { ...farm, slugs, crows, patches };
 }
 
 /** A staggered enemy within reach of a finishing blow, the nearest first. */
