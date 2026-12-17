@@ -641,8 +641,10 @@ export const QUEEN = {
   calls: 2,
   /** Seconds she hangs still while calling: the moment to shoot her down. */
   callSeconds: 1.6,
-  /** Health of her crops' loss: a dive at a marked crop takes it, like a crow's theft. */
+  /** Meters around her that a dive hurts, wider than a crow's. */
   radius: 1,
+  /** Meters above the field she skims along her marks, never landing, low enough to hit. */
+  skimHeight: 1.2,
 } as const;
 
 /** The Magpie Queen steals like this many crows: three marks and two crows she calls. */

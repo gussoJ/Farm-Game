@@ -117,7 +117,7 @@ export interface Slug extends Point {
 }
 
 /** What a crow is doing. */
-export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave";
+export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave" | "call";
 
 export interface Crow extends Point {
   readonly id: number;

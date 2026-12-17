@@ -134,6 +134,7 @@ function drop(farm: Farm, crow: Crow): Struck {
 
 /** How a crow's act changes when hit: before its theft it flees and tries again, at most twice; after, it gives up. */
 function scare(crow: Crow): Crow {
+  if (crow.queen) return crow;
   const isLate = crow.act === "carry" || crow.act === "leave" || crow.scares >= CROW.tries;
   if (isLate) return { ...crow, act: "leave", since: 0, loot: null, full: true };
   return crow.act === "flee" ? crow : { ...crow, act: "flee", since: 0, target: null, scares: crow.scares + 1 };
