@@ -63,6 +63,8 @@ export function createGarden(models: Models, air: GardenAir) {
   const mesh = new BatchedMesh(CAPACITY, vertices, indices, toonMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  // Its bounds are worked out once, before anything stands anywhere; each instance is still culled on its own.
+  mesh.frustumCulled = false;
   const ids = new Map(geometries.map((geometry, index) => [names[index] ?? "", mesh.addGeometry(geometry)] as const));
   const geometryOf = (name: string): number => ids.get(name) ?? 0;
   const pool = Array.from({ length: CAPACITY }, () => mesh.addInstance(0));
