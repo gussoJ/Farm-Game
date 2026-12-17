@@ -303,14 +303,15 @@ export function createHud(options: Options) {
       news.update();
       purse.update(view, state.seconds, self);
       drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
-      const isBusy = drawSigns(state);
+      // The same key closes the shop, so the sign says so while it is open.
+      const isShopping = drawStall(view, self);
+      const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
       const { tile } = state;
       const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
       drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
-      drawStall(view, self);
     },
   };
 }

@@ -2,7 +2,7 @@ import { neighborsOf } from "../../../shared/soil";
 import type { CropId, DefenseId, Sowable, Tile } from "../../../shared/state";
 import { LIKES } from "../../../shared/tuning";
 import type { Pixel } from "../scene/stage";
-import { CROP_NAMES } from "../names";
+import { CROP_NAMES, GUARD_NAMES } from "../names";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import { placeAbove } from "./worldSigns";
@@ -32,7 +32,7 @@ export function tileLine(tiles: readonly Tile[], tile: number, what: Sowable): T
   return { soil: here.soil, neighbors: { liked, wants }, tires: here.last === what };
 }
 
-const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : `${kind}s`);
+const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : GUARD_NAMES[kind]);
 
 /** The words after the clods. Soil is said by the clods, and in words only for screen readers. */
 export function lineWords({ neighbors, tires }: TileLine): string {

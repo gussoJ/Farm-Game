@@ -3,7 +3,7 @@ import type { View } from "../../../shared/snapshot";
 import type { CropId, DefenseId, DishId, GameEvent, SeedId, Slot, TechId } from "../../../shared/state";
 import { canBuyTech } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, CAN_USES, CROPS, DEFENSES, DISHES, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES, SEED_NAMES, TECH_NAMES } from "../names";
+import { CROP_NAMES, DISH_NAMES, GUARD_NAMES, TECH_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { copyOf, icon, iconOf, play } from "./draw";
 import { element, setText } from "./elements";
@@ -89,7 +89,7 @@ function createPacket(list: HTMLElement, crop: SeedId, onBuy: (crop: SeedId, cou
   const { grows, dishes } = seedFacts(crop);
   const owned = element(".owned", HTMLElement, row);
   element("img", HTMLImageElement, row).src = iconOf(`seeds-${crop}`);
-  setText(element(".crop-name", HTMLElement, row), isCropSeed(crop) ? CROP_NAMES[crop].many : `${SEED_NAMES[crop]}s`);
+  setText(element(".crop-name", HTMLElement, row), isCropSeed(crop) ? CROP_NAMES[crop].many : GUARD_NAMES[crop]);
   setText(element(".grows", HTMLElement, row), grows);
   element(".uses", HTMLElement, row).append(...dishes.map((dish) => icon(dish, `For ${DISH_NAMES[dish]}`)));
   const buttons = BUNDLES.map((count) => {

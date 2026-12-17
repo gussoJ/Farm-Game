@@ -1,4 +1,4 @@
-import type { Buildable, CropCounts, CropId, DishId, Recipe, SeedId, TechId, Weapon } from "../../shared/state";
+import type { Buildable, CropCounts, CropId, DishId, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -16,6 +16,8 @@ export const SEED_NAMES: Readonly<Record<SeedId, string>> = {
   thornbush: "Thornbush",
   puffball: "Puffball",
 };
+
+export const GUARD_NAMES: Readonly<Record<DefenseId, string>> = { marigold: "marigolds", thornbush: "thornbushes", puffball: "puffballs" };
 
 export const DISH_NAMES: Readonly<Record<DishId, string>> = {
   soup: "Carrot Soup",
