@@ -183,8 +183,24 @@
 }
 .packet-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+/* With large text the buttons go under the name rather than squeezing it. */
+#packets,
+#upgrades {
+  container-type: inline-size;
+}
+@container (max-width: 18rem) {
+  #packets li,
+  #upgrades li {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  #packets .buy,
+  #upgrades .buy {
+    grid-column: 2;
+  }
 }
 .uses {
   display: flex;
