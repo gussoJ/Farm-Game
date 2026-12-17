@@ -98,7 +98,9 @@ const WOOD_TREES = ["CommonTree_1", "CommonTree_2", "CommonTree_5", "PineTree_1"
 /** The woods all around, beyond the world's edge, and thick in the west. Tall, so kept off the near (south) side. */
 function woods(): Plan {
   const isBeyond = (point: Point) => !inside(WORLD_BOUNDS, point) && point.z < WORLD_BOUNDS.maxZ;
-  const ring = spread(ALL, 3.3, 11).filter((spot) => isBeyond(spot) && keepsClear(spot, 1, ROAD_CLEARANCE.tall));
+  // Deep in the ring only every other tree: the fog hides the gaps, and the triangles are better spent near the farm.
+  const isDeep = (point: Point) => !inside({ minX: WORLD_BOUNDS.minX - 8, maxX: WORLD_BOUNDS.maxX + 8, minZ: WORLD_BOUNDS.minZ - 8, maxZ: ALL.maxZ }, point);
+  const ring = spread(ALL, 3.3, 11).filter((spot) => isBeyond(spot) && keepsClear(spot, 1, ROAD_CLEARANCE.tall) && !(isDeep(spot) && hash(spot.x, spot.z + 5) < 0.5));
   const west = spread(ZONE_AREAS.west, 2.6, 12).filter((spot) => spot.x < FENCE_LINE.west - 3.2 && keepsClear(spot, 1, ROAD_CLEARANCE.tall));
   const north = spread({ ...ZONE_AREAS.north, maxZ: WORLD_BOUNDS.minZ + 3 }, 3, 13).filter((spot) => keepsClear(spot, 1, ROAD_CLEARANCE.tall));
   const eastEdge = spread({ ...ZONE_AREAS.east, minX: WORLD_BOUNDS.maxX - 3.5 }, 3, 14).filter((spot) => keepsClear(spot, 1, ROAD_CLEARANCE.tall));
@@ -109,18 +111,21 @@ function woods(): Plan {
 function woodlandFloor(): Plan {
   const area = { ...ZONE_AREAS.west, minX: ALL.minX };
   const ferns = spread(area, 2.1, 21).filter((spot) => spot.x < FENCE_LINE.west - 1.2 && !blocksTheWay(spot, 0.4));
-  const mushrooms = spread(area, 1.7, 22).filter((spot) => hash(Math.floor(spot.x / 5), Math.floor(spot.z / 5)) > 0.55 && spot.x < FENCE_LINE.west - 1.5 && !blocksTheWay(spot, 0.2));
+  const mushrooms = spread(area, 2.2, 22).filter((spot) => hash(Math.floor(spot.x / 5), Math.floor(spot.z / 5)) > 0.8 && spot.x < FENCE_LINE.west - 1.5 && !blocksTheWay(spot, 0.2));
   const litter = spread(area, 5.5, 23).filter((spot) => spot.x < FENCE_LINE.west - 2.5 && keepsClear(spot, 1.4, ROAD_CLEARANCE.low));
   return join(sorted(ferns, ["Plant_1", "Plant_3"], 0.8, 1.4, 3), sorted(mushrooms, ["Mushroom_4"], 0.9, 1.6, 4), sorted(litter, ["TreeStump_Moss", "Rock_Moss_1", "Rock_Moss_2", "WoodLog_Moss"], 0.9, 1.4, 5));
 }
 
+/** Where the old east field's rows are, in meters: the ground paints a furrow under each. */
+export const EAST_FIELD = { minX: FENCE_LINE.east + 1.9, maxX: FENCE_LINE.east + 14.4, firstRow: FENCE_LINE.north + 3, row: 2.2, rows: 12 } as const;
+
 /** The east field gone wild: rows of old wheat and corn under the weeds, and the plough that last worked it. */
 function eastField(): Plan {
-  const rows = Array.from({ length: 9 }, (_, row) => FENCE_LINE.north + 3 + row * 2.9);
+  const rows = Array.from({ length: EAST_FIELD.rows }, (_, row) => EAST_FIELD.firstRow + row * EAST_FIELD.row);
   const plants = rows.flatMap((z, row) =>
-    Array.from({ length: 22 }, (_, step): Placement => ({ x: FENCE_LINE.east + 2.2 + step * 0.52 + hash(row, step) * 0.3, z: z + (hash(step, row) - 0.5) * 0.5, turn: hash(step + 3, row) * 6, scale: hash(row + 7, step) })),
-  ).filter((spot) => hash(Math.floor(spot.x / 3), spot.z) > 0.25 && keepsClear(spot, 0.3, ROAD_CLEARANCE.low));
-  return join(sorted(plants, ["Corn_4", "Grass", "Grass", "Wheat_4"], 1, 1.5, 6), { Plough: [{ x: 26.2, z: -1.4, turn: 0.5, scale: 1.1 }] });
+    Array.from({ length: 24 }, (_, step): Placement => ({ x: EAST_FIELD.minX + 0.3 + step * 0.5 + hash(row, step) * 0.2, z: z + (hash(step, row) - 0.5) * 0.3, turn: hash(step + 3, row) * 6, scale: hash(row + 7, step) })),
+  ).filter((spot) => hash(Math.floor(spot.x / 4), Math.floor(spot.z / 4)) > 0.12 && keepsClear(spot, 0.3, ROAD_CLEARANCE.low));
+  return join(sorted(plants, ["Grass", "Grass", "Wheat_4", "Corn_4"], 1.2, 1.6, 6), { Plough: [{ x: 26.2, z: -1.4, turn: 0.5, scale: 1.1 }] });
 }
 
 /** The paddock: long grass, flowers, a broken cart and a few bushes, all low, because the camera looks across it. */

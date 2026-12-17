@@ -3,7 +3,7 @@ import { entranceById, FENCE } from "../../../shared/world";
 import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
-import { copies, matrixOf } from "./chunks";
+import { baked, copies, matrixOf } from "./chunks";
 import { besideWay, fenceSections, frameOf, LANTERNS, type Placement } from "./layout";
 
 /** One half of a gate, fitted to half of a way in. The model is 2.46 meters long from its hinge. */
@@ -45,18 +45,21 @@ function brokenFence(models: Models): InstancedMesh[] {
   return [post, rails];
 }
 
-/** Everything that marks the six ways in, apart from the van's sliding gate. */
-function dressing(models: Models): readonly (Group | InstancedMesh)[] {
-  const one = (name: string, spots: readonly Placement[]) => copies(models.prop(name), spots, toonMaterial(), { chunked: false });
+/** The fence and everything that marks the six ways in, apart from the van's sliding gate and the broken fence, baked into a few draws. */
+function fenceAndDressing(models: Models): Group {
+  const one = (name: string, spots: readonly Placement[]) => ({ geometry: models.prop(name), spots });
   const north = frameOf("north").middle;
-  return [
-    one("Arch", [{ ...north, turn: 0 }]),
-    one("Stile", [{ ...besideWay("southWest", -2.15, 0), turn: 0 }]),
-    // The hedge parts for the west way in, with a big bush each side.
-    one("Bush_1", [{ ...besideWay("west", -2.7, 1.2), scale: 1.35, turn: 1 }, { ...besideWay("west", 2.7, 1.3), scale: 1.25, turn: 4 }]),
-    ...brokenFence(models),
-    one("Lantern", LANTERNS),
-  ];
+  return baked(
+    [
+      one("Fence", fenceSections(FENCE)),
+      one("Arch", [{ ...north, turn: 0 }]),
+      one("Stile", [{ ...besideWay("southWest", -2.15, 0), turn: 0 }]),
+      // The hedge parts for the west way in, with a big bush each side.
+      one("Bush_1", [{ ...besideWay("west", -2.7, 1.2), scale: 1.35, turn: 1 }, { ...besideWay("west", 2.7, 1.3), scale: 1.25, turn: 4 }]),
+      one("Lantern", LANTERNS),
+    ],
+    toonMaterial(),
+  );
 }
 
 /** The fence, the six ways in with their lanterns, the farm gate standing open, and the van's gate that slides open for it. */
@@ -66,7 +69,6 @@ export function createGates(models: Models) {
   gates.castShadow = true;
   gates.receiveShadow = true;
   gates.frustumCulled = false;
-  const fence = copies(models.prop("Fence"), fenceSections(FENCE), toonMaterial());
   const glass = new MeshBasicMaterial({ color: PALETTE.gold });
   const lights = copies(models.prop("LanternGlass"), LANTERNS, glass, { castShadow: false, chunked: false });
   const put = (index: number, spot: Placement) => gates.setMatrixAt(index, matrixOf(gate, { ...spot, size: HALF_GATE }));
@@ -93,7 +95,7 @@ export function createGates(models: Models) {
   }
 
   return {
-    group: new Group().add(fence, gates, lights, ...dressing(models)),
+    group: new Group().add(fenceAndDressing(models), gates, lights, ...brokenFence(models)),
     update(vanIsNear: boolean, lamps: number, seconds: number): void {
       clock += seconds;
       slideVanGate(vanIsNear, seconds);
