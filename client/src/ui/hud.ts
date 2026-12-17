@@ -180,9 +180,9 @@ function createBottom(options: Options) {
   const drawRoll = createRollSign();
   const drawTray = createTray(options);
   return (state: HudState): void => {
-    const { view, self, tool, build, prompt } = state;
+    const { view, self, tool, build, prompt, craft } = state;
     drawPrompt(prompt);
-    drawNote(noteFor(view, self, tool, build), prompt !== null);
+    drawNote(noteFor(view, self, tool, build, craft), prompt !== null);
     drawHealth(Math.ceil(self.hp));
     drawRoll(self);
     drawTray(state);

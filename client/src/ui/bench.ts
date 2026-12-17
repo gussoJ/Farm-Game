@@ -3,7 +3,7 @@ import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Recipe } from "../../../shared/state";
 import { CROSSBOW, MORTAR } from "../../../shared/tuning";
 import { listCrops, RECIPE_NAMES } from "../names";
-import { RECIPES } from "../recipe";
+import { RECIPES, takenFromOrder } from "../recipe";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { ammoName, onGameClick } from "./hotbar";
@@ -15,6 +15,8 @@ export interface BenchCard {
   /** Null once it cannot get any better. */
   readonly needs: readonly { readonly crop: CropId; readonly count: number; readonly have: number }[] | null;
   readonly possible: boolean;
+  /** Set when making it would leave too little for today's order. */
+  readonly warning: string | null;
   /** What making it changes, in plain words. */
   readonly gain: string;
 }
@@ -48,19 +50,21 @@ export function benchCards(view: View): readonly BenchCard[] {
     const cost = craftCost(view, recipe);
     const needs = cost && (Object.entries(cost) as [CropId, number][]).filter(([, count]) => count > 0);
     const level = recipe === "wall" ? 0 : view.weapons[recipe];
+    const [short] = takenFromOrder(view, recipe);
     return {
       recipe,
       have: recipe === "wall" ? `${view.walls} to place` : level === 0 ? "New" : `Level ${level}`,
       needs: needs && needs.map(([crop, count]) => ({ crop, count, have: view.crops[crop] })),
       possible: canAfford(view, recipe),
+      warning: short ? `Order needs ${short.needed}` : null,
       gain: gainOf(view, recipe),
     };
   });
 }
 
-function labelOf({ recipe, have, needs, possible, gain }: BenchCard): string {
+function labelOf({ recipe, have, needs, possible, warning, gain }: BenchCard): string {
   const cost = needs?.map(({ crop, count, have: stock }) => `Takes ${listCrops({ [crop]: count })}, the farm has ${stock}.`).join(" ") ?? "";
-  return [`${RECIPE_NAMES[recipe]}, ${have}.`, gain, cost, needs && !possible ? "Not enough yet." : ""].filter(Boolean).join(" ");
+  return [`${RECIPE_NAMES[recipe]}, ${have}.`, gain, cost, needs && !possible ? "Not enough yet." : "", warning ? `${warning} of them today.` : ""].filter(Boolean).join(" ");
 }
 
 function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) => void) {
@@ -68,6 +72,7 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
   const button = element("button", HTMLButtonElement, card);
   const needsRow = element(".needs", HTMLElement, card);
   const tag = element(".tag", HTMLElement, card);
+  const warning = element(".warning", HTMLElement, card);
   element("img", HTMLImageElement, card).src = iconOf(recipe);
   setText(element(".dish-name", HTMLElement, card), RECIPE_NAMES[recipe]);
   onGameClick(button, () => {
@@ -79,6 +84,7 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
     const now = JSON.parse(json) as BenchCard;
     button.classList.toggle("impossible", !now.possible);
     setText(tag, now.have);
+    setText(warning, now.warning ?? "");
     button.ariaLabel = labelOf(now);
     needsRow.replaceChildren(
       ...(now.needs ?? []).map(({ crop, count, have }) => {

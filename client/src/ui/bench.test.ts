@@ -30,6 +30,14 @@ describe("the workbench", () => {
     expect(mortar?.gain).toBe("Level 2: 22 damage instead of 16, faster shots, a wider burst and 4 seconds of slowing instead of 3.");
   });
 
+  test("marks a recipe that takes what the order still needs", () => {
+    const order = { soup: 1, sauce: 0, pie: 0 };
+    const [crossbow, mortar] = cards({ order, crops: { carrot: 4, tomato: 4, pumpkin: 0 } });
+
+    expect(crossbow).toMatchObject({ possible: true, warning: "Order needs 2" });
+    expect(mortar).toMatchObject({ possible: true, warning: null });
+  });
+
   test("has no price for a weapon that is as good as it gets", () => {
     const [crossbow] = cards({ weapons: { crossbow: CROSSBOW.levels.length, mortar: 0 }, crops: { ...NO_CROPS, carrot: 99 } });
 
