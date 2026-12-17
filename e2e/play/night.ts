@@ -1,0 +1,134 @@
+// What the player does at dusk and at night: walls at the ways in, then the most urgent enemy.
+import type { View } from "../../shared/snapshot";
+import { distance, type EnemyKind, nearest, type Player, type Point, type Weapon } from "../../shared/state";
+import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
+import { clampToOpen, entranceById, isBuildableGround, squareAt, squareCenter, type EntranceId } from "../../shared/world";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH } from "../../shared/tuning";
+import type { Job } from "./day";
+
+/** How far inside a way in the player waits, and builds, in meters. */
+const INSIDE = 3.5;
+/** Walls put at one way in. */
+const WALLS_PER_WAY = 3;
+/** Enemies this close together are a crowd for the mortar, in meters. */
+const CROWD = 2.5;
+const KEEP_OUT = 0.6;
+
+/** What the player needs to know of any enemy to choose one. */
+interface Enemy extends Point {
+  readonly kind: EnemyKind;
+  readonly id: number;
+  readonly act: string;
+  readonly foe: number | null;
+  readonly staggered?: number;
+}
+
+const INWARD: Readonly<Record<string, Point>> = { west: { x: 1, z: 0 }, east: { x: -1, z: 0 }, north: { x: 0, z: 1 }, south: { x: 0, z: -1 } };
+
+/** A spot `inside` meters in from a way in, moved `across` meters along the fence. */
+export function insideOf(id: EntranceId, inside = INSIDE, across = 0): Point {
+  const way = entranceById(id);
+  const step = INWARD[way.side] ?? { x: 0, z: 0 };
+  return { x: way.x + step.x * inside + step.z * across, z: way.z + step.z * inside + step.x * across };
+}
+
+/** Free squares just inside a way in, nearest the gap first. */
+export function wallSquares(view: View, id: EntranceId): readonly number[] {
+  const spots = [1.4, 2.8].flatMap((inside) => [0, -1.4, 1.4].map((across) => insideOf(id, inside, across)));
+  const squares = spots.map(squareAt).filter((square): square is number => square !== null);
+  const taken = new Set(view.structures.map(({ square }) => square));
+  return [...new Set(squares)].filter((square) => !taken.has(square) && isBuildableGround(square, false, BUILD_CLEARANCE)).slice(0, WALLS_PER_WAY);
+}
+
+/** At dusk: walls at the ways in tonight's first wave was named for, then wait at the first of them. */
+export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => boolean): Job | null {
+  const ways = view.night?.from ?? [];
+  const way = ways.find((id) => !wallsDone(id) && view.walls > 0 && wallSquares(view, id).length > 0);
+  if (way) {
+    const square = wallSquares(view, way)[0];
+    if (square === undefined) return null;
+    const spot = squareCenter(square);
+    return {
+      key: `wall ${way} ${square}`,
+      to: insideOf(way, INSIDE + 0.8),
+      near: BUILD_REACH - 1,
+      act: async (hands) => {
+        if (await hands.take("wall", "build")) await hands.click(spot);
+      },
+    };
+  }
+  const first = ways[0];
+  return first && distance(me, insideOf(first)) > 1.5 ? { key: `wait ${first}`, to: insideOf(first), near: 1, act: async () => {} } : null;
+}
+
+function enemiesOf(view: View): readonly Enemy[] {
+  return [
+    ...view.slugs.filter(({ full }) => !full).map((each) => ({ ...each, kind: "slug" as const })),
+    ...view.crows.filter(({ full }) => !full).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
+    ...view.beetles.map((each) => ({ ...each, kind: "beetle" as const })),
+    ...view.spitters.map((each) => ({ ...each, kind: "spitter" as const })),
+  ];
+}
+
+/** The same enemy in a newer view, or undefined once it is gone. */
+function find(view: View, enemy: Enemy): Point | undefined {
+  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters }[enemy.kind];
+  return list.find(({ id }) => id === enemy.id);
+}
+
+/** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
+const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+
+/** Bigger is sooner: what is eating, stealing or lying open now, then spitters, then what goes for a player; nearer first. */
+function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number {
+  const base = PRESSING[enemy.act] ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
+  return base / (1 + distance(enemy, me) / 12);
+}
+
+/** The weapon for this enemy: the blunderbuss up close, the mortar on a crowd, the crossbow if there is one, else the Seed Shooter. */
+function weaponFor(view: View, enemy: Enemy, all: readonly Enemy[], me: Player): Weapon {
+  const has = (weapon: Weapon) => gunOf(weapon, view) !== null && ammoFor(weapon, view.byproducts) > 0;
+  if (enemy.kind === "crow") return "shooter";
+  const crowd = all.filter((each) => each.kind !== "crow" && distance(each, enemy) < CROWD).length;
+  const far = distance(enemy, me);
+  if (has("blunderbuss") && far < 4) return "blunderbuss";
+  if (has("mortar") && crowd >= 3 && far > 5) return "mortar";
+  return has("crossbow") ? "crossbow" : "shooter";
+}
+
+/** Toward the enemy until it is in range, but never closer than a lunge, and never off the land the farm may use. */
+function standFor(me: Player, enemy: Point, range: number): Point {
+  const far = distance(me, enemy);
+  if (far <= range) return me;
+  const share = (far - range + KEEP_OUT) / far;
+  return clampToOpen({ x: me.x + (enemy.x - me.x) * share, z: me.z + (enemy.z - me.z) * share });
+}
+
+/** The one thing to do now at night, after dodging. Null means go wait at the next way in. */
+export function nightJob(view: View, me: Player, partner: Player | undefined): Job | null {
+  if (partner?.hp === 0) return { key: "revive", to: partner, near: REVIVE_REACH - 0.4, act: (hands) => hands.key("KeyE", 1500) };
+  const all = enemiesOf(view);
+  const staggered = nearest(me, all.filter((each) => (each.staggered ?? 0) > 0.3 && distance(each, me) < 6));
+  if (staggered) return { key: `finish ${staggered.id}`, to: staggered, near: FINISH.reach - 0.5, act: (hands) => hands.key("KeyE", 80) };
+  const target = [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
+  if (!target) return null;
+  const weapon = weaponFor(view, target, all, me);
+  const range = flightDistance(weapon, distance(me, target)) * 0.85;
+  // A beetle slams whoever stands close for long, so it is fought from further off.
+  const keep = target.kind === "beetle" ? BEETLE.slamReach + 1 : 0;
+  return {
+    key: `shoot ${target.kind} ${target.id}`,
+    to: distance(me, target) < keep ? me : standFor(me, target, Math.max(range, keep)),
+    near: 0.8,
+    act: async (hands, now) => {
+      const still = find(now, target);
+      if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350);
+    },
+  };
+}
+
+/** Where to wait when nothing is in sight: inside the way the next wave comes through. */
+export function waitSpot(view: View): Point | null {
+  const way = view.night?.from[0];
+  return way ? insideOf(way) : null;
+}
