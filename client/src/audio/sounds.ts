@@ -574,7 +574,7 @@ export const SOUNDS = named({
   },
   bitten: {
     note: "A dull bump and a short drop. Ouch, but nobody is hurt.",
-    level: -28,
+    level: -30,
     voices: 1,
     source: [...knock(147, 0), { wave: "triangle", pitch: [392, 208], fall: 0.16, gain: 0.8 }, ...note(156, 0.03, 0.18, 0.5)],
   },
