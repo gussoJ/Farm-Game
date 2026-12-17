@@ -698,3 +698,24 @@
 #hotbar #other-seeds img {
   height: 1.5rem;
 }
+
+/* What the dish fetches with the crops at hand. Gold when good or golden crops would go in. */
+.cards .worth {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: 700 0.8125rem/1 "Figtree", sans-serif;
+  opacity: 0.8;
+}
+.cards .worth img {
+  width: 1rem;
+  height: 1rem;
+}
+.cards .worth.fine {
+  color: var(--gold);
+  opacity: 1;
+}
+.cards .worth.fine::after {
+  content: "\2605";
+  font-size: 0.75rem;
+}

@@ -1085,3 +1085,33 @@
 #tile-line[data-liked="true"] .words {
   color: var(--done);
 }
+
+/* Good and golden crops among the count: a small star, and a gold one. Empty means none, and takes no room. */
+#stores .good,
+#stores .golden {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: -2px;
+  font: 700 0.75rem/1 "Figtree", sans-serif;
+}
+#stores .good:empty,
+#stores .golden:empty {
+  display: none;
+}
+#stores .good::before,
+#stores .golden::before {
+  content: "\2605";
+  font-size: 0.75rem;
+}
+#stores .good::before {
+  color: var(--cream);
+  opacity: 0.85;
+}
+#stores .golden {
+  color: var(--gold);
+}
+#stores .golden::before {
+  color: var(--gold);
+  text-shadow: 0 0 4px rgb(243 192 82 / 70%);
+}
