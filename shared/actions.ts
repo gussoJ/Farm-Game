@@ -25,7 +25,7 @@ import {
 } from "./state";
 import { pickUp, place, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
-import { CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { CROPS, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { ammoFor, gunOf, isWeapon } from "./weapons";
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -155,7 +155,8 @@ function shoot(world: World, player: Player): World {
   const { tool, slot } = player;
   if (!isWeapon(tool) || !gunOf(tool, world.farm)) return world;
   return ammoFor(tool, world.farm.byproducts) > 0
-    ? changePlayer(world, player, { firing: true, tapped: true })
+    ? // A click is remembered only if the weapon is nearly ready.
+      changePlayer(world, player, { firing: true, tapped: player.cooldown <= SHOT_BUFFER })
     : changePlayer(world, player, {}, { type: "empty", slot });
 }
 

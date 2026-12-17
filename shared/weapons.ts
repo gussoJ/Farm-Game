@@ -18,6 +18,8 @@ import {
 import { blockedAlong } from "./shots";
 import { CROSSBOW, MORTAR, SHOOTER, TURRET } from "./tuning";
 
+/** Less cooldown than this, in seconds, is a rounding leftover. */
+const READY = 1e-9;
 const DIRECT = { pierces: false, splash: 0, slowSeconds: 0 } as const;
 const TURRET_GUN: Gun = { ...DIRECT, ...TURRET };
 /** The only byproduct each crafted weapon takes. The Seed Shooter takes anything. */
@@ -76,7 +78,8 @@ export function pullTriggers(world: World, seconds: number): World {
   const shots: Shot[] = [];
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
-    const cooldown = Math.max(0, player.cooldown - seconds);
+    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
+    const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
     const { slot, x, z, angle, tool: weapon } = player;
     const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
     const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0;

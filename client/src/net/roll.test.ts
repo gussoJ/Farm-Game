@@ -171,6 +171,14 @@ describe("predicted walking", () => {
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);
   });
 
+  // shortcut: the server starts a move on the tick it arrives, so a turn can be a tick off both ways; send each move's length and let the server rewind its own player a tick or two if this shows.
+  test("turning back while sprinting is corrected by at most two ticks of running", () => {
+    const keys: readonly Key[] = [[0, "shift"], [10, RIGHT], [1500, STOP], [1502, { x: -1, z: 0 }], [3000, STOP], [3002, RIGHT], [4500, STOP]];
+    const { path } = play(keys, 5000, { delay: jittery, offset: 7, from: { x: -5, z: -5 } });
+
+    expect(error(path)).toBeLessThan(((TICK_MS / 1000) * SPRINT_SPEED) * 2);
+  });
+
   test("a knockback from the server slides the player away, with no jump", () => {
     const { path, server } = play([[0, { x: 0, z: 1 }], [400, STOP]], 1500, { delay: jittery, offset: 7, hitAt: 600 });
     const steps = path.slice(1).map(({ drawn }, index) => Math.hypot(drawn.x - (path[index]?.drawn.x ?? 0), drawn.z - (path[index]?.drawn.z ?? 0)));

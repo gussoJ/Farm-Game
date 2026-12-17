@@ -70,6 +70,7 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,
     error: prediction.error,
+    largestCorrection: prediction.largestCorrection,
   };
 }
 

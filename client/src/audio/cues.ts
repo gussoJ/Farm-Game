@@ -73,7 +73,6 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "delivered":
       return KITCHEN.crate;
     case "refilled":
-    case "bellRung":
       return WELL;
     case "empty":
     case "downed":
@@ -82,6 +81,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return event.slot === slot ? self : partner;
     case "vanArrived":
     case "vanLeft":
+    case "bellRung":
     case "bought":
     case "boughtTech":
       return null;
