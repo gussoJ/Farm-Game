@@ -13,6 +13,7 @@ import {
   PLAYER_SPEED,
   ROLL,
   SPEED_CHANGE_PER_TICK,
+  SPITTER,
   SPRINT_SPEED,
   STAMINA,
   TICK_HZ,
@@ -353,12 +354,21 @@ function crowded(players: readonly Player[]): readonly Player[] {
 
 /** One tick of everyone's moves, remembering the last few for moves that arrive late. A dodge begun says so. */
 function moveOnce(world: World, solids: readonly Box[]): World {
-  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : stepPlayer(player, solids)));
+  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : wading(world.farm.patches, player, stepPlayer(player, solids))));
   const rolled: GameEvent[] = players.flatMap((player, index) =>
     player.roll > 0 && player.moveSeq !== world.players[index]?.moveSeq ? [{ type: "rolled", slot: player.slot }] : [],
   );
   const trail = [world.players, ...(world.trail ?? [])].slice(0, TIMING.most + 1);
   return { ...world, players, trail, events: [...world.events, ...rolled] };
+}
+
+/** Walking through a spitter's puddle covers only part of the way. A dodge goes through at full speed. */
+function wading(patches: World["farm"]["patches"], before: Player, after: Player): Player {
+  const isIn = patches.some((patch) => patch.kind === "spit" && Math.hypot(before.x - patch.x, before.z - patch.z) <= patch.radius);
+  if (!isIn || after.roll > 0 || before.roll > 0) return after;
+  const share = SPITTER.puddleSlow;
+  const velocity = { x: after.velocity.x * share, z: after.velocity.z * share };
+  return { ...after, x: before.x + (after.x - before.x) * share, z: before.z + (after.z - before.z) * share, velocity };
 }
 
 /** Moves everyone on by whole ticks, as movePlayers does, and keeps what late moves need. */

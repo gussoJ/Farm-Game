@@ -53,6 +53,18 @@
     scale: 1.12;
   }
 }
+/* Where tonight comes in, at dusk: a dark red arrow at the fence side of the screen, and the way's name. */
+.way {
+  gap: 2px;
+}
+.way svg {
+  fill: #8f2f1c;
+}
+.way .words {
+  font-size: 1rem;
+  color: var(--cream);
+  background: #8f2f1c;
+}
 .enemy svg {
   width: 36px;
   height: 36px;

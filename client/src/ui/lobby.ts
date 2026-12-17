@@ -22,24 +22,28 @@ export function createLobby(onEnter: (entry: Entry) => void) {
   const create = element("#create", HTMLButtonElement);
   const join = element("#join", HTMLButtonElement);
   const message = element("#lobby-message", HTMLElement);
+  const proceed = element("#continue", HTMLButtonElement);
+  const proceedTo = element("#continue span", HTMLElement);
 
   const invited = codeInAddress();
   name.maxLength = MAX_NAME_LENGTH;
   name.value = savedName();
   const offer = (farm: string | null) => {
     code.value = farm ?? "";
-    // With a farm to go to, Enter and the big button join it. Starting a new one would leave the partner waiting.
-    join.type = farm ? "submit" : "button";
-    create.type = farm ? "button" : "submit";
-    join.classList.toggle("primary", farm !== null);
-    create.classList.toggle("primary", farm === null);
+    // Back to the last farm under the last name takes one press. Otherwise, with a farm to go to, Enter and the big button join it.
+    const canContinue = farm !== null && farm === lastFarm() && savedName() !== "";
+    proceed.hidden = !canContinue;
+    setText(proceedTo, canContinue ? `${farm} as ${savedName()}` : "");
+    const main = canContinue ? proceed : farm ? join : create;
+    for (const button of [proceed, join, create]) {
+      button.type = button === main ? "submit" : "button";
+      button.classList.toggle("primary", button === main);
+    }
   };
   offer(invited ?? lastFarm());
-  if (!invited && lastFarm()) setText(message, "Your last farm is filled in");
 
   const busy = (working: boolean) => {
-    create.disabled = working;
-    join.disabled = working;
+    for (const button of [proceed, join, create]) button.disabled = working;
   };
   const enter = (creating: boolean) => {
     const player = cleanName(name.value);
@@ -67,6 +71,11 @@ export function createLobby(onEnter: (entry: Entry) => void) {
   join.addEventListener("click", () => {
     enter(false);
   });
+  proceed.addEventListener("click", () => {
+    name.value = savedName();
+    code.value = lastFarm() ?? "";
+    enter(false);
+  });
 
   return {
     hide(): void {
@@ -80,7 +89,7 @@ export function createLobby(onEnter: (entry: Entry) => void) {
       setText(message, "");
       busy(false);
       element("#title", HTMLElement).hidden = false;
-      join.focus();
+      (proceed.hidden ? join : proceed).focus();
     },
     /** Explains why the farm has not opened yet. */
     show(status: Status): void {

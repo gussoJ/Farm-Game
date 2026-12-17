@@ -43,7 +43,16 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "staggered":
     case "finish":
     case "ricochet":
+    case "scraped":
+    case "crashed":
+    case "raised":
+    case "slammed":
+    case "swelled":
+    case "splashed":
+    case "called":
       return event;
+    case "jammed":
+      return null;
     case "marked":
     case "stole":
       return tileCenter(event.tile);
@@ -110,6 +119,20 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
       return event.enemy === "crow" ? "crowKilled" : "killed";
+    // Stand-ins until beetles and spitters get sounds of their own.
+    case "scraped":
+    case "raised":
+    case "swelled":
+      return "windup";
+    case "crashed":
+      return "broken";
+    case "slammed":
+    case "splashed":
+      return "burst";
+    case "jammed":
+      return "interrupted";
+    case "called":
+      return "crowCall";
     // A seed off wood or stone: the same small tink as off a shell.
     case "blocked":
       return "clink";

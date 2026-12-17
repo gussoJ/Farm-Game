@@ -92,13 +92,14 @@ Still needed before M3 is finished:
 
 * Playtest by both players.
 
-## In progress: phase 1 of the new direction
+## In progress: the owner's new direction
 
-On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. Phase 1 is described in `docs/PHASE1.md`. It is built on the branch `phase-1`, which also holds what was done for M4: music, instant feedback, faster pictures on slow laptops and smoother animation.
+On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. How each is built: `docs/PHASE1.md` to `docs/PHASE4.md`.
 
-## Next
-
-* Phases 2 to 5 of `docs/DIRECTION.md`, one branch and one pull request each, without asking in between.
+* **Phases 1 and 2 ship together**, because a play-test of phase 1 alone said fights were still passive. Branches `phase-1` and `phase-2` (which contains it). Everything is joined on `phase-2` and all tests pass. Left: the new enemies have to be wired into the picture (branch `p2-wiring`), a run of the play script (branch `tools-play`, `e2e/play/`), one more play-test for fun, then deploy, live checks and two pull requests (`phase-1` onto `m3-defense`, `phase-2` onto `phase-1`).
+* **Phase 3:** rules done on `p3-rules`, pictures on `p3-models`, interface on `p3-interface`.
+* **Phase 4:** rules started on `p4-rules`.
+* **Phase 5** has no plan yet.
 
 ## Decisions
 

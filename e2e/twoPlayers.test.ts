@@ -292,5 +292,6 @@ test("two players cook the first day's soup together and put it in the crate", a
   await expect(runner.locator("#prompt")).toContainText("Put it in the crate");
   await runner.keyboard.press("KeyE");
 
-  await expect(runner.locator("#prompt")).not.toHaveClass(/shown/);
+  // The dish is in, and with empty hands the crate offers its shop instead.
+  await expect(runner.locator("#prompt-text")).toHaveText("Open the shop");
 });

@@ -1,6 +1,7 @@
 import type { Player } from "../../../shared/state";
 import type { Pixel } from "../scene/stage";
-import { element, setText } from "./elements";
+import { setText, element } from "./elements";
+import { frameNow } from "./frame";
 import { placePointer } from "./pointers";
 
 /** How far an arrow stays from the window's edge, in pixels. */
@@ -11,7 +12,7 @@ const CLEARANCE = 36;
 const STEPS = 40;
 /** Signs move rarely, and measuring them is slow. In milliseconds. */
 const MEASURE_EVERY = 250;
-const SIGNS = "#farm, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #body, #tray, #menu, #debug";
+const SIGNS = "#farm, #sky, #news.shown, #purse, #order, #settled, #signs > .shown, #meeting.shown, #lesson.shown, #body, #tray, #menu, #debug";
 
 export interface Pointer extends Pixel {
   /** Degrees clockwise from pointing right. */
@@ -71,9 +72,14 @@ export function createSignMap(more = ""): () => readonly Covered[] {
     if (now - measuredAt < MEASURE_EVERY) return signs;
     measuredAt = now;
     const up = [...document.querySelectorAll(SIGNS + more)].map((sign) => sign.getBoundingClientRect()).filter(({ width }) => width > 0);
-    // The E sign comes and goes all the time, so arrows never go where it would be.
-    const { left, top, right, bottom } = element("#bottom", HTMLElement).getBoundingClientRect();
-    signs = [...up, { left, top, right, bottom, reserved: true }];
+    // The bands at the top and bottom change with the hour and the E sign, so arrows keep out of them whole.
+    const frame = frameNow();
+    const width = window.innerWidth;
+    const bands: readonly Covered[] = [
+      { left: 0, top: 0, right: width, bottom: frame.top, reserved: true },
+      { left: 0, top: frame.bottom, right: width, bottom: window.innerHeight, reserved: true },
+    ];
+    signs = [...up, ...bands];
     return signs;
   };
 }

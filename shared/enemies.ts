@@ -64,9 +64,12 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
  */
 export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
-  if (!isFree(from, solids) || isFree(to, solids)) return to;
-  const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }].find((spot) => isFree(spot, solids));
-  return sideways ?? from;
+  const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
+  // Something brushing a solid may move, sliding if need be, but never with its middle into it.
+  const enters = (spot: Point) => solids.some((box) => isInside(spot, box, 0) && !isInside(from, box, 0));
+  if (!isFree(from, solids)) return [to, ...sideways].find((spot) => !enters(spot)) ?? from;
+  if (isFree(to, solids)) return to;
+  return sideways.find((spot) => isFree(spot, solids)) ?? from;
 }
 
 export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved {

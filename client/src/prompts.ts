@@ -7,9 +7,11 @@ import type { View } from "../../shared/snapshot";
 import { type DishId, distance, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
+import { isInAFight } from "./ui/lessons";
+import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
   readonly text: string;
@@ -23,6 +25,8 @@ export interface Prompt {
   readonly left?: number;
   /** What it is about, so the sign can stand next to it. Missing for the player's own business. */
   readonly at?: Point;
+  /** Worth doing this very moment, before the chance is gone. */
+  readonly urgent?: boolean;
 }
 
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
@@ -57,7 +61,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "bell":
       return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "finish":
-      return tap("Finish it");
+      return { ...tap("Finish it"), urgent: true };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
@@ -120,6 +124,8 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
     return atStoves && view.phase === "day" ? hint("Both stoves are busy") : null;
   }
   if (player.carrying) return null;
+  if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
+  if (view.phase === "day" && !vanHasLeft(view) && distance(player, WELL) <= WELL_REACH) return { ...hint("The bell rings once the van has gone"), at: WELL };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);
@@ -135,6 +141,9 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   return { ...tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`), at: WORKBENCH };
 }
 
+/** Farm work that can wait. In a fight its sign would only be in the way. */
+const isChore = ({ kind }: Interaction): boolean => kind === "harvest" || kind === "refill";
+
 /** What to show above the hotbar, given where the player stands. */
 export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {
   if (player.hp === 0) return hint("You are down. Your partner can help you up");
@@ -144,6 +153,7 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
+  if (use && isChore(use) && isInAFight(view, player)) return null;
   if (use) {
     const at = placeOf(view, player, use);
     return { ...describe(view, player, use), ...(at && { at: { x: at.x, z: at.z } }) };

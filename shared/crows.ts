@@ -1,7 +1,7 @@
 import { along, angleTo, type Moved, moveToward, nearestExit } from "./enemies";
 import { tileCenter } from "./field";
 import { type Crow, type CrowAct, distance, EMPTY_TILE, type Farm, type Point } from "./state";
-import { CROPS, CROW, SLOWED_SPEED } from "./tuning";
+import { CROPS, CROW, QUEEN, SLOWED_SPEED } from "./tuning";
 
 type ActStep = (moved: Moved, crow: Crow, seconds: number) => Moved;
 
@@ -31,13 +31,15 @@ function fly(crow: Crow, to: Point, speed: number, height: number, seconds: numb
   return { ...crow, ...spot, angle, height: Math.min(crow.height + climb, Math.max(crow.height - climb, height)) };
 }
 
+/** The `count` crops worth most, best first: seed price times how far each has grown. */
+function mostValuableOf({ tiles }: Pick<Farm, "tiles">, count: number): readonly number[] {
+  const worth = tiles.flatMap(({ crop, grown }, tile) => (crop ? [{ tile, value: CROPS[crop].seedPrice * (grown + 1) }] : []));
+  return worth.toSorted((a, b) => b.value - a.value || a.tile - b.tile).slice(0, count).map(({ tile }) => tile);
+}
+
 /** The crop worth most: its seed price times how far it has grown. */
-export function mostValuable({ tiles }: Pick<Farm, "tiles">): number | null {
-  const best = tiles.reduce<{ readonly tile: number; readonly value: number } | null>((found, { crop, grown }, tile) => {
-    const value = crop ? CROPS[crop].seedPrice * (grown + 1) : 0;
-    return value > (found?.value ?? 0) ? { tile, value } : found;
-  }, null);
-  return best?.tile ?? null;
+export function mostValuable(farm: Pick<Farm, "tiles">): number | null {
+  return mostValuableOf(farm, 1)[0] ?? null;
 }
 
 const away = (crow: Crow) => nearestExit(crow, CROW.hideDistance);
@@ -60,19 +62,26 @@ const circle: ActStep = (moved, crow, seconds) => {
     const marked = become(crow, "mark", { target, angle: angleTo(crow, tileCenter(target)) });
     return withCrow({ ...moved, events: [...moved.events, { type: "marked", id: crow.id, tile: target }] }, marked);
   }
-  const turn = angleTo(CENTER, crow) + (CROW.speed / CROW.circleRadius) * seconds;
-  return withCrow(moved, fly(crow, along(CENTER, turn, CROW.circleRadius), CROW.speed, CROW.height, seconds));
+  return withCrow(moved, flown(crow, seconds));
 };
+
+/** Round the farm, high and out of reach. */
+function flown(crow: Crow, seconds: number): Crow {
+  const turn = angleTo(CENTER, crow) + (CROW.speed / CROW.circleRadius) * seconds;
+  return fly(crow, along(CENTER, turn, CROW.circleRadius), CROW.speed, CROW.height, seconds);
+}
 
 /** Its crop was taken from under it: back up to circle again. */
 const lost = (moved: Moved, crow: Crow) => withCrow(moved, become(crow, "circle", { target: null }));
 const hasCrop = (farm: Farm, tile: number | null) => tile !== null && farm.tiles[tile]?.crop != null;
 
-const mark: ActStep = (moved, crow) => {
+/** It comes down within reach while it picks its crop. */
+const mark: ActStep = (moved, crow, seconds) => {
   if (!hasCrop(moved.farm, crow.target)) return lost(moved, crow);
-  if (!isOver(crow, CROW.markSeconds) || crow.target === null) return withCrow(moved, crow);
+  const lower = { ...crow, height: Math.max(CROW.markHeight, crow.height - CROW.climbSpeed * seconds) };
+  if (!isOver(crow, CROW.markSeconds) || crow.target === null) return withCrow(moved, lower);
   const dived = { type: "dived", id: crow.id, tile: crow.target, x: crow.x, z: crow.z } as const;
-  return withCrow({ ...moved, events: [...moved.events, dived] }, become(crow, "dive"));
+  return withCrow({ ...moved, events: [...moved.events, dived] }, become(lower, "dive"));
 };
 
 /** Straight down at the crop. Its low end, the last moment of the dive, hurts whoever stands in the way. */
@@ -120,11 +129,56 @@ const leave: ActStep = (moved, crow, seconds) => {
   return isHome(next, away(crow)) ? withoutCrow(moved, crow) : withCrow(moved, next);
 };
 
-const ACTS: Readonly<Record<CrowAct, ActStep>> = { arrive, circle, mark, dive, peck, carry, flee, leave };
+/** A call answered: crows that come and do what crows do. */
+const call: ActStep = (moved, queen, seconds) => {
+  const lower = { ...queen, height: Math.max(CROW.markHeight, queen.height - CROW.climbSpeed * seconds) };
+  if (!isOver(queen, QUEEN.callSeconds)) return withCrow(moved, lower);
+  const { nextId } = moved.farm;
+  const helpers = Array.from({ length: QUEEN.calls }, (_, index): Crow => ({ ...lower, id: nextId + index, hp: CROW.hp, act: "arrive", since: 0, target: null, loot: null, scares: 0, full: false, queen: undefined, marks: undefined, called: undefined }));
+  const answered = { ...moved, farm: { ...moved.farm, nextId: nextId + QUEEN.calls, crows: [...moved.farm.crows, ...helpers] }, events: [...moved.events, { type: "called", id: queen.id, x: queen.x, z: queen.z } as const] };
+  return withCrow(answered, become(lower, "arrive", { called: true }));
+};
+
+/** The queen does not wait her turn: she marks the best three at once. */
+const queenCircle: ActStep = (moved, queen, seconds) => {
+  if (!isOver(queen, CROW.circleSeconds)) return withCrow(moved, flown(queen, seconds));
+  const marks = mostValuableOf(moved.farm, QUEEN.marks);
+  const [target] = marks;
+  if (target === undefined) return withCrow(moved, become(queen, "leave", { full: true }));
+  const marked = marks.map((tile) => ({ type: "marked", id: queen.id, tile }) as const);
+  return withCrow({ ...moved, events: [...moved.events, ...marked] }, become(queen, "mark", { target, marks, angle: angleTo(queen, tileCenter(target)) }));
+};
+
+/** Low along her marks, snatching each crop as she passes and hurting whoever stands under her; then away. */
+const sweep: ActStep = (moved, queen, seconds) => {
+  const [target, ...rest] = (queen.marks ?? []).filter((tile) => hasCrop(moved.farm, tile));
+  // One pass is all she takes; she is worth five crows at most.
+  if (target === undefined) return withCrow(moved, become(queen, "leave", { target: null, marks: [], full: true }));
+  const next = fly(queen, tileCenter(target), CROW.diveSpeed, QUEEN.skimHeight, seconds);
+  const hazard = { x: next.x, z: next.z, radius: QUEEN.radius, damage: CROW.diveDamage, by: queen.id, angle: next.angle };
+  const hurting = next.height <= QUEEN.skimHeight + 0.5 ? { ...moved, hazards: [...moved.hazards, hazard] } : moved;
+  if (!isHome(next, tileCenter(target))) return withCrow(hurting, { ...next, target, marks: [target, ...rest] });
+  const crop = moved.farm.tiles[target]?.crop;
+  const tiles = moved.farm.tiles.map((each, index) => (index === target ? EMPTY_TILE : each));
+  const report = { ...moved.farm.report, eaten: moved.farm.report.eaten + 1 };
+  const stole = crop ? [{ type: "stole", id: queen.id, tile: target, crop } as const] : [];
+  return withCrow({ ...hurting, farm: { ...hurting.farm, tiles, report }, events: [...hurting.events, ...stole] }, { ...next, target: rest[0] ?? null, marks: rest });
+};
+
+const ACTS: Readonly<Record<CrowAct, ActStep>> = { arrive, circle, mark, dive, peck, carry, flee, leave, call };
+const QUEEN_ACTS: Readonly<Record<CrowAct, ActStep>> = { ...ACTS, circle: queenCircle, dive: sweep, peck: sweep, carry: leave };
+
+/** At half health, once, the queen stops to call her crows. */
+function calling(queen: Crow): Crow {
+  const isHurt = queen.hp <= QUEEN.hp / 2 && !queen.called && queen.act !== "call";
+  return isHurt ? become(queen, "call", { target: null, marks: [] }) : queen;
+}
 
 export function stepCrows(moved: Moved, seconds: number): Moved {
   return moved.farm.crows.reduce<Moved>((next, before) => {
     const crow = { ...before, since: before.since + seconds, slowed: Math.max(0, before.slowed - seconds) };
-    return ACTS[crow.act](next, crow, seconds);
+    if (!crow.queen) return ACTS[crow.act](next, crow, seconds);
+    const queen = calling(crow);
+    return QUEEN_ACTS[queen.act](next, queen, seconds);
   }, moved);
 }

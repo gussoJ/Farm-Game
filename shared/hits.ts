@@ -1,7 +1,7 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
-import { type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Patch, type Player, type Point, type Slot, type Slug, type Spot } from "./state";
-import { CROW, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, WEAK_DAMAGE } from "./tuning";
+import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
+import { BEETLE, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -27,15 +27,22 @@ export function isFromBehind(facing: number, blowAngle: number, arc: number): bo
   return Math.abs(off) <= arc;
 }
 
-/**
- * Where a blow lands on each kind, by its act and the way the blow flies. Beetles and spitters add a line here:
- * armor in front and on the sides is `isFromBehind(beetle.angle, angle, arc) ? "weak" : "armor"`.
- */
+/** Where a blow lands on a beetle: its belly when it lies on its back, else armor but from behind, lifted after a slam. */
+function beetleSpot({ act, angle }: Poised, blow: number): Spot {
+  if (act === "flipped") return "weak";
+  if (isFromBehind(angle, blow, BEETLE.backArc)) return "weak";
+  return act === "open" ? "plain" : "armor";
+}
+
+/** Where a blow lands on each kind, by its act and the way the blow flies. */
 const SPOTS: { readonly [Kind in EnemyKind]: (enemy: Poised, angle: number) => Spot } = {
   // Lying flat after a lunge.
   slug: ({ act }) => (act === "recover" ? "weak" : "plain"),
   // Busy on the ground.
   crow: ({ act }) => (act === "peck" || act === "carry" ? "weak" : "plain"),
+  beetle: beetleSpot,
+  // Its throat glows while it swells.
+  spitter: ({ act }) => (act === "swell" ? "weak" : "plain"),
 };
 
 /** How much of a blow gets through where it lands. */
@@ -99,21 +106,19 @@ function reaction(slug: Slug, { gun, angle, slot }: Blow): Slug {
   return slug.act === "eat" && slot !== null ? become(slug, "hurt") : slug;
 }
 
-/** A greedy or bold slug turns on whoever shot it from close by. */
-function provoked(slug: Slug, slot: Slot | null, players: readonly Player[]): Slot | null {
-  const shooter = players.find((each) => each.slot === slot);
-  if (!shooter || slug.temper === "shy" || slug.full || distance(shooter, slug) > SLUG.provokeRange) return slug.foe;
-  return shooter.slot;
+/** Whoever shot it stands higher on its list for a while. See targets.ts. */
+export function provoked<T extends { readonly foe: Slot | null; readonly foeUntil?: number }>(farm: Farm, enemy: T, slot: Slot | null): T {
+  return slot === null ? enemy : { ...enemy, foe: slot, foeUntil: farm.secondsLeft - TARGET_SHOT_SECONDS };
 }
 
-function strikeSlug(farm: Farm, players: readonly Player[], slug: Slug, blow: Blow): Struck {
+function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   const { damage, poise, spot } = weigh("slug", slug, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = slug.hp - damage;
   if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, ...marks };
   const { x, z } = pushed(farm, slug, along(slug, blow.angle, knockOf(blow.gun)));
   const reacted = reaction(slug, blow);
-  const moved: Slug = { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds), foe: provoked(slug, blow.slot, players) };
+  const moved: Slug = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds) }, blow.slot);
   const { next, staggers } = shaken("slug", moved, poise, blow);
   const broke = reacted.act === "hurt" && slug.act !== "hurt" ? [{ type: "interrupted", id: slug.id } as const] : [];
   const events = [...broke, ...(staggers ? [staggerEvent("slug", next)] : [])];
@@ -129,6 +134,7 @@ function drop(farm: Farm, crow: Crow): Struck {
 
 /** How a crow's act changes when hit: before its theft it flees and tries again, at most twice; after, it gives up. */
 function scare(crow: Crow): Crow {
+  if (crow.queen) return crow;
   const isLate = crow.act === "carry" || crow.act === "leave" || crow.scares >= CROW.tries;
   if (isLate) return { ...crow, act: "leave", since: 0, loot: null, full: true };
   return crow.act === "flee" ? crow : { ...crow, act: "flee", since: 0, target: null, scares: crow.scares + 1 };
@@ -146,12 +152,49 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage, ...marks };
 }
 
-/** What one hit does to the slug or crow with this id. Nothing if it is already gone. */
-export function strikeEnemy(farm: Farm, players: readonly Player[], id: number, blow: Blow): Struck {
+const NO_MARKS = { poise: 0, weak: false, armored: false } as const;
+
+/** An elite's death is worth money; the golden seed waits for phase 3. */
+const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen?: boolean }): Farm =>
+  enemy.elite || enemy.queen ? { ...farm, money: farm.money + ELITE_REWARD.money } : farm;
+
+/** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
+function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
+  const { damage, poise, spot } = weigh("beetle", beetle, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const hp = beetle.hp - damage;
+  if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
+  const moved = provoked(farm, { ...beetle, hp, slowed: Math.max(beetle.slowed, blow.gun.slowSeconds) }, blow.slot);
+  const { next, staggers } = shaken("beetle", moved, poise, blow);
+  const events = staggers ? [staggerEvent("beetle", next)] : [];
+  return { farm: { ...farm, beetles: farm.beetles.map((each) => (each === beetle ? next : each)) }, events, damage, ...marks };
+}
+
+/** A spitter is knocked back like a slug, and a bolt or burst while it swells stops its spit. */
+function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
+  const { damage, poise, spot } = weigh("spitter", spitter, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const hp = spitter.hp - damage;
+  if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
+  const { x, z } = pushed(farm, spitter, along(spitter, blow.angle, knockOf(blow.gun)));
+  const stopped = spitter.act === "swell" && isHeavy(blow.gun);
+  const reacted: Spitter = stopped ? { ...spitter, act: "hurt", since: 0 } : spitter;
+  const moved = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(spitter.slowed, blow.gun.slowSeconds) }, blow.slot);
+  const { next, staggers } = shaken("spitter", moved, poise, blow);
+  const events = [...(stopped ? [{ type: "interrupted", id: spitter.id } as const] : []), ...(staggers ? [staggerEvent("spitter", next)] : [])];
+  return { farm: { ...farm, spitters: farm.spitters.map((each) => (each === spitter ? next : each)) }, events, damage, ...marks };
+}
+
+/** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
+export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
   const slug = farm.slugs.find((each) => each.id === id);
-  if (slug) return strikeSlug(farm, players, slug, blow);
+  if (slug) return strikeSlug(farm, slug, blow);
   const crow = farm.crows.find((each) => each.id === id);
-  return crow ? strikeCrow(farm, crow, blow) : { farm, events: [], damage: 0, poise: 0, weak: false, armored: false };
+  if (crow) return strikeCrow(farm, crow, blow);
+  const beetle = farm.beetles.find((each) => each.id === id);
+  if (beetle) return strikeBeetle(farm, beetle, blow);
+  const spitter = farm.spitters.find((each) => each.id === id);
+  return spitter ? strikeSpitter(farm, spitter, blow) : { farm, events: [], damage: 0, ...NO_MARKS };
 }
 
 /** Poise comes back after a quiet while, and a stagger wears off. Then nothing changes until the next hit. */
@@ -167,7 +210,7 @@ function settle<T extends Poised>(kind: EnemyKind, enemy: T, seconds: number): T
 
 /** Slugs in pulp stay slowed a moment after. */
 function stuckIn(patches: readonly Patch[], slug: Slug): Slug {
-  const isIn = patches.some((patch) => distance(patch, slug) <= patch.radius);
+  const isIn = patches.some((patch) => patch.kind === "pulp" && distance(patch, slug) <= patch.radius);
   return isIn && slug.slowed < PULP_SLOW ? { ...slug, slowed: PULP_SLOW } : slug;
 }
 
@@ -177,19 +220,39 @@ export function settleHits(farm: Farm, seconds: number): Farm {
   const patches = wet.length === farm.patches.length ? farm.patches : wet;
   const slugs = farm.slugs.map((slug) => stuckIn(patches, settle("slug", slug, seconds)));
   const crows = farm.crows.map((crow) => settle("crow", crow, seconds));
-  return { ...farm, slugs, crows, patches };
+  const beetles = farm.beetles.map((beetle) => settle("beetle", beetle, seconds));
+  const spitters = farm.spitters.map((spitter) => settle("spitter", spitter, seconds));
+  return { ...farm, slugs, crows, beetles, spitters, patches };
 }
 
-/** A staggered enemy within reach of a finishing blow, the nearest first. */
+/** A staggered enemy, or a beetle on its back, within reach of a finishing blow, the nearest first. */
 export function finishable(farm: Farm, player: Point): { readonly enemy: EnemyKind; readonly id: number } | null {
-  const all = [...farm.slugs.map((each) => ({ enemy: "slug" as const, each })), ...farm.crows.map((each) => ({ enemy: "crow" as const, each }))];
-  const near = all.filter(({ each }) => (each.staggered ?? 0) > 0 && distance(player, each) <= FINISH.reach);
+  const all = [
+    ...farm.slugs.map((each) => ({ enemy: "slug" as const, each, open: false })),
+    ...farm.crows.map((each) => ({ enemy: "crow" as const, each, open: false })),
+    ...farm.beetles.map((each) => ({ enemy: "beetle" as const, each, open: each.act === "flipped" })),
+    ...farm.spitters.map((each) => ({ enemy: "spitter" as const, each, open: false })),
+  ];
+  const near = all.filter(({ each, open }) => (open || (each.staggered ?? 0) > 0) && distance(player, each) <= FINISH.reach);
   const [first] = near.sort((a, b) => distance(player, a.each) - distance(player, b.each));
   return first ? { enemy: first.enemy, id: first.each.id } : null;
 }
 
-/** Takes the enemy off the farm. Beetles will take FINISH damage instead of dying. */
+/** A beetle takes BEETLE.finishDamage and gets up again if that was not enough. */
+function finishBeetle(farm: Farm, beetle: Beetle): Struck & { readonly at: Point } {
+  const at = { x: beetle.x, z: beetle.z };
+  const hp = beetle.hp - BEETLE.finishDamage;
+  if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...NO_MARKS, at };
+  const next: Beetle = { ...beetle, hp, staggered: 0, act: "march", since: 0, charges: 0 };
+  return { farm: { ...farm, beetles: farm.beetles.map((each) => (each === beetle ? next : each)) }, events: [], damage: BEETLE.finishDamage, ...NO_MARKS, at };
+}
+
+/** Takes the enemy off the farm. Beetles take BEETLE.finishDamage instead of dying. */
 export function finishOff(farm: Farm, id: number): Struck & { readonly at: Point } {
+  const beetle = farm.beetles.find((each) => each.id === id);
+  if (beetle) return finishBeetle(farm, beetle);
+  const spitter = farm.spitters.find((each) => each.id === id);
+  if (spitter) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...NO_MARKS, at: { x: spitter.x, z: spitter.z } };
   const enemy = [...farm.slugs, ...farm.crows].find((each) => each.id === id);
   const marks = { poise: 0, weak: false, armored: false };
   if (!enemy) return { farm, events: [], damage: 0, ...marks, at: { x: 0, z: 0 } };
