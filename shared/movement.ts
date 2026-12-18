@@ -126,11 +126,19 @@ function begin(player: Player, { seq, x, z, roll, sprint }: Move): Player {
   return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, stamina, rest: STAMINA.rest };
 }
 
+/** The latest moment a waiting move may name: TIMING.most ticks past the earliest it could start behind the move before it. */
+function latest({ queued, roll, moveTicks }: Player): number {
+  const before = queued.at(-1);
+  const earliest = before ? (before.roll ? ROLL.ticks : 0) : roll > 0 ? ROLL.ticks : moveTicks;
+  return earliest + TIMING.most;
+}
+
 /** Puts a move in line behind the others. Past TIMING.waiting of them, it no longer waits for its moment. */
 function enqueue(player: Player, { seq, x, z, roll, sprint, after }: Move): Player {
   const isTimed = after !== undefined && player.queued.length < TIMING.waiting;
-  const waiting: QueuedMove = { seq, x, z, roll, sprint: sprint ?? player.sprinting, ...(isTimed && { after }) };
-  return { ...player, queued: [...player.queued, waiting] };
+  const waiting: QueuedMove = { seq, x, z, roll, sprint: sprint ?? player.sprinting, ...(isTimed && { after: Math.min(after, latest(player)) }) };
+  // A full line gives its last place to the newest, so a flood cannot grow it and the last word still counts.
+  return { ...player, queued: [...player.queued.slice(0, TIMING.line - 1), waiting] };
 }
 
 /** Starts a move or dodge at once, or once the dodge under way and the moves already waiting allow. */
@@ -319,7 +327,7 @@ function timed(world: World, player: Player, move: Move, solids: readonly Box[])
   const late = player.moveTicks - after;
   // Resting its ticks may go uncounted, and it ends the same whenever it ends.
   if (late <= 0 && isStill(player) && player.stamina === STAMINA.max) return { player: begin(player, move), trail };
-  if (late <= 0) return { player: enqueue(player, { ...move, after: Math.min(after, player.moveTicks + TIMING.most) }), trail };
+  if (late <= 0) return { player: enqueue(player, move), trail };
   return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move), trail };
 }
 
