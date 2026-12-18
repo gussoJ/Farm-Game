@@ -20,7 +20,7 @@ export function newBlueprint(owned: readonly BlueprintId[], value: number): Blue
 }
 
 function giftFor(farm: Pick<Farm, "blueprints">, value: number, kind: number): Gift {
-  const blueprint = value < 0.5 ? newBlueprint(farm.blueprints, kind) : undefined;
+  const blueprint = value < SPECIAL.blueprintGifts ? newBlueprint(farm.blueprints, kind) : undefined;
   if (blueprint) return { kind: "blueprint", blueprint };
   return { kind: "seeds", seed: pickBy(DEFENSE_IDS, kind) ?? "marigold", count: SPECIAL.giftSeeds };
 }
@@ -84,7 +84,7 @@ export function paySpecial(farm: Farm): { readonly farm: Farm; readonly events: 
   if (!farm.special || !farm.takingSpecial) return { farm, events: [] };
   const extra = Math.round(DISH_IDS.reduce((sum, dish) => sum + farm.order[dish] * fullPrice(farm, dish), 0) * (SPECIAL.pay - 1));
   const paid = { ...farm, money: farm.money + extra, report: { ...farm.report, earned: farm.report.earned + extra } };
-  return { farm: giveGift(paid, farm.special.gift), events: [{ type: "gifted", gift: farm.special.gift }] };
+  return { farm: giveGift(paid, farm.special.gift), events: [{ type: "gifted", gift: farm.special.gift, paid: extra }] };
 }
 
 /** Every third full order in a row: a raise and a blueprint in turn. A blueprint when there are none left is a raise. */

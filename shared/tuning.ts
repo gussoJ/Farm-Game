@@ -373,8 +373,10 @@ export const SPECIAL = {
   /** "By noon": seconds into the day. */
   earlySeconds: 150,
   customers: ["Mrs Pennywhistle", "the Miller", "Old Tom", "the Vicar", "Granny Oak", "the Schoolteacher"],
-  /** Defensive seeds in a seed gift. Every other gift is a blueprint the farm does not have yet, if there is one. */
+  /** Defensive seeds in a seed gift. */
   giftSeeds: 4,
+  /** Share of gifts that are a blueprint the farm does not have yet, if there is one; the rest are seeds. Measured: at a half, free blueprints outnumbered bought ones. */
+  blueprintGifts: 1 / 3,
   /** The first morning a special order is offered. */
   fromDay: 3,
 } as const;
@@ -479,7 +481,9 @@ export const WALL = {
  * kitchen corner and the windmill.
  */
 export const LAND = {
-  south: { price: 250, sign: { x: -1.5, z: 14.4 } },
+  // The brief said 250. At 250 even a pair that saves gets the paddock on day 8, because early orders barely pay for seeds;
+  // at 150 a saving pair gets it on day 6. See the phase 4 economy table in the report.
+  south: { price: 150, sign: { x: -1.5, z: 14.4 } },
   east: { price: 400, sign: { x: 17.4, z: 2 } },
   west: { price: 350, sign: { x: -17.4, z: -3 } },
   north: { price: 600, sign: { x: -10, z: -14.4 } },

@@ -636,7 +636,8 @@ export type GameEvent =
   | { readonly type: "wore"; readonly slot: Slot; readonly gearSlot: GearSlot; readonly gear: GearId | null }
   | ({ readonly type: "gained"; readonly material: Material } & Point)
   | { readonly type: "chosenOrder"; readonly slot: Slot; readonly special: boolean }
-  | { readonly type: "gifted"; readonly gift: Gift }
+  /** A special order met: `paid` is the half again on top, and the gift. */
+  | { readonly type: "gifted"; readonly gift: Gift; readonly paid: number }
   /** A glue trap caught an enemy. */
   | ({ readonly type: "glued"; readonly id: number } & Point)
   /**
