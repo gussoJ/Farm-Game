@@ -1,9 +1,9 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import type { Carried, Farm, Point, Pot, Tool } from "../../../shared/state";
+import type { BlueprintId, Carried, Farm, Holder, Point, Pot, Tool } from "../../../shared/state";
 import { KITCHEN } from "../../../shared/tuning";
 import { isBuildable } from "../toolbelt";
 import { createArm } from "./arms";
-import { CARRIED, createHeld, isCrafted, isHeldItem } from "./held";
+import { CARRIED, createHeld, FIT_ITEMS, isCrafted, isHeldItem } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 
@@ -30,6 +30,8 @@ const REGRIP_SECONDS = 0.24;
 const SWAP_RATE = 16;
 /** Seconds one pour or one throw of seeds takes. */
 const WORK_SECONDS = 0.55;
+/** A Seed Shooter's fitting is a little smaller than a crafted weapon's. */
+const SHOOTER_FIT = 0.8;
 
 export interface HandsState {
   readonly tool: Tool;
@@ -48,6 +50,8 @@ export interface HandsState {
   readonly stroke: number;
   /** Which way the farmer faces, in radians, as in the game rules. */
   readonly facing: number;
+  /** The blueprint each weapon holds. Missing means none. */
+  readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
 }
 
 type Grip = "dish" | "can" | "bag" | "chop" | "help" | "weapon" | "crawl" | "none";
@@ -107,6 +111,8 @@ export function createHands(root: Object3D) {
   let yaw = 0;
   let shown: ItemKind | null = null;
   let size = 0;
+  let fit: ItemKind | null = null;
+  let shooting = false;
   let hop: Hop = LANDED;
   let started = false;
   /** Seconds left of the current pour or throw. */
@@ -212,6 +218,10 @@ export function createHands(root: Object3D) {
       }
 
       const { carrying } = state;
+      const holder = state.tool === "shooter" || isCrafted(state.tool) ? state.tool : null;
+      const blueprint = holder && state.fits?.[holder];
+      fit = blueprint ? FIT_ITEMS[blueprint] : null;
+      shooting = grip === "weapon" && state.tool === "shooter";
       const item = itemFor(grip, state);
       if (item !== shown && carrying) {
         // Food is taken from somewhere, unless it was already in hand on joining.
@@ -231,6 +241,11 @@ export function createHands(root: Object3D) {
     },
 
     draw(items: Items): void {
+      // The Seed Shooter is part of the body, so its fitting goes on at the hand.
+      if (shooting && fit) {
+        turn.setFromEuler(euler.set(0, yaw, 0, "YXZ"));
+        items.draw(fit, matrix.compose(arms.right.wrist(spot), turn, point.setScalar(SHOOTER_FIT)));
+      }
       if (!shown || size < 0.02) return;
       if (shown === "WateringCan" || shown === "BigWateringCan") {
         const { at, pouring, tilt, handle, scale } = canOf(shown);
@@ -247,7 +262,7 @@ export function createHands(root: Object3D) {
         // Down flat on the food, and up with the tip first.
         turn.setFromEuler(euler.set(0.12 - raised() * CHOP.tip, yaw, 0, "YXZ"));
         items.draw(shown, matrix.compose(arms.right.wrist(spot), turn, point.setScalar(CHOP.scale * size)));
-      } else if (isHeldItem(shown)) held.draw(items, shown, size);
+      } else if (isHeldItem(shown)) held.draw(items, shown, size, fit);
       else if (isFood(shown)) items.draw(shown, hopMatrix(hop, locate(dishAt(), spot), yaw, DISH.scale));
       else {
         const { scale } = Object.values(CARRIED).find(({ item }) => item === shown) ?? CARRIED.wall;

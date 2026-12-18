@@ -27,6 +27,8 @@ interface Scene {
   /** How bright lanterns are, from 0 to 1. */
   readonly lamps: number;
   readonly clock: number;
+  /** Draws the blueprint's fitting on the head, given where the head is. */
+  readonly fit?: (head: Matrix4) => void;
 }
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -77,7 +79,7 @@ export function createTurret(at: Point, id: number) {
       { wide, tall }: { readonly wide: number; readonly tall: number },
       draw: (kind: Part, at: Matrix4) => void,
       eyes: InstancedMesh,
-      { slugs, lamps, clock }: Scene,
+      { slugs, lamps, clock, fit }: Scene,
       seconds: number,
     ): void {
       const target = targetOf(at, slugs);
@@ -99,6 +101,7 @@ export function createTurret(at: Point, id: number) {
       offset("TurretGun", GUN.up, GUN.ahead - kick * RECOIL.back, 0, 0, draw);
       const look = Math.sin(own * Math.PI * 2 * LOOK.pace * 2.3) * LOOK.head * (1 - alert);
       offset("TurretHead", HEAD, 0, look, 0.06 + sway * 1.5 + kick * 0.2, draw);
+      fit?.(matrix);
 
       const isBlinking = own % BLINK.every < BLINK.seconds;
       if (isBlinking) return;

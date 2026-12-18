@@ -1,12 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { GRID, WALL } from "../../../shared/tuning";
-import { isColumn, wallJoins, wallLook } from "./walls";
+import { GRID, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { isColumn, lookOf, wallJoins, wallLook } from "./walls";
 
 const wall = (square: number) => ({ kind: "wall", square }) as const;
 
 describe("wallLook", () => {
   test("shows damage in three steps", () => {
-    expect([WALL.hp, WALL.hp * 0.6, 1].map(wallLook)).toEqual(["WallWhole", "WallCracked", "WallBroken"]);
+    expect([WALL.hp, WALL.hp * 0.6, 1].map((hp) => wallLook(hp))).toEqual(["WallWhole", "WallCracked", "WallBroken"]);
+  });
+
+  test("a shell wall has three looks of its own, against its own, larger health", () => {
+    const shell = (hp: number) => lookOf({ kind: "wall", shell: true, hp });
+    expect([SHELL_WALL.hp, SHELL_WALL.hp * 0.6, WALL.hp * 0.6].map(shell)).toEqual(["ShellWall", "ShellWallCracked", "ShellWallBroken"]);
   });
 });
 

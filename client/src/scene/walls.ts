@@ -1,13 +1,22 @@
-import type { Structure } from "../../../shared/state";
+import { fullHp, type Structure } from "../../../shared/state";
 import { GRID, WALL } from "../../../shared/tuning";
 
 /** How a wall looks: untouched, bitten into, or nearly gone. */
 export type WallLook = "WallWhole" | "WallCracked" | "WallBroken";
 
-export function wallLook(hp: number): WallLook {
-  const share = hp / WALL.hp;
+export function wallLook(hp: number, most: number = WALL.hp): WallLook {
+  const share = hp / most;
   return share > 2 / 3 ? "WallWhole" : share > 1 / 3 ? "WallCracked" : "WallBroken";
 }
+
+const SHELL_LOOKS = { WallWhole: "ShellWall", WallCracked: "ShellWallCracked", WallBroken: "ShellWallBroken" } as const;
+export type ShellLook = (typeof SHELL_LOOKS)[WallLook];
+
+/** A shell wall's own three looks, measured against its own health. */
+export const shellLook = (wall: Pick<Structure, "kind" | "shell" | "hp">): ShellLook => SHELL_LOOKS[wallLook(wall.hp, fullHp(wall))];
+
+/** How any wall looks. */
+export const lookOf = (wall: Pick<Structure, "kind" | "shell" | "hp">): WallLook | ShellLook => (wall.shell ? shellLook(wall) : wallLook(wall.hp));
 
 type Wall = Pick<Structure, "kind" | "square">;
 

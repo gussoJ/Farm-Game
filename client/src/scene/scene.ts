@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
-import { tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
+import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
+import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, type Clearing, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon } from "../../../shared/state";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { spread } from "../../../shared/weapons";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
@@ -19,6 +19,7 @@ import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
 import { createStep, spotAtBoard, spotBeside } from "./gait";
+import { createFarm4, type Marked } from "./farm4";
 import { createGarden } from "./garden";
 import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
@@ -33,6 +34,7 @@ import { createShots } from "./shots";
 import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
+import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
@@ -97,6 +99,27 @@ export interface Frame {
   readonly thorns?: readonly Thorn[];
   readonly finds?: readonly Find[];
   readonly compost?: number;
+  /** Land bought, the blueprint each thing holds, what each player wears, and tiles being cleared. Missing means none. */
+  readonly land?: Farm["land"];
+  readonly fitted?: Farm["fitted"];
+  readonly worn?: Farm["worn"];
+  readonly clearing?: Farm["clearing"];
+}
+
+/** Seconds between swings at the weeds of a tile being cleared. */
+const SWING_SECONDS = 0.42;
+
+/** Slugs slowed while on a glue trap are stuck in it. */
+function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[]): readonly SlugState[] {
+  const traps = structures.filter(({ kind }) => kind === "glueTrap").map(({ square }) => squareCenter(square));
+  if (traps.length === 0) return crawling;
+  return crawling.map((slug) => (slug.slowed && traps.some((trap) => distance(trap, slug) <= GLUE_TRAP.reach + SLUG.radius) ? { ...slug, stuck: true } : slug));
+}
+
+/** Every enemy, with whatever marks the rules give it. */
+function marked({ slugs, crows, phase2 }: Frame): readonly Marked[] {
+  const all: readonly (Marked & { readonly height?: number })[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? [])];
+  return all.filter((each) => each.marked != null || (each.bleeding ?? 0) > 0 || (each.sticky ?? 0) > 0);
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -191,12 +214,27 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,
   });
-  const structures = createStructures(models, { chewed: effects.chew, spray: effects.spray });
+  const structures = createStructures(models, { chewed: effects.chew, spray: effects.spray, items: kitchen.items });
+  const farm4 = createFarm4(kitchen.items, {
+    hands,
+    caught: (at, material) => {
+      effects.caught(at, material);
+    },
+    weeding: (at, seconds) => {
+      effects.weeding(at, seconds);
+    },
+    bleed: (at, seconds) => {
+      effects.bleed(at, seconds);
+    },
+  });
+  /** Seconds until each farmer clearing a tile swings again. */
+  const swings: Record<Slot, number> = { 0: 0, 1: 0 };
   const workbench = createWorkbench(models, { hands, onTaken: effects.twinkle });
   const barrel = new Vector3();
   const pests: (Point & { readonly eating: boolean })[] = [];
   let self: Slot | null = null;
   let walkersHaveShadows = false;
+  let lastActors: readonly Actor[] = [];
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
@@ -251,6 +289,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "eaten":
         slugs.burp(tileCenter(event.tile));
+        break;
+      case "gained":
+        // shortcut: the event does not say who earned it, so it goes to whoever stands nearest.
+        farm4.gained(event.material, event, nearest(event, lastActors)?.slot ?? self ?? 0);
         break;
       case "pricked":
         garden.pricked(event, grown);
@@ -394,6 +436,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     return new Vector3(x, 1, z);
   }
 
+  /** A farmer clearing a tile swings at the weeds, again and again. */
+  function swing(slot: Slot, clearing: readonly Clearing[], seconds: number): void {
+    swings[slot] -= seconds;
+    if (!clearing.some((each) => each.slot === slot) || swings[slot] > 0) return;
+    swings[slot] = SWING_SECONDS;
+    farmers[slot].gesture("Interact");
+  }
+
   /** Where a slug or crow is drawn right now. */
   const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
 
@@ -438,7 +488,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark, ownMark]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4]) part.reset();
       shadows.clear();
       stage.enterTitle();
     },
@@ -484,8 +534,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
         const actor = { ...known, ...step.update(known, spot, seconds) };
         actors.push(actor);
-        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
+        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons, fits: frame.fitted }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
+        farmer.dress(kitchen.items, frame.worn?.[slot]);
+        swing(slot, frame.clearing ?? [], seconds);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
         if (!feels(actor.hp, seconds)) continue;
@@ -513,7 +565,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
       });
       const passed = effects.update({ seconds, actors, pests });
-      slugs.update(frame.slugs, passed);
+      slugs.update(stuckIn(frame.slugs, frame.structures), passed);
       crows.update(frame.crows, passed);
       const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
@@ -524,7 +576,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
       for (const at of shots.lobbed()) effects.drip(at, seconds);
-      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds);
+      const turretFit = frame.fitted?.turret;
+      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null);
+      lastActors = actors;
+      farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame) }, seconds);
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);
       aimMark.update(frame, seconds);
@@ -545,6 +600,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
           vanIsThere: van.group.visible,
           lamps: stage.lamps(),
           handsNear: (place) => handsNear(actors, place),
+          north: frame.land?.north ?? false,
+          fit: frame.fitted?.kitchen ?? null,
+          chopper: actors.find(({ chopping }) => chopping) ?? null,
         },
         seconds,
       );

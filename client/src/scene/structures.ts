@@ -1,13 +1,14 @@
 import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { squareCenter } from "../../../shared/field";
 import type { Point, Structure } from "../../../shared/state";
-import { FIELD_COLUMNS, FIELD_ROWS, GRID, TECH, TILE_SIZE } from "../../../shared/tuning";
+import { FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, GRID, TECH, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
 import type { Outlined } from "./glow";
+import type { ItemKind, Items } from "./items";
 import { createTurret, type Turret } from "./turret";
-import { isColumn, type Join, wallJoins, type WallLook, wallLook } from "./walls";
+import { isColumn, type Join, lookOf, shellLook, wallJoins, type WallLook, wallLook } from "./walls";
 
 /** Every square that a wall fits on. */
 const MOST_WALLS = GRID.columns * GRID.rows - FIELD_COLUMNS * FIELD_ROWS;
@@ -20,6 +21,8 @@ const TURN_RATE = 9;
 /** A sprinkler stands in the corner of its tile, so it never hides the crop. In meters from the middle. */
 const CORNER = TILE_SIZE * 0.41;
 const SPRINKLER = { head: 0.98, idle: 0.35, spin: 11, seconds: 2.6 } as const;
+/** A glue trap's glue shrinks with each use, down to this share, and glistens. */
+const GLUE = { least: 0.35, shine: 1.15, rate: 2 } as const;
 
 type Kind = WallLook | "WallJoin" | "Sprinkler" | "SprinklerHead" | "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead";
 const ROOM: Readonly<Record<Kind, number>> = {
@@ -49,6 +52,8 @@ interface Options {
   readonly chewed: (at: Point, seconds: number) => void;
   /** Water leaves a sprinkler here, in both directions along `angle`. Called every frame while it lasts. */
   readonly spray: (at: Vector3, angle: number, seconds: number) => void;
+  /** The batch the shell walls and glue traps are drawn in. */
+  readonly items: Items;
 }
 
 const matrix = new Matrix4();
@@ -57,9 +62,10 @@ const turn = new Quaternion();
 const euler = new Euler();
 const size = new Vector3();
 const outline = new Matrix4();
+const tint = new Color();
 
 /** Walls, turrets and sprinklers, one draw for each part. Filled afresh each frame. */
-export function createStructures(models: Models, { chewed, spray }: Options) {
+export function createStructures(models: Models, { chewed, spray, items }: Options) {
   const group = new Group();
   const toon = toonMaterial();
   const many = (geometry: BufferGeometry, material: Material, room: number) => {
@@ -112,7 +118,7 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
       if (known?.state.kind === state.kind) {
         known.state = state;
         if (state.hp < known.hp) known.shudder = SHUDDER.seconds;
-        if (wallLook(state.hp) !== wallLook(known.hp)) known.age = BUMP;
+        if (lookOf(state) !== lookOf({ ...state, hp: known.hp })) known.age = BUMP;
         known.hp = state.hp;
         continue;
       }
@@ -142,7 +148,9 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
     const shake = Math.sin(clock * SHUDDER.rate) * SHUDDER.reach * (Math.max(0, shudder) / SHUDDER.seconds);
     const { wide, tall } = sizeOf(thing);
     turn.setFromEuler(euler.set(shake * 1.2, thing.turn, shake));
-    draw(wallLook(hp), matrix.compose(place.set(at.x + shake, 0, at.z), turn, size.set(wide, tall, wide)));
+    matrix.compose(place.set(at.x + shake, 0, at.z), turn, size.set(wide, tall, wide));
+    if (thing.state.shell) items.draw(shellLook({ ...thing.state, hp }), matrix);
+    else draw(wallLook(hp), matrix);
   }
 
   /** Rails and a small pumpkin across the gap. They grow with the younger of the two walls. */
@@ -155,6 +163,15 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
     turn.setFromEuler(euler.set(0, along === "x" ? 0 : Math.PI / 2, 0));
     place.set((one.at.x + other.at.x) / 2 + shake, 0, (one.at.z + other.at.z) / 2);
     draw("WallJoin", matrix.compose(place, turn, size.set(wide, tall, wide)));
+  }
+
+  /** A tray of glue: less of it with each use, and a slow glisten. */
+  function drawGlue(thing: Thing): void {
+    const { wide, tall } = sizeOf(thing);
+    const left = GLUE.least + (1 - GLUE.least) * (thing.state.hp / GLUE_TRAP.uses);
+    items.draw("GlueTray", matrix.compose(place.set(thing.at.x, 0, thing.at.z), turn.identity(), size.set(wide, tall, wide)));
+    tint.setScalar(1 + (GLUE.shine - 1) * (0.5 + 0.5 * Math.sin(clock * GLUE.rate + thing.state.id)));
+    items.draw("GlueGoo", matrix.compose(place, turn.setFromEuler(euler.set(0, thing.state.id, 0)), size.set(wide * left, tall, wide * left)), tint);
   }
 
   function drawSprinkler(thing: Thing, seconds: number): void {
@@ -194,11 +211,17 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
       if (!thing) return null;
       const { state, at } = thing;
       const isSprinkler = state.kind === "sprinkler";
-      const kind = state.kind === "wall" ? wallLook(thing.hp) : isSprinkler ? "Sprinkler" : "TurretBase";
+      const kind = state.kind === "wall" ? lookOf({ ...state, hp: thing.hp }) : state.kind === "glueTrap" ? "GlueTray" : isSprinkler ? "Sprinkler" : "TurretBase";
       const corner = isSprinkler ? CORNER : 0;
       return { geometry: models.prop(kind), matrix: outline.makeRotationY(thing.turn).setPosition(at.x - corner, 0, at.z - corner) };
     },
-    update(structures: readonly Structure[], slugs: readonly Point[], lamps: number, seconds: number): void {
+    /** `fit` is the turrets' blueprint fitting, if any. */
+    update(structures: readonly Structure[], slugs: readonly Point[], lamps: number, seconds: number, fit: ItemKind | null = null): void {
+      const fitted = fit
+        ? (head: Matrix4) => {
+            items.draw(fit, head);
+          }
+        : undefined;
       clock += seconds;
       for (const mesh of all) mesh.count = 0;
       if (structures !== seen) compare(structures);
@@ -209,7 +232,8 @@ export function createStructures(models: Models, { chewed, spray }: Options) {
         if (thing.leaving !== null && thing.leaving <= 0) things.delete(square);
         else if (thing.state.kind === "wall") drawWall(thing, seconds);
         else if (thing.state.kind === "sprinkler") drawSprinkler(thing, seconds);
-        else thing.turret?.draw(sizeOf(thing), draw, eyes, { slugs, lamps, clock }, seconds);
+        else if (thing.state.kind === "glueTrap") drawGlue(thing);
+        else thing.turret?.draw(sizeOf(thing), draw, eyes, { slugs, lamps, clock, fit: fitted }, seconds);
       }
       for (const join of joins) drawJoin(join);
     },

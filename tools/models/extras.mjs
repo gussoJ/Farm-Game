@@ -9,7 +9,9 @@ const pipe = (color, hoops, width, length, at) => tub(color, hoops, [width, leng
 const BOARD_TOP = 0.055;
 /** A small cutting board, as the chopped dishes in kits.mjs lie on. */
 const board = [...[-1, 0, 1].map((row) => plank("White", [0.66, 0.06, 0.17], [0, 0, row * 0.16])), ...[-1, 1].map((side) => plank("LightWood", [0.51, 0.075, 0.09], [side * 0.3, 0, 0], [0, 90, 0]))];
-const caps = (places) => places.map(([x, z, size]) => shroom("Mushroom_Harvested", [size, size * 0.8, size], [x, BOARD_TOP, z]));
+/** A picked mushroom: in this model the cap is the other material. */
+const picked = (size, at, lean) => ({ from: `${CROPS_PACK}Mushroom_Harvested`, colors: { Mushroom1: "Wood", Red: "White" }, size, at, lean });
+const caps = (places) => places.map(([x, z, size]) => picked([size, size * 0.8, size], [x, BOARD_TOP, z]));
 
 const dishes = {
   // A deep red-brown bowl, chunks of carrot and tomato showing.
@@ -22,7 +24,7 @@ const dishes = {
     pumpkin("Orange", "Green", [0.36, 0.3, 0.36], [0, 0.06, 0]),
     tomato([0.2, 0.18, 0.2], [0.24, 0.06, 0.12]),
     carrot([0.12, 0.42, 0.12], [-0.24, 0.1, 0.06], [0, 0, 80]),
-    shroom("Mushroom_Harvested", [0.22, 0.2, 0.22], [0.06, 0.06, -0.26]),
+    picked([0.22, 0.2, 0.22], [0.06, 0.06, -0.26]),
   ],
   ChoppedStew: [...board, carrot([0.14, 0.44, 0.14], [0.18, BOARD_TOP + 0.07, 0.08], [0, 0, 90]), tomato([0.22, 0.18, 0.22], [-0.16, BOARD_TOP, -0.04]), disc("Orange", 0.15, 0.08, [0.04, BOARD_TOP, -0.12])],
   ChoppedSkillet: [...board, ...caps([[0.16, 0.06, 0.22], [-0.12, 0.08, 0.2], [0.02, -0.12, 0.18]])],
@@ -30,7 +32,7 @@ const dishes = {
     ...board,
     pumpkin("Orange", null, [0.24, 0.2, 0.24], [-0.18, BOARD_TOP, -0.04]),
     tomato([0.16, 0.14, 0.16], [0.08, BOARD_TOP, 0.1]),
-    shroom("Mushroom_Harvested", [0.16, 0.14, 0.16], [0.2, BOARD_TOP, -0.08]),
+    picked([0.16, 0.14, 0.16], [0.2, BOARD_TOP, -0.08]),
     disc("Orange", 0.13, 0.08, [0.02, BOARD_TOP, -0.12]),
   ],
 };
@@ -39,18 +41,25 @@ const dishes = {
 const drops = {
   DropSlime: [{ ...tomato([0.3, 0.24, 0.3]), colors: { Red: "Cyan", DarkGreen: "White" } }, disc("White", 0.08, 0.04, [0.06, 0.18, 0.05])],
   DropFeathers: [{ ...leaves([0.12, 0.42, 0.06], [0, 0.02, 0], [-80, 20, 0]), colors: { Green: "Grey" } }, { ...leaves([0.11, 0.38, 0.06], [0.06, 0.06, 0.04], [-70, 70, 0]), colors: { Green: "Grey" } }, { ...leaves([0.1, 0.34, 0.06], [-0.05, 0.04, 0.03], [-75, -30, 0]), colors: { Green: "White" } }],
-  DropShell: [bowl("DarkGreen", "Grey", [0.38, 0.16, 0.32], [0, 0, 0], [180, 0, 0]), disc("Yellow", 0.1, 0.03, [0, 0.17, 0])],
+  DropShell: [bowl("Grey", "Black", [0.38, 0.2, 0.34], [0, 0.2, 0], [180, 0, 0]), disc("Yellow", 0.4, 0.04, [0, 0.01, 0]), disc("Cyan", 0.1, 0.03, [0.06, 0.2, 0.04])],
 };
+
+/** A beetle's shell, dome up, as wide as `width`, with a gold rim at its foot. */
+const dome = (x, y, width, height, tilt = 0) => [
+  bowl("Grey", "Black", [width, height, width * 1.1], [x, y + height, 0], [180, 0, tilt]),
+  disc("Yellow", width * 1.02, 0.05, [x, y + 0.02, 0], [0, 0, tilt]),
+];
+const SHELL_STAKES = [-0.7, 0.7].map((x) => tub("Wood", "DarkWood", [0.15, 1.0, 0.15], [x, -0.04, 0]));
 
 /** Built from what enemies leave. */
 const built = {
   // A wooden tray of amber glue. The glue itself is drawn apart, so it can shrink as the trap wears out.
-  GlueTray: [...[-0.5, 0.5].map((z) => plank("Wood", [1.16, 0.12, 0.1], [0, 0, z])), ...[-0.55, 0.55].map((x) => plank("Wood", [1.0, 0.12, 0.1], [x, 0, 0], [0, 90, 0]))],
-  GlueGoo: [disc("Yellow", 1.0, 0.06, [0, 0.01, 0]), disc("Orange", 0.3, 0.04, [0.2, 0.05, -0.16]), disc("Orange", 0.22, 0.04, [-0.24, 0.05, 0.18])],
-  // Beetle shells as shields between posts: whole, cracked, and down to one.
-  ShellWall: [...[-0.66, 0.66].map((x) => tub("Wood", "DarkWood", [0.16, 1.1, 0.16], [x, -0.04, 0])), ...[-0.34, 0.34].map((x) => bowl("DarkGreen", "Grey", [0.74, 0.9, 0.5], [x, 0.5, 0], [-90, 0, 0])), plank("Grey", [1.5, 0.12, 0.12], [0, 0.92, 0]), disc("Yellow", 0.14, 0.06, [0, 0.5, 0.22], [90, 0, 0])],
-  ShellWallCracked: [...[-0.66, 0.66].map((x) => tub("Wood", "DarkWood", [0.16, 1.1, 0.16], [x, -0.04, 0])), bowl("DarkGreen", "Grey", [0.74, 0.9, 0.5], [-0.34, 0.5, 0], [-90, 0, 0]), bowl("DarkGreen", "Grey", [0.6, 0.6, 0.44], [0.3, 0.32, 0], [-90, 0, 18]), plank("Grey", [0.8, 0.12, 0.12], [-0.3, 0.9, 0], [0, 0, -6]), disc("DarkWood", 0.2, 0.05, [-0.3, 0.52, 0.2], [90, 0, 0])],
-  ShellWallBroken: [tub("Wood", "DarkWood", [0.16, 0.7, 0.16], [-0.66, -0.04, 0], [0, 0, 10]), tub("Wood", "DarkWood", [0.16, 1.1, 0.16], [0.66, -0.04, 0]), bowl("DarkGreen", "Grey", [0.6, 0.5, 0.42], [-0.1, 0.12, 0.1], [-150, 20, 0]), bowl("DarkGreen", "Grey", [0.3, 0.2, 0.24], [0.4, 0.02, 0.3], [180, 40, 0])],
+  GlueTray: [...[-0.5, 0.5].map((z) => plank("Wood", [1.16, 0.09, 0.1], [0, 0, z])), ...[-0.55, 0.55].map((x) => plank("Wood", [1.0, 0.09, 0.1], [x, 0, 0], [0, 90, 0]))],
+  GlueGoo: [disc("Yellow", 1.0, 0.07, [0, 0.03, 0]), disc("Orange", 0.3, 0.05, [0.2, 0.08, -0.16]), disc("Orange", 0.22, 0.05, [-0.24, 0.08, 0.18]), disc("White", 0.12, 0.04, [0.1, 0.1, 0.2])],
+  // Beetle shells piled into a wall: two domes and one on top, slate with a gold rim, held by stakes. Then two, then one.
+  ShellWall: [...SHELL_STAKES, ...[-0.36, 0.36].flatMap((x) => dome(x, 0, 0.8, 0.78)), ...dome(0, 0.62, 0.66, 0.5)],
+  ShellWallCracked: [...SHELL_STAKES, ...dome(-0.36, 0, 0.8, 0.78), ...dome(0.36, 0, 0.62, 0.5, 14), disc("DarkWood", 0.3, 0.05, [-0.3, 0.7, 0.1], [0, 0, 20])],
+  ShellWallBroken: [SHELL_STAKES[0], ...dome(-0.2, 0, 0.66, 0.42, -12), bowl("Grey", "Black", [0.3, 0.16, 0.3], [0.42, 0.16, 0.36], [180, 40, 0]), bowl("Grey", "Black", [0.24, 0.12, 0.24], [0.5, 0.12, -0.3], [180, 70, 0])],
 };
 
 /** What each blueprint adds to the thing that holds it, in that thing's own frame. */
@@ -85,10 +94,10 @@ const gear = {
   BootLight: [{ ...bowl("Cyan", "White", [0.16, 0.12, 0.26], [0, -0.02, 0.03]) }, leaves([0.04, 0.12, 0.03], [0.07, 0.04, -0.06], [-20, 90, 30])],
   BootGrippy: [bowl("DarkWood", "Grey", [0.17, 0.12, 0.27], [0, -0.02, 0.03]), ...[-0.06, 0.06].map((z) => plank("Grey", [0.18, 0.03, 0.03], [0, -0.03, z + 0.03]))],
   BootMuddy: [tub("DarkWood", "Wood", [0.16, 0.2, 0.2], [0, -0.04, 0.02]), disc("LightWood", 0.12, 0.03, [0.03, 0.12, 0.08], [70, 0, 0])],
-  BeltMedic: [tub("White", "White", [0.5, 0.07, 0.42]), tub("White", "Red", [0.14, 0.12, 0.08], [0, -0.04, 0.22], [90, 0, 0]), plank("Red", [0.08, 0.025, 0.02], [0, 0.0, 0.26]), plank("Red", [0.025, 0.08, 0.02], [0, -0.03, 0.26])],
-  BeltAmmo: [tub("Wood", "Yellow", [0.5, 0.07, 0.42]), ...[-0.1, 0, 0.1].map((x) => carrot([0.05, 0.16, 0.05], [x, -0.06, 0.22]))],
-  BeltChef: [tub("White", "White", [0.5, 0.07, 0.42]), plank("White", [0.32, 0.3, 0.02], [0, -0.17, 0.22]), plank("Red", [0.32, 0.04, 0.025], [0, -0.06, 0.23])],
-  BeltBuilder: [tub("Wood", "DarkWood", [0.5, 0.07, 0.42]), post("Grey", [0.04, 0.18, 0.04], [0.16, -0.08, 0.2]), plank("Grey", [0.12, 0.05, 0.05], [0.16, 0.02, 0.2]), tub("Yellow", "Wood", [0.1, 0.1, 0.08], [-0.14, -0.04, 0.2], [90, 0, 0])],
+  BeltMedic: [tub("Wood", "Wood", [0.42, 0.06, 0.36]), tub("White", "Red", [0.14, 0.12, 0.08], [0, -0.04, 0.22], [90, 0, 0]), plank("Red", [0.08, 0.025, 0.02], [0, 0.0, 0.26]), plank("Red", [0.025, 0.08, 0.02], [0, -0.03, 0.26])],
+  BeltAmmo: [tub("Wood", "Yellow", [0.42, 0.06, 0.36]), ...[-0.1, 0, 0.1].map((x) => carrot([0.05, 0.16, 0.05], [x, -0.06, 0.22]))],
+  BeltChef: [tub("White", "White", [0.42, 0.06, 0.36]), plank("White", [0.32, 0.3, 0.02], [0, -0.17, 0.22]), plank("Red", [0.32, 0.04, 0.025], [0, -0.06, 0.23])],
+  BeltBuilder: [tub("Wood", "DarkWood", [0.42, 0.06, 0.36]), post("Grey", [0.04, 0.18, 0.04], [0.16, -0.08, 0.2]), plank("Grey", [0.12, 0.05, 0.05], [0.16, 0.02, 0.2]), tub("Yellow", "Wood", [0.1, 0.1, 0.08], [-0.14, -0.04, 0.2], [90, 0, 0])],
 };
 
 const place = {
@@ -107,7 +116,7 @@ export const extras = {
   Mushroom_2: [shroom("Mushroom_2", [0.36, 0.36, 0.36])],
   Mushroom_3: [shroom("Mushroom_3", [0.5, 0.5, 0.5])],
   Mushroom_4: [shroom("Mushroom_4", [0.6, 0.6, 0.6]), shroom("Mushroom_3", [0.34, 0.34, 0.34], [0.22, 0, 0.14], [0, 60, 0])],
-  MushroomPicked: [shroom("Mushroom_Harvested", [0.34, 0.3, 0.34])],
+  MushroomPicked: [picked([0.34, 0.3, 0.34])],
   ...dishes,
   ...drops,
   ...built,
