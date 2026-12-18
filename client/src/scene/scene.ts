@@ -235,6 +235,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
   let lastActors: readonly Actor[] = [];
+  let lastFitted: Farm["fitted"] | undefined;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
@@ -436,6 +437,17 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     return new Vector3(x, 1, z);
   }
 
+  /** What a blueprint adds to a shot: dust where a spring stock throws its farmer back, a shove of air off a grumpy turret. */
+  function fittedLook(event: GameEvent): void {
+    const fits = lastFitted;
+    if (event.type === "shot" && event.weapon === "blunderbuss" && fits?.blunderbuss === "springStock") {
+      const farmer = lastActors.find(({ slot }) => slot === event.slot);
+      if (farmer) effects.scuff(farmer, "scuff");
+    } else if (event.type === "turretShot" && fits?.turret === "grumpy") {
+      effects.shove(event, event.angle);
+    }
+  }
+
   /** A farmer clearing a tile swings at the weeds, again and again. */
   function swing(slot: Slot, clearing: readonly Clearing[], seconds: number): void {
     swings[slot] -= seconds;
@@ -506,6 +518,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       if (source === "confirmed") return;
       // Effects first, while whatever died or broke is still where it was.
       effects.react(event, "slot" in event && event.slot === self);
+      fittedLook(event);
       omens.react(event);
       act(event);
     },
@@ -579,6 +592,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const turretFit = frame.fitted?.turret;
       structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null);
       lastActors = actors;
+      lastFitted = frame.fitted;
       farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame) }, seconds);
       workbench.update(kitchen.items, seconds);
       preview.update(frame.build, seconds);

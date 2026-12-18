@@ -18,7 +18,7 @@ export const shellLook = (wall: Pick<Structure, "kind" | "shell" | "hp">): Shell
 /** How any wall looks. */
 export const lookOf = (wall: Pick<Structure, "kind" | "shell" | "hp">): WallLook | ShellLook => (wall.shell ? shellLook(wall) : wallLook(wall.hp));
 
-type Wall = Pick<Structure, "kind" | "square">;
+type Wall = Pick<Structure, "kind" | "square" | "shell">;
 
 /** Two walls side by side. `along` is the way from the first to the second. */
 export interface Join {
@@ -29,7 +29,8 @@ export interface Join {
 
 /** Every pair of neighboring walls once, so they can be drawn as one. Squares at the right edge have no right neighbor. */
 export function wallJoins(structures: readonly Wall[]): readonly Join[] {
-  const walls = new Set(structures.filter(({ kind }) => kind === "wall").map(({ square }) => square));
+  // Shell walls stand alone: the rails and pumpkin between walls are a pumpkin wall's own.
+  const walls = new Set(structures.filter(({ kind, shell }) => kind === "wall" && !shell).map(({ square }) => square));
   return [...walls].flatMap((from) => {
     const beside = (from + 1) % GRID.columns !== 0 && walls.has(from + 1);
     return [

@@ -31,6 +31,8 @@ const BITES = 7;
 const DRIPS = 26;
 /** Bursts of weeds a second off a tile being cleared. */
 const WEEDS_PER_SECOND = 9;
+/** How fast a grumpy turret's shove of air goes, in meters per second. */
+const SHOVE_SPEED = 3.5;
 /** Waist height of a rolling farmer, where the safe trail is drawn, in meters. */
 const DODGE_HEIGHT = 0.6;
 /** A sprint's puff is a smaller scuff. */
@@ -421,6 +423,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     caught(spot: Vector3, material: Material): void {
       glowing.emit(GLOWING.ready, spot);
       if (material === "slime") solid.emit(SOLID.goo, spot);
+    },
+    /** A burst of air pushed out along `angle`, from a grumpy turret. */
+    shove(spot: Point, angle: number): void {
+      push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(SHOVE_SPEED);
+      puffs.emit(PUFFS.blast, above(spot, WALL_MIDDLE * 2), push);
     },
     /** Weeds fly off a tile being cleared. */
     weeding(spot: Point, seconds: number): void {

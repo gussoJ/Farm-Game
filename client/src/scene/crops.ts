@@ -33,7 +33,8 @@ export function createCrops(models: Models, time: { value: number }) {
         const shared = withLooks(models.prop(`${MODEL[crop]}_${stage}`), FIELD_COLUMNS * FIELD_ROWS);
         const mesh = new InstancedMesh(shared.geometry, cropMaterial(shared.geometry, time), FIELD_COLUMNS * FIELD_ROWS);
         looks.set(mesh, shared.looks);
-        mesh.castShadow = true;
+        // Mushrooms sit low in the shade of the trees, and their shadows would cost a draw for each stage.
+        mesh.castShadow = crop !== "mushroom";
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
