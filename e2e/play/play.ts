@@ -127,6 +127,7 @@ async function play(who: Player, options: Options): Promise<void> {
     const way = next.key.startsWith("wall ") ? next.key.split(" ")[1] : undefined;
     if (way && job.acted) walls.set(way, (walls.get(way) ?? 0) + 1);
   }
+  if (eyes.drops() > 0) notes.problem(`the connection to the server dropped ${eyes.drops()} times${eyes.closed() ? " and did not come back" : ""}`);
   await hands.stop();
 }
 
@@ -192,7 +193,8 @@ async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>)
     return null;
   }
   await who.hands.reaction();
-  const bought = await shop(who.page, view);
+  // One shopper is enough: two would spend the farm's shared money twice on the same thing.
+  const bought = who.name === "ann" ? await shop(who.page, view) : null;
   if (bought) await sleep(400);
   await ready.click();
   await sleep(500);
