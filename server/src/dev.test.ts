@@ -17,4 +17,10 @@ describe("a farm started on a later day", () => {
     expect(farm.walls).toBe(10);
     expect(farm.tech.turret).toBe(2);
   });
+
+  it("has as many crops planted as an average pair grows by then, since a night's size follows the crops", () => {
+    const planted = (day: number) => gearedFor(newFarm(1), day).tiles.filter((tile) => tile.crop).length;
+
+    expect([planted(4), planted(10)]).toEqual([22, 34]);
+  });
 });
