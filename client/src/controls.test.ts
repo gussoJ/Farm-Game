@@ -36,7 +36,20 @@ test("after a reload the player still holds what they held", () => {
   controls.takeUp("mortar");
   controls.resend();
 
-  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "tool", tool: "mortar" });
+  expect(send).toHaveBeenCalledWith({ type: "tool", tool: "mortar" });
+});
+
+test("when the server is heard again it is told the interact key is up, unless it is held, since it may have missed the release", () => {
+  const { keys, send, controls } = setUp();
+  const release = { type: "interact", down: false, tile: null, dish: null };
+
+  controls.resend();
+  expect(send).toHaveBeenCalledWith(release);
+
+  keys.press("KeyE");
+  send.mockClear();
+  controls.resend();
+  expect(send).not.toHaveBeenCalledWith(release);
 });
 
 test("pausing lets go of the interact key", () => {
