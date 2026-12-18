@@ -2,7 +2,7 @@ import { along, angleTo, type Moved, moveToward, pushed } from "./enemies";
 import { routeTo } from "./route";
 import { distance, type Farm, type Lob, nearest, type Player, type Point, type Spitter, type SpitterAct, type Structure } from "./state";
 import { choose, playerOptions } from "./targets";
-import { SLOWED_SPEED, SPITTER, TARGETS } from "./tuning";
+import { FARM_HALF_SIZE, SLOWED_SPEED, SPITTER, TARGETS } from "./tuning";
 import { squareCenter } from "./world";
 
 /** What a spitter sees this tick. */
@@ -59,12 +59,16 @@ function creepTo(moved: Moved, spitter: Spitter, goal: Point, seconds: number): 
   return withSpitter(moved, { ...creeping, x, z, angle: angleTo(spitter, next) });
 }
 
+const isOutside = ({ x, z }: Point): boolean => Math.max(Math.abs(x), Math.abs(z)) > FARM_HALF_SIZE;
+
 /** Keeps between SPITTER.nearest and SPITTER.farthest from its prey, and spits when rested. Else it goes for turrets. */
 const creep: ActStep = (moved, spitter, scene, seconds) => {
   const prey = preyOf(moved.farm, spitter, scene);
   const isRested = spitter.since >= SPITTER.spitRest;
   if (prey) {
     const gap = distance(prey, spitter);
+    // Outside the fence it comes in first, so it never spits from the dark beyond the farm.
+    if (isOutside(spitter)) return creepTo(moved, spitter, prey, seconds);
     if (gap < SPITTER.nearest) return backOff(moved, spitter, prey, seconds);
     if (isRested && gap <= SPITTER.spitRange) return startSwell(moved, spitter, angleTo(spitter, prey));
     const turret = gap > SPITTER.turretSight ? turretOf(moved.farm, spitter) : undefined;

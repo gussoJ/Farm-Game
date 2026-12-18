@@ -373,6 +373,17 @@ test("frees the seat of a player who went silent, and keeps the one still there"
   expect(here.closedWith).toBeNull();
 });
 
+test("keeps both players when the server itself stalled, since their messages could not be heard meanwhile", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  startDay(ann, bob);
+
+  vi.setSystemTime(Date.now() + SILENT_LIMIT_MS * 2);
+  vi.advanceTimersByTime(100);
+
+  expect([ann.closedWith, bob.closedWith]).toEqual([null, null]);
+});
+
 test("disconnects a forgotten tab that only sends heartbeats, so the farm stops running", () => {
   const forgotten = join("ann");
 

@@ -44,6 +44,15 @@ describe("the spitter", () => {
     expect(distance(spitterIn(after), playerIn(after, 0))).toBeGreaterThanOrEqual(SPITTER.nearest - 0.5);
   });
 
+  test("outside the fence comes in before it spits, so it is never a sniper in the dark", () => {
+    const start = night([aSpitter({ x: 25, z: -9.6, since: SPITTER.spitRest })], { x: 17.5, z: -9.6 });
+
+    const frames = film(start, 1);
+
+    expect(frames.some((frame) => frame.events.some((event) => event.type === "swelled"))).toBe(false);
+    expect(spitterIn(frames.at(-1) ?? start).x).toBeLessThan(25 - 0.5);
+  });
+
   test("swells, then spits a glob that lands where a walking player will be", () => {
     const start = night([aSpitter({ x: -7, z: -6, since: SPITTER.spitRest })], { x: 0, z: -6, input: { x: 0, z: 1 }, velocity: { x: 0, z: 2 } });
 
