@@ -22,7 +22,7 @@ export function gearedFor(farm: Farm, day: number): Farm {
     byproducts: { carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) },
     seeds: { ...farm.seeds, carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
     walls: late(3, 2 + day),
-    tiles: farm.tiles.map((tile, index) => (tile.crop || index >= plantedBy(day) ? tile : { crop: "carrot", grown: 0, watered: false })),
+    tiles: farm.tiles.map((tile, index) => (tile.crop || index >= plantedBy(day) ? tile : { ...tile, crop: "carrot" as const, grown: 0, watered: false })),
     tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan: day >= 4 ? 1 : 0 },
   };
 }
