@@ -67,10 +67,12 @@ function weigh(kind: EnemyKind, enemy: Poised, { gun, angle }: Blow): Weighed {
 function shaken<T extends Poised>(kind: EnemyKind, enemy: T, poise: number, blow: Blow): { readonly next: T; readonly staggers: boolean } {
   const most = POISE.most[kind];
   const isClose = (blow.gun.staggersWithin ?? 0) > 0 && blow.from !== undefined && distance(blow.from, enemy) <= (blow.gun.staggersWithin ?? 0);
-  const left = (enemy.poise ?? most) - poise;
-  const staggers = most > 0 && (enemy.staggered ?? 0) === 0 && (left <= 0 || isClose);
+  const staggered = enemy.staggered ?? 0;
+  // Staggered, it keeps the poise the stagger filled, or the first hit after it is up would stagger it again.
+  const left = (enemy.poise ?? most) - (staggered > 0 ? 0 : poise);
+  const staggers = most > 0 && staggered === 0 && (left <= 0 || isClose);
   // A stagger fills poise again, ready for the next one.
-  const next = { ...enemy, sinceHit: 0, poise: staggers ? most : Math.max(0, left), staggered: staggers ? POISE.stagger : (enemy.staggered ?? 0) };
+  const next = { ...enemy, sinceHit: 0, poise: staggers ? most : Math.max(0, left), staggered: staggers ? POISE.stagger : staggered };
   return { next, staggers };
 }
 
