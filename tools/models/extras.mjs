@@ -91,8 +91,8 @@ const fittings = {
 
 /** Worn: boots over each foot and a belt round the middle, in the bone's own frame and size. */
 const gear = {
-  BootLight: [{ ...bowl("Cyan", "White", [0.16, 0.12, 0.26], [0, -0.02, 0.03]) }, leaves([0.04, 0.12, 0.03], [0.07, 0.04, -0.06], [-20, 90, 30])],
-  BootGrippy: [bowl("DarkWood", "Grey", [0.17, 0.12, 0.27], [0, -0.02, 0.03]), ...[-0.06, 0.06].map((z) => plank("Grey", [0.18, 0.03, 0.03], [0, -0.03, z + 0.03]))],
+  BootLight: [bowl("Cyan", "White", [0.16, 0.12, 0.26], [0, -0.02, 0.03]), tub("Cyan", "White", [0.13, 0.12, 0.13], [0, 0.02, -0.03]), leaves([0.04, 0.12, 0.03], [0.07, 0.04, -0.06], [-20, 90, 30])],
+  BootGrippy: [bowl("DarkWood", "Grey", [0.17, 0.12, 0.27], [0, -0.02, 0.03]), tub("DarkWood", "Red", [0.14, 0.14, 0.14], [0, 0.02, -0.03]), ...[-0.06, 0.06].map((z) => plank("Grey", [0.18, 0.03, 0.03], [0, -0.03, z + 0.03]))],
   BootMuddy: [tub("DarkWood", "Wood", [0.16, 0.2, 0.2], [0, -0.04, 0.02]), disc("LightWood", 0.12, 0.03, [0.03, 0.12, 0.08], [70, 0, 0])],
   BeltMedic: [tub("Wood", "Wood", [0.42, 0.06, 0.36]), tub("White", "Red", [0.14, 0.12, 0.08], [0, -0.04, 0.22], [90, 0, 0]), plank("Red", [0.08, 0.025, 0.02], [0, 0.0, 0.26]), plank("Red", [0.025, 0.08, 0.02], [0, -0.03, 0.26])],
   BeltAmmo: [tub("Wood", "Yellow", [0.42, 0.06, 0.36]), ...[-0.1, 0, 0.1].map((x) => carrot([0.05, 0.16, 0.05], [x, -0.06, 0.22]))],

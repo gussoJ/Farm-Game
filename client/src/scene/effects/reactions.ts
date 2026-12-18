@@ -341,6 +341,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "glued":
         solid.emit(SOLID.glue, above(event, SOIL));
         break;
+      // The customer's gift is left in the crate.
+      case "gifted":
+        solid.emit(SOLID.confetti, above(KITCHEN.crate, COUNTER_TOP));
+        glowing.emit(GLOWING.ready, at);
+        break;
       case "boughtBlueprint":
       case "boughtGear":
         glowing.emit(GLOWING.ready, hands(event.slot, at));
