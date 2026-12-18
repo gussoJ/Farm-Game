@@ -3,6 +3,9 @@ import type { Farm } from "../../shared/state";
 /** Up to three levels, one more every `every` days from `from`. */
 const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));
 
+/** Crops an average pair has planted by the morning of `day`, as the balance runs found. */
+const plantedBy = (day: number): number => (day <= 4 ? 6 + 4 * day : 14 + 2 * day);
+
 /**
  * A new farm as a pair of average players would have it on the morning of `day`, for trying later nights by hand or with
  * e2e/play. Local testing only, through DEV_START_DAY.
@@ -19,6 +22,7 @@ export function gearedFor(farm: Farm, day: number): Farm {
     byproducts: { carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) },
     seeds: { carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
     walls: late(3, 2 + day),
+    tiles: farm.tiles.map((tile, index) => (tile.crop || index >= plantedBy(day) ? tile : { crop: "carrot", grown: 0, watered: false })),
     tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan: day >= 4 ? 1 : 0 },
   };
 }
