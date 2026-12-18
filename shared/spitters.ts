@@ -17,7 +17,8 @@ type ActStep = (moved: Moved, spitter: Spitter, scene: Scene, seconds: number) =
 const SPIT_SHOWN = 0.3;
 
 function become(spitter: Spitter, act: SpitterAct, changes: Partial<Spitter> = {}): Spitter {
-  return { ...spitter, ...changes, act, since: 0 };
+  // The act starts from nothing unless `changes` says how far in it is: back from a hurt it is rested already.
+  return { ...spitter, since: 0, ...changes, act };
 }
 
 function withSpitter(moved: Moved, next: Spitter): Moved {
