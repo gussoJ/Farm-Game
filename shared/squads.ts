@@ -19,14 +19,14 @@ const FROM_DAY: Readonly<Record<SquadKind, number>> = {
  */
 const FAVOURED: Readonly<Record<NightKind, readonly SquadKind[]>> = {
   swarm: ["screen"],
-  pincer: ["crossfire", "bait", "ram"],
+  pincer: ["bait", "ram"],
   raid: ["heist"],
   hunt: ["heist"],
   siege: ["ram", "crossfire"],
 };
 const ALL: readonly SquadKind[] = ["ram", "crossfire", "heist", "bait", "screen"];
 /** Days from which the later waves bring their most squads. */
-const FULL_SQUADS_DAY = 8;
+const FULL_SQUADS_DAY = 7;
 
 /** The elite that ends tonight: Old Ironback on day 5, 15, 25..., the Magpie Queen on day 10, 20... */
 export function eliteOf(day: number): EliteId | undefined {
