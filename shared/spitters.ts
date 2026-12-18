@@ -76,8 +76,10 @@ const creep: ActStep = (moved, spitter, scene, seconds) => {
     return gap > SPITTER.farthest ? creepTo(moved, spitter, prey, seconds) : withSpitter(moved, spitter);
   }
   const turret = turretOf(moved.farm, spitter);
-  if (!turret) return withSpitter(moved, spitter);
-  if (distance(turret, spitter) > SPITTER.spitRange) return creepTo(moved, spitter, turret, seconds);
+  // Nobody in sight and nothing to jam: it goes looking, or it would hold up the waves and the dawn from the trees.
+  const goal = turret ?? nearest(spitter, scene.standing);
+  if (!goal) return withSpitter(moved, spitter);
+  if (!turret || distance(turret, spitter) > SPITTER.spitRange) return creepTo(moved, spitter, goal, seconds);
   return isRested ? startSwell(moved, spitter, angleTo(spitter, turret)) : withSpitter(moved, spitter);
 };
 
