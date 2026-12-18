@@ -3,7 +3,7 @@ import { clampToFarm } from "./movement";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
 import { nextRandom } from "./random";
-import type { CropId, Crow, EliteId, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
+import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
 import { ENTRANCES, entranceById } from "./world";
 import {
   CROW,
