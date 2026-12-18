@@ -1,6 +1,7 @@
 // Picking: no aim needed, ripe crops in reach come one after another while E is held, a quick run climbs a scale,
 // and a row of three or more of the same crop comes up together.
 import { isReady } from "./field";
+import { stepClearing, stopClearing } from "./land";
 import { store } from "./quality";
 import { cleared, qualityOf } from "./soil";
 import { distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
@@ -88,8 +89,9 @@ export function startPicking(world: World, player: Player, tile: number): World 
 
 /** E let go. The streak stays for a moment, for a quick press on the next crop. */
 export function stopPicking(world: World, slot: Slot): World {
-  const picker = world.farm.pickers.find((each) => each.slot === slot);
-  return picker?.holding ? withPicker(world, { ...picker, holding: false }) : world;
+  const released = stopClearing(world, slot);
+  const picker = released.farm.pickers.find((each) => each.slot === slot);
+  return picker?.holding ? withPicker(released, { ...picker, holding: false }) : released;
 }
 
 /** Each tick: whoever holds E picks the next ripe crop in reach when it is time; old streaks run out. */
@@ -103,5 +105,5 @@ export function stepPickers(world: World, seconds: number): World {
     }
     const next = picker.wait <= 0 ? ripeInReach(now, player, null) : null;
     return next === null ? withPicker(now, picker) : harvestAt(withPicker(now, picker), player.slot, next);
-  }, world);
+  }, stepClearing(world, seconds));
 }

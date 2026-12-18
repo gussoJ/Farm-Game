@@ -23,12 +23,14 @@ import {
   type SeedId,
   type Slot,
   type Sowable,
+  type LandId,
   type TechId,
   type Tool,
   type World,
 } from "./state";
 import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
+import { buyLand } from "./land";
 import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
@@ -62,7 +64,8 @@ export type Action =
   | ({ readonly type: "ping" } & Point)
   | { readonly type: "ready"; readonly ready: boolean }
   | { readonly type: "buy"; readonly crop: SeedId; readonly count: number }
-  | { readonly type: "buyTech"; readonly tech: TechId };
+  | { readonly type: "buyTech"; readonly tech: TechId }
+  | { readonly type: "buyLand"; readonly land: LandId };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
@@ -141,6 +144,7 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "uproot":
     case "find":
     case "mend":
+    case "clear":
       return doFarm(world, player, interaction);
     case "finish":
       return finish(world, player, interaction.enemy, interaction.id);
@@ -223,6 +227,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return buySeeds(world, slot, action.crop, action.count);
     case "buyTech":
       return buyTech(world, slot, action.tech);
+    case "buyLand":
+      return buyLand(world, slot, action.land);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

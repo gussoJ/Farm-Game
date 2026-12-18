@@ -4,6 +4,7 @@ import {
   type Axis,
   type Buildable,
   type DishId,
+  type LandId,
   NO_DISHES,
   NO_SEEDS,
   type Recipe,
@@ -13,7 +14,7 @@ import {
   type TechId,
   type Tool,
 } from "./state";
-import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
+import { LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
 
 export type ClientMessage =
   /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
@@ -70,6 +71,7 @@ const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: 
 const isBuildable = isOneOf(BUILDABLES);
 const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
+const isLand = isOneOf<LandId>(LAND);
 const isSeed = isOneOf<SeedId>(NO_SEEDS);
 const isSowable = (value: unknown): value is Sowable => value === "compost" || isSeed(value);
 const isDish = isOneOf<DishId>(NO_DISHES);
@@ -101,7 +103,7 @@ function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Acti
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech } = fields;
+  const { recipe, item, square, tech, land } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -139,6 +141,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isSeed(crop) && isWhole(count) ? { type, crop, count } : null;
     case "buyTech":
       return isTech(tech) ? { type, tech } : null;
+    case "buyLand":
+      return isLand(land) ? { type, land } : null;
     default:
       return null;
   }

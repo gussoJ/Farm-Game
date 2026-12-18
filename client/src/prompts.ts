@@ -79,6 +79,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "mend":
       return tap("Mend the wall with a branch");
+    case "clear":
+      return { text: "Clear the weeds", hold: true, usable: true, progress: 0 };
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -116,6 +118,7 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "compost":
       return COMPOST_HEAP;
     case "uproot":
+    case "clear":
       return tileCenter(use.tile);
     case "find":
       return view.finds.find((each) => each.id === use.id);

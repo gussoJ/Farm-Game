@@ -2,6 +2,7 @@
 // pulling up defensive plants, and the things that lie about by day.
 import { isReady } from "./field";
 import { ripeInReach, startPicking } from "./harvest";
+import { isSowable, overgrownInReach, startClearing } from "./land";
 import { cleared, ripen } from "./soil";
 import { type CropId, distance, type Farm, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
 import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH, WALL } from "./tuning";
@@ -13,7 +14,8 @@ export type FarmInteraction =
   | { readonly kind: "compost" }
   | { readonly kind: "uproot"; readonly tile: number }
   | { readonly kind: "find"; readonly id: number }
-  | { readonly kind: "mend"; readonly wall: number };
+  | { readonly kind: "mend"; readonly wall: number }
+  | { readonly kind: "clear"; readonly tile: number };
 
 const isCrop = (seed: SeedId): seed is CropId => seed in CROPS;
 
@@ -31,7 +33,7 @@ export function sow(world: World, player: Player, index: number, what: Sowable):
   if (!tile || !tileInReach(player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
-  if (tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0) return world;
+  if (tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0 || !isSowable(farm, tile, index)) return world;
   const planted: Tile = isCrop(what)
     ? { ...cleared(tile), crop: what }
     : { ...cleared(tile), guard: { kind: what, uses: DEFENSES[what].uses } };
@@ -138,6 +140,8 @@ export function farmInteraction(world: World, player: Player, pointed: number | 
   if (ripe !== null) return { kind: "harvest", tile: ripe };
   const guarded = pointed === null ? undefined : farm.tiles[pointed];
   if (pointed !== null && guarded?.guard && tileInReach(player, pointed)) return { kind: "uproot", tile: pointed };
+  const overgrown = overgrownInReach(world, player, pointed);
+  if (overgrown !== null) return { kind: "clear", tile: overgrown };
   const wall = farm.branches > 0 && farm.phase !== "morning" ? damagedWallInReach(farm, player) : null;
   return wall && { kind: "mend", wall: wall.id };
 }
@@ -154,5 +158,7 @@ export function doFarm(world: World, player: Player, interaction: FarmInteractio
       return take(world, player, interaction.id);
     case "mend":
       return mend(world, player, interaction.wall);
+    case "clear":
+      return startClearing(world, player, interaction.tile);
   }
 }
