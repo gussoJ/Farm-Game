@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import type { Farm, Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { MORTAR, WORKBENCH } from "../../shared/tuning";
+import { MAX_MESSAGES_PER_SECOND, MORTAR, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -140,6 +140,34 @@ describe("on the farm", () => {
     frame(2000, built);
     expect(send).toHaveBeenLastCalledWith({ type: "pickUp", square });
     expect(self.hp).toBeGreaterThan(0);
+  });
+
+  test("a click sends where it aims once, and not again while neither the mouse nor the player has moved", () => {
+    const { controls, send, frame, point, click, self } = play();
+    controls.pick("shooter");
+    point({ x: self.x + 3, z: self.z });
+
+    for (const now of [2000, 2200]) {
+      click();
+      frame(now);
+      frame(now + 20);
+    }
+
+    expect(send.mock.calls.filter(([{ type }]) => type === "aim")).toHaveLength(1);
+  });
+
+  test("a second of the fastest clicking while turning takes at most half of what the server allows, so walking, dodging and a bunched-up connection fit too", () => {
+    const { controls, send, frame, point, click, self } = play();
+    controls.pick("shooter");
+    send.mockClear();
+
+    for (let ms = 0; ms < 1000; ms += 20) {
+      point({ x: self.x + 3 * Math.cos(ms / 100), z: self.z + 3 * Math.sin(ms / 100) });
+      if (ms % 100 === 0) click();
+      frame(5000 + ms);
+    }
+
+    expect(send.mock.calls.length).toBeLessThanOrEqual(MAX_MESSAGES_PER_SECOND / 2);
   });
 
   test("a player who is down pings themselves, whatever the mouse is over", () => {

@@ -786,7 +786,7 @@ export const JOIN_LIMIT_MS = 10_000;
 export const SAVE_EVERY_MS = 30_000;
 /** Longest display name, in characters. */
 export const MAX_NAME_LENGTH = 16;
-/** Messages per second before a connection is cut off. Normal play stays well under this. */
-export const MAX_MESSAGES_PER_SECOND = 40;
+/** Messages per second before a connection is cut off. The fastest clicking while turning sends 30; walking, dodging and a connection that bunches messages up need the rest. */
+export const MAX_MESSAGES_PER_SECOND = 60;
 /** Longest client message the server will parse, in characters. */
 export const MAX_MESSAGE_LENGTH = 256;

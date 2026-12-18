@@ -138,7 +138,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Pulls the trigger, making sure the server knows exactly where the first seed should go. */
   const startShooting = (angle: number | null, far: number, now: number) => {
     if (shooting) return;
-    if (angle !== null) {
+    // An aim the server already has is not worth one of the few messages it allows each second.
+    if (angle !== null && (angle !== sentAngle || far !== sentFar)) {
       sentAngle = angle;
       sentAngleAt = now;
       sentFar = far;
