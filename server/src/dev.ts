@@ -1,4 +1,5 @@
 import type { Farm } from "../../shared/state";
+import { isTileOpen } from "../../shared/world";
 
 /** Up to three levels, one more every `every` days from `from`. */
 const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));
@@ -13,6 +14,7 @@ const plantedBy = (day: number): number => (day <= 4 ? 6 + 4 * day : 14 + 2 * da
 export function gearedFor(farm: Farm, day: number): Farm {
   if (day <= 1) return farm;
   const late = (from: number, amount: number) => (day >= from ? amount : 0);
+  const isSown = (index: number) => index < plantedBy(day) && isTileOpen(index, farm.land);
   return {
     ...farm,
     day,
@@ -22,7 +24,7 @@ export function gearedFor(farm: Farm, day: number): Farm {
     byproducts: { ...farm.byproducts, carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) },
     seeds: { ...farm.seeds, carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
     walls: late(3, 2 + day),
-    tiles: farm.tiles.map((tile, index) => (tile.crop || index >= plantedBy(day) ? tile : { ...tile, crop: "carrot" as const, grown: 0, watered: false })),
+    tiles: farm.tiles.map((tile, index) => (tile.crop || !isSown(index) ? tile : { ...tile, crop: "carrot" as const, grown: 0, watered: false })),
     tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan: day >= 4 ? 1 : 0 },
   };
 }

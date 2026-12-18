@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newFarm } from "../../shared/state";
+import { isTileOpen } from "../../shared/world";
 import { gearedFor } from "./dev";
 
 describe("a farm started on a later day", () => {
@@ -22,5 +23,11 @@ describe("a farm started on a later day", () => {
     const planted = (day: number) => gearedFor(newFarm(1), day).tiles.filter((tile) => tile.crop).length;
 
     expect([planted(4), planted(10)]).toEqual([22, 34]);
+  });
+
+  it("plants nothing on land that is not bought, however late the day", () => {
+    const farm = gearedFor(newFarm(1), 30);
+
+    expect(farm.tiles.every((tile, index) => tile.crop !== "carrot" || isTileOpen(index, farm.land))).toBe(true);
   });
 });
