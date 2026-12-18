@@ -152,7 +152,8 @@ const queenCircle: ActStep = (moved, queen, seconds) => {
 /** Low along her marks, snatching each crop as she passes and hurting whoever stands under her; then away. */
 const sweep: ActStep = (moved, queen, seconds) => {
   const [target, ...rest] = (queen.marks ?? []).filter((tile) => hasCrop(moved.farm, tile));
-  // One pass is all she takes; she is worth five crows at most.
+  // Unhurt, she comes round once more, so a pair always gets to meet her.
+  if (target === undefined && queen.hp === QUEEN.hp && !queen.again) return withCrow(moved, become(queen, "circle", { target: null, marks: [], again: true }));
   if (target === undefined) return withCrow(moved, become(queen, "leave", { target: null, marks: [], full: true }));
   const next = fly(queen, tileCenter(target), CROW.diveSpeed, QUEEN.skimHeight, seconds);
   const hazard = { x: next.x, z: next.z, radius: QUEEN.radius, damage: CROW.diveDamage, by: queen.id, angle: next.angle };

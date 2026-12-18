@@ -22,7 +22,7 @@ function film(start: World, seconds: number): readonly World[] {
 
 describe("the Magpie Queen", () => {
   test("marks three crops at once and takes all three in one pass, never landing", () => {
-    const frames = film(haunted(), 30);
+    const frames = film(haunted({ hp: QUEEN.hp - 1 }), 30);
     const events = frames.flatMap((frame) => frame.events);
     const firstStole = events.findIndex((event) => event.type === "stole");
 
@@ -30,6 +30,18 @@ describe("the Magpie Queen", () => {
     expect(events.filter((event) => event.type === "stole")).toHaveLength(QUEEN.marks);
     expect(frames.every((frame) => frame.farm.crows.every((crow) => crow.height > 0.5))).toBe(true);
     expect(frames.some((frame) => frame.farm.crows.some((crow) => crow.act === "peck"))).toBe(false);
+  });
+
+  test("comes round for a second pass when nobody hit her on the first, so a pair always gets to meet her", () => {
+    const stolen = film(haunted(), 60).flatMap((frame) => frame.events).filter((event) => event.type === "stole");
+
+    expect(stolen).toHaveLength(field.filter((tile) => tile.crop).length);
+  });
+
+  test("leaves after her pass once she has been hit", () => {
+    const stolen = film(haunted({ hp: QUEEN.hp - 1 }), 60).flatMap((frame) => frame.events).filter((event) => event.type === "stole");
+
+    expect(stolen).toHaveLength(QUEEN.marks);
   });
 
   test("is not scared off by a hit, unlike a crow", () => {

@@ -230,6 +230,7 @@ export class FarmServer extends Server<Env> {
   }
 
   private drop(id: string, code: number, reason: string): void {
+    console.warn(`Closed a connection: ${reason}`);
     this.getConnection(id)?.close(code, reason);
     this.remove(id);
   }

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { eatersOf, planNight, split } from "./nights";
-import { enemiesTonight } from "./phases";
+import { eatersOf, planNight, spawnSlugs, split } from "./nights";
+import { enemiesTonight, slugSpeed } from "./phases";
 import { stepWorld } from "./simulation";
 import { EMPTY_TILE, type Farm, type GameEvent, type Night, type Tile, type World } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
+import { CROWS_FROM_DAY, PINCER_LATE, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
 const away = { x: 11, z: -11 };
 const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
@@ -36,6 +36,20 @@ describe("a night's plan", () => {
     const mean = (list: readonly number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
 
     expect(mean(slugs("swarm"))).toBeGreaterThan(mean(slugs("pincer")));
+  });
+
+  test("as a swarm sends only slugs that go for the crops, so letting it through costs the harvest", () => {
+    const swarms = Array.from({ length: 30 }, (_, seed) => planNight(farmOn(6, 24, { random: seed + 1 }))[0]).filter((night) => night.kind === "swarm");
+
+    expect(swarms.length).toBeGreaterThan(0);
+    expect(swarms.flatMap((night) => night.waves.flatMap((wave) => wave.slugs)).every((temper) => temper === "greedy")).toBe(true);
+  });
+
+  test("as a pincer sends the second side a few seconds later, so a pair can turn from one side to the other", () => {
+    const secondOn = (kind: "pincer" | "raid") => spawnSlugs(farmOn(6, 24, { tonight: { kind, waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["greedy", "greedy"] }).slugs[1];
+    const out = (slug: { x: number; z: number } | undefined) => Math.hypot(slug?.x ?? 0, slug?.z ?? 0);
+
+    expect(out(secondOn("pincer")) - out(secondOn("raid"))).toBeGreaterThan(PINCER_LATE * slugSpeed(farmOn(6)) * 0.6);
   });
 
   test("is never the same kind twice in a row after that", () => {
