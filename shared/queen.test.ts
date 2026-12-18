@@ -4,7 +4,7 @@ import { stepWorld } from "./simulation";
 import { queenAt } from "./squads";
 import type { Gun, Tile, World } from "./state";
 import { bareFarm, QUIET_NIGHT, testWorld } from "./testWorld";
-import { CROW, QUEEN, TICK_HZ } from "./tuning";
+import { CROW, ELITE_REWARD, QUEEN, TICK_HZ } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const away = { x: 11, z: -11 };
@@ -50,6 +50,16 @@ describe("the Magpie Queen", () => {
     const { farm } = strikeEnemy(world.farm, world.players, queen?.id ?? 0, { gun: SEED, angle: 0, slot: 0 });
 
     expect(farm.crows[0]?.act).toBe("mark");
+  });
+
+  test("shot down, pays what an elite is worth", () => {
+    const world = haunted({ act: "mark", height: CROW.markHeight, marks: [0, 1, 2], target: 0 });
+    const [queen] = world.farm.crows;
+
+    const { farm } = strikeEnemy(world.farm, world.players, queen?.id ?? 0, { gun: { ...SEED, damage: QUEEN.hp }, angle: 0, slot: 0 });
+
+    expect(farm.crows).toHaveLength(0);
+    expect(farm.money).toBe(world.farm.money + ELITE_REWARD.money);
   });
 
   test("at half health hangs still and low a moment, then calls two crows", () => {
