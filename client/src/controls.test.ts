@@ -82,7 +82,8 @@ describe("on the farm", () => {
     const world = testWorld({ farm, one });
     const all = setUp();
     const self = playerIn(world, 0);
-    const frame = (now = 1000, changes: Partial<Farm> = {}) => all.controls.update({ ...viewOf(world, 0), ...changes }, self, self, now);
+    const frame = (now = 1000, changes: Partial<Farm> = {}, body: Partial<Player> = {}) =>
+      all.controls.update({ ...viewOf(world, 0), ...changes }, { ...self, ...body }, self, now);
     frame();
     all.send.mockClear();
     return { ...all, frame, self };
@@ -181,6 +182,35 @@ describe("on the farm", () => {
     }
 
     expect(send.mock.calls.length).toBeLessThanOrEqual(MAX_MESSAGES_PER_SECOND / 2);
+  });
+
+  test("a click made while down is forgotten, as the server forgets it, and does not go off when the player is helped up", () => {
+    const { controls, frame, click } = play({ hp: 0 });
+    controls.pick("shooter");
+    click();
+    expect(frame(1000).fired).toBe(false);
+
+    expect(frame(1020, {}, { hp: 1 }).fired).toBe(false);
+  });
+
+  test("a click made in a dodge goes off when the dodge ends", () => {
+    const { controls, frame, click } = play();
+    controls.pick("shooter");
+    click();
+    expect(frame(1000, {}, { roll: 3 }).fired).toBe(false);
+
+    expect(frame(1020).fired).toBe(true);
+  });
+
+  test("a click waiting for a dodge to end is dropped by switching weapons, as the server drops it", () => {
+    const { controls, frame, click } = play();
+    controls.pick("crossbow");
+    click();
+    frame(1000, {}, { roll: 3 });
+
+    controls.pick("shooter");
+
+    expect(frame(1020).fired).toBe(false);
   });
 
   test("a player who is down pings themselves, whatever the mouse is over", () => {

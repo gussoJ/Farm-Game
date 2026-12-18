@@ -151,6 +151,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (next === tool) return;
     shooting = false;
     trigger.release();
+    // The server drops a remembered click when the tool changes. One it has yet to hear of belongs to the new tool.
+    if (!clicked) trigger.forget();
     tool = next;
     remembered.set(slotOf(tool), tool);
     send({ type: "tool", tool });
@@ -327,7 +329,10 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         else shoot(false);
         const gun = gunOf(tool, view);
-        fired = gun !== null && trigger.frame(now, canFire(view, self, tool), gun.cooldown);
+        const able = canFire(view, self, tool);
+        // The server never takes a click it cannot fire, except in a dodge, which only makes it wait.
+        if (!able && self.roll === 0) trigger.forget();
+        fired = gun !== null && trigger.frame(now, able, gun.cooldown);
       } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
         const use: Action & { type: "use" } =
           tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
