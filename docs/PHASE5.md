@@ -1,99 +1,82 @@
-# Phase 5: the long run
+# Phase 5: the farm remembers
 
-How phase 5 of `docs/DIRECTION.md` is built, on top of phases 1 to 4. Same rules: numbers are starting values in `shared/tuning.ts`, every attack can be seen coming, health stays modest, and turrets and machines never win a night alone.
+The first part of the long run, on top of phases 1 to 4. It is built first because everything after it reads what it counts. The rest of the earlier phase 5 plan moved, with its numbers: nights to phase 6, pests to 8, machines to 10, elites to 11, events to 12. `docs/ROADMAP.md` has the whole list. Numbers are starting values in `shared/tuning.ts`.
 
-**The test for this phase:** on day 25 a pair still makes a choice every morning and every dusk that they did not make on day 10, and no night can be won by building alone.
+**The test for this phase:** after any night both players can say how it went, and within five days a pair opens the book unasked and can name the record they are chasing.
 
-## 1. Four new pests, each a new problem
+## 1. What the farm counts
 
-At most one new kind on a night until day 15, then two. The squads of phase 2 take them in.
+Fourteen counters, kept in the save from the day this goes live. A day that was not counted never comes back, and these names stay in every save for good. So the list is short, holds only things the rules of phase 4 can already count, and is frozen when step 1 is joined.
 
-* **Mole** (from day 7). It does not care about the fence. It travels underground as a mound of earth that moves at 1.5 m/s and can always be seen. It comes up next to a crop or a structure inside the farm. For 1.2 s it sits there blinking, which is its weak point. Then it bites: a crop is gone, or a structure takes 30. It goes back under and picks the next target. 50 health. A mortar burst on the mound, or E while standing on it, pushes it up staggered. It teaches the pair to look inward.
-* **Harvester pest** (from day 9). A fast beetle-mouse that ignores players. It goes for the best ripe crop (golden first), takes it in 2 s and runs for the nearest way out at 5 m/s. 35 health. Killed before it leaves, it drops the crop and, one time in three, a golden seed. It is the "drop everything" target.
-* **Nest builder** (from day 12). It walks to the quietest spot at least 10 m from both players and builds a nest in 6 s, a stack that visibly grows. The nest has 80 health and lets out a small slug (20 health) every 8 s until it is broken. The builder has 30 health and backs away from players. The choice is between the builder and the nest.
-* **Saboteur** (from day 14). A weasel that comes in on the side where neither player is. It goes for turrets, sprinklers, lanterns, carts and the farmhand. It does no damage: a touch stops the machine for 10 s, shown by sparks and a crooked hat. 25 health, quick, flees when shot. It keeps automation a thing to look after.
+| Counter | Counts |
+|---|---|
+| `beaten`, by pest kind | every pest that died, whoever or whatever did it |
+| `skilled`, by pest kind | of those, the ones finished with the boot or killed through a weak point |
+| `picked`, by crop and quality | crops harvested |
+| `served`, by dish | dishes the van took |
+| `elites`, by elite | times beaten |
+| `nights` | nights lived through |
+| `cleanNights` | nights with the Field star (below) |
+| `standingNights` | nights nobody went down |
+| `orders` | full orders |
+| `earned` | money the van paid, tips included |
+| `lost` | crops eaten, carried off or trampled |
+| `revives` | times one player helped the other up |
+| `perfectDodges` | perfect dodges |
+| `threeStarNights` | nights with all three stars (below) |
 
-Elites now rotate every fifth night: Old Ironback, the Magpie Queen, **the Mole King** (day 20: three mounds at once, only one of them real, and the real one shows a crown when it surfaces) and **the Nest Mother** (day 25: builds two nests and shields them while she stands near).
+* The first five are maps by kind. A new pest, crop, dish or elite adds a key, never a save field.
+* **Firsts:** one map from a name to the farm day it first happened: each pest beaten, each dish served, each quality picked, each piece of land, each blueprint, each thing built. Later phases add names, never fields. A first can open something, and the phase that adds the thing says which first.
+* **Bests**, each with its day: most money from one van, longest streak of full orders, most pests in one night, longest run of clean nights, longest run of three-star nights.
+* Old farms: `nights` is the day minus 1. Firsts the save proves (weapons, tech, land, blueprints and gear the farm owns) get the day of the upgrade. Everything else starts at zero.
 
-## 2. Night modifiers
+## 2. Three stars for a night
 
-From day 6, one night in two has one modifier, named at dusk with the night's kind ("A swarm tonight, in fog, from the east gate"). After day 20 there can be two. Only three:
+Shown in the morning above the summary, each with one line saying why it was or was not earned.
 
-| Modifier | Rules | What it asks of the pair |
-|---|---|---|
-| **Rain** | The field counts as watered tomorrow. Mortar pulp and spitter puddles last twice as long. Everyone walks 10% slower off the paths. | Save the watering time; fight from the paths. |
-| **Fog** | Beyond 10 m from a player or a lantern, enemies show only as shapes: no health bars, no kind. Telegraphs, lanes and rings always show in full. | Build lanterns, stay closer together, ping more. |
-| **Wind** | It blows from one side, told at dusk. Lobbed things (mortar shells, globs, clods) drift 1 m with it. Crows come only from upwind. | Stand upwind of spitters; guard the upwind field. |
+* **Field:** at most one crop in ten was lost, rounded down.
+* **Standing:** nobody went down.
+* **Craft:** at least a third of the night's pests fell to the boot or a weak-point hit. On a night with a task (from phase 6), keeping the task takes this star's place.
+* No star is about walls. A wall that was chewed through did its work.
+* Pay: two stars put one more find on the farm that morning (phase 3's finds). Three stars also give one material: slime, feathers or shell, whichever the night's pests leave most of. Never money, and never more than that one material, so materials still come from skill, as phase 4 wants.
+* To check before it goes live: the play script's average pair (`npm run play`) should earn three stars on about one night in four. If it earns them on more than half, the Craft share goes up.
 
-Fog changes only what is drawn, never what the server decides. Both players see the same.
+## 3. The book
 
-## 3. Two things to build
+One screen with three tabs. It opens from the morning screen, or with E at the **board** that hangs on the end of the kitchen counter, so it adds no obstacle. Opening it at the board stops nobody else.
 
-Placed like walls, with key 4, during the day or at dusk.
+* **Farm:** the counters as plain sentences ("412 pests beaten, 96 of them with skill"), the bests, last night's stars.
+* **Pests:** a page per kind: its picture, its first-meeting line, its weak point, what it leaves, how many were beaten. A page is **finished** at 25 beaten and one with skill.
+* **Field and kitchen:** crops with their days, the neighbors they like and the qualities picked; dishes with what they need and pay; the blueprints and gear the farm owns.
+* What has not been met is a grey shape without a name. Only the next few show, not the whole list.
+* When a best falls, the morning says so in one line. Nothing is added to the HUD.
 
-* **Lantern** (20 money, or 1 slime at the bench). Lights 6 m: it clears fog there, and crows never mark a crop in its light. Reviving in its light takes 1 s instead of 2. A saboteur puts it out for 10 s. At most 6.
-* **Explosive barrel** (3 pumpkin seeds and 1 shell at the bench). Only a player's shot sets it off, or a beetle that charges into it, which turns the beetle over. 3 m, 60 damage to enemies, 40 to walls, 20 to players. Placing it is the whole decision. At most 4.
+**The unlock table.** The book's list of entries is one table, `shared/unlocks.ts`: every thing the game can show for the first time, with the earliest farm day it can be met. A test fails if six farm days in a row hold no new entry, up to a last day that each phase raises. It starts at 12 and reaches 60 with phase 12.
 
-## 4. Automation in three steps
+## 4. Over the network
 
-Each step takes work off the day, costs something a person still has to do, and gives the saboteur something to go for.
+* A new **slow part** of the snapshot holds what changes a few times a day. For now that is the book; every later phase puts its state there.
+* It is sent whole in the welcome view, so a player who joins or rejoins has the book, and in a snapshot only when it changed. It is never in the header, which goes out whole every second with the clock.
+* Budget: the book under 1 KB as JSON, the slow part under 3 KB once every later phase has added to it. A test checks that a tick in which only the clock moved carries no slow part.
+* The counters are added up on the server from events the rules already make: a kill, a harvest, a delivery.
 
-1. **Sprinkler line** (tech, 150): a sprinkler waters its whole row of the plot instead of the tiles next to it.
-2. **Harvest cart** (tech, 300, one per plot, at most 2): at dawn it picks every ripe crop of its plot by itself. Cart-picked crops lose one quality step, so good and golden ones are still worth picking by hand.
-3. **Robot farmhand** (tech, 800, from day 15): by day it waters and replants one chosen plot with whatever seeds the farm has. It needs 2 tops, vines or seeds of any kind every morning (E). Unfed, it sits and sulks. After a saboteur it needs a 2 s repair with E. At night it stands in the barn.
+## 5. Saves
 
-## 5. Playing together
+Version 7. Steps add only fields with empty defaults, filled in on opening the way `withPhase2` does in `shared/migrate.ts`. The old save is kept as before.
 
-* **Crossfire:** an enemy hit by two *different* weapons within 1 s takes double poise from the second hit. That makes the shooter and mortar pair (or crossbow and blunderbuss) a real team instead of two people shooting at one thing.
-* **Lantern revive:** see above.
-* **Pass a mushroom:** a player can carry up to 2 of the phase 3 mushrooms. G throws one 4 m toward the aim, and the partner picks it up by walking over it and eats it with E. Ammo is already shared by the farm, so only healing needs passing.
+If the owner agrees (question 1 in `docs/ROADMAP.md`), the counters of section 1 go into phase 4's save, version 6, before phase 4 goes live, so no day played on phase 4 goes uncounted. They add fields and change no rule. Without a yes, counting starts here.
 
-## 6. Rare crops and events
+## 6. Order, each step can go live alone
 
-* **Giant pumpkin:** a golden seed planted on a 2 by 2 block of tiles grows for 5 days and must be watered every day. At the van it is worth 300. Placed as a wall it is three times as strong as a pumpkin wall. Harvester pests want it most.
-* **Events**, at most one every three days, told in the morning:
-  * **Market day:** one dish pays half again as much.
-  * **Trader:** one blueprint at half price, today only.
-  * **Seed swap:** two crates of one rare seed lie at the far fence.
+1. **Counting:** counters, firsts and bests in the save, the slow part, the unlock table and its test. On screen only the line for a fallen best.
+2. **Stars:** the three stars in the morning and their pay.
+3. **The book:** the three tabs, the grey shapes, the board at the kitchen.
 
-## 7. Daily challenges
+## 7. Not in phase 5
 
-Optional, one a morning, chosen or ignored on the morning screen, shown as one line in the HUD while it runs. The reward is 40 money or a rare seed. Eight to start, for example:
-* Lose no crops tonight.
-* Finish three enemies with the boot.
-* Fill the order with two crop kinds only.
-* Win the night without mending a wall.
-* Break a nest before it lets anything out.
+* Goals and contracts (phase 7), trophies on the board (phase 13).
+* A research tree or a laboratory. A first opens the thing, and the shop of phase 4 still sells it.
+* Kill counts or totals in the HUD.
+* More counters "in case". A feature that needs one adds it when it ships.
 
-No challenge can be failed by the partner alone without the other being able to help.
-
-## 8. After day 20
-
-* Two modifiers can share a night, and the elites rotate through all four.
-* Nights grow by combinations up to day 30, then stay. Health stops growing at day 20.
-* **The farm book** (morning screen): firsts and bests. Each kind finished, each golden crop, the longest streak, nights with nothing lost. Every tenth page gives a cosmetic for the farm, such as a weathervane, flags or a painted barn.
-
-## 9. Over the network
-
-* A mole underground is a compact motion with a flag. Coming up is judged against what each player saw (`past.ts`), like every other hit.
-* Wind drift lives in `shared/`, so a player's own mortar shot is predicted with it.
-* Modifiers, events and the day's challenge are in the header. Fog is drawn by the client.
-* Saves: version 7, and each step below adds only fields with empty defaults.
-
-## 10. Order, each step can go live alone
-
-1. **Nights that differ:** rain, fog, wind, the lantern, the explosive barrel.
-2. **Pests with a point:** mole and harvester pest, crossfire, passing a mushroom.
-3. **The farm that helps itself:** sprinkler line, harvest cart and farmhand, with the saboteur in the same step so machines never come without their counter.
-4. **The long run:** nest builder, the two new elites, the giant pumpkin, events, challenges, the farm book.
-
-## 11. Left out on purpose
-
-* **Thorn fence:** the phase 3 thornbush already does it.
-* **Slime trap:** the phase 4 glue trap already does it.
-* **Seed cannon:** another turret, and the turret blueprints already give the choice.
-* **Electric fence:** it needs a power system, which is a lot of rules for one wall.
-* **Frenzy and migration nights:** these are wave mixes, not rules, and the squads can already do them.
-* **Dropping ammo:** ammo belongs to the farm, so there is nothing to pass.
-* **Structures two players switch on together:** a new interaction for little play.
-* **Seasons, prestige and resets:** the farm book and the rotation give a long run without throwing the farm away.
+It costs one draw call (the board) and one screen.

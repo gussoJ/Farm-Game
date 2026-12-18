@@ -94,12 +94,14 @@ Still needed before M3 is finished:
 
 ## In progress: the owner's new direction
 
-On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. How each is built: `docs/PHASE1.md` to `docs/PHASE4.md`.
+On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. On 2026-12-18 the owner added `docs/LONGTERM.md`, a guide for long-term play. `docs/ROADMAP.md` lists every phase, says which phase builds each part of the guide and what is left out, and ends with four questions for the owner. Read both at the start of a session, like the direction. How each phase is built: `docs/PHASE1.md` to `docs/PHASE15.md`.
 
-* **Phases 1 and 2 ship together**, because a play-test of phase 1 alone said fights were still passive. Branches `phase-1` and `phase-2` (which contains it). Everything is joined on `phase-2` and all tests pass. Left: the new enemies have to be wired into the picture (branch `p2-wiring`), a run of the play script (branch `tools-play`, `e2e/play/`), one more play-test for fun, then deploy, live checks and two pull requests (`phase-1` onto `m3-defense`, `phase-2` onto `phase-1`).
-* **Phase 3:** rules done on `p3-rules`, pictures on `p3-models`, interface on `p3-interface`.
-* **Phase 4:** rules started on `p4-rules`.
-* **Phase 5** has no plan yet.
+* **Phases 1 and 2 ship together**, because a play-test of phase 1 alone said fights were still passive. Branches `phase-1` and `phase-2` (which contains it). Built and joined on `phase-2`, with the new enemies wired in (`p2-wiring`) and the play script (`tools-play`, `e2e/play/`). Left: going live, which is the deploy, live checks and two pull requests (`phase-1` onto `m3-defense`, `phase-2` onto `phase-1`).
+* **Phase 3:** built on `p3-rules`, `p3-models` and `p3-interface`, being joined on `phase-3`.
+* **Phase 4:** rules half written on `p4-rules` (save version 6, not live), pictures on `p4-models`. Its plan is treated as fixed.
+* **Phases 5 to 15:** planned on 2026-12-18, not started. The earlier phase 5 plan was rewritten to blend the guide in: its farm book comes first, as the guide's journal (phase 5); its nights, pests, machines, elites and events are phases 6, 8, 10, 11 and 12; the guide's goals, buildings, decor, seasons and long nights are phases 7, 9, 13, 14 and 15.
+* **Waiting for the owner:** the questions in `docs/ROADMAP.md`. Until they are answered, counting starts with phase 5 (save version 7), and phase 14 is not built.
+* `CLAUDE.md` does not name `docs/LONGTERM.md` and `docs/ROADMAP.md` yet. That line is the owner's to add.
 
 ## Decisions
 

@@ -1,0 +1,59 @@
+# Phase 11: nests and kings
+
+Built on phases 6, 8 and 10. The nest builder and the two elites come from the earlier phase 5 plan; the nesting night and the wandering elite come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
+
+**The test for this phase:** on day 30 no two nights of a week read alike, and each elite asks for a plan the pair had to talk about.
+
+## 1. Nest builder (from day 16)
+
+It walks to the quietest spot at least 10 m from both players and builds a nest in 6 s, a stack that visibly grows. The nest has 80 health and lets out a small slug (20 health) every 8 s until it is broken, at most 8 in all. The builder has 30 health and backs away from players. The choice is between the builder and the nest.
+
+* Worth 6: the builder and what its nest lets out.
+* New squad, *Brood:* a builder behind a battering ram. Worth 11.
+* **Nesting night** (from day 18), a new kind of night: two builders come with the opening wave, on opposite sides. Its task (phase 6's rule, so the third star): no nest lets out more than three.
+* One more daily challenge (phase 7): break a nest before it lets anything out.
+
+## 2. Two more elites
+
+Every fifth night still ends with an elite, announced at dusk with its name. Four now take turns: Old Ironback, the Magpie Queen, and
+
+* **the Mole King** (first on night 20): three mounds at once, only one of them real. The real one shows a crown when it surfaces.
+* **the Nest Mother** (first on night 25): she builds two nests and shields them while she stands near. Draw her away, or break her first.
+
+Reward as in phase 2: a golden seed and 60 money. Losing to one costs what it destroys, nothing more.
+
+## 3. Wandering elite (from day 30)
+
+On one ordinary night in ten, an elite the farm has already beaten walks in with the heavy wave. The night is planned 10 slugs smaller to make room for it. It is named at dusk like any elite: "A pincer tonight, from the west gate. Old Ironback is about." Its reward is the usual one.
+
+## 4. After day 20
+
+* Two night cards can share a night (phase 6), and two of the new kinds.
+* Nights grow by combinations up to day 30, then stay. Health stops growing at day 20.
+* After that the only way up is the long nights of phase 15, and a pair has to ask for those.
+
+## 5. What the player sees
+
+* First meetings: "Nest builder. The nest or the builder?" "The Mole King. Only one mound wears the crown." "The Nest Mother. She guards what she builds."
+* A nest is a stack of twigs and slime that grows, and shakes before it lets a slug out.
+* Each gets its page in the book. Each elite first beaten is a first (phase 5).
+
+## 6. Over the network and in the save
+
+* A nest is an enemy that does not move: it is sent once and then only when its health changes.
+* Version 13. The new lists start empty.
+* Four new bodies: the builder, the nest, and the two elites, which are a bigger mole and a bigger builder with one added piece each (a crown, a shield).
+
+## 7. Order, each step can go live alone
+
+1. **The nest builder and the nesting night.**
+2. **The Mole King.**
+3. **The Nest Mother.**
+4. **The wandering elite.**
+
+## 8. Not in phase 11
+
+* Elites or any fight by day. No enemy exists by day, and cooking stays calm.
+* Elites met outside the fence. Players never leave the farm.
+* Stronger copies of old pests, or a night where every pest resists more.
+* Giant bosses. An elite is a new pattern on a body the pair already knows.
