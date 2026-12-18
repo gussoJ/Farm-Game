@@ -10,6 +10,8 @@ import {
   newFarm,
   NO_CROPS,
   NO_DISHES,
+  NO_FINE,
+  NO_SEEDS,
   type Pot,
   type Report,
   type Structure,
@@ -17,6 +19,13 @@ import {
 } from "./state";
 import { BUILD_CLEARANCE, MAX_WALLS, START_MONEY, TILE_COUNT } from "./tuning";
 import { isBuildableGround, squareAt, tileCenter } from "./world";
+
+/** A tile as versions 1 to 4 saved it. */
+interface TileV4 {
+  readonly crop: Tile["crop"];
+  readonly grown: number;
+  readonly watered: boolean;
+}
 
 /** A slug as milestones 1 to 3 saved it. */
 interface SlugV3 {
@@ -38,7 +47,7 @@ interface FarmV1 {
   readonly seeds: number;
   readonly carrots: number;
   readonly ammo: number;
-  readonly tiles: readonly Tile[];
+  readonly tiles: readonly TileV4[];
   readonly slugs: readonly Omit<SlugV3, "full" | "slowed">[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
@@ -62,7 +71,7 @@ interface FarmV2 {
   readonly order: DishCounts;
   readonly crate: DishCounts;
   readonly stoves: readonly (Pot | null)[];
-  readonly tiles: readonly Tile[];
+  readonly tiles: readonly TileV4[];
   readonly slugs: readonly Omit<SlugV3, "slowed">[];
   readonly slugsToCome: number;
   readonly nextSlugIn: number;
@@ -151,6 +160,39 @@ function rebuild(structures: readonly Structure[], walls: number): Pick<Farm, "s
   return { structures: kept, walls: walls + wallsBack };
 }
 
+/** Old tiles get the starting soil; their crops count as normal once they ripen. */
+function toTile(old: TileV4 | undefined): Tile {
+  return old ? { ...EMPTY_TILE, crop: old.crop, grown: old.grown, watered: old.watered } : EMPTY_TILE;
+}
+
+/**
+ * What phase 1 saved. Phase 3 added to it, so it is written as what phase 3 changed.
+ * Never change this either, and when Farm changes again, write the old fields out here.
+ */
+interface FarmV4 extends Omit<Farm, "version" | "seeds" | "tiles" | Phase3Field> {
+  readonly version: 4;
+  readonly seeds: CropCounts;
+  readonly tiles: readonly TileV4[];
+}
+type Phase3Field = "fine" | "compost" | "branches" | "crateBonus" | "thorns" | "finds" | "pickers";
+
+/** Soil, quality, compost and the rest of phase 3 start empty. Crops in store count as normal. */
+function fromV4(old: FarmV4): Farm {
+  return {
+    ...old,
+    version: 5,
+    seeds: { ...NO_SEEDS, ...old.seeds },
+    tiles: old.tiles.map(toTile),
+    fine: NO_FINE,
+    compost: 0,
+    branches: 0,
+    crateBonus: 0,
+    thorns: [],
+    finds: [],
+    pickers: [],
+  };
+}
+
 /** The bigger world: four plots, things built moved onto the new grid, and a farm saved at night wakes up the next morning. */
 function fromV3(old: FarmV3): Farm {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report } = old;
@@ -158,7 +200,8 @@ function fromV3(old: FarmV3): Farm {
     ...newFarm(old.random),
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
     ...rebuild(old.structures, old.walls),
-    tiles: Array.from({ length: TILE_COUNT }, (_, index) => old.tiles[index] ?? EMPTY_TILE),
+    seeds: { ...NO_SEEDS, ...seeds },
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index])),
     nextId: old.nextId,
     random: old.random,
   };
@@ -182,8 +225,9 @@ function withPhase2(farm: Farm): Farm {
 /** Brings a saved farm up to date, one version at a time. Throws on anything unknown, because guessing could destroy someone's farm. */
 export function upgradeFarm(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs.
-  if (version === 4) return withPhase2(saved as Farm);
+  // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs. Phase 3 made version 5.
+  if (version === 5) return withPhase2(saved as Farm);
+  if (version === 4) return withPhase2(fromV4(saved as FarmV4));
   if (version === 3) return withPhase2(fromV3(saved as FarmV3));
   if (version === 2) return withPhase2(fromV3(fromV2(saved as FarmV2)));
   if (version === 1) return withPhase2(fromV3(fromV2(fromV1(saved as FarmV1))));

@@ -1,7 +1,7 @@
-import { tileCenter } from "./field";
+import { cleared, tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
-import { distance, EMPTY_TILE, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
 import { ENTRANCES, FENCE, WORLD_BOUNDS } from "./world";
@@ -60,7 +60,7 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
 
 /**
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
- * Something already inside may always move.
+ * Something already too close may always move, but never with its middle into a solid.
  */
 export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
@@ -76,7 +76,7 @@ export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved
   return {
     farm: {
       ...farm,
-      tiles: farm.tiles.map((tile, index) => (index === eaten ? EMPTY_TILE : tile)),
+      tiles: farm.tiles.map((tile, index) => (index === eaten ? cleared(tile) : tile)),
       report: { ...farm.report, eaten: farm.report.eaten + 1 },
     },
     events: [...events, { type: "eaten", tile: eaten }],

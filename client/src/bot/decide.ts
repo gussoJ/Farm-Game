@@ -1,8 +1,9 @@
 import type { Action } from "../../../shared/actions";
-import { isReady, tileAt, tileCenter } from "../../../shared/field";
+import { isReady, isThirsty, tileAt, tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, distance, type MoveInput, nearest, type Player, type Point, type Tool, total } from "../../../shared/state";
-import { COOK_SECONDS, CROPS, KITCHEN, SHOOTER, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, KITCHEN, SHOOTER, SOIL, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { AMMO } from "../../../shared/weapons";
 import { wouldWork } from "../net/farmClient";
 import { wayOut } from "./danger";
 
@@ -46,10 +47,34 @@ function kitchen(view: View, self: Player, partner: Player | undefined): Intent 
   return { kind: "go", to: front(stove), then: PRESS };
 }
 
-/** The crop to sow: whatever there are seeds for, the dearest first. The last few wait until the partner has planted today. */
-function seedToSow(view: View, partnerSowed: boolean): CropId | null {
+/**
+ * The crop to sow: whatever there are seeds for, the dearest first, but not what grew there last, if there is a choice.
+ * The last few wait until the partner has planted today.
+ */
+function seedToSow(view: View, partnerSowed: boolean, last: CropId | null = null): CropId | null {
   const crops = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] > (partnerSowed ? 0 : SEEDS_TO_LEAVE));
-  return crops.sort((a, b) => CROPS[b].seedPrice - CROPS[a].seedPrice)[0] ?? null;
+  const rank = (crop: CropId) => CROPS[crop].seedPrice - (crop === last ? Infinity : 0);
+  return crops.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
+
+/** Byproducts the bot keeps of each kind a crafted weapon shoots, before it makes compost of the rest. */
+const AMMO_KEPT = 40;
+
+/** Byproducts of the kind the heap would take that are not needed as ammunition. The Seed Shooter needs none. */
+function spareByproducts({ byproducts, weapons }: View): number {
+  const kind = (Object.keys(byproducts) as CropId[]).sort((a, b) => byproducts[b] - byproducts[a])[0];
+  if (!kind) return 0;
+  const isAmmo = (Object.keys(AMMO) as (keyof typeof AMMO)[]).some((weapon) => weapons[weapon] > 0 && AMMO[weapon] === kind);
+  return byproducts[kind] - (isAmmo ? AMMO_KEPT : 0);
+}
+
+/** Picks up a find nearby, or turns spare byproducts into compost when there is none to use. */
+function spare(view: View, self: Player, near: Point): Intent | null {
+  if (view.phase !== "day") return null;
+  const find = nearest(self, view.finds.filter((each) => distance(each, near) <= WORK_RADIUS));
+  if (find) return { kind: "go", to: find, then: PRESS };
+  if (view.compost > 0 || spareByproducts(view) < COMPOST.byproducts) return null;
+  return { kind: "go", to: COMPOST_HEAP, then: PRESS };
 }
 
 /** The tile the partner points at or stands next to is theirs: the bot does not take the work out of their hands. */
@@ -68,13 +93,15 @@ function farm(view: View, self: Player, partner: Player | undefined, partnerSowe
     .filter((each) => (isCooking || distance(each, partner ?? self) <= WORK_RADIUS) && !isPartners(partner, each.index));
   const ripe = nearest(self, tiles.filter(({ tile }) => isReady(tile)));
   if (ripe) return { kind: "go", to: ripe, then: { type: "interact", down: true, tile: ripe.index, dish: null } };
-  const thirsty = nearest(self, tiles.filter(({ tile }) => tile.crop && !tile.watered && !isReady(tile)));
+  const thirsty = nearest(self, tiles.filter(({ tile }) => isThirsty(tile)));
   if (thirsty && self.water === 0) return { kind: "go", to: { x: WELL.x + 1.6, z: WELL.z }, then: PRESS };
   if (thirsty) return { kind: "go", to: thirsty, tool: "can", then: { type: "use", tool: "can", tile: thirsty.index } };
-  const crop = seedToSow(view, partnerSowed);
-  const bare = crop && nearest(self, tiles.filter(({ tile }) => !tile.crop));
-  if (crop && bare) return { kind: "go", to: bare, tool: "seeds", then: { type: "use", tool: "seeds", tile: bare.index, crop } };
-  return null;
+  const tired = view.compost > 0 && nearest(self, tiles.filter(({ tile }) => tile.crop && !tile.composted && tile.soil < SOIL.most));
+  if (tired) return { kind: "go", to: tired, tool: "seeds", then: { type: "use", tool: "seeds", tile: tired.index, crop: "compost" } };
+  const bare = nearest(self, tiles.filter(({ tile }) => !tile.crop && !tile.guard && seedToSow(view, partnerSowed)));
+  const crop = bare && seedToSow(view, partnerSowed, bare.tile.last);
+  if (bare && crop) return { kind: "go", to: bare, tool: "seeds", then: { type: "use", tool: "seeds", tile: bare.index, crop } };
+  return spare(view, self, partner ?? self);
 }
 
 /** Shoots the nearest enemy in range that has not eaten yet; whoever has eaten leaves by itself. */

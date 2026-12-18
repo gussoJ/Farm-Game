@@ -1,9 +1,9 @@
-import { DynamicDrawUsage, Group, InstancedMesh, Matrix4 } from "three";
+import { DynamicDrawUsage, Group, type InstancedBufferAttribute, InstancedMesh, Matrix4 } from "three";
 import type { GrowthStage } from "../../../shared/field";
-import type { CropId } from "../../../shared/state";
+import type { CropId, Quality } from "../../../shared/state";
 import { CROPS, FIELD_COLUMNS, FIELD_ROWS } from "../../../shared/tuning";
 import type { Models } from "../art/models";
-import { toonMaterial } from "../art/toon";
+import { cropMaterial, QUALITY_LOOK, withLooks } from "./cropLook";
 import type { Outlined } from "./glow";
 
 const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
@@ -23,12 +23,15 @@ export const LOOK: Readonly<Record<CropId, Readonly<Record<GrowthStage, Look>>>>
 };
 
 /** Every plant on the field, one draw per kind and stage in use. Filled afresh each frame. */
-export function createCrops(models: Models) {
+export function createCrops(models: Models, time: { value: number }) {
   const group = new Group();
+  const looks = new Map<InstancedMesh, InstancedBufferAttribute>();
   const meshes = new Map(
     CROP_IDS.flatMap((crop) =>
       STAGES.map((stage) => {
-        const mesh = new InstancedMesh(models.prop(`${MODEL[crop]}_${stage}`), toonMaterial(), FIELD_COLUMNS * FIELD_ROWS);
+        const shared = withLooks(models.prop(`${MODEL[crop]}_${stage}`), FIELD_COLUMNS * FIELD_ROWS);
+        const mesh = new InstancedMesh(shared.geometry, cropMaterial(shared.geometry, time), FIELD_COLUMNS * FIELD_ROWS);
+        looks.set(mesh, shared.looks);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
@@ -48,9 +51,13 @@ export function createCrops(models: Models) {
       for (const mesh of meshes.values()) mesh.count = 0;
       plants = new Map();
     },
-    draw(tile: number, crop: CropId, stage: GrowthStage, matrix: Matrix4): void {
+    /** `bitten`: how much of it a slug has eaten, from 0 to 1. */
+    draw(tile: number, crop: CropId, stage: GrowthStage, matrix: Matrix4, quality: Quality | null, bitten: number): void {
       const mesh = meshes.get(`${crop}${stage}`);
-      if (!mesh) return;
+      const look = mesh && looks.get(mesh);
+      if (!mesh || !look) return;
+      look.setXY(mesh.count, QUALITY_LOOK[quality ?? "normal"], bitten);
+      look.needsUpdate = true;
       mesh.setMatrixAt(mesh.count, matrix);
       mesh.count += 1;
       mesh.instanceMatrix.needsUpdate = true;

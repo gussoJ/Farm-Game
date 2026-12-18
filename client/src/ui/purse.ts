@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { Point } from "../../../shared/state";
+import type { CropId, Fine, Point } from "../../../shared/state";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { icon, play, prefersCalm } from "./draw";
@@ -18,6 +18,11 @@ export function countToward(shown: number, amount: number, seconds: number): num
   return Math.abs(amount - next) < 0.5 ? amount : next;
 }
 
+/** What a store says to a screen reader: "5 carrots, 2 good, 1 golden". */
+export function fineLabel(crop: CropId, count: number, { good, golden }: Fine): string {
+  return [`${count} ${CROP_NAMES[crop][count === 1 ? "one" : "many"]}`, good > 0 && `${good} good`, golden > 0 && `${golden} golden`].filter(Boolean).join(", ");
+}
+
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
@@ -27,9 +32,11 @@ export function createPurse() {
   const stores = CROP_IDS.map((crop) => {
     const item = document.createElement("li");
     const count = document.createElement("span");
-    item.append(icon(crop, CROP_NAMES[crop].many), count);
+    const good = Object.assign(document.createElement("span"), { className: "good" });
+    const golden = Object.assign(document.createElement("span"), { className: "golden" });
+    item.append(icon(crop, CROP_NAMES[crop].many), count, good, golden);
     element("#stores", HTMLElement).append(item);
-    return { crop, item, count };
+    return { crop, item, count, good, golden };
   });
   const storeList = element("#stores", HTMLElement);
   let amount: number | null = null;
@@ -47,7 +54,7 @@ export function createPurse() {
     /** `at` is where the player stands. */
     update(view: View, seconds: number, at: Point): void {
       const now = performance.now();
-      const counts = JSON.stringify(view.crops);
+      const counts = JSON.stringify([view.crops, view.fine]);
       if (crops && counts !== crops) changedAt = now;
       crops = counts;
       storeList.hidden = !showsCrops({ phase: view.phase, at, sinceChange: (now - changedAt) / 1000 });
@@ -56,8 +63,13 @@ export function createPurse() {
       amount = view.money;
       shown = prefersCalm() ? amount : countToward(shown, amount, seconds);
       setText(money, String(Math.round(shown)));
-      for (const { crop, item, count } of stores) {
+      for (const { crop, item, count, good, golden } of stores) {
+        const fine = view.fine[crop];
         setText(count, String(view.crops[crop]));
+        // How many of them are good or golden, as a small star and a gold star after the count.
+        setText(good, fine.good > 0 ? String(fine.good) : "");
+        setText(golden, fine.golden > 0 ? String(fine.golden) : "");
+        item.setAttribute("aria-label", fineLabel(crop, view.crops[crop], fine));
         item.classList.toggle("none", view.crops[crop] === 0);
       }
     },

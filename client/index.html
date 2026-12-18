@@ -81,6 +81,7 @@
             <img class="dish" alt="" />
             <span class="dish-name"></span>
             <span class="needs"></span>
+            <span class="worth"><img src="/assets/icons/coin.png" alt="" /><output></output></span>
           </button>
           <span class="tag" aria-hidden="true"></span>
           <span class="warning" aria-hidden="true"></span>
@@ -243,9 +244,13 @@
               <p>Shared purse <img src="/assets/icons/coin.png" alt="" /><strong id="shop-money"></strong></p>
             </header>
             <div class="shelves">
-              <section aria-labelledby="seeds-title">
-                <h4 id="seeds-title">Seeds</h4>
-                <ul id="packets"></ul>
+              <section aria-label="Seeds">
+                <div class="seed-tabs" role="tablist" aria-label="Seeds">
+                  <button role="tab" id="crops-tab" aria-controls="packets" aria-selected="true">Crop seeds</button>
+                  <button role="tab" id="guards-tab" aria-controls="guards" aria-selected="false" tabindex="-1">Plants that guard</button>
+                </div>
+                <ul id="packets" class="packets" role="tabpanel" aria-labelledby="crops-tab"></ul>
+                <ul id="guards" class="packets" role="tabpanel" aria-labelledby="guards-tab" hidden></ul>
               </section>
               <section aria-labelledby="upgrades-title">
                 <h4 id="upgrades-title">Farm upgrades</h4>
@@ -256,6 +261,7 @@
             <div id="notices">
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
+              <p id="fields-now"><img src="/assets/icons/compost.png" alt="" /><span></span></p>
             </div>
           </section>
         </div>
@@ -305,6 +311,8 @@
         ><span class="words"></span>
         <svg class="toward" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
       </p>
+      <p id="pick-count" class="world-sign" aria-live="polite"><span class="count"></span><span class="bonus"></span><span class="joy"></span></p>
+      <p id="tile-line" class="world-sign" aria-live="polite"><span class="clods" role="img"><i></i><i></i><i></i><i></i></span><span class="words"></span></p>
       <p id="meeting" class="world-sign" role="alert"><strong></strong><span></span></p>
       <div id="bottom">
         <div id="body">

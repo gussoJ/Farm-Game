@@ -1,6 +1,6 @@
 import { along, angleTo, type Moved, moveToward, nearestExit } from "./enemies";
-import { tileCenter } from "./field";
-import { type Crow, type CrowAct, distance, EMPTY_TILE, type Farm, type Point } from "./state";
+import { cleared, tileCenter } from "./field";
+import { type Crow, type CrowAct, distance, type Farm, type Point } from "./state";
 import { CROPS, CROW, QUEEN, SLOWED_SPEED } from "./tuning";
 
 type ActStep = (moved: Moved, crow: Crow, seconds: number) => Moved;
@@ -103,7 +103,7 @@ const peck: ActStep = (moved, crow) => {
   if (!crop || crow.target === null) return lost(moved, crow);
   if (!isOver(crow, CROW.peckSeconds)) return withCrow(moved, crow);
   const tile = crow.target;
-  const tiles = moved.farm.tiles.map((each, index) => (index === tile ? EMPTY_TILE : each));
+  const tiles = moved.farm.tiles.map((each, index) => (index === tile ? cleared(each) : each));
   const stole = { type: "stole", id: crow.id, tile, crop } as const;
   return withCrow({ ...moved, farm: { ...moved.farm, tiles }, events: [...moved.events, stole] }, become(crow, "carry", { loot: crop, full: true }));
 };
@@ -159,7 +159,7 @@ const sweep: ActStep = (moved, queen, seconds) => {
   const hurting = next.height <= QUEEN.skimHeight + 0.5 ? { ...moved, hazards: [...moved.hazards, hazard] } : moved;
   if (!isHome(next, tileCenter(target))) return withCrow(hurting, { ...next, target, marks: [target, ...rest] });
   const crop = moved.farm.tiles[target]?.crop;
-  const tiles = moved.farm.tiles.map((each, index) => (index === target ? EMPTY_TILE : each));
+  const tiles = moved.farm.tiles.map((each, index) => (index === target ? cleared(each) : each));
   const report = { ...moved.farm.report, eaten: moved.farm.report.eaten + 1 };
   const stole = crop ? [{ type: "stole", id: queen.id, tile: target, crop } as const] : [];
   return withCrow({ ...hurting, farm: { ...hurting.farm, tiles, report }, events: [...hurting.events, ...stole] }, { ...next, target: rest[0] ?? null, marks: rest });

@@ -53,6 +53,11 @@ type Header = Pick<
   | "slugsToCome"
   | "crowsToCome"
   | "bell"
+  | "fine"
+  | "compost"
+  | "branches"
+  | "finds"
+  | "thorns"
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
   readonly night: NightView | null;
@@ -110,10 +115,11 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
-  const { weapons, tech, walls, slugsToCome, crowsToCome, bell } = farm;
+  const { weapons, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, finds, thorns } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
     ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
+    ...{ fine, compost, branches, finds, thorns },
   };
 }
 
@@ -134,7 +140,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "report", "weapons", "tech", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "finds", "thorns"] as const),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);

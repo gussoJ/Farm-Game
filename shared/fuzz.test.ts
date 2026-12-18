@@ -3,17 +3,20 @@ import { type Action, applyAction } from "./actions";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
 import { isInside, walk } from "./movement";
 import { encode, parseClientMessage } from "./protocol";
+import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DishId, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
+import { type CropId, type DefenseId, type DishId, EMPTY_TILE, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { isOpen, WORLD_BOUNDS } from "./world";
 import {
+  COMPOST_HEAP,
   CROPS,
   CROSSBOW,
   CROW,
+  DEFENSES,
   DAY_SECONDS,
   DUSK_SECONDS,
   GRID,
@@ -23,6 +26,7 @@ import {
   OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
+  SOIL,
   TECH,
   TICK_HZ,
   VAN_ARRIVES,
@@ -54,18 +58,36 @@ function createDice(seed: number) {
 }
 type Dice = ReturnType<typeof createDice>;
 
+/** A crop, a defensive plant, or bare soil, at any stage. */
+function randomTile(dice: Dice): Tile {
+  const soil = dice.below(SOIL.most + 1);
+  const watered = dice.chance(0.5);
+  if (dice.chance(0.2)) {
+    const kind = dice.pick<DefenseId>(["marigold", "thornbush", "puffball"]);
+    return { ...EMPTY_TILE, soil, watered, guard: { kind, uses: DEFENSES[kind].uses }, grown: dice.below(DEFENSES[kind].days + 1) };
+  }
+  const crop = dice.pick<CropId | null>([null, "carrot", "tomato", "pumpkin"]);
+  const grown = crop && dice.chance(0.3) ? CROPS[crop].days : dice.below(2);
+  return { ...EMPTY_TILE, crop, grown, watered, soil };
+}
+
 /** A farm somewhere between poor and rich, early and late, in the middle of nowhere special. */
 function randomWorld(dice: Dice): World {
   const some = (most: number) => ({ carrot: dice.below(most), tomato: dice.below(most), pumpkin: dice.below(most) });
   const day = 1 + dice.below(15);
+  const crops = some(16);
   const farm: Farm = {
     ...newFarm(dice.below(1e9)),
     day,
     money: dice.below(1500),
-    seeds: some(12),
-    crops: some(16),
+    seeds: { ...some(12), marigold: dice.below(4), thornbush: dice.below(4), puffball: dice.below(4) },
+    crops,
     byproducts: some(60),
-    tiles: newFarm(1).tiles.map(() => ({ crop: dice.pick([null, "carrot", "tomato", "pumpkin"]), grown: dice.below(2), watered: dice.chance(0.5) })),
+    tiles: newFarm(1).tiles.map(() => randomTile(dice)),
+    // Some of the crops in store are fine ones.
+    fine: { carrot: { good: Math.floor(crops.carrot / 2), golden: crops.carrot > 3 ? 1 : 0 }, tomato: { good: 0, golden: Math.min(1, crops.tomato) }, pumpkin: { good: 0, golden: 0 } },
+    compost: dice.below(4),
+    branches: dice.below(2),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
     walls: dice.below(6),
     ...dice.pick<Partial<Farm>>([
@@ -79,7 +101,7 @@ function randomWorld(dice: Dice): World {
   return { farm, players, shots: [], events: [] };
 }
 
-const PLACES: readonly [Point, ...Point[]] = [WORKBENCH, WELL, KITCHEN.board, KITCHEN.stoves[0], KITCHEN.stoves[1], KITCHEN.crate, tileCenter(0), tileCenter(9), tileCenter(17)];
+const PLACES: readonly [Point, ...Point[]] = [COMPOST_HEAP, WORKBENCH, WELL, KITCHEN.board, KITCHEN.stoves[0], KITCHEN.stoves[1], KITCHEN.crate, tileCenter(0), tileCenter(9), tileCenter(17)];
 
 /** Somewhere worth walking to. */
 const wander = (dice: Dice, { farm }: World): Point =>
@@ -94,7 +116,7 @@ function urgent({ players }: World, { slot, carrying }: Player): Point | undefin
 /** Nonsense a broken or hostile client might send. */
 function nonsense(dice: Dice): unknown {
   const junk = () => dice.pick<unknown>([-1, 0, 0.5, 1e9, 1e300, NaN, null, "wall", "__proto__", [], {}, true]);
-  const type = dice.pick(["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "win"]);
+  const type = dice.pick(["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "sowThorn", "win"]);
   return { type, x: junk(), z: junk(), seq: junk(), angle: junk(), distance: junk(), tool: junk(), tile: junk(), crop: junk(), count: junk(), down: junk(), dish: junk(), recipe: junk(), item: junk(), square: junk(), tech: junk(), ready: junk() };
 }
 
@@ -111,7 +133,8 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
     { type: "roll", x: axis(), z: axis(), seq },
     { type: "aim", angle: Math.atan2(enemy.z - player.z, enemy.x - player.x), distance: Math.hypot(enemy.z - player.z, enemy.x - player.x) },
     { type: "tool", tool: dice.pick(["seeds", "can", "shooter", "crossbow", "mortar", "wall", "turret", "sprinkler"]) },
-    { type: "use", tool: "seeds", tile, crop },
+    { type: "use", tool: "seeds", tile, crop: dice.pick<Sowable>([crop, "marigold", "thornbush", "puffball", "compost"]) },
+    { type: "sowThorn", square },
     { type: "use", tool: "can", tile },
     { type: "shoot", down: dice.chance(0.8) },
     interact,
@@ -121,7 +144,7 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
     { type: "pickUp", square: dice.pick([square, ...farm.structures.map((each) => each.square)]) },
     { type: "ping", ...enemy },
     { type: "ready", ready: true },
-    { type: "buy", crop, count: dice.below(5) },
+    { type: "buy", crop: dice.pick<SeedId>([crop, "marigold", "thornbush", "puffball"]), count: dice.below(5) },
     { type: "buyTech", tech: dice.pick(["bigCan", "quickStove", "sprinkler", "turret"]) },
   ]);
 }
@@ -131,7 +154,7 @@ function earnings(events: readonly GameEvent[]): number {
   return events.reduce((sum, event) => {
     if (event.type === "vanArrived") return sum + event.paid + event.tip;
     if (event.type === "delivered") return sum + event.paid;
-    if (event.type === "bought") return sum - event.count * CROPS[event.crop].seedPrice;
+    if (event.type === "bought") return sum - event.count * seedPrice(event.crop);
     return event.type === "boughtTech" ? sum - TECH[event.tech].price : sum;
   }, 0);
 }
@@ -143,7 +166,7 @@ function everyNumber(value: unknown): readonly number[] {
 
 /** Everything that must be true of any farm at any time. Returns what is wrong. */
 function problemsOf({ farm, players }: World): readonly string[] {
-  const counts = [farm.seeds, farm.crops, farm.byproducts, farm.crate, farm.order, farm.tech, farm.weapons, farm.report].flatMap(everyNumber);
+  const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
   const stock = (["wall", "turret", "sprinkler"] as const).map((item) => inStock(farm, item));
   const inside = ({ x, z }: Point, margin = 0) =>
     x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
@@ -151,6 +174,8 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
     "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit),
     "a weapon is too good": Object.values(farm.weapons).every((level) => level <= CROSSBOW.levels.length),
+    "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
+    "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
@@ -266,6 +291,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     windup: true, lunged: true, interrupted: true, marked: true, dived: true, stole: true, dropped: true, escaped: true, hurt: true,
     nightKind: true, waveComing: true, waveCame: true, staggered: true, finish: true, perfectDodge: true, ricochet: true,
     scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
+    composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.

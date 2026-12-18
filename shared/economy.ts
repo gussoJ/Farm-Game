@@ -1,8 +1,9 @@
 import { nextRandom } from "./random";
-import type { CropId, DishCounts, DishId, Farm, World } from "./state";
+import type { CropId, DefenseId, DishCounts, DishId, Farm, SeedId, World } from "./state";
 import {
   CROPS,
   DAY_SECONDS,
+  DEFENSES,
   DAYS_PER_EXTRA_DISH,
   DISH_FROM_DAY,
   DISHES,
@@ -49,8 +50,9 @@ export function fullPrice({ raises }: Pick<Farm, "raises">, dish: DishId): numbe
 }
 
 /** Money for handing over a dish now. Nothing if the van is still on its way, or gone. */
-export function payNow(farm: Farm, dish: DishId): number {
-  return vanIsHere(farm) && farm.report.orderMet === null ? Math.round(fullPrice(farm, dish) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
+export function payNow(farm: Farm, dish: DishId, bonus = 0): number {
+  const isOpen = vanIsHere(farm) && farm.report.orderMet === null;
+  return isOpen ? Math.round(fullPrice(farm, dish) * (1 + bonus) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
 }
 
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
@@ -64,7 +66,7 @@ function worth(farm: Farm, dishes: DishCounts): number {
 /** The van pulls up: everything already in the crate is paid in full, and a complete order earns a tip. */
 export function welcomeVan(world: World): World {
   const { farm } = world;
-  const paid = Math.round(worth(farm, farm.crate));
+  const paid = Math.round(worth(farm, farm.crate) + farm.crateBonus);
   const tip = isOrderMet(farm) ? Math.round(worth(farm, farm.order) * TIP_SHARE) : 0;
   const { report } = farm;
   return {
@@ -72,6 +74,7 @@ export function welcomeVan(world: World): World {
     farm: {
       ...farm,
       money: farm.money + paid + tip,
+      crateBonus: 0,
       report: { ...report, earned: report.earned + paid, tips: report.tips + tip },
     },
     events: [...world.events, { type: "vanArrived", paid, tip }],
@@ -110,14 +113,19 @@ export function orderFor(day: number, random: number): readonly [order: DishCoun
   return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
 }
 
+/** What one seed costs in the shop, crop or defensive plant. */
+export function seedPrice(seed: SeedId): number {
+  return seed in CROPS ? CROPS[seed as CropId].seedPrice : DEFENSES[seed as DefenseId].seedPrice;
+}
+
 /** Seeds and upgrades can be bought at any time but at night, when there is fighting to do. */
 export function isShopOpen(phase: Farm["phase"]): boolean {
   return phase !== "night";
 }
 
-export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: CropId, count: number): World {
+export function buySeeds(world: World, slot: World["players"][number]["slot"], crop: SeedId, count: number): World {
   const { farm } = world;
-  const price = CROPS[crop].seedPrice * count;
+  const price = seedPrice(crop) * count;
   const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
   if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money) return world;
   return {

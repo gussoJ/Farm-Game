@@ -1,5 +1,6 @@
-import { DISH_IDS } from "../../../shared/economy";
+import { DISH_IDS, fullPrice } from "../../../shared/economy";
 import { hasCropsFor } from "../../../shared/kitchen";
+import { type Spent, spend } from "../../../shared/quality";
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId } from "../../../shared/state";
 import { DISHES } from "../../../shared/tuning";
@@ -16,6 +17,27 @@ export interface RecipeCard {
   /** How many the order still needs, not counting any already on the way. */
   readonly wanted: number;
   readonly needs: readonly { readonly crop: CropId; readonly count: number; readonly have: number }[];
+  /** Coins at the van if made now from the crops at hand, their quality included. */
+  readonly worth: number;
+  /** Good or golden crops would go in, so it is worth more than plain. */
+  readonly isFine: boolean;
+}
+
+const needsOf = (dish: DishId) => Object.entries(DISHES[dish].needs) as [CropId, number][];
+
+/**
+ * What a dish made now would fetch at the van. Takes the crops as the kitchen does: the best while the order wants the dish.
+ * shortcut: mirrors spendCrops in shared/kitchen.ts, which is not exported; use it once it is.
+ */
+export function dishWorth(view: View, dish: DishId): number {
+  const best = view.crate[dish] < view.order[dish];
+  const needs = needsOf(dish);
+  const { bonus } = needs.reduce<Spent>((left, [crop, count]) => {
+    const taken = spend(left, crop, count, best);
+    return { ...taken, bonus: left.bonus + taken.bonus };
+  }, { crops: view.crops, fine: view.fine, bonus: 0 });
+  const crops = needs.reduce((sum, [, count]) => sum + count, 0);
+  return Math.round(fullPrice(view, dish) * (1 + bonus / crops));
 }
 
 export function recipeCards(view: View): readonly RecipeCard[] {
@@ -23,7 +45,9 @@ export function recipeCards(view: View): readonly RecipeCard[] {
     dish,
     possible: hasCropsFor(view.crops, dish),
     wanted: Math.max(0, view.order[dish] - underWay(view, dish)),
-    needs: (Object.entries(DISHES[dish].needs) as [CropId, number][]).map(([crop, count]) => ({ crop, count, have: view.crops[crop] })),
+    needs: needsOf(dish).map(([crop, count]) => ({ crop, count, have: view.crops[crop] })),
+    worth: dishWorth(view, dish),
+    isFine: dishWorth(view, dish) > Math.round(fullPrice(view, dish)),
   }));
 }
 
@@ -32,6 +56,7 @@ function createRecipe(list: HTMLElement, dish: DishId, onPick: (dish: DishId) =>
   const button = element("button", HTMLButtonElement, card);
   const needs = element(".needs", HTMLElement, card);
   const tag = element(".tag", HTMLElement, card);
+  const worth = element(".worth", HTMLElement, card);
   element("img", HTMLImageElement, card).src = iconOf(dish);
   setText(element(".dish-name", HTMLElement, card), DISH_NAMES[dish]);
   onGameClick(button, () => {
@@ -40,7 +65,9 @@ function createRecipe(list: HTMLElement, dish: DishId, onPick: (dish: DishId) =>
   list.append(card);
 
   const draw = onChange<string>((json) => {
-    const { possible, wanted, needs: crops } = JSON.parse(json) as RecipeCard;
+    const { possible, wanted, needs: crops, worth: coins, isFine } = JSON.parse(json) as RecipeCard;
+    setText(element("output", HTMLElement, worth), String(coins));
+    worth.classList.toggle("fine", isFine);
     button.classList.toggle("impossible", !possible);
     card.classList.toggle("wanted", wanted > 0);
     needs.replaceChildren(
@@ -53,7 +80,7 @@ function createRecipe(list: HTMLElement, dish: DishId, onPick: (dish: DishId) =>
     );
     setText(tag, wanted > 0 ? `Order needs ${wanted}` : "");
     const missing = crops.filter(({ count, have }) => have < count).map(({ crop }) => CROP_NAMES[crop].many);
-    button.ariaLabel = `${DISH_NAMES[dish]}, ${ingredients(dish)}. ${wanted > 0 ? `The order needs ${wanted}. ` : ""}${possible ? "Can be made now" : `Not enough ${missing.join(" or ")}`}`;
+    button.ariaLabel = `${DISH_NAMES[dish]}, ${ingredients(dish)}. ${wanted > 0 ? `The order needs ${wanted}. ` : ""}${possible ? `Can be made now, worth ${coins}` : `Not enough ${missing.join(" or ")}`}`;
   });
   const drawChosen = onChange<boolean>((chosen) => (button.ariaPressed = String(chosen)));
   return (recipe: RecipeCard, chosen: boolean): void => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { orderFor, payRate, vanIsHere } from "./economy";
 import { isReady } from "./field";
-import { type DishCounts, type Farm, newFarm, total } from "./state";
+import { type DishCounts, type Farm, newFarm, NO_SEEDS, total } from "./state";
 import { run, testWorld } from "./testWorld";
 import {
   CROPS,
@@ -235,8 +235,8 @@ describe("the shop", () => {
   });
 
   test("a farm with no money and no seeds still gets a few carrot seeds", () => {
-    const broke = testWorld({ farm: { phase: "night", secondsLeft: 0.01, money: 0, seeds: { carrot: 0, tomato: 0, pumpkin: 0 } } });
+    const broke = testWorld({ farm: { phase: "night", secondsLeft: 0.01, money: 0, seeds: NO_SEEDS } });
 
-    expect(run(broke, 0.1).farm.seeds).toEqual({ carrot: FREE_SEEDS, tomato: 0, pumpkin: 0 });
+    expect(run(broke, 0.1).farm.seeds).toMatchObject({ carrot: FREE_SEEDS, tomato: 0, pumpkin: 0 });
   });
 });

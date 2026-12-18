@@ -1050,3 +1050,86 @@
 #brief-when {
   font-family: "Figtree", sans-serif;
 }
+
+/* One quiet line by the tile pointed at: soil as four clods, then a few words. Smaller than the E sign, since it only informs. */
+#tile-line {
+  max-width: none;
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 2px 12px 2px 8px;
+  font: 600 0.875rem/1.2 var(--lettering);
+  box-shadow: 0 3px 0 var(--enamel-deep);
+}
+#tile-line .words:empty {
+  display: none;
+}
+#tile-line .clods {
+  display: flex;
+  gap: 3px;
+}
+#tile-line .clods i {
+  width: 9px;
+  height: 7px;
+  border-radius: 50% 50% 40% 40%;
+  background: #7a5234;
+  box-shadow: inset 0 -2px 0 #4a3020;
+}
+/* Clods past the soil's level stay pale, as on a tired tile. */
+#tile-line .clods[data-soil="0"] i:nth-child(n + 2),
+#tile-line .clods[data-soil="1"] i:nth-child(n + 3),
+#tile-line .clods[data-soil="2"] i:nth-child(n + 4) {
+  background: #c9b48e;
+  box-shadow: none;
+  opacity: 0.6;
+}
+#tile-line[data-liked="true"] .words {
+  color: var(--done);
+}
+
+/* Good and golden crops among the count: a small star, and a gold one. Empty means none, and takes no room. */
+#stores .good,
+#stores .golden {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: -2px;
+  font: 700 0.75rem/1 "Figtree", sans-serif;
+}
+#stores .good:empty,
+#stores .golden:empty {
+  display: none;
+}
+#stores .good::before,
+#stores .golden::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: url("/assets/icons/quality-good.png") center / contain no-repeat;
+}
+#stores .golden {
+  color: var(--gold);
+}
+#stores .golden::before {
+  background-image: url("/assets/icons/quality-golden.png");
+}
+
+/* The running count while picking: a big number, the bonus beside it, and a cheer for a surprise. */
+#pick-count {
+  min-height: 32px;
+  padding: 2px 12px;
+  gap: 8px;
+}
+#pick-count .count {
+  font: 800 1.25rem/1 "Figtree", sans-serif;
+  color: var(--gold);
+}
+#pick-count .bonus {
+  font: 700 0.875rem/1 "Figtree", sans-serif;
+}
+#pick-count .joy {
+  font: 800 1rem/1.1 var(--lettering);
+  color: var(--gold);
+}
+#pick-count span:empty {
+  display: none;
+}

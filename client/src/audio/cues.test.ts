@@ -109,3 +109,37 @@ describe("phase2Sound", () => {
     expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: false, x: 0, z: 0 })).toBe("spitterKilled");
   });
 });
+
+const picked = (note: number, more: Partial<Extract<GameEvent, { type: "harvested" }>> = {}): GameEvent => ({
+  type: "harvested",
+  slot: 0,
+  tile: 0,
+  crop: "carrot",
+  quality: "normal",
+  count: 1,
+  extra: 0,
+  note,
+  surprise: null,
+  ...more,
+});
+
+test("picks in a streak climb a scale, and never fall back down until it ends", () => {
+  const pitches = [0, 1, 2, 3, 4, 5, 6, 7, 12, 30].map((note) => first(picked(note)).pitch ?? 1);
+
+  for (const [index, pitch] of pitches.entries()) if (index > 0) expect(pitch).toBeGreaterThanOrEqual(pitches[index - 1] ?? 0);
+  expect(pitches[0]).toBe(1);
+  expect(pitches[4]).toBeGreaterThan(1.3);
+});
+
+test("fine crops sparkle, and each surprise has its own sound", () => {
+  expect(names(picked(0, { quality: "good" }))).toEqual(["harvested", "pickFine"]);
+  expect(names(picked(0, { surprise: "twin" }))).toEqual(["harvested", "pickTwin"]);
+  expect(names(picked(0, { surprise: "giant" }))).toEqual(["harvested", "pickGiant"]);
+  expect(names(picked(0, { surprise: "golden", quality: "golden" }))).toEqual(["harvested", "pickGolden"]);
+});
+
+test("each find sounds like what it is", () => {
+  expect(names({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 })).toEqual(["foundBranch"]);
+  expect(names({ type: "found", slot: 0, kind: "mushrooms", x: 0, z: 0 })).toEqual(["foundMushrooms"]);
+  expect(names({ type: "found", slot: 0, kind: "crate", x: 0, z: 0 })).toEqual(["foundCrate"]);
+});

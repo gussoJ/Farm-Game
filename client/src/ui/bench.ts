@@ -73,6 +73,8 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
   const needsRow = element(".needs", HTMLElement, card);
   const tag = element(".tag", HTMLElement, card);
   const warning = element(".warning", HTMLElement, card);
+  // Things made at the bench are not sold.
+  element(".worth", HTMLElement, card).remove();
   element("img", HTMLImageElement, card).src = iconOf(recipe);
   setText(element(".dish-name", HTMLElement, card), RECIPE_NAMES[recipe]);
   onGameClick(button, () => {

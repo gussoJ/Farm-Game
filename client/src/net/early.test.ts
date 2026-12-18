@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import type { Action } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_CROPS, type Player } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_CROPS, NO_SEEDS, type Player } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
 
-const RIPE = { crop: "carrot", grown: 9, watered: false } as const;
+const RIPE = { ...EMPTY_TILE, crop: "carrot", grown: 9 } as const;
 const plant = (tile: number): Action => ({ type: "use", tool: "seeds", tile, crop: "carrot" });
 const harvest = (tile: number): Action => ({ type: "interact", down: true, tile, dish: null });
 
@@ -21,7 +21,7 @@ const tilesWith = (index: number, tile: Farm["tiles"][number]) =>
 
 describe("a player's own action", () => {
   test("is shown at once, with everything it changes", () => {
-    const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 5 } });
+    const { view, self, early } = start({ seeds: { ...NO_SEEDS, carrot: 5 } });
 
     const event = early.foresee(view, self, plant(0), 0);
     const shown = early.apply(view, self, 10);
@@ -34,7 +34,7 @@ describe("a player's own action", () => {
   describe("that goes on while the key is held", () => {
     const board = { ...KITCHEN.board, tool: "shooter" } as const;
     const chop = { type: "interact", down: true, tile: null, dish: "soup" } as const;
-    const crops = { ...NO_CROPS, carrot: 9 };
+    const crops = { ...NO_SEEDS, carrot: 9 };
 
     test("starts at once, and stops at once when the key is let go", () => {
       const { view, self, early } = start({ crops }, board);
@@ -159,7 +159,7 @@ test("taking a dish is confirmed only by the stove it was taken from", () => {
 });
 
 test("the last seed cannot be planted twice while waiting for the server", () => {
-  const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 1 } });
+  const { view, self, early } = start({ seeds: { ...NO_SEEDS, carrot: 1 } });
 
   early.foresee(view, self, plant(0), 0);
 

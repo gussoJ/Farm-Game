@@ -3,6 +3,7 @@ import type { EntranceId } from "./world";
 import {
   CAN_USES,
   CROPS,
+  type DEFENSES,
   type DISHES,
   PLAYER_MAX_HP,
   type PLAYER_SLOTS,
@@ -15,6 +16,7 @@ import {
   START_MONEY,
   START_PLANTED,
   START_SEEDS,
+  SOIL,
   type TECH,
   TILE_COUNT,
 } from "./tuning";
@@ -24,6 +26,22 @@ export type Axis = -1 | 0 | 1;
 export type CropId = keyof typeof CROPS;
 export type DishId = keyof typeof DISHES;
 export type CropCounts = Readonly<Record<CropId, number>>;
+/** Plants that defend instead of feeding anyone. */
+export type DefenseId = keyof typeof DEFENSES;
+/** Anything the shop sells seeds of. */
+export type SeedId = CropId | DefenseId;
+export type SeedCounts = Readonly<Record<SeedId, number>>;
+/** What the seeds tool (key 1) puts on a tile: a seed, or compost. */
+export type Sowable = SeedId | "compost";
+export type Quality = "normal" | "good" | "golden";
+/** A rare ripening: two crops, four times the tops, or golden whatever its points. */
+export type Surprise = "twin" | "giant" | "golden";
+/** How many of a crop in store are better than normal. Normal ones are the rest of `crops`. */
+export interface Fine {
+  readonly good: number;
+  readonly golden: number;
+}
+export type FineCounts = Readonly<Record<CropId, Fine>>;
 export type DishCounts = Readonly<Record<DishId, number>>;
 export type Phase = "morning" | "day" | "dusk" | "night";
 /** Weapons a farm must craft before anyone can use them. */
@@ -59,9 +77,59 @@ export interface QueuedMove extends MoveInput {
 
 export interface Tile {
   readonly crop: CropId | null;
-  /** Watered days so far. */
+  /** Watered days so far, for the crop or the defensive plant. Compost adds half a day. */
   readonly grown: number;
   readonly watered: boolean;
+  /** From 0 (tired) to SOIL.most (rich). Decides quality, nothing else. */
+  readonly soil: number;
+  /** The crop last harvested here. Harvesting the same one again tires the soil. */
+  readonly last: CropId | null;
+  /** The crop here went a night without water, so it misses the watering point. */
+  readonly dry: boolean;
+  /** Set when the crop ripens. Each day it is left after that costs one step. */
+  readonly quality: Quality | null;
+  /** Set when the crop ripens, rarely. */
+  readonly surprise: Surprise | null;
+  /** Compost went on today. Once per tile and day. */
+  readonly composted: boolean;
+  /** A defensive plant. A tile has a crop or a defensive plant, never both. */
+  readonly guard: Guard | null;
+}
+
+/** A defensive plant on a tile, or a thornbush on open ground. */
+export interface Guard {
+  readonly kind: DefenseId;
+  /** Pricks or bursts left. */
+  readonly uses: number;
+}
+
+/** A thornbush on a square of open ground. It grows without water. */
+export interface Thorn {
+  readonly id: number;
+  readonly square: number;
+  /** Days grown so far. */
+  readonly grown: number;
+  readonly uses: number;
+}
+
+export type FindKind = "branch" | "mushrooms" | "crate";
+
+/** Something lying on the farm today. A lost crate holds seeds of `crop`. */
+export interface Find extends Point {
+  readonly id: number;
+  readonly kind: FindKind;
+  readonly crop: CropId;
+}
+
+/** A player holding E over the field, picking one ripe crop after another. */
+export interface Picker {
+  readonly slot: Slot;
+  readonly holding: boolean;
+  /** Seconds until the next pick. */
+  readonly wait: number;
+  /** Picks in the current streak, and seconds since the last one. */
+  readonly streak: number;
+  readonly since: number;
 }
 
 /** A place that hurts during one tick. `angle` is the way it knocks a player. */
@@ -296,12 +364,15 @@ export interface Structure {
 export interface Carried {
   readonly dish: DishId;
   readonly cooked: boolean;
+  /** Extra share of the price, from the quality of its crops. Missing means none. */
+  readonly bonus?: number;
 }
 
 /** A dish on a stove, and how long it has been there. */
 export interface Pot {
   readonly dish: DishId;
   readonly seconds: number;
+  readonly bonus?: number;
 }
 
 /** What happened since the day began. Shown in the morning. */
@@ -326,7 +397,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 4;
+  readonly version: 5;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -336,14 +407,23 @@ export interface Farm {
   readonly raises: number;
   /** Full orders in a row since the last raise. */
   readonly streak: number;
-  readonly seeds: CropCounts;
+  readonly seeds: SeedCounts;
+  /** All crops in store, whatever their quality. */
   readonly crops: CropCounts;
+  /** Of `crops`, how many are good or golden. */
+  readonly fine: FineCounts;
+  /** Baskets of compost ready to go on tiles. */
+  readonly compost: number;
+  /** Fallen branches picked up. Each mends a wall fully, without seeds. */
+  readonly branches: number;
   /** Carrot tops, tomato vines and pumpkin seeds. Any of them works as ammo for the Seed Shooter. */
   readonly byproducts: CropCounts;
   /** Today's order. */
   readonly order: DishCounts;
   /** Dishes handed over today, before or after the van came. */
   readonly crate: DishCounts;
+  /** Money still owed for the quality of dishes put in the crate before the van came. Paid as it arrives. */
+  readonly crateBonus: number;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
   /** Level of each crafted weapon. 0 means the farm does not have it yet. */
@@ -353,6 +433,10 @@ export interface Farm {
   /** Crafted walls that have not been placed. */
   readonly walls: number;
   readonly structures: readonly Structure[];
+  readonly thorns: readonly Thorn[];
+  /** What lies on the farm today. Placed at dawn, gone by dusk. */
+  readonly finds: readonly Find[];
+  readonly pickers: readonly Picker[];
   readonly slugs: readonly Slug[];
   /** Slugs, beetles and spitters of tonight's waves that have not come yet, and crows. */
   readonly slugsToCome: number;
@@ -471,7 +555,35 @@ export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
   | { readonly type: "planted" | "watered"; readonly slot: Slot; readonly tile: number }
-  | { readonly type: "harvested"; readonly slot: Slot; readonly tile: number; readonly crop: CropId }
+  /**
+   * `count`: crops gained (2 for a twin). `extra`: tops, vines or seeds earned by the streak on top of the usual.
+   * `note`: the pick's place in its streak, from 0, for the rising scale.
+   */
+  | {
+      readonly type: "harvested";
+      readonly slot: Slot;
+      readonly tile: number;
+      readonly crop: CropId;
+      readonly quality: Quality;
+      readonly count: number;
+      readonly extra: number;
+      readonly note: number;
+      readonly surprise: Surprise | null;
+    }
+  /** Byproducts went into the heap, and came out as one compost. */
+  | { readonly type: "composted"; readonly slot: Slot }
+  /** Compost went on a tile. */
+  | { readonly type: "fed"; readonly slot: Slot; readonly tile: number }
+  /** A thornbush was sown on open ground. */
+  | { readonly type: "sown"; readonly slot: Slot; readonly square: number }
+  /** A defensive plant was picked off its tile. */
+  | { readonly type: "uprooted"; readonly slot: Slot; readonly tile: number }
+  /** A thornbush pricked slug `id`, at the slug. */
+  | ({ readonly type: "pricked"; readonly id: number } & Point)
+  /** A puffball burst. */
+  | ({ readonly type: "puffed"; readonly tile: number } & Point)
+  /** Someone took a find: picked up a branch, ate mushrooms or opened a crate. */
+  | ({ readonly type: "found"; readonly slot: Slot; readonly kind: FindKind } & Point)
   | { readonly type: "chopped"; readonly slot: Slot; readonly dish: DishId }
   /** A dish went on a stove, or came off it. */
   | { readonly type: "cooking" | "taken"; readonly slot: Slot; readonly stove: number; readonly dish: DishId }
@@ -483,7 +595,7 @@ export type GameEvent =
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
   /** Someone rang the well's bell, so dusk starts now. */
   | { readonly type: "bellRung"; readonly slot: Slot }
-  | { readonly type: "bought"; readonly slot: Slot; readonly crop: CropId; readonly count: number }
+  | { readonly type: "bought"; readonly slot: Slot; readonly crop: SeedId; readonly count: number }
   | { readonly type: "boughtTech"; readonly slot: Slot; readonly tech: TechId }
   /** `level` is the weapon's new level, and always 1 for a wall. */
   | { readonly type: "crafted"; readonly slot: Slot; readonly recipe: Recipe; readonly level: number }
@@ -588,7 +700,19 @@ export interface Moment {
 }
 
 
-export const EMPTY_TILE: Tile = { crop: null, grown: 0, watered: false };
+/** A bare tile of a new farm. To clear a tile that has soil already, use `cleared` from field.ts. */
+export const EMPTY_TILE: Tile = {
+  crop: null,
+  grown: 0,
+  watered: false,
+  soil: SOIL.start,
+  last: null,
+  dry: false,
+  quality: null,
+  surprise: null,
+  composted: false,
+  guard: null,
+};
 export const EMPTY_REPORT: Report = {
   harvested: 0,
   eaten: 0,
@@ -602,24 +726,31 @@ export const EMPTY_REPORT: Report = {
   vanLeaves: null,
 };
 export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0 };
+export const NO_SEEDS: SeedCounts = { ...NO_CROPS, marigold: 0, thornbush: 0, puffball: 0 };
+const PLAIN: Fine = { good: 0, golden: 0 };
+export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAIN };
 export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };
 export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 4,
+    version: 5,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
     money: START_MONEY,
     raises: 0,
     streak: 0,
-    seeds: { ...NO_CROPS, carrot: START_SEEDS },
+    seeds: { ...NO_SEEDS, carrot: START_SEEDS },
     crops: { ...NO_CROPS, carrot: START_CARROTS },
+    fine: NO_FINE,
+    compost: 0,
+    branches: 0,
     byproducts: { ...NO_CROPS, carrot: START_AMMO },
     order,
     crate: NO_DISHES,
+    crateBonus: 0,
     stoves: COLD_STOVES,
     tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
@@ -628,6 +759,9 @@ export function newFarm(seed: number): Farm {
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
+    thorns: [],
+    finds: [],
+    pickers: [],
     slugs: [],
     slugsToCome: 0,
     crows: [],
