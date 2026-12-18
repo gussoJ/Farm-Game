@@ -1,4 +1,5 @@
 // Defensive plants at work: marigolds keep slugs off their neighbors, thornbushes prick, puffballs burst.
+import { stepGlue } from "./structures";
 import { strikeEnemy } from "./hits";
 import { cleared, isGuardGrown } from "./soil";
 import { distance, type Farm, type GameEvent, type Gun, type Player, type Point, type Thorn, type World } from "./state";
@@ -104,7 +105,8 @@ function puff(step: Step, world: World, seconds: number): Step {
 }
 
 /** Each tick: thornbushes prick and puffballs burst. Call after shots have flown. */
-export function stepPlants(world: World, seconds: number): World {
+export function stepPlants(start: World, seconds: number): World {
+  const world = stepGlue(start);
   const { farm } = world;
   const isQuiet = farm.slugs.length === 0 && farm.crows.length === 0 && world.shots.length === 0 && !world.events.some((event) => event.type === "burst");
   if (isQuiet) return world;

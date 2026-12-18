@@ -2,6 +2,7 @@ import { along, pushed } from "./enemies";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
 import { BEETLE, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { gainMaterial } from "./workshop";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -187,6 +188,29 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
+  const struck = strikeOne(farm, id, blow);
+  return struck.weak ? withMaterial(farm, struck, id) : struck;
+}
+
+/** A kill by a weak-point hit leaves a piece of the enemy's material. */
+function withMaterial(before: Farm, struck: Struck, id: number): Struck {
+  const kinds = [
+    ["slug", before.slugs, struck.farm.slugs],
+    ["crow", before.crows, struck.farm.crows],
+    ["beetle", before.beetles, struck.farm.beetles],
+    ["spitter", before.spitters, struck.farm.spitters],
+  ] as const;
+  for (const [kind, was, now] of kinds) {
+    const enemy = was.find((each) => each.id === id);
+    if (enemy && !now.some((each) => each.id === id)) {
+      const gained = gainMaterial(struck.farm, kind, enemy);
+      return { ...struck, farm: gained.farm, events: [...struck.events, gained.event] };
+    }
+  }
+  return struck;
+}
+
+function strikeOne(farm: Farm, id: number, blow: Blow): Struck {
   const slug = farm.slugs.find((each) => each.id === id);
   if (slug) return strikeSlug(farm, slug, blow);
   const crow = farm.crows.find((each) => each.id === id);

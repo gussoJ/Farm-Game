@@ -4,6 +4,9 @@ import {
   CAN_USES,
   CROPS,
   BARN,
+  GLUE_TRAP,
+  SHELL_WALL,
+  WALL,
   type BLUEPRINTS,
   type DEFENSES,
   type DISHES,
@@ -399,6 +402,14 @@ export interface Structure {
   readonly hp: number;
   /** Seconds until a turret can shoot again. */
   readonly cooldown: number;
+  /** A shell wall: a wall in every way, with more health. Left out means an ordinary one. */
+  readonly shell?: boolean;
+}
+
+/** Most health of a wall: a shell wall has more. A glue trap counts its uses as health. */
+export function fullHp({ kind, shell }: Pick<Structure, "kind" | "shell">): number {
+  if (kind === "glueTrap") return GLUE_TRAP.uses;
+  return kind === "wall" ? (shell ? SHELL_WALL.hp : WALL.hp) : 0;
 }
 
 /** A dish in a player's hands, either chopped or cooked. */
@@ -414,6 +425,8 @@ export interface Pot {
   readonly dish: DishId;
   readonly seconds: number;
   readonly bonus?: number;
+  /** Dishes in it: two in a big pot. Left out means one. */
+  readonly servings?: number;
 }
 
 /** What happened since the day began. Shown in the morning. */
@@ -619,6 +632,7 @@ export type GameEvent =
   | { readonly type: "boughtBlueprint"; readonly slot: Slot; readonly blueprint: BlueprintId }
   | { readonly type: "fitted"; readonly slot: Slot; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "boughtGear"; readonly slot: Slot; readonly gear: GearId }
+  | { readonly type: "madeKit"; readonly slot: Slot; readonly kit: Kit }
   | { readonly type: "wore"; readonly slot: Slot; readonly gearSlot: GearSlot; readonly gear: GearId | null }
   | ({ readonly type: "gained"; readonly material: Material } & Point)
   | { readonly type: "chosenOrder"; readonly slot: Slot; readonly special: boolean }

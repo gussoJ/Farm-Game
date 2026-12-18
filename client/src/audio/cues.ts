@@ -112,6 +112,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "boughtBlueprint":
     case "fitted":
     case "boughtGear":
+    case "madeKit":
     case "wore":
     case "chosenOrder":
     case "gifted":
@@ -176,6 +177,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     case "boughtBlueprint":
     case "boughtGear":
       return "bought";
+    case "madeKit":
+      return "crafted";
     case "fitted":
     case "wore":
     case "chosenOrder":
