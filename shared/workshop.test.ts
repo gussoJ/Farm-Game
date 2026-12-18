@@ -1,0 +1,122 @@
+import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
+import { strikeEnemy } from "./hits";
+import { stepKitchen } from "./kitchen";
+import { NO_DISHES, NO_MATERIALS, NOTHING_FITTED, type Farm } from "./state";
+import { stepGlue, stepRepairs } from "./structures";
+import { aSlug, aStructure, playerIn, testWorld } from "./testWorld";
+import { BLUEPRINTS, CHOP_SECONDS, COOK_SECONDS, DONE_SECONDS, GEAR, GLUE_TRAP, SHELL_WALL, WALL, WARNING_SECONDS, WORKBENCH } from "./tuning";
+import { squareAt, squareCenter } from "./world";
+import { canRefillHere, gainMaterial, MATERIAL_OF } from "./workshop";
+
+const rich = { money: 1000, materials: { slime: 9, feathers: 9, shell: 9 } } as const;
+
+describe("materials", () => {
+  test("come from each kind of enemy", () => {
+    expect(MATERIAL_OF).toEqual({ slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell" });
+    const { farm, event } = gainMaterial(testWorld().farm, "beetle", { x: 1, z: 2 });
+    expect(farm.materials).toEqual({ ...NO_MATERIALS, shell: 1 });
+    expect(event).toEqual({ type: "gained", material: "shell", x: 1, z: 2 });
+  });
+
+  test("a kill by a weak-point hit leaves one; a plain kill does not", () => {
+    const gun = { damage: 100, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0 };
+    const farm = (act: "recover" | "crawl") => testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 9, act, hp: 5 })] } }).farm;
+    expect(strikeEnemy(farm("recover"), [], 9, { gun, angle: 0, slot: 0 }).farm.materials.slime).toBe(1);
+    expect(strikeEnemy(farm("crawl"), [], 9, { gun, angle: 0, slot: 0 }).farm.materials.slime).toBe(0);
+  });
+});
+
+describe("blueprints", () => {
+  test("are bought with money and material, once, and the first for a thing is fitted at once", () => {
+    const bought = applyAction(testWorld({ farm: rich }), 0, { type: "buyBlueprint", blueprint: "slowCooker" });
+    const cost = BLUEPRINTS.slowCooker;
+    expect(bought.farm).toMatchObject({ money: 1000 - cost.price, blueprints: ["slowCooker"], fitted: { ...NOTHING_FITTED, kitchen: "slowCooker" } });
+    expect(bought.farm.materials.slime).toBe(9 - cost.count);
+    expect(applyAction(bought, 0, { type: "buyBlueprint", blueprint: "slowCooker" }).farm.money).toBe(bought.farm.money);
+  });
+
+  test("are changed for free in the morning only, and only on their own thing", () => {
+    const owned = { blueprints: ["slowCooker", "bigPot"], fitted: { ...NOTHING_FITTED, kitchen: "slowCooker" } } as const;
+    const morning = testWorld({ farm: { ...owned, phase: "morning" } });
+    expect(applyAction(morning, 0, { type: "fit", holder: "kitchen", blueprint: "bigPot" }).farm.fitted.kitchen).toBe("bigPot");
+    expect(applyAction(morning, 0, { type: "fit", holder: "field", blueprint: "bigPot" }).farm.fitted.field).toBeNull();
+    expect(applyAction(testWorld({ farm: { ...owned, phase: "day" } }), 0, { type: "fit", holder: "kitchen", blueprint: null }).farm.fitted.kitchen).toBe("slowCooker");
+  });
+
+  test("slow cooker: a dish cooks slower and never burns", () => {
+    const pot = { stoves: [{ dish: "soup", seconds: 0 }, null, null] } as const;
+    const slow = (farm: Partial<Farm>) => stepKitchen(testWorld({ farm: { ...pot, ...farm } }), COOK_SECONDS).farm.stoves[0]?.seconds ?? -1;
+    expect(slow({ fitted: { ...NOTHING_FITTED, kitchen: "slowCooker" } })).toBeLessThan(COOK_SECONDS);
+    const long = COOK_SECONDS + DONE_SECONDS + WARNING_SECONDS + 60;
+    expect(stepKitchen(testWorld({ farm: { ...pot, fitted: { ...NOTHING_FITTED, kitchen: "slowCooker" } } }), long).farm.stoves[0]).not.toBeNull();
+  });
+
+  test("big pot: two dishes from one pot, when there are crops for the second", () => {
+    const farm = { fitted: { ...NOTHING_FITTED, kitchen: "bigPot" }, crops: { carrot: 2, tomato: 0, pumpkin: 0, mushroom: 0 }, order: { ...NO_DISHES, soup: 2 } } as const;
+    const world = testWorld({ farm, one: { x: 8, z: -10.7, carrying: { dish: "soup", cooked: false, bonus: 0 } } });
+    const cooking = applyAction(world, 0, { type: "interact", down: true, tile: null, dish: null });
+    expect(cooking.farm.stoves.find((each) => each !== null)).toMatchObject({ dish: "soup", servings: 2 });
+    expect(cooking.farm.crops.carrot).toBe(0);
+  });
+
+  test("rain barrel: cans fill at any plot", () => {
+    const fitted = { ...NOTHING_FITTED, field: "rainBarrel" } as const;
+    const byPlot = { ...playerIn(testWorld(), 0), x: -5.6, z: -0.7 };
+    expect(canRefillHere({ fitted, land: testWorld().farm.land }, byPlot)).toBe(true);
+    expect(canRefillHere({ fitted: NOTHING_FITTED, land: testWorld().farm.land }, byPlot)).toBe(false);
+  });
+});
+
+describe("gear", () => {
+  test("is bought once for the farm, worn by the buyer, and put on by the other as well", () => {
+    const bought = applyAction(testWorld({ farm: rich }), 1, { type: "buyGear", gear: "chef" });
+    expect(bought.farm.gear).toEqual(["chef"]);
+    expect(bought.farm.worn[1].belt).toBe("chef");
+    expect(bought.farm.money).toBe(1000 - GEAR.chef.price);
+    expect(applyAction(bought, 0, { type: "wear", gearSlot: "belt", gear: "chef" }).farm.worn[0].belt).toBe("chef");
+    expect(applyAction(bought, 0, { type: "wear", gearSlot: "boots", gear: "chef" }).farm.worn[0].boots).toBeNull();
+  });
+
+  test("the chef's belt chops twice as fast", () => {
+    const chopping = (belt: "chef" | null) =>
+      testWorld({ farm: { crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 }, worn: { 0: { boots: null, belt }, 1: { boots: null, belt: null } } }, one: { x: 6.2, z: -10.8, chopping: { dish: "soup", seconds: 0 } } });
+    expect(playerIn(stepKitchen(chopping("chef"), CHOP_SECONDS / 2 + 0.01), 0).carrying).not.toBeNull();
+    expect(playerIn(stepKitchen(chopping(null), CHOP_SECONDS / 2 + 0.01), 0).carrying).toBeNull();
+  });
+
+  test("the builder's belt mends walls for nothing", () => {
+    const wall = aStructure({ hp: WALL.hp - 30, square: squareAt({ x: 0, z: -6 }) ?? 0 });
+    const world = testWorld({
+      farm: { structures: [wall], byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, worn: { 0: { boots: null, belt: "builder" }, 1: { boots: null, belt: null } } },
+      one: { ...squareCenter(wall.square), z: squareCenter(wall.square).z + 1.5, repairing: { wall: wall.id, seconds: 0 } },
+    });
+    expect(stepRepairs(world, WALL.repairSeconds + 0.01).farm.structures[0]?.hp).toBeGreaterThan(wall.hp);
+  });
+});
+
+describe("the kit", () => {
+  test("a glue trap and a shell wall are made from materials at the workbench", () => {
+    const world = testWorld({ farm: rich, one: { x: WORKBENCH.x, z: WORKBENCH.z + 1 } });
+    const made = applyAction(applyAction(world, 0, { type: "makeKit", kit: "glueTrap" }), 0, { type: "makeKit", kit: "shellWall" });
+    expect(made.farm.kit).toEqual({ glueTrap: 1, shellWall: 1 });
+    expect(made.farm.materials).toEqual({ slime: 9 - GLUE_TRAP.cost.slime, feathers: 9, shell: 9 - SHELL_WALL.cost.shell });
+  });
+
+  test("a shell wall stands as a wall with twice the health", () => {
+    const square = squareAt({ x: 0, z: -3 }) ?? 0;
+    const world = testWorld({ farm: { kit: { glueTrap: 0, shellWall: 1 } }, one: { ...squareCenter(square), x: squareCenter(square).x + 1.4 }, two: { x: 11, z: 11 } });
+    const placed = applyAction(world, 0, { type: "place", item: "shellWall", square });
+    expect(placed.farm.structures).toContainEqual(expect.objectContaining({ kind: "wall", shell: true, hp: SHELL_WALL.hp }));
+    expect(placed.farm.kit.shellWall).toBe(0);
+  });
+
+  test("a glue trap slows what crawls onto it, a use at a time", () => {
+    const square = squareAt({ x: 0, z: -6 }) ?? 0;
+    const trap = aStructure({ kind: "glueTrap", square, hp: 1 });
+    const on = aSlug({ id: 9, ...squareCenter(square), slowed: 0 });
+    const after = stepGlue(testWorld({ farm: { phase: "night", structures: [trap], slugs: [on, aSlug({ id: 10, ...squareCenter(square), slowed: 0 })] } }));
+    expect(after.farm.slugs.filter(({ slowed }) => slowed === GLUE_TRAP.slowSeconds)).toHaveLength(1);
+    expect(after.farm.structures).toEqual([]);
+  });
+});

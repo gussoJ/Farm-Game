@@ -85,7 +85,7 @@ export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);
-  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered });
+  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered, fitted: farm.fitted });
   const { tiles, compost } = dawnLand({ ...farm, tiles: dawn.tiles });
   const [special, afterSpecial] = specialFor(farm, farm.day + 1, dawn.random);
   const { finds, random, nextId } = placeFinds({ ...farm, ...dawn, random: afterSpecial });

@@ -35,20 +35,21 @@ export function hasLikedNeighbor(tiles: readonly Tile[], tile: number): boolean 
 }
 
 /** Quality points of the crop on a tile, as things stand. */
-export function qualityPoints(tiles: readonly Tile[], tile: number): number {
+export function qualityPoints(tiles: readonly Tile[], tile: number, bees = false): number {
   const here = tiles[tile];
   if (!here) return 0;
   const soil = QUALITY.soilPoints[here.soil] ?? 0;
-  return soil + (here.dry ? 0 : QUALITY.wateredPoint) + (hasLikedNeighbor(tiles, tile) ? QUALITY.neighborPoint : 0);
+  // With beehives every crop counts as having a good neighbor.
+  return soil + (here.dry ? 0 : QUALITY.wateredPoint) + (bees || hasLikedNeighbor(tiles, tile) ? QUALITY.neighborPoint : 0);
 }
 
 /** Judges a crop that has just ripened: its quality, and once in a while a surprise. Takes random numbers. */
-export function ripen(tiles: readonly Tile[], tile: number, random: number): readonly [Tile, number] {
+export function ripen(tiles: readonly Tile[], tile: number, random: number, bees = false): readonly [Tile, number] {
   const here = tiles[tile] ?? EMPTY_TILE;
   const [surpriseRoll, afterSurprise] = nextRandom(random);
   const [kindRoll, afterKind] = nextRandom(afterSurprise);
   const surprise = surpriseRoll < 1 / SURPRISE_ODDS ? (SURPRISES[Math.floor(kindRoll * SURPRISES.length)] ?? null) : null;
-  const points = qualityPoints(tiles, tile);
+  const points = qualityPoints(tiles, tile, bees);
   const [goldenRoll, next] = nextRandom(afterKind);
   // Far plots are harder to defend, so their luck is better.
   const chance = QUALITY.goldenChance + (zoneOfTile(tile) === "home" ? 0 : FAR_GOLDEN_CHANCE);
@@ -82,11 +83,12 @@ function grow(tile: Tile, index: number): Tile {
 }
 
 /** Dawn on the field: crops grow or go dry, ripe ones wait a day, empty soil rests, and what ripened is judged. */
-export function dawnTiles(farm: Pick<Farm, "tiles" | "random">): Pick<Farm, "tiles" | "random"> {
+export function dawnTiles(farm: Pick<Farm, "tiles" | "random"> & Partial<Pick<Farm, "fitted">>): Pick<Farm, "tiles" | "random"> {
+  const bees = farm.fitted?.field === "beehives";
   const grown = farm.tiles.map((tile, index) => grow(tile, index));
   const ripened = grown.flatMap((tile, index) => (isReady(tile) && !isReady(farm.tiles[index] ?? EMPTY_TILE) ? [index] : []));
   return ripened.reduce(({ tiles, random }, index) => {
-    const [judged, next] = ripen(tiles, index, random);
+    const [judged, next] = ripen(tiles, index, random, bees);
     return { tiles: tiles.map((tile, at) => (at === index ? judged : tile)), random: next };
   }, { tiles: grown, random: farm.random });
 }

@@ -7,7 +7,7 @@ import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DefenseId, type DishId, EMPTY_TILE, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
+import { type CropId, type DefenseId, type DishId, EMPTY_TILE, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { isOpen, WORLD_BOUNDS } from "./world";
@@ -30,7 +30,6 @@ import {
   TECH,
   TICK_HZ,
   VAN_ARRIVES,
-  WALL,
   WELL,
   WORKBENCH,
 } from "./tuning";
@@ -177,7 +176,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
-    "a wall has odd health": farm.structures.every(({ kind, hp }) => (kind === "wall" ? hp > 0 && hp <= WALL.hp : hp === 0)),
+    "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
     "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !OBSTACLES.some((box) => isInside(enemy, box, 0))),
     "someone left the farm":
@@ -294,9 +293,9 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     // shortcut: phase 4 events are listed as seen until their rules land on p4-rules; drop each from here as it does.
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
-    chosenOrder: true, gifted: true, glued: true,
+    chosenOrder: true, gifted: true, glued: true, madeKit: true,
   };
-  const notYet = new Set(["boughtLand", "clearedTile", "boughtBlueprint", "fitted", "boughtGear", "wore", "gained", "chosenOrder", "gifted", "glued"]);
+  const notYet = new Set(["boughtLand", "clearedTile", "boughtBlueprint", "fitted", "boughtGear", "wore", "gained", "chosenOrder", "gifted", "glued", "madeKit"]);
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.

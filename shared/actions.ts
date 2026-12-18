@@ -23,6 +23,11 @@ import {
   type SeedId,
   type Slot,
   type Sowable,
+  type BlueprintId,
+  type GearId,
+  type GearSlot,
+  type Holder,
+  type Kit,
   type LandId,
   type TechId,
   type Tool,
@@ -32,7 +37,8 @@ import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeKit, wear } from "./workshop";
+import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH } from "./tuning";
 import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
@@ -68,7 +74,13 @@ export type Action =
   | { readonly type: "buyTech"; readonly tech: TechId }
   | { readonly type: "buyLand"; readonly land: LandId }
   /** Takes today's special order, or goes back to the regular one. */
-  | { readonly type: "chooseOrder"; readonly special: boolean };
+  | { readonly type: "chooseOrder"; readonly special: boolean }
+  | { readonly type: "buyBlueprint"; readonly blueprint: BlueprintId }
+  /** Changes what a thing holds, in the morning. Null takes its blueprint out. */
+  | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
+  | { readonly type: "buyGear"; readonly gear: GearId }
+  | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
+  | { readonly type: "makeKit"; readonly kit: Kit };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
@@ -107,7 +119,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
-  if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
+  if (player.water < canSize(world.farm) && canRefillHere(world.farm, player)) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
   const farming = farmInteraction(world, player, tile);
   if (farming) return farming;
@@ -129,7 +141,8 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
     stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
-  return changePlayer({ ...world, farm: { ...farm, byproducts } }, player, change, ...said);
+  const gained = gainMaterial({ ...farm, byproducts }, enemy, at);
+  return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
@@ -234,6 +247,16 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return buyLand(world, slot, action.land);
     case "chooseOrder":
       return chooseOrder(world, slot, action.special);
+    case "buyBlueprint":
+      return buyBlueprint(world, slot, action.blueprint);
+    case "fit":
+      return fit(world, slot, action.holder, action.blueprint);
+    case "buyGear":
+      return buyGear(world, slot, action.gear);
+    case "wear":
+      return wear(world, slot, action.gearSlot, action.gear);
+    case "makeKit":
+      return makeKit(world, player, action.kit);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });
