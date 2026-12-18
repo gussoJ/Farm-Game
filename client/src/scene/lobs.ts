@@ -9,15 +9,22 @@ import type { Lob, Patch, Phase2State } from "./phase2";
 const CAPACITY = 24;
 /** How high a glob and a clod fly at the top of their arc, in meters. */
 const ARC = { glob: 2.4, clod: 3.2 } as const;
-/** Meters across a glob, a clod, a spit puddle and a pulp patch. */
-const SIZE = { glob: 0.34, clod: 0.42, spit: 2.2, pulp: 2.6 } as const;
-/** Seconds a patch takes to spread out at the start and to dry up at the end. */
+/** Meters across a glob and a clod. */
+const SIZE = { glob: 0.34, clod: 0.42 } as const;
+/** Seconds a patch takes to shrink away as it dries. */
 const SPREAD = 0.25;
+/** Where a patch's wobbly rim lies on average, as a share of half the square it is drawn on. */
+export const PATCH_RIM = 0.82;
 /** Slime green with a glowing yellow middle, so a glob is easy to follow at night. */
 const GLOB = new Color(0xb8e05a);
 const COLORS = { spit: new Color(0x9ccc5a).multiplyScalar(0.8), pulp: new Color(PALETTE.red).lerp(new Color(PALETTE.carrot), 0.3) } as const;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Meters across the square a patch is drawn on. The rules slow at full size from the first tick, so it is as wide as they say at once. */
+export function patchWidth({ radius, seconds, since }: Pick<Patch, "radius" | "seconds" | "since">): number {
+  return ((radius * 2) / PATCH_RIM) * (0.4 + 0.6 * clamp((seconds - since) / SPREAD));
+}
 
 /** A lumpy drop, so it does not read as a ball. */
 function dropGeometry() {
@@ -47,7 +54,7 @@ const patchFragment = /* glsl */ `
   varying vec4 shape;
   void main() {
     float turn = atan(spot.y, spot.x);
-    float edge = 0.82 + 0.08 * sin(turn * 5.0 + shape.w * 6.0) + 0.05 * sin(turn * 11.0 + shape.w);
+    float edge = ${PATCH_RIM.toFixed(2)} + 0.08 * sin(turn * 5.0 + shape.w * 6.0) + 0.05 * sin(turn * 11.0 + shape.w);
     float away = length(spot) / edge;
     if (away > 1.0) discard;
     float rim = smoothstep(0.78, 0.95, away);
@@ -92,8 +99,7 @@ export function createLobs(models: Models) {
 
   function spread(patch: Patch): void {
     if (patches.count >= CAPACITY) return;
-    const grow = clamp(patch.since / SPREAD) * clamp((patch.seconds - patch.since) / SPREAD);
-    const width = SIZE[patch.kind] * (0.4 + 0.6 * grow);
+    const width = patchWidth(patch);
     patches.setMatrixAt(patches.count, matrix.compose(at.set(patch.x, 0.19, patch.z), turn.identity(), size.set(width, 1, width)));
     const { r, g, b } = COLORS[patch.kind];
     looks.setXYZW(patches.count, r, g, b, patch.id * 0.37);
