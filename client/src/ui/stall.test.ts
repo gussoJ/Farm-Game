@@ -59,3 +59,15 @@ test("a button pressed with the keyboard keeps the focus, so it can be pressed a
 
   expect(focused.blur).not.toHaveBeenCalled();
 });
+
+test("Tab is left to the browser while the shop at the crate is open, so it moves between the buy buttons and does not fold the order", () => {
+  const { keys } = openStall();
+  const heardByHud: string[] = [];
+  window.addEventListener("keydown", (event) => heardByHud.push(event.code));
+
+  keys.press("Tab");
+  keys.press("KeyE");
+  keys.press("Tab");
+
+  expect(heardByHud).toEqual(["KeyE", "Tab"]);
+});

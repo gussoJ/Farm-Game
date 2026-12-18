@@ -22,6 +22,8 @@ export function createStall(shop: ReturnType<typeof createShop>, signal: AbortSi
   let canShop = false;
   let isOpen = false;
   window.addEventListener("keydown", (event) => {
+    // Tab moves between the shop's buttons here, so the HUD must not take it to fold the order.
+    if (event.code === "Tab" && isOpen) event.stopImmediatePropagation();
     if (event.repeat || isTyping(event) || document.querySelector("dialog[open]")) return;
     if (event.code === "KeyE" && (canShop || isOpen)) isOpen = !isOpen;
     if (event.code !== "Escape" || !isOpen) return;
