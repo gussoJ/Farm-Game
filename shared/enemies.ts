@@ -60,8 +60,7 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
 
 /**
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
- * Something already too close may always move, but never into a fixed obstacle such as the hay, unless it is in it already.
- * Walls it may push into: slugs chew through those.
+ * Something already too close may always move, but never with its middle into a solid.
  */
 export function pushed(farm: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>, from: Point, to: Point): Point {
   const solids = solidsFor(farm);

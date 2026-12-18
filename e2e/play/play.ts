@@ -1,0 +1,218 @@
+// Plays the real game in the browser like a person, and writes down how the nights went. Run with `npm run play`.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { type Browser, type Page, test } from "@playwright/test";
+import type { Phase } from "../../shared/state";
+import { escape } from "./danger";
+import { dayJob, type Job, shop } from "./day";
+import { type Eyes, watch } from "./eyes";
+import { createHands, type Hands, sleep } from "./hands";
+import { duskJob, nightJob, waitSpot } from "./night";
+import { createNotes, type Notes } from "./notes";
+import { createDice, type Options, readOptions, SKILLS } from "./options";
+
+/** Looks at the farm this often, in ms. */
+const LOOK_MS = 100;
+/** Gives up on a job tried this many times with nothing changing. */
+const MOST_TRIES = 4;
+/** Stamina a roll needs, roughly. Below it the player walks out of the way. */
+const ROLL_STAMINA = 30;
+const SIGNS = "#news.shown, #signs > .shown, #alarm:not(.unseen)";
+/** Headless Chrome reads back its own frames and warns about it. Real browsers don't. */
+const HEADLESS_NOISE = "GPU stall due to ReadPixels";
+
+/** The job last worked on, how many times it was done without changing, and whether this step did it. */
+interface Done {
+  readonly key: string;
+  readonly tries: number;
+  readonly acted: boolean;
+}
+
+interface Player {
+  readonly name: string;
+  readonly page: Page;
+  readonly eyes: Eyes;
+  readonly notes: Notes;
+  readonly hands: Hands;
+  readonly dice: () => number;
+}
+
+/** Opens the title, starts watching, and creates or joins the farm. */
+async function arrive(browser: Browser, name: string, path: string, button: string, options: Options, salt: number): Promise<Player> {
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    localStorage.setItem("farm-settings", JSON.stringify({ quality: "low", effects: 0, music: 0 }));
+  });
+  const page = await context.newPage();
+  const who = player(page, name.toLowerCase(), options, salt);
+  await page.goto(path);
+  await page.getByLabel("Your name").fill(name);
+  await page.getByRole("button", { name: button }).click();
+  return who;
+}
+
+function player(page: Page, name: string, options: Options, salt: number): Player {
+  const dice = createDice(options.seed * 31 + salt);
+  const eyes = watch(page);
+  const notes = createNotes(() => eyes.me()?.slot ?? null);
+  page.on("pageerror", (error) => {
+    notes.problem(error.message);
+  });
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type()) && !message.text().includes(HEADLESS_NOISE)) notes.problem(message.text());
+  });
+  return { name, page, eyes, notes, dice, hands: createHands(page, eyes, notes, SKILLS[options.skill], dice) };
+}
+
+/** One person's whole run: mornings, days, dusks and nights until enough nights are over. */
+async function play(who: Player, options: Options): Promise<void> {
+  const { eyes, notes, hands, page } = who;
+  let phase: Phase | null = null;
+  let nights = 0;
+  let lastLook = Date.now();
+  let lastPicture = 0;
+  let lastSigns = 0;
+  let job: Done = { key: "", tries: 0, acted: false };
+  const walls = new Map<string, number>();
+  const pinged = new Set<number>();
+  let bought: string | null = null;
+  const stop = Date.now() + options.limit * 1000;
+  while (nights < options.days && !eyes.closed() && Date.now() < stop) {
+    const view = eyes.view();
+    const me = eyes.me();
+    const now = Date.now();
+    if (!view || !me) {
+      await sleep(LOOK_MS);
+      continue;
+    }
+    notes.look(view, eyes.events(lastLook).map(({ event }) => event), me, now / 1000);
+    lastLook = now;
+    if (view.phase !== phase) {
+      if (view.phase === "night") notes.nightFalls(view.day, view.night?.kind ?? "?", view.night?.waves ?? 0);
+      if (phase === "night") nights += 1;
+      if (view.phase === "dusk") walls.clear();
+      if (view.phase === "dusk") notes.dayEnds(view, bought);
+      process.stdout.write(`${who.name}: day ${view.day} ${view.phase}, money ${view.money}, health ${me.hp}\n`);
+      phase = view.phase;
+      await hands.stop();
+    }
+    if (now - lastSigns > 1000) {
+      lastSigns = now;
+      notes.signs(await page.locator(SIGNS).allInnerTexts(), now / 1000);
+    }
+    if (options.pictureEvery > 0 && now - lastPicture > options.pictureEvery * 1000) {
+      lastPicture = now;
+      await page.screenshot({ path: `${options.out}/${who.name}-day${view.day}-${view.phase}-${Math.round(view.secondsLeft)}.png` });
+    }
+    if (view.phase === "morning") {
+      bought = (await morning(who, view)) ?? bought;
+      continue;
+    }
+    if (me.hp === 0) {
+      await hands.stop();
+      await sleep(LOOK_MS * 3);
+      continue;
+    }
+    if (view.phase === "night" && (await dodge(who, options))) continue;
+    if (view.phase === "night") await ping(who, pinged);
+    const next = pick(who, walls);
+    if (!next) {
+      const spot = view.phase === "night" || view.phase === "dusk" ? waitSpot(view) : null;
+      if (spot) await hands.walkTo(spot, 1);
+      else await hands.stop();
+      if (view.phase === "day") notes.idle(LOOK_MS * 3 / 1000);
+      await sleep(LOOK_MS * 3);
+      continue;
+    }
+    job = await work(who, next, job);
+    const way = next.key.startsWith("wall ") ? next.key.split(" ")[1] : undefined;
+    if (way && job.acted) walls.set(way, (walls.get(way) ?? 0) + 1);
+  }
+  if (eyes.drops() > 0) notes.problem(`the connection to the server dropped ${eyes.drops()} times${eyes.closed() ? " and did not come back" : ""}`);
+  await hands.stop();
+}
+
+/** Picks what to do, skipping walls at a way in that has had its share. */
+function pick(who: Player, walls: Map<string, number>): Job | null {
+  const view = who.eyes.view();
+  const me = who.eyes.me();
+  if (!view || !me) return null;
+  if (view.phase === "day") return dayJob(view, me);
+  if (view.phase === "dusk") return duskJob(view, me, (id) => (walls.get(id) ?? 0) >= MOST_TRIES);
+  return nightJob(view, me, who.eyes.partner());
+}
+
+/** One step of a job: a fresh reaction when the job is new, a walk, and the deed once there. */
+async function work(who: Player, next: Job, last: Done): Promise<Done> {
+  const isNew = next.key !== last.key;
+  if (isNew) await who.hands.reaction();
+  if (!(await who.hands.walkTo(next.to, next.near))) return { key: next.key, tries: isNew ? 0 : last.tries, acted: false };
+  const view = who.eyes.view();
+  const before = Date.now();
+  if (view) await next.act(who.hands, view);
+  await sleep(LOOK_MS * 2);
+  const slot = who.eyes.me()?.slot;
+  // Anything the game said this player did counts as the deed working.
+  const worked = who.eyes.events(before).some(({ event }) => "slot" in event && event.slot === slot);
+  const tries = worked ? 0 : (isNew ? 0 : last.tries) + 1;
+  if (tries === MOST_TRIES) who.notes.failed(Date.now() / 1000, next.key);
+  return { key: next.key, tries, acted: true };
+}
+
+/** Steps or rolls out of a lane it noticed, after a reaction. True if it dodged. */
+async function dodge(who: Player, options: Options): Promise<boolean> {
+  const { eyes, hands, dice } = who;
+  const view = eyes.view();
+  const me = eyes.me();
+  const way = view && me ? escape(view, me) : null;
+  if (!way || dice() > SKILLS[options.skill].notices) return false;
+  await hands.reaction();
+  await hands.walk(way);
+  if (dice() < SKILLS[options.skill].rolls && (eyes.me()?.stamina ?? 0) > ROLL_STAMINA) await hands.key("Space");
+  await sleep(350);
+  await hands.stop();
+  return true;
+}
+
+/** Points at the first enemy of a wave it sees and pings it, so the partner knows. */
+async function ping(who: Player, pinged: Set<number>): Promise<void> {
+  const view = who.eyes.view();
+  const wave = view?.night?.next ?? 0;
+  const seen = view?.slugs[0] ?? view?.crows[0] ?? view?.beetles[0] ?? view?.spitters[0];
+  if (!seen || pinged.has(wave)) return;
+  pinged.add(wave);
+  await who.hands.reaction();
+  await who.hands.aim(seen);
+  await who.hands.key("KeyF");
+}
+
+/** Buys one sensible thing, then says it is ready. */
+async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>): Promise<string | null> {
+  const ready = who.page.locator("#ready");
+  if (who.eyes.me()?.ready || !(await ready.isVisible())) {
+    await sleep(LOOK_MS * 3);
+    return null;
+  }
+  await who.hands.reaction();
+  // One shopper is enough: two would spend the farm's shared money twice on the same thing.
+  const bought = who.name === "ann" ? await shop(who.page, view) : null;
+  if (bought) await sleep(400);
+  await ready.click();
+  await sleep(500);
+  return bought;
+}
+
+test("play", async ({ browser }) => {
+  const options = readOptions();
+  mkdirSync(options.out, { recursive: true });
+  const first = await arrive(browser, "Ann", options.pages === 1 ? "/?bot=1" : "/", "Create a farm", options, 1);
+  const players = [first];
+  if (options.pages === 2) {
+    while (!first.eyes.view()) await sleep(LOOK_MS);
+    const { pathname, search } = new URL(first.page.url());
+    players.push(await arrive(browser, "Bob", pathname + search, "Join a farm", options, 2));
+  }
+  await Promise.all(players.map((each) => play(each, options)));
+  const log = players.map(({ name, notes }) => `${name}, ${options.skill}, from day ${options.startDay}, seed ${options.seed}:\n${notes.summary()}`).join("\n\n");
+  writeFileSync(`${options.out}/play-log.txt`, `${log}\n`);
+  process.stdout.write(`\n${log}\n`);
+});

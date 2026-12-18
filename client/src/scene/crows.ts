@@ -20,8 +20,10 @@ export interface CrowState extends Point {
   readonly loot: CropId | null;
   readonly full: boolean;
   readonly slowed: boolean;
-  /** The Magpie Queen. shortcut: until the rules have her, the scene takes this flag on a crow. */
+  /** The Magpie Queen. */
   readonly queen?: boolean;
+  /** The queen's marked tiles, in the order she skims them. */
+  readonly marks?: readonly number[];
 }
 
 const SCALE = 1.2;

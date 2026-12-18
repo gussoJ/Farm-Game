@@ -34,12 +34,14 @@ export function createStall(shop: ReturnType<typeof createShop>, signal: AbortSi
     isOpen = false;
   }, { signal });
 
-  return (view: View, self: Player): void => {
+  /** Returns true while the shop is open at the crate. */
+  return (view: View, self: Player): boolean => {
     canShop = canShopAt(view, self);
     if (!canShop) isOpen = false;
     const parent = isOpen ? stall : home;
     if (parent && shelf.parentElement !== parent) parent.append(shelf);
     if (stall.hidden === isOpen) stall.hidden = !isOpen;
     if (isOpen) shop.update(view);
+    return isOpen;
   };
 }

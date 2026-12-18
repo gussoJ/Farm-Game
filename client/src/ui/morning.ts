@@ -1,6 +1,6 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player, TechId } from "../../../shared/state";
+import type { CropId, DishId, Player, SeedId, TechId } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, DISH_NAMES } from "../names";
 import { onChange } from "./draw";
@@ -11,7 +11,7 @@ import { createStreak } from "./streak";
 
 interface Options {
   readonly onReady: (ready: boolean) => void;
-  readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuy: (crop: SeedId, count: number) => void;
   readonly onBuyTech: (tech: TechId) => void;
 }
 
@@ -38,6 +38,13 @@ export function dishSoon({ day, tiles, crops }: View): string | null {
 export function crowsSoon({ day }: Pick<View, "day">): string | null {
   if (day !== CROWS_FROM_DAY && day !== CROWS_FROM_DAY - 1) return null;
   return `Crows from ${day === CROWS_FROM_DAY ? "tonight" : `day ${CROWS_FROM_DAY}`}. They fly over walls.`;
+}
+
+/** How the fields are, in one line: only tired soil is worth saying. */
+export function fieldsNow({ tiles }: Pick<View, "tiles">): string | null {
+  const tired = tiles.filter((tile) => tile.soil === 0).length;
+  if (tired === 0) return null;
+  return tired === 1 ? "1 tile is tired" : `${tired} tiles are tired`;
 }
 
 /** A line of news that is only there while it has something to say. */
@@ -106,6 +113,7 @@ export function createMorning({ onReady, ...shopping }: Options) {
   const title = element("#morning-title", HTMLElement);
   const drawDishSoon = createNotice("#dish-soon");
   const drawCrowsSoon = createNotice("#crows-soon");
+  const drawFields = createNotice("#fields-now");
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
@@ -132,6 +140,7 @@ export function createMorning({ onReady, ...shopping }: Options) {
       drawOrder(view);
       drawDishSoon(dishSoon(view));
       drawCrowsSoon(crowsSoon(view));
+      drawFields(fieldsNow(view));
       shop.update(view);
       drawWho(view.players);
       setText(note, noteFor(self, partner));

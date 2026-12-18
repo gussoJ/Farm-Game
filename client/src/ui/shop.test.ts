@@ -40,6 +40,14 @@ test("each seed says how long it grows and which dishes it is for", () => {
   expect(seedFacts("tomato")).toEqual({ grows: "Ripe in 3 days", dishes: ["sauce", "stew", "feast"] });
 });
 
+test("a plant that guards says how long it grows and what it does, with the numbers the rules use", () => {
+  const thorn = seedFacts("thornbush");
+  expect(thorn.grows).toMatch(/^Grown in 2 days\. Slugs crawling through lose 12 health/);
+  expect(thorn.dishes).toEqual([]);
+  expect(seedFacts("puffball").grows).toContain("25 damage");
+  expect(purchaseWords({ what: "marigold", count: 5 })).toBe("5 marigold seeds");
+});
+
 describe("a farm upgrade", () => {
   const none = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
   const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "morning", tech: none, ...farm } }), 0);

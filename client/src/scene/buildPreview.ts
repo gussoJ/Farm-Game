@@ -70,12 +70,14 @@ export function createBuildPreview(models: Models) {
       const center = spot && squareCenter(spot.square);
       const ease = 1 - Math.exp(-14 * seconds);
       const click = spot?.click ?? "nothing";
-      material.opacity += ((spot ? GHOST[click] : 0) - material.opacity) * ease;
+      // shortcut: no ghost for a thornbush until p3-models gives it a model; the square shows where it goes.
+      const shape = spot && spot.item !== "thornbush" ? shapes[spot.item] : null;
+      material.opacity += ((shape ? GHOST[click] : 0) - material.opacity) * ease;
       material.color.lerp(GHOST_TINT[click], ease);
       const isNew = !ghost.visible;
       ghost.visible = material.opacity > 0.02;
       if (spot && center) {
-        if (ghost.geometry !== shapes[spot.item]) ghost.geometry = shapes[spot.item];
+        if (shape && ghost.geometry !== shape) ghost.geometry = shape;
         const glide = isNew ? 1 : 1 - Math.exp(-FOLLOW_RATE * seconds);
         const { position } = ghost;
         position.set(position.x + (center.x - position.x) * glide, HOVER.height + Math.sin(clock * HOVER.rate) * HOVER.sway, position.z + (center.z - position.z) * glide);

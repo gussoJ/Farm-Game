@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import { NO_CROPS } from "../../shared/state";
 import { aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
-import { WALL, WELL } from "../../shared/tuning";
+import { COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
 import { promptFor } from "./prompts";
 
 const square = squareAt({ x: -5.5, z: 8 }) ?? -1;
@@ -43,4 +43,29 @@ describe("at the bell", () => {
   test("offers the ring once the van has gone", () => {
     expect(atWell(true)?.text).toBe("Ring for the evening");
   });
+});
+
+describe("at the compost heap", () => {
+  const atHeap = (carrot: number, compost: number) => {
+    const world = testWorld({ farm: { phase: "day", byproducts: { ...NO_CROPS, carrot }, compost }, one: { x: COMPOST_HEAP.x + 0.5, z: COMPOST_HEAP.z } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
+  };
+
+  test("says what goes in, and how many baskets there are", () => {
+    expect(atHeap(9, 2)).toMatchObject({ text: `Compost ${COMPOST.byproducts} carrot tops. 2 baskets made`, usable: true });
+  });
+
+  test("says what it takes when there is too little", () => {
+    expect(atHeap(1, 1)).toMatchObject({ text: `Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. 1 basket made`, usable: false });
+  });
+});
+
+test("a find says what it is and what it gives", () => {
+  const near = (kind: "branch" | "mushrooms" | "crate") => {
+    const world = testWorld({ farm: { phase: "day", finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3 } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")?.text;
+  };
+  expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
+  expect(near("crate")).toBe(`Lost crate, ${FINDS.crateSeeds} tomato seeds`);
+  expect(near("branch")).toBe("Branch, mends a wall");
 });

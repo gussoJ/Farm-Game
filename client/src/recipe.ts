@@ -2,8 +2,8 @@ import { DISH_IDS } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropCounts, type CropId, type DishId, NO_CROPS, type Recipe } from "../../shared/state";
-import { CROPS, DISHES } from "../../shared/tuning";
+import { type CropCounts, type CropId, type DefenseId, type DishId, NO_CROPS, type Recipe, type Sowable } from "../../shared/state";
+import { CROPS, DEFENSES, DISHES } from "../../shared/tuning";
 
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 
@@ -25,11 +25,17 @@ export function suggestDish(view: View): DishId {
   return missing.find(possible) ?? byPrice.find(possible) ?? missing[0] ?? "soup";
 }
 
-/** The next kind of seed the farm has any of. Stays on the current one if there is no other. */
-export function nextCrop(crop: CropId, seeds: CropCounts): CropId {
-  const at = CROP_IDS.indexOf(crop);
-  const others = [...CROP_IDS.slice(at + 1), ...CROP_IDS.slice(0, at)];
-  return others.find((other) => seeds[other] > 0) ?? crop;
+/** Everything key 1 holds: seeds of crops, then of defensive plants, then compost. */
+export const SOWABLES: readonly Sowable[] = [...CROP_IDS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
+
+/** How many of a seed, or baskets of compost, the farm has. */
+export const stockOf = (sowable: Sowable, { seeds, compost }: Pick<View, "seeds" | "compost">): number => (sowable === "compost" ? compost : seeds[sowable]);
+
+/** The next thing key 1 can put down, going `by` steps (-1 goes back). Stays on the current one if there is no other. */
+export function nextCrop(crop: Sowable, stock: Pick<View, "seeds" | "compost">, by: 1 | -1 = 1): Sowable {
+  const at = SOWABLES.indexOf(crop);
+  const order = Array.from({ length: SOWABLES.length - 1 }, (_, step) => SOWABLES[(at + by * (step + 1) + SOWABLES.length * 2) % SOWABLES.length]);
+  return order.find((other): other is Sowable => other !== undefined && stockOf(other, stock) > 0) ?? crop;
 }
 
 export const RECIPES: readonly Recipe[] = ["crossbow", "mortar", "blunderbuss", "wall"];

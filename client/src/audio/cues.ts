@@ -1,8 +1,7 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
-import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
-import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import type { FindKind, GameEvent, Point, Slot, Surprise, Weapon } from "../../../shared/state";
+import { BEETLE, COMPOST_HEAP, KITCHEN, SPITTER, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
-import type { Phase2Event } from "../scene/phase2";
 import { type SoundName, SOUNDS } from "./sounds";
 
 /** How loud the partner's actions are next to your own, even side by side. */
@@ -127,6 +126,21 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
+const FOUND: Readonly<Record<FindKind, SoundName>> = { branch: "foundBranch", mushrooms: "foundMushrooms", crate: "foundCrate" };
+const SURPRISES: Readonly<Record<Surprise, SoundName>> = { twin: "pickTwin", giant: "pickGiant", golden: "pickGolden" };
+/** Steps of a major pentatonic scale, in semitones: a streak of picks climbs it, and stays at the top after. */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+/** How much faster each pick in a streak is played. */
+const pickPitch = (note: number): number => 2 ** ((SCALE[Math.min(note, SCALE.length - 1)] ?? 0) / 12);
+
+/** What plays on top of a pick: its surprise, or a sparkle for a fine crop. */
+function pickExtras(event: GameEvent, cue: Cue): readonly Cue[] {
+  if (event.type !== "harvested") return [];
+  const name = event.surprise ? SURPRISES[event.surprise] : event.quality === "normal" ? null : "pickFine";
+  return name ? [{ ...cue, name }] : [];
+}
+
 const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
 
 /** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
@@ -139,39 +153,27 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       if (event.weak) return "weakHit";
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
-      return event.enemy === "crow" ? "crowKilled" : "killed";
-    // Stand-ins until beetles and spitters get sounds of their own.
+      return KILLED[event.enemy];
     case "scraped":
+      return "scrape";
     case "raised":
+      return "raise";
     case "swelled":
-      return "windup";
-    case "crashed":
-      return "broken";
-    case "slammed":
+      return "swell";
     case "splashed":
-      return "burst";
+      return event.kind === "clod" ? "clods" : "splashed";
+    // A glob gums up a turret's works with a dull clank.
     case "jammed":
-      return "interrupted";
+      return "clink";
     case "called":
-      return "crowCall";
+      return "queenCall";
     // A seed off wood or stone: the same small tink as off a shell.
     case "blocked":
       return "clink";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
-    // shortcut: phase 3 events borrow near sounds until they get their own.
-    case "composted":
-    case "fed":
-    case "sown":
-      return "planted";
-    case "uprooted":
-      return "harvested";
-    case "pricked":
-      return "hit";
-    case "puffed":
-      return "burst";
     case "found":
-      return "pickedUp";
+      return FOUND[event.kind];
     // shortcut: phase 4 events borrow near sounds until they get their own.
     case "boughtLand":
     case "boughtBlueprint":
@@ -194,6 +196,19 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   }
 }
 
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
+
+/** What follows an attack's warning when it lands, and how many seconds later, in the rules' own time. */
+function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
+  if (event.type === "scraped") return { name: "charge", wait: BEETLE.scrapeSeconds };
+  if (event.type === "swelled") return { name: "spat", wait: SPITTER.swellSeconds };
+  if (event.type === "crashed" && event.flipped) return { name: "flipped", wait: FLIP_WAIT };
+  if (event.type === "slammed") return { name: "opened", wait: FLIP_WAIT };
+  return null;
+}
+/** Seconds after a crash before it lands on its back, or after a slam before its belly opens. */
+const FLIP_WAIT = 0.3;
+
 /** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const name = soundOf(event, ears);
@@ -202,21 +217,10 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const mine = "slot" in event && !others;
   const place = placeOf(event, ears);
   const { gain, pan } = place ? placeFrom(ears.self, place, !mine && !carries) : { gain: 1, pan: 0 };
-  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
+  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0, ...(event.type === "harvested" && { pitch: pickPitch(event.note) }) };
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
-  return [cue, ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
-}
-
-/** The sound of a phase 2 event. shortcut: until the rules send these as game events, the game calls this itself. */
-export function phase2Sound(event: Phase2Event): SoundName {
-  switch (event.type) {
-    case "struck":
-      return event.armored ? "clink" : event.weak ? "weakHit" : "hit";
-    case "felled":
-      return event.finished ? "finish" : event.enemy === "beetle" ? "beetleKilled" : "spitterKilled";
-    default:
-      return event.type;
-  }
+  const follow = followOf(event);
+  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

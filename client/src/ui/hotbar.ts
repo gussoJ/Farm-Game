@@ -1,9 +1,9 @@
 import type { View } from "../../../shared/snapshot";
-import { type CropCounts, type CropId, NO_CROPS, type Player, type Tool, type Weapon } from "../../../shared/state";
+import { type CropCounts, type CropId, NO_CROPS, type Player, type Sowable, type Tool, type Weapon } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
-import { BUILD_NAMES, BYPRODUCT_NAMES, CROP_NAMES, WEAPON_NAMES } from "../names";
-import { CROP_IDS, nextCrop } from "../recipe";
+import { BUILD_NAMES, BYPRODUCT_NAMES, SEED_NAMES, WEAPON_NAMES } from "../names";
+import { CROP_IDS, SOWABLES, stockOf } from "../recipe";
 import { BUILDABLES, isBuildable, nextTool, slotOf, TOOL_SLOTS, toolsIn, type ToolSlot, WEAPONS } from "../toolbelt";
 import { icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -11,7 +11,7 @@ import { element, setText } from "./elements";
 interface Options {
   readonly onPick: (tool: Tool) => void;
   readonly onPickSlot: (slot: ToolSlot) => void;
-  readonly onPickCrop: (crop: CropId) => void;
+  readonly onPickCrop: (crop: Sowable) => void;
 }
 
 /** What one key holds right now. */
@@ -176,26 +176,38 @@ function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpt
   };
 }
 
-const seedLabel = (crop: CropId, count: number): string => `${CROP_NAMES[crop].one} seeds, ${count} left`;
+const seedLabel = (crop: Sowable, count: number): string => (crop === "compost" ? `Compost, ${count} baskets` : `${SEED_NAMES[crop]} seeds, ${count} left`);
+/** The picture of a seed packet, or of a compost basket. */
+export const sowablePicture = (crop: Sowable): string => (crop === "compost" ? "compost" : `seeds-${crop}`);
+/** How long the choices stay up above key 1 after the last change, in milliseconds. */
+const CHOOSING_MS = 1500;
 
 function createSeedSlot({ onPickSlot, onPickCrop }: Options) {
   const button = element("#tool-seeds", HTMLButtonElement);
+  const slot = button.parentElement;
   const picture = element("#tool-seeds img", HTMLImageElement);
   const count = element("#tool-seeds output", HTMLElement);
   onGameClick(button, () => {
     onPickSlot("seeds");
   });
-  const drawCrop = onChange<CropId>((crop) => (picture.src = iconOf(`seeds-${crop}`)));
-  const drawOthers = createOthers("#other-seeds", CROP_IDS, (crop) => [icon(`seeds-${crop}`)], onPickCrop);
-  return ({ seeds }: View, held: Tool, crop: CropId): void => {
+  let choosingUntil = 0;
+  const drawCrop = onChange<Sowable>((crop) => {
+    picture.src = iconOf(sowablePicture(crop));
+    choosingUntil = performance.now() + CHOOSING_MS;
+  });
+  const drawOthers = createOthers("#other-seeds", SOWABLES, (crop) => [icon(sowablePicture(crop))], onPickCrop);
+  return (view: View, held: Tool, crop: Sowable): void => {
     drawCrop(crop);
+    const left = stockOf(crop, view);
     setPressed(button, held === "seeds");
-    button.classList.toggle("none", seeds[crop] === 0);
-    setText(count, String(seeds[crop]));
-    setLabel(button, seedLabel(crop, seeds[crop]));
-    const next = nextCrop(crop, seeds);
-    const others = [...new Set([next, ...CROP_IDS])].filter((other) => other !== crop);
-    drawOthers(others.map((item) => ({ item, count: seeds[item], label: seedLabel(item, seeds[item]) })));
+    button.classList.toggle("none", left === 0);
+    setText(count, String(left));
+    setLabel(button, seedLabel(crop, left));
+    // While choosing, the rest stand above the key in the order pressing 1 goes through them.
+    slot?.classList.toggle("choosing", held === "seeds" && performance.now() < choosingUntil);
+    const ahead = SOWABLES.map((_, step) => SOWABLES[(SOWABLES.indexOf(crop) + step + 1) % SOWABLES.length] ?? crop);
+    const others = ahead.filter((other) => other !== crop && stockOf(other, view) > 0);
+    drawOthers(others.map((item) => ({ item, count: stockOf(item, view), label: seedLabel(item, stockOf(item, view)) })));
   };
 }
 
@@ -226,7 +238,7 @@ export function createHotbar(options: Options) {
   // After a perfect dodge the next shot hits twice as hard, for a moment.
   const drawEmpowered = onChange<boolean>((isEmpowered) => weapon.classList.toggle("empowered", isEmpowered));
 
-  return (view: View, self: Player, held: Tool, crop: CropId): void => {
+  return (view: View, self: Player, held: Tool, crop: Sowable): void => {
     drawEmpowered(self.empowered > 0);
     drawSeeds(view, held, crop);
     drawCan(self, held);

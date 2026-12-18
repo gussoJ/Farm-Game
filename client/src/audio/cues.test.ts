@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
-import { KITCHEN, WELL } from "../../../shared/tuning";
-import { cuesFor, type Ears, phase2Sound } from "./cues";
+import { BEETLE, KITCHEN, WELL } from "../../../shared/tuning";
+import { cuesFor, type Ears } from "./cues";
 
 const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
@@ -100,12 +100,47 @@ test("a turret is heard from where it stands, and a wall that breaks from anywhe
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
 });
 
-describe("phase2Sound", () => {
-  test("a shot off armor clinks, a weak point rings, and a finishing blow has its own sound", () => {
-    const struck = { type: "struck", enemy: "beetle", id: 1, damage: 9, angle: 0, x: 0, z: 0 } as const;
-    expect(phase2Sound({ ...struck, weak: false, armored: true })).toBe("clink");
-    expect(phase2Sound({ ...struck, weak: true, armored: false })).toBe("weakHit");
-    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: true, x: 0, z: 0 })).toBe("finish");
-    expect(phase2Sound({ type: "felled", enemy: "spitter", id: 2, angle: 0, finished: false, x: 0, z: 0 })).toBe("spitterKilled");
+describe("beetles, spitters and the queen", () => {
+  test("each have their own sound, and a charge or spit follows its warning when the rules let it go", () => {
+    const scrape = cuesFor({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 }, ears);
+    expect(scrape.map(({ name, wait }) => [name, wait])).toEqual([["scrape", 0], ["charge", BEETLE.scrapeSeconds]]);
+    expect(first({ type: "swelled", id: 2, x: 0, z: 0 }, ears).name).toBe("swell");
+    expect(first({ type: "splashed", id: 3, kind: "clod", x: 0, z: 0 }, ears).name).toBe("clods");
+    expect(first({ type: "called", id: 4, x: 0, z: 0 }, ears).name).toBe("queenCall");
+    expect(first({ type: "killed", enemy: "spitter", id: 2, slot: 0, damage: 9, angle: 0, poise: 0, weak: false, armored: false, x: 0, z: 0 }, ears).name).toBe("spitterKilled");
   });
+});
+
+const picked = (note: number, more: Partial<Extract<GameEvent, { type: "harvested" }>> = {}): GameEvent => ({
+  type: "harvested",
+  slot: 0,
+  tile: 0,
+  crop: "carrot",
+  quality: "normal",
+  count: 1,
+  extra: 0,
+  note,
+  surprise: null,
+  ...more,
+});
+
+test("picks in a streak climb a scale, and never fall back down until it ends", () => {
+  const pitches = [0, 1, 2, 3, 4, 5, 6, 7, 12, 30].map((note) => first(picked(note)).pitch ?? 1);
+
+  for (const [index, pitch] of pitches.entries()) if (index > 0) expect(pitch).toBeGreaterThanOrEqual(pitches[index - 1] ?? 0);
+  expect(pitches[0]).toBe(1);
+  expect(pitches[4]).toBeGreaterThan(1.3);
+});
+
+test("fine crops sparkle, and each surprise has its own sound", () => {
+  expect(names(picked(0, { quality: "good" }))).toEqual(["harvested", "pickFine"]);
+  expect(names(picked(0, { surprise: "twin" }))).toEqual(["harvested", "pickTwin"]);
+  expect(names(picked(0, { surprise: "giant" }))).toEqual(["harvested", "pickGiant"]);
+  expect(names(picked(0, { surprise: "golden", quality: "golden" }))).toEqual(["harvested", "pickGolden"]);
+});
+
+test("each find sounds like what it is", () => {
+  expect(names({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 })).toEqual(["foundBranch"]);
+  expect(names({ type: "found", slot: 0, kind: "mushrooms", x: 0, z: 0 })).toEqual(["foundMushrooms"]);
+  expect(names({ type: "found", slot: 0, kind: "crate", x: 0, z: 0 })).toEqual(["foundCrate"]);
 });

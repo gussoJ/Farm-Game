@@ -1,10 +1,12 @@
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { tileCenter } from "../../../shared/field";
-import type { CrowAct, Point, SlugAct } from "../../../shared/state";
+import { strikeOf } from "../../../shared/slugs";
+import type { CrowAct, Point, Slug, SlugAct } from "../../../shared/state";
+import { QUEEN } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
 import { CROW_ATTACK, SLUG_ATTACK } from "./attacks";
 import type { CrowState } from "./crows";
-import { BEETLE_ATTACK, type BeetleAct, type BeetleState, type Lob, NO_PHASE2, type Phase2State, SPITTER_ATTACK } from "./phase2";
+import { BEETLE_ATTACK, type BeetleAct, type BeetleState, CLOD_RING, type Lob, NO_PHASE2, type Phase2State, SPITTER_ATTACK } from "./phase2";
 import type { SlugState } from "./slugs";
 
 /** Room for every lane and ring at once: one lane per slug, and a lane and a ring per crow. */
@@ -13,8 +15,6 @@ const CAPACITY = 40;
 const HEIGHT = 0.2;
 /** Seconds a warning takes to fade once the attack is over. */
 const FADE_SECONDS = 0.18;
-/** Meters across the ring where one of Old Ironback's clods lands. */
-const CLOD_RING = 0.7;
 /** A crow's line is this share of its ring's width, so the ring where it lands stands out. */
 const CROW_LINE = 0.4;
 /** Warm red, bright enough by day and at night, since it gives off its own light. */
@@ -31,10 +31,19 @@ export interface Warning {
 const UP = new Vector3(0, 1, 0);
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
+/** A slug as the rules send it: whether it leaps, and whether this is its second try. */
+export type Striking = SlugState & Partial<Pick<Slug, "again" | "lunges">>;
+
+/** Seconds of the windup and of the lunge or leap. */
+interface Timing {
+  readonly windup: number;
+  readonly seconds: number;
+}
+
 /** What a slug's lane looks like in this act, if it shows. */
-export function slugWarning(act: SlugAct, since: number): Warning | null {
-  if (act === "windup") return { fill: clamp(since / SLUG_ATTACK.windup), strength: 1 };
-  if (act === "lunge") return { fill: 1, strength: 1 - clamp(since / SLUG_ATTACK.lunge) };
+export function slugWarning(act: SlugAct, since: number, { windup, seconds }: Timing = { windup: SLUG_ATTACK.windup, seconds: SLUG_ATTACK.lunge }): Warning | null {
+  if (act === "windup") return { fill: clamp(since / windup), strength: 1 };
+  if (act === "lunge") return { fill: 1, strength: 1 - clamp(since / seconds) };
   return null;
 }
 
@@ -176,9 +185,11 @@ export function createTelegraphs() {
     mesh.count += 1;
   }
 
-  function slugLane(state: SlugState, seconds: number): void {
-    const warning = slugWarning(state.act, clockOf(`slug${state.id}`, state.act, state.since, seconds));
-    if (warning) lane(`slug${state.id}`, warning, state, SLUG_ATTACK.reach, SLUG_ATTACK.radius * 2);
+  /** The lane is as long as this slug's own strike: a short lunge, or a bold slug's leap. */
+  function slugLane(state: Striking, seconds: number): void {
+    const strike = strikeOf(state);
+    const warning = slugWarning(state.act, clockOf(`slug${state.id}${state.again ? "again" : ""}`, state.act, state.since, seconds), strike);
+    if (warning) lane(`slug${state.id}`, warning, state, strike.meters, SLUG_ATTACK.radius * 2);
   }
 
   /** A lane from just behind `state`, `reach` meters past its own width along its angle. */
@@ -194,7 +205,7 @@ export function createTelegraphs() {
     const warning = beetleWarning(state.act, clockOf(id, state.act, state.since, seconds));
     if (!warning) return;
     if (warning.shape === "ring") show(id, warning, state, state, "ring", BEETLE_ATTACK.ring * 2);
-    else lane(id, warning, state, BEETLE_ATTACK.reach, BEETLE_ATTACK.width * (state.elite ? 1.4 : 1));
+    else lane(id, warning, state, BEETLE_ATTACK.reach, BEETLE_ATTACK.radius * 2 * (state.elite ? BEETLE_ATTACK.elite : 1));
   }
 
   /** Where a glob or clod will land: a ring that fills while it is in the air. */
@@ -202,7 +213,22 @@ export function createTelegraphs() {
     show(`${kind}${lob.id}`, { fill: clamp(lob.since / lob.seconds), strength: 1 }, lob.to, lob.to, "ring", radius * 2);
   }
 
+  /** The queen skims from mark to mark: a line from her to the first, and on to each next one. */
+  function queenPass(state: CrowState, seconds: number): void {
+    const warning = crowWarning(state.act, clockOf(`crow${state.id}`, state.act, state.since, seconds));
+    const marks = state.marks ?? [];
+    if (!warning) return;
+    marks.forEach((tile, index) => {
+      const before = marks[index - 1];
+      show(`queen${state.id}:${tile}`, warning, before === undefined ? state : tileCenter(before), tileCenter(tile), "dive", QUEEN.radius * 2);
+    });
+  }
+
   function crowLine(state: CrowState, seconds: number): void {
+    if (state.queen) {
+      queenPass(state, seconds);
+      return;
+    }
     if (state.target === null) return;
     const warning = crowWarning(state.act, clockOf(`crow${state.id}`, state.act, state.since, seconds));
     if (warning) show(`crow${state.id}`, warning, state, tileCenter(state.target), "dive", CROW_ATTACK.radius * 2);
@@ -210,7 +236,7 @@ export function createTelegraphs() {
 
   return {
     mesh,
-    update(slugs: readonly SlugState[], crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2): void {
+    update(slugs: readonly Striking[], crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2): void {
       for (const mark of marks.values()) mark.seen = false;
       for (const slug of slugs) slugLane(slug, seconds);
       for (const crow of crows) crowLine(crow, seconds);

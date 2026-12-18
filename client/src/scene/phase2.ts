@@ -1,9 +1,10 @@
-import type { GameEvent, Patch as Lying, Point } from "../../../shared/state";
+import type { View } from "../../../shared/snapshot";
+import type { Beetle, GameEvent, Lob, Patch as Lying, Point, Spitter } from "../../../shared/state";
+import { BEETLE, IRONBACK, POISE, SPITTER } from "../../../shared/tuning";
 
-// shortcut: the beetle's and spitter's states and timings of docs/PHASE2.md, for the picture only. Replace with the rules' own types and shared/tuning.ts once p2-enemies has them.
-
-export type BeetleAct = "march" | "scrape" | "charge" | "flipped" | "raise" | "slam" | "open" | "staggered" | "hurt" | "dig";
-export type SpitterAct = "creep" | "back" | "swell" | "spit" | "staggered" | "hurt";
+export type { Lob } from "../../../shared/state";
+export type BeetleAct = Beetle["act"] | "staggered";
+export type SpitterAct = Spitter["act"] | "staggered";
 
 interface Enemy extends Point {
   readonly id: number;
@@ -27,15 +28,6 @@ export interface SpitterState extends Enemy {
   readonly act: SpitterAct;
 }
 
-/** Something thrown in an arc: a spitter's glob, or a clod from Old Ironback. */
-export interface Lob {
-  readonly id: number;
-  readonly from: Point;
-  readonly to: Point;
-  readonly since: number;
-  readonly seconds: number;
-}
-
 /** A patch on the ground that slows, as the rules have it, with how long it has lain. */
 export type Patch = Omit<Lying, "dries"> & { readonly since: number };
 
@@ -54,15 +46,71 @@ export interface Phase2State {
 
 export const NO_PHASE2: Phase2State = { beetles: [], spitters: [], globs: [], clods: [], patches: [] };
 
+/** A staggered enemy shows it, whatever the rules have it doing underneath. */
+function pictured<T extends Beetle | Spitter>(enemy: T, most: number, spot: Point) {
+  const staggered = (enemy.staggered ?? 0) > 0;
+  return { ...enemy, ...spot, act: staggered ? ("staggered" as const) : enemy.act, since: staggered ? POISE.stagger - (enemy.staggered ?? 0) : enemy.since, poise: enemy.poise ?? most, maxPoise: most };
+}
+
+/** Beetles, spitters, what they throw and the puddles, as the pictures want them. `spotOf` is where each is drawn now. */
+export function phase2Of(view: Pick<View, "beetles" | "spitters" | "lobs" | "patches" | "secondsLeft">, spotOf: (enemy: Point & { readonly id: number }) => Point): Phase2State {
+  return {
+    beetles: view.beetles.map((beetle) => pictured(beetle, POISE.most.beetle, spotOf(beetle))),
+    spitters: view.spitters.map((spitter) => pictured(spitter, POISE.most.spitter, spotOf(spitter))),
+    globs: view.lobs.filter((lob) => lob.kind === "glob"),
+    clods: view.lobs.filter((lob) => lob.kind === "clod"),
+    patches: lying(view.patches, view.secondsLeft),
+  };
+}
+
 /** What happened, as far as the pictures care. `weak` is a hit on a weak point, `armored` one that did nothing. */
 export type Phase2Event =
   | ({ readonly type: "struck"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean } & Point)
   | ({ readonly type: "felled"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly angle: number; readonly finished: boolean } & Point)
-  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" }>
-  | ({ readonly type: "splashed"; readonly id: number } & Point)
-  | ({ readonly type: "slammed"; readonly id: number } & Point)
-  | ({ readonly type: "crashed"; readonly id: number } & Point);
+  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" }>;
 
-/** Seconds and meters of each attack, as docs/PHASE2.md has them. */
-export const BEETLE_ATTACK = { scrape: 0.9, lock: 0.5, reach: 9, charge: 9 / 8, width: 1.4, slam: 0.8, ring: 2.2, open: 1.2, flipped: 3, stagger: 1.8 } as const;
-export const SPITTER_ATTACK = { swell: 0.8, flight: 0.9, ring: 1.1, puddle: 3, stagger: 1.8 } as const;
+/**
+ * The picture's own event for a game event, if it has one. A beetle or spitter dies by a finishing blow when the
+ * `finish` came first in the same batch, so `finishing` remembers those ids.
+ */
+export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2Event | null {
+  switch (event.type) {
+    case "hit":
+    case "killed": {
+      if (event.enemy !== "beetle" && event.enemy !== "spitter") return null;
+      const { enemy, id, angle, x, z } = event;
+      if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored };
+      const finished = finishing.delete(id);
+      return { type: "felled", enemy, id, angle, x, z, finished };
+    }
+    case "finish":
+      finishing.add(event.id);
+      return event;
+    case "perfectDodge":
+    case "ricochet":
+    case "splashed":
+    case "slammed":
+    case "crashed":
+      return event;
+    default:
+      return null;
+  }
+}
+
+/** Seconds and meters of each attack, read from the rules so every warning is exactly as long, wide and quick as the hurt. */
+export const BEETLE_ATTACK = {
+  scrape: BEETLE.scrapeSeconds,
+  lock: BEETLE.lockSeconds,
+  reach: BEETLE.chargeMeters,
+  charge: BEETLE.chargeMeters / BEETLE.chargeSpeed,
+  /** Half the width of the charge, Old Ironback's and others'. */
+  radius: BEETLE.radius,
+  elite: IRONBACK.scale,
+  slam: BEETLE.raiseSeconds,
+  ring: BEETLE.slamRadius,
+  open: BEETLE.openSeconds,
+  flipped: BEETLE.flippedSeconds,
+  stagger: POISE.stagger,
+} as const;
+export const SPITTER_ATTACK = { swell: SPITTER.swellSeconds, flight: SPITTER.flightSeconds, ring: SPITTER.globRadius, puddle: SPITTER.puddleSeconds, stagger: POISE.stagger } as const;
+export const CLOD_RING = IRONBACK.clodRadius;

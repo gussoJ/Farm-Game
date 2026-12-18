@@ -1,6 +1,6 @@
 import { squareCenter } from "../../shared/field";
 import { type Buildable, distance, nearest, type Point, type Structure } from "../../shared/state";
-import { CROW_AIM_REACH, TILE_SIZE } from "../../shared/tuning";
+import { CROW, CROW_AIM_REACH, TILE_SIZE } from "../../shared/tuning";
 
 /** Where the pointer is at this many meters above the ground. Null when it points past the horizon. */
 export type PointedAt = (height: number) => Point | null;
@@ -22,9 +22,10 @@ const BODIES: Readonly<Record<Buildable, { readonly height: number; readonly rad
 /**
  * The spot on the ground the player means. A crow is drawn up in the air, so on the screen it covers ground that is
  * further away than the crow itself. Pointing anywhere between its shadow and its head has to mean the place below it.
+ * A crow circling higher than any shot is not aimed at, as shots pass below it.
  */
 export function aimAt(pointed: PointedAt, crows: readonly (Point & { readonly height: number })[]): Point | null {
-  const passed = crows.flatMap((crow) => levelsUpTo(crow.height + CROW_TOP).flatMap((level) => {
+  const passed = crows.filter(({ height }) => height < CROW.reachHeight).flatMap((crow) => levelsUpTo(crow.height + CROW_TOP).flatMap((level) => {
     const spot = pointed(level);
     return spot ? [{ ...spot, away: distance(spot, crow) }] : [];
   }));

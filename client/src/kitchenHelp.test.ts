@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../shared/snapshot";
-import { type Farm, NO_CROPS, NO_DISHES, type Player } from "../../shared/state";
+import { type Farm, NO_CROPS, NO_SEEDS, NO_DISHES, type Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
 import { KITCHEN } from "../../shared/tuning";
 import { promptFor } from "./prompts";
@@ -42,15 +42,24 @@ describe("the suggested recipe", () => {
 
 describe("switching seeds", () => {
   test("goes through the kinds you have and skips the ones you have run out of", () => {
-    const seeds = { carrot: 3, tomato: 0, pumpkin: 1, mushroom: 0 };
+    const stock = { seeds: { ...NO_SEEDS, carrot: 3, pumpkin: 1 }, compost: 0 };
 
-    expect(nextCrop("carrot", seeds)).toBe("pumpkin");
-    expect(nextCrop("pumpkin", seeds)).toBe("carrot");
+    expect(nextCrop("carrot", stock)).toBe("pumpkin");
+    expect(nextCrop("pumpkin", stock)).toBe("carrot");
+  });
+
+  test("goes on to defensive plants and compost, and back with the wheel", () => {
+    const stock = { seeds: { ...NO_SEEDS, carrot: 3, thornbush: 2 }, compost: 1 };
+
+    expect(nextCrop("carrot", stock)).toBe("thornbush");
+    expect(nextCrop("thornbush", stock)).toBe("compost");
+    expect(nextCrop("compost", stock)).toBe("carrot");
+    expect(nextCrop("carrot", stock, -1)).toBe("compost");
   });
 
   test("stays put when there is nothing else to switch to", () => {
-    expect(nextCrop("carrot", { ...NO_CROPS, carrot: 3 })).toBe("carrot");
-    expect(nextCrop("tomato", NO_CROPS)).toBe("tomato");
+    expect(nextCrop("carrot", { seeds: { ...NO_SEEDS, carrot: 3 }, compost: 0 })).toBe("carrot");
+    expect(nextCrop("tomato", { seeds: NO_SEEDS, compost: 0 })).toBe("tomato");
   });
 });
 

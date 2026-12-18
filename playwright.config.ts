@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
+  // The play script is run on its own, with `npm run play`.
+  testIgnore: "play/**",
   // Each test already renders two or three 3D windows, so running tests side by side would starve them.
   workers: 1,
   // The overlay the tests read refreshes only once a second.

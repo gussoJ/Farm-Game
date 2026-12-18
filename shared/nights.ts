@@ -3,7 +3,7 @@ import { clampToFarm } from "./movement";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
 import { nextRandom } from "./random";
-import type { CropId, Crow, EliteId, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
+import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
 import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
   CROW,
@@ -12,6 +12,8 @@ import {
   HUNT_COUNT,
   LEAP,
   NIGHT_MOST_PER_CROP,
+  PINCER_LATE,
+  QUEEN,
   QUEEN_WORTH,
   FIRST_WAVE_SECONDS,
   HUNT_BOLD_SHARE,
@@ -76,7 +78,8 @@ export function split(count: number, shares: readonly number[]): readonly number
 }
 
 function temperOf(day: number, kind: NightKind, value: number): Temper {
-  if (kind === "siege") return "greedy";
+  // A swarm goes for the crops, so letting it through costs the harvest.
+  if (kind === "siege" || kind === "swarm") return "greedy";
   if (kind === "hunt" && value < HUNT_BOLD_SHARE) return "bold";
   const allowed = (Object.keys(TEMPERS) as Temper[]).filter((temper) => day >= TEMPERS[temper].fromDay);
   const total = allowed.reduce((sum, temper) => sum + TEMPERS[temper].share, 0);
@@ -135,8 +138,9 @@ export function planNight(farm: Farm): readonly [Night, number] {
   // A farm too small to feed the queen and her crows gets no queen; otherwise she takes her share from the last waves first.
   const named = eliteOf(farm.day);
   const total = slugCounts.reduce((sum, each) => sum + each, 0);
-  const elite = named === "queen" && total < QUEEN_WORTH + 1 ? undefined : named;
-  const counts = elite === "queen" ? withoutFromEnd(slugCounts, QUEEN_WORTH) : slugCounts;
+  const elite = named === "queen" && total < QUEEN.marks + QUEEN.calls + 1 ? undefined : named;
+  const onePass = total < QUEEN_WORTH + 1;
+  const counts = elite === "queen" ? withoutFromEnd(slugCounts, onePass ? QUEEN.marks + QUEEN.calls : QUEEN_WORTH) : slugCounts;
   let picked = { last: undefined as SquadKind | undefined, random: afterWays };
   const waves = WAVES.map((wave, index): Wave => {
     const isFinal = index === WAVES.length - 1;
@@ -145,7 +149,7 @@ export function planNight(farm: Farm): readonly [Night, number] {
     const [list, next] = farm.day === 1 ? [Array.from({ length: slugCount }, () => "bold" as const), squads.random] : tempers(farm.day, kind, slugCount - squads.slugs, squads.random);
     picked = { last: squads.last, random: next };
     const from = index === 0 ? ways.slice(0, 1) : ways;
-    return { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: squads.squads, ...(isFinal && elite && { elite }) };
+    return { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: squads.squads, ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
   });
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS, ...(elite && { elite }) }, picked.random];
 }
@@ -171,7 +175,8 @@ export function spawnSlugs(farm: Farm, wave: Pick<Wave, "from" | "slugs"> & Part
     const [likes, random] = likedCrop(now, now.random);
     const kind = twistOf(now);
     const hp = kind === "swarm" ? SWARM.hp : slugHp(now) * (kind === "siege" ? SIEGE_HP : 1);
-    const spot = slugSpot(door, Math.floor(index / wave.from.length), back);
+    const late = kind === "pincer" && index % wave.from.length === 1 ? PINCER_LATE * slugSpeed(now) : 0;
+    const spot = slugSpot(door, Math.floor(index / wave.from.length), back + late);
     const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0, ...(now.day < LEAP.fromDay && { lunges: true }) };
     return { ...now, random, nextId: now.nextId + 1, slugs: [...now.slugs, slug] };
   }, farm);
@@ -201,17 +206,17 @@ function spawnSquad(farm: Farm, squad: Squad): Farm {
 }
 
 /** Old Ironback walks in through the first way; the Magpie Queen flies in over it. */
-function spawnElite(farm: Farm, elite: EliteId | undefined, from: EntranceId): Farm {
+function spawnElite(farm: Farm, { elite, onePass }: Wave, from: EntranceId): Farm {
   if (elite === "ironback") return spawnBeetle(farm, slugSpot(from, 0, SLUG_SPACING * 2), true);
   if (elite !== "queen") return farm;
-  return { ...farm, nextId: farm.nextId + 1, crows: [...farm.crows, queenAt(farm.nextId, crowSpot(from, 0, 1), CROW.height)] };
+  return { ...farm, nextId: farm.nextId + 1, crows: [...farm.crows, { ...queenAt(farm.nextId, crowSpot(from, 0, 1), CROW.height), ...(onePass && { again: true }) }] };
 }
 
 /** How many crops a night could cost at most: one for each slug and crow, and the queen's share for her. */
 export function eatersOf({ waves }: Pick<Night, "waves">): number {
   return waves.reduce((sum, wave) => {
     const squads = wave.squads ?? [];
-    const queen = wave.elite === "queen" ? QUEEN_WORTH : 0;
+    const queen = wave.elite !== "queen" ? 0 : wave.onePass ? QUEEN.marks + QUEEN.calls : QUEEN_WORTH;
     return sum + wave.slugs.length + wave.crows + queen + squads.reduce((all, squad) => all + squad.slugs.length + squad.crows, 0);
   }, 0);
 }
@@ -232,7 +237,7 @@ function sendWave(moved: Moved, night: Night): Moved {
   const tonight = { ...night, next, countdown: night.waves[next]?.after ?? 0 };
   const first = wave.from[0] ?? "north";
   const loose = spawnCrows(spawnSlugs({ ...moved.farm, tonight }, wave), first, wave.crows);
-  const farm = spawnElite((wave.squads ?? []).reduce(spawnSquad, loose), wave.elite, first);
+  const farm = spawnElite((wave.squads ?? []).reduce(spawnSquad, loose), wave, first);
   const { ground, crows } = countOf(wave);
   const arrived = { ...farm, slugsToCome: farm.slugsToCome - ground, crowsToCome: farm.crowsToCome - crows };
   return { ...moved, farm: arrived, events: [...moved.events, { type: "waveCame", wave: night.next, from: wave.from }] };

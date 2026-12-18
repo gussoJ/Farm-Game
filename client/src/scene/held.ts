@@ -25,8 +25,8 @@ interface Grip {
   readonly recoil: { readonly back: number; readonly up: number; readonly seconds: number; readonly snap: number; readonly cock: number };
 }
 
-/** Every weapon held in two hands. shortcut: the blunderbuss is not in the rules yet; drop the union once CraftedWeapon has it. */
-export type HeldWeapon = CraftedWeapon | "blunderbuss";
+/** Every weapon held in two hands. */
+export type HeldWeapon = CraftedWeapon;
 
 /** The crafted weapons, which take two hands. The Seed Shooter is part of the farmer's own model. */
 const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {

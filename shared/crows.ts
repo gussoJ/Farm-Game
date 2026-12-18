@@ -1,6 +1,6 @@
 import { along, angleTo, type Moved, moveToward, nearestExit } from "./enemies";
 import { cleared, tileCenter } from "./field";
-import { type Crow, type CrowAct, distance, EMPTY_TILE, type Farm, type Point } from "./state";
+import { type Crow, type CrowAct, distance, type Farm, type Point } from "./state";
 import { CROPS, CROW, QUEEN, SLOWED_SPEED } from "./tuning";
 
 type ActStep = (moved: Moved, crow: Crow, seconds: number) => Moved;
@@ -152,14 +152,15 @@ const queenCircle: ActStep = (moved, queen, seconds) => {
 /** Low along her marks, snatching each crop as she passes and hurting whoever stands under her; then away. */
 const sweep: ActStep = (moved, queen, seconds) => {
   const [target, ...rest] = (queen.marks ?? []).filter((tile) => hasCrop(moved.farm, tile));
-  // One pass is all she takes; she is worth five crows at most.
+  // Unhurt, she comes round once more, so a pair always gets to meet her.
+  if (target === undefined && queen.hp === QUEEN.hp && !queen.again) return withCrow(moved, become(queen, "circle", { target: null, marks: [], again: true }));
   if (target === undefined) return withCrow(moved, become(queen, "leave", { target: null, marks: [], full: true }));
   const next = fly(queen, tileCenter(target), CROW.diveSpeed, QUEEN.skimHeight, seconds);
   const hazard = { x: next.x, z: next.z, radius: QUEEN.radius, damage: CROW.diveDamage, by: queen.id, angle: next.angle };
   const hurting = next.height <= QUEEN.skimHeight + 0.5 ? { ...moved, hazards: [...moved.hazards, hazard] } : moved;
   if (!isHome(next, tileCenter(target))) return withCrow(hurting, { ...next, target, marks: [target, ...rest] });
   const crop = moved.farm.tiles[target]?.crop;
-  const tiles = moved.farm.tiles.map((each, index) => (index === target ? EMPTY_TILE : each));
+  const tiles = moved.farm.tiles.map((each, index) => (index === target ? cleared(each) : each));
   const report = { ...moved.farm.report, eaten: moved.farm.report.eaten + 1 };
   const stole = crop ? [{ type: "stole", id: queen.id, tile: target, crop } as const] : [];
   return withCrow({ ...hurting, farm: { ...hurting.farm, tiles, report }, events: [...hurting.events, ...stole] }, { ...next, target: rest[0] ?? null, marks: rest });

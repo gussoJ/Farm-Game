@@ -15,6 +15,16 @@ export interface NightView {
   readonly ways: readonly EntranceId[];
   /** The next wave comes within WAVE_WARNING_SECONDS. */
   readonly warning: boolean;
+  /** The heavier enemies coming tonight, for dusk to name. */
+  readonly brings: readonly Heavy[];
+}
+
+export type Heavy = "beetles" | "spitters";
+
+function heaviesOf({ waves }: Night): readonly Heavy[] {
+  const squads = waves.flatMap((wave) => wave.squads ?? []);
+  const beetles = squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback");
+  return [...(beetles ? ["beetles" as const] : []), ...(squads.some((squad) => squad.spitters > 0) ? ["spitters" as const] : [])];
 }
 
 function nightView(night: Night | null): NightView | null {
@@ -22,7 +32,7 @@ function nightView(night: Night | null): NightView | null {
   const coming = night.waves[night.next];
   const { kind, next } = night;
   const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
-  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
+  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: heaviesOf(night) };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */

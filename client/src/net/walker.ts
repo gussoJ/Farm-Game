@@ -1,5 +1,5 @@
 import type { Action } from "../../../shared/actions";
-import { type Box, canRoll, type Move, rollDirection } from "../../../shared/movement";
+import { type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
 import type { MoveInput, Player, Point } from "../../../shared/state";
 import { ROLL } from "../../../shared/tuning";
 import { createPrediction, type Predicted } from "./prediction";
@@ -72,6 +72,10 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
 
     /** Whether a push of ours is still waiting for the server to carry it. */
     isKicked: (): boolean => prediction.isKicked(),
+
+    wet(puddles: readonly Puddle[]): void {
+      prediction.wet(puddles);
+    },
 
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,

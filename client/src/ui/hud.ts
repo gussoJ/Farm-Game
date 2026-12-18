@@ -1,5 +1,6 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, GameEvent, Player, Point, Pot, Recipe, Slot, TechId, Tool } from "../../../shared/state";
+import type { DishId, GameEvent, Player, Point, Pot, Recipe, SeedId, Slot, Sowable, TechId, Tool } from "../../../shared/state";
+import { tileCenter } from "../../../shared/field";
 import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
@@ -27,6 +28,8 @@ import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
+import { createPickCount } from "./picking";
+import { createTileLine, tileLine } from "./tileLine";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
@@ -48,7 +51,9 @@ export interface HudState {
   readonly stoves: readonly (Pot | null)[];
   readonly tool: Tool;
   readonly prompt: Prompt | null;
-  readonly crop: CropId;
+  readonly crop: Sowable;
+  /** The tile the seeds or compost in hand would go on. */
+  readonly tile: number | null;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
   /** What the workbench offers, while standing at it. */
@@ -64,9 +69,9 @@ interface Options {
   readonly code: string;
   readonly onReady: (ready: boolean) => void;
   readonly onPick: (tool: Tool) => void;
-  readonly onPickCrop: (crop: CropId) => void;
+  readonly onPickCrop: (crop: Sowable) => void;
   readonly onPickDish: (dish: DishId) => void;
-  readonly onBuy: (crop: CropId, count: number) => void;
+  readonly onBuy: (crop: SeedId, count: number) => void;
   /** Presses one of the keys 1 to 4. */
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */
@@ -255,6 +260,8 @@ export function createHud(options: Options) {
   const purse = createPurse();
   const teacher = createTeacher();
   const drawSigns = createSigns();
+  const drawTileLine = createTileLine();
+  const pickCount = createPickCount();
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
@@ -277,6 +284,7 @@ export function createHud(options: Options) {
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
+      pickCount.react(event, self);
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
@@ -298,11 +306,16 @@ export function createHud(options: Options) {
       news.update();
       purse.update(view, state.seconds, self);
       drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
-      const isBusy = drawSigns(state);
+      // The same key closes the shop, so the sign says so while it is open.
+      const isShopping = drawStall(view, self);
+      const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
+      const { tile } = state;
+      const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
+      pickCount.update(screenAt);
+      drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
-      drawStall(view, self);
     },
   };
 }
