@@ -651,8 +651,8 @@ export const QUEEN = {
   skimHeight: 1.2,
 } as const;
 
-/** The Magpie Queen steals like this many crows: three marks and two crows she calls. */
-export const QUEEN_WORTH = QUEEN.marks + QUEEN.calls;
+/** The Magpie Queen steals like this many crows: three marks on each of her two passes, and two crows she calls. */
+export const QUEEN_WORTH = QUEEN.marks * 2 + QUEEN.calls;
 /** What an elite is worth when it dies. The golden seed waits for phase 3. */
 export const ELITE_REWARD = { money: 60 } as const;
 /** Every this many nights ends with an elite, Old Ironback first. */
@@ -752,6 +752,8 @@ export const RAID_CROWS = 2;
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
+/** A pincer night: slugs through its second way in start this many seconds of crawling further out. */
+export const PINCER_LATE = 6;
 /** A siege night: its slugs have this much of the usual health. */
 export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */

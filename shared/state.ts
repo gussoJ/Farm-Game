@@ -153,6 +153,8 @@ export interface Crow extends Point {
   readonly marks?: readonly number[];
   /** The queen has called her two crows. */
   readonly called?: boolean;
+  /** The queen came round for her second pass. */
+  readonly again?: boolean;
 }
 
 /** What a beetle is doing. Staggered is not an act: see `staggered`. */
@@ -266,6 +268,8 @@ export interface Wave {
   readonly squads?: readonly Squad[];
   /** The night's elite comes with this wave. */
   readonly elite?: EliteId;
+  /** The farm is too small to feed the queen twice, so she makes one pass only. */
+  readonly onePass?: boolean;
 }
 
 /** The plan for a night, made at dusk. The same for both players, and saved. */
