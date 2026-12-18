@@ -15,11 +15,16 @@ export interface Eyes {
   readonly partner: () => Player | undefined;
   /** Events since `since`, in ms of Date.now(). */
   readonly events: (since: number) => readonly Seen[];
+  /** The game lost its server and did not get it back. */
   readonly closed: () => boolean;
+  /** Times the connection dropped, whether or not it came back. */
+  readonly drops: () => number;
 }
 
 /** Events older than this are dropped, in ms. Nothing looks further back. */
 const KEEP_MS = 10_000;
+/** The client tries again by itself; a connection gone this long is gone, in ms. */
+const RECONNECT_MS = 20_000;
 
 /** The game's messages; the dev server's own socket says other things. */
 function parse(payload: string | Buffer): ServerMessage | null {
@@ -34,7 +39,9 @@ function parse(payload: string | Buffer): ServerMessage | null {
 export function watch(page: Page): Eyes {
   let view: View | null = null;
   let slot: Slot | null = null;
-  let isClosed = false;
+  /** When the socket last closed with no welcome on a new one since, in ms. */
+  let closedAt: number | null = null;
+  let drops = 0;
   let seen: Seen[] = [];
   let mine: WebSocket | null = null;
   page.on("websocket", (ws) => {
@@ -43,6 +50,7 @@ export function watch(page: Page): Eyes {
       // The first welcome is the player's own. A bot partner in the same page gets the other seat; a reconnect gets the same one.
       if (message?.type === "welcome" && (slot === null || message.slot === slot)) {
         mine = ws;
+        closedAt = null;
         view = message.view;
         slot = message.slot;
       } else if (message?.type === "snapshot" && view && ws === mine) {
@@ -52,7 +60,9 @@ export function watch(page: Page): Eyes {
       }
     });
     ws.on("close", () => {
-      if (ws === mine) isClosed = true;
+      if (ws !== mine) return;
+      closedAt = Date.now();
+      drops += 1;
     });
   });
   return {
@@ -60,6 +70,7 @@ export function watch(page: Page): Eyes {
     me: () => view?.players.find((each) => each.slot === slot),
     partner: () => view?.players.find((each) => each.slot !== slot),
     events: (since) => seen.filter(({ at }) => at > since),
-    closed: () => isClosed,
+    closed: () => closedAt !== null && Date.now() - closedAt > RECONNECT_MS,
+    drops: () => drops,
   };
 }
