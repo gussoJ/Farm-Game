@@ -1,5 +1,5 @@
 import { tileAt } from "../../../shared/field";
-import { type Crow, nearest, type Point, type Slug } from "../../../shared/state";
+import { type Beetle, type Crow, type Lob, nearest, type Point, type Slug } from "../../../shared/state";
 import type { LoopName } from "./sounds";
 
 /** Crows that just came in over the fence, or that dare to come back after a hit. */
@@ -9,6 +9,18 @@ export function calling(before: readonly Crow[], now: readonly Crow[]): readonly
     const last = before.find((crow) => crow.id === id);
     return !last || (last.act === "flee" && act !== "flee");
   });
+}
+
+/** Beetles that just set off on a charge. The rules send no event for it, because a scrape can be staggered or cut short by a kill. */
+export function charging(before: readonly Beetle[], now: readonly Beetle[]): readonly Beetle[] {
+  if (before === now) return [];
+  return now.filter(({ id, act }) => act === "charge" && before.find((beetle) => beetle.id === id)?.act !== "charge");
+}
+
+/** Globs that just left a spitter. A swell that was stopped throws none. */
+export function spat(before: readonly Lob[], now: readonly Lob[]): readonly Lob[] {
+  if (before === now) return [];
+  return now.filter(({ id, kind }) => kind === "glob" && !before.some((lob) => lob.id === id));
 }
 
 /** Where each sound of the night should be heard from right now: always the closest one, or null for silence. */
