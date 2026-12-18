@@ -132,9 +132,12 @@ export function makeKit(world: World, player: Player, kit: Kit): World {
 /** Half a plot's size around its middle, in meters, plus a little: near enough to fill a can from the rain barrel. */
 const BARREL_REACH = (PLOT_COLUMNS / 2) * TILE_SIZE + 1;
 
-/** The well fills cans; with the rain barrel fitted, so does standing at any plot of land owned. */
+/**
+ * The well fills cans; with the rain barrel fitted, so does any plot of land owned, once the can is empty.
+ * Only an empty one, so E at a plot still picks crops while there is water left.
+ */
 export function canRefillHere(farm: Pick<Farm, "fitted" | "land">, player: Player): boolean {
   if (distance(player, WELL) <= WELL_REACH) return true;
-  if (farm.fitted.field !== "rainBarrel") return false;
+  if (farm.fitted.field !== "rainBarrel" || player.water > 0) return false;
   return PLOTS.some((plot) => (plot.zone === "home" || farm.land[plot.zone]) && distance(player, plot) <= BARREL_REACH);
 }

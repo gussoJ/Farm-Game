@@ -7,10 +7,11 @@ import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DefenseId, type DishId, EMPTY_TILE, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
+import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
-import { isOpen, WORLD_BOUNDS } from "./world";
+import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
+import { specialFor } from "./orders";
 import {
   COMPOST_HEAP,
   CROPS,
@@ -23,7 +24,6 @@ import {
   KITCHEN,
   MOST_BEETLES,
   MOST_SPITTERS,
-  OBSTACLES,
   PLAYER_MAX_HP,
   PLAYER_SPEED,
   SOIL,
@@ -32,6 +32,10 @@ import {
   VAN_ARRIVES,
   WELL,
   WORKBENCH,
+  BARN,
+  BLUEPRINTS,
+  GEAR,
+  LAND,
 } from "./tuning";
 
 const SEEDS = 50;
@@ -89,6 +93,10 @@ function randomWorld(dice: Dice): World {
     branches: dice.below(2),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
     walls: dice.below(6),
+    // Some land, some materials, and today's special, so phase 4 is in play from the start.
+    land: { south: dice.chance(0.5), east: dice.chance(0.5), west: dice.chance(0.5), north: dice.chance(0.5) },
+    materials: { slime: dice.below(8), feathers: dice.below(8), shell: dice.below(8) },
+    special: dice.chance(0.5) ? specialFor({ land: EVERY_LAND, blueprints: [] }, day, dice.below(1e9))[0] : null,
     ...dice.pick<Partial<Farm>>([
       {},
       { phase: "dusk", secondsLeft: DUSK_SECONDS },
@@ -100,7 +108,8 @@ function randomWorld(dice: Dice): World {
   return { farm, players, shots: [], events: [] };
 }
 
-const PLACES: readonly [Point, ...Point[]] = [COMPOST_HEAP, WORKBENCH, WELL, KITCHEN.board, KITCHEN.stoves[0], KITCHEN.stoves[1], KITCHEN.crate, tileCenter(0), tileCenter(9), tileCenter(17)];
+const SIGNS = LAND_IDS.map((land) => LAND[land].sign);
+const PLACES: readonly [Point, ...Point[]] = [COMPOST_HEAP, WORKBENCH, WELL, KITCHEN.board, KITCHEN.stoves[0], KITCHEN.stoves[1], KITCHEN.crate, tileCenter(0), tileCenter(9), tileCenter(17), ...SIGNS, BARN.board, tileCenter(72), tileCenter(108), tileCenter(50)];
 
 /** Somewhere worth walking to. */
 const wander = (dice: Dice, { farm }: World): Point =>
@@ -145,6 +154,15 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
     { type: "ready", ready: true },
     { type: "buy", crop: dice.pick<SeedId>([crop, "marigold", "thornbush", "puffball"]), count: dice.below(5) },
     { type: "buyTech", tech: dice.pick(["bigCan", "quickStove", "sprinkler", "turret"]) },
+    { type: "buyLand", land: dice.pick(["south", "east", "west", "north"]) },
+    { type: "chooseOrder", special: dice.chance(0.5) },
+    { type: "buyBlueprint", blueprint: dice.pick<BlueprintId>(["slowCooker", "bigPot", "rainBarrel", "beehives", "rapid", "twinBolts"]) },
+    { type: "fit", holder: "kitchen", blueprint: dice.pick<BlueprintId | null>([null, "bigPot", "slowCooker"]) },
+    { type: "fit", holder: "field", blueprint: dice.pick<BlueprintId | null>([null, "rainBarrel", "beehives"]) },
+    { type: "buyGear", gear: dice.pick<GearId>(["chef", "builder", "ammo", "light", "medic"]) },
+    { type: "wear", gearSlot: "belt", gear: dice.pick<GearId | null>([null, "chef", "builder", "ammo", "medic"]) },
+    { type: "makeKit", kit: dice.pick(["glueTrap", "shellWall"]) },
+    { type: "place", item: dice.pick(["glueTrap", "shellWall"]), square },
   ]);
 }
 
@@ -154,6 +172,10 @@ function earnings(events: readonly GameEvent[]): number {
     if (event.type === "vanArrived") return sum + event.paid + event.tip;
     if (event.type === "delivered") return sum + event.paid;
     if (event.type === "bought") return sum - event.count * seedPrice(event.crop);
+    if (event.type === "gifted") return sum + event.paid;
+    if (event.type === "boughtLand") return sum - LAND[event.land].price;
+    if (event.type === "boughtBlueprint") return sum - BLUEPRINTS[event.blueprint].price;
+    if (event.type === "boughtGear") return sum - GEAR[event.gear].price;
     return event.type === "boughtTech" ? sum - TECH[event.tech].price : sum;
   }, 0);
 }
@@ -178,9 +200,9 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
     "a player has odd health or water": players.every(({ hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(farm)),
-    "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !OBSTACLES.some((box) => isInside(enemy, box, 0))),
+    "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !WORLD_OBSTACLES.some((box) => isInside(enemy, box, 0))),
     "someone left the farm":
-      players.every((each) => isOpen(each)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+      players.every((each) => isOpen(each, farm.land)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
     "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
     "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
   };
@@ -291,11 +313,12 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     nightKind: true, waveComing: true, waveCame: true, staggered: true, finish: true, perfectDodge: true, ricochet: true,
     scraped: true, crashed: true, raised: true, slammed: true, swelled: true, splashed: true, jammed: true, called: true,
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
-    // shortcut: phase 4 events are listed as seen until their rules land on p4-rules; drop each from here as it does.
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeKit: true,
   };
-  const notYet = new Set(["boughtLand", "clearedTile", "boughtBlueprint", "fitted", "boughtGear", "wore", "gained", "chosenOrder", "gifted", "glued", "madeKit"]);
+  // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
+  // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
+  const notYet = new Set(["gifted", "gained", "boughtLand", "clearedTile", "glued"]);
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.

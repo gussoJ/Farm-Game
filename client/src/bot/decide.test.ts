@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_CROPS, NO_SEEDS, type Player, type World } from "../../../shared/state";
+import { type Farm, newFarm, NO_CROPS, NO_SEEDS, type Player, type World } from "../../../shared/state";
+import { zoneOfTile } from "../../../shared/world";
 import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "../../../shared/testWorld";
 import { COMPOST_HEAP, COOK_SECONDS, KITCHEN, WELL } from "../../../shared/tuning";
 import { decide } from "./decide";
@@ -113,5 +114,15 @@ describe("the bot", () => {
     const noSeeds = { seeds: { ...NO_SEEDS, carrot: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
     expect(thinkIn(world(noSeeds, { x: 10, z: 5 }))).toMatchObject({ kind: "go", to: partnerAt });
     expect(thinkIn(world(noSeeds))).toEqual({ kind: "wait" });
+  });
+
+  test("clears the east field's weeds once it is bought, holding E until a tile is clear, and never sows the woodland's beds", () => {
+    const east = { land: { south: false, east: true, west: true, north: false }, tiles: newFarm(1).tiles, seeds: NO_SEEDS, byproducts: NO_CROPS };
+    const there = world(east, { x: 20, z: -4 }, { x: 20, z: -6 });
+    expect(thinkIn(there)).toMatchObject({ kind: "go", then: { type: "interact", down: true } });
+    expect(thinkIn(world({ ...east, clearing: [{ slot: 1, tile: 72, seconds: 0.5 }] }, { x: 20, z: -4 }, { x: 20, z: -6 }))).toEqual({ kind: "keep" });
+    const woods = world({ ...east, tiles: testWorld().farm.tiles, seeds: { ...NO_SEEDS, carrot: 20 } }, { x: -21, z: 0 }, { x: -21, z: 2 });
+    const intent = thinkIn(woods, 0.9, true);
+    expect(intent.kind === "go" && intent.then?.type === "use" ? zoneOfTile(intent.then.tile) : "none").not.toBe("west");
   });
 });

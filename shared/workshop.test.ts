@@ -60,11 +60,12 @@ describe("blueprints", () => {
     expect(cooking.farm.crops.carrot).toBe(0);
   });
 
-  test("rain barrel: cans fill at any plot", () => {
+  test("rain barrel: an empty can fills at any plot", () => {
     const fitted = { ...NOTHING_FITTED, field: "rainBarrel" } as const;
-    const byPlot = { ...playerIn(testWorld(), 0), x: -5.6, z: -0.7 };
+    const byPlot = { ...playerIn(testWorld(), 0), x: -5.6, z: -0.7, water: 0 };
     expect(canRefillHere({ fitted, land: testWorld().farm.land }, byPlot)).toBe(true);
     expect(canRefillHere({ fitted: NOTHING_FITTED, land: testWorld().farm.land }, byPlot)).toBe(false);
+    expect(canRefillHere({ fitted, land: testWorld().farm.land }, { ...byPlot, water: 1 })).toBe(false);
   });
 });
 
