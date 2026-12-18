@@ -221,8 +221,9 @@ function startWaiting(player: Player, due: number, solids: readonly Box[], puddl
   const [next, ...rest] = player.queued;
   if (!next) return player;
   const ahead = stepTick(player, solids, puddles);
-  const at = due === 0 ? player : { ...player, x: player.x + (ahead.x - player.x) * due, z: player.z + (ahead.z - player.z) * due };
-  return begin({ ...at, queued: rest }, next);
+  // Part of the tick's way, stopping at solids: straight across would cut a corner the whole tick goes round.
+  const { x, z } = slide(player, { x: (ahead.x - player.x) * due, z: (ahead.z - player.z) * due }, solids);
+  return begin({ ...player, x, z, queued: rest }, next);
 }
 
 /** Parts of a tick are kept in millionths, so sums like a third plus two thirds come out whole on both sides. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
+import { type Box, isInside, isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
 import { newPlayer, type Player, type World } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
 import { CONTACT_GAP, FARM_HALF_SIZE, HEAVY_WALK, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
@@ -10,9 +10,9 @@ const TICK = 1 / TICK_HZ;
 const OPEN = { x: 0, z: -2.5 };
 const RIGHT = { x: 1, z: 0, seq: 1, roll: false } as const;
 
-function ticks(player: Player, count: number): Player {
+function ticks(player: Player, count: number, solids?: readonly Box[]): Player {
   let now = player;
-  for (let tick = 0; tick < count; tick += 1) now = stepPlayer(now);
+  for (let tick = 0; tick < count; tick += 1) now = stepPlayer(now, solids);
   return now;
 }
 
@@ -222,5 +222,23 @@ describe("a move that says when it began", () => {
 
     expect(playerIn(tooLate, 0)).toMatchObject({ moveSeq: 2, moveTicks: 0, x: playerIn(running(10), 0).x });
     expect(playerIn(run(tooEarly, (TIMING.most + 1) * TICK), 0).moveSeq).toBe(2);
+  });
+
+  test("that begins between ticks while rounding a corner starts beside the corner, and cannot walk on through it", () => {
+    const box = { ...OPEN, halfWidth: 1, halfDepth: 0.5 };
+    const edge = { x: box.x + box.halfWidth + PLAYER_RADIUS, z: box.z + box.halfDepth + PLAYER_RADIUS };
+    const sprinting = ticks(takeMove(somebody(), { x: 1, z: -1, seq: 1, roll: false, sprint: true }), 3, []);
+    const step = sprinting.velocity.x * TICK;
+    // One tick from here ends just round the corner: along the long side first, then down the short one.
+    const rounding = { ...sprinting, x: edge.x - step + 0.01, z: edge.z + 0.01 };
+    const turning: Player = { ...rounding, queued: [{ seq: 2, x: 0, z: -1, roll: false, sprint: false, after: rounding.moveTicks + 0.5 }] };
+
+    const begun = stepPlayer(turning, [box]);
+    const later = ticks(begun, 10, [box]);
+
+    expect(isInside(stepPlayer(rounding, [box]), box, PLAYER_RADIUS)).toBe(false);
+    expect(begun.moveSeq).toBe(2);
+    expect(isInside(begun, box, PLAYER_RADIUS)).toBe(false);
+    expect(later.z).toBeGreaterThanOrEqual(edge.z);
   });
 });
