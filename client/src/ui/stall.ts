@@ -33,6 +33,10 @@ export function createStall(shop: ReturnType<typeof createShop>, signal: AbortSi
   element("#stall-close", HTMLButtonElement).addEventListener("click", () => {
     isOpen = false;
   }, { signal });
+  // After a mouse click Space must dodge, not buy again. A button reached with Tab keeps the focus.
+  stall.addEventListener("click", (event) => {
+    if (event.detail > 0 && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, { signal });
 
   return (view: View, self: Player): void => {
     canShop = canShopAt(view, self);
