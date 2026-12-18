@@ -129,6 +129,14 @@ const leave: ActStep = (moved, crow, seconds) => {
   return isHome(next, away(crow)) ? withoutCrow(moved, crow) : withCrow(moved, next);
 };
 
+/** After her call she goes on where it stopped her, so a call never buys her a pass the night did not plan. */
+function resumed(moved: Moved, queen: Crow): Moved {
+  const [tile] = queen.marks ?? [];
+  if (queen.full || tile === undefined) return withCrow(moved, become(queen, queen.full ? "leave" : "arrive"));
+  const dived = { type: "dived", id: queen.id, tile, x: queen.x, z: queen.z } as const;
+  return withCrow({ ...moved, events: [...moved.events, dived] }, become(queen, "dive", { target: tile }));
+}
+
 /** A call answered: crows that come and do what crows do. */
 const call: ActStep = (moved, queen, seconds) => {
   const lower = { ...queen, height: Math.max(CROW.markHeight, queen.height - CROW.climbSpeed * seconds) };
@@ -136,7 +144,7 @@ const call: ActStep = (moved, queen, seconds) => {
   const { nextId } = moved.farm;
   const helpers = Array.from({ length: QUEEN.calls }, (_, index): Crow => ({ ...lower, id: nextId + index, hp: CROW.hp, act: "arrive", since: 0, target: null, loot: null, scares: 0, full: false, queen: undefined, marks: undefined, called: undefined }));
   const answered = { ...moved, farm: { ...moved.farm, nextId: nextId + QUEEN.calls, crows: [...moved.farm.crows, ...helpers] }, events: [...moved.events, { type: "called", id: queen.id, x: queen.x, z: queen.z } as const] };
-  return withCrow(answered, become(lower, "arrive", { called: true }));
+  return resumed(answered, { ...lower, called: true });
 };
 
 /** The queen does not wait her turn: she marks the best three at once. */
@@ -149,12 +157,16 @@ const queenCircle: ActStep = (moved, queen, seconds) => {
   return withCrow({ ...moved, events: [...moved.events, ...marked] }, become(queen, "mark", { target, marks, angle: angleTo(queen, tileCenter(target)) }));
 };
 
+/** Her marks are done: unhurt, she comes round once more, so a pair always gets to meet her; else she leaves. */
+function passOver(queen: Crow): Crow {
+  if (queen.hp === QUEEN.hp && !queen.again) return become(queen, "circle", { target: null, marks: [], again: true });
+  return become(queen, "leave", { target: null, marks: [], full: true });
+}
+
 /** Low along her marks, snatching each crop as she passes and hurting whoever stands under her; then away. */
 const sweep: ActStep = (moved, queen, seconds) => {
   const [target, ...rest] = (queen.marks ?? []).filter((tile) => hasCrop(moved.farm, tile));
-  // Unhurt, she comes round once more, so a pair always gets to meet her.
-  if (target === undefined && queen.hp === QUEEN.hp && !queen.again) return withCrow(moved, become(queen, "circle", { target: null, marks: [], again: true }));
-  if (target === undefined) return withCrow(moved, become(queen, "leave", { target: null, marks: [], full: true }));
+  if (target === undefined) return withCrow(moved, passOver(queen));
   const next = fly(queen, tileCenter(target), CROW.diveSpeed, QUEEN.skimHeight, seconds);
   const hazard = { x: next.x, z: next.z, radius: QUEEN.radius, damage: CROW.diveDamage, by: queen.id, angle: next.angle };
   const hurting = next.height <= QUEEN.skimHeight + 0.5 ? { ...moved, hazards: [...moved.hazards, hazard] } : moved;
@@ -163,7 +175,9 @@ const sweep: ActStep = (moved, queen, seconds) => {
   const tiles = moved.farm.tiles.map((each, index) => (index === target ? EMPTY_TILE : each));
   const report = { ...moved.farm.report, eaten: moved.farm.report.eaten + 1 };
   const stole = crop ? [{ type: "stole", id: queen.id, tile: target, crop } as const] : [];
-  return withCrow({ ...hurting, farm: { ...hurting.farm, tiles, report }, events: [...hurting.events, ...stole] }, { ...next, target: rest[0] ?? null, marks: rest });
+  const taken = { ...hurting, farm: { ...hurting.farm, tiles, report }, events: [...hurting.events, ...stole] };
+  // Decided as she takes her last, so her marks alone say whether a call found her in the middle of a pass.
+  return withCrow(taken, rest[0] === undefined ? passOver(next) : { ...next, target: rest[0], marks: rest });
 };
 
 const ACTS: Readonly<Record<CrowAct, ActStep>> = { arrive, circle, mark, dive, peck, carry, flee, leave, call };
@@ -172,7 +186,7 @@ const QUEEN_ACTS: Readonly<Record<CrowAct, ActStep>> = { ...ACTS, circle: queenC
 /** At half health, once, the queen stops to call her crows. */
 function calling(queen: Crow): Crow {
   const isHurt = queen.hp <= QUEEN.hp / 2 && !queen.called && queen.act !== "call";
-  return isHurt ? become(queen, "call", { target: null, marks: [] }) : queen;
+  return isHurt ? become(queen, "call") : queen;
 }
 
 export function stepCrows(moved: Moved, seconds: number): Moved {

@@ -10,14 +10,29 @@ const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSec
 const away = { x: 11, z: -11 };
 const carrot: Tile = { crop: "carrot", grown: 2, watered: false };
 const field = bareFarm().tiles.map((tile, index) => (index < 5 ? carrot : tile));
+/** More than she and her crows could ever take. */
+const plenty = bareFarm().tiles.map((tile, index) => (index < 12 ? carrot : tile));
 
-function haunted(changes: Partial<ReturnType<typeof queenAt>> = {}): World {
-  return testWorld({ farm: { ...QUIET_NIGHT, tiles: field, crows: [{ ...queenAt(7, { x: -15, z: 0 }, CROW.height), ...changes }] }, one: away, two: { x: -11, z: 11 } });
+function haunted(changes: Partial<ReturnType<typeof queenAt>> = {}, tiles: readonly Tile[] = field): World {
+  return testWorld({ farm: { ...QUIET_NIGHT, tiles, crows: [{ ...queenAt(7, { x: -15, z: 0 }, CROW.height), ...changes }] }, one: away, two: { x: -11, z: 11 } });
 }
 function film(start: World, seconds: number): readonly World[] {
   const frames = [start];
   for (let tick = 0; tick < seconds * TICK_HZ; tick += 1) frames.push(stepWorld({ ...(frames.at(-1) ?? start), events: [] }, 1 / TICK_HZ));
   return frames;
+}
+/** Crops she takes herself, start to finish, when a shot brings her to half health just after her `after`th. */
+function takenWhenHalvedAfter(start: World, after: number): number {
+  const id = start.farm.crows[0]?.id;
+  let world = start;
+  let taken = 0;
+  for (let tick = 0; tick < 120 * TICK_HZ && world.farm.crows.some((crow) => crow.id === id); tick += 1) {
+    world = stepWorld({ ...world, events: [] }, 1 / TICK_HZ);
+    const now = world.events.filter((event) => event.type === "stole" && event.id === id).length;
+    taken += now;
+    if (now > 0 && taken === after) world = { ...world, farm: { ...world.farm, crows: world.farm.crows.map((crow) => (crow.id === id ? { ...crow, hp: QUEEN.hp / 2 } : crow)) } };
+  }
+  return taken;
 }
 
 describe("the Magpie Queen", () => {
@@ -71,5 +86,17 @@ describe("the Magpie Queen", () => {
     expect(frames.flatMap((frame) => frame.events).filter((event) => event.type === "called")).toHaveLength(1);
     expect(frames.at(-1)?.farm.crows).toHaveLength(1 + QUEEN.calls);
     expect(frames.at(-1)?.farm.crows[0]?.called).toBe(true);
+  });
+
+  test.each([4, 5, 6])("called in her second pass after crop %i, finishes that pass and comes for no third", (after) => {
+    const taken = takenWhenHalvedAfter(haunted({}, plenty), after);
+
+    expect(taken).toBe(QUEEN.marks * 2);
+  });
+
+  test.each([1, 2, 3])("with one pass only, called after crop %i, finishes it and comes for no second", (after) => {
+    const taken = takenWhenHalvedAfter(haunted({ again: true }, plenty), after);
+
+    expect(taken).toBe(QUEEN.marks);
   });
 });
