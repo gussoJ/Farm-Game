@@ -111,8 +111,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let stepBefore: Point = { x: 0, z: 0 };
   const movement = trackMovement(
     (input) => {
-      pressedAt ??= performance.now();
-      walker?.press(input, pressedAt);
+      const now = performance.now();
+      pressedAt ??= now;
+      walker?.press(input, now);
     },
     signal,
     (held) => walker?.setSprint(held, performance.now()),
