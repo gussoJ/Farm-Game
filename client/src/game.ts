@@ -157,6 +157,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     if (!started && self) controls.takeUp(self.tool);
     controls.resend();
+    // Only now can anything be sent: keys held through a lost connection, or changed during one, are still unknown to the server.
+    walker?.resend(movement.direction(), movement.sprinting(), performance.now());
     if (started) return;
     started = true;
     hud = createHud({
@@ -199,9 +201,6 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       enemyTracks = new Map();
       early.clear();
       walker = self ? createWalker(self, now, act) : null;
-      // Keys may already be held when a dropped connection comes back.
-      walker?.press(movement.direction(), now);
-      walker?.setSprint(movement.sprinting(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;

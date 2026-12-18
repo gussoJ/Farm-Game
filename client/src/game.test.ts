@@ -3,7 +3,7 @@ import type { ClientMessage } from "../../shared/protocol";
 import { viewOf } from "../../shared/snapshot";
 import type { Player } from "../../shared/state";
 import { testWorld } from "../../shared/testWorld";
-import { FARM_HALF_SIZE } from "../../shared/tuning";
+import { FARM_HALF_SIZE, QUIET_LIMIT_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startGame } from "./game";
 import type { GameScene } from "./scene/scene";
@@ -70,4 +70,29 @@ test("a key pressed long after one that moved nothing starts the walk from where
   frames(FRAME_MS);
 
   expect(drawn()?.x).toBeGreaterThan(AT_FENCE.x - 0.5);
+});
+
+test("keys still held when a dropped connection comes back are sent to the server it joins again", () => {
+  const { keys, frames, join, sent } = play();
+  keys.press("KeyW");
+  keys.press("ShiftLeft");
+  frames(100);
+
+  sockets.at(-1)?.drop(1006);
+  vi.advanceTimersByTime(RECONNECT_MIN_MS);
+  join();
+
+  expect(sent()).toContainEqual(expect.objectContaining({ type: "move", x: 0, z: -1, sprint: true }));
+});
+
+test("a key let go while the server could not be reached is let go on the server once it is heard again", () => {
+  const { keys, frames, sent } = play();
+  keys.press("KeyW");
+  frames(QUIET_LIMIT_MS.running + 600);
+  keys.release("KeyW");
+  frames(100);
+
+  sockets.at(-1)?.hear({ type: "pong", t: 0 });
+
+  expect(sent().at(-1)).toMatchObject({ type: "move", x: 0, z: 0 });
 });

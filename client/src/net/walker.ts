@@ -56,6 +56,13 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       go(keys, false, at);
     },
 
+    /** Says what is held now, changed or not: a server joined again knows of no keys, and one that was out of reach missed them. */
+    resend(next: MoveInput, held: boolean, at: number): void {
+      keys = next;
+      sprint = held;
+      go(keys, false, at);
+    },
+
     /** Dodges the way the player walks, or else the way they face. In the recovery of a dodge, it is remembered. */
     roll(facing: number, at: number): RollAnswer {
       const { state } = now(at);
