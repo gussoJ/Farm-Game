@@ -16,30 +16,28 @@ export type RollAnswer = "rolled" | "remembered" | "tired" | "ignored";
 export function createWalker(start: Player, startedAt: number, send: (action: Action) => void) {
   const prediction = createPrediction(start, startedAt);
   let solids: readonly Box[] = [];
-  let firing = false;
   let keys = STANDING;
   let sprint = false;
   let seq = start.moveSeq;
   let latest: Predicted | null = null;
 
-  const now = (at: number): Predicted => prediction.frame(at, solids, firing);
+  const now = (at: number): Predicted => prediction.frame(at, solids);
 
   function go(input: MoveInput, roll: boolean, at: number): void {
     seq += 1;
     const move: Move = { ...input, seq, roll, sprint };
-    const after = prediction.plan(move, at, solids, firing);
+    const after = prediction.plan(move, at, solids);
     send({ type: roll ? "roll" : "move", ...input, seq, sprint, after });
   }
 
   return {
     reconcile(server: Player, at: number): void {
-      prediction.reconcile(server, at, solids, firing);
+      prediction.reconcile(server, at, solids);
     },
 
-    /** Call once a frame. `firing` is whether the trigger is held, which stops a sprint. */
-    frame(at: number, ground: readonly Box[], isFiring: boolean): Predicted {
+    /** Call once a frame. */
+    frame(at: number, ground: readonly Box[]): Predicted {
       solids = ground;
-      firing = isFiring;
       latest = now(at);
       return latest;
     },

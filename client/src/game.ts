@@ -279,7 +279,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
-    const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
+    const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
     const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };

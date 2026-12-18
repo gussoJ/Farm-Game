@@ -18,6 +18,8 @@ vi.mock("./ui/debugOverlay", () => ({ createDebugOverlay: () => ({ countFrame: (
 const FRAME_MS = 16;
 /** Against the east fence, where walking east moves nothing. */
 const AT_FENCE = { x: FARM_HALF_SIZE, z: 0 } as const;
+/** Open ground with room to run east. */
+const IN_THE_OPEN = { x: 2.5, z: -5 } as const;
 
 beforeEach(fakeSockets);
 afterEach(restoreSockets);
@@ -56,7 +58,8 @@ function play(one: Partial<Player> = {}) {
   const sent = () => (sockets.at(-1)?.send.mock.calls ?? []).map(([raw]) => JSON.parse(String(raw)) as ClientMessage);
   join();
   frames(100);
-  return { keys, canvas, join, frames, sent, drawn: () => render.mock.lastCall?.[0].focus };
+  const press = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
+  return { keys, press, join, frames, sent, drawn: () => render.mock.lastCall?.[0].focus };
 }
 
 test("a key pressed long after one that moved nothing starts the walk from where the player stands", () => {
@@ -95,4 +98,17 @@ test("a key let go while the server could not be reached is let go on the server
   sockets.at(-1)?.hear({ type: "pong", t: 0 });
 
   expect(sent().at(-1)).toMatchObject({ type: "move", x: 0, z: 0 });
+});
+
+test("pulling the trigger in the middle of a sprint does not take back ground already covered", () => {
+  const { keys, press, frames, drawn } = play({ ...IN_THE_OPEN, tool: "shooter" });
+  keys.press("ShiftLeft");
+  keys.press("KeyD");
+  frames(500);
+  const before = drawn()?.x ?? Infinity;
+
+  press();
+  frames(2 * FRAME_MS);
+
+  expect(drawn()?.x).toBeGreaterThan(before);
 });

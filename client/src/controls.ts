@@ -281,8 +281,6 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     pickDish: (next: DishId): void => {
       chosenDish = next;
     },
-    /** The trigger is held. A sprint stops while it is. */
-    isShooting: (): boolean => shooting,
     /** Takes up whatever the player held before the page was closed. */
     takeUp(held: Tool): void {
       tool = held;
