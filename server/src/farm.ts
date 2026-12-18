@@ -62,6 +62,8 @@ interface Session {
 const SAVE_KEY = "save";
 /** Ticks played at once at most to catch up after a stall; beyond that the clock starts over. */
 const MOST_CATCH_UP = 5;
+/** A tick loop this many milliseconds late means the server itself stood still. */
+const STALL_MS = 1000;
 
 /** One farm, shared by two players. The server owns all game state. */
 export class FarmServer extends Server<Env> {
@@ -79,6 +81,8 @@ export class FarmServer extends Server<Env> {
   private timer: ReturnType<typeof setInterval> | undefined;
   /** When tick 0 would have been, had every tick come on time. */
   private clockFrom: number | undefined;
+  /** When the tick loop last ran. */
+  private loopAt: number | undefined;
 
   override async onStart(): Promise<void> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
@@ -165,12 +169,23 @@ export class FarmServer extends Server<Env> {
     connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
     this.save();
     this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
+    this.loopAt ??= Date.now();
     this.timer ??= setInterval(() => {
+      this.excuseStall();
       // Timers run late on a busy machine; catching up keeps the game's clock on the players' clocks.
       const due = Math.floor((Date.now() - (this.clockFrom ?? 0)) / (1000 / TICK_HZ)) - this.tickCount;
       for (let tick = 0; tick < Math.min(due, MOST_CATCH_UP); tick += 1) this.tick();
       if (due > MOST_CATCH_UP) this.clockFrom = Date.now() - this.tickCount * (1000 / TICK_HZ);
     }, 1000 / TICK_HZ);
+  }
+
+  /** While the server itself stood still it could not hear anyone, so that time does not count as their silence. */
+  private excuseStall(): void {
+    const now = Date.now();
+    const late = now - (this.loopAt ?? now) - 1000 / TICK_HZ;
+    this.loopAt = now;
+    if (late < STALL_MS) return;
+    for (const [id, session] of this.sessions) this.sessions.set(id, { ...session, heardAt: session.heardAt + late, activeAt: session.activeAt + late });
   }
 
   private tick(): void {
@@ -250,6 +265,7 @@ export class FarmServer extends Server<Env> {
     clearInterval(this.timer ?? null);
     this.timer = undefined;
     this.clockFrom = undefined;
+    this.loopAt = undefined;
     this.save();
   }
 }
