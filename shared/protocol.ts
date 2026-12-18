@@ -103,7 +103,7 @@ function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Acti
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech, land } = fields;
+  const { recipe, item, square, tech, land, special } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -143,6 +143,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isTech(tech) ? { type, tech } : null;
     case "buyLand":
       return isLand(land) ? { type, land } : null;
+    case "chooseOrder":
+      return isFlag(special) ? { type, special } : null;
     default:
       return null;
   }

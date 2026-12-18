@@ -31,6 +31,7 @@ import {
 import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
+import { chooseOrder } from "./orders";
 import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
@@ -65,7 +66,9 @@ export type Action =
   | { readonly type: "ready"; readonly ready: boolean }
   | { readonly type: "buy"; readonly crop: SeedId; readonly count: number }
   | { readonly type: "buyTech"; readonly tech: TechId }
-  | { readonly type: "buyLand"; readonly land: LandId };
+  | { readonly type: "buyLand"; readonly land: LandId }
+  /** Takes today's special order, or goes back to the regular one. */
+  | { readonly type: "chooseOrder"; readonly special: boolean };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
@@ -229,6 +232,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return buyTech(world, slot, action.tech);
     case "buyLand":
       return buyLand(world, slot, action.land);
+    case "chooseOrder":
+      return chooseOrder(world, slot, action.special);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

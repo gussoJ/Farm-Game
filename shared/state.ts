@@ -74,8 +74,11 @@ export type Gift = { readonly kind: "blueprint"; readonly blueprint: BlueprintId
 export interface Special {
   readonly customer: string;
   readonly wish: Wish;
+  /** The order not being taken: the special's own until the players take it, then the regular one, so they can switch back. */
   readonly order: DishCounts;
   readonly gift: Gift;
+  /** A dish of plain crops went in the crate, so a wish for all good or better cannot be met. */
+  readonly spoiled: boolean;
 }
 /** A player holding E over an overgrown tile. */
 export interface Clearing {

@@ -352,6 +352,8 @@ export const RAISE_SHARE = 0.1;
 export const MAX_RAISES = 5;
 /** Most dishes in one order. The field cannot grow enough for more. */
 export const MAX_ORDER = 3;
+/** Each piece of land bought lets an order hold one dish more, up to this. */
+export const MAX_ORDER_WITH_LAND = 5;
 /** Days it takes for the order to grow by one dish. */
 export const DAYS_PER_EXTRA_DISH = 3;
 /** First day each dish can be ordered. Leaves time to grow what it needs. */
@@ -373,6 +375,8 @@ export const SPECIAL = {
   customers: ["Mrs Pennywhistle", "the Miller", "Old Tom", "the Vicar", "Granny Oak", "the Schoolteacher"],
   /** Defensive seeds in a seed gift. Every other gift is a blueprint the farm does not have yet, if there is one. */
   giftSeeds: 4,
+  /** The first morning a special order is offered. */
+  fromDay: 3,
 } as const;
 /** Every third full order in a row brings a reward, in turn: a raise, then a blueprint. */
 export const STREAK_REWARDS = ["raise", "blueprint"] as const;

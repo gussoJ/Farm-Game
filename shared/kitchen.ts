@@ -15,6 +15,7 @@ import {
   STOVES,
   type World,
 } from "./state";
+import { noteDelivery } from "./orders";
 import { heatPot } from "./tech";
 import { BARN, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
 
@@ -82,7 +83,7 @@ export function kitchenUse({ farm, players }: World, player: Player, dish: DishI
   const ready = findStove(farm, player, (pot) => pot !== null && stoveStage(pot.seconds) !== "cooking");
   if (ready !== null) return { kind: "take", stove: ready };
   const board = nearBoard(farm, player);
-  const boardIsFree = board !== undefined && players.every((other) => other.slot === player.slot || other.chopping === null || nearBoard(farm, other) !== board);
+  const boardIsFree = board !== undefined && players.every((other) => other.slot === player.slot || other.chopping === null || (nearBoard(farm, other) ?? board) !== board);
   const canChop = dish !== null && boardIsFree && hasCropsFor(farm.crops, dish);
   return canChop ? { kind: "chop", dish } : null;
 }
@@ -128,6 +129,7 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
         {
           crate: { ...farm.crate, [dish]: farm.crate[dish] + 1 },
           crateBonus: farm.crateBonus + owed,
+          special: noteDelivery(farm, bonus),
           money: farm.money + paid,
           report: { ...farm.report, earned: farm.report.earned + paid },
         },
