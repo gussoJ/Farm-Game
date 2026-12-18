@@ -546,6 +546,13 @@ export const BLUEPRINT_EFFECTS = {
   rapid: { cooldown: 0.5, spread: 2 },
   springStockMeters: 2.5,
   grumpy: { range: 3.5, push: 1.2 },
+  /** Sticky: a mortar burst leaves pulp that slows for this long, in seconds. Triple: three shells, each this share of the damage. */
+  stickySeconds: 4,
+  tripleShare: 0.45,
+  /** Slug shot: the blunderbuss fires one heavy slug of this share of the cone's damage, with the crossbow's reach. */
+  slugShotShare: 0.8,
+  /** Watchman: the turret marks a crow for this long instead of shooting; a marked crow takes `markerShare` damage. */
+  watchmanSeconds: 4,
 } as const;
 /** Two things each farmer wears, bought once with money and a material, then chosen by each player. */
 export const GEAR = {
