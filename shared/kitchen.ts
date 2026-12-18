@@ -10,11 +10,13 @@ import {
   mapChanged,
   nearest,
   type Player,
+  type Point,
   type Pot,
+  STOVES,
   type World,
 } from "./state";
 import { heatPot } from "./tech";
-import { CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
+import { BARN, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
 
 export type StoveStage = "cooking" | "done" | "warning" | "burnt";
 
@@ -51,9 +53,16 @@ function spendCrops(farm: Store & Pick<Farm, "crate" | "order">, dish: DishId): 
 const isNear = (player: Player, spot: { readonly x: number; readonly z: number }) =>
   distance(player, spot) <= KITCHEN_REACH;
 
-/** The closest stove in reach whose pot passes the test. */
+/** The cutting boards in use: the kitchen's, and the barn's once the north grounds are bought. */
+export function boardsOf({ land }: Pick<Farm, "land">): readonly Point[] {
+  return land.north ? [KITCHEN.board, BARN.board] : [KITCHEN.board];
+}
+
+const nearBoard = (farm: Pick<Farm, "land">, player: Player) => boardsOf(farm).find((board) => isNear(player, board));
+
+/** The closest stove in reach whose pot passes the test. The barn's stove works once the north grounds are bought. */
 function findStove(farm: Farm, player: Player, fits: (pot: Pot | null) => boolean): number | null {
-  const options = KITCHEN.stoves
+  const options = STOVES.slice(0, farm.land.north ? STOVES.length : KITCHEN.stoves.length)
     .map((spot, stove) => ({ ...spot, stove }))
     .filter(({ x, z, stove }) => isNear(player, { x, z }) && fits(farm.stoves[stove] ?? null));
   return nearest(player, options)?.stove ?? null;
@@ -72,8 +81,9 @@ export function kitchenUse({ farm, players }: World, player: Player, dish: DishI
   // A dish that could burn comes before starting another.
   const ready = findStove(farm, player, (pot) => pot !== null && stoveStage(pot.seconds) !== "cooking");
   if (ready !== null) return { kind: "take", stove: ready };
-  const boardIsFree = players.every((other) => other.slot === player.slot || other.chopping === null);
-  const canChop = dish !== null && boardIsFree && isNear(player, KITCHEN.board) && hasCropsFor(farm.crops, dish);
+  const board = nearBoard(farm, player);
+  const boardIsFree = board !== undefined && players.every((other) => other.slot === player.slot || other.chopping === null || nearBoard(farm, other) !== board);
+  const canChop = dish !== null && boardIsFree && hasCropsFor(farm.crops, dish);
   return canChop ? { kind: "chop", dish } : null;
 }
 
@@ -134,7 +144,7 @@ function chop(world: World, seconds: number): World {
   const players = mapChanged(world.players, (player) => {
     if (!player.chopping) return player;
     const { dish } = player.chopping;
-    if (player.hp === 0 || !isNear(player, KITCHEN.board) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
+    if (player.hp === 0 || !nearBoard(world.farm, player) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
     const progress = player.chopping.seconds + seconds;
     if (progress < CHOP_SECONDS) return { ...player, chopping: { dish, seconds: progress } };
     const { bonus, ...left } = spendCrops({ ...world.farm, ...store }, dish);

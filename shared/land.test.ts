@@ -4,7 +4,7 @@ import { endNight } from "./phases";
 import { routeTo } from "./route";
 import { EMPTY_TILE, type Farm, newFarm, NO_LAND } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
-import { CLEARING, LAND, WINDMILL_COMPOST } from "./tuning";
+import { BARN, CHOP_SECONDS, CLEARING, KITCHEN, LAND, WINDMILL_COMPOST } from "./tuning";
 import { closedLand, entrancesFor, EVERY_LAND, fenceFor, PLOTS, tileCenter, zoneOfTile } from "./world";
 import { solidsOf } from "./structures";
 import { walk } from "./movement";
@@ -51,7 +51,7 @@ describe("the fence and the ways in follow the land", () => {
 
   test("players walk onto land they own, and stop at the edge of land they do not", () => {
     const owned: Farm["land"] = { ...NO_LAND, east: true };
-    const east = { x: 1, z: 0 };
+    const east = { x: 1, z: 0 } as const;
     expect(walk({ x: 17, z: 0 }, east, 5, 1, solidsOf({ structures: [], land: owned })).x).toBeCloseTo(22, 1);
     expect(walk({ x: 17, z: 0 }, east, 5, 1, solidsOf({ structures: [], land: NO_LAND })).x).toBeCloseTo(18, 2);
     expect(closedLand(EVERY_LAND)).toEqual([]);
@@ -118,4 +118,21 @@ test("a player who walks off stops clearing", () => {
   const away = { ...world, players: world.players.map((each) => (each.slot === 0 ? { ...each, x: 0, z: 0 } : each)) };
   expect(run(away, 0.1).farm.clearing).toEqual([]);
   expect(playerIn(away, 0).hp).toBeGreaterThan(0);
+});
+
+describe("the barn's kitchen corner", () => {
+  const north = { phase: "day", land: { ...NO_LAND, north: true }, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
+
+  test("chops and cooks there once the north grounds are bought, while the kitchen's board is in use", () => {
+    const world = testWorld({ farm: north, one: { x: BARN.board.x, z: BARN.board.z + 0.8 }, two: { ...KITCHEN.board, z: KITCHEN.board.z + 0.8, chopping: { dish: "soup", seconds: 0 } } });
+    const chopped = run(applyAction(world, 0, { type: "interact", down: true, tile: null, dish: "soup" }), CHOP_SECONDS + 0.1);
+    expect(playerIn(chopped, 0).carrying).toMatchObject({ dish: "soup", cooked: false });
+    const atStove = { ...chopped, players: chopped.players.map((each) => (each.slot === 0 ? { ...each, x: BARN.stove.x, z: BARN.stove.z + 0.8 } : each)) };
+    expect(applyAction(atStove, 0, { type: "interact", down: true, tile: null, dish: null }).farm.stoves[2]).toMatchObject({ dish: "soup" });
+  });
+
+  test("does nothing before", () => {
+    const world = testWorld({ farm: { ...north, land: NO_LAND }, one: { x: BARN.board.x, z: BARN.board.z + 0.8 } });
+    expect(playerIn(run(applyAction(world, 0, { type: "interact", down: true, tile: null, dish: "soup" }), CHOP_SECONDS + 0.1), 0).carrying).toBeNull();
+  });
 });
