@@ -45,6 +45,18 @@ describe("the enemies of a night", () => {
     }
   });
 
+  test("come smaller on the first night of their kind: one spitter behind three slugs, one beetle with two", () => {
+    const squads = (day: number, kinds: readonly string[]) => nights(day).flatMap((night) => night.waves.flatMap(squadsOf)).filter((squad) => kinds.includes(squad.kind));
+    const spitting = squads(4, ["crossfire", "screen"]);
+    const ramming = squads(5, ["ram", "bait"]);
+
+    expect(spitting.length).toBeGreaterThan(0);
+    expect(spitting.every((squad) => squad.spitters <= 1 && squad.slugs.length <= 3)).toBe(true);
+    expect(ramming.length).toBeGreaterThan(0);
+    expect(ramming.every((squad) => squad.beetles <= 1 && squad.slugs.length <= 2)).toBe(true);
+    expect(squads(6, ["crossfire", "screen"]).some((squad) => squad.spitters === 2)).toBe(true);
+  });
+
   test("on a swarm have a spitter behind them, and on a hunt a thief while the hunters keep you busy", () => {
     const at = (kind: string) => [...nights(6), ...nights(7)].filter((night) => night.kind === kind);
     for (const night of at("swarm")) expect(night.waves.slice(1).every((wave) => squadsOf(wave).some((squad) => squad.spitters > 0))).toBe(true);

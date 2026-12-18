@@ -752,8 +752,12 @@ export const RAID_CROWS = 2;
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
-/** A pincer night: slugs through its second way in start this many seconds of crawling further out. */
+/** From this day, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
+export const FINAL_BOLD = { fromDay: 5, perDay: 1 } as const;
+/** A pincer night: slugs through its second way in start this many seconds of crawling further out, and go for the crops. */
 export const PINCER_LATE = 6;
+/** A pincer night brings this many times the usual slugs, since a pair must split or turn to meet them. */
+export const PINCER_COUNT = 0.8;
 /** A siege night: its slugs have this much of the usual health. */
 export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */
