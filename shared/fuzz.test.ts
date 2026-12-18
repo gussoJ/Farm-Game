@@ -295,7 +295,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   };
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
-  const PENDING = new Set(["called", "raised", "slammed"]);
+  // A ricochet needs a level 3 crossbow kill with another enemy close by; with phase 3's farms the random runs miss it. hits.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet"]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
