@@ -1,8 +1,7 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
 import type { FindKind, GameEvent, Point, Slot, Surprise, Weapon } from "../../../shared/state";
-import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import { BEETLE, COMPOST_HEAP, KITCHEN, SPITTER, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
-import type { Phase2Event } from "../scene/phase2";
 import { type SoundName, SOUNDS } from "./sounds";
 
 /** How loud the partner's actions are next to your own, even side by side. */
@@ -141,21 +140,20 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       if (event.weak) return "weakHit";
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
-      return event.enemy === "crow" ? "crowKilled" : "killed";
-    // Stand-ins until beetles and spitters get sounds of their own.
+      return KILLED[event.enemy];
     case "scraped":
+      return "scrape";
     case "raised":
+      return "raise";
     case "swelled":
-      return "windup";
-    case "crashed":
-      return "broken";
-    case "slammed":
+      return "swell";
     case "splashed":
-      return "burst";
+      return event.kind === "clod" ? "clods" : "splashed";
+    // A glob gums up a turret's works with a dull clank.
     case "jammed":
-      return "interrupted";
+      return "clink";
     case "called":
-      return "crowCall";
+      return "queenCall";
     // A seed off wood or stone: the same small tink as off a shell.
     case "blocked":
       return "clink";
@@ -167,6 +165,19 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.type;
   }
 }
+
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
+
+/** What follows an attack's warning when it lands, and how many seconds later, in the rules' own time. */
+function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
+  if (event.type === "scraped") return { name: "charge", wait: BEETLE.scrapeSeconds };
+  if (event.type === "swelled") return { name: "spat", wait: SPITTER.swellSeconds };
+  if (event.type === "crashed" && event.flipped) return { name: "flipped", wait: FLIP_WAIT };
+  if (event.type === "slammed") return { name: "opened", wait: FLIP_WAIT };
+  return null;
+}
+/** Seconds after a crash before it lands on its back, or after a slam before its belly opens. */
+const FLIP_WAIT = 0.3;
 
 /** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
@@ -180,17 +191,6 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
-  return [cue, ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
-}
-
-/** The sound of a phase 2 event. shortcut: until the rules send these as game events, the game calls this itself. */
-export function phase2Sound(event: Phase2Event): SoundName {
-  switch (event.type) {
-    case "struck":
-      return event.armored ? "clink" : event.weak ? "weakHit" : "hit";
-    case "felled":
-      return event.finished ? "finish" : event.enemy === "beetle" ? "beetleKilled" : "spitterKilled";
-    default:
-      return event.type;
-  }
+  const follow = followOf(event);
+  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

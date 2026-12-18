@@ -33,7 +33,7 @@ import { createShots } from "./shots";
 import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
-import { createTelegraphs } from "./telegraph";
+import { createTelegraphs, type Striking } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
@@ -68,7 +68,7 @@ export interface Frame {
   readonly focus: Point;
   readonly aim: Point | null;
   readonly actors: readonly Actor[];
-  readonly slugs: readonly SlugState[];
+  readonly slugs: readonly Striking[];
   readonly crows: readonly CrowState[];
   readonly structures: readonly Structure[];
   /** Levels of the crafted weapons, 0 for none. */
@@ -91,7 +91,7 @@ export interface Frame {
   readonly crate: DishCounts;
   /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
   readonly impacts: readonly Impact[];
-  /** Beetles, spitters and what they throw, until the rules have them. */
+  /** Beetles, spitters, what they throw and the puddles. */
   readonly phase2?: Phase2State;
   /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
   readonly thorns?: readonly Thorn[];
@@ -214,6 +214,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
+    // Beetles and spitters have pictures of their own, through reactPhase2.
+    if (enemy === "beetle" || enemy === "spitter") return;
     const kind = enemy === "slug" ? slugs : crows;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle);
@@ -315,7 +317,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     }
   }
 
-  /** Beetles, spitters and the new moves, until the rules send them as game events. */
+  /** Beetles, spitters and the new moves. */
   function reactPhase2(event: Phase2Event): void {
     effects.combat.react(event, "slot" in event && event.slot === self);
     switch (event.type) {

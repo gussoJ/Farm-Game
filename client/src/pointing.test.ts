@@ -11,7 +11,7 @@ const center = squareCenter(square);
 const standing = (kind: Structure["kind"]): Structure => ({ id: 1, kind, square, hp: 100, cooldown: 0 });
 
 describe("aiming", () => {
-  const crow = { x: 3, z: -4, height: CROW.height };
+  const crow = { x: 3, z: -4, height: CROW.markHeight };
 
   test.each([
     ["the body of a flying crow", crow, crow.height + 1.2],
@@ -21,6 +21,12 @@ describe("aiming", () => {
     const aim = aimAt(over(bird.x, bird.z, level), [bird]);
 
     expect(Math.hypot((aim?.x ?? 99) - bird.x, (aim?.z ?? 99) - bird.z)).toBeLessThan(0.1);
+  });
+
+  test("pointing at a crow circling out of reach aims at the ground under the pointer, where the shot really goes", () => {
+    const pointed = over(crow.x, crow.z, CROW.height + 0.5);
+
+    expect(aimAt(pointed, [{ ...crow, height: CROW.height }])).toEqual(pointed(0));
   });
 
   test("pointing a little ahead of a crow keeps the lead", () => {

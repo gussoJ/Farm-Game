@@ -209,11 +209,10 @@ interface Sighted extends Point {
 }
 
 /** Every enemy on the farm, as the kind it is met as. */
-export function sightedEnemies(view: View): readonly Sighted[] {
-  const { beetles, spitters } = view;
+export function sightedEnemies({ slugs, crows, beetles, spitters }: View): readonly Sighted[] {
   return [
-    ...view.slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
-    ...view.crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: crow.queen ? ("queen" as const) : ("crow" as const) })),
+    ...slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
+    ...crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: crow.queen ? ("queen" as const) : ("crow" as const) })),
     ...beetles.map(({ id, x, z, elite }) => ({ id, x, z, enemy: elite ? ("ironback" as const) : ("beetle" as const) })),
     ...spitters.map(({ id, x, z }) => ({ id, x, z, enemy: "spitter" as const })),
   ];

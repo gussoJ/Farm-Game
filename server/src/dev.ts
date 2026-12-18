@@ -1,0 +1,24 @@
+import type { Farm } from "../../shared/state";
+
+/** Up to three levels, one more every `every` days from `from`. */
+const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));
+
+/**
+ * A new farm as a pair of average players would have it on the morning of `day`, for trying later nights by hand or with
+ * e2e/play. Local testing only, through DEV_START_DAY.
+ */
+export function gearedFor(farm: Farm, day: number): Farm {
+  if (day <= 1) return farm;
+  const late = (from: number, amount: number) => (day >= from ? amount : 0);
+  return {
+    ...farm,
+    day,
+    money: farm.money + 25 * day,
+    weapons: { crossbow: levelOn(day, 2, 3), mortar: levelOn(day, 4, 3), blunderbuss: levelOn(day, 6, 3) },
+    crops: { carrot: farm.crops.carrot + day, tomato: late(3, day), pumpkin: late(5, Math.floor(day / 2)) },
+    byproducts: { carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) },
+    seeds: { ...farm.seeds, carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
+    walls: late(3, 2 + day),
+    tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan: day >= 4 ? 1 : 0 },
+  };
+}

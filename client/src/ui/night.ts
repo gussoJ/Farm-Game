@@ -1,7 +1,7 @@
 import type { NightView, View } from "../../../shared/snapshot";
 import { entranceById } from "../../../shared/world";
 import type { Pixel } from "../scene/stage";
-import { distance, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
+import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -18,6 +18,8 @@ const WAYS_IN: Readonly<Record<string, { readonly name: string; readonly angle: 
   north: { name: "north", angle: -90 },
 };
 const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
+const ELITE_NAMES: Readonly<Record<EliteId, string>> = { ironback: "Old Ironback", queen: "The Magpie Queen" };
+const and = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}` : (words[0] ?? ""));
 
 export interface WaveLine {
   readonly text: string;
@@ -28,11 +30,10 @@ export interface WaveLine {
   readonly loud: boolean;
 }
 
-/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. */
-function fromWords(ways: readonly string[]): Pick<WaveLine, "from" | "angle"> {
-  const names = ways.map(wayName);
-  const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}` : (names[0] ?? "");
-  return { from: `From the ${words}`, angle: ways.length === 1 ? (WAYS_IN[ways[0] ?? ""]?.angle ?? null) : null };
+/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names the beetles and spitters too. */
+function fromWords(ways: readonly string[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
+  const coming = brings.length > 0 ? `: ${and(brings)}` : "";
+  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 ? (WAYS_IN[ways[0] ?? ""]?.angle ?? null) : null };
 }
 
 const wayName = (way: string): string => WAYS_IN[way]?.name ?? way;
@@ -42,8 +43,9 @@ const MARK_LIFT = 56;
 /** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
 export function waveLine(phase: Phase, tonight: NightView | null): WaveLine | null {
   if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
-  const { waves, next, from, ways, warning, kind } = tonight;
-  if (phase === "dusk") return { text: `${KIND_NAMES[kind]} tonight`, ...fromWords(ways), loud: true };
+  const { waves, next, from, ways, warning, kind, elite, brings } = tonight;
+  const text = elite ? `${KIND_NAMES[kind]}, and ${ELITE_NAMES[elite]} comes tonight` : `${KIND_NAMES[kind]} tonight`;
+  if (phase === "dusk") return { text, ...fromWords(ways, brings), loud: true };
   if (warning) return { text: `Wave ${next + 1} of ${waves}`, ...fromWords(from), loud: true };
   return { text: `Wave ${Math.max(1, next)} of ${waves}`, from: null, angle: null, loud: false };
 }

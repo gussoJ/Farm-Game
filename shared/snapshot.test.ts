@@ -219,7 +219,7 @@ test("tonight reaches the client as only what the screen says: the kind, its eli
   const night = { kind: "pincer", waves: [wave, { ...wave, from: ["east"] }], next: 1, countdown: 2.5 } as const;
   const world = { ...start, farm: { ...start.farm, tonight: night } };
 
-  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", elite: null, waves: 2, next: 1, from: ["east"], ways: ["west", "north", "east"], warning: true });
+  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", elite: null, waves: 2, next: 1, from: ["east"], ways: ["west", "north", "east"], warning: true, brings: [] });
   expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, countdown: 20 } } }, 0).night?.warning).toBe(false);
   expect(viewOf(start, 0).night).toBeNull();
   expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, elite: "ironback" } } }, 0).night?.elite).toBe("ironback");
@@ -265,4 +265,12 @@ test("mortar pulp is not sent again while it lies, only once when it dries", () 
 
   expect(sent).toEqual([0]);
   expect(view.patches).toEqual([]);
+});
+
+test("tonight's view names the beetles and spitters its squads bring, and Old Ironback as a beetle", () => {
+  const squad = { kind: "ram" as const, from: "west" as const, slugs: [], beetles: 0, spitters: 2, crows: 0, late: 0 };
+  const night = { kind: "siege" as const, next: 0, countdown: 8, elite: "ironback" as const, waves: [{ from: ["west" as const], slugs: [], crows: 0, after: 0, squads: [squad], elite: "ironback" as const }] };
+  const world = testWorld({ farm: { ...QUIET_NIGHT, tonight: night } });
+
+  expect(viewOf(world, 0).night?.brings).toEqual(["beetles", "spitters"]);
 });
