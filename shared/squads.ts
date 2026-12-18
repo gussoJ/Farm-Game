@@ -34,20 +34,25 @@ export function eliteOf(day: number): EliteId | undefined {
   return (day / ELITE_EVERY) % 2 === 1 ? "ironback" : "queen";
 }
 
+/** Squads grow in two steps: a lesson until the day before they come grown, then one member more, then full. */
+type Size = "lesson" | "grown" | "full";
+const sizeOn = (day: number): Size => (day >= FULL_SQUADS_DAY ? "full" : day === FULL_SQUADS_DAY - 1 ? "grown" : "lesson");
+
 /**
  * The squad of `kind` coming through `ways`, its slugs taken from the `slugs` the wave has to spare. On the first night
- * of its kind it comes smaller, as a lesson: one spitter, or a beetle with two slugs.
+ * of its kind it comes smaller, as a lesson: one spitter, or a beetle with two slugs; see `sizeOn`.
  */
-function build(kind: SquadKind, ways: readonly EntranceId[], slugs: number, isFirst = false): readonly Squad[] {
+function build(kind: SquadKind, ways: readonly EntranceId[], slugs: number, size: Size = "full"): readonly Squad[] {
   const [first = "north", second = first] = ways;
   const none = { slugs: [] as readonly Temper[], beetles: 0, spitters: 0, crows: 0, late: 0 };
   const take = (count: number, temper: Temper): readonly Temper[] => Array.from({ length: Math.min(count, slugs) }, () => temper);
-  const spitters = isFirst ? 1 : 2;
-  const escort = isFirst ? 2 : 3;
+  const spitters = size === "full" ? 2 : 1;
+  const escort = size === "lesson" ? 2 : 3;
+  const shield = size === "grown" ? 4 : 3;
   if (kind === "ram") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: first, slugs: take(escort, "greedy"), late: 2 }];
-  if (kind === "crossfire") return [{ ...none, kind, from: second, slugs: take(3, "bold") }, { ...none, kind, from: second, spitters, late: 3 }];
-  if (kind === "screen") return [{ ...none, kind, from: first, slugs: take(3, "shy") }, { ...none, kind, from: first, spitters, late: 3 }];
-  if (kind === "bait") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: second, slugs: take(isFirst ? escort : 4, "bold"), late: BAIT_LATE }];
+  if (kind === "crossfire") return [{ ...none, kind, from: second, slugs: take(shield, "bold") }, { ...none, kind, from: second, spitters, late: 3 }];
+  if (kind === "screen") return [{ ...none, kind, from: first, slugs: take(shield, "shy") }, { ...none, kind, from: first, spitters, late: 3 }];
+  if (kind === "bait") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: second, slugs: take(size === "full" ? 4 : escort, "bold"), late: BAIT_LATE }];
   return [{ ...none, kind, from: second, crows: Math.min(2, slugs) }];
 }
 
@@ -55,7 +60,7 @@ function build(kind: SquadKind, ways: readonly EntranceId[], slugs: number, isFi
 function allowed(day: number, ways: readonly EntranceId[], beetles: number, spitters: number): readonly SquadKind[] {
   return ALL.filter((kind) => {
     if (day < FROM_DAY[kind] || (kind === "bait" && ways.length < 2)) return false;
-    const extra = build(kind, ways, 0, day === FROM_DAY[kind]).reduce((sum, squad) => ({ beetles: sum.beetles + squad.beetles, spitters: sum.spitters + squad.spitters }), { beetles: 0, spitters: 0 });
+    const extra = build(kind, ways, 0, sizeOn(day)).reduce((sum, squad) => ({ beetles: sum.beetles + squad.beetles, spitters: sum.spitters + squad.spitters }), { beetles: 0, spitters: 0 });
     return beetles + extra.beetles <= MOST_BEETLES && spitters + extra.spitters <= MOST_SPITTERS;
   });
 }
@@ -88,7 +93,7 @@ export function squadsFor(day: number, kind: NightKind, index: number, ways: rea
     const [value, random] = nextRandom(picked.random);
     const choice = pool[Math.floor(value * pool.length)];
     if (!choice) return { ...picked, random };
-    const squads = build(choice, ways, slugs - picked.slugs, day === FROM_DAY[choice]);
+    const squads = build(choice, ways, slugs - picked.slugs, sizeOn(day));
     // Crows of a heist count as slugs, so the night eats no more than its crops allow.
     const taken = squads.reduce((sum, squad) => sum + squad.slugs.length + squad.crows, 0);
     picked = { squads: [...picked.squads, ...squads], slugs: picked.slugs + taken, last: choice, random };

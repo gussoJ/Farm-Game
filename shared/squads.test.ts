@@ -45,7 +45,7 @@ describe("the enemies of a night", () => {
     }
   });
 
-  test("come smaller on the first night of their kind: one spitter behind three slugs, one beetle with two", () => {
+  test("come as a lesson at first, one member more on day six and full from day seven", () => {
     const squads = (day: number, kinds: readonly string[]) => nights(day).flatMap((night) => night.waves.flatMap(squadsOf)).filter((squad) => kinds.includes(squad.kind));
     const spitting = squads(4, ["crossfire", "screen"]);
     const ramming = squads(5, ["ram", "bait"]);
@@ -54,7 +54,9 @@ describe("the enemies of a night", () => {
     expect(spitting.every((squad) => squad.spitters <= 1 && squad.slugs.length <= 3)).toBe(true);
     expect(ramming.length).toBeGreaterThan(0);
     expect(ramming.every((squad) => squad.beetles <= 1 && squad.slugs.length <= 2)).toBe(true);
-    expect(squads(6, ["crossfire", "screen"]).some((squad) => squad.spitters === 2)).toBe(true);
+    expect(squads(6, ["crossfire", "screen"]).every((squad) => squad.spitters <= 1)).toBe(true);
+    expect(squads(6, ["crossfire", "screen"]).some((squad) => squad.slugs.length === 4)).toBe(true);
+    expect(squads(7, ["crossfire", "screen"]).some((squad) => squad.spitters === 2)).toBe(true);
   });
 
   test("on a swarm have a spitter behind them, and on a hunt a thief while the hunters keep you busy", () => {
