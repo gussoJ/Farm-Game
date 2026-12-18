@@ -42,6 +42,10 @@ export const SOLID = {
   sawdust: { colors: tint(PALETTE.soil, PALETTE.gold), count: 18, from: 0.5, out: 1.6, up: 2.6, size: 0.06, life: 0.7, gravity: 7, kind: "leaf" },
   twang: { colors: LEAVES, count: 5, from: 0.06, out: 0.8, up: 0.9, size: 0.08, life: 0.4, gravity: 4, kind: "leaf" },
   mist: { colors: [between(PALETTE.blue, PALETTE.cream, 0.45), between(PALETTE.blue, PALETTE.cream, 0.7)], count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.04, life: 0.8, gravity: 7, kind: "streak" },
+  /** Compost going onto a tile: dark crumbs and straw. */
+  mulch: { colors: tint(PALETTE.mud, PALETTE.gold, PALETTE.wood, PALETTE.mud), count: 14, from: 0.35, out: 1.1, up: 2.2, size: 0.08, life: 0.6, gravity: 9, kind: "lump" },
+  /** A thorn's tip breaking off in a slug. */
+  prick: { colors: tint(PALETTE.cream, PALETTE.pine), count: 4, from: 0.1, out: 1.4, up: 2, size: 0.07, life: 0.45, gravity: 8, kind: "streak" },
   seeds: { colors: tint(PALETTE.gold, PALETTE.cream), count: 8, from: 0.15, out: 0.7, up: 1.8, size: 0.06, life: 0.5, gravity: 8, kind: "lump" },
   chipped: { colors: SHELL, count: 5, from: 0.2, out: 1.6, up: 2.4, size: 0.08, life: 0.5, gravity: 10, kind: "leaf" },
   shell: { colors: SHELL, count: 26, from: 0.5, out: 3, up: 4.2, size: 0.15, life: 0.9, gravity: 10, kind: "leaf" },
@@ -62,6 +66,12 @@ export const PUFFS = {
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
   seedSmoke: { colors: tint(PALETTE.cream, PALETTE.gold), count: 9, from: 0.1, out: 1.2, up: 0.5, size: 0.2, life: 0.45, gravity: -0.5, kind: "puff" },
   shockwave: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 18, from: 0.4, out: 4.2, up: 0.3, size: 0.28, life: 0.5, gravity: -0.3, kind: "puff" },
+  /** Off the compost heap, now and then: warm, slow and small. */
+  heap: { colors: [between(PALETTE.cream, PALETTE.soil, 0.2)], count: 2, from: 0.3, out: 0.2, up: 0.7, size: 0.16, life: 1.3, gravity: -0.4, kind: "puff" },
+  /** A puffball bursting: a wide cloud of pale spores, as wide as it reaches. */
+  spores: { colors: [between(PALETTE.gold, PALETTE.cream, 0.55), between(PALETTE.grass, PALETTE.cream, 0.5)], count: 28, from: 0.5, out: 3.4, up: 1.1, size: 0.32, life: 1.1, gravity: -0.2, kind: "puff" },
+  /** A marigold's smell, drifting at a slug. */
+  scent: { colors: [between(PALETTE.carrot, PALETTE.cream, 0.55)], count: 2, from: 0.1, out: 0.15, up: 0.35, size: 0.1, life: 0.9, gravity: -0.3, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
@@ -73,6 +83,12 @@ export const GLOWING = {
   twinkle: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.1, out: 0.9, up: 1.3, size: 0.045, life: 0.35, gravity: 2, kind: "streak" },
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
   dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
+  /** Off something lying on the farm, so it is seen from afar. */
+  glint: { colors: glow(PALETTE.cream, PALETTE.gold), count: 4, from: 0.08, out: 0.5, up: 1.5, size: 0.075, life: 0.5, gravity: 1.5, kind: "streak" },
+  /** Off a golden crop, now and then: a few slow motes that rise and fade. */
+  goldDust: { colors: glow(PALETTE.gold, PALETTE.cream), count: 2, from: 0.25, out: 0.25, up: 0.9, size: 0.04, life: 0.7, gravity: -0.3, kind: "streak" },
+  /** From one plant to a neighbor it likes, in an arc that lands after `life` seconds. */
+  bond: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 3, from: 0.04, out: 0.08, up: 1.5, size: 0.045, life: 1, gravity: 3, kind: "streak" },
   revived: { colors: glow(PALETTE.gold, PALETTE.grass, PALETTE.cream), count: 28, from: 0.7, out: 1.2, up: 4.6, size: 0.06, life: 0.8, gravity: 5, kind: "streak" },
   clink: { colors: glow(PALETTE.cream, PALETTE.cream, PALETTE.gold), count: 9, from: 0.05, out: 3.6, up: 2.6, size: 0.035, life: 0.16, gravity: 9, kind: "streak" },
   weak: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.cream, PALETTE.carrot), count: 22, from: 0.2, out: 4, up: 3.4, size: 0.06, life: 0.38, gravity: 5, kind: "streak" },
