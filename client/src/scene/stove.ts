@@ -1,10 +1,10 @@
 import { Color, Vector3 } from "three";
-import type { DishId, Point, Pot } from "../../../shared/state";
+import type { BlueprintId, DishId, Point, Pot } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, WARNING_SECONDS } from "../../../shared/tuning";
 import { hash } from "../art/noise";
 import { advance, easeOut, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import type { Flames } from "./flames";
-import { DISH_ITEMS, type Items } from "./items";
+import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 import { createRing, potRing } from "./ring";
 
 /** Where a pot stands on the stove, and the fire below it, in meters above the ground. */
@@ -23,6 +23,11 @@ const FIRE_RATE = 5;
 /** A burnt pot shakes itself away over this many seconds. */
 const BURN_SECONDS = 0.7;
 const FRESH = new Color(1, 1, 1);
+/** Dishes that sit on the stove as they are served; the rest simmer in a pot with this on top. */
+const ON_STOVE: Partial<Record<DishId, ItemKind>> = { pie: "DishPie", skillet: "DishSkillet" };
+const TOPS: Readonly<Record<DishId, ItemKind>> = { soup: "SoupTop", sauce: "SauceTop", stew: "StewTop", feast: "FeastTop", pie: "SoupTop", skillet: "SoupTop" };
+/** The big pot is this much bigger than the usual one. */
+const BIG_POT = 1.3;
 const CHARRED = new Color(0.16, 0.12, 0.12);
 
 /** One stove: the fire, the pot on it, and the ring that says how it is doing. */
@@ -54,7 +59,8 @@ export function createStove({ x, z }: Point) {
       burning = BURN_SECONDS;
     },
     /** `hands` finds where new ingredients came from. `index` keeps the two fires from flickering alike. */
-    update(pot: Pot | null, hands: () => Vector3 | null, items: Items, flames: Flames, index: number, seconds: number): void {
+    /** `fit` is the kitchen's blueprint: a big pot, or a slow cooker's lid. */
+    update(pot: Pot | null, hands: () => Vector3 | null, items: Items, flames: Flames, index: number, seconds: number, fit: BlueprintId | null = null): void {
       if (pot && (pot.dish !== dish || pot.seconds < lastSeconds - 1 || size === 0)) {
         // A pot that was already here on joining simply stands there.
         hop = started ? hopFrom(hands()) : LANDED;
@@ -85,12 +91,16 @@ export function createStove({ x, z }: Point) {
       const shake = burning > 0 || late > 0 ? Math.sin(lastSeconds * 40 + burning * 70) * 0.02 : 0;
       place.copy(top).setX(x + shake);
       const simmer = pot ? Math.sin(pot.seconds * 9) * 0.012 : 0;
-      if (dish === "pie") items.draw("DishPie", hopMatrix(LANDED, place, 0.4, PIE_SCALE * size), tint);
+      const served = ON_STOVE[dish];
+      const potSize = POT_SCALE * size * (fit === "bigPot" ? BIG_POT : 1);
+      if (served) items.draw(served, hopMatrix(LANDED, place, 0.4, PIE_SCALE * size), tint);
       else {
-        items.draw("Pot", hopMatrix(LANDED, place, 0.5, POT_SCALE * size), tint);
-        place.y += FILL_LINE * POT_SCALE * size + simmer;
-        items.draw(dish === "soup" ? "SoupTop" : "SauceTop", hopMatrix(LANDED, place, (pot?.seconds ?? 0) * 0.8, POT_SCALE * size), tint);
+        items.draw("Pot", hopMatrix(LANDED, place, 0.5, potSize), tint);
+        place.y += FILL_LINE * potSize + simmer;
+        items.draw(TOPS[dish], hopMatrix(LANDED, place, (pot?.seconds ?? 0) * 0.8, potSize), tint);
       }
+      place.copy(top).setX(x + shake);
+      if (fit === "slowCooker" && !served) items.draw("FitSlowCooker", hopMatrix(LANDED, place, 0, potSize), tint);
       // The chopped things tumble in while the pot grows around them.
       if (pot && hop.from && hop.progress < 1) items.draw(DISH_ITEMS[dish].chopped, hopMatrix(hop, top, 0, 0.8 * (1 - hop.progress ** 3)));
     },

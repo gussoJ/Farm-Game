@@ -19,7 +19,7 @@ const PICKED: Readonly<Record<CropId, { readonly model: string; readonly size: n
   carrot: { model: "Carrot_Crop", size: 1 },
   tomato: { model: "Tomato_Crop", size: 2.6 },
   pumpkin: { model: "Pumpkin_Crop", size: 1.3 },
-  mushroom: { model: "Pumpkin_Crop", size: 0.6 },
+  mushroom: { model: "MushroomPicked", size: 1.6 },
 };
 
 interface Flight {

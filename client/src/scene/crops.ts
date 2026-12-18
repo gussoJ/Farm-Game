@@ -8,8 +8,7 @@ import type { Outlined } from "./glow";
 
 const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 const STAGES: readonly GrowthStage[] = [1, 2, 3, 4];
-// shortcut: mushrooms grow as small pumpkins until p3-models draws them.
-const MODEL: Readonly<Record<CropId, string>> = { carrot: "Carrot", tomato: "Tomato", pumpkin: "Pumpkin", mushroom: "Pumpkin" };
+const MODEL: Readonly<Record<CropId, string>> = { carrot: "Carrot", tomato: "Tomato", pumpkin: "Pumpkin", mushroom: "Mushroom" };
 
 interface Look {
   readonly scale: number;
@@ -21,7 +20,7 @@ export const LOOK: Readonly<Record<CropId, Readonly<Record<GrowthStage, Look>>>>
   carrot: { 1: { scale: 1, lift: 0.04 }, 2: { scale: 3.1, lift: 0.05 }, 3: { scale: 2.3, lift: 0.06 }, 4: { scale: 1.5, lift: 0.26 } },
   tomato: { 1: { scale: 2.5, lift: 0.04 }, 2: { scale: 1.05, lift: 0.04 }, 3: { scale: 0.8, lift: 0.04 }, 4: { scale: 0.88, lift: 0.04 } },
   pumpkin: { 1: { scale: 1.1, lift: 0.04 }, 2: { scale: 1.35, lift: 0.06 }, 3: { scale: 1.15, lift: 0.08 }, 4: { scale: 1.05, lift: 0.09 } },
-  mushroom: { 1: { scale: 0.5, lift: 0.04 }, 2: { scale: 0.6, lift: 0.04 }, 3: { scale: 0.6, lift: 0.04 }, 4: { scale: 0.55, lift: 0.04 } },
+  mushroom: { 1: { scale: 1.3, lift: 0.04 }, 2: { scale: 1.3, lift: 0.04 }, 3: { scale: 1.25, lift: 0.04 }, 4: { scale: 1.2, lift: 0.04 } },
 };
 
 /** Every plant on the field, one draw per kind and stage in use. Filled afresh each frame. */
