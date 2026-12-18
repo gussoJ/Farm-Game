@@ -66,15 +66,16 @@ const count = (many: number, name: string): string => `${many} ${name}${many ===
 
 /** Where the night stands, when that cannot be seen on the farm: a lull between two waves, or how it is ending. */
 export function nightNews(view: View): NightNews | null {
-  const { phase, slugs, crows, slugsToCome, crowsToCome } = view;
+  const { phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome } = view;
   if (phase !== "night") return null;
-  const enemies = [...slugs, ...crows];
-  const isClear = enemies.every(({ full }) => full);
+  const enemies = [...slugs, ...crows, ...beetles, ...spitters];
+  // Beetles and spitters never leave full; they stay until beaten.
+  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length === 0;
   if (slugsToCome + crowsToCome > 0) return isClear ? { kind: "lull", text: "Quiet for now. More are coming" } : null;
   if (enemies.length === 0) return { kind: "dawn", text: "All clear. Dawn is near" };
   if (isClear) return { kind: "leaving", text: enemies.length === 1 ? "The last one is leaving" : "The last ones are leaving" };
-  const kinds = [...(slugs.length > 0 ? [count(slugs.length, "slug")] : []), ...(crows.length > 0 ? [count(crows.length, "crow")] : [])];
-  return { kind: "left", text: `${kinds.join(" and ")} left` };
+  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"]];
+  return { kind: "left", text: `${and(groups.filter(([many]) => many > 0).map(([many, name]) => count(many, name)))} left` };
 }
 
 export interface Lost extends Point {

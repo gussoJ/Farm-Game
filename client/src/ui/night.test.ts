@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { NightView } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
-import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
+import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { lastEnemies, nightNews, toPointAt, waveLine } from "./night";
 
@@ -17,6 +17,14 @@ describe("the end of a night", () => {
     expect(nightNews(viewWith({ slugs, crowsToCome: 1 }))).toBeNull();
     expect(nightNews(viewWith({ slugs, crows: [aCrow()] }))).toEqual({ kind: "left", text: "2 slugs and 1 crow left" });
     expect(nightNews(viewWith({ crows: [aCrow()] }))?.text).toBe("1 crow left");
+  });
+
+  test("counts beetles and spitters too, and never says the last one is leaving while they stay", () => {
+    const beetles = [aBeetle()];
+    const spitters = [aSpitter({ id: 8 }), aSpitter({ id: 9 })];
+
+    expect(nightNews(viewWith({ slugs: [aSlug()], beetles, spitters }))?.text).toBe("1 slug, 1 beetle and 2 spitters left");
+    expect(nightNews(viewWith({ slugs: [aSlug({ full: true })], spitters }))?.kind).toBe("left");
   });
 
   test("says when the rest is only on its way out", () => {
