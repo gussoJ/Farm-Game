@@ -3,7 +3,7 @@
 import { isReady } from "./field";
 import { store } from "./quality";
 import { cleared, qualityOf } from "./soil";
-import { distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
+import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
 import { CROPS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL, TILE_REACH } from "./tuning";
 import { tileCenter } from "./world";
 
@@ -102,6 +102,7 @@ export function stepPickers(world: World, seconds: number): World {
       return picker.since > PICK.streakSeconds ? { ...now, farm: { ...now.farm, pickers } } : withPicker(now, { ...picker, holding: false });
     }
     const next = picker.wait <= 0 ? ripeInReach(now, player, null) : null;
-    return next === null ? withPicker(now, picker) : harvestAt(withPicker(now, picker), player.slot, next);
+    // The tops go to the picker's own ammunition.
+    return next === null ? withPicker(now, picker) : asSeat(withPicker(now, picker), player.slot, (seated) => harvestAt(seated, player.slot, next));
   }, world);
 }

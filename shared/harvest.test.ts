@@ -64,3 +64,17 @@ describe("picking", () => {
     expect(harvested(startPicking(slow, playerIn(world, 0), 6)).at(-1)?.note).toBe(0);
   });
 });
+
+describe("picking with own ammunition", () => {
+  test("held E by the second seat puts the tops into the second seat's own ammunition only", () => {
+    const tiles = field([5, ripe("carrot")]).farm.tiles;
+    const kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+    const picker = { slot: 1, holding: true, wait: 0, streak: 0, since: 0 } as const;
+    const world = testWorld({ farm: { tiles, pickers: [picker], second: kit }, two: { x: near.x, z: near.z } });
+
+    const after = stepPickers(world, 0.05);
+
+    expect(after.farm.second.byproducts.carrot).toBe(CROPS.carrot.byproduct);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+  });
+});

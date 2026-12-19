@@ -860,3 +860,13 @@ export function seatFarm<T extends Kit & { readonly second: Kit }>(farm: T, slot
   const { weapons, byproducts, second } = farm;
   return { ...farm, weapons: second.weapons, byproducts: second.byproducts, second: { weapons, byproducts } };
 }
+
+/** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */
+export function asSeat(world: World, slot: Slot, rule: (seated: World) => World): World {
+  const own = seatFarm(world.farm, slot);
+  if (own === world.farm) return rule(world);
+  const turned = { ...world, farm: own };
+  const after = rule(turned);
+  if (after === turned) return world;
+  return { ...after, farm: after.farm === own ? world.farm : seatFarm(after.farm, slot) };
+}

@@ -20,7 +20,7 @@ import {
   type Player,
   type Point,
   type Recipe,
-  seatFarm,
+  asSeat,
   type SeedId,
   type Slot,
   type Sowable,
@@ -205,13 +205,7 @@ function letGo(world: World, player: Player): World {
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
 export function applyAction(world: World, slot: Slot, action: Action): World {
-  const own = seatFarm(world.farm, slot);
-  if (own === world.farm) return applyOwn(world, slot, action);
-  // The rules below read the acting seat's own weapons and ammunition, and the farm is turned back afterwards.
-  const turned = { ...world, farm: own };
-  const after = applyOwn(turned, slot, action);
-  if (after === turned) return world;
-  return { ...after, farm: after.farm === own ? world.farm : seatFarm(after.farm, slot) };
+  return asSeat(world, slot, (seated) => applyOwn(seated, slot, action));
 }
 
 function applyOwn(world: World, slot: Slot, action: Action): World {
