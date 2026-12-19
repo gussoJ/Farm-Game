@@ -16,8 +16,8 @@ import { createOrderLines } from "./orderCard";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
-/** Where the notice board is read: the free ground between the stoves and the crate, out of reach of both. */
-export const BOARD_AT: Point = { x: 12.8, z: -10.8 };
+/** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
+export const BOARD_AT: Point = { x: 2.9, z: -11 };
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */
 export function canReadBoard(view: View, self: Player): boolean {

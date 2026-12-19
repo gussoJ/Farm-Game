@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm, Player } from "../../../shared/state";
+import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
+import { KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
+import { SCENES } from "../scene/dressing";
 import { BOARD_AT, canReadBoard, forecastWords, shopWords, staysOpen } from "./board";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -18,6 +20,14 @@ describe("the notice board", () => {
     expect(canReadBoard(viewOf(away, 0), selfOf(away))).toBe(false);
     expect(canReadBoard(viewOf(morning, 0), selfOf(morning))).toBe(false);
     expect(canReadBoard(viewOf(down, 0), selfOf(down))).toBe(false);
+  });
+
+  test("stands where nobody can reach it and a kitchen station at once, so one E does one thing", () => {
+    for (const station of [KITCHEN.board, ...KITCHEN.stoves, KITCHEN.crate]) expect(distance(BOARD_AT, station)).toBeGreaterThan(2 * KITCHEN_REACH);
+  });
+
+  test("stands where its signpost is drawn", () => {
+    expect(SCENES.some((prop) => prop.model === "Signpost" && prop.x === BOARD_AT.x && prop.z === BOARD_AT.z)).toBe(true);
   });
 
   test("closes when its reader is hit", () => {
