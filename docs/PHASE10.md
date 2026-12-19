@@ -26,7 +26,7 @@ A project (phase 9's rule). The paddock has to be bought first.
 * **Nothing is fed.** The farmhand of the earlier plan ate 2 byproducts every morning. That was upkeep on something already earned, and it is gone. What stays is the saboteur: a machine it touched stays stopped until it is mended (section 1).
 * With the sprinkler line at the water tower (phase 9), no automation is a row in the shop. No farm will ever need a refund for one.
 
-## 3. The lean
+## 3. The lean (cut)
 
 Cut. The earlier plan let the director lean 20% toward what a farm relies on. On a share of a few bodies that mostly rounds to nothing, and it was never announced, so it could not be a decision. The worths of phase 8 and the easing after a bad night (phase 6) already cover the guide's adapting director.
 

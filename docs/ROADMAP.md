@@ -102,7 +102,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 8.1 | turret damage upgrades | **Left out:** its poise is 0 so it never wins alone; phase 4 gives it two blueprints |
 | 8.2 | mortar turret | **Left out:** a structure that fights alone. 6: the barrel, set off by a player |
 | 8.4 | a scarecrow that draws pests | 6: the guarded plot. 12: the giant pumpkin draws harvesters. **Left out:** a decoy to build, because it would draw pests with no player involved |
-| 8.6 | electric fence, sprinkler turret | 9: the valve, wet tiles slow pests. **Left out:** the fence (power) |
+| 8.6 | electric fence, sprinkler turret | 9: the valve, pests eat half as fast on wet tiles. **Left out:** the fence (power) |
 | 8.7 | drones, artillery, anti-air | **Left out:** turrets never win alone; crows stay what turrets cannot hit |
 | 8.8 | healing and repair stations | **Left out:** the lantern's revive (6), mushrooms and the builder belt do it with a player |
 | 8.9 | paths for every structure | 9: sprinklers get the valve. 12: hard pumpkin walls. **Left out:** more; the turret has its two |
@@ -152,7 +152,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 18.4 | shared farm record | 5 |
 | 18.5 | trophy display | 13: the board's shelf |
 | 19.1 | lifetime statistics and bests | 5, with structures built and wrecked and the dearest crop or dish |
-| 19.2 | a board on the farm | 5 |
+| 19.2 | a board on the farm | 5: the book is a page of the notice board by the kitchen |
 | 20.1 | three tiers of resources | **Left out:** money and three materials (the direction, section 44; the guide, section 25) |
 | 20.3 | lasting sinks | 9, 10, 14: buildings. 12: the trader, and sport seeds on sale at every visit. 13: decor |
 | 20.4 | no upkeep | 10: the farmhand's feed is gone. This overrules the direction's section 10 |
@@ -187,3 +187,148 @@ Ids marked planned that pointed at the earlier phase 5 plan have moved: 3.9 to 9
 5. Equipment slots: phase 4 chose two. The direction asks only for a small number, and the guide asks for six and for sets. Keep two, or add a third later (it can be added without touching phase 4) so that a three-piece set is a real choice?
 
 Not checked: no number in this roadmap was simulated or measured. Phases 3 and 4 were read from their documents and from the rules of phase 4 (land, prices, save version), not played.
+
+## Appendix: the guide's items
+
+Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the ids in the table above can be looked up. The words are the guide's, shortened. "Built" means phases 1 to 4 have it, read from their documents and not from play. An id with a row in the table above says there which phase plans it or why it is left out.
+
+* 1.1: Days with more worthwhile jobs than fit: farming, cooking, gathering, crafting, building, expanding, exploring, .... *Partly built; planned (see the table)*
+* 1.2: After each night, rewards by performance: enemy materials, seeds, money, equipment, research materials, trophies. *Partly built; planned (see the table)*
+* 1.3: Damaged structures and lost crops shape the next day, while a bad night stays .... *Built*
+* 2.1: A considerably larger, fixed, coherent world with distinct areas, not generated map pieces. *Built*
+* 2.2: Buy or unlock more usable land over time; each area offers something of its .... *Planned*
+* 2.3: Unlock land through materials, contracts, clearing an infestation or beating an elite, not money .... *Partly built; left out (see the table)*
+* 2.4: Dedicated zones: greenhouse district, orchard, research garden, livestock area. *Planned in part, the rest left out (see the table)*
+* 2.5: Industrial area: workshops, crafting stations, laboratories, storage buildings, advanced machinery. *Partly built; planned in part, the rest left out (see the table)*
+* 2.6: Exploration areas: forests, abandoned structures, caves, enemy nests, resource-gathering spots. *Partly built; planned in part, the rest left out (see the table)*
+* 2.7: Extensive layout freedom, so farms look and work differently: crop layouts, defensive arrangements. *Partly built; planned (see the table)*
+* 2.8: Personalization: decorative buildings, fences, gates, paths, garden decorations, statues, trophies, lighting, building looks; farm .... *Partly built; planned (see the table)*
+* 3.1: Crop categories with different purposes: cooking, crafting, defensive, medicinal, industrial, rare. *Partly built; left out (see the table)*
+* 3.2: Carrot, tomato and pumpkin differ beyond price: basic ammo, explosive ammo, walls. *Built*
+* 3.3: Mushrooms: grown in a special environment, medicinal, with poisonous or explosive varieties. *Planned*
+* 3.4: Five quality levels (normal, high, exceptional, rare, mutated) driven by soil, water, fertilizer, neighbors, .... *Partly built; left out (see the table)*
+* 3.5: Higher quality improves crafting results and defensive items, not only cooking rewards. *Partly built; planned (see the table)*
+* 3.6: Rare mutations with unusual properties: explosive tomatoes, frost-resistant pumpkins, fast carrots, charged plants. *Partly built; planned (see the table)*
+* 3.7: Light soil types affecting growth speed, water needs, fertilizer effect and which crops grow. *Partly built; planned in part, the rest left out (see the table)*
+* 3.8: Companion planting, pest-repelling plants, helpful insects and crop rotation that reward layout. *Built*
+* 3.9: Automation unlocks: sprinklers, irrigation systems, automatic harvesters, seed planters. *Planned*
+* 3.10: More machines: fertilizer dispensers, storage systems, greenhouse temperature controls, advanced processing machinery. *Left out (see the table)*
+* 3.11: Farming events: fertile soil, rare seed finds, mutations, weather, seed merchants, crop disease, valuable .... *Partly built; planned in part, the rest left out (see the table)*
+* 4.1: Daily orders varying in ingredients, quantity, difficulty, deadline, payment, conditions; some customers pay more .... *Planned*
+* 4.2: Multi-day delivery contracts paying substantial rewards, blueprints, seeds and progression items. *Planned (see the table)*
+* 4.3: Cooking equipment tiers (stove, advanced station, industrial kitchen, processing) unlocking complex recipes; kitchen visibly .... *Partly built; planned (see the table)*
+* 4.4: Advanced recipes combining several crop types and rare ingredients. *Planned*
+* 4.5: Different customers: cheap bulk buyers, and ones paying very well for rare or high-quality .... *Partly built; planned (see the table)*
+* 4.6: Occasional special merchants selling rare seeds, crafting components, exclusive recipes, equipment modifications, cosmetics. *Partly built; planned (see the table)*
+* 5.1: Responsive movement: immediate direction changes, smooth acceleration, reliable collision, responsive aiming, minimal input delay. *Built*
+* 5.2: Dodge roll: short invulnerability, clear recovery, stamina cost, directional input, animation, visible reward for .... *Built*
+* 5.3: Distinct pistol, shotgun, crossbow and explosive launcher: own rate, range, damage, recoil, special mechanics. *Built*
+* 5.4: Rifle: accurate, medium to long range, rewards precise aim; mods for precision and armor .... *Left out (see the table)*
+* 5.5: Specialized weapons: freeze, poison, electric, and ones producing persistent ground effects. *Partly built; planned in part, the rest left out (see the table)*
+* 5.6: Hit feedback: reactions, knockback, stagger, damage numbers, critical indicators, impact sounds, explosions, screen shake, .... *Built*
+* 5.7: Clear telegraphs for every attack; weak points, interruptible charges, openings after misses, weapon-specific damage. *Built*
+* 5.8: Limited magazines and reload mechanics for certain weapons. *Left out (see the table)*
+* 5.9: Ammunition crafted from crops and materials, with specialized types, never so scarce nobody can .... *Built*
+* 6.1: Slug, Armored Beetle, Crow and Spitter, each a distinct tactical problem. *Built*
+* 6.2: Burrowing Mole, Nest Builder and Saboteur. *Planned*
+* 6.3: Resource Carrier: carries valuable materials, tries to escape, rewards interception. *Partly built; planned (see the table)*
+* 6.4: Explosive Pest: heads for players or structures, glows in warning, explodes for area damage. *Planned (see the table)*
+* 6.5: Elite variants with additional attacks, distinct looks and better rewards. *Built*
+* 6.6: Per-enemy target preferences: some ignore players for crops, some hunt players, some dismantle defenses. *Built*
+* 6.7: Buildings, resource storage, other enemies and nests as targets as well. *Partly built; planned in part, the rest left out (see the table)*
+* 6.8: Complementary enemy combinations instead of simply more basic enemies. *Built*
+* 7.1: A director generating varied nights: Crop Raid, Aerial Raid, Siege, Elite Hunt. *Built*
+* 7.2: Further night types: Heavy Assault, Underground Invasion, Nesting Night. *Partly built; planned (see the table)*
+* 7.3: Infestation night: poisonous enemies create hazardous areas that restrict movement. *Planned (see the table)*
+* 7.4: Weather modifiers: heavy rain, reduced visibility, strong winds, with upsides such as rain helping .... *Planned*
+* 7.5: Modifiers: faster or more aggressive enemies, poisonous ground, turret malfunctions, increased crop vulnerability. *Partly built; planned in part, the rest left out (see the table)*
+* 7.6: Modifier: increased enemy resistance. *Left out (see the table)*
+* 7.7: Threat budget: points per enemy, spent on differing combinations, sized by progression and player .... *Partly built; planned (see the table)*
+* 7.8: Checks against excessively difficult or unfair enemy combinations. *Built*
+* 7.9: Subtly adaptive director: walls invite burrowers, turrets saboteurs, big fields raiders, single damage types .... *Planned in part, the rest left out (see the table)*
+* 8.1: Carrot Crossbow turret: basic projectile turret, upgradable for penetration and accuracy. *Partly built; left out (see the table)*
+* 8.2: Tomato Mortar structure: automatic explosive area damage, lingering ground effects. *Planned in part, the rest left out (see the table)*
+* 8.3: Pumpkin Wall that can be reinforced; structures take damage and need occasional repairs. *Built*
+* 8.4: Scarecrow that distracts or redirects certain enemies, especially crop raiders. *Partly built; planned in part, the rest left out (see the table)*
+* 8.5: Spike Trap placed along attack routes. *Built*
+* 8.6: Electric Fence (damages, stuns, needs energy) and Sprinkler Turret (area slow or weaken). *Planned in part, the rest left out (see the table)*
+* 8.7: Automated defensive drones, heavy artillery, specialized anti-air defenses. *Left out (see the table)*
+* 8.8: Healing stations and repair stations. *Partly built; left out (see the table)*
+* 8.9: Upgrade specializations per structure that change behavior: explosive, chemical, cluster. *Partly built; planned in part, the rest left out (see the table)*
+* 8.10: Structures that need ammunition, fuel or specialized materials to keep running. *Left out (see the table)*
+* 9.1: Several modification paths per weapon, free to experiment with. *Planned*
+* 9.2: Mod lists: shotgun spread, knockback, crits, explosive; crossbow ricochet, bolts; mortar radius, cluster, poison, .... *Planned*
+* 9.3: Six equipment slots: boots, gloves, armor, goggles, backpack, accessories. *Left out (see the table)*
+* 9.4: Farmer's Boots, Engineer's Belt and Forager's Backpack. *Planned*
+* 9.5: Combat Jacket (less damage, knockback resistance) and Precision Goggles (weak-point damage, better aiming). *Left out (see the table)*
+* 9.6: Equipment sets with bonuses: Engineer, Hunter, Botanist. *Left out (see the table)*
+* 10.1: Permanent farm projects that take several days of investment, as main long-term goals. *Partly built; planned (see the table)*
+* 10.2: Greenhouse: special crops in controlled conditions, unusual varieties, less seasonal impact. *Planned (see the table)*
+* 10.3: Orchard: fruit trees that produce over long periods, need upkeep, unlock recipes. *Left out (see the table)*
+* 10.4: Water tower: better irrigation, more watering capacity, supports farm machinery. *Partly built; planned (see the table)*
+* 10.5: Workshop: advanced crafting, weapon modifications, specialized ammunition. *Partly built; planned (see the table)*
+* 10.6: Research laboratory: spends rare enemy materials to unlock technology, crop properties and equipment. *Planned in part, the rest left out (see the table)*
+* 10.7: Advanced kitchen: complex recipes, more cooking capacity, more valuable contracts. *Planned*
+* 10.8: Reinforced perimeter: advanced defensive structures, tougher walls and gates, richer layouts. *Partly built; left out (see the table)*
+* 10.9: Storage facility: more resource capacity, better organization, maybe automated processing. *Left out (see the table)*
+* 10.10: Every building shows physical construction stages; a finished project visibly changes the farm. *Partly built; planned (see the table)*
+* 11.1: Research system that turns finds into unlocks: crops, weapons, structures, machinery, equipment, recipes. *Partly built; planned (see the table)*
+* 11.2: Research materials collected from rare crops, elites, events, exploration and discoveries. *Left out (see the table)*
+* 11.3: Research gated by specific finds: first beetle kill, a rare mushroom, a destroyed nest. *Partly built; planned (see the table)*
+* 12.1: Daily objectives with small rewards, such as harvest 20 carrots or lose no crops. *Planned*
+* 12.2: Multi-day contracts (100 tomatoes, 50 slugs, 30 exceptional crops) paying blueprints, seeds, equipment, unlocks. *Planned (see the table)*
+* 12.3: Major achievements: 50 nights, every elite, every crop, every building, a night without downs. *Partly built; planned (see the table)*
+* 12.4: Achievements sometimes unlock real content, not only notifications. *Partly built; planned (see the table)*
+* 13.1: Five 20-day progression seasons (establishment to advanced survival), then endless; milestones, never resets. *Planned in part, the rest left out (see the table)*
+* 13.2: Spring, summer, autumn and winter change growth, water need, order value, pests and invasions. *Planned (see the table)*
+* 13.3: Each season has benefits and drawbacks, and players can prepare for the next one. *Planned (see the table)*
+* 14.1: Optional endless challenge on the existing farm after the main progression. *Partly built; planned (see the table)*
+* 14.2: Scale by combinations, directions, abilities, modifiers and objectives, with a cap on health and .... *Planned*
+* 14.3: Rewards based on night performance, plus personal and co-op survival records. *Partly built; planned (see the table)*
+* 14.4: Endless rewards: exclusive cosmetics, decorations, special modifications, unique seeds, prestige titles, trophies. *Partly built; planned in part, the rest left out (see the table)*
+* 15.1: Traveling merchant with unusual seeds, recipes and crafting components. *Partly built; planned (see the table)*
+* 15.2: Day troubles: a broken water pump to repair, a crop infestation to treat. *Left out (see the table)*
+* 15.3: Fertile soil event: one section gives unusually high quality for a while. *Planned (see the table)*
+* 15.4: Wandering animal that appears nearby and can be attracted to the farm. *Left out (see the table)*
+* 15.5: Special delivery (an unusually valuable contract) and a mysterious rare seed found on the .... *Planned*
+* 15.6: Decoy invasion: enemies come from one side, then a second group attacks elsewhere. *Built*
+* 15.7: Wandering elite: a powerful enemy that appears outside the main invasion. *Planned (see the table)*
+* 15.8: Stolen equipment (enemies carry off defensive parts) and an infestation outbreak in one farm .... *Partly built; planned in part, the rest left out (see the table)*
+* 15.9: Resource carrier: a rare enemy carrying materials that tries to escape. *Partly built; planned (see the table)*
+* 15.10: Emergency objective: protect a named building or valuable crop until the night ends. *Partly built; planned (see the table)*
+* 16.1: Explorable day areas beyond the farm: forests, abandoned farms, caves, nests, ruins, unlocked progressively. *Partly built; planned in part, the rest left out (see the table)*
+* 16.2: Finds only exploring gives: special seeds, blueprints, ancient machinery. *Partly built; planned (see the table)*
+* 16.3: Rare minerals and unique crafting components as exploration resources. *Left out (see the table)*
+* 16.4: Optional elite enemies or special encounters inside exploration areas. *Planned in part, the rest left out (see the table)*
+* 17.1: Collection journal that records every discovery and reveals entries as players meet things. *Partly built; planned (see the table)*
+* 17.2: Journal pages for crops, recipes and equipment: conditions, quality, uses, ingredients, value. *Partly built; planned (see the table)*
+* 17.3: Enemy pages: attack patterns, weak points, drops, variants, defeated totals. *Partly built; planned (see the table)*
+* 17.4: Rare discoveries: golden mutations, enemy variants, secret recipes, rare merchants, hidden areas; never grind-rare. *Partly built; planned (see the table)*
+* 18.1: Equipment-based, swappable specializations: farmer/engineer, hunter, botanist, defender. *Partly built; planned (see the table)*
+* 18.2: Co-op situations: defend two areas at once, beat an elite with coordinated attacks. *Planned*
+* 18.3: Stated co-op goals: a no-down night, a large shared delivery, one guards a structure .... *Partly built; planned (see the table)*
+* 18.4: Shared farm record: crops, dishes, enemies, nights, structures, rare finds, elites, co-op achievements. *Partly built; planned (see the table)*
+* 18.5: Trophy room or achievement display on the farm. *Partly built; planned (see the table)*
+* 19.1: Farm history statistics: lifetime totals plus bests (highest delivery, most valuable crop, hardest night). *Partly built; planned (see the table)*
+* 19.2: Show important achievements on a physical journal or board inside the farm. *Partly built; planned (see the table)*
+* 20.1: Three resource tiers: wood, stone; metal, processed and refined goods; elite drops, components, research .... *Left out (see the table)*
+* 20.2: Keep currencies few; no separate currency per building, upgrade or crafting system. *Built*
+* 20.3: Lasting sinks: land, building upgrades, modifications, crafting, decoration, research, automation, merchant. *Partly built; planned (see the table)*
+* 20.4: No upkeep: never charge resources just to keep what was already earned. *Planned (see the table)*
+* 21.1: Rewards on three time scales: immediate, medium-term, and long-term ones that visibly change the .... *Partly built; planned (see the table)*
+* 21.2: Always several kinds of goals open at once; no single linear unlock chain. *Partly built; planned (see the table)*
+* 22.1: Pacing curve that keeps bringing new things through the first 30 hours and beyond. *Partly built; planned (see the table)*
+* 23.1: Less permanent text; tutorials appear when relevant and vanish; the world itself shows state. *Built*
+* 23.2: Keep within reach: day and time, coming invasion, orders, resources, equipment, objectives, property condition. *Partly built; planned (see the table)*
+* 23.3: A farm overview, a building management interface, and a quest and contract journal. *Planned in part, the rest left out (see the table)*
+* 23.4: Screens for enemy discoveries, crafting and research, and farm statistics. *Partly built; planned (see the table)*
+* 24.1: Readable warnings for major attacks; rare enemies identifiable; modifiers announced before they bite. *Planned*
+* 24.2: Test enemy combinations for difficulty; give ways to recover; make no single defence mandatory. *Built*
+* 24.3: Important resources obtainable through more than one method. *Partly built; planned (see the table)*
+* 25.1: No daily-login pressure, no loss while away, no routine wipes of the farm. *Built*
+* 25.2: Few clearly different crops; automation gradually removes routine farming work. *Planned*
+* 26.1: Priorities 1 to 3 in order: core feel, combat variety, farming and economy. *Planned*
+* 26.2: Priority 4: land, major buildings, permanent projects, research, equipment sets, deeper crafting. *Partly built; left out (see the table)*
+* 26.3: Priority 5: invasion director, modifiers, events, rare discoveries, journal, history, co-op achievements. *Partly built; planned (see the table)*
+* 26.4: Priority 6: seasonal progression, advanced combinations, optional endless invasions, prestige cosmetics, advanced co-op challenges. *Partly built; planned (see the table)*
+* 27.1: Every major system feeds another: farming, combat, cooking, exploration, property, progression. *Partly built; planned (see the table)*
