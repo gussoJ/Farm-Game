@@ -154,9 +154,13 @@ describe("meeting an enemy", () => {
 describe("the bell", () => {
   const gone = { phase: "day", secondsLeft: 30, report: { ...testWorld().farm.report, orderMet: true } } as const;
 
-  test("is taught at the well once the van has left, and not before", () => {
-    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "E", text: "Ring for the evening", at: WELL });
+  test("teaches the vote for night with the N key once the van has left, and not before", () => {
+    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "N", text: "Ready for night. Or ring the bell", at: WELL });
     expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
+  });
+
+  test("is not taught to a player who has already voted", () => {
+    expect(lesson({ farm: gone, self: { ready: true }, learned: everything(["bell"]) })).toBeNull();
   });
 
   test("is learned when anyone rings it", () => {
