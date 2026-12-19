@@ -27,7 +27,7 @@ Checks at `e1d945e`: `npm run typecheck` passes, `npx eslint . --max-warnings 0`
 
 ## Looked at (2026-12-19, Playwright, two players on one farm, 1440x900, zero console errors or warnings)
 
-Pictures: `/private/tmp/claude-501/s/014404636770/scratchpad/board/01-signpost.png` (the farm with the signpost east of the well, beside the vegetable crate) and `/private/tmp/claude-501/s/014404636770/scratchpad/board/03-board.png` (the panel open). Scripts beside them: `look.mjs` (signpost, order hover, board) and `dial.mjs` (stove dial and money cards; it needs a server without `DEV_DAY_SPEED`, or the day is over before the soup is on).
+Pictures: `<helper folder>/board/01-signpost.png` (the farm with the signpost east of the well, beside the vegetable crate) and `<helper folder>/board/03-board.png` (the panel open). Scripts beside them: `look.mjs` (signpost, order hover, board) and `dial.mjs` (stove dial and money cards; it needs a server without `DEV_DAY_SPEED`, or the day is over before the soup is on).
 
 - The prompt "E: Read the notice board" shows at the signpost; E opens the panel, Esc closes it.
 - The panel stands at the left edge (384 px wide, 16 px in), readable, in the game's look; the middle stays free. At 1280x720 it is shorter and scrolls (the notices are below the fold).
