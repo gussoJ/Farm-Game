@@ -1,6 +1,7 @@
 import type { Phase, Player } from "../../../shared/state";
 import { isTyping } from "../input";
 import { element, setText } from "./elements";
+import { onGameClick } from "./hotbar";
 
 const KEY = "KeyN";
 
@@ -18,7 +19,8 @@ export function createReadyVote(onReady: (ready: boolean) => void, signal: Abort
   const toggle = (): void => {
     if (isDay) onReady(!isReady);
   };
-  button.addEventListener("click", toggle, { signal });
+  // The HUD is replaced as a whole when the farm is left, so this listener goes with it.
+  onGameClick(button, toggle);
   window.addEventListener("keydown", (event) => {
     if (event.code === KEY && !event.repeat && !event.metaKey && !event.ctrlKey && !isTyping(event)) toggle();
   }, { signal });

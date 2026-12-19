@@ -1070,3 +1070,7 @@
   opacity: 1;
   border-width: 2px;
 }
+/* While news covers the clock the button is invisible, so it must not take a click either. */
+#sky:has(> #news.shown) > #ready-vote {
+  pointer-events: none;
+}
