@@ -8,3 +8,5 @@ One reader went through the whole change from phase-2 to the merged fixes (commi
 
 ## Progress
 
+
+Read and fine: the shared rules (movement queue limits and the corner slide, hits and poise, the queen after her call, spitters, beetles, lobs, tuning), with the client prediction, walker and trigger read against them.

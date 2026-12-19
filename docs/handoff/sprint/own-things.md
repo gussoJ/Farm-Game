@@ -12,9 +12,18 @@ Branch `p2-own`, cut from `p2-fixes`. Written 2026-12-18 at the end of a sprint 
   - Tests: two in `shared/weapons.test.ts` (last round spent; click with an empty weapon), one in `client/src/controls.test.ts` (prediction agrees and sends no tool message).
   - HUD: no ui file touched. The hotbar already shows the tool in hand.
 
+- `99037f8` contract: the second seat has its own weapons and ammunition. Step 1 of the list below is DONE: `Kit`, `Farm.second`, `seatFarm` (at the end of `shared/state.ts`), `newFarm`, and `armBoth` in `shared/testWorld.ts`. Nothing reads `second` yet, so the game still plays as before: both players use the first seat's weapons and ammunition. Checked: typecheck, and the save, snapshot, weapon, farm and server tests (139).
+
 ## Half done
 
 Nothing. No uncommitted work is left in the worktree.
+
+## Read this before steps 2 to 7: two things found after the plan was written
+
+- The view is NOT one per player. `viewOf(world, tick)` in `shared/snapshot.ts` builds one view for both players (its second argument is the tick, not a seat). So step 4 below is wrong where it says to read `seatFarm(farm, slot)` there. Do this instead: add `second` to what `header` copies, to the `Header`/`View` field list near line 55, and to the key list in `headerChanged`. Then on the client, in the one place that hands the view to the game (`view()` in `client/src/net/farmClient.ts`), change the kits over for the second seat exactly as `seatFarm` does, so every reader on the client still finds its own under `weapons` and `byproducts`. Write that as a small shared function next to `seatFarm` (the same code works on a `View`, make `seatFarm` generic over `{ weapons, byproducts, second }`), and keep the changed-over view's identity stable when nothing changed (remember the last input and output), because the game compares views by identity.
+- Mending a wall spends a pumpkin byproduct: `wallToRepair` and `stepRepairs` in `shared/structures.ts` (lines 136 to 156) read `farm.byproducts`. With own ammunition this must be the mending player's: use `seatFarm(farm, player.slot)` there, and turn the farm back after spending. `wallToRepair` is also called from `shared/actions.ts`, where the wrapper of step 2 already gives it the acting seat's farm.
+- A trap on the client: `wouldWork` and `worldOf` in `client/src/net/farmClient.ts` build a world from the view and call `applyAction(world, player.slot, ...)`. Once the client's view is changed over for the second seat and `applyAction` changes the farm over again for slot 1, the two cancel out and the second player's checks read the partner's kit. Fix: in `wouldWork`, turn the view back first (`worldOf(seatFarm(view, player.slot))`), and look for other callers of `worldOf` and of shared rules that take a slot (`client/src/controls.ts`, `client/src/prompts.ts`). Add a test in `client/src/net/farmClient.test.ts`: as the second seat with a crossbow only in `second`, taking up the crossbow would work, and with it only in the first seat's kit it would not.
+- Do steps 2 and 4 and the client change in ONE commit. If the rules use `second` while the client still shows the first seat's numbers, the second player sees wrong ammunition. Until that commit, the game plays as before.
 
 ## Left, in order (step 2 of the task: own things). None of it is started.
 
@@ -22,7 +31,7 @@ The plan below was chosen because about 150 places in 38 files read `farm.weapon
 
 Idea: `Farm.weapons` and `Farm.byproducts` become the FIRST seat's own. A new field `Farm.second: { weapons, byproducts }` holds the second seat's. One function changes the two over, so every rule can go on reading `farm.weapons` and `farm.byproducts` as "the acting player's".
 
-1. `contract:` commit, types and state only, in `shared/state.ts`:
+1. DONE (see above). `contract:` commit, types and state only, in `shared/state.ts`:
    - Add `export interface Kit { readonly weapons: Readonly<Record<CraftedWeapon, number>>; readonly byproducts: CropCounts }`.
    - Add `readonly second: Kit` to `Farm`. Change the comments on `weapons` and `byproducts` to say they are the first seat's.
    - `newFarm`: `second` gets no weapons and the same starting ammunition as the first seat.
