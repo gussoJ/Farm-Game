@@ -88,6 +88,24 @@ describe("the spitter", () => {
     expect(after.farm.structures[0]?.cooldown).toBeGreaterThan(SPITTER.jamSeconds - 0.5);
   });
 
+  test.each(["back", "hurt"] as const)("is ready to spit at once when it comes out of %s", (act) => {
+    const start = night([aSpitter({ x: -9, z: -6, act })], { x: 0, z: -6 });
+
+    const frames = film(start, SPITTER.hurtSeconds + 0.2);
+
+    expect(frames.some((frame) => frame.events.some((event) => event.type === "swelled"))).toBe(true);
+  });
+
+  test("with nobody in sight and no turret, comes looking for a player instead of waiting out the night", () => {
+    const start = night([aSpitter({ x: -16, z: -10 })], { x: 12, z: 10 });
+    const gap = (world: World) => distance(spitterIn(world), playerIn(world, 0));
+
+    const after = run(start, 3);
+
+    expect(gap(start)).toBeGreaterThan(SPITTER.sight);
+    expect(gap(after)).toBeLessThan(gap(start) - 2);
+  });
+
   test("its swelling throat is a weak point, and a bolt there stops the spit", () => {
     const swelling = night([aSpitter({ x: -6, z: -6, act: "swell" })]);
 

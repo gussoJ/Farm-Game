@@ -146,7 +146,7 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   const dropped = drop(farm, crow);
   const hp = crow.hp - damage;
   const crows = dropped.farm.crows;
-  if (hp <= 0) return { ...dropped, farm: { ...dropped.farm, crows: crows.filter((each) => each !== crow) }, damage: crow.hp, ...marks };
+  if (hp <= 0) return { ...dropped, farm: rewardFor({ ...dropped.farm, crows: crows.filter((each) => each !== crow) }, crow), damage: crow.hp, ...marks };
   const knocked = along(crow, blow.angle, knockOf(blow.gun));
   const next: Crow = { ...scare(crow), ...knocked, hp, slowed: Math.max(crow.slowed, blow.gun.slowSeconds), sinceHit: 0 };
   return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage, ...marks };
