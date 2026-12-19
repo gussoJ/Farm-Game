@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Action } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_CROPS, NO_SEEDS, type Player } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_CROPS, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
@@ -197,5 +197,30 @@ describe("shooting", () => {
     const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } }, { tool: "crossbow" });
 
     expect(out.early.foresee(out.view, out.self, pull, 0)?.type).toBe("empty");
+  });
+});
+
+describe("as the second seat", () => {
+  const kit = (carrot: number) => ({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot }, bigCan: 0 });
+  /** The second player's view as its client holds it: their own kit where the first seat's is. The partner's crossbow is dry. */
+  function second(farm: Partial<Farm> = {}) {
+    const world = testWorld({ farm: { ...kit(0), second: kit(5), ...farm }, two: { ...tileCenter(0), tool: "crossbow" } });
+    return { view: seatFarm(viewOf(world, 0), 1), self: playerIn(world, 1), early: createEarly() };
+  }
+
+  test("a loaded crossbow is not called empty because the partner's is", () => {
+    const { view, self, early } = second();
+
+    expect(early.foresee(view, self, { type: "shoot", down: true }, 0)).toBeNull();
+  });
+
+  test("a harvest raises the player's own ammunition, not the partner's", () => {
+    const { view, self, early } = second({ tiles: tilesWith(0, RIPE) });
+
+    early.foresee(view, self, harvest(0), 0);
+    const shown = early.apply(view, self, 10);
+
+    expect(shown.byproducts.carrot).toBeGreaterThan(5);
+    expect(shown.second.byproducts.carrot).toBe(0);
   });
 });
