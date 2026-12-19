@@ -6,7 +6,7 @@ Built on phases 6 and 11; its pay uses phases 12 and 13. It is the guide's endle
 
 ## 1. Asking for one
 
-* Open once the farm has beaten all four elites (a first, phase 5), so on day 26 at the earliest.
+* Open once the farm has beaten all four elites (a first, phase 5), and not before day 60. The Nest Mother first comes on night 45.
 * On the morning screen each player can tick "a long night tonight". Both must. Either can take the tick back until dusk.
 * There is no building for it and nothing to buy.
 
@@ -28,7 +28,7 @@ A rung never adds health or damage, and never brings more than a tenth more pest
 | 35 | the weather turns: the night's card changes at the heavy wave, told by the horn |
 | 40 | every wave holds a pest that comes from inside or behind: a mole, a saboteur or a nest builder |
 
-A rung carries up to three of the twists it has reached, always the newest, the others picked by the farm's random number. After rung 40 the rungs go on from the same nine. Nothing new arrives after that.
+A rung carries up to three of the twists it has reached, always the newest, the others picked by the farm's random number. After rung 40 the rungs go on from the same nine. Nothing new arrives after that. Each twist is run through the three bands of `docs/PHASE1.md` section 5 for the average and the clumsy pair before it goes live. The task of rung 10 is drawn from phase 6's six tasks, not Guard every time.
 
 ## 3. Pay
 

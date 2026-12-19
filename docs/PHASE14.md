@@ -1,6 +1,6 @@
 # Phase 14: the year
 
-Built on phases 7 and 9. All of it comes from `docs/LONGTERM.md`; the earlier phase 5 plan left seasons out on purpose. A farm that has lived a winter cannot have its seasons quietly taken away, so this phase waits for the owner's yes after phase 13 has been played (question 3 in `docs/ROADMAP.md`). Numbers are starting values in `shared/tuning.ts`.
+Built on phases 6, 7, 8 and 9: winter's fog is phase 6's and autumn's harvester pests are phase 8's. The greenhouse exists only here, so a no to seasons is a no to the greenhouse too. All of it comes from `docs/LONGTERM.md`; the earlier phase 5 plan left seasons out on purpose. A farm that has lived a winter cannot have its seasons quietly taken away, so this phase waits for the owner's yes after phase 13 has been played (question 3 in `docs/ROADMAP.md`). Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** in the three days before a season turns, the pair plants differently. And the play script's average pair earns in winter at least 80% of what it earns in autumn; without that, summer and winter do not go live.
 
@@ -8,8 +8,8 @@ Built on phases 7 and 9. All of it comes from `docs/LONGTERM.md`; the earlier ph
 
 The season follows from the farm's day number. Nothing is saved for it.
 
-* Days 1 to 21 have no season: the first weeks.
-* From day 22: spring, summer, autumn, winter, 7 farm days each, then round again. A year is 28 days, about four and a half hours of play.
+* Days 1 to 42 have no season. The first building's sign is up from day 24, and seasons come after it.
+* From day 43: spring, summer, autumn, winter, 7 farm days each, then round again. A year is 28 days, about four and a half hours of play.
 * It counts farm days, never the real date. Nothing happens to a farm nobody opens.
 * A season is told three mornings ahead: "Summer in three days. Crops will want water every day."
 
@@ -27,7 +27,7 @@ The season follows from the farm's day number. Nothing is saved for it.
 
 ## 3. Greenhouse
 
-A project (phase 9's rule) over one home plot of the pair's choosing. Its sign goes up at all four home plots on the first day of the first autumn, day 36. Paying into one chooses it, for good.
+A project (phase 9's rule) over one home plot of the pair's choosing. Its sign goes up at all four home plots on the first day of the first autumn, day 57. The plot is fixed when stage 1 is finished, not at the first coin: until then what was paid can be moved to another plot's sign, so one player's click does not decide for both.
 
 | Stage | Money | Crops | Days of work | Also | Gives |
 |---|---|---|---|---|---|
