@@ -6,6 +6,7 @@ import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { beetlePose, type EnemyPose, spitterPose } from "./enemyPose";
 import type { BeetleState, SpitterState } from "./phase2";
+import { createThroatLights } from "./throatLights";
 
 /** Meters long as drawn, and for the spitter meters tall, since its arms make it wide. Old Ironback is half again as big. */
 const SIZE = { beetle: 1.45, ironback: 2.15, spitter: 1.25 } as const;
@@ -160,6 +161,8 @@ function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | 
   return {
     holder,
     at: (): Point => at,
+    /** How brightly its throat is lit now, from 0 to 1. */
+    glow: (): number => uniforms.glow.value,
     isOver: (): boolean => dying === 0,
     /** `strength` is about 1 for the hardest hits. */
     hit(angle: number, strength: number): void {
@@ -222,7 +225,8 @@ export function createBrutes(models: Models) {
   // Never shown. It keeps the throat's shader on the graphics card, as in slugs.ts, so the first spitter of a night does not stutter.
   const understudy = createBrute("spitter", models.spitter, { x: 0, z: 0, angle: 0, act: "creep", since: 0 }, false);
   understudy.holder.visible = false;
-  group.add(understudy.holder);
+  const lights = createThroatLights(THROAT_GLOW);
+  group.add(understudy.holder, lights.mesh);
 
   function sync(kind: Kind, states: readonly State[], seconds: number): void {
     for (const state of states) {
@@ -235,6 +239,7 @@ export function createBrutes(models: Models) {
         group.add(brute.holder);
       }
       brute.update(state, seconds);
+      if (kind === "spitter") lights.put(brute.at(), brute.glow());
     }
   }
 
@@ -262,6 +267,7 @@ export function createBrutes(models: Models) {
         brute.die(0, false);
         going.add(brute);
       }
+      lights.clear();
       sync("beetle", beetles, seconds);
       sync("spitter", spitters, seconds);
       for (const brute of going) {

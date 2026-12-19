@@ -1,4 +1,4 @@
-import { AnimationClip, Bone, BufferGeometry, Float32BufferAttribute, Group, type Material, MeshBasicMaterial, type Object3D, Skeleton, SkinnedMesh, Uint16BufferAttribute } from "three";
+import { AnimationClip, Bone, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, type Material, MeshBasicMaterial, type Object3D, Skeleton, SkinnedMesh, Uint16BufferAttribute } from "three";
 import { expect, test, vi } from "vitest";
 import { type AnimatedModel, type Models, skinnedIn } from "../art/models";
 import { createBrutes, throatGlow } from "./brutes";
@@ -25,18 +25,18 @@ const shaderOf = (holder: Object3D | undefined) => materialsOf(holder).map((mate
 
 test("one spitter that is never shown has the spitters' shader from the start, and keeps it when the last spitter is gone", () => {
   const brutes = createBrutes(models);
-  const [understudy] = brutes.group.children;
+  const [understudy, lights] = brutes.group.children;
   const freed = vi.fn();
   for (const material of materialsOf(understudy)) material.addEventListener("dispose", freed);
 
   brutes.update([], [spitter], 0.1);
-  const shown = brutes.group.children.find((each) => each !== understudy);
+  const shown = brutes.group.children.find((each) => each !== understudy && each !== lights);
   brutes.update([], [], 10);
 
   expect(understudy?.visible).toBe(false);
   expect(shaderOf(understudy)).toEqual(shaderOf(shown));
   expect(shaderOf(understudy)).toHaveLength(1);
-  expect(brutes.group.children).toEqual([understudy]);
+  expect(brutes.group.children).toEqual([understudy, lights]);
   expect(freed).not.toHaveBeenCalled();
 });
 
@@ -48,7 +48,7 @@ test("the spitter that is never shown is not on the farm: it has no place and no
   brutes.eachSpitter(shadow);
 
   expect(shadow).not.toHaveBeenCalled();
-  expect(brutes.group.children.every((each) => !each.visible)).toBe(true);
+  expect(brutes.group.children.every((each) => !each.visible || (each instanceof InstancedMesh && each.count === 0))).toBe(true);
 });
 
 test("a spitter's throat smolders between spits, so it can be found in the dark, and the windup outshines that", () => {
@@ -57,4 +57,16 @@ test("a spitter's throat smolders between spits, so it can be found in the dark,
   expect(Math.min(...resting)).toBeGreaterThan(0.1);
   expect(Math.max(...resting)).toBeLessThan(0.5);
   expect(throatGlow(1, 0.3)).toBe(1);
+});
+
+test("every spitter on the farm has one pool of light on the ground below it, and none is left when they are gone", () => {
+  const brutes = createBrutes(models);
+  const lights = brutes.group.children[1] as InstancedMesh;
+
+  brutes.update([], [spitter, { ...spitter, id: 6, x: -2 }], 0.1);
+  const lit = lights.count;
+  brutes.update([], [], 0.1);
+
+  expect(lit).toBe(2);
+  expect(lights.count).toBe(0);
 });
