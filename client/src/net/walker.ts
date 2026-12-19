@@ -82,6 +82,10 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       prediction.wet(puddles);
     },
 
+    calm(now: boolean): void {
+      prediction.calm(now);
+    },
+
     /** The player as last drawn. */
     state: (): Player | null => latest?.state ?? null,
     error: prediction.error,

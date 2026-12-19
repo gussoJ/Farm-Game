@@ -6,7 +6,7 @@ import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
 import { placeFrom } from "./mix";
 import { createMusic } from "./music";
-import { calling, charging, nightLoops, spat } from "./night";
+import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
 import { isLow } from "../ui/health";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
@@ -18,7 +18,6 @@ const HEARTBEAT_MS = 900;
 
 /** What the night's sounds are made from. */
 type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs">;
-const QUIET: Night = { slugs: [], crows: [], beetles: [], lobs: [] };
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -51,7 +50,7 @@ export function createAudio(settings: SettingsStore) {
   let partner: Point | null = null;
   let phase: Phase | null = null;
   let pots: readonly (Pot | null)[] = [];
-  let night = QUIET;
+  const ears = createNightEars();
   let wasWinded = false;
   let lastBeat = -Infinity;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
@@ -90,18 +89,15 @@ export function createAudio(settings: SettingsStore) {
 
     /** Call every frame, with null while the farm stands still. Crows call as they come in, beat their wings close by, slugs chew on a wall, and a charge or a spit is heard as it happens. */
     setNight(farm: Night | null): void {
-      const now = farm ?? QUIET;
-      for (const crow of calling(night.crows, now.crows)) player.play("crowCall", placeFrom(self, crow, true));
-      for (const beetle of charging(night.beetles, now.beetles)) player.play("charge", placeFrom(self, beetle, true));
-      for (const glob of spat(night.lobs, now.lobs)) player.play("spat", placeFrom(self, glob.from, true));
-      night = now;
-      setLoops(nightLoops(now.slugs, now.crows, self));
+      for (const { name, at } of ears.hear(farm)) player.play(name, placeFrom(self, at, true));
+      setLoops(nightLoops(farm?.slugs ?? [], farm?.crows ?? [], self));
     },
 
     /** Silences the kitchen and the night, and forgets the farm, so the next one starts fresh. */
     leave(): void {
       this.setKitchen([], []);
       this.setNight(null);
+      ears.forget();
       phase = null;
       partner = null;
       music.setPhase(null);

@@ -33,9 +33,9 @@ function isOvertaken(server: Player, plans: readonly Move[]): boolean {
 }
 
 /** Goes on from `first` with a push added, for `more` ticks. */
-function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number, puddles: readonly Puddle[]) {
+function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number, puddles: readonly Puddle[], calm: boolean) {
   const knock = { x: first.state.knock.x + by.x, z: first.state.knock.z + by.z };
-  const rest = advance({ ...first.state, knock }, first.left + more, solids, puddles);
+  const rest = advance({ ...first.state, knock }, first.left + more, solids, puddles, calm);
   return { ...rest, began: [...first.began, ...rest.began.map((each) => ({ ...each, at: each.at + split }))] };
 }
 
@@ -58,6 +58,7 @@ export function createPrediction(start: Player, startedAt: number) {
   /** Our own shot's push, until the server's word carries it. */
   let kicked: { readonly by: Point; readonly at: number } | null = null;
   let puddles: readonly Puddle[] = [];
+  let calm = false;
 
   /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
   function replay(now: number, solids: readonly Box[]) {
@@ -67,14 +68,14 @@ export function createPrediction(start: Player, startedAt: number) {
     // The kick starts on the first whole tick after the shot, or at once if the server's word is from after it.
     const split = kicked ? Math.max(0, Math.ceil((kicked.at - baseAt) / TICK_MS)) : ticks;
     // The trigger stays as the server last said: our own would stop or start a sprint in ticks already drawn.
-    const played = split < ticks && kicked ? kickedAt(advance({ ...base, phase: 0, queued }, split, solids, puddles), kicked.by, ticks - split, solids, split, puddles) : advance({ ...base, phase: 0, queued }, ticks, solids, puddles);
+    const played = split < ticks && kicked ? kickedAt(advance({ ...base, phase: 0, queued }, split, solids, puddles, calm), kicked.by, ticks - split, solids, split, puddles, calm) : advance({ ...base, phase: 0, queued }, ticks, solids, puddles, calm);
     for (const { seq, at } of played.began) starts.set(seq, baseAt + at * TICK_MS);
     return played;
   }
 
   function draw(now: number, solids: readonly Box[]): Predicted {
     const { state, left } = replay(now, solids);
-    return { state, drawn: lerp(state, stepTick(state, solids, puddles), left) };
+    return { state, drawn: lerp(state, stepTick(state, solids, puddles, calm), left) };
   }
 
   return {
@@ -98,6 +99,11 @@ export function createPrediction(start: Player, startedAt: number) {
     /** The spitters' puddles on the farm now, which slow walking as they do on the server. */
     wet(now: readonly Puddle[]): void {
       puddles = now;
+    },
+
+    /** Whether it is day, when running is free on the server too. */
+    calm(now: boolean): void {
+      calm = now;
     },
 
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */
