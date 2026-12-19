@@ -1102,6 +1102,16 @@
   top: 0;
   right: calc(100% + 32px);
 }
+/* Under its own dial, at the top of the screen. Hidden dials catch no pointer. */
+#stoves [data-card]::after {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#stoves:not(.shown) [data-card] {
+  pointer-events: none;
+}
 [data-card]:hover::after,
 [data-card]:focus-visible::after {
   opacity: 1;
