@@ -163,6 +163,9 @@ Known and accepted, to list under "Known gaps" in the pull request and not to fi
 
 Written at 23:31, while the pieces were still running. The sprint began at 23:19. Ten agents used the model's allowance far faster than planned, so it was about to end after roughly a quarter of an hour, not the forty minutes each piece was told it had. Expect: the three branches with one or two commits each and most of their job left; the spitter work perhaps not committed at all; the reports partly written (each says how far its reader got); the roadmap partly repaired. Nothing was collected or checked by anyone. At 23:31 every builder was told to commit what compiles and to bring its notes up to date. If a later line stands below this one, it is newer and wins.
 
+* 23:25: **spitters at night are finished** by their builder: commits 07f4df4 and 54ebb7a on `p2-fixes`, tree clean. Every spitter has a pale green edge light and a throat that smolders and goes to full in the windup, and at night a soft pool of light on the ground that grows with the windup, drawn in one batch. The builder looked at a before and an after picture (kept in `spitters/shots/` in the helper folder). Not checked: all scene tests after the second commit, the real game, the draw count, low quality, daytime. Still open: the pool at full windup may be too wide and bright; each spitter keeps its own material object; the eyes are not lit. For step 1b little is left; in step 1c a fresh reader looks at the two pictures and the diff.
+* 23:25, commits since aac11c7: `p2-own` 1 commits (last b9b070a); `p2-day` 4 commits (last cb3c4e6); `p2-board` 4 commits (last ca21028); `p2-fixes` 2 commits (last 54ebb7a); The other pieces were still running.
+
 ### Step 2. Put phases 1 and 2 live
 
 All of step 2 happens in the worktree of `phase-2`, except 2e. This release is phases 1 and 2 together with the owner's play-test changes; say so in the pull requests and in the list for the owner.
