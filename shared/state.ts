@@ -342,7 +342,7 @@ export interface Farm {
   readonly streak: number;
   readonly seeds: CropCounts;
   readonly crops: CropCounts;
-  /** Carrot tops, tomato vines and pumpkin seeds. Any of them works as ammo for the Seed Shooter. */
+  /** The first seat's own ammunition: carrot tops, tomato vines and pumpkin seeds. */
   readonly byproducts: CropCounts;
   /** Today's order. */
   readonly order: DishCounts;
@@ -350,8 +350,10 @@ export interface Farm {
   readonly crate: DishCounts;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
-  /** Level of each crafted weapon. 0 means the farm does not have it yet. */
+  /** The first seat's own level of each crafted weapon. 0 means not made yet. */
   readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  /** The second seat's own. Kept by seat, so whoever sits there next has it. */
+  readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
   readonly tech: Readonly<Record<TechId, number>>;
   /** Crafted walls that have not been placed. */
@@ -629,6 +631,7 @@ export function newFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO } },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -706,4 +709,20 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
     (best, option) => (best && distance(from, best) <= distance(from, option) ? best : option),
     undefined,
   );
+}
+
+/** What one seat owns and does not share: its weapons and their ammunition. */
+export interface Kit {
+  readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  readonly byproducts: CropCounts;
+}
+
+/**
+ * The farm as one seat owns it: `weapons` and `byproducts` are that seat's. For the second seat the two kits change places,
+ * so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
+ */
+export function seatFarm(farm: Farm, slot: Slot): Farm {
+  if (slot === 0) return farm;
+  const { weapons, byproducts, second } = farm;
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, second: { weapons, byproducts } };
 }
