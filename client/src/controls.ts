@@ -61,6 +61,8 @@ export interface Pointing {
   readonly tool: Tool;
   /** The tile a click would affect. */
   readonly highlight: number | null;
+  /** The tile under the pointer, whatever is in hand. */
+  readonly hovered: number | null;
   /** Which seeds, or compost, a click puts down. */
   readonly crop: Sowable;
   /** The recipe on offer, while standing at the cutting board. */
@@ -407,7 +409,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
       const prompt = now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt, fired };
+      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, build, prompt, fired };
     },
   };
 }

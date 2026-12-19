@@ -24,6 +24,23 @@ describe("the line beside a tile", () => {
     expect(tileLine(plot(), 0, "marigold")?.neighbors).toBeNull();
   });
 
+  test("a tile with a crop speaks of that crop, whatever is in hand", () => {
+    expect(tileLine(plot({ 1: { crop: "tomato" } }, { crop: "carrot" }), 0, null)?.neighbors).toEqual({ liked: true, wants: "tomato" });
+    expect(tileLine(plot({}, { crop: "pumpkin" }), 0, "tomato")?.neighbors).toEqual({ liked: false, wants: "carrot" });
+  });
+
+  test("with nothing to sow in hand, a bare tile or a defensive plant tells only its soil", () => {
+    expect(tileLine(plot({}, { soil: 1 }), 0, null)).toEqual({ soil: 1, neighbors: null, tires: false, dry: false, good: false });
+    expect(tileLine(plot({ 1: { crop: "carrot" } }, { guard: { kind: "marigold", uses: 1 } }), 0, "carrot")?.neighbors).toBeNull();
+  });
+
+  test("says when a growing crop missed a watering, and when everything is set for a good one", () => {
+    const rich = { crop: "carrot", soil: 3 } as const;
+    expect(tileLine(plot({ 1: { crop: "tomato" } }, { ...rich, dry: true }), 0, null)).toMatchObject({ dry: true, good: false });
+    expect(tileLine(plot({ 1: { crop: "tomato" } }, rich), 0, null)).toMatchObject({ dry: false, good: true });
+    expect(tileLine(plot({}, rich), 0, null)?.good).toBe(false);
+  });
+
   test("says nothing off the field", () => {
     expect(tileLine(plot(), 40, "carrot")).toBeNull();
   });

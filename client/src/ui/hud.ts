@@ -55,7 +55,7 @@ export interface HudState {
   readonly tool: Tool;
   readonly prompt: Prompt | null;
   readonly crop: Sowable;
-  /** The tile the seeds or compost in hand would go on. */
+  /** The tile under the pointer, whatever is in hand. */
   readonly tile: number | null;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
@@ -320,9 +320,11 @@ export function createHud(options: Options) {
       const isShopping = drawStall(view, self);
       const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
       const { tile } = state;
-      const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
+      // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.
+      const isSowing = state.tool === "seeds";
+      const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
       pickCount.update(screenAt);
-      drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
+      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)));
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);

@@ -363,7 +363,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       tool: pointing.tool,
       prompt: pointing.prompt,
       crop: pointing.crop,
-      tile: pointing.highlight,
+      tile: pointing.hovered,
       recipe: pointing.recipe,
       craft: pointing.craft,
       build: pointing.build,
