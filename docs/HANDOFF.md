@@ -165,6 +165,8 @@ That evening a last sprint started seven pieces at the same time and ran until t
 
 **How step 1 and step 2 went (2026-12-19, Opus).** 1b: one agent finished `p2-day` (prompt and lesson for the N key, the button gives Space back, review problems 1 to 3 repaired; problem 4 skipped, it needs the whole WebGL scene), one finished `p2-board` (Signpost at (2.9, -11) west of the kitchen counter with `BOARD_AT` there, hover cards on the stove dials, two layout fixes found by looking; pictures `board/01-signpost.png` and `board/03-board.png` in the helper folder). 1c: no separate reader was run, to save the weekly limit; the builders looked at their own work, and the second review had already covered the net and sound fixes. 1d: two conflicts (`client/src/prompts.ts`, `client/src/ui/hud.css`), both sides kept, the old "bell rings once the van has gone" hint dropped because the bell now works at any time. 1e: problems 1 to 3 of `second-review-fixed.md` repaired on `p2-day`; problem 4 left. 1f: types, lint, 1177 unit tests, 15 end-to-end tests in one run, old saves covered by `shared/migrate.test.ts` and `server/src/farm.test.ts`, build. The play script was not run. 2: deployed 7abe525's parent; the live tests first failed because `playwright.live.config.ts` lacked `testIgnore: "play/**"` (fixed in 7abe525), then 15 passed on the live site. The old farm opened with day 1, 30 coins, stores 4 0 0 and 10 seeds, as before the deploy.
 
+**Pull requests:** gussoJ/Farm-Game#5 (`phase-1` onto `m3-defense`) and gussoJ/Farm-Game#6 (`phase-2` onto `phase-1`), both drafts. The repository has no CI checks.
+
 **Left from step 1 for later:** problem 4 of `second-review-fixed.md` (a test that leaving a farm at night clears the phase 2 parts); the part of the second review "what did it break" that was never read (`server/src`, `client/src/net` beyond prediction, `game.ts`, `controls.ts`, saves); the first-days table and its tuning on `p2-day` (not started); a real notice board model in place of the Signpost; the bell lesson counts as learned only when the bell is rung, so a player who only presses N sees it every day.
 
 **The two readers** (only if 1e needs one run again). Both read `p2-fixes` and change nothing; each writes at most 12 problems with a concrete case; an empty list is a fine answer.
@@ -206,7 +208,7 @@ All of step 2 happens in the worktree of `phase-2`, except 2e. This release is p
   2. `git diff --stat HEAD~1 -- . ':!docs' ':!CLAUDE.md'` must print nothing: this merge may change documents only. If it prints anything, stop.
   3. `git push -u origin phase-1 phase-2`.
   4. Two draft pull requests: `phase-1` onto `m3-defense`, and `phase-2` onto `phase-1`. Write each like the earlier ones (`pr4.md` in the helper folder is the pattern): what is new in plain words, a testing list with boxes ticked only for what was done, and "Known gaps". Do not turn on auto-merge and do not watch CI in a loop.
-- [ ] **2g. Tell the owner:** a short list of what changed in play, and the checklist of section 7.
+- [x] **2g. Tell the owner:** a short list of what changed in play, and the checklist of section 7.
   * **Done when:** the live site runs phases 1 and 2, the old farm opened, both pull requests exist, and the owner has the list.
 
 ### Step 3. Phase 3
