@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { harvestAt, ripeInReach, rowOf, startPicking, stepPickers, stopPicking } from "./harvest";
 import { qualities } from "./quality";
 import { EMPTY_TILE, type GameEvent, type Tile, type World } from "./state";
@@ -66,6 +67,16 @@ describe("picking", () => {
 });
 
 describe("picking with own ammunition", () => {
+  test("a crop picked by the second seat gives its tops to the second seat only", () => {
+    const tiles = field([5, ripe("carrot")]).farm.tiles;
+    const world = testWorld({ farm: { tiles }, two: { x: near.x, z: near.z } });
+
+    const after = applyAction(world, 1, { type: "interact", down: true, tile: 5, dish: null });
+
+    expect(after.farm.second.byproducts.carrot - world.farm.second.byproducts.carrot).toBe(CROPS.carrot.byproduct);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+  });
+
   test("held E by the second seat puts the tops into the second seat's own ammunition only", () => {
     const tiles = field([5, ripe("carrot")]).farm.tiles;
     const kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };

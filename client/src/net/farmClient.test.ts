@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm } from "../../../shared/state";
+import { type Farm, seatFarm } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { fakeSockets, restoreSockets, sockets } from "../testSocket";
@@ -35,6 +35,27 @@ describe("the farm between two messages from the server", () => {
     const still = { ...before, players: before.players.slice(0, players) };
 
     expect(viewAfter(still, 5)).toBe(still);
+  });
+});
+
+describe("asking the rules as the second seat", () => {
+  const kit = (crossbow: number) => ({ weapons: { crossbow, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 } });
+  /** The view as the second player's client holds it: their own kit where the first seat's is. */
+  const asSecond = (first: number, second: number) => seatFarm(viewOf(testWorld({ farm: { ...kit(first), second: kit(second) } }), 0), 1);
+  const takeUp = { type: "tool", tool: "crossbow" } as const;
+
+  test("taking up a crossbow works with the second seat's own crossbow", () => {
+    const own = asSecond(0, 1);
+    const me = own.players[1];
+
+    expect(me && wouldWork(own, me, takeUp)).toBe(true);
+  });
+
+  test("taking up a crossbow fails when only the first seat has one", () => {
+    const own = asSecond(1, 0);
+    const me = own.players[1];
+
+    expect(me && wouldWork(own, me, takeUp)).toBe(false);
   });
 });
 
