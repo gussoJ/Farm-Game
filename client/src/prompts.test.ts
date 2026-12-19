@@ -36,11 +36,8 @@ describe("at the bell", () => {
     return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
   };
 
-  test("says why it cannot ring while the van is still to come", () => {
-    expect(atWell(null)).toMatchObject({ text: "The bell rings once the van has gone", usable: false });
-  });
-
-  test("offers the ring once the van has gone", () => {
-    expect(atWell(true)?.text).toBe("Ring for the evening");
+  test("offers the ring at any time of day, as the vote for night", () => {
+    expect(atWell(null)).toMatchObject({ text: "Ring: ready for night", usable: true });
+    expect(atWell(true)?.text).toBe("Ring: ready for night");
   });
 });
