@@ -15,6 +15,7 @@ import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
+import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
@@ -262,6 +263,8 @@ export function createHud(options: Options) {
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
+  // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
+  let notices: readonly Notice[] = [];
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -280,6 +283,7 @@ export function createHud(options: Options) {
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
+      notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
       if (item.party) purse.shower(news.sign);
     },
 
