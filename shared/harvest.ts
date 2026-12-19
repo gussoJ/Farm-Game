@@ -80,9 +80,9 @@ export function harvestAt(world: World, slot: Slot, tile: number): World {
   return withPicker(picked, { ...picker, streak: first + row.length, since: 0, wait: PICK.seconds });
 }
 
-/** E pressed on a ripe crop: picks it, and keeps picking while E is held. */
+/** E pressed on a ripe crop: picks it, and keeps picking while E is held. A press during the wait only holds. */
 export function startPicking(world: World, player: Player, tile: number): World {
-  const picked = harvestAt(world, player.slot, tile);
+  const picked = pickerOf(world, player.slot).wait > 0 ? world : harvestAt(world, player.slot, tile);
   return withPicker(picked, { ...pickerOf(picked, player.slot), holding: true });
 }
 
@@ -97,7 +97,8 @@ export function stepPickers(world: World, seconds: number): World {
   return world.farm.pickers.reduce((now, old) => {
     const player = now.players.find((each) => each.slot === old.slot);
     const picker = { ...old, wait: old.wait - seconds, since: old.since + seconds };
-    if (!player || player.hp === 0 || !picker.holding) {
+    // The server hears only presses and releases, so hands taken by food must end the hold as well.
+    if (!player || player.hp === 0 || player.carrying || player.chopping || !picker.holding) {
       const pickers = now.farm.pickers.filter((each) => each.slot !== old.slot);
       return picker.since > PICK.streakSeconds ? { ...now, farm: { ...now.farm, pickers } } : withPicker(now, { ...picker, holding: false });
     }

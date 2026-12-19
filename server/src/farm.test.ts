@@ -343,6 +343,20 @@ test("a ping on the map reaches the partner, while a heartbeat is only answered"
   expect(events).toEqual([{ type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 9 }]);
 });
 
+test("a player who drops out while holding E to pick comes back not picking, and the save holds no such grip", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  const inside = farm as unknown as { world: World };
+  const grip = { slot: 0, holding: true, wait: 0, streak: 0, since: 0 } as const;
+  inside.world = { ...inside.world, farm: { ...inside.world.farm, pickers: [grip] } };
+
+  leave(ann);
+  leave(bob);
+
+  expect(inside.world.farm.pickers.some(({ holding }) => holding)).toBe(false);
+  expect((saved.get("save") as { farm: World["farm"] }).farm.pickers.some(({ holding }) => holding)).toBe(false);
+});
+
 test("a player who drops out in the middle of a roll comes back standing still", () => {
   const ann = join("ann");
   join("bob");

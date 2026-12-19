@@ -53,6 +53,27 @@ describe("picking", () => {
     expect(picks.map(({ extra }) => extra)).toEqual([0, 0, 1, 0]);
   });
 
+  test("hands taken by a dish or a pot stop the picking, as if E were let go", () => {
+    const world = field([5, ripe("carrot")], [6, ripe("tomato")], [1, ripe("tomato")]);
+    const picking = startPicking(world, playerIn(world, 0), 5);
+    const dish = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, carrying: { dish: "soup", cooked: true } as const } : each)) };
+    const pot = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, chopping: { dish: "soup", seconds: 0 } as const } : each)) };
+    for (const busy of [dish, pot]) {
+      let later = busy;
+      for (let tick = 0; tick < 20; tick += 1) later = stepPickers(later, 0.05);
+      expect(harvested(later).map(({ tile }) => tile)).toEqual([5]);
+      expect(later.farm.pickers.every(({ holding }) => !holding)).toBe(true);
+    }
+  });
+
+  test("pressing E again before the moment between picks is over picks nothing at once", () => {
+    const world = field([5, ripe("carrot")], [6, ripe("tomato")], [1, ripe("tomato")], [4, ripe("tomato")]);
+    let tapped = startPicking(world, playerIn(world, 0), 5);
+    for (let press = 0; press < 20; press += 1) tapped = startPicking(stopPicking(tapped, 0), playerIn(world, 0), 6);
+    expect(harvested(tapped)).toHaveLength(1);
+    expect(harvested(stepPickers(tapped, PICK.seconds))).toHaveLength(2);
+  });
+
   test("a quick press on the next crop keeps the streak; a slow one starts over", () => {
     const world = field([5, ripe("carrot")], [6, ripe("tomato")], [9, ripe("tomato")]);
     const once = stopPicking(startPicking(world, playerIn(world, 0), 5), 0);

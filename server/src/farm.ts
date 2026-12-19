@@ -1,6 +1,7 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
 import { vanArrives } from "../../shared/economy";
+import { stopPicking } from "../../shared/harvest";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -258,7 +259,7 @@ export class FarmServer extends Server<Env> {
     if (!this.world || !leaving) return;
     const still = { input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 }, knock: { x: 0, z: 0 }, roll: 0, queued: [] } as const;
     const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
-    this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
+    this.change(stopPicking({ ...this.world, players: this.world.players.filter((player) => player !== leaving) }, leaving.slot));
     this.away.set(session.token, { ...leaving, ...idle });
     if (this.world.players.length > 0) return;
     // An empty farm must not keep ticking: running time counts against the free plan.
