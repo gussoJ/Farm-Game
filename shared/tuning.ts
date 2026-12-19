@@ -51,6 +51,8 @@ export const TIMING = {
   most: 3,
   /** Moves that may wait at once. More start as they arrive. */
   waiting: 8,
+  /** Moves in line at once, waiting for a moment or not. Past these the newest takes the last place, so a flood cannot grow the line. */
+  line: 16,
 } as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
@@ -850,8 +852,12 @@ export const RAID_CROWS = 2;
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
-/** A pincer night: slugs through its second way in start this many seconds of crawling further out. */
+/** From this day, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
+export const FINAL_BOLD = { fromDay: 5, perDay: 1 } as const;
+/** A pincer night: slugs through its second way in start this many seconds of crawling further out, and go for the crops. */
 export const PINCER_LATE = 6;
+/** A pincer night brings this many times the usual slugs, since a pair must split or turn to meet them. */
+export const PINCER_COUNT = 0.8;
 /** A siege night: its slugs have this much of the usual health. */
 export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */
@@ -884,7 +890,7 @@ export const JOIN_LIMIT_MS = 10_000;
 export const SAVE_EVERY_MS = 30_000;
 /** Longest display name, in characters. */
 export const MAX_NAME_LENGTH = 16;
-/** Messages per second before a connection is cut off. Normal play stays well under this. */
-export const MAX_MESSAGES_PER_SECOND = 40;
+/** Messages per second before a connection is cut off. The fastest clicking while turning sends 30; walking, dodging and a connection that bunches messages up need the rest. */
+export const MAX_MESSAGES_PER_SECOND = 60;
 /** Longest client message the server will parse, in characters. */
 export const MAX_MESSAGE_LENGTH = 256;

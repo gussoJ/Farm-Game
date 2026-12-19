@@ -26,6 +26,11 @@ export function rememberFarm(code: string | null): void {
   else localStorage.setItem(LAST_KEY, code);
 }
 
+/** Only the tab that was playing goes straight back in. The same link in another tab would take that tab's seat, so it waits for Continue. */
+export function isReload(inAddress: string, playingInThisTab: string | null): boolean {
+  return inAddress === playingInThisTab;
+}
+
 export function codeInAddress(): string | null {
   return readFarmCode(new URL(location.href).searchParams.get("farm"));
 }

@@ -1,6 +1,6 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
 import type { FindKind, GameEvent, Point, Slot, Surprise, Weapon } from "../../../shared/state";
-import { BEETLE, COMPOST_HEAP, KITCHEN, SPITTER, WELL, WORKBENCH } from "../../../shared/tuning";
+import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
 
@@ -168,10 +168,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
 
 const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
 
-/** What follows an attack's warning when it lands, and how many seconds later, in the rules' own time. */
+/** What is sure to follow an event, and how many seconds later. A charge or a spit can still be called off, so audio.ts plays those when they come. */
 function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
-  if (event.type === "scraped") return { name: "charge", wait: BEETLE.scrapeSeconds };
-  if (event.type === "swelled") return { name: "spat", wait: SPITTER.swellSeconds };
   if (event.type === "crashed" && event.flipped) return { name: "flipped", wait: FLIP_WAIT };
   if (event.type === "slammed") return { name: "opened", wait: FLIP_WAIT };
   return null;

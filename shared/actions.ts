@@ -218,7 +218,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     case "ping":
       return ping(world, player, action);
     case "ready":
-      return world.farm.phase === "morning" ? changePlayer(world, player, { ready: action.ready }) : world;
+      // By day it is the vote to end the day early. Never at dusk or at night.
+      return world.farm.phase === "morning" || world.farm.phase === "day" ? changePlayer(world, player, { ready: action.ready }) : world;
     case "buy":
       return buySeeds(world, slot, action.crop, action.count);
     case "buyTech":

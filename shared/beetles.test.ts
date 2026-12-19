@@ -136,6 +136,16 @@ describe("Old Ironback", () => {
     expect(acts.indexOf("flipped")).toBeGreaterThan(acts.lastIndexOf("scrape"));
   });
 
+  test("after a charge that hit nothing, turns for a moment and charges again, quicker than a first scrape", () => {
+    const spent = BEETLE.chargeMeters / BEETLE.chargeSpeed;
+    const start = night([aBeetle({ x: -6, z: -6, act: "charge", since: spent, elite: true, charges: 1, hp: IRONBACK.hp, maxHp: IRONBACK.hp })]);
+
+    const acts = film(start, 1).map((frame) => beetleIn(frame).act);
+
+    expect(acts.filter((act) => act === "scrape").length / TICK_HZ).toBeCloseTo(IRONBACK.turnSeconds, 1);
+    expect(acts.at(-1)).toBe("charge");
+  });
+
   test("digs in and throws five clods in a ring, with room to walk between", () => {
     const start = night([aBeetle({ x: -6, z: -6, act: "dig", elite: true, angle: 0 })], { x: -2, z: -6 });
 

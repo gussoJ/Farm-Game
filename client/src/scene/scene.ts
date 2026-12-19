@@ -435,6 +435,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         pest.update([], CLEAR_SECONDS);
         pest.update([], CLEAR_SECONDS);
       }
+      // The title never draws a night, so nothing else would take its beetles, globs, warnings, bars and red glow away.
+      brutes.update([], [], CLEAR_SECONDS);
+      lobs.update(NO_PHASE2);
+      bars.update(NO_PHASE2, brutes.at, CLEAR_SECONDS);
+      telegraphs.update([], [], CLEAR_SECONDS);
+      omens.update("day", CLEAR_SECONDS);
+      ground.tick(0, 0);
       // The first lands every bolt, and the second takes the ones stuck in the ground.
       shots.update(CLEAR_SECONDS, []);
       shots.update(CLEAR_SECONDS, []);

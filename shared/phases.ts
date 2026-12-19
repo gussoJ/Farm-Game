@@ -132,7 +132,7 @@ function endDay(world: World): World {
   return {
     ...settled,
     farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
-    players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
+    players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null, ready: false })),
     events: [...settled.events, announced],
   };
 }

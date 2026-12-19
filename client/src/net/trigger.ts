@@ -21,6 +21,10 @@ export function createTrigger() {
     release(): void {
       held = false;
     },
+    /** Drops a click that waits, when the server will not take it either: made while down, say, or with full hands. */
+    forget(): void {
+      waiting = false;
+    },
     /** Call once a frame. Returns true when a shot goes off. `canFire` is false while dodging, downed, out of ammo and so on. */
     frame(now: number, canFire: boolean, cooldown: number): boolean {
       if (!held && !waiting) return false;

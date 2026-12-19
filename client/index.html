@@ -173,7 +173,7 @@
 
         <div id="right">
           <section id="purse" class="sign" aria-label="Shared money and crops">
-            <p class="money"><img class="coin" src="/assets/icons/coin.png" alt="Money" /><span id="money"></span><span id="gain" aria-hidden="true"></span></p>
+            <p class="money" data-card="Money. Both of you share it"><img class="coin" src="/assets/icons/coin.png" alt="Money" /><span id="money"></span><span id="gain" aria-hidden="true"></span></p>
             <ul id="stores"></ul>
           </section>
           <section id="order" aria-labelledby="order-title" hidden>
@@ -275,6 +275,33 @@
 
       <section id="stall" class="sign" aria-label="The shop at the crate" hidden>
         <button id="stall-close" aria-label="Close the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
+      </section>
+
+      <section id="board" class="sign" aria-labelledby="board-title" hidden>
+        <header>
+          <h2 id="board-title">Notice board</h2>
+          <button id="board-close" aria-label="Close the notice board"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
+        </header>
+        <section class="pinned">
+          <h3>Today's order</h3>
+          <ul id="board-lines" class="order-lines"></ul>
+          <p id="board-van"></p>
+        </section>
+        <section>
+          <h3>Tonight</h3>
+          <p id="board-night"></p>
+          <p id="board-from"></p>
+        </section>
+        <section>
+          <h3>The shop</h3>
+          <p id="board-open"></p>
+          <ul id="board-shop"></ul>
+        </section>
+        <section>
+          <h3>Notices</h3>
+          <p id="board-none">News of the van and the workbench is pinned up here.</p>
+          <ol id="board-notices"></ol>
+        </section>
       </section>
 
       <div id="partner-arrow" class="pointer" hidden>

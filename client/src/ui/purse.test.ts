@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countToward } from "./purse";
+import { countToward, storeCard } from "./purse";
 
 test("money counts up over many frames and lands exactly on the amount", () => {
   let shown = 30;
@@ -24,4 +24,9 @@ test("it counts down the same way after spending, and never passes the amount", 
 
 test("a long gap between frames does not overshoot", () => {
   expect(countToward(0, 10, 60)).toBe(10);
+});
+
+test("a store's hover card says what it is for, and what its stars count once there are good or golden ones", () => {
+  expect(storeCard("carrot", { good: 0, golden: 0 })).toBe("Carrots in store, for cooking and crafting");
+  expect(storeCard("tomato", { good: 2, golden: 1 })).toBe("Tomatoes in store, for cooking and crafting. The stars count 2 good and 1 golden, worth more in a dish");
 });

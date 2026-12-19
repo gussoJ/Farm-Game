@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import type { GameEvent, Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
+import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
@@ -111,8 +111,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let stepBefore: Point = { x: 0, z: 0 };
   const movement = trackMovement(
     (input) => {
-      pressedAt ??= performance.now();
-      walker?.press(input, pressedAt);
+      const now = performance.now();
+      pressedAt ??= now;
+      walker?.press(input, now);
     },
     signal,
     (held) => walker?.setSprint(held, performance.now()),
@@ -156,6 +157,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     if (!started && self) controls.takeUp(self.tool);
     controls.resend();
+    // Only now can anything be sent: keys held through a lost connection, or changed during one, are still unknown to the server.
+    walker?.resend(movement.direction(), movement.sprinting(), performance.now());
     if (started) return;
     started = true;
     hud = createHud({
@@ -198,9 +201,6 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       enemyTracks = new Map();
       early.clear();
       walker = self ? createWalker(self, now, act) : null;
-      // Keys may already be held when a dropped connection comes back.
-      walker?.press(movement.direction(), now);
-      walker?.setSprint(movement.sprinting(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
@@ -279,7 +279,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
-    const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
+    walker.calm(isCalm(view));
+    const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
     const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };
@@ -303,7 +304,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
     if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
+    // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
+    if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner, view) });
@@ -320,7 +322,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
-    audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);
+    audio.setNight(status === "connected" ? view : null);
     scene.render({
       seconds,
       self: self.slot,

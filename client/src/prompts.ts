@@ -7,11 +7,12 @@ import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 import { CROP_IDS } from "./recipe";
 import { isInAFight, sightedEnemies } from "./ui/lessons";
+import { BOARD_AT, canReadBoard } from "./ui/board";
 import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
@@ -60,7 +61,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "refill":
       return tap("Refill the can");
     case "bell":
-      return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
+      return { text: "Ring: ready for night", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "finish":
       return { ...tap("Finish it"), urgent: true };
     case "harvest": {
@@ -159,7 +160,7 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
   if (distance(player, COMPOST_HEAP) <= COMPOST.reach) {
     return { ...hint(`Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. ${baskets(view.compost)}`), at: COMPOST_HEAP };
   }
-  if (view.phase === "day" && !vanHasLeft(view) && distance(player, WELL) <= WELL_REACH) return { ...hint("The bell rings once the van has gone"), at: WELL };
+  if (canReadBoard(view, player)) return { ...tap("Read the notice board"), at: BOARD_AT };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);

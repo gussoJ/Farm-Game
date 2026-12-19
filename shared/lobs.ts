@@ -30,7 +30,9 @@ export function stepLobs(moved: Moved, seconds: number): Moved {
     .filter((lob) => lob.kind === "glob")
     .map((lob, index) => ({ id: moved.farm.nextId + index, kind: "spit", ...lob.to, radius: SPITTER.globRadius, seconds: SPITTER.puddleSeconds, dries: moved.farm.secondsLeft - SPITTER.puddleSeconds }));
   const events: GameEvent[] = landed.map((lob) => ({ type: "splashed", id: lob.id, kind: lob.kind, ...lob.to }));
-  const farm = { ...moved.farm, lobs: flown.filter((lob) => !landed.includes(lob)), patches: [...patches, ...puddles], nextId: moved.farm.nextId + puddles.length };
+  // The same list while none lands, since snapshots send patches only when the list itself changes.
+  const wet = puddles.length > 0 ? [...patches, ...puddles] : patches;
+  const farm = { ...moved.farm, lobs: flown.filter((lob) => !landed.includes(lob)), patches: wet, nextId: moved.farm.nextId + puddles.length };
   const next = { farm, events: [...moved.events, ...events], hazards: [...moved.hazards, ...landed.map(landing)] };
   return landed.reduce(jammed, next);
 }

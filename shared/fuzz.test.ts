@@ -143,7 +143,8 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
     { type: "place", item: dice.pick(["wall", "wall", "turret", "sprinkler"]), square },
     { type: "pickUp", square: dice.pick([square, ...farm.structures.map((each) => each.square)]) },
     { type: "ping", ...enemy },
-    { type: "ready", ready: true },
+    // By day this is the vote for night: taken back here, or random players would end every day before they cook.
+    { type: "ready", ready: farm.phase === "morning" },
     { type: "buy", crop: dice.pick<SeedId>([crop, "marigold", "thornbush", "puffball"]), count: dice.below(5) },
     { type: "buyTech", tech: dice.pick(["bigCan", "quickStove", "sprinkler", "turret"]) },
   ]);

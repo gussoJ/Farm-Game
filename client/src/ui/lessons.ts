@@ -115,7 +115,8 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     return isWeapon(tool) ? line("shoot", "Click", "Hold to shoot") : line("shoot", "3", "Take the Seed Shooter");
   },
   dodge: (view, self) => (hungry(view).some((enemy) => distance(enemy, self) < DODGE_CLOSE) ? line("dodge", "Space", "Dodge out of the way") : null),
-  bell: (view) => (vanHasLeft(view) ? line("bell", "E", "Ring for the evening", spot(WELL)) : null),
+  // Taught once the van has gone, when there is nothing left to wait for.
+  bell: (view, self) => (vanHasLeft(view) && !self.ready ? line("bell", "N", "Ready for night. Or ring the bell", spot(WELL)) : null),
   ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
   finds(view, self) {
     const find = nearest(self, view.finds);

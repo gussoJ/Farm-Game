@@ -7,6 +7,8 @@ export type Track = "calm" | "tense";
 interface Deck {
   /** Plays from the beginning, whatever it was doing. */
   readonly startOver: () => void;
+  /** Stops where it is, or goes on from there. Only for a track that costs something while nobody hears it. */
+  readonly setPlaying?: (isPlaying: boolean) => void;
 }
 
 /** Picked by the owner. Where they come from is on the credits screen and in docs/PROGRESS.md. */
@@ -15,6 +17,8 @@ const NIGHT = "/assets/music/night.m4a";
 
 /** Time constant of the change from one track to the other, in seconds. It is all but done after three of these. */
 const CROSSFADE = 1.5;
+/** Seconds after which a track that fades out is too quiet to hear, so it can stop without a cut. */
+const FADED = CROSSFADE * 5;
 /** How loud the music is with its slider all the way up. Keeps it below the sounds that mean something. */
 const LEVEL = 0.35;
 
@@ -60,6 +64,11 @@ function playStream(context: AudioContext, output: AudioNode): Deck {
       mediaElement.currentTime = 0;
       mediaElement.play().catch(complain(NIGHT));
     },
+    // A stream that plays is fetched and decoded, heard or not.
+    setPlaying: (isPlaying) => {
+      if (isPlaying) mediaElement.play().catch(complain(NIGHT));
+      else mediaElement.pause();
+    },
   };
 }
 
@@ -70,12 +79,18 @@ const openDeck: OpenDeck = (context, track, output) => (track === "calm" ? playR
 export function createMusic(settings: SettingsStore, open: OpenDeck = openDeck) {
   let decks: readonly (Deck & { readonly track: Track; readonly gain: GainNode; readonly context: AudioContext })[] = [];
   let phase: Phase | null = null;
+  let stopping: ReturnType<typeof setTimeout> | undefined;
+  const isHeard = (track: Track): boolean => phase !== null && trackFor(phase) === track && !document.hidden;
 
   function crossfade(): void {
-    for (const { track, gain, context } of decks) {
-      const isHeard = phase !== null && trackFor(phase) === track && !document.hidden;
-      gain.gain.setTargetAtTime(isHeard ? 1 : 0, context.currentTime, CROSSFADE);
+    clearTimeout(stopping);
+    for (const { track, gain, context, setPlaying } of decks) {
+      gain.gain.setTargetAtTime(isHeard(track) ? 1 : 0, context.currentTime, CROSSFADE);
+      if (isHeard(track)) setPlaying?.(true);
     }
+    stopping = setTimeout(() => {
+      for (const { track, setPlaying } of decks) if (!isHeard(track)) setPlaying?.(false);
+    }, FADED * 1000);
   }
 
   function startOver(track: Track): void {
