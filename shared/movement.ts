@@ -1,5 +1,5 @@
 import { clampToOpen } from "./world";
-import { distance, type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
+import { distance, type Farm, type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
 import {
   CONTACT_GAP,
   DOWNED_SPEED,
@@ -36,6 +36,9 @@ export const puddlesOf = (patches: World["farm"]["patches"]): readonly Puddle[] 
 /** A dodge goes through a puddle at full speed. */
 const isWading = (player: Player, puddles: readonly Puddle[]): boolean =>
   player.roll === 0 && puddles.some((puddle) => Math.hypot(player.x - puddle.x, player.z - puddle.z) <= puddle.radius);
+
+/** By day nothing hunts anyone, so running is free. The dodge still costs. */
+export const isCalm = ({ phase }: Pick<Farm, "phase">): boolean => phase !== "night";
 
 /** A numbered move or dodge, as sent by the client. */
 export type Move = MoveInput & { readonly seq: number; readonly roll: boolean; readonly sprint?: boolean; readonly after?: number };
@@ -190,7 +193,7 @@ function settleLag({ lag, lagWanted }: Player): number {
 }
 
 /** One whole tick of the move under way: walking, dodging, knockback and stamina. Waiting moves wait. */
-export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []): Player {
+export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = [], calm = false): Player {
   const walking = velocityOf(player);
   const share = isWading(player, puddles) ? SPITTER.puddleSlow : 1;
   const velocity = share === 1 ? walking : { x: walking.x * share, z: walking.z * share };
@@ -198,7 +201,7 @@ export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES, pud
   const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
   const { x, z } = slide(player, by, solids);
   const knock = { x: player.knock.x - knocked.x, z: player.knock.z - knocked.z };
-  const spent = isSprinting(player) ? STAMINA.sprint * TICK : 0;
+  const spent = !calm && isSprinting(player) ? STAMINA.sprint * TICK : 0;
   const breath = breathe(player, spent);
   const moved: Player = {
     ...player,
@@ -225,10 +228,10 @@ function dueIn({ queued, roll, moveTicks }: Player): number | null {
 }
 
 /** A move started when it began: possibly between two ticks, from wherever the player was by then. */
-function startWaiting(player: Player, due: number, solids: readonly Box[], puddles: readonly Puddle[]): Player {
+function startWaiting(player: Player, due: number, solids: readonly Box[], puddles: readonly Puddle[], calm: boolean): Player {
   const [next, ...rest] = player.queued;
   if (!next) return player;
-  const ahead = stepTick(player, solids, puddles);
+  const ahead = stepTick(player, solids, puddles, calm);
   // Part of the tick's way, stopping at solids: straight across would cut a corner the whole tick goes round.
   const { x, z } = slide(player, { x: (ahead.x - player.x) * due, z: (ahead.z - player.z) * due }, solids);
   return begin({ ...player, x, z, queued: rest }, next);
@@ -247,18 +250,18 @@ export interface Began {
  * Plays `ticks` of time: whole ticks of each move, and every waiting move at its moment, even between ticks.
  * The server plays one tick at a time; the client plays from the server's word up to now, with the same result.
  */
-export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []) {
+export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = [], calm = false) {
   let state = player;
   let left = inMillionths(ticks);
   const began: Began[] = [];
   for (;;) {
     const due = dueIn(state);
     if (due !== null && due < 1 && due <= left) {
-      state = startWaiting(state, due, solids, puddles);
+      state = startWaiting(state, due, solids, puddles, calm);
       left = inMillionths(left - due);
       began.push({ seq: state.moveSeq, at: ticks - left });
     } else if (left >= 1) {
-      state = stepTick(state, solids, puddles);
+      state = stepTick(state, solids, puddles, calm);
       left -= 1;
     } else {
       return { state, left, began };
@@ -270,8 +273,8 @@ export function advance(player: Player, ticks: number, solids: readonly Box[] = 
  * One server tick of one player. A move that began between ticks leaves this player a part of a tick behind the
  * server's clock, kept in `phase` and made up later.
  */
-export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = []): Player {
-  const { state, left } = advance(player, 1 + player.phase, solids, puddles);
+export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES, puddles: readonly Puddle[] = [], calm = false): Player {
+  const { state, left } = advance(player, 1 + player.phase, solids, puddles, calm);
   return { ...state, phase: left };
 }
 
@@ -302,7 +305,7 @@ function startLate(world: World, player: Player, move: Move & { readonly after: 
   // A hit since then is not played again.
   if (!was || was.hp !== player.hp) return null;
   const ways = [enqueue({ ...player, ...movementOf(was) }, move)];
-  for (let tick = 0; tick <= index; tick += 1) ways.unshift(stepPlayer(ways[0] ?? player, solids, puddlesOf(world.farm.patches)));
+  for (let tick = 0; tick <= index; tick += 1) ways.unshift(stepPlayer(ways[0] ?? player, solids, puddlesOf(world.farm.patches), isCalm(world.farm)));
   const [now, ...before] = ways;
   const rewritten = trail.map((players, at) => {
     const then = before[at];
@@ -376,7 +379,7 @@ function crowded(players: readonly Player[]): readonly Player[] {
 
 /** One tick of everyone's moves, remembering the last few for moves that arrive late. A dodge begun says so. */
 function moveOnce(world: World, solids: readonly Box[]): World {
-  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : stepPlayer(player, solids, puddlesOf(world.farm.patches))));
+  const players = mapChanged(crowded(world.players), (player) => (isAtRest(player) ? player : stepPlayer(player, solids, puddlesOf(world.farm.patches), isCalm(world.farm))));
   const rolled: GameEvent[] = players.flatMap((player, index) =>
     player.roll > 0 && player.moveSeq !== world.players[index]?.moveSeq ? [{ type: "rolled", slot: player.slot }] : [],
   );
