@@ -91,7 +91,8 @@ export class FarmServer extends Server<Env> {
     const farm = upgradeFarm(save.farm);
     // Keeps the old save, so the game can go back to its previous version without losing farms.
     if (farm !== save.farm) await this.ctx.storage.put(`save-before-version-${farm.version}`, save);
-    this.world = { farm, players: [], shots: [], events: [] };
+    // Nobody is here to hold E after a restart, so a grip saved mid-pick must not pick by itself.
+    this.world = { farm: { ...farm, pickers: [] }, players: [], shots: [], events: [] };
     this.seats = save.seats;
   }
 

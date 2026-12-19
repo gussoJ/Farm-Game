@@ -22,7 +22,7 @@ import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { squareAt } from "../../shared/field";
 import { isInside } from "../../shared/movement";
-import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { newFarm, newPlayer, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -288,6 +288,15 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   expect(welcome.slot).toBe(1);
   expect(welcome.view.phase).toBe("day");
   expect(welcome.view.tiles[2]?.crop).toBe("carrot");
+});
+
+test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
+  const grip = { slot: 0, holding: true, wait: 0, streak: 2, since: 0.1, queued: 3 } as const;
+  saved.set("save", { farm: { ...newFarm(1), phase: "day", secondsLeft: 100, pickers: [grip] }, seats: {} });
+
+  farm = await boot();
+
+  expect((farm as unknown as { world: World }).world.farm.pickers).toEqual([]);
 });
 
 test("saves every thirty seconds during play, not every tick", () => {
