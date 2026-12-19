@@ -30,7 +30,7 @@ Each phase is about a day of agent work in three or four steps, and each step ca
 
 **What every phase keeps.**
 
-* New state goes in the slow part of the snapshot and in the welcome view, never in the header.
+* New state goes in a named part of the slow part of the snapshot (`book`, `goals`, `projects`, `cards`, `decor`, `stock`) and in the welcome view, never in the header. Each part is sent alone when it changed; the book only at dawn and dusk.
 * The dusk forecast stays one line; nights do not grow in bodies; health stops at day 20.
 * Nothing is paid in dishes, nothing built needs upkeep, no star is about walls.
 * No player sends a new kind of message more than a few times a day.
@@ -143,7 +143,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 18.3 | stated co-op goals | 7: standing nights. 6: guard |
 | 18.4 | shared farm record | 5 |
 | 18.5 | trophy display | 13: the board's shelf |
-| 19.1 | lifetime statistics and bests | 5 |
+| 19.1 | lifetime statistics and bests | 5, with structures built and wrecked and the dearest crop or dish |
 | 19.2 | a board on the farm | 5 |
 | 20.1 | three tiers of resources | **Left out:** money and three materials (the direction, section 44; the guide, section 25) |
 | 20.3 | lasting sinks | 9, 10, 14: buildings. 12: the trader. 13: decor |
@@ -164,15 +164,15 @@ Ids marked planned that pointed at the earlier phase 5 plan have moved: 3.9 to 9
 
 ## Hard to undo
 
-1. **What the save counts, and from when.** A day that was not counted never comes back, and the fourteen counter names stay in every save. Phase 5 freezes the list. It would be cheapest to let them ride in phase 4's save, version 6, before that goes live.
+1. **What the save counts, and from when.** A day that was not counted never comes back, and the nineteen counter names stay in every save. Phase 5 freezes the list. It would be cheapest to let them ride in phase 4's save, version 6, before that goes live.
 2. **Automation is built, not bought, and nothing built is fed.** The sprinkler line, carts and farmhand are stages at fixed spots: the well, the workbench, the kitchen, the broken cart, one home plot. Once farms own stages, going back means refunds and moving saves. Dropping the farmhand's feed follows the guide (section 20) against the direction (section 10).
-3. **The slow part of the snapshot.** Every phase from 5 on puts its state there. Changing that later means touching each of them.
+3. **The slow part of the snapshot.** Every phase from 5 on puts its state there, each in a named part of its own. Changing that later means touching each of them.
 4. **Seasons.** A farm that has lived a winter cannot have its seasons quietly taken away, and every balance number shifts with them. They are phase 14, behind the income check, and can still be refused until then.
 5. **The world stays 64 by 56 m and the materials stay three.** Exploring happens inside the fence. A bigger world later means new routes, camera, snapshots and saves.
 
 ## Questions for the owner
 
-1. May the fourteen counters go into phase 4's save (version 6) before it goes live? It adds fields to a phase that was to stay fixed and changes no rule. Without a yes, counting starts with phase 5.
+1. May the nineteen counters go into phase 4's save (version 6) before it goes live? It adds fields to a phase that was to stay fixed and changes no rule. Without a yes, counting starts with phase 5.
 2. Is it right that automation becomes building stages on fixed spots, and that the farmhand is never fed?
 3. Seasons: build them as phase 14 and decide for good after phase 13 has been played, or rule them out now?
 4. The world stays as it is and exploring stays inside the fence, which gives about 15 good hours instead of 30. Accept that, or should room for a second area be kept now?
