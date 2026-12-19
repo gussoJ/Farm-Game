@@ -51,6 +51,8 @@ export const TIMING = {
   most: 3,
   /** Moves that may wait at once. More start as they arrive. */
   waiting: 8,
+  /** Moves in line at once, waiting for a moment or not. Past these the newest takes the last place, so a flood cannot grow the line. */
+  line: 16,
 } as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;

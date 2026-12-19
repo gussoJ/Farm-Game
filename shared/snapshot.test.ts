@@ -5,7 +5,7 @@ import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, nearest, newFarm, newPlayer, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
@@ -265,6 +265,20 @@ test("mortar pulp is not sent again while it lies, only once when it dries", () 
 
   expect(sent).toEqual([0]);
   expect(view.patches).toEqual([]);
+});
+
+test("puddles are not sent again while a glob is in the air, only once when it lands", () => {
+  const glob = { id: 9, kind: "glob" as const, from: { x: -7, z: -6 }, to: { x: 0, z: -6 }, since: 0, seconds: SPITTER.flightSeconds, by: 5 };
+  let world = testWorld({ farm: { ...QUIET_NIGHT, lobs: [glob] } });
+  const sent: number[] = [];
+  for (let tick = 1; tick <= (SPITTER.flightSeconds + 0.5) * TICK_HZ; tick += 1) {
+    const next = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(world, next, tick);
+    if (snapshot?.patches) sent.push(snapshot.patches.length);
+    world = next;
+  }
+
+  expect(sent).toEqual([1]);
 });
 
 test("tonight's view names the beetles and spitters its squads bring, and Old Ironback as a beetle", () => {

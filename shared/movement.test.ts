@@ -223,4 +223,34 @@ describe("a move that says when it began", () => {
     expect(playerIn(tooLate, 0)).toMatchObject({ moveSeq: 2, moveTicks: 0, x: playerIn(running(10), 0).x });
     expect(playerIn(run(tooEarly, (TIMING.most + 1) * TICK), 0).moveSeq).toBe(2);
   });
+
+  test("that waits behind another move cannot name a moment that holds the line up", () => {
+    const early = applyAction(running(2), 0, { type: "move", ...LEFT, seq: 2, after: 3 });
+    const behind = applyAction(early, 0, { type: "move", ...RIGHT, seq: 3, after: 1e7 });
+
+    const later = playerIn(run(behind, 2 * (TIMING.most + 1) * TICK), 0);
+
+    expect(later).toMatchObject({ moveSeq: 3, queued: [] });
+  });
+
+  test("that waits behind a dodge starts within a few ticks of its end, whatever moment it names", () => {
+    const rolling = applyAction(testWorld({ one: OPEN }), 0, { type: "roll", x: 1, z: 0, seq: 1, after: 0 });
+    const behind = applyAction(rolling, 0, { type: "move", ...LEFT, seq: 2, after: 1e7 });
+
+    const later = playerIn(run(behind, (ROLL.ticks + TIMING.most + 1) * TICK), 0);
+
+    expect(later).toMatchObject({ moveSeq: 2, queued: [] });
+  });
+
+  test("in a flood does not grow the line, and the newest still has its turn", () => {
+    const newest = 1 + 5 * TIMING.line;
+    let world = applyAction(testWorld({ one: OPEN }), 0, { type: "roll", x: 1, z: 0, seq: 1, after: 0 });
+    for (let seq = 2; seq <= newest; seq += 1) world = applyAction(world, 0, { type: "move", ...LEFT, seq, after: 0 });
+
+    const { queued } = playerIn(world, 0);
+
+    expect(queued).toHaveLength(TIMING.line);
+    expect(queued.at(-1)?.seq).toBe(newest);
+    expect(playerIn(run(world, (ROLL.ticks + 1) * TICK), 0)).toMatchObject({ moveSeq: newest, queued: [] });
+  });
 });
