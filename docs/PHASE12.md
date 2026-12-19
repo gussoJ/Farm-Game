@@ -1,45 +1,46 @@
 # Phase 12: visitors and rare things
 
-Built on phases 5 and 7. Market day, the seed swap, the trader and the giant pumpkin come from the earlier phase 5 plan; the fertile plot, the old chest, the trader's own stock and the sports come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
+Built on phases 5 and 7. Market day, the seed swap, the trader and the giant pumpkin come from the earlier phase 5 plan; the fertile plot, the old chest, the trader's own stock and the sports come from `docs/LONGTERM.md`. The roadmap counts this phase as two days. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** twice a week a morning brings something nobody planned for, and once an evening one player says "come and look".
 
 ## 1. Day cards
 
-From day 12, at most one every three days, told on the morning screen in one line. Never two on a day, and none on the trader's day.
+From day 30, at most one every three days, told on the morning screen in one line. Never two on a day, and none on the trader's day.
 
 | Card | Rule |
 |---|---|
 | **Market day** | One dish pays half again as much today. |
 | **Seed swap** | Two crates of one rare seed lie at the fence farthest from the kitchen. |
 | **Fertile plot** | One plot's tiles count as soil +1 for two days. They look dark and crumbly. |
-| **Old chest** | From day 15, on bought land only: a mound to dig up (hold E for 2 s). Inside is a blueprint the farm lacks, or sport seeds. Gone at dusk. |
+| **Old chest** | From day 36, opened by the first piece of land bought, on bought land only: a mound to dig up (hold E for 2 s). Inside is a blueprint the farm lacks, or sport seeds. Gone at dusk. |
 
 * All four are gifts. Nothing breaks, and nothing has to be treated or repaired.
 * **Finds are better farther out.** A crate found on bought land holds 8 seeds, not 4. Walking out for it costs kitchen time, and that is the trade.
 
 ## 2. The trader
 
-Every sixth day from day 24. The van, repainted, comes back after its round and stands in the van's lane until dusk. E opens his own small shop there; the morning shop keeps its three tabs.
+Every sixth day from day 46. He has a spot of his own beside the van's lane and stands there from noon until dusk, so a late order never costs the visit. E opens his own small shop there; the morning shop keeps its three tabs.
 
 He takes money only. Three things each visit:
 
-* **One thing sold nowhere else**, in this order, then again from the top for whatever the farm still lacks:
+* **One thing sold nowhere else:** the first thing on this list that the farm lacks, so a visit missed costs six days and not forty-two. The days are the earliest. Until step 3 (the sports) is live he sells only the blueprints. A weapon blueprint bought here belongs to the player who bought it (own things, `docs/ROADMAP.md`); seeds and materials go to the shared stores.
 
 | Day | Thing | Price |
 |---|---|---|
-| 24 | *Frost bolt*, a crossbow blueprint: an enemy it hits walks 40% slower for 3 s | 200 |
-| 30 | quick carrot seeds (below) | 40 for 4 |
-| 36 | *Stink shell*, a mortar blueprint: the burst leaves a cloud for 3 s that does 6 a second to pests | 200 |
-| 42 | bursting tomato seeds | 60 for 4 |
-| 48 | *Burst shot*, a blunderbuss blueprint: each seed pops where it hits, 0.6 m | 200 |
-| 54 | hard pumpkin seeds | 80 for 4 |
-| 60 | *Bouncing pips*, a Seed Shooter blueprint: a seed bounces once off a wall, a rock or the fence | 150 |
+| 46 | *Frost bolt*, a crossbow blueprint: an enemy it hits walks 40% slower for 3 s | 200 |
+| 52 | quick carrot seeds (below) | 40 for 4 |
+| 58 | *Stink shell*, a mortar blueprint, opened by the first nest broken: the burst leaves a cloud for 3 s that does 6 a second to pests | 200 |
+| 64 | bursting tomato seeds | 60 for 4 |
+| 70 | *Burst shot*, a blunderbuss blueprint: each seed pops where it hits, 0.6 m | 200 |
+| 76 | hard pumpkin seeds, opened by the first shell wall built | 80 for 4 |
+| 82 | *Bouncing pips*, a Seed Shooter blueprint: a seed bounces once off a wall, a rock or the fence | 150 |
 
 * **2 of one material** for 60 money. With three stars and the loaded harvester it is the third way to get materials, and the dearest.
 * **A crate of rare seeds** (from phase 13, in turn with a piece of decor only he sells).
+* **Sport seeds, at every visit** once he has shown the kind. That is the use for money that does not run out: used up in the field, no upkeep, no new rule.
 
-A weapon still holds one blueprint at a time. A visit every sixth day also means that no six days up to day 60 pass without something new (the unlock table of phase 5).
+A weapon still holds one blueprint at a time. A visit every sixth day also means that no six days up to day 82 pass without something new (the unlock table of phase 5).
 
 ## 3. Sports
 
@@ -53,7 +54,7 @@ They come from the trader, the old chest and Granny Oak's contracts. Once the tr
 
 ## 4. Giant pumpkin
 
-A golden seed planted on a 2 by 2 block of tiles grows for 5 days and must be watered every day. At the van it is worth 300. Placed as a wall it is three times as strong as a pumpkin wall. Harvester pests want it most, so it also draws them away from everything else.
+A golden seed can be grown as a giant pumpkin instead of as its crop. It takes one tile, grows for 5 days and must be watered every day. It is not sold. Placed as a wall it is three times as strong as a pumpkin wall. A crop over four tiles would have touched harvest, crows, slugs, sprinklers, carts, soil and quality, so it was cut; selling one to the van is in `docs/IDEAS.md`. Harvester pests want it most, so it also draws them away from everything else.
 
 ## 5. What the player sees
 
@@ -63,14 +64,14 @@ A golden seed planted on a 2 by 2 block of tiles grows for 5 days and must be wa
 
 ## 6. Over the network and in the save
 
-* Today's card and the trader's stock are in the slow part (phase 5). A sport is one flag on a tile.
+* Today's card is in the `cards` part and the trader's stock is the `stock` part of the slow part (phase 5). A sport is one flag on a tile.
 * Version 14. Old tiles have no flag.
 * Art: the van's second paint, three plant variants, the chest. About 2 draw calls.
 
 ## 7. Order, each step can go live alone
 
 1. **Day cards and the better finds.**
-2. **The trader and his four blueprints.**
+2. **The trader and his four blueprints.** Blueprints only, until step 3 is live.
 3. **The sports.**
 4. **The giant pumpkin.**
 
