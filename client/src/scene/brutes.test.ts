@@ -1,7 +1,7 @@
 import { AnimationClip, Bone, BufferGeometry, Float32BufferAttribute, Group, type Material, MeshBasicMaterial, type Object3D, Skeleton, SkinnedMesh, Uint16BufferAttribute } from "three";
 import { expect, test, vi } from "vitest";
 import { type AnimatedModel, type Models, skinnedIn } from "../art/models";
-import { createBrutes } from "./brutes";
+import { createBrutes, throatGlow } from "./brutes";
 import type { SpitterState } from "./phase2";
 
 /** One triangle on one bone, with a throat and every animation a beetle or spitter plays. */
@@ -49,4 +49,12 @@ test("the spitter that is never shown is not on the farm: it has no place and no
 
   expect(shadow).not.toHaveBeenCalled();
   expect(brutes.group.children.every((each) => !each.visible)).toBe(true);
+});
+
+test("a spitter's throat smolders between spits, so it can be found in the dark, and the windup outshines that", () => {
+  const resting = [0, 0.3, 0.6, 0.9, 1.2].map((clock) => throatGlow(0, clock));
+
+  expect(Math.min(...resting)).toBeGreaterThan(0.1);
+  expect(Math.max(...resting)).toBeLessThan(0.5);
+  expect(throatGlow(1, 0.3)).toBe(1);
 });
