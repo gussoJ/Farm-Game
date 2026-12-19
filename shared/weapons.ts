@@ -10,6 +10,7 @@ import {
   mapChanged,
   nearest,
   type Player,
+  seatFarm,
   type Shot,
   type Tool,
   type Weapon,
@@ -107,19 +108,21 @@ export function pullTriggers(world: World, seconds: number): World {
     const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
     const empowered = Math.max(0, player.empowered - seconds);
     const { slot, x, z, angle } = player;
-    const weapon = isWeapon(player.tool) ? handOver(player.tool, farm.byproducts) : player.tool;
+    const own = seatFarm(farm, slot);
+    const weapon = isWeapon(player.tool) ? handOver(player.tool, own.byproducts) : player.tool;
     // The dry click tells the player why the Seed Shooter is suddenly in their hands.
     if (weapon !== player.tool) events.push({ type: "empty", slot });
-    const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
+    const gun = isWeapon(weapon) ? gunOf(weapon, own) : null;
     const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0;
     if (!isShooting || !isWeapon(weapon) || !gun) {
       const isSame = cooldown === player.cooldown && empowered === player.empowered && weapon === player.tool;
       return isSame ? player : { ...player, tool: weapon, cooldown, empowered };
     }
-    farm = { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) };
-    shots.push(...shotsFrom(player, weapon, empower(gun, player), seedsOf(weapon, farm)));
+    const spent = { ...own, byproducts: spendAmmo(weapon, own.byproducts) };
+    if (spent.byproducts !== own.byproducts) farm = seatFarm(spent, slot);
+    shots.push(...shotsFrom(player, weapon, empower(gun, player), seedsOf(weapon, own)));
     events.push({ type: "shot", slot, weapon, x, z, angle, distance: shotReach(player, weapon) });
-    const next = handOver(weapon, farm.byproducts);
+    const next = handOver(weapon, spent.byproducts);
     if (next !== weapon) events.push({ type: "empty", slot });
     return fired({ ...player, tool: next }, weapon, gun);
   });

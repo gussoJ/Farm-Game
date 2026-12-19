@@ -721,7 +721,7 @@ export interface Kit {
  * The farm as one seat owns it: `weapons` and `byproducts` are that seat's. For the second seat the two kits change places,
  * so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
  */
-export function seatFarm(farm: Farm, slot: Slot): Farm {
+export function seatFarm<T extends Kit & { readonly second: Kit }>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
   const { weapons, byproducts, second } = farm;
   return { ...farm, weapons: second.weapons, byproducts: second.byproducts, second: { weapons, byproducts } };

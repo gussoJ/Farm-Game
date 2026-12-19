@@ -146,6 +146,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       day: 12,
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
+      second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 } },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.

@@ -58,6 +58,7 @@ type Header = Pick<
   | "stoves"
   | "report"
   | "weapons"
+  | "second"
   | "tech"
   | "walls"
   | "slugsToCome"
@@ -120,10 +121,10 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
-  const { weapons, tech, walls, slugsToCome, crowsToCome, bell } = farm;
+  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
-    ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
+    ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
   };
 }
 
@@ -148,7 +149,9 @@ function headerChanged(before: Farm, after: Farm): boolean {
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
-  return newSecond || changed || keys.some((key) => before[key] !== after[key]);
+  // The second seat's kit is put together again whenever that seat acts, so only what is inside it counts.
+  const kit = before.second.weapons !== after.second.weapons || before.second.byproducts !== after.second.byproducts;
+  return newSecond || changed || kit || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */
