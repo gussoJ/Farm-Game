@@ -13,18 +13,20 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 3 | Farming with decisions: soil, compost, quality, neighbors, defensive plants, morning finds | 2 | built, being joined |
 | 4 | The farm that grows: land, special orders, six dishes, blueprints, boots and belts, three materials | 3 | rules half written; treated as fixed |
 | 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot | 4 | planned |
-| 6 | Nights that differ: rain, fog, wind, lantern, barrel, guard nights, easing after a bad night | 5 | planned |
-| 7 | Something to aim for: daily challenges, contracts from four regulars, lifetime goals | 5 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
-| 9 | Built over days: the project rule, water tower, workshop, kitchen | 7 | planned |
-| 10 | Machines with a catch: saboteur, harvest carts, farmhand, the lean | 8, 9 | planned |
-| 11 | Nests and kings: nest builder, Mole King, Nest Mother, wandering elite | 6, 8 | planned |
+| 11 | Nests and kings: nest builder, Mole King, Nest Mother, wandering elite | 8 | planned |
+| 6 | Nights that differ: rain, fog, wind, lantern, barrel, night tasks, easing after a bad night | 5 | planned |
+| 7 | Something to aim for: daily challenges, contracts from four regulars, lifetime goals | 5, 6 | planned |
+| 9 | Built over days: the project rule, water tower, workshop, kitchen | 5, 7 | planned |
+| 10 | Machines with a catch: saboteur, harvest carts, farmhand | 8, 9 | planned |
 | 12 | Visitors and rare things: day cards, the trader, sports, giant pumpkin | 5, 7 | planned |
 | 13 | A farm of your own: decor to place, earned pieces, trophies | 12 | planned |
-| 14 | The year: four seasons, the greenhouse | 7, 9 | planned, waits for the owner's yes |
-| 15 | The long nights: rungs with twists, never more health | 11, 13 | planned |
+| 14 | The year: four seasons, the greenhouse | 6, 7, 8, 9 | planned, waits for the owner's yes |
+| 15 | The long nights: rungs with twists, never more health | 6, 11, 13 | planned |
 
-Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9 and 12 are the fullest.
+**The rows are in the order they are built: 5, 8, 11, 6, 7, 9, 10, 12, 13, 14, 15.** The files keep their numbers. Pests and elites come before weather, as both the direction's list and the guide's section 26 have it, so a farm has new enemies even if the work stops early. Save versions follow the build order: phase 5 is version 7, then 8 is 8, 11 is 9, 6 is 10, 7 is 11, 9 is 12, 10 is 13, and 12 to 15 are 14 to 17.
+
+Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9 and 12 are two days each.
 
 **Five rules carry it.** The *book* (what the farm counts and has met), the *goal* (a counter, a target, a last day, a reward), the *project* (a site paid over days in three stages), the *card* (one thing told ahead for the day or the night) and the *calendar* (the season follows from the day). Most later content is rows for one of them.
 
@@ -38,8 +40,8 @@ Each phase is about a day of agent work in three or four steps, and each step ca
 
 **Three checks.**
 
-1. The unlock table (phase 5) fails if six farm days in a row before day 60 bring nothing new.
-2. The play script's pairs lose no more crops after a new pest than before it (phase 8 onward).
+1. The unlock table (phase 5) fails if six farm days in a row bring nothing new, and also if any three days in a row bring more than two new things (shop stock not counted).
+2. The play script's average and clumsy pairs stay inside the three bands of `docs/PHASE1.md` section 5 (crops lost, health lost, someone down). It is run for every new pest, card and rung (phase 8 onward).
 3. The average pair earns in winter at least 80% of what it earns in autumn (phase 14).
 
 **What a pair should be able to say.** A farm day is about ten minutes.
