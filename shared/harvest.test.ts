@@ -59,7 +59,7 @@ describe("picking", () => {
     const dish = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, carrying: { dish: "soup", cooked: true } as const } : each)) };
     const pot = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, chopping: { dish: "soup", seconds: 0 } as const } : each)) };
     for (const busy of [dish, pot]) {
-      let later = busy;
+      let later: World = busy;
       for (let tick = 0; tick < 20; tick += 1) later = stepPickers(later, 0.05);
       expect(harvested(later).map(({ tile }) => tile)).toEqual([5]);
       expect(later.farm.pickers.every(({ holding }) => !holding)).toBe(true);
