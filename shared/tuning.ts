@@ -214,6 +214,8 @@ export const SOIL = {
 } as const;
 /** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
 export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
+/** The notice board's signpost, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
+export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 export const COMPOST = {
   /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
   byproducts: 4,

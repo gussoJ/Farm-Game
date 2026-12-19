@@ -3,9 +3,9 @@ import { applyAction } from "./actions";
 import { doFarm, farmInteraction, sow } from "./farming";
 import { placeFinds } from "./finds";
 import { parseClientMessage } from "./protocol";
-import { EMPTY_TILE, type Farm, type Tile, type World } from "./state";
+import { distance, EMPTY_TILE, type Farm, type Tile, type World } from "./state";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SOIL, TILE_COUNT, WALL } from "./tuning";
+import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, KITCHEN_REACH, NOTICE_BOARD, SOIL, TILE_COUNT, WALL } from "./tuning";
 import { isBuildableGround, squareAt, squareCenter, tileCenter } from "./world";
 
 const at = tileCenter(5);
@@ -82,6 +82,13 @@ test("each morning two or three things lie on free open ground, mushrooms by the
     expect(finds.length).toBeLessThanOrEqual(FINDS.most);
     expect(nextId).toBe(bareFarm().nextId + finds.length);
     for (const find of finds) expect(isBuildableGround(squareAt(find) ?? -1, false, BUILD_CLEARANCE)).toBe(true);
+  }
+});
+
+test("nothing lies within reach of the notice board, so one E never both reads it and picks a find up", () => {
+  for (let seed = 1; seed < 2000; seed += 1) {
+    const { finds } = placeFinds({ ...bareFarm(), random: seed * 7907 });
+    for (const find of finds) expect(distance(find, NOTICE_BOARD)).toBeGreaterThan(KITCHEN_REACH + FINDS.reach);
   }
 });
 

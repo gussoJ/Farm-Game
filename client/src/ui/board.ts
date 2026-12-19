@@ -2,7 +2,7 @@ import { vanHasLeft } from "../../../shared/bell";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
 import { type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
-import { CROPS, DEFENSES, KITCHEN_REACH, TECH } from "../../../shared/tuning";
+import { CROPS, DEFENSES, KITCHEN_REACH, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
@@ -17,7 +17,7 @@ import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
 /** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
-export const BOARD_AT: Point = { x: 2.9, z: -11 };
+export const BOARD_AT: Point = NOTICE_BOARD;
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */
 export function canReadBoard(view: View, self: Player): boolean {
