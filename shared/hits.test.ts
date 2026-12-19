@@ -4,7 +4,7 @@ import { type Blow, isFromBehind, settleHits, strikeEnemy } from "./hits";
 import { flyShots } from "./shots";
 import type { Farm, Gun, Player, Shot, Slug, World } from "./state";
 import { gunOf } from "./weapons";
-import { aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
+import { aBeetle, aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { CROW, FINISH, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, WEAK_DAMAGE } from "./tuning";
 
 const SEED: Gun = { damage: SHOOTER.damage, cooldown: SHOOTER.cooldown, pierces: false, splash: 0, slowSeconds: 0, poise: SHOOTER.poise, armored: SHOOTER.armored };
@@ -78,6 +78,23 @@ describe("poise", () => {
 
     expect(at(-1.5).farm.slugs[0]?.staggered).toBe(POISE.stagger);
     expect(at(-3).farm.slugs[0]?.staggered ?? 0).toBe(0);
+  });
+
+  test("hits during a stagger take no poise, so a beetle that was shot all through it is not staggered again by the next hit", () => {
+    // The seed flies the way the beetle faces: into its soft back, where poise is taken in full.
+    const toStagger = Math.ceil(POISE.most.beetle / SHOOTER.poise);
+    const staggered = pelt(farmWith({ beetles: [aBeetle({ hp: 5000, maxHp: 5000 })] }), 4, toStagger).farm;
+    const nearlyOver = settleHits(staggered, POISE.stagger - 0.2);
+
+    const pelted = pelt(nearlyOver, 4, toStagger - 1).farm;
+    const up = settleHits(pelted, 0.5);
+    const after = pelt(up, 4, 1);
+
+    expect(staggered.beetles[0]?.staggered).toBe(POISE.stagger);
+    expect(pelted.beetles[0]?.poise).toBe(POISE.most.beetle);
+    expect(up.beetles[0]?.staggered).toBe(0);
+    expect(after.farm.beetles[0]?.staggered).toBe(0);
+    expect(after.events).toEqual([]);
   });
 });
 
