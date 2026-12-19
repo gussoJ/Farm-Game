@@ -47,6 +47,15 @@ describe("a lesson that was not done", () => {
     expect(memory.resting(9).has("ping")).toBe(true);
   });
 
+  test("skipped late on one farm, shows again from the first day of a new farm", () => {
+    const memory = createMemory(fakeStorage());
+
+    memory.skip("craft", 12);
+
+    expect(memory.resting(1).has("craft")).toBe(false);
+    expect(memory.resting(11).has("craft")).toBe(false);
+  });
+
   test("starts over when lessons are shown again", () => {
     const memory = createMemory(fakeStorage());
     memory.skip("walk", 1);
