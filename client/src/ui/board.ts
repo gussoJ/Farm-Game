@@ -16,8 +16,8 @@ import { createOrderLines } from "./orderCard";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
-/** Where the notice board stands: on the free ground between the stoves and the crate, out of reach of both. */
-export const BOARD_AT: Point = { x: 12.8, z: -11.8 };
+/** Where the notice board is read: the free ground between the stoves and the crate, out of reach of both. */
+export const BOARD_AT: Point = { x: 12.8, z: -10.8 };
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */
 export function canReadBoard(view: View, self: Player): boolean {
