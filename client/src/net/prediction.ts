@@ -60,26 +60,27 @@ export function createPrediction(start: Player, startedAt: number) {
   let puddles: readonly Puddle[] = [];
 
   /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
-  function replay(now: number, solids: readonly Box[], firing: boolean) {
+  function replay(now: number, solids: readonly Box[]) {
     // Moves the server holds back are ours, and our own record says best when each began.
     const queued = plans.map((move) => waiting(move, base.sprinting));
     const ticks = Math.max(0, (now - baseAt) / TICK_MS);
     // The kick starts on the first whole tick after the shot, or at once if the server's word is from after it.
     const split = kicked ? Math.max(0, Math.ceil((kicked.at - baseAt) / TICK_MS)) : ticks;
-    const played = split < ticks && kicked ? kickedAt(advance({ ...base, firing, phase: 0, queued }, split, solids, puddles), kicked.by, ticks - split, solids, split, puddles) : advance({ ...base, firing, phase: 0, queued }, ticks, solids, puddles);
+    // The trigger stays as the server last said: our own would stop or start a sprint in ticks already drawn.
+    const played = split < ticks && kicked ? kickedAt(advance({ ...base, phase: 0, queued }, split, solids, puddles), kicked.by, ticks - split, solids, split, puddles) : advance({ ...base, phase: 0, queued }, ticks, solids, puddles);
     for (const { seq, at } of played.began) starts.set(seq, baseAt + at * TICK_MS);
     return played;
   }
 
-  function draw(now: number, solids: readonly Box[], firing: boolean): Predicted {
-    const { state, left } = replay(now, solids, firing);
+  function draw(now: number, solids: readonly Box[]): Predicted {
+    const { state, left } = replay(now, solids);
     return { state, drawn: lerp(state, stepTick(state, solids, puddles), left) };
   }
 
   return {
     /** Adds a move or dodge pressed at `now`. Returns how many ticks into the move before it began, for the server. */
-    plan(move: Move, now: number, solids: readonly Box[], firing: boolean): number {
-      const { state, left } = replay(now, solids, firing);
+    plan(move: Move, now: number, solids: readonly Box[]): number {
+      const { state, left } = replay(now, solids);
       const before = plans.at(-1)?.seq ?? base.moveSeq;
       // Behind a move that has not started yet, such as the one after a dodge, it starts together with it.
       const after = state.moveSeq === before ? state.moveTicks + left : 0;
@@ -100,10 +101,10 @@ export function createPrediction(start: Player, startedAt: number) {
     },
 
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */
-    reconcile(server: Player, now: number, solids: readonly Box[], firing: boolean): void {
+    reconcile(server: Player, now: number, solids: readonly Box[]): void {
       // Sent before our next move reached it, but from after that move began: the server plays it again from then.
       if (isOvertaken(server, plans)) return;
-      const before = draw(now, solids, firing).drawn;
+      const before = draw(now, solids).drawn;
       // shortcut: a kick the server never sends back is dropped after KICK_MS, fine while kicks come one per shot.
       if (kicked && (server.knock.x !== 0 || server.knock.z !== 0 || now - kicked.at > KICK_MS)) kicked = null;
       const began = starts.get(server.moveSeq);
@@ -111,7 +112,7 @@ export function createPrediction(start: Player, startedAt: number) {
       base = server;
       baseAt = began === undefined ? now : began + server.moveTicks * TICK_MS;
       starts = new Map([...starts].filter(([seq, at]) => seq >= server.moveSeq || now - at < MEMORY_MS));
-      const after = draw(now, solids, firing).drawn;
+      const after = draw(now, solids).drawn;
       const dx = before.x - after.x;
       const dz = before.z - after.z;
       largest = Math.max(largest, Math.hypot(dx, dz));
@@ -119,11 +120,11 @@ export function createPrediction(start: Player, startedAt: number) {
     },
 
     /** Call once a frame. */
-    frame(now: number, solids: readonly Box[], firing: boolean): Predicted {
+    frame(now: number, solids: readonly Box[]): Predicted {
       const keep = Math.exp((-SMOOTHING_RATE * Math.max(0, now - drawnAt)) / 1000);
       drawnAt = now;
       offset = { x: offset.x * keep, z: offset.z * keep };
-      const { state, drawn } = draw(now, solids, firing);
+      const { state, drawn } = draw(now, solids);
       return { state, drawn: { x: drawn.x + offset.x, z: drawn.z + offset.z } };
     },
 

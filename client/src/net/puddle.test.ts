@@ -14,7 +14,7 @@ test("walking through a puddle is predicted as slowly as the server plays it, so
   const prediction = createPrediction(playerIn(testWorld({ one: WALKING }), 0), 0);
   prediction.wet(puddlesOf([PUDDLE]));
 
-  const predicted = prediction.frame(1000, [], false).state;
+  const predicted = prediction.frame(1000, []).state;
 
   expect(server.x).toBeLessThan(dry.x - 0.3);
   expect(predicted.x).toBeCloseTo(server.x, 3);

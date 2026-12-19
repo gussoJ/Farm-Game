@@ -111,8 +111,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let stepBefore: Point = { x: 0, z: 0 };
   const movement = trackMovement(
     (input) => {
-      pressedAt ??= performance.now();
-      walker?.press(input, pressedAt);
+      const now = performance.now();
+      pressedAt ??= now;
+      walker?.press(input, now);
     },
     signal,
     (held) => walker?.setSprint(held, performance.now()),
@@ -156,6 +157,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     if (!started && self) controls.takeUp(self.tool);
     controls.resend();
+    // Only now can anything be sent: keys held through a lost connection, or changed during one, are still unknown to the server.
+    walker?.resend(movement.direction(), movement.sprinting(), performance.now());
     if (started) return;
     started = true;
     hud = createHud({
@@ -198,9 +201,6 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       enemyTracks = new Map();
       early.clear();
       walker = self ? createWalker(self, now, act) : null;
-      // Keys may already be held when a dropped connection comes back.
-      walker?.press(movement.direction(), now);
-      walker?.setSprint(movement.sprinting(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
@@ -279,7 +279,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
-    const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
+    const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
     const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };
@@ -303,7 +303,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
     if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
+    // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
+    if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner, view) });

@@ -48,7 +48,7 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
   let nextTick = offset;
   for (let now = 0; now < totalMs; now += FRAME_MS) {
     sentAt = now;
-    for (const each of [walker, alone]) each.frame(now, solids, false);
+    for (const each of [walker, alone]) each.frame(now, solids);
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
       for (const each of [walker, alone]) {
         if (key === "roll") answers.push(each.roll(Math.PI / 2, now));
@@ -66,7 +66,7 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
       outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
     for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player, now);
-    path.push({ at: now, drawn: walker.frame(now, solids, false).drawn, alone: alone.frame(now, solids, false).drawn });
+    path.push({ at: now, drawn: walker.frame(now, solids).drawn, alone: alone.frame(now, solids).drawn });
   }
   return { path, server: playerIn(server, 0), rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
 }
