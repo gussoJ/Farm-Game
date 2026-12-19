@@ -14,13 +14,18 @@ interface FlashLook {
   /** Size at the first frame; it shrinks to `end` of that. */
   readonly size: number;
   readonly end: number;
+  /** Stays where the shot left, instead of riding a barrel that a big kick throws up past the farmer's head. */
+  readonly stays?: boolean;
 }
 
-/** The Seed Shooter spits a small quick star, the crossbow snaps a pale line across its string, the mortar blooms wide and red. */
-const LOOKS: Readonly<Record<Weapon, FlashLook>> = {
+type Flashing = Weapon | "blunderbuss";
+
+/** The Seed Shooter spits a small quick star, the crossbow snaps a pale line across its string, the mortar blooms wide and red, the blunderbuss roars a long gold fan. */
+const LOOKS: Readonly<Record<Flashing, FlashLook>> = {
   shooter: { spikes: 7, reach: 0.42, lean: 1, hot: new Color(PALETTE.cream).multiplyScalar(1.9), tip: new Color(PALETTE.gold).multiplyScalar(1.5), seconds: 0.05, size: 0.85, end: 0.5 },
   crossbow: { spikes: 4, reach: 0.5, lean: -1, hot: new Color(PALETTE.cream).multiplyScalar(1.8), tip: new Color(PALETTE.cream).multiplyScalar(1.1), seconds: 0.08, size: 1, end: 1.4 },
-  mortar: { spikes: 11, reach: 0.55, lean: 0.25, hot: new Color(PALETTE.gold).multiplyScalar(1.8), tip: new Color(PALETTE.red).multiplyScalar(1.4), seconds: 0.16, size: 1.5, end: 0.6 },
+  mortar: { spikes: 11, reach: 0.55, lean: 0.25, hot: new Color(PALETTE.gold).multiplyScalar(1.8), tip: new Color(PALETTE.red).multiplyScalar(1.4), seconds: 0.16, size: 1.5, end: 0.6, stays: true },
+  blunderbuss: { spikes: 13, reach: 0.95, lean: 0.85, hot: new Color(PALETTE.cream).multiplyScalar(2), tip: new Color(PALETTE.carrot).multiplyScalar(1.5), seconds: 0.11, size: 1.4, end: 0.75, stays: true },
 };
 
 /** A flat, spiky burst around +x, hot in the middle and colored at the tips. */
@@ -45,20 +50,21 @@ function star({ spikes, reach, lean, hot, tip }: FlashLook): BufferGeometry {
 
 /** The flash at the end of each player's weapon. It stays on the barrel while the player runs. */
 export function createMuzzleFlashes(muzzle: (slot: Slot, target: Vector3) => number) {
-  const shapes: Readonly<Record<Weapon, BufferGeometry>> = { shooter: star(LOOKS.shooter), crossbow: star(LOOKS.crossbow), mortar: star(LOOKS.mortar) };
+  const shapes: Readonly<Record<Flashing, BufferGeometry>> = { shooter: star(LOOKS.shooter), crossbow: star(LOOKS.crossbow), mortar: star(LOOKS.mortar), blunderbuss: star(LOOKS.blunderbuss) };
   const material = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   const flashes = PLAYER_SLOTS.map((slot) => {
     const mesh = new Mesh(shapes.shooter, material);
     mesh.visible = false;
-    const weapon: Weapon = "shooter";
-    return { slot, mesh, left: 0, weapon };
+    const weapon: Flashing = "shooter";
+    return { slot, mesh, left: 0, weapon, angle: 0 };
   });
   return {
     meshes: flashes.map(({ mesh }) => mesh),
-    show(slot: Slot, weapon: Weapon): void {
+    show(slot: Slot, weapon: Flashing): void {
       const flash = flashes.find((each) => each.slot === slot);
       if (!flash) return;
-      Object.assign(flash, { left: LOOKS[weapon].seconds, weapon });
+      // Placed now, before the shot's kick moves the barrel.
+      Object.assign(flash, { left: LOOKS[weapon].seconds, weapon, angle: muzzle(slot, flash.mesh.position) });
       flash.mesh.geometry = shapes[weapon];
     },
     update(seconds: number): void {
@@ -67,7 +73,7 @@ export function createMuzzleFlashes(muzzle: (slot: Slot, target: Vector3) => num
         mesh.visible = left > 0;
         if (left <= 0) continue;
         const look = LOOKS[weapon];
-        const angle = muzzle(slot, mesh.position);
+        const angle = look.stays === true ? flash.angle : muzzle(slot, mesh.position);
         const share = left / look.seconds;
         // Rolled around the barrel, so no two flashes look the same.
         mesh.rotation.set(Math.random() * 1.2 - 0.6, -angle, 0);

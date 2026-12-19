@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import type { Farm, Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { MORTAR, WORKBENCH } from "../../shared/tuning";
+import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -27,7 +27,7 @@ function setUp() {
     keys.release("mouse");
     window.dispatchEvent(new Event("pointerup"));
   };
-  return { keys, send, roll, game, controls, point, click };
+  return { keys, send, roll, game, controls, point, click, canvas };
 }
 
 test("after a reload the player still holds what they held", () => {
@@ -36,7 +36,20 @@ test("after a reload the player still holds what they held", () => {
   controls.takeUp("mortar");
   controls.resend();
 
-  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "tool", tool: "mortar" });
+  expect(send).toHaveBeenCalledWith({ type: "tool", tool: "mortar" });
+});
+
+test("when the server is heard again it is told the interact key is up, unless it is held, since it may have missed the release", () => {
+  const { keys, send, controls } = setUp();
+  const release = { type: "interact", down: false, tile: null, dish: null };
+
+  controls.resend();
+  expect(send).toHaveBeenCalledWith(release);
+
+  keys.press("KeyE");
+  send.mockClear();
+  controls.resend();
+  expect(send).not.toHaveBeenCalledWith(release);
 });
 
 test("pausing lets go of the interact key", () => {
@@ -64,16 +77,29 @@ test("tool keys work, but not while paused or after the game is left", () => {
 });
 
 describe("on the farm", () => {
-  const armed = { weapons: { crossbow: 1, mortar: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+  const armed = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
   function play(one: Partial<Player> = {}, farm: Partial<Farm> = armed) {
     const world = testWorld({ farm, one });
     const all = setUp();
     const self = playerIn(world, 0);
-    const frame = (now = 1000, changes: Partial<Farm> = {}) => all.controls.update({ ...viewOf(world, 0), ...changes }, self, self, now);
+    const frame = (now = 1000, changes: Partial<Farm> = {}, body: Partial<Player> = {}) =>
+      all.controls.update({ ...viewOf(world, 0), ...changes }, { ...self, ...body }, self, now);
     frame();
     all.send.mockClear();
     return { ...all, frame, self };
   }
+
+  test("E held through a lost connection is pressed again once the server is heard again, since the server starts from scratch", () => {
+    const { keys, send, frame, controls } = play({ x: WELL.x, z: WELL.z + 1, water: 0 });
+    keys.press("KeyE");
+    frame();
+    send.mockClear();
+
+    controls.resend();
+    frame();
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "interact", down: true }));
+  });
 
   test("pressing 3 again moves on to the next weapon, and 4 takes out something to build", () => {
     const { keys, send } = play();
@@ -107,7 +133,7 @@ describe("on the farm", () => {
   });
 
   test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
-    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9 }, weapons: { crossbow: 0, mortar: 0 } });
+    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9 }, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } });
     expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });
 
     keys.press("KeyQ");
@@ -119,7 +145,7 @@ describe("on the farm", () => {
     expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
     // Pressing once more must not spend crops on something nobody asked for, not even once it cannot get any better.
     expect(frame().craft).toBe("mortar");
-    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length } }).craft).toBe("mortar");
+    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length, blunderbuss: 0 } }).craft).toBe("mortar");
   });
 
   test("a double-click builds once, and a later click picks up", () => {
@@ -140,6 +166,108 @@ describe("on the farm", () => {
     frame(2000, built);
     expect(send).toHaveBeenLastCalledWith({ type: "pickUp", square });
     expect(self.hp).toBeGreaterThan(0);
+  });
+
+  test("a click sends where it aims once, and not again while neither the mouse nor the player has moved", () => {
+    const { controls, send, frame, point, click, self } = play();
+    controls.pick("shooter");
+    point({ x: self.x + 3, z: self.z });
+
+    for (const now of [2000, 2200]) {
+      click();
+      frame(now);
+      frame(now + 60);
+    }
+
+    expect(send.mock.calls.filter(([{ type }]) => type === "aim")).toHaveLength(1);
+  });
+
+  test("letting go just after a shot reaches the server a tick later, since the server fires up to a tick after the player sees the shot", () => {
+    const { controls, send, frame, click } = play();
+    controls.pick("shooter");
+    const letGo = { type: "shoot", down: false };
+    click();
+    expect(frame(1000).fired).toBe(true);
+
+    frame(1020);
+    expect(send).not.toHaveBeenCalledWith(letGo);
+
+    frame(1000 + 1000 / TICK_HZ);
+    expect(send).toHaveBeenCalledWith(letGo);
+  });
+
+  test("changing weapon just after a shot reaches the server a tick later, so it still fires the shot the player saw", () => {
+    const { controls, send, frame, click } = play();
+    controls.pick("shooter");
+    click();
+    expect(frame(1000).fired).toBe(true);
+    const crossbow = { type: "tool", tool: "crossbow" };
+
+    vi.stubGlobal("performance", { now: () => 1020 });
+    controls.pick("crossbow");
+    frame(1020);
+    expect(send).not.toHaveBeenCalledWith(crossbow);
+
+    frame(1000 + 1000 / TICK_HZ);
+    expect(send).toHaveBeenCalledWith(crossbow);
+  });
+
+  test("a trigger held through that change is told to the server only after the new weapon, or the server would let go of it", () => {
+    const { controls, send, frame, canvas } = play();
+    controls.pick("shooter");
+    canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
+    expect(frame(1000).fired).toBe(true);
+    send.mockClear();
+
+    vi.stubGlobal("performance", { now: () => 1020 });
+    controls.pick("crossbow");
+    frame(1020);
+    frame(1000 + 1000 / TICK_HZ);
+
+    expect(send.mock.calls).toEqual([[{ type: "tool", tool: "crossbow" }], [{ type: "shoot", down: true }]]);
+  });
+
+  test("a second of the fastest clicking while turning takes at most half of what the server allows, so walking, dodging and a bunched-up connection fit too", () => {
+    const { controls, send, frame, point, click, self } = play();
+    controls.pick("shooter");
+    send.mockClear();
+
+    for (let ms = 0; ms < 1000; ms += 20) {
+      point({ x: self.x + 3 * Math.cos(ms / 100), z: self.z + 3 * Math.sin(ms / 100) });
+      if (ms % 100 === 0) click();
+      frame(5000 + ms);
+    }
+
+    expect(send.mock.calls.length).toBeLessThanOrEqual(MAX_MESSAGES_PER_SECOND / 2);
+  });
+
+  test("a click made while down is forgotten, as the server forgets it, and does not go off when the player is helped up", () => {
+    const { controls, frame, click } = play({ hp: 0 });
+    controls.pick("shooter");
+    click();
+    expect(frame(1000).fired).toBe(false);
+
+    expect(frame(1020, {}, { hp: 1 }).fired).toBe(false);
+  });
+
+  test("a click made in a dodge goes off when the dodge ends", () => {
+    const { controls, frame, click } = play();
+    controls.pick("shooter");
+    click();
+    expect(frame(1000, {}, { roll: 3 }).fired).toBe(false);
+
+    expect(frame(1020).fired).toBe(true);
+  });
+
+  test("a click waiting for a dodge to end is dropped by switching weapons, as the server drops it", () => {
+    const { controls, frame, click } = play();
+    controls.pick("crossbow");
+    click();
+    frame(1000, {}, { roll: 3 });
+
+    controls.pick("shooter");
+
+    expect(frame(1020).fired).toBe(false);
   });
 
   test("a player who is down pings themselves, whatever the mouse is over", () => {

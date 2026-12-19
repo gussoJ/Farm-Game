@@ -1,3 +1,4 @@
+import { settleHits } from "./hits";
 import { flyShots } from "./shots";
 import { distance, type GameEvent, mapChanged, type Player, type World } from "./state";
 import { stepRepairs } from "./structures";
@@ -21,6 +22,7 @@ function revive(world: World, seconds: number): World {
 }
 
 export function stepCombat(world: World, seconds: number): World {
-  const shot = flyShots(fireTurrets(pullTriggers(world, seconds), seconds), seconds);
+  const settled = { ...world, farm: settleHits(world.farm, seconds) };
+  const shot = flyShots(fireTurrets(pullTriggers(settled, seconds), seconds), seconds);
   return stepRepairs(revive(shot, seconds), seconds);
 }

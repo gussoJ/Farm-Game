@@ -33,16 +33,31 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "killed":
     case "turretShot":
     case "burst":
+    case "blocked":
     case "pinged":
     case "windup":
     case "lunged":
     case "dived":
     case "dropped":
+    case "staggered":
+    case "finish":
+    case "ricochet":
+    case "scraped":
+    case "crashed":
+    case "raised":
+    case "slammed":
+    case "swelled":
+    case "splashed":
+    case "called":
       return event;
+    case "jammed":
+      return null;
     case "marked":
     case "stole":
       return tileCenter(event.tile);
     case "hurt":
+      return event.slot === slot ? self : partner;
+    case "perfectDodge":
       return event.slot === slot ? self : partner;
     case "interrupted":
     case "escaped":
@@ -90,7 +105,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
-const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar" };
+const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
 
 /** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
 function soundOf(event: GameEvent, { downed }: Ears): SoundName {
@@ -98,15 +113,44 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     case "shot":
       return SHOTS[event.weapon];
     case "hit":
+      if (event.armored) return "clink";
+      if (event.weak) return "weakHit";
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
-      return event.enemy === "crow" ? "crowKilled" : "killed";
+      return KILLED[event.enemy];
+    case "scraped":
+      return "scrape";
+    case "raised":
+      return "raise";
+    case "swelled":
+      return "swell";
+    case "splashed":
+      return event.kind === "clod" ? "clods" : "splashed";
+    // A glob gums up a turret's works with a dull clank.
+    case "jammed":
+      return "clink";
+    case "called":
+      return "queenCall";
+    // A seed off wood or stone: the same small tink as off a shell.
+    case "blocked":
+      return "clink";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     default:
       return event.type;
   }
 }
+
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
+
+/** What is sure to follow an event, and how many seconds later. A charge or a spit can still be called off, so audio.ts plays those when they come. */
+function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
+  if (event.type === "crashed" && event.flipped) return { name: "flipped", wait: FLIP_WAIT };
+  if (event.type === "slammed") return { name: "opened", wait: FLIP_WAIT };
+  return null;
+}
+/** Seconds after a crash before it lands on its back, or after a slam before its belly opens. */
+const FLIP_WAIT = 0.3;
 
 /** Everything to play for one event. */
 export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
@@ -120,5 +164,6 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
-  return [cue, ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  const follow = followOf(event);
+  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

@@ -1,6 +1,6 @@
 import { tileAt } from "../../../shared/field";
-import { type Crow, nearest, type Point, type Slug } from "../../../shared/state";
-import type { LoopName } from "./sounds";
+import { type Beetle, type Crow, type Lob, nearest, type Point, type Slug } from "../../../shared/state";
+import type { LoopName, SoundName } from "./sounds";
 
 /** Crows that just came in over the fence, or that dare to come back after a hit. */
 export function calling(before: readonly Crow[], now: readonly Crow[]): readonly Crow[] {
@@ -9,6 +9,51 @@ export function calling(before: readonly Crow[], now: readonly Crow[]): readonly
     const last = before.find((crow) => crow.id === id);
     return !last || (last.act === "flee" && act !== "flee");
   });
+}
+
+/** Beetles that just set off on a charge. The rules send no event for it, because a scrape can be staggered or cut short by a kill. */
+export function charging(before: readonly Beetle[], now: readonly Beetle[]): readonly Beetle[] {
+  if (before === now) return [];
+  return now.filter(({ id, act }) => act === "charge" && before.find((beetle) => beetle.id === id)?.act !== "charge");
+}
+
+/** Globs that just left a spitter. A swell that was stopped throws none. */
+export function spat(before: readonly Lob[], now: readonly Lob[]): readonly Lob[] {
+  if (before === now) return [];
+  return now.filter(({ id, kind }) => kind === "glob" && !before.some((lob) => lob.id === id));
+}
+
+interface Heard {
+  readonly crows: readonly Crow[];
+  readonly beetles: readonly Beetle[];
+  readonly lobs: readonly Lob[];
+}
+export interface NightSound {
+  readonly name: Extract<SoundName, "crowCall" | "charge" | "spat">;
+  readonly at: Point;
+}
+
+/**
+ * Remembers the last night seen and says what began since. A frame without the farm changes nothing, so a lost connection repeats no sound.
+ * The first frame after joining, or after `forget`, only shows what was already under way, so it is quiet.
+ */
+export function createNightEars() {
+  let last: Heard | null = null;
+  return {
+    hear(now: Heard | null): readonly NightSound[] {
+      if (!now) return [];
+      const before = last ?? now;
+      last = now;
+      return [
+        ...calling(before.crows, now.crows).map((at) => ({ name: "crowCall" as const, at })),
+        ...charging(before.beetles, now.beetles).map((at) => ({ name: "charge" as const, at })),
+        ...spat(before.lobs, now.lobs).map(({ from }) => ({ name: "spat" as const, at: from })),
+      ];
+    },
+    forget(): void {
+      last = null;
+    },
+  };
 }
 
 /** Where each sound of the night should be heard from right now: always the closest one, or null for silence. */

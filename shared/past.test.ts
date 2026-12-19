@@ -5,7 +5,8 @@ import { hurtPlayers, noteSeen } from "./past";
 import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
 import { aSlug, playerIn, testWorld } from "./testWorld";
-import { HIT, LAG, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
+import { FENCE_LINE } from "./world";
+import { HIT, LAG, PERFECT, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const SPOT = { x: 3, z: -5 } as const;
@@ -55,14 +56,20 @@ describe("a dodge in time on the player's screen", () => {
    * screen shows tick `pressedAt`. Their message carries `seen` and is applied in the step `lag` ticks after it.
    */
   function play(lag: number, pressedAt: number | null): Player {
+    return playWorld(lag, pressedAt).player;
+  }
+
+  function playWorld(lag: number, pressedAt: number | null) {
     let world = night({ lag, lagWanted: lag });
+    const events: World["events"][number][] = [];
     for (let step = 1; step <= HIT_TICK + LAG.most + 2; step += 1) {
       if (pressedAt !== null && step === Math.floor(pressedAt) + lag) {
         world = applyAction(world, 0, { type: "roll", x: 0, z: -1, seq: 1, seen: Math.floor(pressedAt) });
       }
-      world = tick(world, step === HIT_TICK ? [HAZARD] : []);
+      world = tick({ ...world, events: [] }, step === HIT_TICK ? [HAZARD] : []);
+      events.push(...world.events);
     }
-    return playerIn(world, 0);
+    return { player: playerIn(world, 0), events };
   }
 
   for (const lag of [0, 2, 5]) {
@@ -77,6 +84,20 @@ describe("a dodge in time on the player's screen", () => {
   test("too late does not save them", () => {
     expect(play(2, HIT_TICK + 1).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
   });
+
+  for (const lag of [0, 2, 5]) {
+    test(`just before the hit is perfect with ${lag} ticks of lag: stamina back, a stronger next shot, and an event`, () => {
+      const { player, events } = playWorld(lag, HIT_TICK - 0.1 * TICK_HZ);
+      const plain = playWorld(lag, HIT_TICK - 0.25 * TICK_HZ);
+
+      expect(events).toContainEqual({ type: "perfectDodge", slot: 0 });
+      expect(player.empowered).toBe(PERFECT.seconds);
+      // Both have had time to get their breath back by the end; the perfect one gets there first.
+      expect(player.stamina).toBeGreaterThanOrEqual(plain.player.stamina);
+      expect(plain.player.hp).toBe(PLAYER_MAX_HP);
+      expect(plain.events.map(({ type }) => type)).not.toContain("perfectDodge");
+    });
+  }
 });
 
 describe("measuring lag", () => {
@@ -107,6 +128,7 @@ describe("a player's shot", () => {
   const seed = (from: World): Shot => ({
     slot: 0,
     gun: { damage: SHOOTER.damage, cooldown: SHOOTER.cooldown, pierces: false, splash: 0, slowSeconds: 0 },
+    from: playerIn(from, 0),
     x: playerIn(from, 0).x,
     z: playerIn(from, 0).z,
     angle: 0,
@@ -127,11 +149,26 @@ describe("a player's shot", () => {
     expect(shot.events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
   });
 
+  test("flies over the fence and the log, and hits a slug right behind the fence", () => {
+    const at = (x: number, z: number, slugX: number): World => {
+      const world = night({ x, z });
+      return { ...world, farm: { ...world.farm, slugs: [aSlug({ id: 9, x: slugX, z })] }, shots: [{ ...seed(world), x, z, seconds: 0.5 }] };
+    };
+    const east = FENCE_LINE.east;
+
+    expect(flyShots(at(east - 2, 0, east + 1), 0.3).events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
+    // West of the log, flying east over it.
+    expect(flyShots(at(-15, 2.4, -10), 0.4).events).toContainEqual(expect.objectContaining({ type: "hit", id: 9 }));
+  });
+
   test("stops at an oak or a boulder, but flies on over the pond", () => {
     const at = (x: number, z: number): World => ({ ...night(), shots: [{ ...seed(night()), x, z, seconds: 0.5 }] });
 
     // West of the boulder, flying east.
-    expect(flyShots(at(10, 3), 0.5).shots).toEqual([]);
+    const stopped = flyShots(at(10, 3), 0.5);
+    expect(stopped.shots).toEqual([]);
+    expect(stopped.events).toMatchObject([{ type: "blocked", slot: 0, z: 3 }]);
+    expect(stopped.events[0]?.type === "blocked" && stopped.events[0].x).toBeCloseTo(11.5, 1);
     expect(flyShots(at(10, 11.4), 0.3).shots).toHaveLength(1);
   });
 });

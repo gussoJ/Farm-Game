@@ -50,7 +50,7 @@ const jobs = {
     kind: "farmer",
     file: find("Individual Characters/glTF/Farmer.gltf"),
     shooter: find("Individual Characters/glTF/Swat.gltf"),
-    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve"],
+    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve", "Kick_Right"],
     strides: ["Run", "Run_Back", "Run_Left", "Run_Right"],
   },
   "slug.glb": {
@@ -63,6 +63,10 @@ const jobs = {
     file: find("Flying/glTF/Pigeon.gltf"),
     clips: ["Fast_Flying", "Flying_Idle", "Headbutt", "HitReact", "Death"],
   },
+  "magpie.glb": { kind: "magpie", file: find("Flying/glTF/Pigeon.gltf"), clips: ["Fast_Flying", "Flying_Idle", "Headbutt", "HitReact", "Death"] },
+  "beetle.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"] },
+  "ironback.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"], shape: { horn: 1.2, chipped: true, old: true } },
+  "spitter.glb": { kind: "spitter", file: find("Big/glTF/Frog.gltf"), clips: ["Idle", "Walk", "Duck", "Punch", "HitReact", "Death"] },
 };
 
 const wanted = process.argv.slice(3);

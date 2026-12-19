@@ -1,0 +1,153 @@
+import { Color, Vector3 } from "three";
+import type { Point, Slot } from "../../../../shared/state";
+import type { Decals } from "../decals";
+import type { Phase2Event } from "../phase2";
+import { GLOWING, PUFFS, SOLID } from "./bursts";
+import type { createShake } from "./feel";
+import type { createMuzzleFlashes } from "./muzzle";
+import type { createNumbers } from "./numbers";
+import type { Particles } from "./particles";
+
+/** How strongly each thing shakes this player's view, from 0 to 1. */
+const SHAKE = { blunderbuss: 0.85, slam: 0.7, finish: 0.9, crash: 0.5 } as const;
+/** Meters above the ground: the middle of each, and where numbers start. */
+const MIDDLE = { beetle: 0.6, spitter: 0.55 } as const;
+const ABOVE = 1.2;
+/** A weak point's number is this much bigger again than a gold one. */
+const WEAK_SIZE = 1.45;
+/** How long the next shot glows in the barrel after a perfect dodge, in seconds, and glints a second. */
+const CHARGED = { seconds: 2, glints: 30 } as const;
+const PERFECT_HOLD = 0.15;
+const PUDDLE = { color: new Color(0x7fb34a), size: 1.9, strength: 0.7, life: 3 } as const;
+const PUSH = { hit: 1.4, kill: 2.2 } as const;
+
+interface Tools {
+  readonly solid: Particles;
+  readonly puffs: Particles;
+  readonly glowing: Particles;
+  readonly numbers: ReturnType<typeof createNumbers>;
+  readonly stains: Decals;
+  readonly shake: ReturnType<typeof createShake>;
+  readonly flashes: ReturnType<typeof createMuzzleFlashes>;
+  /** Holds the enemies and effects still for this long on this screen. */
+  readonly hold: (seconds: number) => void;
+  readonly muzzle: (slot: Slot, target: Vector3) => number;
+  /** Where a beetle or spitter is drawn. */
+  readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
+}
+
+type Struck = Extract<Phase2Event, { type: "struck" }>;
+type Felled = Extract<Phase2Event, { type: "felled" }>;
+
+/** What beetles, spitters, the blunderbuss and the new moves look like when they happen. */
+export function createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, hold, muzzle, enemyAt }: Tools) {
+  const at = new Vector3();
+  const push = new Vector3();
+  /** Seconds left of the glow in each player's barrel. */
+  const charged = new Map<Slot, number>();
+
+  const middleOf = (enemy: "beetle" | "spitter", id: number, fallback: Point): Vector3 => {
+    const { x, z } = enemyAt(enemy, id) ?? fallback;
+    return at.set(x, MIDDLE[enemy], z);
+  };
+  const toward = (angle: number, speed: number) => push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(speed);
+
+  /** A shot off armor clinks and sparks with no number; a weak point gets a big gold one and a rich burst. */
+  function struck(event: Struck): void {
+    middleOf(event.enemy, event.id, event);
+    toward(event.angle, PUSH.hit);
+    if (event.armored) {
+      glowing.emit(GLOWING.clink, at, push.multiplyScalar(-0.6));
+      return;
+    }
+    solid.emit(event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    glowing.emit(event.weak ? GLOWING.weak : GLOWING.impact, at);
+    numbers.add(event.damage, at.setY(ABOVE), event.weak, event.weak ? WEAK_SIZE : 1);
+  }
+
+  function felled(event: Felled, own: boolean): void {
+    middleOf(event.enemy, event.id, event);
+    toward(event.angle, event.finished ? PUSH.kill * 1.6 : PUSH.kill);
+    solid.emit(event.enemy === "beetle" ? SOLID.shell : SOLID.slimed, at, push);
+    puffs.emit(event.enemy === "beetle" ? PUFFS.thud : PUFFS.burp, at.setY(0.2));
+    glowing.emit(GLOWING.bang, at.setY(MIDDLE[event.enemy]));
+    if (event.finished) glowing.emit(GLOWING.weak, at);
+    if (own && event.finished) shake.add(SHAKE.finish);
+  }
+
+  function ground({ x, z }: Point): Vector3 {
+    return at.set(x, 0.2, z);
+  }
+
+  return {
+    react(event: Phase2Event, own: boolean): void {
+      switch (event.type) {
+        case "struck":
+          struck(event);
+          return;
+        case "felled":
+          felled(event, own);
+          return;
+        case "splashed":
+          solid.emit(SOLID.spit, ground(event));
+          puffs.emit(PUFFS.burp, at);
+          stains.add({ x: event.x, z: event.z, angle: Math.random() * Math.PI * 2, length: PUDDLE.size, width: PUDDLE.size, color: PUDDLE.color, strength: PUDDLE.strength, life: PUDDLE.life });
+          return;
+        case "slammed":
+          puffs.emit(PUFFS.shockwave, ground(event));
+          solid.emit(SOLID.dirt, at);
+          shake.add(SHAKE.slam);
+          return;
+        case "crashed":
+          solid.emit(SOLID.splinters, ground(event));
+          puffs.emit(PUFFS.thud, at);
+          glowing.emit(GLOWING.stars, at.setY(1.3));
+          shake.add(SHAKE.crash);
+          return;
+        case "ricochet":
+          glowing.emit(GLOWING.clink, at.set(event.x, MIDDLE.beetle, event.z));
+          return;
+        case "perfectDodge":
+          if (!own) return;
+          hold(PERFECT_HOLD);
+          charged.set(event.slot, CHARGED.seconds);
+          return;
+        case "finish":
+          return;
+      }
+    },
+    /** A ring of light at a perfect dodge. Everyone sees the ring; only the dodger's screen holds still. */
+    halo(spot: Point): void {
+      glowing.emit(GLOWING.halo, at.set(spot.x, 0.5, spot.z));
+    },
+    /** The blunderbuss goes off: a cloud of seed dust in a cone, and a big kick for the one who fired. */
+    blunderbuss(slot: Slot, own: boolean): void {
+      const angle = muzzle(slot, at);
+      flashes.show(slot, "blunderbuss");
+      charged.delete(slot);
+      puffs.emit(PUFFS.seedSmoke, at, toward(angle, 3.2));
+      solid.emit(SOLID.seeds, at, toward(angle, 5));
+      if (own) shake.add(SHAKE.blunderbuss);
+    },
+    /** A pumpkin pulp patch lands. */
+    pulp(spot: Point): void {
+      solid.emit(SOLID.pulp, ground(spot));
+    },
+    /** The glow is used up by the next shot. */
+    fired(slot: Slot): void {
+      charged.delete(slot);
+    },
+    update(seconds: number): void {
+      for (const [slot, left] of charged) {
+        if (left <= 0) {
+          charged.delete(slot);
+          continue;
+        }
+        charged.set(slot, left - seconds);
+        if (Math.random() > CHARGED.glints * seconds) continue;
+        muzzle(slot, at);
+        glowing.emit(GLOWING.charged, at);
+      }
+    },
+  };
+}

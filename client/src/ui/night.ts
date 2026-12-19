@@ -1,5 +1,7 @@
 import type { NightView, View } from "../../../shared/snapshot";
-import { distance, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
+import { entranceById } from "../../../shared/world";
+import type { Pixel } from "../scene/stage";
+import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -16,6 +18,8 @@ const WAYS_IN: Readonly<Record<string, { readonly name: string; readonly angle: 
   north: { name: "north", angle: -90 },
 };
 const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
+const ELITE_NAMES: Readonly<Record<EliteId, string>> = { ironback: "Old Ironback", queen: "The Magpie Queen" };
+const and = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}` : (words[0] ?? ""));
 
 export interface WaveLine {
   readonly text: string;
@@ -26,44 +30,52 @@ export interface WaveLine {
   readonly loud: boolean;
 }
 
-function fromWords(ways: readonly string[]): Pick<WaveLine, "from" | "angle"> {
-  const names = ways.map((way) => WAYS_IN[way]?.name ?? way);
-  const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}` : (names[0] ?? "");
-  return { from: `From the ${words}`, angle: WAYS_IN[ways[0] ?? ""]?.angle ?? null };
+/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names the beetles and spitters too. */
+function fromWords(ways: readonly string[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
+  const coming = brings.length > 0 ? `: ${and(brings)}` : "";
+  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 ? (WAYS_IN[ways[0] ?? ""]?.angle ?? null) : null };
 }
+
+const wayName = (way: string): string => WAYS_IN[way]?.name ?? way;
+/** How far above a way in that can be seen its mark floats, in pixels. */
+const MARK_LIFT = 56;
 
 /** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
 export function waveLine(phase: Phase, tonight: NightView | null): WaveLine | null {
   if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
-  const { waves, next, from, warning, kind } = tonight;
-  if (phase === "dusk") return { text: `${KIND_NAMES[kind]} tonight`, ...fromWords(from), loud: true };
+  const { waves, next, from, ways, warning, kind, elite, brings } = tonight;
+  const text = elite ? `${KIND_NAMES[kind]}, and ${ELITE_NAMES[elite]} comes tonight` : `${KIND_NAMES[kind]} tonight`;
+  if (phase === "dusk") return { text, ...fromWords(ways, brings), loud: true };
   if (warning) return { text: `Wave ${next + 1} of ${waves}`, ...fromWords(from), loud: true };
   return { text: `Wave ${Math.max(1, next)} of ${waves}`, from: null, angle: null, loud: false };
 }
 
+/** A night comes in by two ways at most, and one more is room to spare. */
+const MOST_WAYS = 3;
 /** With more enemies than this, there is always one to find without help. */
 const FEW = 3;
 /** Closer than this to the partner, and the partner sees it. In meters. */
 const PARTNER_SEES = 6;
 
 export interface NightNews {
-  readonly kind: "lull" | "left" | "leaving" | "dawn";
+  readonly kind: "left" | "leaving" | "dawn";
   readonly text: string;
 }
 
 const count = (many: number, name: string): string => `${many} ${name}${many === 1 ? "" : "s"}`;
 
-/** Where the night stands, when that cannot be seen on the farm: a lull between two waves, or how it is ending. */
+/** Where the night stands, when that cannot be seen on the farm: how it is ending. A lull between two waves has nothing to say. */
 export function nightNews(view: View): NightNews | null {
-  const { phase, slugs, crows, slugsToCome, crowsToCome } = view;
+  const { phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome } = view;
   if (phase !== "night") return null;
-  const enemies = [...slugs, ...crows];
-  const isClear = enemies.every(({ full }) => full);
-  if (slugsToCome + crowsToCome > 0) return isClear ? { kind: "lull", text: "Quiet for now. More are coming" } : null;
+  const enemies = [...slugs, ...crows, ...beetles, ...spitters];
+  // Beetles and spitters never leave full; they stay until beaten.
+  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length === 0;
+  if (slugsToCome + crowsToCome > 0) return null;
   if (enemies.length === 0) return { kind: "dawn", text: "All clear. Dawn is near" };
   if (isClear) return { kind: "leaving", text: enemies.length === 1 ? "The last one is leaving" : "The last ones are leaving" };
-  const kinds = [...(slugs.length > 0 ? [count(slugs.length, "slug")] : []), ...(crows.length > 0 ? [count(crows.length, "crow")] : [])];
-  return { kind: "left", text: `${kinds.join(" and ")} left` };
+  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"]];
+  return { kind: "left", text: `${and(groups.filter(([many]) => many > 0).map(([many, name]) => count(many, name)))} left` };
 }
 
 export interface Lost extends Point {
@@ -95,7 +107,7 @@ export function toPointAt(view: View, self: Point, partner: Point | undefined, i
 /** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
 function lineFor(view: View): WaveLine | null {
   const news = nightNews(view);
-  if (news && news.kind !== "lull") return { text: news.text, from: null, angle: null, loud: false };
+  if (news) return { text: news.text, from: null, angle: null, loud: false };
   return waveLine(view.phase, view.night);
 }
 
@@ -108,11 +120,18 @@ export function createNight() {
   const arrow = element("#night-note .from svg", SVGElement);
   const said = element("#night-said", HTMLElement);
   const arrows = createPointers("#enemy-arrow", FEW);
+  const marks = createPointers("#way-mark", MOST_WAYS);
   // Said once per change, because counting down every kill would talk over the fight.
   const say = onChange<string>((words) => {
     setText(said, words);
   });
-  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null): void => {
+  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null, screenAt: (spot: Point) => Pixel): void => {
+    const ways = view.phase === "dusk" ? (view.night?.ways ?? []) : [];
+    marks(ways.map((way) => {
+      const at = entranceById(way);
+      const seen = screenAt(at);
+      return { pointer: pointAt(at) ?? { x: seen.x, y: seen.y - MARK_LIFT, turn: 90 }, text: wayName(way) };
+    }));
     const line = lineFor(view);
     sign.classList.toggle("shown", line !== null);
     sign.classList.toggle("loud", line?.loud === true);
@@ -120,6 +139,7 @@ export function createNight() {
       setText(wave, line.text);
       setText(fromWords, line.from ?? "");
       from.hidden = line.from === null;
+      arrow.style.display = line.angle === null ? "none" : "";
       if (line.angle !== null) arrow.style.rotate = `${line.angle}deg`;
     }
     say(line?.loud ? `${line.text}. ${line.from ?? ""}` : "");

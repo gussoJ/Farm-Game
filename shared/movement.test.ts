@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
+import { type Box, isInside, isSafe, movePlayers, rollDirection, rollStage, stepPlayer, takeMove, walk } from "./movement";
 import { newPlayer, type Player, type World } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
-import { CONTACT_GAP, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
+import { CONTACT_GAP, FARM_HALF_SIZE, HEAVY_WALK, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TIMING } from "./tuning";
 
 const origin = { x: 0, z: 0 };
 const TICK = 1 / TICK_HZ;
 const OPEN = { x: 0, z: -2.5 };
 const RIGHT = { x: 1, z: 0, seq: 1, roll: false } as const;
 
-function ticks(player: Player, count: number): Player {
+function ticks(player: Player, count: number, solids?: readonly Box[]): Player {
   let now = player;
-  for (let tick = 0; tick < count; tick += 1) now = stepPlayer(now);
+  for (let tick = 0; tick < count; tick += 1) now = stepPlayer(now, solids);
   return now;
 }
 
@@ -88,6 +88,14 @@ describe("sprinting and stamina", () => {
 
     expect(speed(running)).toBeCloseTo(SPRINT_SPEED);
     expect(running.stamina).toBeCloseTo(STAMINA.max - STAMINA.sprint);
+  });
+
+  test("a mortar or blunderbuss in hand slows walking and running a little", () => {
+    const walking = ticks(takeMove(somebody({ tool: "blunderbuss" }), RIGHT), TICK_HZ);
+    const running = ticks(takeMove(somebody({ tool: "mortar" }), sprint), TICK_HZ);
+
+    expect(speed(walking)).toBeCloseTo(PLAYER_SPEED * HEAVY_WALK);
+    expect(speed(running)).toBeCloseTo(SPRINT_SPEED * HEAVY_WALK);
   });
 
   test("out of stamina the run becomes a walk, and the breath comes back only after resting", () => {
@@ -214,5 +222,53 @@ describe("a move that says when it began", () => {
 
     expect(playerIn(tooLate, 0)).toMatchObject({ moveSeq: 2, moveTicks: 0, x: playerIn(running(10), 0).x });
     expect(playerIn(run(tooEarly, (TIMING.most + 1) * TICK), 0).moveSeq).toBe(2);
+  });
+
+  test("that waits behind another move cannot name a moment that holds the line up", () => {
+    const early = applyAction(running(2), 0, { type: "move", ...LEFT, seq: 2, after: 3 });
+    const behind = applyAction(early, 0, { type: "move", ...RIGHT, seq: 3, after: 1e7 });
+
+    const later = playerIn(run(behind, 2 * (TIMING.most + 1) * TICK), 0);
+
+    expect(later).toMatchObject({ moveSeq: 3, queued: [] });
+  });
+
+  test("that waits behind a dodge starts within a few ticks of its end, whatever moment it names", () => {
+    const rolling = applyAction(testWorld({ one: OPEN }), 0, { type: "roll", x: 1, z: 0, seq: 1, after: 0 });
+    const behind = applyAction(rolling, 0, { type: "move", ...LEFT, seq: 2, after: 1e7 });
+
+    const later = playerIn(run(behind, (ROLL.ticks + TIMING.most + 1) * TICK), 0);
+
+    expect(later).toMatchObject({ moveSeq: 2, queued: [] });
+  });
+
+  test("in a flood does not grow the line, and the newest still has its turn", () => {
+    const newest = 1 + 5 * TIMING.line;
+    let world = applyAction(testWorld({ one: OPEN }), 0, { type: "roll", x: 1, z: 0, seq: 1, after: 0 });
+    for (let seq = 2; seq <= newest; seq += 1) world = applyAction(world, 0, { type: "move", ...LEFT, seq, after: 0 });
+
+    const { queued } = playerIn(world, 0);
+
+    expect(queued).toHaveLength(TIMING.line);
+    expect(queued.at(-1)?.seq).toBe(newest);
+    expect(playerIn(run(world, (ROLL.ticks + 1) * TICK), 0)).toMatchObject({ moveSeq: newest, queued: [] });
+  });
+
+  test("that begins between ticks while rounding a corner starts beside the corner, and cannot walk on through it", () => {
+    const box = { ...OPEN, halfWidth: 1, halfDepth: 0.5 };
+    const edge = { x: box.x + box.halfWidth + PLAYER_RADIUS, z: box.z + box.halfDepth + PLAYER_RADIUS };
+    const sprinting = ticks(takeMove(somebody(), { x: 1, z: -1, seq: 1, roll: false, sprint: true }), 3, []);
+    const step = sprinting.velocity.x * TICK;
+    // One tick from here ends just round the corner: along the long side first, then down the short one.
+    const rounding = { ...sprinting, x: edge.x - step + 0.01, z: edge.z + 0.01 };
+    const turning: Player = { ...rounding, queued: [{ seq: 2, x: 0, z: -1, roll: false, sprint: false, after: rounding.moveTicks + 0.5 }] };
+
+    const begun = stepPlayer(turning, [box]);
+    const later = ticks(begun, 10, [box]);
+
+    expect(isInside(stepPlayer(rounding, [box]), box, PLAYER_RADIUS)).toBe(false);
+    expect(begun.moveSeq).toBe(2);
+    expect(isInside(begun, box, PLAYER_RADIUS)).toBe(false);
+    expect(later.z).toBeGreaterThanOrEqual(edge.z);
   });
 });

@@ -110,7 +110,7 @@ function fromV2({ slugs, ...kept }: FarmV2): FarmV3 {
     ...kept,
     version: 3,
     slugs: slugs.map((slug) => ({ ...slug, slowed: 0 })),
-    weapons: { crossbow: 0, mortar: 0 },
+    weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -166,12 +166,26 @@ function fromV3(old: FarmV3): Farm {
   return endNight({ farm, players: [], shots: [], events: [] }, 0).farm;
 }
 
+function withPhase2(farm: Farm): Farm {
+  const saved: Partial<Pick<Farm, "patches" | "beetles" | "spitters" | "lobs">> & { readonly weapons: Partial<Farm["weapons"]> } = farm;
+  if (saved.weapons.blunderbuss !== undefined && saved.patches && saved.beetles && saved.spitters && saved.lobs) return farm;
+  return {
+    ...farm,
+    weapons: { ...farm.weapons, blunderbuss: saved.weapons.blunderbuss ?? 0 },
+    patches: saved.patches ?? [],
+    beetles: saved.beetles ?? [],
+    spitters: saved.spitters ?? [],
+    lobs: saved.lobs ?? [],
+  };
+}
+
 /** Brings a saved farm up to date, one version at a time. Throws on anything unknown, because guessing could destroy someone's farm. */
 export function upgradeFarm(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  if (version === 4) return saved as Farm;
-  if (version === 3) return fromV3(saved as FarmV3);
-  if (version === 2) return fromV3(fromV2(saved as FarmV2));
-  if (version === 1) return fromV3(fromV2(fromV1(saved as FarmV1)));
+  // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs.
+  if (version === 4) return withPhase2(saved as Farm);
+  if (version === 3) return withPhase2(fromV3(saved as FarmV3));
+  if (version === 2) return withPhase2(fromV3(fromV2(saved as FarmV2)));
+  if (version === 1) return withPhase2(fromV3(fromV2(fromV1(saved as FarmV1))));
   throw new Error(`Unknown save version ${String(version)}`);
 }

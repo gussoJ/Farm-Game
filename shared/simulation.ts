@@ -1,3 +1,6 @@
+import { stepBeetles } from "./beetles";
+import { stepLobs } from "./lobs";
+import { stepSpitters } from "./spitters";
 import { stepDay } from "./bell";
 import { stepCombat } from "./combat";
 import { stepKitchen } from "./kitchen";
@@ -13,7 +16,9 @@ import { BOTH_DOWN_CROPS_LOST, PLAYER_SLOTS } from "./tuning";
 
 function stepNight(world: World, seconds: number): World {
   const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
-  const { farm, events, hazards } = stepCrows(stepSlugs(start, world.players, seconds), seconds);
+  const ground = stepSpitters(stepBeetles(stepSlugs(start, world.players, seconds), world.players, seconds), world.players, seconds);
+  const thrown = stepLobs(ground, seconds);
+  const { farm, events, hazards } = stepCrows(thrown, seconds);
   return hurtPlayers({ ...world, farm, events: [...world.events, ...events] }, hazards);
 }
 

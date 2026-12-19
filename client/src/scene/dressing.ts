@@ -28,6 +28,8 @@ export const SCENES: readonly Prop[] = [
   prop("Table", 12.7, -13.4, [1.4, 0.78, 0.66]),
   prop("Herbs", 12.4, -13.4, [0.46, 0.5, 0.46], 0, 0.78),
   prop("WaterBarrel", 14.6, -13.2, [0.64, 0.86, 0.64]),
+  // The notice board, where the path from the well meets the kitchen (BOARD_AT in ui/board.ts).
+  prop("Signpost", 2.9, -11, [0.9, 1.9, 0.6]),
   // The plots: tools left between jobs, and a scarecrow that really is one.
   prop("Wheelbarrow", -9.6, -3.4, [1.5, 0.62, 0.72], 2.6),
   prop("WateringCan", 9.4, -3.3, [0.44, 0.5, 0.5], 1.1),

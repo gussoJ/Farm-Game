@@ -1,22 +1,37 @@
-import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Player, Slot, Slug, Structure, Tile, World } from "./state";
-import { WAVE_WARNING_SECONDS } from "./tuning";
+import type { Beetle, Crow, EliteId, EntranceId, Farm, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, Tile, World } from "./state";
+import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
 /** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
 export interface NightView {
   readonly kind: NightKind;
+  /** Tonight's elite, named at dusk. */
+  readonly elite: EliteId | null;
   readonly waves: number;
   readonly next: number;
   /** Where the next wave comes in. Empty once every wave has come. */
   readonly from: readonly EntranceId[];
+  /** Every way in of the whole night, each once, for dusk to name. */
+  readonly ways: readonly EntranceId[];
   /** The next wave comes within WAVE_WARNING_SECONDS. */
   readonly warning: boolean;
+  /** The heavier enemies coming tonight, for dusk to name. */
+  readonly brings: readonly Heavy[];
+}
+
+export type Heavy = "beetles" | "spitters";
+
+function heaviesOf({ waves }: Night): readonly Heavy[] {
+  const squads = waves.flatMap((wave) => wave.squads ?? []);
+  const beetles = squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback");
+  return [...(beetles ? ["beetles" as const] : []), ...(squads.some((squad) => squad.spitters > 0) ? ["spitters" as const] : [])];
 }
 
 function nightView(night: Night | null): NightView | null {
   if (!night) return null;
   const coming = night.waves[night.next];
   const { kind, next } = night;
-  return { kind, waves: night.waves.length, next, from: coming?.from ?? [], warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
+  const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
+  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: heaviesOf(night) };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */
@@ -61,6 +76,11 @@ export interface View extends Header {
   readonly structures: readonly Structure[];
   readonly slugs: readonly Slug[];
   readonly crows: readonly Crow[];
+  readonly beetles: readonly Beetle[];
+  readonly spitters: readonly Spitter[];
+  /** Globs and clods in the air. Each grows older on the client by itself. */
+  readonly lobs: readonly Lob[];
+  readonly patches: readonly Patch[];
   readonly players: readonly Player[];
 }
 
@@ -81,7 +101,16 @@ export interface Snapshot {
   readonly slugsGone?: readonly number[];
   readonly crows?: readonly Crow[];
   readonly crowsGone?: readonly number[];
-  /** Slugs and crows that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
+  readonly beetles?: readonly Beetle[];
+  readonly beetlesGone?: readonly number[];
+  readonly spitters?: readonly Spitter[];
+  readonly spittersGone?: readonly number[];
+  /** Lobs are sent once, when they come; they age by the ticks between snapshots. */
+  readonly lobs?: readonly Lob[];
+  readonly lobsGone?: readonly number[];
+  /** All of them, whenever one lands or dries. */
+  readonly patches?: readonly Patch[];
+  /** Enemies that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
   readonly moved?: readonly Motion[];
   readonly aged?: number;
   readonly players?: readonly PlayerChange[];
@@ -107,8 +136,8 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 }
 
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, slugs, crows } = world.farm;
-  return { ...header(world.farm), tick, tiles, structures, slugs, crows, players: world.players };
+  const { tiles, structures, slugs, crows, beetles, spitters, lobs, patches } = world.farm;
+  return { ...header(world.farm), tick, tiles, structures, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
 }
 
 function headerChanged(before: Farm, after: Farm): boolean {
@@ -135,7 +164,7 @@ function changes<T, K>(before: readonly T[], after: readonly T[], key: (item: T)
 
 const byId = ({ id }: { readonly id: number }): number => id;
 
-type Enemy = Slug | Crow;
+type Enemy = Slug | Crow | Beetle | Spitter;
 const MOTION_KEYS: ReadonlySet<string> = new Set(["x", "z", "angle", "height", "since", "slowed"]);
 
 /** What an enemy that only moved becomes, `aged` seconds on. The same sum on server and client, so they agree exactly. */
@@ -170,6 +199,14 @@ function motions<T extends Enemy>(before: readonly T[], changed: readonly T[], s
   return { moved: changed.filter(onlyMoved), whole: changed.filter((each) => !onlyMoved(each)) };
 }
 
+/** Things that only grow older are news when they come and when they go. */
+function arrivals<T extends { readonly id: number }>(before: readonly T[], after: readonly T[]) {
+  if (before === after) return { changed: [], gone: [] };
+  const old = new Set(before.map(byId));
+  const kept = new Set(after.map(byId));
+  return { changed: after.filter(({ id }) => !old.has(id)), gone: [...old].filter((id) => !kept.has(id)) };
+}
+
 /** Only the fields of `player` that are not the very same as before. */
 function changeOf(before: readonly Player[], player: Player): PlayerChange {
   const was = before.find(({ slot }) => slot === player.slot);
@@ -188,10 +225,16 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const structures = changes(before.farm.structures, after.farm.structures, byId);
   const slugs = changes(before.farm.slugs, after.farm.slugs, byId);
   const crows = changes(before.farm.crows, after.farm.crows, byId);
-  const seconds = agedBy([...before.farm.slugs, ...before.farm.crows], [...slugs.changed, ...crows.changed]);
+  const beetles = changes(before.farm.beetles, after.farm.beetles, byId);
+  const spitters = changes(before.farm.spitters, after.farm.spitters, byId);
+  const allBefore = [...before.farm.slugs, ...before.farm.crows, ...before.farm.beetles, ...before.farm.spitters];
+  const seconds = agedBy(allBefore, [...slugs.changed, ...crows.changed, ...beetles.changed, ...spitters.changed]);
   const slugMoves = motions(before.farm.slugs, slugs.changed, seconds);
   const crowMoves = motions(before.farm.crows, crows.changed, seconds);
-  const moved = [...slugMoves.moved, ...crowMoves.moved].map(motionOf);
+  const beetleMoves = motions(before.farm.beetles, beetles.changed, seconds);
+  const spitterMoves = motions(before.farm.spitters, spitters.changed, seconds);
+  const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved].map(motionOf);
+  const lobs = arrivals(before.farm.lobs, after.farm.lobs);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
     // The clock stops and starts with the partner's arrival, so clients need the exact time left then.
@@ -204,6 +247,13 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
     ...(moved.length > 0 && { moved, aged: seconds }),
     ...(crows.gone.length > 0 && { crowsGone: crows.gone }),
+    ...(beetleMoves.whole.length > 0 && { beetles: beetleMoves.whole }),
+    ...(beetles.gone.length > 0 && { beetlesGone: beetles.gone }),
+    ...(spitterMoves.whole.length > 0 && { spitters: spitterMoves.whole }),
+    ...(spitters.gone.length > 0 && { spittersGone: spitters.gone }),
+    ...(lobs.changed.length > 0 && { lobs: lobs.changed }),
+    ...(lobs.gone.length > 0 && { lobsGone: lobs.gone }),
+    ...(after.farm.patches !== before.farm.patches && { patches: after.farm.patches }),
     ...(players.changed.length > 0 && { players: players.changed.map((player) => changeOf(before.players, player)) }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
     ...(after.events.length > 0 && { events: after.events }),
@@ -240,8 +290,14 @@ function withChange(players: readonly Player[], change: PlayerChange): Player {
   return was ? { ...was, ...change } : (change as Player);
 }
 
+/** Lobs the client already knows, `seconds` older. */
+function older<T extends { readonly since: number }>(items: readonly T[], seconds: number): readonly T[] {
+  return seconds > 0 && items.length > 0 ? items.map((item) => ({ ...item, since: item.since + seconds })) : items;
+}
+
 export function applySnapshot(view: View, snapshot: Snapshot): View {
   const changedTiles = new Map(snapshot.tiles);
+  const passed = Math.max(0, snapshot.tick - view.tick) / TICK_HZ;
   return {
     ...view,
     ...snapshot.header,
@@ -250,6 +306,10 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
     slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
+    beetles: merge(move(view.beetles, snapshot), snapshot.beetles, snapshot.beetlesGone, byId),
+    spitters: merge(move(view.spitters, snapshot), snapshot.spitters, snapshot.spittersGone, byId),
+    lobs: merge(older(view.lobs, passed), snapshot.lobs, snapshot.lobsGone, byId),
+    patches: snapshot.patches ?? view.patches,
     players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),
   };
 }

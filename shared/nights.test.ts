@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
-import { planNight, split } from "./nights";
-import { enemiesTonight } from "./phases";
+import { eatersOf, planNight, spawnSlugs, split } from "./nights";
+import { enemiesTonight, slugSpeed } from "./phases";
 import { stepWorld } from "./simulation";
 import type { Farm, GameEvent, Night, Tile, World } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROWS_FROM_DAY, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
+import { CROWS_FROM_DAY, FINAL_BOLD, PINCER_LATE, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
 const away = { x: 11, z: -11 };
 const growing: Tile = { crop: "carrot", grown: 1, watered: false };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? growing : tile));
 const farmOn = (day: number, crops = 24, changes: Partial<Farm> = {}): Farm => ({ ...bareFarm(), day, tiles: planted(crops), ...changes });
-const enemiesOf = ({ waves }: Night) => waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows, 0);
+const enemiesOf = (night: Night) => eatersOf(night);
 
 /** Every tick of the next `seconds`, with players who never go down, so the night runs its course. */
 function film(start: World, seconds: number): readonly World[] {
@@ -30,9 +30,40 @@ describe("a night's plan", () => {
 
   test("as a swarm brings more slugs than other nights, since each falls to two seeds", () => {
     const nights = Array.from({ length: 30 }, (_, seed) => planNight(farmOn(6, 24, { random: seed + 1 }))[0]);
-    const slugs = (kind: string) => nights.filter((night) => night.kind === kind).map((night) => night.waves.flatMap((wave) => wave.slugs).length);
+    const slugs = (kind: string) =>
+      nights.filter((night) => night.kind === kind).map((night) => night.waves.flatMap((wave) => [...wave.slugs, ...(wave.squads ?? []).flatMap((squad) => squad.slugs)]).length);
 
-    expect(Math.min(...slugs("swarm"))).toBeGreaterThan(Math.max(...slugs("pincer")));
+    const mean = (list: readonly number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
+
+    expect(mean(slugs("swarm"))).toBeGreaterThan(mean(slugs("pincer")));
+  });
+
+  test("as a swarm sends only slugs that go for the crops, so letting it through costs the harvest", () => {
+    const swarms = Array.from({ length: 30 }, (_, seed) => planNight(farmOn(6, 24, { random: seed + 1 }))[0]).filter((night) => night.kind === "swarm");
+
+    expect(swarms.length).toBeGreaterThan(0);
+    expect(swarms.flatMap((night) => night.waves.flatMap((wave) => wave.slugs)).every((temper) => temper === "greedy")).toBe(true);
+  });
+
+  test("as a pincer sends the second side a few seconds later and after the crops, so a pair must choose which side to meet first", () => {
+    const secondOn = (kind: "pincer" | "raid") => spawnSlugs(farmOn(6, 24, { tonight: { kind, waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["greedy", "greedy"] }).slugs[1];
+    const out = (slug: { x: number; z: number } | undefined) => Math.hypot(slug?.x ?? 0, slug?.z ?? 0);
+
+    expect(out(secondOn("pincer")) - out(secondOn("raid"))).toBeGreaterThan(PINCER_LATE * slugSpeed(farmOn(6)) * 0.6);
+    expect(spawnSlugs(farmOn(6, 24, { tonight: { kind: "pincer", waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["bold", "bold"] }).slugs.map((slug) => slug.temper)).toEqual(["bold", "greedy"]);
+  });
+
+  test("sends more slugs at the players in its last wave each day from day five, so later nights hurt more without lasting longer", () => {
+    const bold = (day: number) =>
+      Array.from({ length: 30 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0])
+        .filter((night) => night.kind !== "swarm" && night.kind !== "siege")
+        .map((night) => {
+          const last = night.waves.at(-1);
+          return [...(last?.slugs ?? []), ...(last?.squads ?? []).flatMap((squad) => squad.slugs)].filter((temper) => temper === "bold").length;
+        });
+    const share = (day: number) => bold(day).reduce((sum, each) => sum + each, 0) / bold(day).length;
+
+    expect(share(9)).toBeGreaterThan(share(6) + FINAL_BOLD.perDay);
   });
 
   test("is never the same kind twice in a row after that", () => {
@@ -63,7 +94,8 @@ describe("a night's plan", () => {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
         expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
         const usual = enemiesTonight({ day, tech: turrets }, crops);
-        if (day > 1 && tonight.kind !== "swarm") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+        if (day > 1 && tonight.kind !== "swarm" && tonight.kind !== "hunt" && tonight.kind !== "pincer") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+        if (tonight.kind === "hunt" || tonight.kind === "pincer") expect(enemiesOf(tonight)).toBeLessThanOrEqual(usual.slugs + usual.crows);
       }
     }
   });

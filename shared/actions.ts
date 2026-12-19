@@ -8,9 +8,11 @@ import { arrive } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
+  type CraftedWeapon,
   type CropId,
   type DishId,
   distance,
+  type EnemyKind,
   EMPTY_TILE,
   type GameEvent,
   type MoveInput,
@@ -25,8 +27,11 @@ import {
 } from "./state";
 import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
-import { CROPS, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
-import { ammoFor, gunOf, isWeapon } from "./weapons";
+import { CROPS, FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
+import { finishable, finishOff } from "./hits";
+
+const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
 interface Seen {
@@ -62,7 +67,8 @@ export type Interaction =
   | KitchenUse
   | { readonly kind: "revive" | "refill" | "bell" }
   | { readonly kind: "harvest"; readonly tile: number }
-  | { readonly kind: "repair"; readonly wall: number };
+  | { readonly kind: "repair"; readonly wall: number }
+  | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number };
 
 function changePlayer(world: World, player: Player, change: Partial<Player>, ...events: GameEvent[]): World {
   const players = world.players.map((each) => (each.slot === player.slot ? { ...each, ...change } : each));
@@ -119,18 +125,37 @@ function harvest(world: World, player: Player, index: number): World {
   };
 }
 
-/** What the interact key would do here. Helping a partner always comes first. */
+/** What the interact key would do here. A finishing blow comes first, then helping a partner. */
 export function interactionFor(world: World, player: Player, tile: number | null, dish: DishId | null): Interaction | null {
+  const target = player.hp > 0 ? finishable(world.farm, player) : null;
+  if (target) return { kind: "finish", ...target };
   const partner = world.players.find((each) => each.slot !== player.slot);
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
   if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
-  const target = tile === null ? undefined : world.farm.tiles[tile];
-  if (tile !== null && target && isReady(target) && canReach(player, tile)) return { kind: "harvest", tile };
+  const planted = tile === null ? undefined : world.farm.tiles[tile];
+  if (tile !== null && planted && isReady(planted) && canReach(player, tile)) return { kind: "harvest", tile };
   const wall = world.farm.phase === "morning" ? null : wallToRepair(world.farm, player);
   return wall && { kind: "repair", wall: wall.id };
+}
+
+/** The reward for a finishing blow: health, stamina, ammo for every crafted weapon, and a moment nothing can hurt. */
+function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
+  const { slot } = player;
+  const { farm, events, damage, at } = finishOff(world.farm, id);
+  const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);
+  const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
+  const angle = Math.atan2(at.z - player.z, at.x - player.x);
+  const marks = { poise: 0, weak: false, armored: false };
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: "killed", enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
+  const change = {
+    hp: Math.min(PLAYER_MAX_HP, player.hp + FINISH.hp),
+    stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
+    safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
+  };
+  return changePlayer({ ...world, farm: { ...farm, byproducts } }, player, change, ...said);
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
@@ -145,6 +170,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
       return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
     case "harvest":
       return harvest(world, player, interaction.tile);
+    case "finish":
+      return finish(world, player, interaction.enemy, interaction.id);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;
@@ -216,7 +243,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     case "ping":
       return ping(world, player, action);
     case "ready":
-      return world.farm.phase === "morning" ? changePlayer(world, player, { ready: action.ready }) : world;
+      // By day it is the vote to end the day early. Never at dusk or at night.
+      return world.farm.phase === "morning" || world.farm.phase === "day" ? changePlayer(world, player, { ready: action.ready }) : world;
     case "buy":
       return buySeeds(world, slot, action.crop, action.count);
     case "buyTech":

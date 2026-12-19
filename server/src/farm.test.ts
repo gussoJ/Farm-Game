@@ -257,7 +257,8 @@ test("sends snapshots to both players while one moves, and nothing once they sto
   const ann = join("ann");
   const bob = join("bob");
 
-  say(ann, { type: "move", x: 1, z: 0, seq: 1 });
+  // Away from Bob: walking into him would leave them nudging each other apart for a moment after.
+  say(ann, { type: "move", x: 0, z: 1, seq: 1 });
   vi.advanceTimersByTime(500);
   // Only what changed is sent, so the new move shows up once and the walking after it in later snapshots.
   expect(snapshots(bob).flatMap((each) => each.players ?? [])).toContainEqual(expect.objectContaining({ slot: 0, moveSeq: 1 }));
@@ -370,6 +371,17 @@ test("frees the seat of a player who went silent, and keeps the one still there"
 
   expect(gone.closedWith).toBe(CLOSE_IDLE);
   expect(here.closedWith).toBeNull();
+});
+
+test("keeps both players when the server itself stalled, since their messages could not be heard meanwhile", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  startDay(ann, bob);
+
+  vi.setSystemTime(Date.now() + SILENT_LIMIT_MS * 2);
+  vi.advanceTimersByTime(100);
+
+  expect([ann.closedWith, bob.closedWith]).toEqual([null, null]);
 });
 
 test("disconnects a forgotten tab that only sends heartbeats, so the farm stops running", () => {

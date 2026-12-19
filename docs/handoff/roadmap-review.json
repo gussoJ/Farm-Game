@@ -1,0 +1,223 @@
+{
+ "about": "Two readers checked docs/ROADMAP.md and docs/PHASE5.md to PHASE15.md as committed in 9f45da6 and found these 24 problems. None is repaired yet. HANDOFF.md step 5 says what to do with each.",
+ "completeness": [
+  {
+   "severity": "high",
+   "where": "docs/ROADMAP.md lines 41, 55, 120 (row 13.1), 153 (row 22.1) and question 4; the first days in PHASE6.md to PHASE15.md (PHASE7 section 3: contracts day 8; PHASE14 section 1: seasons day 22; PHASE15 section 1: long nights day 26); PHASE5.md line 54 (unlock table)",
+   "problem": "The calendar is about a quarter of the owner's. LONGTERM sections 22 and 13 spread new things over 20 to 30 hours and 100 days: contracts and the first building at hours 5 to 8, seasons at hours 8 to 12, automated farming on days 61 to 80, endless after day 100. The plan brings 25 new systems between day 3 and day 26, about one per farm day on top of phases 3 and 4 (section 25 warns against exactly that), opens the long nights at hour 4, and freezes ordinary nights at day 30. Days 36 to 60 pass the unlock test on the trader's stock alone, because the test only catches droughts, never floods. The roadmap concedes '15 good hours, not 30' and question 4 blames the size of the world, although timing is the cheaper lever.",
+   "fix": "Add nothing, re-time. In shared/unlocks.ts move the first days of phases 6 to 15 toward the guide's bands (seasons after the first building, long nights not before about day 60). Give the same test a ceiling (at most one new rule per two farm days, shop stock not counted) and a last day near 120. Ask the owner about the calendar separately from the world size in question 4."
+  },
+  {
+   "severity": "high",
+   "where": "docs/ROADMAP.md phase table, lines 15 to 25, with its Needs column; PHASE11.md line 3",
+   "problem": "The build order runs against section 26 and against the owner's instruction. Section 26 puts enemy variety and elites second, contracts and early automation third, buildings fourth, and journal, statistics, weather and events fifth. The owner also said the guide comes after the direction's five phases unless blending saves work. The plan builds the guide's fifth-priority items first (stars and book in 5, weather in 6) and the guide's buildings (9) before the direction's own phase 5 pests: saboteur in 10, nest builder and both elites in 11, seventh in line. Only the counters, the slow part and the two shared rules have a rework argument. If usage limits stop the work early, the game has a book and weather and no new enemy. The Needs column also disagrees with the files: the table says 11 needs 6 and 8, PHASE11 says 6, 8 and 10, and nothing in it uses 10.",
+   "fix": "Reorder the table only: 5 (counting step first), 8, 11, 6, 7, 9, 10, 12 to 15. Pests and elites then come before weather, as both the direction's list and section 26 have it. The nesting night's task line arrives with phase 6. Correct the Needs column and the save version numbers to match."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE5.md section 1, lines 9 to 30; ROADMAP.md row 19.1 (line 146) and 'Hard to undo' 1",
+   "problem": "Statistics the guide asks for are missing from a list that is about to be frozen. Section 19 names total defensive structures built, total destroyed, and the most valuable crop harvested; section 18 names structures completed. The fourteen counters and five bests hold none of them, and row 19.1 marks the section as covered. By the plan's own rule (a day not counted never comes back, names stay in every save) this cannot be repaired later.",
+   "fix": "Before step 1 is joined, add two maps by structure kind, `built` and `wrecked`, fed by the `placed` and `broken` events the rules already make (shared/state.ts lines 490 and 494), and one best for the dearest single crop or dish. Or list them in the table as left out, with the reason."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/ROADMAP.md rows 10.6, 11.1, 11.3, 26.2 (lines 110, 114, 116, 158); PHASE5.md line 29 (firsts) and line 54; PHASE6.md section 2",
+   "problem": "Research is replaced by 'firsts', but firsts open almost nothing. Section 11 and priority 4 want fights and finds to unlock things (beat a beetle, get armor research; break a nest, get a trap), and section 12 wants achievements to unlock content. In phases 6 to 15 only three things are opened by a first: the lantern, the barrel and the long nights. Every other unlock is a day number or a price (about thirty 'from day N' lines). So combat and discovery do not feed progression as sections 11 and 27 ask, and row 26.2 says only 'Left out: research'.",
+   "fix": "No new system. In the unlock table give about eight existing rows a first in place of a day, for example the workshop sign after the first elite, the stink shell at the trader after the first nest broken, hard pumpkin seeds after the first shell wall. Let the book show 'opened by'. This also paces unlocks by play, which helps the first issue."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/ROADMAP.md rows 9.3, 9.5, 9.6, 26.2 (lines 102 to 104, 158); PHASE7.md line 105; DIRECTION.md section 32, line 1344",
+   "problem": "Equipment sets and extra slots are cut on a rule the owner never wrote. The guide asks for six slots and three sets, and names sets in priority 4, in section 21's long-term rewards and at hours 16 to 20. The plan leaves them out because 'two slots are the owner's limit (the direction, section 32)'. Section 32 lists five categories and says only 'keep the number of equipment slots relatively small'. Two was phase 4's choice. The cut is not among the four questions, so the owner would approve it without seeing it.",
+   "fix": "Change the wording to 'phase 4 chose two'. Add a fifth question: keep two slots, or add one more later (additive, phase 4 untouched) so that a three-piece set is a real choice."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE14.md line 3 and section 3; ROADMAP.md row 10.2 and question 3; PHASE13.md line 31 (barn paint)",
+   "problem": "The greenhouse depends on the owner's yes to seasons, and nobody says so. It is a priority 4 building (guide sections 2 and 10), but it exists only inside phase 14, which is priority 6 and waits for that yes. A no to seasons removes it silently; question 3 does not mention it. Phase 13's barn paint asks for 'every building finished (phases 9, 10 and 14)', so it cannot be earned until phase 14 ships, and never if seasons are refused.",
+   "fix": "Say in question 3 that the greenhouse goes with the seasons, or state that on a no it joins phase 9's sites with the rules it keeps without seasons (no crows, no rain or wind under glass). Make the barn paint ask for the buildings of phases 9 and 10 only."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/ROADMAP.md 'Three checks' 2 (line 42); PHASE8.md line 5; PHASE6.md section 4; PHASE15.md section 2",
+   "problem": "The fairness check cannot see what the new content hurts. Section 24 asks that enemy combinations be tested for difficulty. Check 2 measures only crops lost. Phases 6 to 15 mostly add harm to players: the bloated slug (25), the barrel (20), two cards with two new kinds after day 20, stinging ground, two elites at once. PHASE1.md section 5 already has bands for health lost and for someone going down, and the check ignores them. The easing after a bad night reads stars only and never moves the other way, so section 7's 'budget by player performance' works in one direction.",
+   "fix": "Make check 2 the three columns of PHASE1.md section 5 (crops lost, health lost, someone down) for the average and the clumsy pair, run for every new pest, card and rung."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/ROADMAP.md rows 1.1, 2.6, 16.1, 16.2, 17.4, 27.1 and question 4; PHASE12.md section 1; PHASE5.md section 3",
+   "problem": "Exploration is left out, which the owner is rightly asked about, but the substitute inside the fence is nearly empty. It is one day card (the old chest, from day 15, sharing a slot of one card per three days with three others, so about once in twelve days), doubled crates on bought land, and the broken cart. Section 27's 'exploration feeds farming and combat' and section 17's Discoveries pages (special locations, hidden areas) have almost nothing behind them, and the book's three tabs have no place for them. Question 4 offers only 'accept' or 'keep room for a second area'.",
+   "fix": "Offer a middle answer in question 4: one standing discovery on each piece of phase 4 land, made from what already lies there (the old plough, the woodland, the barn), opened once, recorded as a first, paying a blueprint or sport seeds. No new ground. List them under a Discoveries heading in the book's farm tab."
+  },
+  {
+   "severity": "low",
+   "where": "docs/ROADMAP.md row 20.3 (line 149); PHASE9.md line 24; PHASE12.md section 2; PHASE13.md section 1",
+   "problem": "Money runs out of uses about where the guide's long run begins. Section 20 wants worthwhile spending throughout. Everything priced is bought once: the shop about 4,000, five buildings 6,800, the trader's seven things 930, decor capped at 40 pieces. After that money buys 2 materials and a seed crate every sixth day, while contracts and autumn raise income. From about hour 10 the van's pay has no use, although money is meant to stay the main currency. No income was simulated, so the day this happens is a guess.",
+   "fix": "State in PHASE12 that after its first showing each sport seed is on sale at every trader visit. That is a repeatable sink that is used up in the field, with no upkeep and no new rule."
+  },
+  {
+   "severity": "low",
+   "where": "docs/PHASE6.md section 3; PHASE11.md section 1; PHASE15.md section 2 (rung 10); ROADMAP.md rows 15.10, 18.3, 26.4",
+   "problem": "Too much rests on two night tasks. Changing objectives at night (guide sections 1 and 15), 'defend two separate areas' and 'protect a structure while the other handles the waves' (section 18), several objectives at once in endless play (section 14) and priority 6's advanced co-op challenges are all answered by the task rule. The plan has two tasks in total: Guard (phase 6) and the nest task (phase 11). PHASE6 says later phases add more, and no other phase does, so rung 10's 'a task on every long night' is Guard again and again.",
+   "fix": "Add two rows made from rules already planned: two ribbons on opposite plots (after day 20), and on a saboteur night 'no machine stays stopped longer than 10 s' (phase 10)."
+  },
+  {
+   "severity": "low",
+   "where": "docs/ROADMAP.md row 7.3 (line 89); PHASE6.md section 9; PHASE15.md section 2",
+   "problem": "The guide's Infestation night is reachable only at rung 15 of the opt-in long nights. It is one of the guide's eight basic invasion types (section 7), and poisonous ground is one of its modifiers. A pair that never ticks the box never meets it, and no reason is given for putting it there.",
+   "fix": "Add one ordinary night kind from built parts: a spitter-heavy night (the Crossfire and Screen squads) whose puddles last as long as on a rain night. No new body and no damage over time."
+  },
+  {
+   "severity": "low",
+   "where": "docs/ROADMAP.md 'Where the guide went', lines 59 to 163; rows 8.4, 14.4, 23.3",
+   "problem": "The owner cannot audit the table. Its ids ('3.9', '24.1') point at an item list that is not in the repository, and LONGTERM.md has no item numbers, so nobody can see which guide lines were judged built or planned and therefore left out of the table. I could check those 'built' claims only against the phase 1 to 4 documents, not against code or play. Three rows say 'Left out' with no reason: a decoy to build (8.4; the direction's section 12 also asked for decoy plants), titles (14.4), and the overview map and building menu (23.3).",
+   "fix": "Commit the item list as an appendix, one line per id with the guide's words and built, planned or left out. Add a reason to those three rows."
+  }
+ ],
+ "buildable": [
+  {
+   "severity": "high",
+   "where": "docs/PHASE5.md section 4 (the slow part) and the 'Over the network' section of every later phase; docs/ROADMAP.md 'Hard to undo' 3; diff() in shared/snapshot.ts",
+   "problem": "The slow part is said to change 'a few times a day' and is sent whole whenever it changed. But the book is in it, and its counters (beaten, skilled, picked, lost, perfectDodges) change on every kill, every crop picked and every perfect dodge. Later phases put goals, projects (paid 'a little at a time' while E is held), decor, cards and the trader's stock into the same block. So all of it goes out again on each of those events: up to 3 KB by the plan's own budget, several times a second while a player holds E to pick or to pay, on top of a header that already goes out whole on every harvest. The sizes are also low: firsts alone reach about 80 names by phase 13, about 1.5 KB, so the book is nearer 3 KB than 1 (my estimate, not measured). The planned test, a tick where only the clock moved, catches none of this.",
+   "fix": "Make the slow part a set of named parts (book, goals, projects, cards, decor, stock), each sent alone when its own object changed; diff() already compares by identity. Send the book only at phase changes and in the welcome view, and send the live progress of open goals as plain numbers. Add a test that a tick with a kill or a harvest carries no book."
+  },
+  {
+   "severity": "high",
+   "where": "docs/PHASE8.md sections 2 and 3, against docs/PHASE3.md section 3, docs/PHASE1.md section 5 and NIGHT_MOST_PER_CROP in shared/tuning.ts",
+   "problem": "The harvester pest 'goes for the best ripe crop (golden first)'. Crops ripen at dawn and quality is set then (Tile.quality on branch p4-rules: 'Set when the crop ripens'), and phase 3 makes a pair pick on the day of ripening. So a well-run field holds no ripe crop at night, and none at all once phase 10's cart picks at dawn. The pest then has nothing to take, and the Snatch squad, autumn's hurt (phase 14), the lean toward harvesters (phase 10) and the giant pumpkin's lure (phase 12) do nothing either. The mole has the opposite fault: it bites, goes under and 'picks the next target' with no limit, a crop every few seconds. Every pest so far eats one crop and leaves; the cap of two enemies for three crops and phase 1's 'never more than 60% of the field' rest on that. One mole left alone empties a plot in about a minute.",
+   "fix": "Harvester: it takes the crop worth most, ripe or not, by the crow's rule (mostValuable in shared/crows.ts: seed price times growth). Mole: it leaves after three bites, its worth, and counts as three in eatersOf (shared/nights.ts)."
+  },
+  {
+   "severity": "high",
+   "where": "docs/PHASE6.md section 2 (lantern), against docs/PHASE2.md section 6 and PLOTS in shared/world.ts",
+   "problem": "A lantern costs 20 money, lights 6 m, and 'crows never mark a crop in its light', on every night, not only in fog. A plot is 5.6 by 4.2 m, so one lantern on the square just south of a plot (for plot A: -4.9, 2.1) lights all 12 of its tiles. Four lanterns, 80 money, light all 48 home tiles for good, and the limit is 6. That takes crows out of the game: raid nights, heists, the Magpie Queen's three marks, the wind card's 'crows only from upwind', guard nights' 'crows mark there first' and the crow challenge of phase 7. It also dries up feathers, which come from crows shot while they peck or carry. Phase 2 put a crow in every night so that turrets never win alone. What a crow does when every crop is lit is not said.",
+   "fix": "Drop the crow clause: the lantern clears fog and halves the revive, nothing else. If light must touch crows, a mark made in its light takes twice as long (1.8 s), which helps the shooter and keeps the thief."
+  },
+  {
+   "severity": "high",
+   "where": "docs/PHASE7.md sections 2 to 4, docs/PHASE8.md section 3, docs/PHASE11.md section 2; the only use is in docs/PHASE12.md section 4",
+   "problem": "The golden seed is the most common reward from phase 7 on: five of the twelve lifetime goals, the Vicar's contracts, every elite, and one harvester pest in three. Its only stated use is the giant pumpkin, the last step of phase 12. No branch has a golden seed at all: SeedId is CropId | DefenseId on phase-3, phase-4 and p4-rules, the elite's seed still 'waits for phase 3' in a comment, and phase 3 turned the surprise into a golden crop instead. 'Rare seeds', the pay of daily challenges, Granny Oak and the seed swap, are not defined either until phase 12's sports. So phases 7 to 11 would go live paying things that do nothing, against 'each pays something that plays' and against steps that go live alone. One harvester in three dropping a seed is also far more than an elite's one every fifth night. And phase 10's farmhand replants 'with whatever seeds the farm has', so it would plant them away.",
+   "fix": "Give the golden seed its use in phase 7's first step: planted like its crop, it ripens golden whatever its points (phase 3's surprise already has that path). Say that rare seeds are the defensive plants' seeds until sports exist. Harvester drop: one in ten. Farmhand: it replants what stood on the tile, from plain seeds only."
+  },
+  {
+   "severity": "high",
+   "where": "docs/PHASE7.md sections 1 and 4 ('Lifetime goals need no entry: they read the counters'); docs/PHASE9.md section 5; docs/PHASE11.md section 2",
+   "problem": "A lifetime goal pays once, but nothing in the save says it has paid. A farm that upgrades on day 70 has nights = 69, so '25 nights' and '60 nights' are met the moment it opens: the server either pays on every load or never. The 'every' goals are worse. 'Every elite beaten', 'every pest page finished', 'every dish served' and 'every building finished' are met against phase 7's lists; then phases 8 to 11 and 14 add elites, pests, a dish and buildings. The goal is open again and pays a second time, or a trophy from phase 13 has to be taken back.",
+   "fix": "Write each goal reached into the firsts map (name to day) and pay on writing it; that is one more name, not a new save field. Word the 'every' goals as fixed lists (both elites, the four pests of phase 2, the six dishes), and let a later phase add a goal of its own for what it adds. On upgrade, pay once what the counters already meet."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE5.md sections 1 and 2 (the Craft star, beaten, skilled)",
+   "problem": "Craft asks that a third of the night's pests fell to the boot or a weak-point hit, and beaten counts every pest that died, 'whoever or whatever did it'. So each kill by a turret, a puffball, a thornbush, a barrel or a mortar burst counts against the star. The more a pair builds, the less likely the third star, its material, and phase 7's goal of ten three-star nights. On a swarm night the slugs have 10 health and 12 poise (SWARM and POISE in shared/tuning.ts), so they die before they can stagger. The only skilled kill left is to hold fire, let each slug lunge and shoot it while it lies flat. The star then rewards not shooting.",
+   "fix": "Take the share among the pests the players killed, not among all that died, and leave swarm slugs out of it. That is one more number in the night's report and no new counter."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE11.md sections 1 and 2; 'What every phase keeps' in docs/ROADMAP.md; docs/PHASE13.md section 4; createSlug in client/src/scene/slugs.ts",
+   "problem": "A builder is worth 6 slugs but stands for up to 10 bodies: itself, the nest and 'at most 8' small slugs. A nesting night has two builders and the Nest Mother builds two nests, so up to 16 bodies more than the night was counted for, on nights that already carry an elite or a task. That contradicts 'nights do not grow in bodies'. Each moving body costs about 0.55 KB/s (a motion of about 28 bytes, 20 times a second) and, as a skinned mesh that casts a shadow, about two draw calls: roughly 9 KB/s and 30 draw calls on top of the night. The 220 budget counts each new batch once, but buildings, carts, the farmhand and decor would cast shadows too; counted with shadows the phase files add up to about 215 before any nest. These are estimates from the code, not measurements.",
+   "fix": "A nest lets out at most 4, so worth 6 is the builder, the nest and four; the Nest Mother's two nests share 8. Small slugs count as eaters. Give small slugs, nests and decor the blob shadow (client/src/scene/blobShadows.ts) instead of a cast one, and count the budget at two draws for whatever does cast."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE7.md sections 1 to 3, against section 1 of docs/PHASE5.md (fourteen counters, frozen); docs/PHASE14.md section 3",
+   "problem": "A goal is 'a counter from the book, a target'. Five of the ten challenges have no counter among the fourteen: boot finishes alone (skilled mixes boot and weak point, and Old Tom's '15 boot finishes' needs it too), a beetle turned over, a wall mended, an order of two crop kinds, the order waiting when the van comes. Two are 'at most' goals (lose no crops, mend no wall), which from and target cannot express. Phase 5 freezes the list and says an uncounted day never comes back. Some challenges cannot be met on the day they are offered: 'turn a beetle over' and 'shoot a crow while it carries' on a night without them (the night is planned at dusk, after the morning's offer), 'two crop kinds' when the order holds soup, sauce and pie, 'six good crops' on day 3. Last, on the server one click decides. Nothing says which player takes a challenge or a contract, or what happens when the two disagree, and the greenhouse plot is fixed 'for good' by one player's first coin.",
+   "fix": "Before the list freezes, split skilled into finished and weakHits, and add flipped and tipped. Give Goal an atMost flag. Give each challenge a check that runs in the morning, and move the beetle and crow ones to phase 6's dusk tasks. Morning picks stay changeable until both players are ready, as phase 4's special order does; the greenhouse plot is fixed when stage 1 is finished, not at the first coin."
+  },
+  {
+   "severity": "medium",
+   "where": "Check 1 in docs/ROADMAP.md and the from-days in docs/PHASE6.md to docs/PHASE12.md of the same tree; docs/PHASE12.md section 2 (the trader)",
+   "problem": "Between day 6 and day 20 a pair meets about twenty new rules in fifteen ten-minute days: night cards (6), mole (7), tasks and contracts (8), harvester (9), dig night and the tower (10), gold sack and day cards (12), workshop and saboteur (14), the lean and the chest (15), bloated slug and nest builder (16), kitchen and nesting night (18), Mole King, double cards and decor (20). That comes on top of phases 1 to 4's own beetle, spitter, squads, elites, land and blueprints. After day 30 there is the trader's one item every sixth day, the greenhouse sign and the seasons' first turns, if the owner allows seasons. The unlock test checks only the thin side and passes on the trader's list alone. The trader is also easy to miss: he stands in the van's lane after the van, which comes at 210 s of a 300 s day, so he has 90 s at most and none when the order is late. An item not bought comes round again 42 days later.",
+   "fix": "Numbers only: spread the from-days over days 6 to 60, about one new thing every three days (for example harvester 18, bloated slug 28, saboteur 34, nest builder 38, the Nest Mother on night 45). Make the unlock test also fail when any three days hold more than two new entries. Give the trader a spot of his own from noon, and let him sell the first thing on his list that the farm lacks."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE9.md section 2 (tank, valve); docs/PHASE6.md section 1 (wind, rain); docs/PHASE13.md section 1 (path stone); docs/PHASE10.md section 3 (the lean); docs/PHASE7.md section 4 (hunter belt)",
+   "problem": "Six rules are too small to change what a pair does. The tank: a sprinkler already waters 3 by 3 tiles of a 4 by 3 plot (SPRINKLER_REACH is 1), so 'its whole row' adds one tile per sprinkler, two on a whole farm, for 200 money, 10 crops and two days of work. The valve slows pests by 25% only on the 20 or so tiles two sprinklers reach, where slugs stand still to eat, and costs one can of water the next day; this is the roadmap's argument for hour 3. Wind moves a glob 1 m when its ring is 1.1 m wide and has to show the true landing spot anyway. Rain slows everyone by 10%, pests too. A path stone lifts that 10% on one 1.4 m square. The lean adds 20% to a share of a few bodies, which mostly rounds to nothing, and is never announced, so it cannot be a decision. One rule is too big: the hunter belt staggers everything within 2 m of a finishing blow. Each finish gives 0.4 s unhurt, 10 health and 25 stamina and staggers the rest again, so a whole pack is finished in a chain, and Old Ironback is staggered by any slug that dies beside him.",
+   "fix": "Tank: a sprinkler waters its whole plot. Valve: pests eat half as fast on wet tiles. Wind: 2.5 m. Rain: 20%, players only. Path stone: no rule, it is decor. Cut the lean; the worths and the easing after a bad night already cover the guide's 7.9. Hunter belt: a finishing blow takes half the poise of the others within 2 m, and never an elite's."
+  },
+  {
+   "severity": "medium",
+   "where": "docs/PHASE10.md sections 1 and 2; docs/PHASE8.md section 1 against docs/PHASE11.md section 4 and its first line; the Needs column of docs/ROADMAP.md",
+   "problem": "The new documents disagree in four places. (1) The saboteur's touch 'stops the thing for 10 s' in section 1 of phase 10 and 'needs a 2 s repair with E' in section 2. Under the 10 s rule it does nothing to sprinklers, carts and the farmhand, which work only at dawn or by day, and on turrets it repeats the spitter's 4 s jam. Under the repair rule as written it is a walk and a held key with nothing at stake. (2) Two of the new kinds may share a night from day 15 in phase 8, but 'after day 20' in phase 11. (3) Phase 11 is 'built on phases 6, 8 and 10' in its own file and needs only 6 and 8 in the roadmap. (4) The Needs column misses real needs: phase 14's autumn needs phase 8's harvester and its winter needs phase 6's fog; phase 13's path rule needs phase 6's rain; phase 13's barn paint needs phase 14's greenhouse, which the owner may still refuse; phase 12's step 2 sells the sport seeds of step 3.",
+   "fix": "Saboteur: one rule. A touched thing stays stopped until a player mends it (E, 2 s), and a cart or sprinkler still stopped at dawn does not work that morning, so leaving the fight to mend becomes a choice. Day 15 in both files. Add 6 and 8 to phase 14's needs and 6 to phase 13's; barn paint for every building the farm can build; the trader sells only blueprints until step 3 is live."
+  },
+  {
+   "severity": "low",
+   "where": "docs/PHASE12.md sections 2 and 4; docs/PHASE9.md sections 2 to 4 and 6; docs/PHASE8.md section 6, docs/PHASE10.md section 5 and docs/PHASE11.md section 6 of the same tree",
+   "problem": "Three things are more than the day the roadmap gives each phase. Phase 12 holds four new shot behaviours (bouncing pips need the client's own-shot prediction to bounce the same way), a second shop, three sports and the giant pumpkin. That pumpkin is a crop on four tiles, while Tile is one crop per index (shared/state.ts): harvest, crows, slugs, sprinklers, carts, soil and quality all have to learn about it, and 'at the van it is worth 300' needs a raw crop handed to a van that only takes dishes. Phase 9 is nine stage rules, a seventh dish, an order rolled a day early (orderFor runs at dawn today, in shared/phases.ts), blueprints per player and nine kit pieces. Phases 8, 10 and 11 need nine new bodies from packs that had no slug and no crow, each waiting for the owner to pick from renders, so those steps cannot go live in a day without the owner.",
+   "fix": "Giant pumpkin: one tile, grown from a golden seed, used as a wall three times as strong; the van part goes to docs/IDEAS.md. Count phases 9 and 12 as two days each in the roadmap. Render all nine bodies in one batch for the owner before phase 8 starts."
+  }
+ ],
+ "leftOutByTheWriter": [
+  {
+   "item": "The one line in CLAUDE.md",
+   "reason": "Not done. My instructions do not let a workflow message authorize a change to CLAUDE.md; it needs the owner's own yes. PROGRESS.md, which every session already reads, now tells sessions to read LONGTERM.md and ROADMAP.md and notes that the CLAUDE.md line is the owner's to add. Proposed line, after the paragraph on DIRECTION.md: \"`docs/LONGTERM.md` is the owner's guide for long-term play, word for word, and `docs/ROADMAP.md` says which phase builds each part of it. Read both every session too. Don't edit the guide.\""
+  },
+  {
+   "item": "Resource tiers, research materials, minerals, a laboratory (20.1, 11.2, 16.3, 10.6)",
+   "reason": "Money plus three materials is the owner's rule and the guide's own section 25. The book's firsts and phase 4's shop do the laboratory's job."
+  },
+  {
+   "item": "Mortar turret, drones, artillery, anti-air, turret damage upgrades, electric fence, structures that need fuel or ammo (8.2, 8.7, 8.1, 8.6, 8.10)",
+   "reason": "Turrets never win alone, there is no power system, and nothing built needs upkeep. The water tower's valve is the cheap form of the sprinkler turret."
+  },
+  {
+   "item": "More enemy resistance, nights of faster or tougher pests (7.6, part of 7.5)",
+   "reason": "Numbers, not rules. Health stops at day 20; the long nights add twists, never health."
+  },
+  {
+   "item": "Rifle, magazines and reloads (5.4, 5.8)",
+   "reason": "The crossbow and slug shot cover the rifle. Reloads undo phase 2's simpler screen and add counted messages."
+  },
+  {
+   "item": "Six equipment slots, jacket, goggles, sets and pair bonuses (9.3, 9.5, 9.6)",
+   "reason": "Two slots are the owner's limit, and the rest are plain number bonuses. Phase 7 adds two belts that change a rule instead."
+  },
+  {
+   "item": "Five quality levels, soil types, industrial crops (3.4, 3.7, 3.1)",
+   "reason": "Three levels must stay readable on the plant, soil decides quality only, and there is no fuel to grow crops for. The fertile plot and the sports are the light forms."
+  },
+  {
+   "item": "Orchard, livestock, research garden, wandering animal (10.3, 2.4, 15.4)",
+   "reason": "Whole new systems with new art, look-alike crops and upkeep."
+  },
+  {
+   "item": "Storage building, fertilizer dispensers, greenhouse controls, processing machines (10.9, 3.10)",
+   "reason": "Nothing on the farm is capped and there is no climate to control, so they would decide nothing."
+  },
+  {
+   "item": "Day troubles, crop disease, theft of what was built, the farmhand's daily feed (15.2, part of 3.11 and 15.8, 20.4)",
+   "reason": "Chores and upkeep on things already earned. Dropping the feed overrules DIRECTION section 10; it is question 2."
+  },
+  {
+   "item": "Land beyond the fence, caves, daytime elites, land unlocked by anything but money (16.1, 16.4, 2.3)",
+   "reason": "The world stays 64 by 56 m, phase 4 fixes land prices, and no enemy exists by day so cooking stays calm. Far land gets better finds and the old chest instead."
+  },
+  {
+   "item": "Reinforced perimeter and gates, healing and repair stations, a decoy to build (10.8, 8.8, 8.4)",
+   "reason": "The farm must never be sealable, and the lantern, mushrooms, builder belt, guarded plot and giant pumpkin already cover the rest with a player involved."
+  },
+  {
+   "item": "Five 20-day progression seasons, titles and prestige, an overview map and a building menu (13.1, part of 14.4 and 23.3)",
+   "reason": "Pacing is the unlock table's job, titles decide nothing, and the signs and the book are the interface."
+  },
+  {
+   "item": "From the proposals: the overnight dish shelf, stages paid in dishes, the beacon building, a 50% lean, hard nights with a third more enemies, a winter that halves growth, 40 counters, a greenhouse in the south-east corner",
+   "reason": "Each was a risk the judges raised. Replaced by: no dishes in any stage and leftovers still vanish; a morning tick; a 20% lean; twists with at most a tenth more bodies; winter crops one day longer; 14 counters; glass over an existing home plot."
+  },
+  {
+   "item": "Thirty hours of new things (22.1)",
+   "reason": "Only partly met. New rules end near day 60, about hour 10; after that seasons, contracts, cards and the long nights recombine them. ROADMAP.md says to count on about 15 good hours until a play-test says otherwise."
+  },
+  {
+   "item": "Not checked",
+   "reason": "No number was simulated or measured: prices, star rates, the 220 draw-call budget and the 3 KB slow part are first guesses. The 'balance script' the phases lean on is the play script in e2e/play; no separate one exists on this branch. Phases 3 and 4 were read from their documents and from branch p4-rules (land, prices, customers, save version 6), not played. Whether the CC0 packs hold a mole, a harvester, a weasel and a robot is unknown."
+  }
+ ],
+ "questionsForTheOwner": [
+  "May the fourteen counters of phase 5 go into phase 4's save (version 6) before phase 4 goes live? It adds fields to a phase that was to stay fixed and changes no rule. Days not counted never come back and the counter names become permanent save keys. Without a yes, counting starts with phase 5 (version 7).",
+  "Is it right that automation is built, not bought: the sprinkler line, carts and farmhand become building stages on fixed spots (well, workbench, kitchen, the paddock's broken cart, one home plot), and the farmhand is never fed? This follows the guide's no-upkeep rule against DIRECTION section 10, and once farms own stages, going back means refunds and moving saves.",
+  "Seasons: build them as phase 14 and decide for good after phase 13 has been played, or rule them out now? A farm that has lived a winter cannot have its seasons quietly taken away, and every balance number shifts with them.",
+  "The world stays 64 by 56 m with three materials, and exploring stays inside the fence, which gives about 15 good hours of new things instead of the guide's 30. Accept that, or should room for a second area be kept now? A bigger world later means new routes, camera, snapshots and saves."
+ ]
+}

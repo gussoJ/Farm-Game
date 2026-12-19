@@ -7,6 +7,7 @@ import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createBoard } from "./board";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -15,6 +16,7 @@ import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
+import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
@@ -22,13 +24,15 @@ import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
+import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
-import { isOrderOpen, partnerVoice } from "./showing";
+import { partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
+import { isLow } from "./health";
+import { createStall } from "./stall";
 import { createTeacher, OVER_HEAD, OVER_THING, placeAbove } from "./worldSigns";
 
 /** Share of health below which a bar turns red. */
-const LOW_HEALTH = 0.35;
 const COPIED_MS = 2000;
 const BLINK_MS = 300;
 
@@ -99,7 +103,7 @@ function createBar(selector: string) {
   return onChange<number>((hp) => {
     const share = hp / PLAYER_MAX_HP;
     level.style.transform = `scaleX(${share})`;
-    bar.classList.toggle("low", share <= LOW_HEALTH);
+    bar.classList.toggle("low", isLow(hp));
     bar.ariaValueMax = String(PLAYER_MAX_HP);
     bar.ariaValueNow = String(hp);
   });
@@ -219,8 +223,10 @@ function createBottom(options: Options) {
   const drawHealth = createBar("#health");
   const drawStamina = createStamina(options.signal);
   const drawTray = createTray(options);
+  const hud = element("#hud", HTMLElement);
   return (state: HudState): void => {
     drawHealth(Math.ceil(state.self.hp));
+    hud.classList.toggle("hurting", isLow(state.self.hp));
     drawStamina(state.self);
     drawTray(state);
   };
@@ -245,6 +251,7 @@ export function createHud(options: Options) {
   const lookout = createLookout();
   const drawPartner = createPartnerSign(options.code);
   const drawSky = createSky();
+  const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
   const drawOrder = createOrderCard();
   const drawBottom = createBottom(options);
@@ -255,9 +262,13 @@ export function createHud(options: Options) {
   const pings = createPings();
   const news = createNews();
   const morning = createMorning(options);
+  const drawStall = createStall(morning.shop, options.signal);
+  const drawBoard = createBoard(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
+  // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
+  let notices: readonly Notice[] = [];
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -276,6 +287,7 @@ export function createHud(options: Options) {
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
+      notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
       if (item.party) purse.shower(news.sign);
     },
 
@@ -289,15 +301,19 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
-      drawNight(view, self, partner, pointAt);
+      drawVote(view.phase, self, partner);
+      drawNight(view, self, partner, pointAt, screenAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
-      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      // The order stays as icons and counts. Its words are under the pointer, on Tab, and on the notice board.
+      drawOrder(view, secondsLeft, isTabbed);
       const isBusy = drawSigns(state);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
+      drawStall(view, self);
+      drawBoard(view, self, secondsLeft, notices);
     },
   };
 }

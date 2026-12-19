@@ -1,6 +1,6 @@
 import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { CraftedWeapon, Point, Slot, Tool } from "../../../shared/state";
+import type { Point, Slot, Tool } from "../../../shared/state";
 import { KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -9,9 +9,9 @@ import { paint, toonMaterial } from "../art/toon";
 import { type Gait, gaitFor, legTurn, wrap } from "./gait";
 import { createGestures } from "./gestures";
 import { createHands, type HandsState } from "./hands";
-import { isCrafted } from "./held";
+import { type HeldWeapon, isCrafted } from "./held";
 import { createOverlay } from "./overlay";
-import { createTumble } from "./tumble";
+import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
 const STRIDE_SPEED: Readonly<Record<Gait, number>> = { Run: 3, Run_Back: 2.5 };
@@ -34,7 +34,7 @@ const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
 const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
 const RECOIL_SECONDS = 0.12;
 /** How far each weapon sinks the whole body, as a share of a hard blow. The mortar is heavy. */
-const WEIGHT: Readonly<Record<CraftedWeapon | "shooter", number>> = { shooter: 0, crossbow: 0.22, mortar: 0.75 };
+const WEIGHT: Readonly<Record<HeldWeapon | "shooter", number>> = { shooter: 0, crossbow: 0.22, mortar: 0.75, blunderbuss: 1.1 };
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -55,6 +55,8 @@ const KNEEL = 1.17;
 /** How far someone bends over the board, or over their partner, in radians, and how quickly, per second. */
 const BEND = { chop: 0.5, help: 0.62, rate: 10 } as const;
 /** The trigger pulls at once. Picking something up is calmer. */
+/** The finishing boot: played this much faster than recorded, weighted over everything else, and held for the blow's 0.4 s. */
+const BOOT = { pace: 1.9, weight: 8, seconds: 0.4, fade: 0.12, stretch: -1.2 } as const;
 const GESTURES = { Interact: { pace: 2, rise: 0.16, fall: 0.22 }, Gun_Shoot: { pace: 1.6, rise: 0.07, fall: 0.2 } } as const;
 /**
  * A downed farmer lies face down: how far they lean over in radians, how far the middle of the body is from the feet,
@@ -146,6 +148,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   }
   /** The legs of a run on top of lying still, so they move half as far. */
   const kicking = action("Run", "lower", "crawl").setEffectiveWeight(0).play();
+  const kickClip = model.clips.find((each) => each.name === "Kick_Right");
+  if (!kickClip) throw new Error("The farmer has no animation called Kick_Right");
+  const boot = mixer.clipAction(kickClip).setLoop(LoopOnce, 1);
+  let booting = 0;
   const gestures = createGestures(GESTURES, (name, index) => action(name, "upper", `${index}`).setLoop(LoopOnce, 1));
   const playing: Record<Layer, string> = { lower: "", upper: "" };
 
@@ -179,6 +185,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   /** 1 just after a blow, below 0 while springing up, fading to 0. */
   let squash = 0;
   const tumble = createTumble((ROLL.ticks / TICK_HZ));
+  const isTrailDue = createTrail();
   let tool: Tool = "seeds";
   /** How far down on the ground, from 0 to 1, how much of a crawl, and where in its stroke. */
   let prone = 0;
@@ -189,6 +196,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   function animate(seconds: number): void {
     for (const each of moved) each.release();
     gestures.update(seconds);
+    if (booting > 0 && booting <= seconds) boot.fadeOut(BOOT.fade);
+    booting = Math.max(0, booting - seconds);
     mixer.update(seconds);
     for (const each of moved) each.hold();
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
@@ -247,7 +256,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     root,
     hands,
     /** Throws the weapon back. */
-    kick(weapon: CraftedWeapon | "shooter"): void {
+    kick(weapon: HeldWeapon | "shooter"): void {
       if (weapon === "shooter") recoil = 1;
       else hands.kick();
       squash = Math.max(squash, WEIGHT[weapon]);
@@ -257,6 +266,12 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       flash = 1;
       squash = 1;
       stagger = 1;
+    },
+    /** A big boot, the finishing blow: the whole body swings into it for 0.4 s. */
+    finish(): void {
+      boot.reset().setEffectiveTimeScale(BOOT.pace).setEffectiveWeight(BOOT.weight).play();
+      booting = BOOT.seconds;
+      squash = BOOT.stretch;
     },
     /** Springs up, glad to be back. */
     cheer(): void {
@@ -294,7 +309,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       if (started || ended) scuff(state, "scuff");
       const stage = tumble.stage();
       const rolling = stage !== null;
-      if (stage && stage.share < SAFE_SHARE) scuff(state, "trail");
+      if (isTrailDue(stage !== null && stage.share < SAFE_SHARE, seconds)) scuff(state, "trail");
       kickDust(state, gap, seconds);
       // Whoever works looks at their work.
       const work = chopping ? KITCHEN.board : helping;

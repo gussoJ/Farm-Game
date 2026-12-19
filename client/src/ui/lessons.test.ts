@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
 import type { Farm, Player, Tile, Tool } from "../../../shared/state";
-import { aSlug, playerIn, testWorld } from "../../../shared/testWorld";
+import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
 import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
 
@@ -140,17 +140,45 @@ describe("meeting an enemy", () => {
     expect(meetingFor(view({ slugs }), () => true, new Set(["met-slug"]))).toBeNull();
     expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
   });
+
+  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
+    const at = { x: 2, z: 2 };
+    const seen = (enemies: object) => meetingFor({ ...view({}), ...enemies }, () => true, new Set());
+    expect(seen({ beetles: [{ id: 5, ...at, elite: false }] })).toMatchObject({ enemy: "beetle", name: "Beetle", warning: "Its back is soft" });
+    expect(seen({ beetles: [{ id: 6, ...at, elite: true }] })).toMatchObject({ enemy: "ironback", name: "Old Ironback" });
+    expect(seen({ spitters: [{ id: 7, ...at }] })).toMatchObject({ enemy: "spitter", name: "Spitter", warning: "Keep moving" });
+    expect(seen({ crows: [{ ...aCrow({ id: 8, ...at }), queen: true }] })).toMatchObject({ enemy: "queen", name: "The Magpie Queen" });
+  });
 });
 
 describe("the bell", () => {
   const gone = { phase: "day", secondsLeft: 30, report: { ...testWorld().farm.report, orderMet: true } } as const;
 
-  test("is taught at the well once the van has left, and not before", () => {
-    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "E", text: "Ring for the evening", at: WELL });
+  test("teaches the vote for night with the N key once the van has left, and not before", () => {
+    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "N", text: "Ready for night. Or ring the bell", at: WELL });
     expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
+  });
+
+  test("is not taught to a player who has already voted", () => {
+    expect(lesson({ farm: gone, self: { ready: true }, learned: everything(["bell"]) })).toBeNull();
   });
 
   test("is learned when anyone rings it", () => {
     expect(lessonIn({ type: "bellRung", slot: 1 }, 0)).toBe("bell");
+  });
+});
+
+describe("lessons keep out of the way", () => {
+  const night = { phase: "night", secondsLeft: 100 } as const;
+
+  test("teach no farm work at night", () => {
+    const tiles = testWorld().farm.tiles.map(() => ripe);
+    expect(lesson({ farm: { ...night, tiles }, learned: everything(["harvest", "walk", "sprint"]) })).toBeNull();
+  });
+
+  test("teach only the fight while an enemy is near, by day too", () => {
+    const tiles = testWorld().farm.tiles.map(() => ripe);
+    const slugs = [aSlug({ x: 4, z: 0 })];
+    expect(lesson({ farm: { phase: "day", secondsLeft: 100, tiles, slugs }, learned: everything(["harvest", "dodge"]) })).toBeNull();
   });
 });

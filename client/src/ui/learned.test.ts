@@ -35,3 +35,31 @@ describe("what this browser has learned", () => {
     expect([...createMemory(storage).get()]).toEqual(["plant"]);
   });
 });
+
+describe("a lesson that was not done", () => {
+  test("rests for the rest of the day, comes back once on a later day, then never", () => {
+    const storage = fakeStorage();
+    const memory = createMemory(storage);
+    memory.skip("ping", 2);
+    expect(memory.resting(2).has("ping")).toBe(true);
+    expect(createMemory(storage).resting(3).has("ping")).toBe(false);
+    memory.skip("ping", 3);
+    expect(memory.resting(9).has("ping")).toBe(true);
+  });
+
+  test("skipped late on one farm, shows again from the first day of a new farm", () => {
+    const memory = createMemory(fakeStorage());
+
+    memory.skip("craft", 12);
+
+    expect(memory.resting(1).has("craft")).toBe(false);
+    expect(memory.resting(11).has("craft")).toBe(false);
+  });
+
+  test("starts over when lessons are shown again", () => {
+    const memory = createMemory(fakeStorage());
+    memory.skip("walk", 1);
+    memory.forget();
+    expect(memory.resting(1).size).toBe(0);
+  });
+});

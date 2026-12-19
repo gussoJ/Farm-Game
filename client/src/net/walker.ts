@@ -1,6 +1,6 @@
 import type { Action } from "../../../shared/actions";
-import { type Box, canRoll, type Move, rollDirection } from "../../../shared/movement";
-import type { MoveInput, Player } from "../../../shared/state";
+import { type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
+import type { MoveInput, Player, Point } from "../../../shared/state";
 import { ROLL } from "../../../shared/tuning";
 import { createPrediction, type Predicted } from "./prediction";
 
@@ -16,30 +16,28 @@ export type RollAnswer = "rolled" | "remembered" | "tired" | "ignored";
 export function createWalker(start: Player, startedAt: number, send: (action: Action) => void) {
   const prediction = createPrediction(start, startedAt);
   let solids: readonly Box[] = [];
-  let firing = false;
   let keys = STANDING;
   let sprint = false;
   let seq = start.moveSeq;
   let latest: Predicted | null = null;
 
-  const now = (at: number): Predicted => prediction.frame(at, solids, firing);
+  const now = (at: number): Predicted => prediction.frame(at, solids);
 
   function go(input: MoveInput, roll: boolean, at: number): void {
     seq += 1;
     const move: Move = { ...input, seq, roll, sprint };
-    const after = prediction.plan(move, at, solids, firing);
+    const after = prediction.plan(move, at, solids);
     send({ type: roll ? "roll" : "move", ...input, seq, sprint, after });
   }
 
   return {
     reconcile(server: Player, at: number): void {
-      prediction.reconcile(server, at, solids, firing);
+      prediction.reconcile(server, at, solids);
     },
 
-    /** Call once a frame. `firing` is whether the trigger is held, which stops a sprint. */
-    frame(at: number, ground: readonly Box[], isFiring: boolean): Predicted {
+    /** Call once a frame. */
+    frame(at: number, ground: readonly Box[]): Predicted {
       solids = ground;
-      firing = isFiring;
       latest = now(at);
       return latest;
     },
@@ -56,6 +54,13 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       go(keys, false, at);
     },
 
+    /** Says what is held now, changed or not: a server joined again knows of no keys, and one that was out of reach missed them. */
+    resend(next: MoveInput, held: boolean, at: number): void {
+      keys = next;
+      sprint = held;
+      go(keys, false, at);
+    },
+
     /** Dodges the way the player walks, or else the way they face. In the recovery of a dodge, it is remembered. */
     roll(facing: number, at: number): RollAnswer {
       const { state } = now(at);
@@ -65,6 +70,20 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       // What to do after it, so the server can start it on the very tick the dodge ends.
       go(keys, false, at);
       return state.roll > 0 ? "remembered" : "rolled";
+    },
+
+    /** Our own shot pushed us back. */
+    kick: (by: Point, at: number): void => { prediction.kick(by, at); },
+
+    /** Whether a push of ours is still waiting for the server to carry it. */
+    isKicked: (): boolean => prediction.isKicked(),
+
+    wet(puddles: readonly Puddle[]): void {
+      prediction.wet(puddles);
+    },
+
+    calm(now: boolean): void {
+      prediction.calm(now);
     },
 
     /** The player as last drawn. */

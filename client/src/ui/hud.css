@@ -47,8 +47,13 @@
   padding: 12px 16px;
 }
 #farm .bar {
-  height: 8px;
-  padding: 1px;
+  height: 10px;
+  padding: 2px;
+}
+#farm:has(.bar.low) {
+  box-shadow:
+    inset 0 0 0 3px var(--danger),
+    0 4px 0 var(--enamel-deep);
 }
 #farm[data-voice="hurt"] .bar {
   animation: alarm 600ms ease-in-out infinite alternate;
@@ -93,6 +98,40 @@
 }
 .bar.low span {
   background: var(--danger);
+}
+/* Under 30%: the bar beats like a heart, and a soft red edge closes in around the screen. */
+.bar.low {
+  animation: beat 900ms ease-out infinite;
+}
+@keyframes beat {
+  0%,
+  30% {
+    box-shadow:
+      0 0 0 2px var(--cream),
+      0 0 0 6px rgb(255 143 112 / 0%);
+  }
+  12% {
+    box-shadow:
+      0 0 0 2px var(--danger),
+      0 0 0 6px rgb(255 143 112 / 55%);
+  }
+}
+#hud::before {
+  position: fixed;
+  inset: 0;
+  content: "";
+  box-shadow: inset 0 0 120px 24px rgb(196 52 30 / 50%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+#hud.hurting::before {
+  opacity: 1;
+  animation: edge 900ms ease-out infinite;
+}
+@keyframes edge {
+  12% {
+    opacity: 0.6;
+  }
 }
 
 /* The sun crosses by day, the moon by night. */
@@ -1010,4 +1049,99 @@
 }
 #brief-when {
   font-family: "Figtree", sans-serif;
+}
+
+/* The vote to end the day early: small, under the clock. */
+#ready-vote {
+  pointer-events: auto;
+  margin-top: 4px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: var(--enamel-deep);
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  opacity: 0.8;
+  cursor: pointer;
+}
+#ready-vote.ready,
+#ready-vote.partner-ready {
+  opacity: 1;
+  border-width: 2px;
+}
+/* While news covers the clock the button is invisible, so it must not take a click either. */
+#sky:has(> #news.shown) > #ready-vote {
+  pointer-events: none;
+}
+/* Hover cards: the words behind a group of icons. Not at night, when a click there must still shoot. */
+#order,
+#hud:not([data-phase="night"]) [data-card] {
+  pointer-events: auto;
+}
+#order:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+[data-card] {
+  position: relative;
+}
+[data-card]::after {
+  content: attr(data-card);
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  max-width: 15rem;
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--cream);
+  background: var(--enamel-deep);
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 4px 12px rgb(16 40 34 / 35%);
+  font: 600 0.875rem/1.3 var(--lettering);
+  text-align: left;
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    translate var(--settle);
+}
+/* Beside the purse, never over the order under it. */
+#purse {
+  position: relative;
+}
+/* A card being read goes over its neighbours: the settings button by the purse, the signs under the stove dials. */
+#right:has([data-card]:hover),
+#overhead:has([data-card]:hover) {
+  z-index: 1;
+}
+#stores [data-card] {
+  position: static;
+}
+#purse [data-card]::after {
+  top: 12px;
+  right: calc(100% + 12px);
+}
+#purse .money[data-card]::after {
+  top: 0;
+  right: calc(100% + 32px);
+}
+/* Under its own dial, at the top of the screen. Hidden dials catch no pointer. */
+#stoves [data-card]::after {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#stoves:not(.shown) [data-card] {
+  pointer-events: none;
+}
+[data-card]:hover::after,
+[data-card]:focus-visible::after {
+  opacity: 1;
+  translate: none;
 }

@@ -51,6 +51,8 @@ export const TIMING = {
   most: 3,
   /** Moves that may wait at once. More start as they arrive. */
   waiting: 8,
+  /** Moves in line at once, waiting for a moment or not. Past these the newest takes the last place, so a flood cannot grow the line. */
+  line: 16,
 } as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
@@ -58,6 +60,8 @@ export const SPAWN_Z = -4.5;
 
 /** Half a player's width, in meters. */
 export const PLAYER_RADIUS = 0.35;
+/** Most meters one tick pushes a player out of their partner: a gentle nudge, not a shove. */
+export const CROWD_PUSH = 0.04;
 /** Full health. */
 export const PLAYER_MAX_HP = 100;
 /** Crawling speed while downed, in meters per second. */
@@ -149,7 +153,7 @@ export const OBSTACLES = [
   { kind: "oak", x: -14, z: 9.8, halfWidth: 0.7, halfDepth: 0.7, stopsShots: true },
   { kind: "boulder", x: 12.6, z: 3, halfWidth: 1.1, halfDepth: 0.8, stopsShots: true },
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
-  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: true },
+  { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
 ] as const satisfies readonly {
   readonly kind: ObstacleKind;
@@ -193,7 +197,7 @@ export const START_PLANTED = 6;
 export const MAX_SEEDS_PER_PURCHASE = 24;
 /** Money on a new farm. */
 export const START_MONEY = 30;
-/** Carrot tops on a new farm. */
+/** Carrot tops on a new farm, for the crossbow once it is crafted. */
 export const START_AMMO = 50;
 
 // --- Cooking ---
@@ -239,10 +243,14 @@ export const DAYS_PER_EXTRA_DISH = 3;
 export const DISH_FROM_DAY = { soup: 1, sauce: 5, pie: 7 } as const;
 
 // --- Weapons ---
-/** The starter weapon. Any byproduct is ammo. */
+/** The starter weapon. It never runs out. */
 export const SHOOTER = {
   /** Health removed per hit. */
   damage: 4,
+  /** Poise removed per hit: light, so it staggers only small enemies, and slowly. */
+  poise: 2,
+  /** Share that gets through armor. */
+  armored: 0.1,
   /** Seconds between shots while the trigger is held. */
   cooldown: 0.3,
   /** Seed speed in meters per second. */
@@ -260,8 +268,12 @@ export const CROSSBOW = {
   levels: [
     { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
     { cost: { carrot: 6 }, damage: 11, cooldown: 0.6 },
-    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55 },
+    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55, ricochet: 5 },
   ],
+  /** Poise removed per hit. */
+  poise: 9,
+  /** Share that gets through armor. */
+  armored: 0.3,
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
 export const MORTAR = {
@@ -273,9 +285,38 @@ export const MORTAR = {
   levels: [
     { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
     { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 22, cooldown: 1.2, splash: 2.2, slowSeconds: 5 },
+    { cost: { tomato: 8 }, damage: 25, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
+  ],
+  /** Poise removed per hit. */
+  poise: 14,
+  /** Share that gets through armor. */
+  armored: 0.6,
+} as const;
+/** Seven pumpkin seeds in a cone, for panic and beetles up close. Pumpkin seeds are ammo, one per shot. */
+export const BLUNDERBUSS = {
+  /** Seed speed in meters per second. */
+  speed: 22,
+  /** How far the seeds fly, in meters. */
+  range: 4.5,
+  /** Half the width of the cone, in radians. */
+  cone: 0.38,
+  /** Meters the shot pushes its shooter back. */
+  kick: 0.5,
+  /** Poise removed per seed. */
+  poise: 6,
+  /** Share that gets through armor: big seeds, close up. */
+  armored: 0.3,
+  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
+  levels: [
+    { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
+    { cost: { pumpkin: 3 }, damage: 4, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
+    { cost: { pumpkin: 4 }, damage: 5, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
+export const PULP_SLOW = 0.25;
+/** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
+export const HEAVY_WALK = 0.9;
 /** Speed of a slowed enemy, as a share of its usual speed. */
 export const SLOWED_SPEED = 0.45;
 
@@ -310,6 +351,10 @@ export const SPRINKLER_REACH = 1;
 export const TURRET = {
   /** Health removed per hit. */
   damage: 6,
+  /** Poise removed per hit: none, or turrets alone would keep slugs staggered and win the night by themselves. */
+  poise: 0,
+  /** Share that gets through armor. */
+  armored: 0.1,
   /** Seconds between shots. */
   cooldown: 0.6,
   /** Shot speed in meters per second. */
@@ -318,6 +363,44 @@ export const TURRET = {
   range: 7,
   /** Half the width of its post, which players cannot walk through, in meters. */
   halfWidth: 0.3,
+} as const;
+
+// --- Stagger and finishing blows ---
+export const POISE = {
+  /** Poise of each kind when untouched. 0 never staggers. */
+  most: { slug: 12, crow: 0, beetle: 45, spitter: 16 },
+  /** Seconds without a hit before poise comes back in full. */
+  back: 1.5,
+  /** Seconds a staggered enemy stands still. */
+  stagger: 1.8,
+  /** Damage a staggered enemy takes, as a multiple. */
+  staggeredDamage: 1.5,
+} as const;
+/** Damage on a weak point, as a multiple. */
+export const WEAK_DAMAGE = 2;
+/** E next to a staggered enemy. */
+export const FINISH = {
+  /** How close the player must be, in meters. */
+  reach: 1.8,
+  /** Seconds nothing can hurt the player who strikes it. */
+  seconds: 0.4,
+  /** Health the player gets back. */
+  hp: 10,
+  /** Stamina the player gets back. */
+  stamina: 25,
+  /** Ammo for each crafted weapon the farm owns. */
+  ammo: 4,
+} as const;
+/** A dodge started just before something would have hit. */
+export const PERFECT = {
+  /** Seconds before the hit, as the player saw it, that the dodge may have started. */
+  before: 0.18,
+  /** Stamina back. */
+  stamina: 34,
+  /** Seconds the next shot does more. */
+  seconds: 2,
+  /** Damage and poise of that shot, as a multiple. */
+  power: 2,
 } as const;
 
 // --- Enemies ---
@@ -348,12 +431,8 @@ export const SLUG = {
   weaveSeconds: 2.6,
   /** A bold slug is this much faster. */
   boldSpeed: 1.15,
-  /** How far a bold slug notices players, in meters. */
+  /** How far a slug notices players, in meters. */
   boldSight: 13,
-  /** A greedy slug turns on whoever shoots it from this close, in meters. */
-  provokeRange: 5,
-  /** A slug that hunts someone forgets them beyond this, in meters. */
-  forgetRange: 13,
   /** How close a player must be for a slug to attack, in meters. */
   reach: 3.8,
   /** Most slugs winding up or lunging at one player at once; the others circle. One on a hunt. */
@@ -395,14 +474,33 @@ export const SLUG = {
 } as const;
 /** How far each hit pushes an enemy back, in meters. */
 export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
+/** Bold slugs, and every slug on a hunt, leap instead of lunging: from further, and quicker. */
+export const LEAP = {
+  meters: 5.5,
+  seconds: 0.45,
+  /** Day one teaches the short lunge; bold slugs leap from this day. */
+  fromDay: 2,
+  /** From this day a bold slug that missed may leap once more, after a quicker windup. */
+  againFromDay: 4,
+  againWindup: 0.45,
+  /** Seconds into that quicker windup when its aim is fixed. */
+  againAim: 0.2,
+  /** Further than this from its prey when the leap ends counts as a miss, in meters. */
+  missed: 1.4,
+} as const;
+
 export const CROW = {
   hp: 10,
   /** Meters per second, flying in, around and away. */
   speed: 4,
   /** Distance from the middle at which shots hit it, in meters. Generous, because it moves fast. */
   radius: 0.7,
-  /** How high it circles, in meters. */
-  height: 2.2,
+  /** How high it arrives and circles, in meters: out of reach of every shot. */
+  height: 4.5,
+  /** How low it comes down while it marks a crop, in meters. */
+  markHeight: 2.2,
+  /** Shots only reach crows lower than this, in meters. */
+  reachHeight: 3,
   /** Meters per second up or down. */
   climbSpeed: 3,
   /** How far from the middle of the farm it circles, in meters. */
@@ -429,6 +527,173 @@ export const CROW = {
   /** How far outside the farm it appears and goes, in meters. */
   hideDistance: 4,
 } as const;
+
+export const BEETLE = {
+  /** Health, and the most it grows with the days: a fifth more. */
+  hp: 100,
+  hpGrowth: 0.2,
+  /** Days until its health has grown in full. */
+  hpDays: 10,
+  /** Meters per second while it marches. */
+  speed: 0.8,
+  /** Distance from the middle at which shots hit it, in meters. */
+  radius: 0.8,
+  /** Gap it keeps from things in its way, in meters. */
+  clearance: 0.45,
+  /** Radians either side of straight behind it where shots get through its armor. */
+  backArc: 0.9,
+  /** Damage from behind, as a multiple. */
+  backDamage: 2,
+  /** It charges at a target between these distances, in meters. */
+  chargeFrom: 3,
+  chargeTo: 9,
+  /** Seconds it scrapes the ground before a charge, and when its aim is fixed. */
+  scrapeSeconds: 0.9,
+  lockSeconds: 0.5,
+  /** Meters per second and most meters of a charge. */
+  chargeSpeed: 8,
+  chargeMeters: 9,
+  /** Reach of the charge around it, health it takes, and meters it throws a player. */
+  chargeRadius: 0.8,
+  chargeDamage: 40,
+  chargeKnock: 2,
+  /** Health a charge takes from a wall it runs into. */
+  wallDamage: 60,
+  /** Seconds before it may charge again. */
+  chargeRest: 4,
+  /** Seconds it lies on its back after running into something solid. Belly up, everything does double. */
+  flippedSeconds: 3,
+  flippedDamage: 2,
+  /** Someone within this many meters for `crowdSeconds` gets slammed. */
+  slamReach: 1.8,
+  crowdSeconds: 1,
+  /** Seconds it raises its shell, reach of the ring and the health it takes. */
+  raiseSeconds: 0.8,
+  slamRadius: 2.2,
+  slamDamage: 30,
+  /** Seconds its back end is open after a slam. */
+  openSeconds: 1.2,
+  /** Seconds a stagger-free heavy hit stops it. */
+  hurtSeconds: 0.3,
+  /** Health a finishing blow takes. */
+  finishDamage: 70,
+  /** First day it comes. */
+  fromDay: 5,
+} as const;
+
+export const SPITTER = {
+  hp: 40,
+  /** Meters per second; backing off is slower than a player walks. */
+  speed: 1.4,
+  backSpeed: 1.6,
+  radius: 0.55,
+  clearance: 0.3,
+  /** It keeps between these distances from players, in meters. */
+  nearest: 6,
+  farthest: 8,
+  /** Seconds its throat swells before it spits: the weak point. */
+  swellSeconds: 0.8,
+  /** Seconds after a spit before it spits again. */
+  spitRest: 2.6,
+  /** Seconds a glob flies. */
+  flightSeconds: 0.9,
+  /** Share of a walking player's way it allows for. */
+  leadShare: 0.9,
+  /** Reach of a glob where it lands, and the health it takes. */
+  globRadius: 1.1,
+  globDamage: 20,
+  /** Seconds a puddle stays, and how fast players walk in it, as a share. */
+  puddleSeconds: 3,
+  puddleSlow: 0.55,
+  /** How far it notices players, in meters. */
+  sight: 24,
+  /** With no player this close, in meters, it spits at turrets. */
+  turretSight: 12,
+  /** Most meters it spits. */
+  spitRange: 10,
+  /** Seconds a glob stops a turret. */
+  jamSeconds: 4,
+  /** Seconds a heavy hit stops it. */
+  hurtSeconds: 0.4,
+  fromDay: 4,
+} as const;
+
+/** Old Ironback: a beetle half again as big. */
+export const IRONBACK = {
+  hp: 350,
+  /** Charges in a row; only the last turns it over. */
+  charges: 3,
+  /** Seconds it turns between charges. */
+  turnSeconds: 0.6,
+  /** Seconds it digs in before throwing clods, and how many in a ring. */
+  digSeconds: 1.2,
+  clods: 5,
+  /** Meters out the clods land, reach of each and health each takes. */
+  clodMeters: 3.2,
+  clodRadius: 0.7,
+  clodDamage: 18,
+  clodSeconds: 0.8,
+  /** Seconds between digs. */
+  digRest: 7,
+  scale: 1.5,
+} as const;
+
+/** The Magpie Queen: a big crow that never lands. */
+export const QUEEN = {
+  hp: 120,
+  /** Crops she marks at once, and dives along in a row. */
+  marks: 3,
+  /** Crows she calls once at half health. */
+  calls: 2,
+  /** Seconds she hangs still while calling: the moment to shoot her down. */
+  callSeconds: 1.6,
+  /** Meters around her that a dive hurts, wider than a crow's. */
+  radius: 1,
+  /** Meters above the field she skims along her marks, never landing, low enough to hit. */
+  skimHeight: 1.2,
+} as const;
+
+/** The Magpie Queen steals like this many crows: three marks on each of her two passes, and two crows she calls. */
+export const QUEEN_WORTH = QUEEN.marks * 2 + QUEEN.calls;
+/** What an elite is worth when it dies. The golden seed waits for phase 3. */
+export const ELITE_REWARD = { money: 60 } as const;
+/** Every this many nights ends with an elite, Old Ironback first. */
+export const ELITE_EVERY = 5;
+
+/**
+ * Who goes for what. Each kind weighs every target: weight / (1 + meters / TARGET_FALLOFF), the highest wins.
+ * `shot` is added to the player who last shot it, for TARGET_SHOT_SECONDS.
+ */
+export const TARGETS = {
+  greedy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 1.2 },
+  bold: { player: 1.6, crop: 0.5, wall: 0, turret: 0, shot: 2 },
+  shy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
+  beetle: { player: 0.6, crop: 0, wall: 1, turret: 1.2, shot: 0.3 },
+  spitter: { player: 1, crop: 0, wall: 0, turret: 0.5, shot: 0.6 },
+} as const;
+/** Meters at which a target is worth half as much. */
+export const TARGET_FALLOFF = 6;
+/** Seconds the one who shot an enemy stays higher on its list. */
+export const TARGET_SHOT_SECONDS = 6;
+/** A target already chosen by others of the same kind is worth this much less for each of them. */
+export const TARGET_SHARED = 0.35;
+
+/** Squads from this day on. */
+export const SQUADS_FROM_DAY = 4;
+/** Most beetles and spitters on the farm at once. */
+export const MOST_BEETLES = 2;
+export const MOST_SPITTERS = 4;
+/** Squads in each of the four waves: none in the first, one or two in the middle, two or three at the end. */
+export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [1, 1],
+  [1, 2],
+  [2, 3],
+];
+/** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+/** Seconds the pack of a bait comes after its beetle. */
+export const BAIT_LATE = 4;
 
 /** Pointing this close to a crow aims at the crow, in meters. Wide enough to lead a shot. */
 export const CROW_AIM_REACH = 1.6;
@@ -481,14 +746,22 @@ export const TEMPERS = {
 } as const;
 /** A hunt night: this share of its slugs is bold. */
 export const HUNT_BOLD_SHARE = 1;
+/** A hunt night brings this many times the usual slugs: every one of them leaps, from two sides. */
+export const HUNT_COUNT = 0.75;
 /** A raid night: this many times the usual crows, still within the night's total. */
 export const RAID_CROWS = 2;
 /** A swarm night: small slugs that fall to two seeds, crawl this much faster and come this many times as many. */
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
+/** From this day, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
+export const FINAL_BOLD = { fromDay: 5, perDay: 1 } as const;
+/** A pincer night: slugs through its second way in start this many seconds of crawling further out, and go for the crops. */
+export const PINCER_LATE = 6;
+/** A pincer night brings this many times the usual slugs, since a pair must split or turn to meet them. */
+export const PINCER_COUNT = 0.8;
 /** A siege night: its slugs have this much of the usual health. */
-export const SIEGE_HP = 1.25;
+export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
@@ -519,7 +792,7 @@ export const JOIN_LIMIT_MS = 10_000;
 export const SAVE_EVERY_MS = 30_000;
 /** Longest display name, in characters. */
 export const MAX_NAME_LENGTH = 16;
-/** Messages per second before a connection is cut off. Normal play stays well under this. */
-export const MAX_MESSAGES_PER_SECOND = 40;
+/** Messages per second before a connection is cut off. The fastest clicking while turning sends 30; walking, dodging and a connection that bunches messages up need the rest. */
+export const MAX_MESSAGES_PER_SECOND = 60;
 /** Longest client message the server will parse, in characters. */
 export const MAX_MESSAGE_LENGTH = 256;

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
 import { cuesFor, type Ears } from "./cues";
@@ -13,7 +13,7 @@ function first(event: GameEvent, from = ears) {
 
 test("your own actions are at full volume wherever they land", () => {
   expect(first({ type: "shot", slot: 0, weapon: "shooter", x: 0, z: 0, angle: 0, distance: 9 })).toMatchObject({ name: "shot", gain: 1, pan: 0 });
-  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, angle: 0, x: 8, z: 0 }).gain).toBe(1);
+  expect(first({ type: "killed", enemy: "slug", id: 1, slot: 0, damage: 5, poise: 2, weak: false, armored: false, angle: 0, x: 8, z: 0 }).gain).toBe(1);
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 
@@ -70,11 +70,12 @@ test("a tip and a raise are celebrated, after what caused them", () => {
 
 test("every weapon, and every kind of enemy, sounds like itself", () => {
   const shot = { type: "shot", slot: 0, x: 0, z: 0, angle: 0, distance: 9 } as const;
-  const hit = { type: "hit", id: 1, slot: 0, damage: 5, angle: 0, x: 0, z: 0 } as const;
+  const hit = { type: "hit", id: 1, slot: 0, damage: 5, poise: 2, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
 
   expect((["shooter", "crossbow", "mortar"] as const).map((weapon) => first({ ...shot, weapon }).name)).toEqual(["shot", "shotCrossbow", "shotMortar"]);
   expect((["slug", "crow"] as const).map((enemy) => first({ ...hit, enemy }).name)).toEqual(["hit", "crowHit"]);
   expect(first({ ...hit, type: "killed", enemy: "crow" }).name).toBe("crowKilled");
+  expect([first({ ...hit, enemy: "slug", weak: true }).name, first({ ...hit, enemy: "slug", armored: true }).name]).toEqual(["weakHit", "clink"]);
 });
 
 test("a ping is never faint, and one about danger sounds different", () => {
@@ -97,4 +98,25 @@ test("a turret is heard from where it stands, and a wall that breaks from anywhe
 
   expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
+});
+
+describe("beetles, spitters and the queen", () => {
+  test("each have their own sound", () => {
+    expect(first({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 }, ears).name).toBe("scrape");
+    expect(first({ type: "swelled", id: 2, x: 0, z: 0 }, ears).name).toBe("swell");
+    expect(first({ type: "splashed", id: 3, kind: "clod", x: 0, z: 0 }, ears).name).toBe("clods");
+    expect(first({ type: "called", id: 4, x: 0, z: 0 }, ears).name).toBe("queenCall");
+    expect(first({ type: "killed", enemy: "spitter", id: 2, slot: 0, damage: 9, angle: 0, poise: 0, weak: false, armored: false, x: 0, z: 0 }, ears).name).toBe("spitterKilled");
+  });
+
+  test("a warning books no charge or spit, since a stagger, a heavy shot or a kill can still call it off", () => {
+    expect(names({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 })).toEqual(["scrape"]);
+    expect(names({ type: "swelled", id: 2, x: 0, z: 0 })).toEqual(["swell"]);
+  });
+
+  test("a beetle on its back and a belly that opens are heard a moment after the crash and the slam", () => {
+    expect(names({ type: "crashed", id: 1, flipped: true, x: 0, z: 0 })).toEqual(["crashed", "flipped"]);
+    expect(names({ type: "crashed", id: 1, flipped: false, x: 0, z: 0 })).toEqual(["crashed"]);
+    expect(names({ type: "slammed", id: 1, x: 0, z: 0 })).toEqual(["slammed", "opened"]);
+  });
 });
