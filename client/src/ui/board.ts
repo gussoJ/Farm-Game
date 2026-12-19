@@ -53,10 +53,10 @@ const capital = (words: string): string => `${words[0]?.toUpperCase() ?? ""}${wo
 
 /** The field's notes, kept here rather than on the screen: compost ready, branches in hand, and which plants like which. */
 export function fieldWords({ compost, branches }: Pick<View, "compost" | "branches">): readonly string[] {
-  const baskets = `${compost} ${compost === 1 ? "basket" : "baskets"} of compost ready`;
+  const heap = `The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into`;
   const likes = (Object.entries(LIKES) as [CropId, CropId | DefenseId][]).map(([crop, liked]) => `${plural(crop)} like ${plural(liked)}`);
   return [
-    `${baskets}. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into one`,
+    compost === 0 ? `No compost yet. ${heap} a basket` : `${compost} ${compost === 1 ? "basket" : "baskets"} of compost ready. ${heap} one`,
     ...(branches > 0 ? [`${branches} ${branches === 1 ? "branch" : "branches"} to mend a wall with`] : []),
     capital(likes.join(", ")),
   ];

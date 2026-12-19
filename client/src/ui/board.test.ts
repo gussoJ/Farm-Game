@@ -56,7 +56,10 @@ describe("the notice board", () => {
       "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots",
     ]);
     expect(fieldWords({ compost: 1, branches: 0 })[0]).toMatch(/^1 basket of compost ready/);
-    expect(fieldWords({ compost: 0, branches: 0 })).toHaveLength(2);
+    expect(fieldWords({ compost: 0, branches: 0 })).toEqual([
+      `No compost yet. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into a basket`,
+      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots",
+    ]);
   });
 
   test("has no forecast before the dusk line is known", () => {

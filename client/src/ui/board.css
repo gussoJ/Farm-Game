@@ -130,3 +130,8 @@
   font-weight: 500;
   opacity: 0.85;
 }
+/* The field's notes read as separate lines. */
+#board-fields {
+  display: grid;
+  gap: 4px;
+}
