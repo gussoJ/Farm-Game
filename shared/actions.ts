@@ -28,7 +28,7 @@ import {
 import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { CROPS, FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
-import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
+import { AMMO, ammoFor, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
 const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -184,10 +184,11 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
 function shoot(world: World, player: Player): World {
   const { tool, slot } = player;
   if (!isWeapon(tool) || !gunOf(tool, world.farm)) return world;
-  return ammoFor(tool, world.farm.byproducts) > 0
-    ? // A click is remembered only if the weapon is nearly ready.
-      changePlayer(world, player, { firing: true, tapped: player.cooldown <= SHOT_BUFFER })
-    : changePlayer(world, player, {}, { type: "empty", slot });
+  // A click is remembered only if the weapon is nearly ready.
+  const pulled = { firing: true, tapped: player.cooldown <= SHOT_BUFFER };
+  if (ammoFor(tool, world.farm.byproducts) > 0) return changePlayer(world, player, pulled);
+  // The same click goes on with the Seed Shooter, so it is never wasted in a fight.
+  return changePlayer(world, player, { ...pulled, tool: "shooter" }, { type: "empty", slot });
 }
 
 function work(world: World, player: Player, action: Work): World {
@@ -239,6 +240,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return changePlayer(world, player, { angle: action.angle, aimDistance: action.distance });
     case "tool":
       if (isWeapon(action.tool) && !gunOf(action.tool, world.farm)) return world;
+      // An empty weapon would be handed back at the next tick anyway.
+      if (isWeapon(action.tool) && handOver(action.tool, world.farm.byproducts) !== action.tool) return world;
       return changePlayer(world, player, { tool: action.tool, firing: false, tapped: false });
     case "ping":
       return ping(world, player, action);

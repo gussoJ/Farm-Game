@@ -134,6 +134,27 @@ describe("shooting", () => {
     expect(run(after, 1).farm.byproducts).toEqual(byproducts);
   });
 
+  test("the last round spent hands over to the Seed Shooter, and the held trigger goes on with it", () => {
+    const held = applyAction(armed({ tool: "crossbow" }, { byproducts: { carrot: 1, tomato: 0, pumpkin: 0 } }), 0, { type: "shoot", down: true });
+
+    const after = run(held, CROSSBOW.levels[0].cooldown + 0.1);
+
+    expect(playerIn(after, 0).tool).toBe("shooter");
+    expect(after.events.filter(({ type }) => type === "shot").map((shot) => "weapon" in shot && shot.weapon)).toEqual(["crossbow", "shooter"]);
+  });
+
+  test("a click with an empty weapon fires the Seed Shooter instead, and the empty weapon cannot be taken up again", () => {
+    const dry = { carrot: 0, tomato: 9, pumpkin: 9 };
+
+    const after = run(tap(armed({ tool: "crossbow" }, { byproducts: dry })), 0.1);
+
+    expect(playerIn(after, 0).tool).toBe("shooter");
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", weapon: "shooter" }));
+    expect(applyAction(after, 0, { type: "tool", tool: "crossbow" })).toBe(after);
+    const restocked = { ...after, farm: { ...after.farm, byproducts: { ...dry, carrot: 1 } } };
+    expect(playerIn(applyAction(restocked, 0, { type: "tool", tool: "crossbow" }), 0).tool).toBe("crossbow");
+  });
+
   test("a seed stops in the first slug, a bolt goes through all of them, once each", () => {
     const hurt = (tool: "shooter" | "crossbow") => {
       const after = run(tap(armed({ tool }, { slugs: row })), 0.6);

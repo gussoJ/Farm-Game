@@ -16,7 +16,7 @@ import {
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
 import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
-import { ammoFor, gunOf, isWeapon } from "../../shared/weapons";
+import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
 import { createTrigger } from "./net/trigger";
@@ -301,6 +301,11 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
       known = view;
+      // The server puts an empty weapon away by the same rule, so nothing is sent.
+      if (isWeapon(tool) && handOver(tool, view.byproducts) !== tool) {
+        tool = "shooter";
+        remembered.set(slotOf(tool), tool);
+      }
       const mouse = pointer;
       const pointed: PointedAt = (height) => mouse && groundAt(mouse.x, mouse.y, height);
       const ground = pointed(0);
