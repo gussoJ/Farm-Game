@@ -53,7 +53,8 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 | `m3-defense` | M3 | **live now** |
 | `phase-1` | phase 1 | built; goes live together with phase 2 |
 | `phase-2` | phases 1 and 2 with the final night tuning | 10f9778; waits for `p2-fixes` |
-| `p2-fixes` | `phase-2` plus the fixes of all 30 review findings | aac11c7; types and lint clean, 1146 unit tests pass; never run in a browser |
+| `p2-fixes` | `phase-2` plus the fixes of all 30 review findings; the branch the first release is built on | aac11c7 plus whatever the sprint's spitter work added; at aac11c7 types and lint were clean and 1146 unit tests passed; never run in a browser |
+| `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
 | `phase-3` | phase 3, joined | 684cfa9; 1173 unit tests passed at the join; lacks the last 3 commits of `phase-2` and all the fixes |
 | `phase-4` | phase 4 rules joined with phase 3 | 56c6db5; 1216 unit tests pass |
@@ -72,6 +73,8 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 
 **Other files for this handoff**
 
+* `docs/handoff/playtest-2026-12-18.md`: the owner's play-test, the decisions taken from it, and the three jobs.
+* `docs/handoff/sprint/`: the notes each piece of the last sprint kept. `docs/handoff/second-review-fixed.md` and `second-review-broken.md`: what two readers found in `p2-fixes`.
 * `docs/handoff/findings-phases-1-2.json`: the 30 review findings that `p2-fixes` fixes.
 * `docs/handoff/phase-4-parts.md`: the three unfinished parts of phase 4, each with its state and its brief.
 * `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap, not repaired yet, and the questions for the owner.
@@ -105,44 +108,46 @@ Three tracks. Track A is what ships next and comes first. Tracks B and C may run
 
 After step 5 and step 4e are both finished, step 6 begins.
 
-### Step 1. Finish phases 1 and 2 on `p2-fixes`
+### Step 1. Finish the first release on `p2-fixes`: phases 1 and 2 plus the owner's play-test
 
-All of step 1 happens in the worktree of `p2-fixes`.
+The owner played the game on 2026-12-18 and asked for five changes. `docs/handoff/playtest-2026-12-18.md` has their words, the decisions and the three jobs that follow. All of it ships in this first release.
 
-- [ ] **1a. A crafted weapon that runs dry hands over to the Seed Shooter.**
-  The Seed Shooter never runs out. The crossbow, the mortar and the blunderbuss shoot harvested things and can run out. Today a player whose weapon is empty clicks and nothing happens, in the middle of a fight.
-  * Make the rule in `shared/`, so the server and the client's prediction agree: when the last round is spent, or a shot is asked for with nothing to shoot, the player holds the Seed Shooter from then on.
-  * The HUD shows the change with what it already has: the weapon in the hands, and at most one short line. No new panel.
-  * Picking the weapon again once there is ammunition works as before.
-  * Read first how weapons are held, chosen and predicted, and how the simulated players in the tests choose weapons, so they are not broken.
-  * Test first. One commit.
-  * **Done when:** a unit test shows the hand-over in the rules and one shows the prediction agrees; types, lint and all unit tests pass.
+That evening a last sprint started seven pieces at the same time and ran until the model changed. **Nobody collected or checked most of what it produced.** Each piece kept notes as it went, in `docs/handoff/sprint/<name>.md` in the main folder. The commits and those notes are the truth about how far each got.
 
-- [ ] **1b. Spitters can be seen at night.**
-  Night is deep blue with pools of lamp light. A spitter stands back at range, mostly outside the pools, and the play-test could not see one until its glob landed.
-  * Look at how slugs, crows and beetles stay readable in the dark (rim, eyes, outline, the warning before an attack). Give the spitter the same kind of treatment, plus a throat that glows as it swells, so a player can find it and read the windup from 20 m.
-  * At most one more draw call. No allocation per frame. Spitters that look the same share a material.
-  * Take a night picture before and after with the studio (`world/studio.mjs` in the helper folder; read the file to see how it is run) through `withbrowser.sh`, and look at both. Put `STUDIO_REPO="$PWD"` in front of every studio command, so it draws this worktree's code and not an old one. The studio has one pair of ports: one agent uses it at a time.
-  * One commit.
-  * **Done when:** you have opened both pictures and the spitter is plainly easier to find in the second; types, lint and the scene's tests pass.
+| Piece | Where | Its notes | What it was asked to do |
+|---|---|---|---|
+| own things | branch `p2-own` | `sprint/own-things.md` | first commit: a weapon that runs dry hands over to the Seed Shooter; then job 1 of the play-test file |
+| the day | branch `p2-day` | `sprint/day.md` | job 2 of the play-test file |
+| the notice board | branch `p2-board` | `sprint/board.md` | job 3 of the play-test file |
+| spitters at night | commits on `p2-fixes` itself | `sprint/spitters.md` | make spitters readable at night (scene files only) |
+| second review, "is it fixed" | a report, no code | `docs/handoff/second-review-fixed.md` | check each of the 30 findings against `p2-fixes` at aac11c7 |
+| second review, "what did it break" | a report, no code | `docs/handoff/second-review-broken.md` | read the whole change `phase-2...aac11c7` for damage |
+| the roadmap | commits on `roadmap` | `sprint/roadmap.md` | step 5 below |
 
-- [ ] **1c. Two fresh readers try to break `p2-fixes`, then one repair.**
-  * Reader one, "is it fixed": takes the 30 findings in `docs/handoff/findings-phases-1-2.json` (in the main folder; give the full path) one by one, traces each scenario through the code as it is now, and reports every finding that is not fixed, half fixed, fixed in one caller only, or fixed with a test that would pass anyway.
-  * Reader two, "what did it break": reads `git diff phase-2...p2-fixes` expecting damage. It looks for: server and prediction disagreeing (moves, sprint, dodge, weapon in hand); a limit a tampered client still gets around, or one an honest fast player now hits (60 messages a second, the queue of 16 moves); held keys or clicks lost or doubled around a reconnect; state not cleared on the title screen; saves that stop opening; sounds or pictures that fire twice or never; mutation in `shared/`; tests weakened to pass. It reads 1a and 1b the same way.
-  * Each reports at most 12 problems with a concrete case. An empty list is a fine answer. Readers change nothing.
-  * One repair agent checks each report against the code, drops what does not hold with one line saying why, and repairs every high and medium one that holds and the small low ones. Test first, one commit each.
-  * **Done when:** every report is marked repaired, dropped or left, each with a reason; types, lint and all unit tests pass.
-
-- [ ] **1d. Every check, in this order.** Other agents should be idle while the browser runs go.
+- [ ] **1a. Take stock.** For each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
+  * State when this was last written, 23:58 on 2026-12-18: see "Sprint results" at the end of this step.
+- [ ] **1b. Finish every unfinished piece.** One agent per branch, in that branch's worktree, briefed as section 3 says. The job is the matching one in `docs/handoff/playtest-2026-12-18.md` (give its full path) plus what the piece's notes list as left. For spitters the job is in `sprint/spitters.md`.
+  * **Done when**, for each: its notes say nothing is left, the tree is clean, and types, lint and all unit tests pass on its branch.
+- [ ] **1c. Read and repair each of the three branches:** one fresh reader per branch, then one repair, as in section 3. The play-test file says what the reader of own things must check. For the day: can a night be ended, can one player end the day alone while the other is connected, does prediction agree on stamina. For the board: does anything cover the middle of the screen in a fight; open the screenshots.
+- [ ] **1d. Join them into `p2-fixes`,** in this order, each with `git merge --no-ff`: `p2-own`, `p2-day`, `p2-board`. After each merge: types, lint, all unit tests. Conflicts are most likely in `client/src/ui/hud.ts` and `client/src/game.ts`: keep both sides.
+  * If own things fails its review twice, stop and ask the owner whether to release without it. Its first commit, the hand-over to the Seed Shooter, can be merged alone (`git merge --no-ff <that commit>`). Releasing without the rest means a new save version later, which is why the owner must decide.
+- [ ] **1e. Work through the second review.** For each problem in the two report files: check it against the code as it is now. Repair every high and medium one that holds, and the small low ones, test first, one commit each on `p2-fixes`. In the report file (main folder), mark each problem repaired, dropped (why) or left (why).
+  * If a report file is missing or says it did not get through everything, run that reader again on what it did not cover. Its job is in section "The two readers" below.
+- [ ] **1f. Every check, in this order.** Other agents should be idle while the browser runs go.
   1. `npm run typecheck`, `npx eslint . --max-warnings 0`, `npx vitest run --maxWorkers=2`.
   2. First `lsof -nP -iTCP:8787 -iTCP:5173 -sTCP:LISTEN` must print nothing. The end-to-end tests reuse any server already on those ports and would then test someone else's code. If it prints something, stop only what you started; otherwise wait. Then `npm run test:e2e` once, through `withbrowser.sh`. A test that only timed out is run again alone; it counts as passing when it has passed once. Write down which ones needed a second run.
-  3. Old farms: `npx vitest run --maxWorkers=2 shared/migrate.test.ts server/src/farm.test.ts` passes, and those tests cover a version 3 farm saved by day and one saved in the middle of a night. If one of the two is not covered, add that test. The check in a real browser is step 2, on the live site, where a failed upgrade loses nothing because the old save is kept. Do not use `oldfarm.mjs` here: it always works on the live site.
+  3. Old farms: `npx vitest run --maxWorkers=2 shared/migrate.test.ts server/src/farm.test.ts` passes, and those tests cover a version 3 farm saved by day and one saved in the middle of a night, each ending with both seats owning the farm's old weapons. If a case is not covered, add that test. The check in a real browser is step 2, on the live site, where a failed upgrade loses nothing because the old save is kept. Do not use `oldfarm.mjs` here: it always works on the live site.
   4. `npm run build`.
+  5. Two days of the play script: `PLAY_DAYS=2 PLAY_SERVER_PORT=8874 PLAY_CLIENT_PORT=5274 npm run play` through `withbrowser.sh`. Read its log; zero console errors; look at five of its pictures, one of them with the notice board open if the script reaches it.
   * Fix what fails at its root and run that step again.
-  * **Done when:** all four are green in the output you read yourself.
-
-- [ ] **1e. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
+  * **Done when:** all five are green in the output you read yourself.
+- [ ] **1g. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
   * **Done when:** `git log -1 phase-2` and `git log -1 p2-fixes` show the same commit. If it is not a fast-forward, stop and find out why.
+
+**The two readers** (only if 1e needs one run again). Both read `p2-fixes` and change nothing; each writes at most 12 problems with a concrete case; an empty list is a fine answer.
+
+* "Is it fixed": takes the 30 findings in `docs/handoff/findings-phases-1-2.json` (in the main folder; give the full path) one by one, traces each scenario through the code as it is now, and reports every finding that is not fixed, half fixed, fixed in one caller only, or fixed with a test that would pass anyway.
+* "What did it break": reads `git diff phase-2...p2-fixes` expecting damage. It looks for: server and prediction disagreeing (moves, sprint, dodge, weapon in hand); a limit a tampered client still gets around, or one an honest fast player now hits (60 messages a second, the queue of 16 moves); held keys or clicks lost or doubled around a reconnect; state not cleared on the title screen; saves that stop opening; sounds or pictures that fire twice or never; mutation in `shared/`; tests weakened to pass.
 
 Known and accepted, to list under "Known gaps" in the pull request and not to fix now:
 
@@ -151,9 +156,13 @@ Known and accepted, to list under "Known gaps" in the pull request and not to fi
 * A client that floods moves can keep 16 queued, about 1 KB a snapshot.
 * Interrupting a spitter's swell buys about 1.2 s.
 
+**Sprint results** (written at the end of the sprint; if this still says "not written", the sprint was cut off before its results could be collected, and step 1a finds them out):
+
+not written
+
 ### Step 2. Put phases 1 and 2 live
 
-All of step 2 happens in the worktree of `phase-2`.
+All of step 2 happens in the worktree of `phase-2`, except 2e. This release is phases 1 and 2 together with the owner's play-test changes; say so in the pull requests and in the list for the owner.
 
 - [ ] **2a. Before the deploy, make an old farm on the live site:** `node <helper folder>/oldfarm.mjs "$PWD" make` through `withbrowser.sh`. Keep the line it prints that starts with `at last`. The script only borrows the browser library from this worktree; the farm itself is made on the live site, on the version that is live at that moment.
 - [ ] **2b. Deploy the server, then the client, one right after the other:**
@@ -224,6 +233,9 @@ In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built 
 * Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
 * Health lost does not have to climb from day 5 to day 10. Making enemies tougher by numbers is against the owner's guide; crops lost already climb.
 * The Seed Shooter never runs out. The other weapons use only what was harvested.
+* Own things (owner, 2026-12-18): what lies in the stores or stands on the farm is shared; weapons, weapon levels, ammunition, water and anything bought or crafted to carry belong to one player. It goes into save version 4.
+* The notice board by the kitchen holds what a player does not need to see all the time; the screen keeps icons, with words on hover cards. Later phases follow this, phase 4's interface and phase 5's book included.
+* "Ready for night" from both players ends the day at once. Sprinting is free by day. "Quiet now" is gone.
 * Money plus three materials (slime, feathers, shell). Two equipment slots. No upkeep on anything already earned. Turrets never win a night alone. The world stays 64 by 56 m.
 * Art is the Quaternius family. The owner chose the music.
 * The fixes for the six review areas are merged as they are; the readers of step 1c are the check on them.
@@ -247,6 +259,8 @@ Give the owner this list with every release, shortened to what the release touch
 * How fights feel with two people: the dodge, the stagger, the finishing blow, leaps.
 * The Magpie Queen (days 10, 20 and so on) seen in a real game.
 * Whether nights are fun after the last tuning. No play-test has been run since.
+* Whether owning your own weapons and ammunition feels right with two people, and whether the player who does not harvest runs short of ammunition.
+* Whether the notice board is where the owner wants to look, and whether the first two days now have enough to do.
 * Rejoining after losing the connection in the middle of a night.
 
 ## 8. Waiting for the owner

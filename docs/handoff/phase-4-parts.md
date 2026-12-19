@@ -2,6 +2,12 @@
 
 Each part has its own branch and worktree (`git worktree list | grep p4-`). Give each to one agent. The text under "Job" is the brief the first builder had; hand it over unchanged, with the state above it. `docs/PHASE4.md` is the plan they all follow.
 
+**Changed on 2026-12-18 by the owner's play-test** (`docs/handoff/playtest-2026-12-18.md`; read it before finishing any part):
+
+* Own things: a blueprint for a weapon, boots and a belt belong to the player who bought them. Blueprints for the turret, the kitchen and the field are the farm's and stay shared. Weapons and their levels are per player from the first release on, so the combat part writes every effect against the player who holds the weapon.
+* The notice board: the interface part puts the words of orders, special orders and wishes on hover cards and on the notice board, and keeps icons on the screen. The morning's choices may still be made on the morning screen.
+* Finish these parts only after step 3 of the plan has brought the first release into `phase-3`, and merge `phase-3` into `phase-4` and each part first, so they build on own things and the board and not on what those replaced.
+
 All three start from the common base, branch `phase-4` at 56c6db5 (phase 4 rules joined with phase 3; 1216 unit tests pass there).
 
 ## combat (branch `p4-combat`, ports 8861 and 5261)
