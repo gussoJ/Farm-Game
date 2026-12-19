@@ -32,10 +32,10 @@ describe("the end of a night", () => {
     expect(nightNews(viewWith({ slugs: [aSlug({ full: true }), aSlug({ id: 4 })] }))?.kind).toBe("left");
   });
 
-  test("promises dawn once everyone is gone, and not in a lull between two waves", () => {
+  test("promises dawn once everyone is gone, and says nothing in a lull between two waves", () => {
     expect(nightNews(viewWith({}))?.kind).toBe("dawn");
-    expect(nightNews(viewWith({ slugsToCome: 2 }))).toEqual({ kind: "lull", text: "Quiet for now. More are coming" });
-    expect(nightNews(viewWith({ crowsToCome: 1 }))?.kind).toBe("lull");
+    expect(nightNews(viewWith({ slugsToCome: 2 }))).toBeNull();
+    expect(nightNews(viewWith({ crowsToCome: 1 }))).toBeNull();
     expect(nightNews(viewWith({ phase: "day" }))).toBeNull();
   });
 
@@ -43,7 +43,7 @@ describe("the end of a night", () => {
     let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
     for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
-      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect([undefined, "lull"]).toContain(nightNews(viewOf(world, 0))?.kind);
+      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect(nightNews(viewOf(world, 0))).toBeNull();
     }
   });
 });

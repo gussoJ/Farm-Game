@@ -11,11 +11,6 @@ const HURT = 0.35;
 const KITCHEN_SPOTS: readonly Point[] = [KITCHEN.board, ...KITCHEN.stoves, KITCHEN.crate];
 const isNear = (at: Point, spots: readonly Point[]): boolean => spots.some((spot) => distance(at, spot) <= NEAR);
 
-/** The whole order card, instead of its one line. */
-export function isOrderOpen(at: Point, tabbed: boolean): boolean {
-  return tabbed || isNear(at, KITCHEN_SPOTS);
-}
-
 /** Crops show where they are spent, and for a moment after they change. */
 export function showsCrops({ phase, at, sinceChange }: { readonly phase: Phase; readonly at: Point; readonly sinceChange: number }): boolean {
   return phase === "morning" || sinceChange <= CROPS_SECONDS || isNear(at, [...KITCHEN_SPOTS, WORKBENCH]);

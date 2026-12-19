@@ -7,6 +7,7 @@ import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createBoard } from "./board";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -15,6 +16,7 @@ import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
+import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
@@ -24,7 +26,7 @@ import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
 import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
-import { isOrderOpen, partnerVoice } from "./showing";
+import { partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
@@ -261,9 +263,12 @@ export function createHud(options: Options) {
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
+  const drawBoard = createBoard(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
+  // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
+  let notices: readonly Notice[] = [];
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -282,6 +287,7 @@ export function createHud(options: Options) {
       const item = newsFor(event, view);
       if (!item) return;
       news.show(item);
+      notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
       if (item.party) purse.shower(news.sign);
     },
 
@@ -300,12 +306,14 @@ export function createHud(options: Options) {
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
-      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      // The order stays as icons and counts. Its words are under the pointer, on Tab, and on the notice board.
+      drawOrder(view, secondsLeft, isTabbed);
       const isBusy = drawSigns(state);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
       drawStall(view, self);
+      drawBoard(view, self, secondsLeft, notices);
     },
   };
 }

@@ -105,6 +105,11 @@ export function createOrderCard() {
   const drawBrief = createBrief();
   const drawStreak = createStreak(element("#order-whole", HTMLElement));
   const drawSettledStreak = createStreak(settled);
+  // Resting the pointer on the icons, or giving them the focus, opens the card for as long as that lasts.
+  let isPointedAt = false;
+  card.tabIndex = 0;
+  for (const type of ["pointerenter", "focusin"]) card.addEventListener(type, () => (isPointedAt = true));
+  for (const type of ["pointerleave", "focusout"]) card.addEventListener(type, () => (isPointedAt = false));
 
   /** `isOpen` shows the whole card instead of its one line. */
   return (view: View, secondsLeft: number, isOpen: boolean): void => {
@@ -121,7 +126,7 @@ export function createOrderCard() {
     if (card.hidden) return;
     drawLines(view);
     drawBrief(view, van);
-    card.classList.toggle("brief", !isOpen);
+    card.classList.toggle("brief", !isOpen && !isPointedAt);
     drawVan(view, van);
     drawStreak(view);
     stamp.hidden = !isOrderMet(view);

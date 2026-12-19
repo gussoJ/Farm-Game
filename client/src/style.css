@@ -6,6 +6,7 @@
 @import "./ui/markers.css";
 @import "./ui/tray.css";
 @import "./ui/morning.css";
+@import "./ui/board.css";
 /* Last, because it undoes parts of the others. */
 @import "./ui/narrow.css";
 

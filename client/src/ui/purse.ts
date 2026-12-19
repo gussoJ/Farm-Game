@@ -28,6 +28,7 @@ export function createPurse() {
     const item = document.createElement("li");
     const count = document.createElement("span");
     item.append(icon(crop, CROP_NAMES[crop].many), count);
+    item.dataset["card"] = `${CROP_NAMES[crop].many[0]?.toUpperCase() ?? ""}${CROP_NAMES[crop].many.slice(1)} in store, for cooking and crafting`;
     element("#stores", HTMLElement).append(item);
     return { crop, item, count };
   });

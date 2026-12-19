@@ -1,0 +1,140 @@
+import { vanHasLeft } from "../../../shared/bell";
+import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
+import type { NightView, View } from "../../../shared/snapshot";
+import { distance, type Phase, type Player, type Point } from "../../../shared/state";
+import { CROPS, KITCHEN_REACH, TECH } from "../../../shared/tuning";
+import { isTyping } from "../input";
+import { CROP_NAMES, TECH_NAMES } from "../names";
+import { CROP_IDS } from "../recipe";
+import { icon, onChange } from "./draw";
+import { element, setText } from "./elements";
+import { isInAFight } from "./lessons";
+import { waveLine } from "./night";
+import { type Notice, noticeWhen } from "./notices";
+import { tipFor, vanStatus } from "./order";
+import { createOrderLines } from "./orderCard";
+import { upgradeFor } from "./shop";
+import { clockText } from "./sky";
+
+/** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
+export const BOARD_AT: Point = { x: 2.9, z: -11 };
+
+/** Mornings have their own sign, and full hands belong to the kitchen. */
+export function canReadBoard(view: View, self: Player): boolean {
+  return view.phase !== "morning" && self.hp > 0 && !self.carrying && distance(self, BOARD_AT) <= KITCHEN_REACH;
+}
+
+/** Reading stops as soon as the reader is hit or an enemy comes close. `hpBefore` is the reader's health a frame ago. */
+export function staysOpen(view: View, self: Player, hpBefore: number): boolean {
+  return canReadBoard(view, self) && self.hp >= hpBefore && !isInAFight(view, self);
+}
+
+export function shopWords(phase: Phase): string {
+  return isShopOpen(phase) ? "Open now, at the crate by the gate. Closed at night" : "Closed for the night. It opens again in the morning";
+}
+
+/** Tonight, in the words of the line under the clock at dusk. */
+export function forecastWords(tonight: NightView | null): { readonly text: string; readonly from: string } {
+  const line = waveLine("dusk", tonight);
+  return line ? { text: line.text, from: line.from ?? "" } : { text: "The forecast is pinned up at dusk", from: "" };
+}
+
+/** When the van comes or goes, and what it pays meanwhile. */
+export function vanWords(view: View, secondsLeft: number): string {
+  const van = vanStatus(view.phase, secondsLeft, vanHasLeft(view), vanArrives(view));
+  const tip = isOrderMet(view) ? `A tip of ${tipFor(view)} is on its way` : `A full order by then earns a tip of ${tipFor(view)}`;
+  if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)}. ${tip}`;
+  if (van.kind === "here") return `The van pays ${van.percent}% of the price now, and leaves in ${clockText(van.seconds)}`;
+  return "The van has gone. A new order comes in the morning";
+}
+
+function shelf(name: string, label: string, price: number): HTMLElement {
+  const line = document.createElement("li");
+  const cost = document.createElement("strong");
+  setText(cost, String(price));
+  line.append(icon(name), label, cost);
+  return line;
+}
+
+/** What the shop sells right now. Upgrades the farm has in full are left out. */
+function createShelves(list: HTMLElement) {
+  const draw = onChange<string>((json) => {
+    const sold = JSON.parse(json) as readonly (keyof typeof TECH)[];
+    list.replaceChildren(
+      ...CROP_IDS.map((crop) => shelf(`seeds-${crop}`, `${CROP_NAMES[crop].one} seeds`, CROPS[crop].seedPrice)),
+      ...sold.map((tech) => shelf(tech, TECH_NAMES[tech], TECH[tech].price)),
+    );
+  });
+  const techs = Object.keys(TECH) as (keyof typeof TECH)[];
+  return (view: View): void => {
+    draw(JSON.stringify(techs.filter((tech) => !upgradeFor(view, tech).isFull)));
+  };
+}
+
+function createNoticeList(list: HTMLElement) {
+  return onChange<string>((json) => {
+    const notices = JSON.parse(json) as readonly Notice[];
+    list.replaceChildren(
+      ...notices.map((notice) => {
+        const line = document.createElement("li");
+        const [title, detail, when] = [document.createElement("strong"), document.createElement("span"), document.createElement("small")];
+        setText(title, notice.title);
+        setText(detail, notice.detail);
+        setText(when, noticeWhen(notice));
+        line.append(title, when, detail);
+        return line;
+      }),
+    );
+  });
+}
+
+function createPanel() {
+  const part = (id: string) => element(`#board-${id}`, HTMLElement);
+  const drawLines = createOrderLines(part("lines"));
+  const drawShelves = createShelves(part("shop"));
+  const drawNotices = createNoticeList(part("notices"));
+  return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
+    const forecast = forecastWords(view.night);
+    part("lines").hidden = view.phase !== "day";
+    if (view.phase === "day") drawLines(view);
+    setText(part("van"), vanWords(view, secondsLeft));
+    setText(part("night"), forecast.text);
+    setText(part("from"), forecast.from);
+    setText(part("open"), shopWords(view.phase));
+    drawShelves(view);
+    drawNotices(JSON.stringify(notices));
+    part("none").hidden = notices.length > 0;
+  };
+}
+
+/**
+ * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by.
+ * E opens and closes it; Esc, the close button, walking away or a fight close it. The farm goes on around it.
+ */
+export function createBoard(signal: AbortSignal) {
+  const board = element("#board", HTMLElement);
+  const drawPanel = createPanel();
+  let canRead = false;
+  let isOpen = false;
+  let hpBefore = 0;
+  window.addEventListener("keydown", (event) => {
+    if (event.repeat || isTyping(event) || document.querySelector("dialog[open]")) return;
+    if (event.code === "KeyE" && (canRead || isOpen)) isOpen = !isOpen;
+    if (event.code !== "Escape" || !isOpen) return;
+    // Esc closes the board first, and only a second one opens the settings.
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    isOpen = false;
+  }, { signal, capture: true });
+  element("#board-close", HTMLButtonElement).addEventListener("click", () => {
+    isOpen = false;
+  }, { signal });
+
+  return (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
+    canRead = canReadBoard(view, self);
+    if (!staysOpen(view, self, hpBefore)) isOpen = false;
+    hpBefore = self.hp;
+    if (board.hidden === isOpen) board.hidden = !isOpen;
+    if (isOpen) drawPanel(view, secondsLeft, notices);
+  };
+}

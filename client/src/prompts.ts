@@ -11,6 +11,7 @@ import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WAL
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 import { isInAFight } from "./ui/lessons";
+import { BOARD_AT, canReadBoard } from "./ui/board";
 import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
@@ -125,6 +126,7 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
   }
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
+  if (canReadBoard(view, player)) return { ...tap("Read the notice board"), at: BOARD_AT };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);
