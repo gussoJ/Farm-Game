@@ -13,7 +13,7 @@ describe("the notices", () => {
   test("keeps only the last twelve", () => {
     const many = Array.from({ length: NOTICES_KEPT + 3 }, (_, index) => notice(`number ${index}`));
 
-    const list = many.reduce(addNotice, [] as readonly Notice[]);
+    const list = many.reduce<readonly Notice[]>(addNotice, []);
 
     expect(list).toHaveLength(12);
     expect(list[0]?.title).toBe("number 14");
