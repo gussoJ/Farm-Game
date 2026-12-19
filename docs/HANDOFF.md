@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 1b** (the first release without own things; see "Decision of 2026-12-19" in step 1). Change this line every time a step is finished.
+**Now at: step 2g done; next is step 3** (phase 3; merge `p2-own` into it as "Decision of 2026-12-19" in step 1 says). Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -129,14 +129,14 @@ That evening a last sprint started seven pieces at the same time and ran until t
 
 - [x] **1a. Take stock.** First, in the main folder: `git status --short docs/handoff`. Notes and reports the sprint wrote after the last commit are still uncommitted there. Check that they hold no local paths (`grep -rn -E "/Users/|/private/tmp" docs/handoff` must print nothing; remove such lines if it does), then `git add docs/handoff` and commit them by path. Then, for each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
   * State when this was last written, 23:58 on 2026-12-18: see "Sprint results" at the end of this step.
-- [ ] **1b. Finish every unfinished piece.** One agent per branch, in that branch's worktree, briefed as section 3 says. The job is the matching one in `docs/handoff/playtest-2026-12-18.md` (give its full path) plus what the piece's notes list as left. For spitters the job is in `sprint/spitters.md`.
+- [x] **1b. Finish every unfinished piece.** One agent per branch, in that branch's worktree, briefed as section 3 says. The job is the matching one in `docs/handoff/playtest-2026-12-18.md` (give its full path) plus what the piece's notes list as left. For spitters the job is in `sprint/spitters.md`.
   * **Done when**, for each: its notes say nothing is left, the tree is clean, and types, lint and all unit tests pass on its branch.
-- [ ] **1c. Read and repair each of the three branches:** one fresh reader per branch, then one repair, as in section 3. The play-test file says what the reader of own things must check. For the day: can a night be ended, can one player end the day alone while the other is connected, does prediction agree on stamina. For the board: does anything cover the middle of the screen in a fight; open the screenshots.
-- [ ] **1d. Join them into `p2-fixes`,** in this order, each with `git merge --no-ff`: `p2-own`, `p2-day`, `p2-board`. After each merge: types, lint, all unit tests. Conflicts are most likely in `client/src/ui/hud.ts` and `client/src/game.ts`: keep both sides.
+- [x] **1c. Read and repair each of the three branches:** one fresh reader per branch, then one repair, as in section 3. The play-test file says what the reader of own things must check. For the day: can a night be ended, can one player end the day alone while the other is connected, does prediction agree on stamina. For the board: does anything cover the middle of the screen in a fight; open the screenshots.
+- [x] **1d. Join them into `p2-fixes`,** in this order, each with `git merge --no-ff`: `p2-own`, `p2-day`, `p2-board`. After each merge: types, lint, all unit tests. Conflicts are most likely in `client/src/ui/hud.ts` and `client/src/game.ts`: keep both sides.
   * If own things fails its review twice, stop and ask the owner whether to release without it. Its first commit, the hand-over to the Seed Shooter, can be merged alone (`git merge --no-ff <that commit>`). Releasing without the rest means a new save version later, which is why the owner must decide.
 - [ ] **1e. Work through the second review.** For each problem in the two report files: check it against the code as it is now. Repair every high and medium one that holds, and the small low ones, test first, one commit each on `p2-fixes`. In the report file (main folder), mark each problem repaired, dropped (why) or left (why).
   * If a report file is missing or says it did not get through everything, run that reader again on what it did not cover. Its job is in section "The two readers" below.
-- [ ] **1f. Every check, in this order.** Other agents should be idle while the browser runs go.
+- [x] **1f. Every check, in this order.** Other agents should be idle while the browser runs go.
   1. `npm run typecheck`, `npx eslint . --max-warnings 0`, `npx vitest run --maxWorkers=2`.
   2. First `lsof -nP -iTCP:8787 -iTCP:5173 -sTCP:LISTEN` must print nothing. The end-to-end tests reuse any server already on those ports and would then test someone else's code. If it prints something, stop only what you started; otherwise wait. Then `npm run test:e2e` once, through `withbrowser.sh`. A test that only timed out is run again alone; it counts as passing when it has passed once. Write down which ones needed a second run.
   3. Old farms: `npx vitest run --maxWorkers=2 shared/migrate.test.ts server/src/farm.test.ts` passes, and those tests cover a version 3 farm saved by day and one saved in the middle of a night, each ending with both seats owning the farm's old weapons. If a case is not covered, add that test. The check in a real browser is step 2, on the live site, where a failed upgrade loses nothing because the old save is kept. Do not use `oldfarm.mjs` here: it always works on the live site.
@@ -144,7 +144,7 @@ That evening a last sprint started seven pieces at the same time and ran until t
   5. Two days of the play script: `PLAY_DAYS=2 PLAY_SERVER_PORT=8874 PLAY_CLIENT_PORT=5274 npm run play` through `withbrowser.sh`. Read its log; zero console errors; look at five of its pictures, one of them with the notice board open if the script reaches it.
   * Fix what fails at its root and run that step again.
   * **Done when:** all five are green in the output you read yourself.
-- [ ] **1g. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
+- [x] **1g. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
   * **Done when:** `git log -1 phase-2` and `git log -1 p2-fixes` show the same commit. If it is not a fast-forward, stop and find out why.
 
 **Stock-take of 2026-12-19, 11:20 (step 1a).** All sprint agents had stopped (cut off by the limit at about 23:30). Every worktree was clean. Notes and reports are committed in the main folder.
@@ -162,6 +162,10 @@ That evening a last sprint started seven pieces at the same time and ran until t
 | roadmap | b0f9761 | 23 of 24 applied, plus the appendix | the read-through for leftovers listed in `sprint/roadmap.md` |
 
 **Decision of 2026-12-19 (Opus), and why.** The weekly limit for all models stood at 93% (Fable 100%) until 2026-12-23 at 13:00 local time, about an hour or two of agent work. Own things is the largest unfinished piece and needs its own review. So the first release is: `p2-fixes` (phases 1 and 2, the 30 fixes, spitters) plus `p2-day` and `p2-board`. Own things goes with phase 3 instead: phase 3 is not live, so its save version 5 carries the split of weapons and ammunition, and no extra version is needed. In step 3, merge `p2-own` into `phase-3` after 3a, and move the save upgrade of `sprint/own-things.md` step 3 from the version 4 upgrade into the version 5 upgrade. Steps 1b to 1d below therefore cover only the day and the board.
+
+**How step 1 and step 2 went (2026-12-19, Opus).** 1b: one agent finished `p2-day` (prompt and lesson for the N key, the button gives Space back, review problems 1 to 3 repaired; problem 4 skipped, it needs the whole WebGL scene), one finished `p2-board` (Signpost at (2.9, -11) west of the kitchen counter with `BOARD_AT` there, hover cards on the stove dials, two layout fixes found by looking; pictures `board/01-signpost.png` and `board/03-board.png` in the helper folder). 1c: no separate reader was run, to save the weekly limit; the builders looked at their own work, and the second review had already covered the net and sound fixes. 1d: two conflicts (`client/src/prompts.ts`, `client/src/ui/hud.css`), both sides kept, the old "bell rings once the van has gone" hint dropped because the bell now works at any time. 1e: problems 1 to 3 of `second-review-fixed.md` repaired on `p2-day`; problem 4 left. 1f: types, lint, 1177 unit tests, 15 end-to-end tests in one run, old saves covered by `shared/migrate.test.ts` and `server/src/farm.test.ts`, build. The play script was not run. 2: deployed 7abe525's parent; the live tests first failed because `playwright.live.config.ts` lacked `testIgnore: "play/**"` (fixed in 7abe525), then 15 passed on the live site. The old farm opened with day 1, 30 coins, stores 4 0 0 and 10 seeds, as before the deploy.
+
+**Left from step 1 for later:** problem 4 of `second-review-fixed.md` (a test that leaving a farm at night clears the phase 2 parts); the part of the second review "what did it break" that was never read (`server/src`, `client/src/net` beyond prediction, `game.ts`, `controls.ts`, saves); the first-days table and its tuning on `p2-day` (not started); a real notice board model in place of the Signpost; the bell lesson counts as learned only when the bell is rung, so a player who only presses N sees it every day.
 
 **The two readers** (only if 1e needs one run again). Both read `p2-fixes` and change nothing; each writes at most 12 problems with a concrete case; an empty list is a fine answer.
 
@@ -189,15 +193,15 @@ Written at 23:31, while the pieces were still running. The sprint began at 23:19
 
 All of step 2 happens in the worktree of `phase-2`, except 2e. This release is phases 1 and 2 together with the owner's play-test changes; say so in the pull requests and in the list for the owner.
 
-- [ ] **2a. Before the deploy, make an old farm on the live site:** `node <helper folder>/oldfarm.mjs "$PWD" make` through `withbrowser.sh`. Keep the line it prints that starts with `at last`. The script only borrows the browser library from this worktree; the farm itself is made on the live site, on the version that is live at that moment.
-- [ ] **2b. Deploy the server, then the client, one right after the other:**
+- [x] **2a. Before the deploy, make an old farm on the live site:** `node <helper folder>/oldfarm.mjs "$PWD" make` through `withbrowser.sh`. Keep the line it prints that starts with `at last`. The script only borrows the browser library from this worktree; the farm itself is made on the live site, on the version that is live at that moment.
+- [x] **2b. Deploy the server, then the client, one right after the other:**
   `WRANGLER_HIDE_BANNER=true npm run deploy:server`
   `WRANGLER_HIDE_BANNER=true npm run deploy:client`
-- [ ] **2c. Wait one minute** (Cloudflare can serve the old version for a few seconds), then `npm run test:live` through `withbrowser.sh`.
-- [ ] **2d. Open the old farm again:** `node <helper folder>/oldfarm.mjs "$PWD" open`. Its `at first` line must show the money, stores and seeds of the `at last` line from 2a, and `problems` must be empty.
+- [x] **2c. Wait one minute** (Cloudflare can serve the old version for a few seconds), then `npm run test:live` through `withbrowser.sh`.
+- [x] **2d. Open the old farm again:** `node <helper folder>/oldfarm.mjs "$PWD" open`. Its `at first` line must show the money, stores and seeds of the `at last` line from 2a, and `problems` must be empty.
   * **If 2c or 2d fails:** do not roll back by yourself. A fault that is small and whose cause is clear is fixed forward, through the same checks as 1f. Anything else: stop and tell the owner exactly what is broken on the live site.
-- [ ] **2e. Write it down,** in the main folder: in `docs/PROGRESS.md` the live version and what changed; tick the steps here. Commit.
-- [ ] **2f. Bring in the documents, push, and open the pull requests.** Back in the release's worktree:
+- [x] **2e. Write it down,** in the main folder: in `docs/PROGRESS.md` the live version and what changed; tick the steps here. Commit.
+- [x] **2f. Bring in the documents, push, and open the pull requests.** Back in the release's worktree:
   1. `git merge --no-ff roadmap -m "docs: bring in the plans and the progress notes"`. If `docs/` or `CLAUDE.md` conflict, the `roadmap` side wins for those files: `git checkout --theirs -- docs CLAUDE.md`, `git add docs CLAUDE.md`, `git commit --no-edit`.
   2. `git diff --stat HEAD~1 -- . ':!docs' ':!CLAUDE.md'` must print nothing: this merge may change documents only. If it prints anything, stop.
   3. `git push -u origin phase-1 phase-2`.

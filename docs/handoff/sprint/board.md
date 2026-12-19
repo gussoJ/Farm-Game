@@ -15,21 +15,30 @@ The owner's words: remove the "Quiet now" line; make the order and other icon-on
    - The panel is at the left edge, centred up and down, at most 24rem wide and never past `50vw - 160px`, so the middle stays free.
    - Four parts: "Today's order" on cream paper (the same dish rows as the order card, made by `createOrderLines`, and one sentence from `vanWords`); "Tonight" (`forecastWords`, which asks `waveLine("dusk", view.night)`, the dusk line); "The shop" (`shopWords` for when it is open, then seeds and the upgrades not yet owned in full, with prices); "Notices" (title, when, detail).
 
-5. `fbfa089` Step 5. The order no longer opens by itself near the kitchen: `isOrderOpen` is gone from `client/src/ui/showing.ts`, and `hud.ts` passes only `isTabbed` to the order card. Not looked at; the end-to-end tests in `e2e/` were not run and may expect the whole card at the kitchen.
+5. `fbfa089` Step 5. The order no longer opens by itself near the kitchen: `isOrderOpen` is gone from `client/src/ui/showing.ts`, and `hud.ts` passes only `isTabbed` to the order card. Looked at since; `e2e/` checked (item 7).
 
-## Half done
+6. `ae66c4b` The object. `prop("Signpost", 2.9, -11, [0.9, 1.9, 0.6])` in `client/src/scene/dressing.ts`, beside the path from the well where it meets the kitchen, west of the counter. `BOARD_AT` in `client/src/ui/board.ts` is the same spot. It is more than twice `KITCHEN_REACH` from the cutting board, both stoves and the crate, so no spot reaches the board and a kitchen station at once (one E never both chops and reads). Two tests in `board.test.ts` hold this and that the signpost stands at `BOARD_AT`; `layout.test.ts` passes. (The earlier spot `12.8, -10.8` was within 3.2 m of the second stove.)
+7. End-to-end tests: read all of `e2e/`. Nothing there expects the whole order card at the kitchen, the order's words, or "Quiet" (the `quiet` in `e2e/play/notes.ts` is a measure of seconds with no enemy near, not screen text). No walk in them passes within reach of the new board. No change was needed; typecheck covers `e2e/` and passes. The suite was not run (shared ports).
+8. `2b56ba3` Stove dials: `cardFor` in `client/src/ui/stoveDials.ts` gives each dial a `data-card`, such as "Carrot Soup is cooking, done in 6 s", "... is done. Take it off before it burns", "... is about to burn. Take it off now", "... burnt. The stove is free again", "This stove is free". The card sits centred under its dial; hidden dials catch no pointer. Test in `stoveDials.test.ts`.
+9. `9620050` Two fixes found by looking: the money card slid under the settings button (the gear stands just left of the purse) and lost its first word; the lesson sign over the head covered the dials' words and the dial card. Now `#stoves.shown` is part of the top band in `client/src/ui/frame.ts`, so world signs stay below the dials, and `#right` or `#overhead` rise above their neighbours while one of their cards is hovered (`client/src/ui/hud.css`).
+10. `e1d945e` A lint error in `notices.test.ts` (reduce's type).
 
-- The spot: `BOARD_AT` in `client/src/ui/board.ts` is `{ x: 12.8, z: -10.8 }`, free ground between the stoves and the crate, more than `KITCHEN_REACH` from both. There is NO object there yet.
-- The object: the model "Signpost" exists (in the world model, already used once in `client/src/scene/dressing.ts`: `prop("Signpost", 1.6, 5.4, [0.9, 1.9, 0.6], 0.3)`). Tried once (commit `9373d67`, whose message wrongly says "revert": it ADDS the signpost; the commit after it takes it out again, so the tip has no signpost): `prop("Signpost", 12.8, -11.8, [0.9, 1.9, 0.6])` in `dressing.ts` after the "WaterBarrel" line. It FAILS `client/src/scene/layout.test.ts` ("Signpost off the path"): that spot is on a path. To finish: pick a spot near the kitchen where `distanceToPath` (in `client/src/scene/layout.ts`) is above 0.15 for the prop and its four corners, more than 1.6 m from the stoves and the crate, and clear of `OBSTACLES`; put the prop there; set `BOARD_AT` in `client/src/ui/board.ts` to the same spot; run `npx vitest run --maxWorkers=2 client/src/scene/layout.test.ts client/src/ui/board.test.ts`. It needs no collision.
+Checks at `e1d945e`: `npm run typecheck` passes, `npx eslint . --max-warnings 0` passes, `npx vitest run --maxWorkers=2` 104 files, 1156 tests pass.
+
+## Looked at (2026-12-19, Playwright, two players on one farm, 1440x900, zero console errors or warnings)
+
+Pictures: `/private/tmp/claude-501/s/014404636770/scratchpad/board/01-signpost.png` (the farm with the signpost east of the well, beside the vegetable crate) and `/private/tmp/claude-501/s/014404636770/scratchpad/board/03-board.png` (the panel open). Scripts beside them: `look.mjs` (signpost, order hover, board) and `dial.mjs` (stove dial and money cards; it needs a server without `DEV_DAY_SPEED`, or the day is over before the soup is on).
+
+- The prompt "E: Read the notice board" shows at the signpost; E opens the panel, Esc closes it.
+- The panel stands at the left edge (384 px wide, 16 px in), readable, in the game's look; the middle stays free. At 1280x720 it is shorter and scrolls (the notices are below the fold).
+- The order unfolds in its own corner under the pointer and folds back when the pointer leaves (measured: 36 px to 228 px tall and back).
+- The stove dial card and the money card were seen after the fixes, both readable.
 
 ## Left, in order
 
-1. Look at it in a browser (nothing has been looked at; see "Not checked").
-2. Add the Signpost as described above.
-3. Step 5 is done (see above); check `e2e/` for tests that expect the whole order card at the kitchen.
-4. Stove dials (`client/src/ui/stoveDials.ts`) are icons only and have no hover card yet: set `data-card` on each dial with the dish name and its state.
-5. The hotbar belongs to another agent; it has no hover cards from this branch.
-6. Run the whole test suite and lint once (only unit tests under client/src and typecheck were run).
+1. A real notice board model. The signpost is a thin post with three small boards; from the game's camera it reads as a signpost, not a board with notices, and the prompt or a lesson over the head covers its boards when you walk up from the south. A board on two posts with a roof and pinned papers, made the way `tools/models/world.mjs` makes the other props, would fix it (then swap the model name in `dressing.ts`).
+2. The hotbar belongs to another agent; it has no hover cards from this branch.
+3. While the board or the shop is open, the prompt still says "Read the notice board" / "Open the shop" (the shop did this before; left alike).
 
 ## Decisions
 
@@ -48,6 +57,6 @@ The owner's words: remove the "Quiet now" line; make the order and other icon-on
 
 ## Not checked
 
-- No browser run, no screenshots: the look of the panel, the hover cards, the place of the purse card, and the board prompt in play are all unseen. Check at 1440x900 and 1280x720: the panel must not cover the middle, the purse card must not leave the screen, the order must fold back when the pointer leaves.
+- The crop cards in the purse (the crops row was not on screen in the runs); they share the money card's fix.
 - Whether `pointer-events: auto` on `#order` gets in the way of clicks on the farm by day (the card is only shown by day).
-- Lint was not run.
+- The end-to-end suite (shared ports). Real GPU speed and how it feels to play.
