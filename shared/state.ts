@@ -130,6 +130,8 @@ export interface Picker {
   /** Picks in the current streak, and seconds since the last one. */
   readonly streak: number;
   readonly since: number;
+  /** A ripe tile pressed on during the wait, picked when it is over, even if E was let go by then. */
+  readonly queued: number | null;
 }
 
 /** A place that hurts during one tick. `angle` is the way it knocks a player. */

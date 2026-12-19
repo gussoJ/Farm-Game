@@ -22,7 +22,7 @@ import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { squareAt } from "../../shared/field";
 import { isInside } from "../../shared/movement";
-import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { newFarm, newPlayer, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -290,6 +290,15 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   expect(welcome.view.tiles[2]?.crop).toBe("carrot");
 });
 
+test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
+  const grip = { slot: 0, holding: true, wait: 0, streak: 2, since: 0.1, queued: 3 } as const;
+  saved.set("save", { farm: { ...newFarm(1), phase: "day", secondsLeft: 100, pickers: [grip] }, seats: {} });
+
+  farm = await boot();
+
+  expect((farm as unknown as { world: World }).world.farm.pickers).toEqual([]);
+});
+
 test("saves every thirty seconds during play, not every tick", () => {
   const players = [join("ann"), join("bob")];
   startDay(...players);
@@ -341,6 +350,20 @@ test("a ping on the map reaches the partner, while a heartbeat is only answered"
 
   const events = snapshots(bob).flatMap((snapshot) => snapshot.events ?? []);
   expect(events).toEqual([{ type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 9 }]);
+});
+
+test("a player who drops out while holding E to pick comes back not picking, and the save holds no grip or waiting pick", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  const inside = farm as unknown as { world: World };
+  const grip = { slot: 0, holding: true, wait: 0.2, streak: 0, since: 0, queued: 7 } as const;
+  inside.world = { ...inside.world, farm: { ...inside.world.farm, pickers: [grip] } };
+
+  leave(ann);
+  leave(bob);
+
+  expect(inside.world.farm.pickers).toEqual([]);
+  expect((saved.get("save") as { farm: World["farm"] }).farm.pickers).toEqual([]);
 });
 
 test("a player who drops out in the middle of a roll comes back standing still", () => {

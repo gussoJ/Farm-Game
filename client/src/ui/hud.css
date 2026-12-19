@@ -1060,7 +1060,8 @@
   font: 600 0.875rem/1.2 var(--lettering);
   box-shadow: 0 3px 0 var(--enamel-deep);
 }
-#tile-line .words:empty {
+#tile-line .words:empty,
+#tile-line:not(.rested) .words {
   display: none;
 }
 #tile-line .clods {
@@ -1084,6 +1085,14 @@
 }
 #tile-line[data-liked="true"] .words {
   color: var(--done);
+}
+/* A growing crop set to ripen good or better wears the good star after its clods. */
+#tile-line[data-good="true"] .clods::after {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-left: 2px;
+  background: url("/assets/icons/quality-good.png") center / contain no-repeat;
 }
 
 /* Good and golden crops among the count: a small star, and a gold one. Empty means none, and takes no room. */
