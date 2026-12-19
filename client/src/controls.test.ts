@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import type { Farm, Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { MAX_MESSAGES_PER_SECOND, MORTAR, WORKBENCH } from "../../shared/tuning";
+import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -164,10 +164,24 @@ describe("on the farm", () => {
     for (const now of [2000, 2200]) {
       click();
       frame(now);
-      frame(now + 20);
+      frame(now + 60);
     }
 
     expect(send.mock.calls.filter(([{ type }]) => type === "aim")).toHaveLength(1);
+  });
+
+  test("letting go just after a shot reaches the server a tick later, since the server fires up to a tick after the player sees the shot", () => {
+    const { controls, send, frame, click } = play();
+    controls.pick("shooter");
+    const letGo = { type: "shoot", down: false };
+    click();
+    expect(frame(1000).fired).toBe(true);
+
+    frame(1020);
+    expect(send).not.toHaveBeenCalledWith(letGo);
+
+    frame(1000 + 1000 / TICK_HZ);
+    expect(send).toHaveBeenCalledWith(letGo);
   });
 
   test("a second of the fastest clicking while turning takes at most half of what the server allows, so walking, dodging and a bunched-up connection fit too", () => {

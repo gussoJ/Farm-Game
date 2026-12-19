@@ -15,7 +15,7 @@ import {
   type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
-import { AIM_HZ, PLAYER_SLOTS, TILE_REACH } from "../../shared/tuning";
+import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
 import { ammoFor, gunOf, isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
@@ -122,6 +122,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Where the button last went down to build. */
   let lastBuild = { square: -1, at: -Infinity };
   let shooting = false;
+  /** When the player's own trigger last went off. */
+  let firedAt = -Infinity;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
   let sentFar = 0;
@@ -327,12 +329,14 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       let fired = false;
       if (isWeapon(tool)) {
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
-        else shoot(false);
+        // The server fires up to a tick after the shot is shown here. Told sooner that the trigger is up, it would never fire it.
+        else if (now - firedAt >= 1000 / TICK_HZ) shoot(false);
         const gun = gunOf(tool, view);
         const able = canFire(view, self, tool);
         // The server never takes a click it cannot fire, except in a dodge, which only makes it wait.
         if (!able && self.roll === 0) trigger.forget();
         fired = gun !== null && trigger.frame(now, able, gun.cooldown);
+        if (fired) firedAt = now;
       } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
         const use: Action & { type: "use" } =
           tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
