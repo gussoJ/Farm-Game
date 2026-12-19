@@ -538,21 +538,35 @@ export const BLUEPRINTS = {
 export const BLUEPRINT_EFFECTS = {
   /** Slow cooker: dishes cook this much slower, and never burn. */
   slowCooker: 1.4,
-  /** Twin bolts: radians between the two. Barbed: bleed per second and seconds. Marker: extra damage from the partner. */
+  /** Twin bolts: radians between the two, and each one's share of a bolt's damage and poise. One carrot top pays for both. */
   twinBoltsFan: 0.12,
+  twinBoltsShare: 0.7,
+  /** Barbed: health a second and seconds. It comes off once a second, armor or not, and a new barb only starts it again. */
   barbedBleed: { perSecond: 4, seconds: 3 },
+  /** Marker: what the partner's hits do to a marked enemy, as a share, and seconds a mark lasts. */
   markerShare: 1.2,
-  /** Rapid: cooldown and spread, as shares. Spring stock: meters pushed back. Grumpy turret: range and push, in meters. */
-  rapid: { cooldown: 0.5, spread: 2 },
+  markerSeconds: 4,
+  /** Rapid: cooldown, reach and poise of a seed, as shares. Half the reach means standing where slugs leap. */
+  rapid: { cooldown: 0.5, range: 0.5, poise: 0.5 },
+  /**
+   * Spring stock: meters thrown back, ticks nothing can hurt (a dodge's safe ticks), and seconds a shot may come before
+   * the weapon is ready on the server, since the client keeps the rhythm; what came early is added to the next wait.
+   */
   springStockMeters: 2.5,
+  springStockSafeTicks: 6,
+  springStockEarly: 0.2,
+  /** Grumpy turret: range and push, in meters. */
   grumpy: { range: 3.5, push: 1.2 },
-  /** Sticky: a mortar burst leaves pulp that slows for this long, in seconds. Triple: three shells, each this share of the damage. */
-  stickySeconds: 4,
+  /** Sticky: meters from where a shell lands within which it clings to an enemy, and seconds until it bursts there, inside any armor. */
+  sticky: { reach: 1.2, seconds: 0.8 },
+  /** Triple: three shells in a row along the aim, this many meters apart, each this share of the damage and poise. */
   tripleShare: 0.45,
-  /** Slug shot: the blunderbuss fires one heavy slug of this share of the cone's damage, with the crossbow's reach. */
+  tripleGap: 1.2,
+  /** Slug shot: the blunderbuss fires one heavy ball of this share of the cone's damage and poise, with the crossbow's reach, through armor. */
   slugShotShare: 0.8,
-  /** Watchman: the turret marks a crow for this long instead of shooting; a marked crow takes `markerShare` damage. */
+  /** Watchman: the turret marks a crow for this long instead of shooting, and what players' hits do to it meanwhile, as a share. */
   watchmanSeconds: 4,
+  watchmanShare: 1.5,
 } as const;
 /** Two things each farmer wears, bought once with money and a material, then chosen by each player. */
 export const GEAR = {
@@ -565,7 +579,7 @@ export const GEAR = {
   builder: { slot: "belt", price: 70, material: "shell", count: 1 },
 } as const;
 export const GEAR_EFFECTS = {
-  /** Walking speed and dodge distance, as shares. */
+  /** Walking and sprinting speed, as a share. Meters a dodge goes farther. */
   lightSpeed: 1.08,
   grippyDodge: 0.8,
   /** Seconds to revive with the medic belt, and health more. */

@@ -315,6 +315,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeKit: true,
+    bleeding: true, tagged: true, stuck: true, thrown: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.

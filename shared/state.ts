@@ -115,6 +115,8 @@ export interface QueuedMove extends MoveInput {
   readonly sprint: boolean;
   /** Ticks into the move before it at which this one began on the client, so both sides start it at the same moment. */
   readonly after?: number;
+  /** The aim of a spring stock's shot, which throws the player back the other way as this move begins. */
+  readonly thrown?: number;
 }
 
 export interface Tile {
@@ -191,12 +193,22 @@ export interface Hazard extends Point {
   readonly aside?: boolean;
 }
 
+/** What a barbed bolt, a marker seed or a watchman turret leaves on an enemy. Ends are fixed, so each is sent once. */
+export interface Afflicted {
+  /** While `farm.secondsLeft` is above this it bleeds, and `bledBy` is who shot the barb. Left out: never. */
+  readonly bleedsUntil?: number;
+  readonly bledBy?: Slot | null;
+  /** While `farm.secondsLeft` is above this it is marked: hits by anyone but `markedBy` do more. A turret marks as null. */
+  readonly markedUntil?: number;
+  readonly markedBy?: Slot | null;
+}
+
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
 export type SlugAct = "crawl" | "eat" | "windup" | "lunge" | "recover" | "hurt" | "retreat" | "leave";
 /** Greedy slugs go for crops, bold ones for players, shy ones back off when hurt. */
 export type Temper = "greedy" | "bold" | "shy";
 
-export interface Slug extends Point {
+export interface Slug extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -233,7 +245,7 @@ export interface Slug extends Point {
 /** What a crow is doing. */
 export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave" | "call";
 
-export interface Crow extends Point {
+export interface Crow extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   /** Meters above the ground. */
@@ -273,7 +285,7 @@ export interface Crow extends Point {
 export type BeetleAct = "march" | "scrape" | "charge" | "flipped" | "raise" | "slam" | "open" | "hurt" | "dig";
 
 /** The heavy one. Armored but in the back, charges, and slams whoever crowds it. */
-export interface Beetle extends Point {
+export interface Beetle extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -300,7 +312,7 @@ export interface Beetle extends Point {
 export type SpitterAct = "creep" | "back" | "swell" | "spit" | "hurt";
 
 /** The one that keeps you moving: stays away and spits where you will be. */
-export interface Spitter extends Point {
+export interface Spitter extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -607,6 +619,12 @@ export interface Gun {
   readonly pulp?: number;
   /** Meters from the shooter within which a hit staggers at once. Left out means never. */
   readonly staggersWithin?: number;
+  /** Meters it pushes back what it hits. Left out: by its kind, see KNOCKBACK. */
+  readonly push?: number;
+  /** Barbed: what it hits bleeds. Marker: what it hits is marked. Sticky: it clings to an enemy where it lands and bursts there. */
+  readonly bleeds?: boolean;
+  readonly marks?: boolean;
+  readonly sticks?: boolean;
 }
 
 export interface Shot extends Point {
@@ -622,6 +640,8 @@ export interface Shot extends Point {
   readonly from: Point;
   /** Ids of enemies it already went through. */
   readonly struck: readonly number[];
+  /** The enemy a sticky shell clings to; `seconds` is then its fuse. */
+  readonly stuckTo?: number;
 }
 
 /** What a ping turned out to point at. */
@@ -724,6 +744,14 @@ export type GameEvent =
   | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)
   /** A finishing blow by `slot` on a staggered enemy. */
   | ({ readonly type: "finish"; readonly slot: Slot; readonly enemy: EnemyKind; readonly id: number } & Point)
+  /** A barbed bolt made an enemy bleed for `seconds`. The health it loses comes as hits by whoever shot the barb. */
+  | ({ readonly type: "bleeding"; readonly enemy: EnemyKind; readonly id: number; readonly seconds: number } & Point)
+  /** A marker seed `by` a player, or a watchman turret (null), marked an enemy for `seconds`. Not said again while the mark lasts. */
+  | ({ readonly type: "tagged"; readonly enemy: EnemyKind; readonly id: number; readonly by: Slot | null; readonly seconds: number } & Point)
+  /** A sticky mortar shell clings to an enemy and bursts on it after `seconds`. */
+  | ({ readonly type: "stuck"; readonly slot: Slot | null; readonly enemy: EnemyKind; readonly id: number; readonly seconds: number } & Point)
+  /** A spring stock threw its shooter `meters` back from here, away from `angle`. */
+  | ({ readonly type: "thrown"; readonly slot: Slot; readonly angle: number; readonly meters: number } & Point)
   /** A dodge that began just before something would have hit. Shown on that player's screen only. */
   | { readonly type: "perfectDodge"; readonly slot: Slot }
   /** A crossbow bolt killed and flies on from `from` to `to`. */
