@@ -66,12 +66,14 @@ describe("picking", () => {
     }
   });
 
-  test("pressing E again before the moment between picks is over picks nothing at once", () => {
+  test("presses during the moment between picks pick nothing at once, then the crop pressed on, even after E was let go", () => {
     const world = field([5, ripe("carrot")], [6, ripe("tomato")], [1, ripe("tomato")], [4, ripe("tomato")]);
     let tapped = startPicking(world, playerIn(world, 0), 5);
-    for (let press = 0; press < 20; press += 1) tapped = startPicking(stopPicking(tapped, 0), playerIn(world, 0), 6);
+    for (let press = 0; press < 20; press += 1) tapped = stopPicking(startPicking(tapped, playerIn(world, 0), 6), 0);
     expect(harvested(tapped)).toHaveLength(1);
-    expect(harvested(stepPickers(tapped, PICK.seconds))).toHaveLength(2);
+    let later = tapped;
+    for (let tick = 0; tick < 20; tick += 1) later = stepPickers(later, 0.05);
+    expect(harvested(later).map(({ tile }) => tile)).toEqual([5, 6]);
   });
 
   test("a quick press on the next crop keeps the streak; a slow one starts over", () => {
