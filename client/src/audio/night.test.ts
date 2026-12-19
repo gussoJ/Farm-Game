@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import type { Lob } from "../../../shared/state";
 import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
-import { calling, charging, nightLoops, spat } from "./night";
+import { calling, charging, createNightEars, nightLoops, spat } from "./night";
 
 const here = { x: 0, z: 0 };
 
@@ -48,4 +48,23 @@ test("a spit is heard once, when its glob leaves the spitter, and a clod is no s
   expect(spat([glob], [{ ...glob, since: 0.1 }])).toEqual([]);
   expect(spat([], [{ ...glob, kind: "clod" }])).toEqual([]);
   expect(spat([], [])).toEqual([]);
+});
+
+test("a spit, a charge or a call is heard once, not again after a lost connection, and nothing under way is heard on joining", () => {
+  const glob: Lob = { id: 7, kind: "glob", from: { x: 1, z: 2 }, to: { x: 6, z: 2 }, since: 0, seconds: 0.9, by: 5 };
+  const busy = { slugs: [], crows: [aCrow()], beetles: [aBeetle({ act: "charge" })], lobs: [glob] };
+  const quiet = { slugs: [], crows: [], beetles: [], lobs: [] };
+  const ears = createNightEars();
+
+  expect(ears.hear(quiet)).toEqual([]);
+  expect(ears.hear(busy)).toEqual([
+    { name: "crowCall", at: busy.crows[0] },
+    { name: "charge", at: busy.beetles[0] },
+    { name: "spat", at: glob.from },
+  ]);
+  expect(ears.hear(null)).toEqual([]);
+  expect(ears.hear(busy)).toEqual([]);
+
+  ears.forget();
+  expect(ears.hear(busy)).toEqual([]);
 });
