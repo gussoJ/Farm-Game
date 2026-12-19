@@ -22,6 +22,7 @@ import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
+import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
 import { isOrderOpen, partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
@@ -248,6 +249,7 @@ export function createHud(options: Options) {
   const lookout = createLookout();
   const drawPartner = createPartnerSign(options.code);
   const drawSky = createSky();
+  const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
   const drawOrder = createOrderCard();
   const drawBottom = createBottom(options);
@@ -293,6 +295,7 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
+      drawVote(view.phase, self, partner);
       drawNight(view, self, partner, pointAt, screenAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();

@@ -1050,3 +1050,23 @@
 #brief-when {
   font-family: "Figtree", sans-serif;
 }
+
+/* The vote to end the day early: small, under the clock. */
+#ready-vote {
+  pointer-events: auto;
+  margin-top: 4px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  background: var(--enamel-deep);
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  opacity: 0.8;
+  cursor: pointer;
+}
+#ready-vote.ready,
+#ready-vote.partner-ready {
+  opacity: 1;
+  border-width: 2px;
+}
