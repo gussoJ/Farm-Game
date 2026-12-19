@@ -123,8 +123,11 @@ That evening a last sprint started seven pieces at the same time and ran until t
 | second review, "is it fixed" | a report, no code | `docs/handoff/second-review-fixed.md` | check each of the 30 findings against `p2-fixes` at aac11c7 |
 | second review, "what did it break" | a report, no code | `docs/handoff/second-review-broken.md` | read the whole change `phase-2...aac11c7` for damage |
 | the roadmap | commits on `roadmap` | `sprint/roadmap.md` | step 5 below |
+| review of phase 3, rules | a report, no code | `docs/handoff/phase-3-review-rules.md` | read phase 3's rules, server, saves and net code at 684cfa9; used in step 3 |
+| review of phase 3, client | a report, no code | `docs/handoff/phase-3-review-client.md` | read phase 3's scene, ui and wiring at 684cfa9; used in step 3 |
+| review of phase 4, rules | a report, no code | `docs/handoff/phase-4-review-rules.md` | read phase 4's rules at 56c6db5, and list every place that keeps weapons, ammunition, water, blueprints or gear on the farm as a whole; used in step 4 |
 
-- [ ] **1a. Take stock.** For each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
+- [ ] **1a. Take stock.** First, in the main folder: `git status --short docs/handoff`. Notes and reports the sprint wrote after the last commit are still uncommitted there. Check that they hold no local paths (`grep -rn -E "/Users/|/private/tmp" docs/handoff` must print nothing; remove such lines if it does), then `git add docs/handoff` and commit them by path. Then, for each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
   * State when this was last written, 23:58 on 2026-12-18: see "Sprint results" at the end of this step.
 - [ ] **1b. Finish every unfinished piece.** One agent per branch, in that branch's worktree, briefed as section 3 says. The job is the matching one in `docs/handoff/playtest-2026-12-18.md` (give its full path) plus what the piece's notes list as left. For spitters the job is in `sprint/spitters.md`.
   * **Done when**, for each: its notes say nothing is left, the tree is clean, and types, lint and all unit tests pass on its branch.
@@ -158,7 +161,7 @@ Known and accepted, to list under "Known gaps" in the pull request and not to fi
 
 **Sprint results** (written at the end of the sprint; if this still says "not written", the sprint was cut off before its results could be collected, and step 1a finds them out):
 
-not written
+Written at 23:31, while the pieces were still running. The sprint began at 23:19. Ten agents used the model's allowance far faster than planned, so it was about to end after roughly a quarter of an hour, not the forty minutes each piece was told it had. Expect: the three branches with one or two commits each and most of their job left; the spitter work perhaps not committed at all; the reports partly written (each says how far its reader got); the roadmap partly repaired. Nothing was collected or checked by anyone. At 23:31 every builder was told to commit what compiles and to bring its notes up to date. If a later line stands below this one, it is newer and wins.
 
 ### Step 2. Put phases 1 and 2 live
 
@@ -170,7 +173,7 @@ All of step 2 happens in the worktree of `phase-2`, except 2e. This release is p
   `WRANGLER_HIDE_BANNER=true npm run deploy:client`
 - [ ] **2c. Wait one minute** (Cloudflare can serve the old version for a few seconds), then `npm run test:live` through `withbrowser.sh`.
 - [ ] **2d. Open the old farm again:** `node <helper folder>/oldfarm.mjs "$PWD" open`. Its `at first` line must show the money, stores and seeds of the `at last` line from 2a, and `problems` must be empty.
-  * **If 2c or 2d fails:** do not roll back by yourself. A fault that is small and whose cause is clear is fixed forward, through the same checks as 1d. Anything else: stop and tell the owner exactly what is broken on the live site.
+  * **If 2c or 2d fails:** do not roll back by yourself. A fault that is small and whose cause is clear is fixed forward, through the same checks as 1f. Anything else: stop and tell the owner exactly what is broken on the live site.
 - [ ] **2e. Write it down,** in the main folder: in `docs/PROGRESS.md` the live version and what changed; tick the steps here. Commit.
 - [ ] **2f. Bring in the documents, push, and open the pull requests.** Back in the release's worktree:
   1. `git merge --no-ff roadmap -m "docs: bring in the plans and the progress notes"`. If `docs/` or `CLAUDE.md` conflict, the `roadmap` side wins for those files: `git checkout --theirs -- docs CLAUDE.md`, `git add docs CLAUDE.md`, `git commit --no-edit`.
@@ -185,7 +188,8 @@ All of step 2 happens in the worktree of `phase-2`, except 2e. This release is p
 All of step 3 happens in the worktree of `phase-3`.
 
 - [ ] **3a. Bring in phases 1 and 2 as they went live:** `git merge --no-ff phase-2`. Keep both sides' behavior in conflicts. Then types, lint, all unit tests. The fuzz test leaves `bellRung` and `ricochet` out on purpose; that stays.
-- [ ] **3b. Every check as in step 1d,** with no other agent working. Earlier, every end-to-end test passed at least once but never all in one run, because the machine was loaded. This time they pass in one run, or the ones that needed a second run are written down here.
+- [ ] **3a2. Work through the two reviews of phase 3,** `docs/handoff/phase-3-review-rules.md` and `docs/handoff/phase-3-review-client.md`, the way step 1e works through the second review: check each problem against the code as it is after 3a, repair the high and medium ones that hold, mark each in the file. If a file is missing or says its reader did not get through, run that reader again (section 3 says how a reader works). The client review also lists phase 3 text that should move to hover cards and the notice board: move it.
+- [ ] **3b. Every check as in step 1f,** with no other agent working. Earlier, every end-to-end test passed at least once but never all in one run, because the machine was loaded. This time they pass in one run, or the ones that needed a second run are written down here.
 - [ ] **3c. The play script, two days:** `PLAY_DAYS=2 PLAY_SERVER_PORT=8874 PLAY_CLIENT_PORT=5274 npm run play` through `withbrowser.sh`. Read its log; zero console errors.
 - [ ] **3d. A critic plays.** One fresh agent plays through the play script's pictures and log and the screens, as a player who has an evening to spend, and answers: would I play a second evening, and what are the three things that most stand in the way? Repair what is small and clearly right. Bigger wishes go in `docs/IDEAS.md` or to the owner.
 - [ ] **3e. Go live like step 2** (2a to 2g, in the worktree of `phase-3`), with these differences: the old farm of 2a is made while phases 1 and 2 are the live version; push only `phase-3`; open one draft pull request, `phase-3` onto `phase-2`.
@@ -196,13 +200,14 @@ All of step 3 happens in the worktree of `phase-3`.
 - [ ] **4a. Finish the three parts** (track B; may run beside steps 1 to 3). `docs/handoff/phase-4-parts.md` has each part's state and brief. One agent per part, in the part's own worktree. Tell each: the last commit on the branch is unfinished, unreviewed work that was saved when its builder was cut off; read `git log phase-4..HEAD` and `git diff phase-4...HEAD` first, keep what is sound, and finish the job.
   * **Done when**, for each part: types, lint and all unit tests pass on its branch, the tree is clean, and you have looked at its pictures.
 - [ ] **4b. Read and repair each part:** one fresh reader per part, then one repair, as in section 3.
+- [ ] **4b2. Work through `docs/handoff/phase-4-review-rules.md`** on `phase-4`, as step 1e does, before the parts are joined. Its last section lists every place that keeps weapons, ammunition, water, blueprints or gear on the farm as a whole: that is the worklist for bringing own things into phase 4 (see the note at the top of `docs/handoff/phase-4-parts.md`).
 - [ ] **4c. Join** on `phase-4`, as the last section of `docs/handoff/phase-4-parts.md` says. Then `git merge --no-ff phase-3` to bring in what went live. Then types, lint, all unit tests, and two days of the play script from day 6: `PLAY_START_DAY=6 PLAY_DAYS=2 PLAY_SERVER_PORT=8864 PLAY_CLIENT_PORT=5264 npm run play` through `withbrowser.sh`. Read the log and look at five of its pictures.
 - [ ] **4d. Ask the owner question 1 of section 8 before going live,** if it is not answered yet. Without an answer, go on with the default.
-- [ ] **4e. Every check as in step 1d, a critic as in step 3d, then go live like step 2** (2a to 2g, in the worktree of `phase-4`): the old farm of 2a is made while phase 3 is the live version; push only `phase-4`; open one draft pull request, `phase-4` onto `phase-3`.
+- [ ] **4e. Every check as in step 1f, a critic as in step 3d, then go live like step 2** (2a to 2g, in the worktree of `phase-4`): the old farm of 2a is made while phase 3 is the live version; push only `phase-4`; open one draft pull request, `phase-4` onto `phase-3`.
 
 ### Step 5. Repair the roadmap (documents only, in the main folder)
 
-The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. Nothing is repaired yet. Do not build phase 5 before this step is finished.
+The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. The last sprint began the repairs: `docs/handoff/sprint/roadmap.md` says which of the 24 are applied, and `git log --oneline f5b2758..roadmap -- docs/ROADMAP.md docs/PHASE5.md` shows its commits. Do the rest, and treat what it applied as unchecked until 5d. Do not build phase 5 before this step is finished.
 
 - [ ] **5a. Apply the 24 fixes under `completeness` and `buildable` in `docs/handoff/roadmap-review.json`, each as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. The other two lists in that file are not work: `leftOutByTheWriter` is background (the line it proposes for `CLAUDE.md` is already in; do not touch `CLAUDE.md`), and `questionsForTheOwner` is replaced by 5b. Do not redesign; where a fix gives a number, use that number. Three things to know:
   * Two of them are about timing and belong together (first of `completeness`, ninth of `buildable`): spread the first days of new things over days 6 to 60, about one new thing every three days, seasons after the first building, the long nights not before about day 60, and make the unlock test also fail when too much arrives at once.
@@ -222,7 +227,7 @@ In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built 
 - [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
 - [ ] Split the plan into its steps (each plan names three or four, and each can go live alone). For each step: rules in `shared/` first with tests, then the server, then the client, then pictures and sounds. Different files, different agents; the same files, one after the other.
 - [ ] Build, read, repair, as in section 3.
-- [ ] Every check as in step 1d, with the old farm made on the release before.
+- [ ] Every check as in step 1f, with the old farm made on the release before.
 - [ ] A critic plays, as in step 3d.
 - [ ] Go live as in step 2: push only the new branch, and open one draft pull request onto the branch of the release before.
 - [ ] `docs/PROGRESS.md`, this file's "Now at" line, and the list for the owner.

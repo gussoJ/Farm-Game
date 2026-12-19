@@ -1,0 +1,10 @@
+# Second review: what the merged fixes may have broken
+
+One reader went through the whole change from phase-2 to the merged fixes (commit aac11c7) looking for things the 30 fixes broke when put together. Problems are listed most harmful first; "Read and fine" lines show how far the reading got.
+
+## Problems
+
+(none confirmed yet)
+
+## Progress
+
