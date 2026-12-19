@@ -89,6 +89,7 @@ function randomWorld(dice: Dice): World {
     compost: dice.below(4),
     branches: dice.below(2),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
+    second: { weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) }, byproducts: some(60) },
     walls: dice.below(6),
     ...dice.pick<Partial<Farm>>([
       {},
@@ -167,14 +168,14 @@ function everyNumber(value: unknown): readonly number[] {
 
 /** Everything that must be true of any farm at any time. Returns what is wrong. */
 function problemsOf({ farm, players }: World): readonly string[] {
-  const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
+  const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.second, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
   const stock = (["wall", "turret", "sprinkler"] as const).map((item) => inStock(farm, item));
   const inside = ({ x, z }: Point, margin = 0) =>
     x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
   const rules: Readonly<Record<string, boolean>> = {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
     "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit),
-    "a weapon is too good": Object.values(farm.weapons).every((level) => level <= CROSSBOW.levels.length),
+    "a weapon is too good": [...Object.values(farm.weapons), ...Object.values(farm.second.weapons)].every((level) => level <= CROSSBOW.levels.length),
     "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
