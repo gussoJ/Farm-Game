@@ -188,6 +188,8 @@ describe("weapons and ammunition saved as the whole farm's", () => {
     expect(farm.version).toBe(5);
     expect(farm.weapons).toEqual({ blunderbuss: 0, ...saved.weapons });
     expect(farm.second.weapons).toEqual(farm.weapons);
+    expect(farm.tech).toEqual(saved.tech);
+    expect(farm.second.bigCan).toBe(saved.tech.bigCan);
     expect(farm.byproducts).toEqual(halves(saved.byproducts, Math.ceil));
     expect(farm.second.byproducts).toEqual(halves(saved.byproducts, Math.floor));
   });

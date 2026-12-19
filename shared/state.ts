@@ -762,7 +762,7 @@ export function newFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO } },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0 },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -845,20 +845,26 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
   );
 }
 
-/** What one seat owns and does not share: its weapons and their ammunition. */
+/** What one seat owns and does not share: its weapons, their ammunition and its watering can. */
 export interface Kit {
   readonly weapons: Readonly<Record<CraftedWeapon, number>>;
   readonly byproducts: CropCounts;
+  /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
+  readonly bigCan: number;
 }
 
+type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit };
+
 /**
- * The farm as one seat owns it: `weapons` and `byproducts` are that seat's. For the second seat the two kits change places,
- * so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
+ * The farm as one seat owns it: `weapons`, `byproducts` and `tech.bigCan` are that seat's. For the second seat the two kits
+ * change places, so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
  */
-export function seatFarm<T extends Kit & { readonly second: Kit }>(farm: T, slot: Slot): T {
+export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, second } = farm;
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, second: { weapons, byproducts } };
+  const { weapons, byproducts, tech, second } = farm;
+  // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
+  const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, tech: swapped, second: { weapons, byproducts, bigCan: tech.bigCan } };
 }
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */

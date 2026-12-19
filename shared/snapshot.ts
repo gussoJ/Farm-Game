@@ -1,4 +1,4 @@
-import type { Beetle, Crow, EliteId, EntranceId, Farm, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, Tile, World } from "./state";
+import type { Beetle, Crow, EliteId, EntranceId, Farm, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Tile, World } from "./state";
 import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
 /** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
@@ -150,14 +150,15 @@ export function viewOf(world: World, tick: number): View {
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
-    ...(["byproducts", "order", "crate", "report", "weapons", "tech", "walls"] as const),
+    ...(["byproducts", "order", "crate", "report", "weapons", "walls"] as const),
     ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "finds", "thorns"] as const),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
-  // The second seat's kit is put together again whenever that seat acts, so only what is inside it counts.
-  const kit = before.second.weapons !== after.second.weapons || before.second.byproducts !== after.second.byproducts;
-  return newSecond || changed || kit || keys.some((key) => before[key] !== after[key]);
+  // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
+  const kit = before.second.weapons !== after.second.weapons || before.second.byproducts !== after.second.byproducts || before.second.bigCan !== after.second.bigCan;
+  const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
+  return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */

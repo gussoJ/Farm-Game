@@ -182,10 +182,10 @@ const halve = (counts: CropCounts, round: (half: number) => number): CropCounts 
   pumpkin: round(counts.pumpkin / 2),
 });
 
-/** Weapons and ammunition were the whole farm's. Both seats keep the weapons; the ammunition is shared out, an odd one to the first seat. */
-function shareKits(weapons: Partial<Farm["weapons"]>, byproducts: CropCounts): Pick<Farm, "weapons" | "byproducts" | "second"> {
+/** Weapons, ammunition and the can were the whole farm's. Both seats keep the weapons and the can; the ammunition is shared out, an odd one to the first seat. */
+function shareKits(weapons: Partial<Farm["weapons"]>, byproducts: CropCounts, bigCan: number): Pick<Farm, "weapons" | "byproducts" | "second"> {
   const levels = { crossbow: 0, mortar: 0, blunderbuss: 0, ...weapons };
-  return { weapons: levels, byproducts: halve(byproducts, Math.ceil), second: { weapons: levels, byproducts: halve(byproducts, Math.floor) } };
+  return { weapons: levels, byproducts: halve(byproducts, Math.ceil), second: { weapons: levels, byproducts: halve(byproducts, Math.floor), bigCan } };
 }
 
 /** Soil, quality, compost and the rest of phase 3 start empty. Crops in store count as normal. */
@@ -195,7 +195,7 @@ function fromV4(old: FarmV4): Farm {
     version: 5,
     seeds: { ...NO_SEEDS, ...old.seeds },
     tiles: old.tiles.map(toTile),
-    ...shareKits(old.weapons, old.byproducts),
+    ...shareKits(old.weapons, old.byproducts, old.tech.bigCan),
     fine: NO_FINE,
     compost: 0,
     branches: 0,
@@ -213,7 +213,7 @@ function fromV3(old: FarmV3): Farm {
     ...newFarm(old.random),
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
     ...rebuild(old.structures, old.walls),
-    ...shareKits(weapons, byproducts),
+    ...shareKits(weapons, byproducts, tech.bigCan),
     seeds: { ...NO_SEEDS, ...seeds },
     tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index])),
     nextId: old.nextId,

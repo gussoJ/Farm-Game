@@ -52,7 +52,7 @@ describe("pressing E in the field", () => {
   });
 
   test("at the heap the second seat composts its own tops, vines or seeds", () => {
-    const second = { weapons: bareFarm().weapons, byproducts: { carrot: 0, tomato: 9, pumpkin: 0 } };
+    const second = { ...bareFarm().second, byproducts: { carrot: 0, tomato: 9, pumpkin: 0 } };
     const base = field({ byproducts: { carrot: 0, tomato: 0, pumpkin: 0 }, second });
     const world = { ...base, players: base.players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
 

@@ -39,7 +39,7 @@ describe("the farm between two messages from the server", () => {
 });
 
 describe("asking the rules as the second seat", () => {
-  const kit = (crossbow: number) => ({ weapons: { crossbow, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 } });
+  const kit = (crossbow: number) => ({ weapons: { crossbow, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 }, bigCan: 0 });
   /** The view as the second player's client holds it: their own kit where the first seat's is. */
   const asSecond = (first: number, second: number) => seatFarm(viewOf(testWorld({ farm: { ...kit(first), second: kit(second) } }), 0), 1);
   const takeUp = { type: "tool", tool: "crossbow" } as const;

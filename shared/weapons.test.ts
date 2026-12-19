@@ -155,7 +155,7 @@ describe("shooting", () => {
   });
 
   test("each player shoots their own ammunition and holds only the weapons they made themselves", () => {
-    const mine = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 } };
+    const mine = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 }, bigCan: 0 };
     const none = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
     const before = testWorld({ farm: { ...QUIET_NIGHT, ...none, second: mine }, one: origin, two: { ...away, tool: "crossbow" } });
 

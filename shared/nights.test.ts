@@ -93,7 +93,7 @@ describe("a night's plan", () => {
       for (const crops of [3, 6, 12, 24]) {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
         expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
-        const usual = enemiesTonight({ day, tech: turrets }, crops);
+        const usual = enemiesTonight({ day, tech: turrets, second: bareFarm().second }, crops);
         if (day > 1 && tonight.kind !== "swarm" && tonight.kind !== "hunt" && tonight.kind !== "pincer") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
         if (tonight.kind === "hunt" || tonight.kind === "pincer") expect(enemiesOf(tonight)).toBeLessThanOrEqual(usual.slugs + usual.crows);
       }

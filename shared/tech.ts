@@ -5,9 +5,9 @@ import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, QUICK_STOVE_SPEED, SPRINKLER_RE
 
 type Owned = Pick<Farm, "tech">;
 
-/** How far the farm has come: 0 with hand tools only, 1 from the first tech on. */
-export function techTier({ tech }: Owned): number {
-  return Object.values(tech).some((count) => count > 0) ? 1 : 0;
+/** How far the farm has come: 0 with hand tools only, 1 from the first tech on, whichever seat bought it. */
+export function techTier({ tech, second }: Pick<Farm, "tech" | "second">): number {
+  return Object.values(tech).some((count) => count > 0) || second.bigCan > 0 ? 1 : 0;
 }
 
 export function canBuyTech({ phase, money, tech }: Pick<Farm, "phase" | "money" | "tech">, id: TechId): boolean {
@@ -21,8 +21,8 @@ export function buyTech(world: World, slot: Slot, id: TechId): World {
   return {
     ...world,
     farm: next,
-    // The bigger can comes full, or it would look like the old one until the next trip to the well.
-    players: id === "bigCan" ? world.players.map((player) => ({ ...player, water: canSize(next) })) : world.players,
+    // The buyer's bigger can comes full, or it would look like the old one until the next trip to the well.
+    players: id === "bigCan" ? world.players.map((player) => (player.slot === slot ? { ...player, water: canSize(next) } : player)) : world.players,
     events: [...world.events, { type: "boughtTech", slot, tech: id }],
   };
 }
