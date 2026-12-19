@@ -1,8 +1,9 @@
 import { along, pushed } from "./enemies";
 import { become } from "./slugs";
-import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, mapChanged, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
+import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
+import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
 /** One shot landing on one enemy. `angle` is the way it is knocked; `from` is where it was fired. */
 export interface Blow {
@@ -10,10 +11,12 @@ export interface Blow {
   readonly angle: number;
   readonly slot: Slot | null;
   readonly from?: Point;
+  /** A sticky shell bursting on the enemy that carries it: it has no side to come from, and no armor in its way. */
+  readonly inside?: boolean;
 }
 
 /** What every enemy has for poise and weak points. */
-interface Poised extends Point {
+interface Poised extends Point, Wounded {
   readonly hp: number;
   readonly act: string;
   readonly angle: number;
@@ -55,13 +58,21 @@ interface Weighed {
   readonly spot: Spot;
 }
 
-/** The damage and poise one blow takes off this enemy. */
-function weigh(kind: EnemyKind, enemy: Poised, { gun, angle }: Blow): Weighed {
+/** Where a blow lands. Armor that stops nothing of it is no armor. */
+function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): Spot {
+  if (inside && kind === "beetle") return enemy.act === "flipped" ? "weak" : "plain";
   const spot = SPOTS[kind](enemy, angle);
+  return spot === "armor" && (gun.armored ?? 1) >= 1 ? "plain" : spot;
+}
+
+/** The damage and poise one blow takes off this enemy. */
+function weigh(farm: Farm, kind: EnemyKind, enemy: Poised, blow: Blow): Weighed {
+  const { gun } = blow;
+  const spot = spotOf(kind, enemy, blow);
   const staggered = (enemy.staggered ?? 0) > 0 ? POISE.staggeredDamage : 1;
   // A weak point doubles the damage, not the poise; armor takes off both.
   const poise = (gun.poise ?? 0) * (spot === "armor" ? (gun.armored ?? 1) : 1);
-  return { damage: gun.damage * shareAt(spot, gun) * staggered, poise, spot };
+  return { damage: gun.damage * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
 }
 
 /** Poise after a blow, and whether it just staggered. Within `staggersWithin` of the shooter, any hit staggers at once. */
@@ -88,8 +99,9 @@ export interface Struck {
   readonly armored: boolean;
 }
 
-/** Bursts push hardest, bolts less, seeds barely. */
-function knockOf({ splash, pierces }: Gun): number {
+/** Bursts push hardest, bolts less, seeds barely. A grumpy turret's shot shoves as far as it says. */
+function knockOf({ splash, pierces, push }: Gun): number {
+  if (push !== undefined) return push;
   if (splash > 0) return KNOCKBACK.burst;
   return pierces ? KNOCKBACK.bolt : KNOCKBACK.seed;
 }
@@ -113,7 +125,7 @@ export function provoked<T extends { readonly foe: Slot | null; readonly foeUnti
 }
 
 function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh("slug", slug, blow);
+  const { damage, poise, spot } = weigh(farm, "slug", slug, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = slug.hp - damage;
   if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, ...marks };
@@ -142,7 +154,7 @@ function scare(crow: Crow): Crow {
 }
 
 function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh("crow", crow, blow);
+  const { damage, poise, spot } = weigh(farm, "crow", crow, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const dropped = drop(farm, crow);
   const hp = crow.hp - damage;
@@ -161,7 +173,7 @@ const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen
 
 /** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
 function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh("beetle", beetle, blow);
+  const { damage, poise, spot } = weigh(farm, "beetle", beetle, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = beetle.hp - damage;
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
@@ -173,7 +185,7 @@ function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
 
 /** A spitter is knocked back like a slug, and a bolt or burst while it swells stops its spit. */
 function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh("spitter", spitter, blow);
+  const { damage, poise, spot } = weigh(farm, "spitter", spitter, blow);
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = spitter.hp - damage;
   if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
@@ -188,8 +200,57 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
-  const struck = strikeOne(farm, id, blow);
+  const struck = wounded(strikeOne(farm, id, blow), id, blow);
   return struck.weak ? withMaterial(farm, struck, id) : struck;
+}
+
+/** The farm with the enemy `id` changed, whatever kind it is. */
+function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(enemy: T, kind: EnemyKind) => T): Farm {
+  const each = (kind: EnemyKind) => <T extends Wounded>(enemy: T): T => (enemy.id === id ? change(enemy, kind) : enemy);
+  const { slugs, crows, beetles, spitters } = farm;
+  return { ...farm, slugs: mapChanged(slugs, each("slug")), crows: mapChanged(crows, each("crow")), beetles: mapChanged(beetles, each("beetle")), spitters: mapChanged(spitters, each("spitter")) };
+}
+
+/** What a barbed bolt or a marker seed leaves on the enemy, if it lived. */
+function wounded(struck: Struck, id: number, { gun, slot }: Blow): Struck {
+  if (!gun.bleeds && !gun.marks) return struck;
+  const events: GameEvent[] = [];
+  const farm = withEnemy(struck.farm, id, (enemy, kind) => {
+    const left = afflict(struck.farm, kind, enemy, gun, slot);
+    events.push(...left.events);
+    return left.enemy;
+  });
+  return { ...struck, farm, events: [...struck.events, ...events] };
+}
+
+/** Dying of a wound is dying of a hit, so each kind's own end applies: a crow drops its loot, an elite pays. */
+const FATAL: Gun = { damage: Infinity, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0 };
+/** Part of a second by which the clock may be off from a whole one and still count as on it. */
+const BEAT_SLACK = 1e-6;
+
+/** One beat of one wound: the health it costs, as a hit by whoever shot the barb. Armor and poise have no say. */
+function bleed({ farm, events }: Bled, kind: EnemyKind, enemy: Wounded): Bled {
+  const { id, x, z, angle } = enemy;
+  const { perSecond } = BLUEPRINT_EFFECTS.barbedBleed;
+  const slot = enemy.bledBy ?? null;
+  const dies = enemy.hp <= perSecond;
+  const next = dies ? strikeOne(farm, id, { gun: FATAL, angle, slot }) : { farm: withEnemy(farm, id, (each) => ({ ...each, hp: each.hp - perSecond })), events: [] };
+  const said: GameEvent = { type: dies ? "killed" : "hit", enemy: kind, id, slot, damage: Math.min(enemy.hp, perSecond), angle, ...NO_MARKS, x, z };
+  return { farm: next.farm, events: [...events, said, ...next.events] };
+}
+
+interface Bled {
+  readonly farm: Farm;
+  readonly events: readonly GameEvent[];
+}
+
+/** Wounds bleed once for every whole second that passes on the night's clock, all on the same beat. */
+export function bleedOut(farm: Farm, seconds: number): Bled {
+  const isBeat = Math.ceil(farm.secondsLeft - BEAT_SLACK) > Math.ceil(farm.secondsLeft - seconds - BEAT_SLACK);
+  if (!isBeat) return { farm, events: [] };
+  const of = (kind: EnemyKind, herd: readonly Wounded[]) => herd.filter((each) => isBleeding(farm, each)).map((enemy) => ({ kind, enemy }));
+  const bleeding = [...of("slug", farm.slugs), ...of("crow", farm.crows), ...of("beetle", farm.beetles), ...of("spitter", farm.spitters)];
+  return bleeding.reduce<Bled>((bled, { kind, enemy }) => bleed(bled, kind, enemy), { farm, events: [] });
 }
 
 /** A kill by a weak-point hit leaves a piece of the enemy's material. */

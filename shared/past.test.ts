@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { stepCombat } from "./combat";
 import { movePlayers } from "./movement";
 import { hurtPlayers, noteSeen } from "./past";
 import { flyShots } from "./shots";
@@ -38,6 +39,15 @@ describe("being hit", () => {
 
     world = tick(world, [{ ...HAZARD, ...playerIn(world, 0) }]);
     expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - 2 * HAZARD.damage);
+  });
+
+  test("a player who sees late and keeps the trigger held is hit like anyone else", () => {
+    const held = applyAction(night({ tool: "shooter", lag: 2, lagWanted: 2 }), 0, { type: "shoot", down: true });
+
+    let world = stepCombat(tick(held, [HAZARD]), TICK);
+    for (let each = 0; each < 2; each += 1) world = stepCombat(tick(world), TICK);
+
+    expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
   });
 
   test("the last of the health downs the player", () => {

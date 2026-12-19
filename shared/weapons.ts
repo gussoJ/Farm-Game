@@ -1,44 +1,81 @@
-import { squareCenter } from "./field";
 import {
   type CraftedWeapon,
   type CropCounts,
   type CropId,
-  distance,
   type Farm,
   type GameEvent,
   type Gun,
   mapChanged,
-  nearest,
   type Player,
   type Shot,
+  type Slot,
   type Tool,
   type Weapon,
   type World,
 } from "./state";
 import { blockedAlong } from "./shots";
-import { BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, SHOOTER, TURRET } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TIMING } from "./tuning";
 
 /** Less cooldown than this, in seconds, is a rounding leftover. */
 const READY = 1e-9;
 const DIRECT = { pierces: false, splash: 0, slowSeconds: 0 } as const;
-const TURRET_GUN: Gun = { ...DIRECT, ...TURRET };
+const STRAIGHT = { shooter: SHOOTER, crossbow: CROSSBOW, blunderbuss: BLUNDERBUSS } as const;
 /** The only byproduct each crafted weapon takes. The Seed Shooter never runs out. */
 export const AMMO: Readonly<Record<CraftedWeapon, CropId>> = { crossbow: "carrot", mortar: "tomato", blunderbuss: "pumpkin" };
+/** What decides how a weapon shoots: its level, and the blueprint it holds, if the farm is known to have any. */
+type Arsenal = Pick<Farm, "weapons"> & Fittings;
+type Fittings = Partial<Pick<Farm, "fitted">>;
+type ShotEvent = Extract<GameEvent, { type: "shot" }>;
+/** Who shoots, from where, and at what. */
+type Aim = Pick<Player, "slot" | "x" | "z" | "angle" | "aimDistance">;
+
 /** Weapons that slow the walk. */
 export function isWeapon(tool: Tool): tool is Weapon {
   return tool === "shooter" || tool === "crossbow" || tool === "mortar" || tool === "blunderbuss";
 }
 
-/** How a weapon shoots at the farm's current level, or null if nobody has crafted it. */
-export function gunOf(weapon: Weapon, { weapons }: Pick<Farm, "weapons">): Gun | null {
-  if (weapon === "shooter") return { ...DIRECT, ...SHOOTER };
+/** A blunderbuss with the spring stock. Its shots come with a move, so the client can show the throw exactly: see `fireSprung`. */
+export const isSprung = ({ fitted }: Fittings, tool: Tool): boolean => tool === "blunderbuss" && fitted?.blunderbuss === "springStock";
+
+/** Seeds in one shot of the blunderbuss at the farm's level; every other weapon fires one. */
+const seedsOf = (weapon: Weapon, { weapons }: Pick<Farm, "weapons">): number =>
+  weapon === "blunderbuss" ? (BLUNDERBUSS.levels[weapons.blunderbuss - 1]?.seeds ?? 1) : 1;
+
+const scaled = (gun: Gun, share: number): Gun => ({ ...gun, damage: gun.damage * share, poise: (gun.poise ?? 0) * share });
+
+/** What the blueprint a weapon holds changes about each thing it fires. */
+function refitted(gun: Gun, weapon: Weapon, farm: Arsenal): Gun {
+  const { rapid, slugShotShare, tripleShare, twinBoltsShare } = BLUEPRINT_EFFECTS;
+  switch (farm.fitted?.[weapon]) {
+    case "twinBolts":
+      return scaled(gun, twinBoltsShare);
+    case "barbed":
+      return { ...gun, bleeds: true };
+    case "sticky":
+      return { ...gun, sticks: true };
+    case "triple":
+      return scaled(gun, tripleShare);
+    case "slugShot":
+      return { ...scaled(gun, seedsOf(weapon, farm) * slugShotShare), armored: 1 };
+    case "rapid":
+      return { ...gun, cooldown: gun.cooldown * rapid.cooldown, poise: (gun.poise ?? 0) * rapid.poise };
+    case "marker":
+      return { ...gun, marks: true };
+    default:
+      return gun;
+  }
+}
+
+/** How a weapon shoots at the farm's current level and with the blueprint it holds, or null if nobody has crafted it. */
+export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
+  if (weapon === "shooter") return refitted({ ...DIRECT, ...SHOOTER }, weapon, farm);
   const { poise, armored } = weapon === "crossbow" ? CROSSBOW : weapon === "mortar" ? MORTAR : BLUNDERBUSS;
-  const level = (weapon === "crossbow" ? CROSSBOW : weapon === "mortar" ? MORTAR : BLUNDERBUSS).levels[weapons[weapon] - 1];
+  const level = (weapon === "crossbow" ? CROSSBOW : weapon === "mortar" ? MORTAR : BLUNDERBUSS).levels[farm.weapons[weapon] - 1];
   if (!level) return null;
   const { damage, cooldown } = level;
   const extra = { splash: 0, slowSeconds: 0, ricochet: 0, pulp: 0, staggersWithin: 0, ...level };
   const { splash, slowSeconds, ricochet, pulp, staggersWithin } = extra;
-  return { damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow" };
+  return refitted({ damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow" }, weapon, farm);
 }
 
 /** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */
@@ -53,17 +90,23 @@ function spendAmmo(weapon: Weapon, byproducts: CropCounts): CropCounts {
 }
 
 /** Meters a shot flies if nothing stops it. The mortar lands where the player aims. */
-export function flightDistance(weapon: Weapon, aimDistance: number): number {
+export function flightDistance(weapon: Weapon, aimDistance: number, farm: Fittings = {}): number {
   if (weapon === "mortar") return Math.min(MORTAR.range, aimDistance);
-  return { shooter: SHOOTER, crossbow: CROSSBOW, blunderbuss: BLUNDERBUSS }[weapon].range;
+  const fitted = farm.fitted?.[weapon];
+  if (fitted === "slugShot") return CROSSBOW.range;
+  return STRAIGHT[weapon].range * (fitted === "rapid" ? BLUEPRINT_EFFECTS.rapid.range : 1);
 }
 
-/** Meters this player's shot flies if no enemy stops it: to the end of its range, or to the first oak, boulder or hay in the way. */
-export function shotReach({ x, z, angle, aimDistance }: Pick<Player, "x" | "z" | "angle" | "aimDistance">, weapon: Weapon): number {
-  const meters = flightDistance(weapon, aimDistance);
+/** Meters a shot along `angle` flies if no enemy stops it: `meters`, or to the first oak, boulder or hay in the way. */
+function reach({ x, z }: Pick<Player, "x" | "z">, angle: number, meters: number, weapon: Weapon): number {
   if (weapon === "mortar") return meters;
   const blocked = blockedAlong({ x, z }, { x: x + Math.cos(angle) * meters, z: z + Math.sin(angle) * meters });
   return meters * (blocked ?? 1);
+}
+
+/** Meters this player's shot flies if no enemy stops it: to the end of its range, or to the first oak, boulder or hay in the way. */
+export function shotReach(aim: Pick<Player, "x" | "z" | "angle" | "aimDistance">, weapon: Weapon, farm: Fittings = {}): number {
+  return reach(aim, aim.angle, flightDistance(weapon, aim.aimDistance, farm), weapon);
 }
 
 /** Ways the blunderbuss's seeds fly: evenly over its cone. */
@@ -71,27 +114,70 @@ export function spread(angle: number, seeds: number): readonly number[] {
   return Array.from({ length: seeds }, (_, index) => angle + BLUNDERBUSS.cone * ((2 * index) / (seeds - 1) - 1));
 }
 
-/** Seeds in one shot of the blunderbuss at the farm's level; every other weapon fires one. */
-const seedsOf = (weapon: Weapon, { weapons }: Pick<Farm, "weapons">): number =>
-  weapon === "blunderbuss" ? (BLUNDERBUSS.levels[weapons.blunderbuss - 1]?.seeds ?? 1) : 1;
-
-function shotsFrom(player: Player, weapon: Weapon, gun: Gun, seeds: number): readonly Shot[] {
-  const { slot, x, z, angle, aimDistance } = player;
-  const meters = flightDistance(weapon, aimDistance);
-  const seconds = weapon === "mortar" ? MORTAR.flightSeconds : meters / { shooter: SHOOTER, crossbow: CROSSBOW, blunderbuss: BLUNDERBUSS }[weapon].speed;
-  const shot = { slot, gun, x, z, from: { x, z }, speed: meters / seconds, seconds, struck: [] };
-  return seeds === 1 ? [{ ...shot, angle }] : spread(angle, seeds).map((each) => ({ ...shot, angle: each }));
+/** Which way one bolt, seed or shell flies, and how far. */
+interface Flight {
+  readonly angle: number;
+  readonly meters: number;
 }
 
-/** After a perfect dodge the next shot hits twice as hard. The blunderbuss throws its shooter back. */
-function fired(player: Player, weapon: Weapon, gun: Gun): Player {
-  const kick = weapon === "blunderbuss" ? BLUNDERBUSS.kick : 0;
+/** Everything one pull of the trigger sends flying. Twin bolts fan out; triple shells land in a row along the aim. */
+function flightsOf(farm: Arsenal, weapon: Weapon, { angle, aimDistance }: Pick<Player, "angle" | "aimDistance">): readonly Flight[] {
+  const meters = flightDistance(weapon, aimDistance, farm);
+  const fitted = farm.fitted?.[weapon];
+  if (fitted === "twinBolts") return [-1, 1].map((side) => ({ angle: angle + (side * BLUEPRINT_EFFECTS.twinBoltsFan) / 2, meters }));
+  if (fitted === "triple") return [-1, 0, 1].map((step) => ({ angle, meters: Math.min(MORTAR.range, Math.max(0, meters + step * BLUEPRINT_EFFECTS.tripleGap)) }));
+  if (weapon === "blunderbuss" && fitted !== "slugShot") return spread(angle, seedsOf(weapon, farm)).map((each) => ({ angle: each, meters }));
+  return [{ angle, meters }];
+}
+
+/** The blunderbuss's cone is one picture, so it says one shot. */
+const isCone = (farm: Fittings, weapon: Weapon): boolean => weapon === "blunderbuss" && farm.fitted?.blunderbuss !== "slugShot";
+
+/** What a pull of the trigger says: one shot for each bolt, ball or shell, and one for a whole cone. The client shows its own with this. */
+export function shotEvents(farm: Arsenal, aim: Aim, weapon: Weapon): readonly ShotEvent[] {
+  const { slot, x, z } = aim;
+  const flights = isCone(farm, weapon) ? [{ angle: aim.angle, meters: flightDistance(weapon, aim.aimDistance, farm) }] : flightsOf(farm, weapon, aim);
+  return flights.map(({ angle, meters }) => ({ type: "shot", slot, weapon, x, z, angle, distance: reach(aim, angle, meters, weapon) }));
+}
+
+function shotsFrom(farm: Arsenal, player: Player, weapon: Weapon, gun: Gun): readonly Shot[] {
+  const { slot, x, z } = player;
+  return flightsOf(farm, weapon, player).map(({ angle, meters }) => {
+    const seconds = weapon === "mortar" ? MORTAR.flightSeconds : meters / STRAIGHT[weapon].speed;
+    return { slot, gun, x, z, angle, from: { x, z }, speed: meters / seconds, seconds, struck: [] };
+  });
+}
+
+/** After a perfect dodge the next shot hits twice as hard. The blunderbuss kicks; with the spring stock its move throws instead. */
+function fired(player: Player, weapon: Weapon, gun: Gun, farm: Fittings): Player {
+  const kick = weapon === "blunderbuss" && !isSprung(farm, weapon) ? BLUNDERBUSS.kick : 0;
   const knock = { x: player.knock.x - Math.cos(player.angle) * kick, z: player.knock.z - Math.sin(player.angle) * kick };
-  return { ...player, tapped: false, cooldown: gun.cooldown, empowered: 0, knock };
+  // What came early is waited for now, so nobody shoots faster by sending shots early.
+  return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, knock };
 }
 
 const empower = (gun: Gun, player: Player): Gun =>
   player.empowered > 0 ? { ...gun, damage: gun.damage * PERFECT.power, poise: (gun.poise ?? 0) * PERFECT.power } : gun;
+
+interface Volley {
+  readonly farm: Farm;
+  readonly player: Player;
+  readonly shots: readonly Shot[];
+  readonly events: readonly GameEvent[];
+}
+
+/** A shot from the weapon in hand, if it is one the farm has, with ammo: the farm less that ammo, what flies, and what it says. */
+function fire(farm: Farm, player: Player): Volley | null {
+  const { tool: weapon } = player;
+  const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
+  if (!isWeapon(weapon) || !gun || ammoFor(weapon, farm.byproducts) === 0) return null;
+  return {
+    farm: { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) },
+    player: fired(player, weapon, gun, farm),
+    shots: shotsFrom(farm, player, weapon, empower(gun, player)),
+    events: shotEvents(farm, player, weapon),
+  };
+}
 
 export function pullTriggers(world: World, seconds: number): World {
   let { farm } = world;
@@ -101,37 +187,38 @@ export function pullTriggers(world: World, seconds: number): World {
     // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
     const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
     const empowered = Math.max(0, player.empowered - seconds);
-    const { slot, x, z, angle, tool: weapon } = player;
-    const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
-    const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0;
-    if (!isShooting || !isWeapon(weapon) || !gun || ammoFor(weapon, farm.byproducts) === 0) {
-      return cooldown === player.cooldown && empowered === player.empowered ? player : { ...player, cooldown, empowered };
-    }
-    farm = { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) };
-    shots.push(...shotsFrom(player, weapon, empower(gun, player), seedsOf(weapon, farm)));
-    events.push({ type: "shot", slot, weapon, x, z, angle, distance: shotReach(player, weapon) });
-    return fired(player, weapon, gun);
+    const rested = cooldown === player.cooldown && empowered === player.empowered ? player : { ...player, cooldown, empowered };
+    const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0 && !isSprung(farm, player.tool);
+    const volley = isShooting ? fire(farm, rested) : null;
+    if (!volley) return rested;
+    ({ farm } = volley);
+    shots.push(...volley.shots);
+    events.push(...volley.events);
+    return volley.player;
   });
   if (players === world.players) return world;
-  return { farm, players, shots: [...world.shots, ...shots], events: [...world.events, ...events] };
+  return { ...world, farm, players, shots: [...world.shots, ...shots], events: [...world.events, ...events] };
 }
 
-/** Each turret shoots the nearest slug it can see. Crows are up to the players. */
-export function fireTurrets(world: World, seconds: number): World {
-  const { farm } = world;
-  const shots: Shot[] = [];
-  const events: GameEvent[] = [];
-  const structures = mapChanged(farm.structures, (turret) => {
-    if (turret.kind !== "turret") return turret;
-    const cooldown = Math.max(0, turret.cooldown - seconds);
-    const post = squareCenter(turret.square);
-    const target = cooldown === 0 ? nearest(post, [...farm.slugs, ...farm.beetles, ...farm.spitters]) : undefined;
-    if (!target || distance(post, target) > TURRET.range) return cooldown === turret.cooldown ? turret : { ...turret, cooldown };
-    const angle = Math.atan2(target.z - post.z, target.x - post.x);
-    shots.push({ ...post, from: post, slot: null, gun: TURRET_GUN, angle, speed: TURRET.speed, seconds: TURRET.range / TURRET.speed, struck: [] });
-    events.push({ type: "turretShot", turret: turret.id, ...post, angle });
-    return { ...turret, cooldown: TURRET.cooldown };
-  });
-  if (structures === farm.structures) return world;
-  return { ...world, farm: { ...farm, structures }, shots: [...world.shots, ...shots], events: [...world.events, ...events] };
+/** The client fires a spring stock when its own dodge has ended; the server may still be in that dodge's last ticks. */
+const isDoneRolling = ({ roll }: Player): boolean => roll === 0 || roll > ROLL.ticks - TIMING.most;
+
+/**
+ * The spring stock's shot, fired as its move arrives, along the aim the client fired at. Null if no shot may go off now,
+ * and then the move throws nobody. The server never fires this weapon by itself, so each shot is one throw.
+ */
+export function fireSprung(world: World, slot: Slot, angle: number): World | null {
+  const player = world.players.find((each) => each.slot === slot);
+  const canFire = player !== undefined && isSprung(world.farm, player.tool) && isDoneRolling(player) && player.cooldown <= BLUEPRINT_EFFECTS.springStockEarly;
+  const volley = canFire ? fire(world.farm, { ...player, angle }) : null;
+  if (!volley) return null;
+  const { x, z } = volley.player;
+  const thrown: GameEvent = { type: "thrown", slot, x, z, angle, meters: BLUEPRINT_EFFECTS.springStockMeters };
+  return {
+    ...world,
+    farm: volley.farm,
+    players: world.players.map((each) => (each.slot === slot ? volley.player : each)),
+    shots: [...world.shots, ...volley.shots],
+    events: [...world.events, ...volley.events, thrown],
+  };
 }
