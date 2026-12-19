@@ -1,0 +1,308 @@
+{
+ "snapshot": "phase-2 at 62e82ea",
+ "missing": [],
+ "confirmed": [
+  {
+   "area": "server",
+   "severity": "high",
+   "file": "shared/movement.ts",
+   "line": 130,
+   "summary": "A queued move's `after` is never limited (the protocol accepts up to 1e7 ticks), and `queued` has no length cap. One move with a huge `after` at the head of the queue stops it from ever draining, and every later move is appended forever.",
+   "scenario": "A modified client walks, then sends `move` with after = moveTicks+1. That move gets queued (timed() line 322). In the same tick it sends `move` with after = 1e7, which goes through timed() line 318 into takeMove/enqueue unclamped. Once the first move starts, the second becomes the queue head, and dueIn returns about 1e7 ticks (about 6 days). From then on, every move message (40 a second allowed, and each one counts as activity, so the idle kick never fires) adds to `queued`. Every tick the player is stepped, because a non-empty queue means the player is never at rest. snapshot.changeOf then JSON.stringifies both copies of the growing array, and the whole array goes to both clients in every snapshot where it changed. Within minutes that is hundreds of KB per snapshot, many times a second. The partner's client stalls, the Durable Object burns CPU and outbound traffic, and the welcome message for a reconnecting partner grows past what a WebSocket frame allows. One player can freeze the farm for both.",
+   "fix": "In enqueue(), clamp the stored `after` to what an honest client can send, for example `Math.min(after, ROLL.ticks + TIMING.most)`. Also ignore (or start right away) any move once `player.queued.length >= 2 * TIMING.waiting`. Lowering MOST_AFTER in protocol.ts alone is not enough, because line 318 bypasses the clamp at line 322.",
+   "verified": "Confirmed by reading, no guard found. shared/movement.ts timed() line 318 sends any move to takeMove/enqueue unclamped whenever roll > 0 or the queue is non-empty (only line 322 clamps), enqueue() (130-134) always appends with no length cap, and protocol.ts MOST_AFTER lets after = 1e7 through. dueIn() then returns about 1e7 for the head, advance() never starts it, isAtRest() is false so the player is stepped every tick, farm.ts line 123 counts each move as activity, and snapshot.changeOf sends the whole `queued` array to both players each time it changes (about 50 bytes a move, 40 moves a second allowed, so roughly 125 KB per snapshot after one minute). Nothing else trims `queued` except disconnect (farm.ts 244). I rate it high, not critical: it needs a modified client seated in that farm, the honest client (client/src/net/prediction.ts plan()) never sends such a value, the damage stays in that one farm, and nothing is saved wrongly because players and their queues are not in the save (at worst the Durable Object runs out of memory and the farm loses up to 30 s since the last save)."
+  },
+  {
+   "area": "combat",
+   "severity": "high",
+   "file": "shared/movement.ts",
+   "line": 130,
+   "summary": "A move that arrives while a dodge is under way is queued with any `after` the client sends, up to 1e7 ticks, and the queue has no length limit. One such move blocks the queue for good, and every later move is added behind it.",
+   "scenario": "A modified client rolls, then sends a move with after=9999999 and keeps sending moves at the 40-per-second message limit. The protocol accepts any `after` up to 1e7. During a roll, takeMove goes to enqueue, which does not apply timed()'s clamp of moveTicks+TIMING.most. dueIn is then about 1e7 ticks, so the queue never drains. `queued` grows by about 40 entries a second and enqueue copies the whole array each time. snapshot.ts sends the whole changed `queued` array to both players every tick. After a few minutes each snapshot is hundreds of KB, so the partner's connection stalls and the Durable Object burns CPU encoding snapshots.",
+   "fix": "In enqueue, clamp `after` to player.moveTicks + ROLL.ticks + TIMING.most, or drop the move once player.queued.length >= TIMING.waiting (replacing the last queued move is fine).",
+   "verified": "Confirmed by reading: protocol.ts optional() accepts after up to MOST_AFTER=1e7, movement.ts timed() line 318 sends any move that arrives during a roll (or with a non-empty queue) to takeMove/enqueue with no clamp, enqueue only drops `after` past TIMING.waiting but never caps the array, dueIn then stays ~1e7 so nothing drains, nothing but disconnect (farm.ts remove) clears `queued`, and snapshot.ts changeOf resends the whole changed `queued` array every tick at up to MAX_MESSAGES_PER_SECOND=40. I rate it high, not critical: it needs a modified client holding one of the farm's two seats, harms only that farm's Durable Object and partner, and is not saved (players are not in the save); I did not measure real Cloudflare limits, only read the code."
+  },
+  {
+   "area": "net",
+   "severity": "high",
+   "file": "client/src/game.ts",
+   "line": 115,
+   "summary": "Movement keys are stamped with the F3 panel's `pressedAt`, not with the current time. `pressedAt` is only cleared once the drawn position visibly changes, so a key change that moves nothing leaves an old timestamp, and the next key is planned as if it began seconds ago. The client then draws the player far ahead of the server and stays there for the whole move.",
+   "scenario": "Walk into a fence, wall, stove or crate and let go of W while blocked. Nothing moves, so `pressedAt` keeps that moment. Wait 3 s, then press D. walker.press gets the 3-second-old time, and prediction.plan sets `after` to that old point. The server starts the move now, but the client's `starts` map says it began 3 s ago, and every reconcile keeps that. I checked this with createWalker in a scratch bundle: the drawing jumped about 14 m to x=12.6 (the fresh-timestamp control stayed at x=-1.45). It stayed about 14 m ahead of the server's x for as long as D was held. The partner sees you somewhere else, and the replay plays 60 or more ticks every frame. The same happens if a key is pressed while still connecting, before the walker exists.",
+   "fix": "Keep pressedAt for the panel only: `const at = performance.now(); pressedAt ??= at; walker?.press(input, at);`.",
+   "verified": "Confirmed by tracing game.ts:114-115 into walker.press -> prediction.plan: with a stale `at` earlier than baseAt, replay() gets ticks=0 so `after` = the resting moveTicks, the server (movement.ts timed(), isStill branch) starts the move now, but the client's replay starts it at the frozen baseAt (the server skips ticks for a player at rest, so baseAt stays at the stop time) and walks every tick since, about 57 ticks x 0.24 m = 14 m for a 3 s wait. pressedAt is only cleared at game.ts:290 when the drawn step changes, which never happens when a key is let go while pressed against something, so the next key press jumps ahead and stays ahead via starts.get(seq) until the key changes."
+  },
+  {
+   "area": "rules",
+   "severity": "medium",
+   "file": "shared/hits.ts",
+   "line": 149,
+   "summary": "Killing the Magpie Queen pays nothing. `strikeCrow` takes a dead crow off the farm without calling `rewardFor`. Only the beetle paths call it, so the `enemy.queen` branch in `rewardFor` never runs, even though PHASE2.md section 7 promises 60 money for each elite.",
+   "scenario": "On day 10 (and day 30, 50...) the pair shoots the Queen down. She disappears but `farm.money` does not change. Old Ironback on day 5 does pay 60. Players have no way to tell this is a bug rather than a design choice.",
+   "fix": "On line 149, wrap the farm in the reward, the way strikeBeetle does: `farm: rewardFor({ ...dropped.farm, crows: crows.filter((each) => each !== crow) }, crow)`. Add a line to queen.test.ts that checks money goes up by ELITE_REWARD.money.",
+   "verified": "Confirmed. shared/hits.ts:149 removes the dead crow without `rewardFor`, which is module-private and called only for beetles (lines 166 and 245); `ELITE_REWARD` is used nowhere else in shared/ or server/src. The Queen can only die through `strikeCrow` (shots.ts:123 is the sole caller of `strikeEnemy`; crows have no poise so `finishOff` never reaches her), so the 60 money that docs/PHASE2.md section 7 promises is never paid, and queen.test.ts has no money assertion."
+  },
+  {
+   "area": "rules",
+   "severity": "medium",
+   "file": "shared/spitters.ts",
+   "line": 75,
+   "summary": "A spitter with no player within SPITTER.sight (24 m) and no turret on the farm stands still for good. It also counts toward `left` in stepWaves and toward isNightOver, so it holds back the next wave and the early dawn.",
+   "scenario": "Day 4 or later, and the farm has no turrets. A crossfire or screen squad comes through the east, gate, west or north way in. Its spitters start about 26 to 30 m from the crop plots, plus 3 x slug speed further back. Players defending the crops are more than 24 m away, so the spitters wait out in the trees. Two idle spitters are more than WAVE_LULL_ENEMIES, so no wave comes early. After the last wave the night only ends when the 180 s clock runs out, and the pair waits on an empty farm without knowing why.",
+   "fix": "When there is no prey and no turret, creep toward the nearest standing player instead of standing still. For example: `if (!turret) { const anyone = nearest(spitter, scene.standing); return anyone ? creepTo(moved, spitter, anyone, seconds) : withSpitter(moved, spitter); }`",
+   "verified": "Confirmed, with one overstatement: it is not 'for good', the spitter moves as soon as a standing player comes within 24 m. shared/spitters.ts:74-75 returns the spitter unchanged when `preyOf` (sight 24 m) finds nobody and `turretOf` finds no turret; spawns are 7 m outside the fence plus 3 x slug speed (world.ts SPAWN_OUT, nights.ts:209), so a pair at mid-field (0, 3.5) is 24.5 to 32 m from five of the six spawn spots. Idle spitters count in `left` (nights.ts:259) and in `isNightOver` (phases.ts:151-152), so no wave comes early and dawn waits for the 180 s clock, which then clears them; squads.test.ts:89 only passes because of that clock."
+  },
+  {
+   "area": "combat",
+   "severity": "medium",
+   "file": "shared/hits.ts",
+   "line": 149,
+   "summary": "Killing the Magpie Queen pays nothing. strikeCrow removes the dead crow without calling rewardFor, so the 60 money in ELITE_REWARD (which rewardFor already handles for `queen`) is only ever paid for Ironback.",
+   "scenario": "On night 10 the pair shoots the queen down while she calls her crows. She dies in strikeCrow, which never calls rewardFor, so farm.money is unchanged. The beetle branches at lines 166 and 245 do pay. Every queen night loses the 60 money that PHASE2 section 7 promises.",
+   "fix": "On the kill branch of strikeCrow, wrap the farm in rewardFor(..., crow), as strikeBeetle does.",
+   "verified": "hits.ts strikeCrow line 149 removes the dead crow with no rewardFor, rewardFor is called only at lines 166 and 245 (beetles, which never carry `queen`), POISE.most.crow is 0 so the queen cannot die through finishOff either, and a grep for money changes finds no other payout (only economy.ts, kitchen.ts, tech.ts). PHASE2 section 7 promises 60 money for either elite, so the queen kill pays nothing."
+  },
+  {
+   "area": "net",
+   "severity": "medium",
+   "file": "client/src/game.ts",
+   "line": 202,
+   "summary": "After a reconnect, the re-send of keys that are still held is silently dropped. connection.ts calls onMessage(welcome) before onStatus(\"connected\"), so `act` still sees status \"connecting\" and returns. The new walker has already recorded the move, so it never sends it again.",
+   "scenario": "The connection drops during a night while the player holds W (Shift too). The welcome arrives and receive() creates the walker. walker.press(direction) runs go(), which plans seq+1, but act drops the message. The server's rejoined player has input {0,0} (farm.ts `still`). The client predicts walking from a plan the server never got, so the player rubber-bands back to the server's position on every snapshot until they release or change a key. The same happens to setSprint.",
+   "fix": "Do the re-press after the status turns connected. For example, in changeStatus after controls.resend(), call `walker?.press(movement.direction(), now)` and `walker?.setSprint(...)` through a walker method that always sends the current keys with a new seq, since press() skips keys that have not changed. Or call onStatus(\"connected\") before onMessage for the welcome.",
+   "verified": "connection.ts:85-88 calls onMessage(welcome) before onStatus(\"connected\"), so in game.ts receive() the new walker's press()/setSprint() go through act() while status is still \"connecting\" (game.ts:125) and are dropped; walker keeps keys/seq as if sent and never re-sends, and controls.resend() only sends the tool. The server's rejoined player has input 0 (farm.ts:244), so the client draws walking that the server never does until a key changes; it also happens when coming back from idle by pressing and holding a move key. I rate it medium because it needs a reconnect with a key held."
+  },
+  {
+   "area": "net",
+   "severity": "medium",
+   "file": "client/src/controls.ts",
+   "line": 139,
+   "summary": "Each click costs three messages (aim, shoot down, shoot up), on top of aim updates at up to 10 per second, moves, Shift changes and dodges (two messages each). Against the server's fixed 40-per-second window, a player who spam-clicks while dodging gets disconnected in the middle of a fight.",
+   "scenario": "About 8 to 10 clicks per second with the crossbow or shooter is 24 to 30 messages. Add aim updates (~5 to 10), strafing WASD changes, a dodge (2) and Shift, and one calendar second goes over 40. The server closes the socket with CLOSE_BAD_MESSAGE, and the client goes through a reconnect mid-night, which also triggers the held-keys bug above.",
+   "fix": "In startShooting, send the aim only when it differs from `sentAngle` by AIM_STEP or more. Or raise MAX_MESSAGES_PER_SECOND (for example to 60), since the client's own budget is now higher.",
+   "verified": "controls.ts:139-148 sends an unthrottled aim plus shoot down on each click and shoot up on the next frame, and sendAim (called first in update) can add a fourth message per click when 100 ms have passed, so 8-10 clicks a second gives 32-40 messages before moves, Shift and the two messages per dodge (walker.ts:64-66). farm.ts:108 drops the connection above 40 per calendar second of arrival, the client treats code 1008 as a retry (connection.ts:105), so a spam-clicking, strafing player is cut off mid-fight, sooner if the network bunches messages."
+  },
+  {
+   "area": "scene",
+   "severity": "medium",
+   "file": "client/src/scene/scene.ts",
+   "line": 401,
+   "summary": "`enterTitle` clears slugs, crows, shots, slime and effects, but not the parts new in phase 2. Beetles and spitters (brutes), globs, clods and puddles (lobs), the red ground warnings (telegraphs), the health bars (bars), the danger glow at the ways in (omens) and the ground's night tint (`ground.tick`) all stay as they were. `renderTitle` never updates any of them.",
+   "scenario": "A pair leaves a farm through the menu at night with a beetle charging. The title screen's orbit over the farm then shows the beetle frozen in place, its red lane, globs hanging in the air, green puddles, health bars and red glows at the gates, all on blue-drained night ground under a morning sky. In the next farm they open, a beetle or spitter whose id matches a stale one takes over the old object. That can be the wrong model, an Old Ironback drawn for a plain beetle, and it slides in from the old farm's spot. Unmatched stale enemies play a death animation on the first frame.",
+   "fix": "In `enterTitle`, add `brutes.update([], [], CLEAR_SECONDS); lobs.update(NO_PHASE2); telegraphs.update([], [], CLEAR_SECONDS); bars.update(NO_PHASE2, () => null, CLEAR_SECONDS); omens.update(\"day\", CLEAR_SECONDS); ground.tick(0, 0);` next to the existing slug and crow clears.",
+   "verified": "Confirmed in client/src/scene/scene.ts: enterTitle (401-416) clears only slugs, crows, shots, slime and effects, and renderTitle (514-528) never calls brutes.update, lobs.update, telegraphs.update, bars.update, omens.update or ground.tick, so the instanced meshes keep their last counts, brutes stay in the `alive` map, and ground.ts `moonlit`/`nightShade` stay at the night level under stage.renderOrbit's morning mood; on the next farm brutes.ts sync() reuses any `${kind}${id}` match (elite model fixed at creation) and die()s the rest. Leaving at night is reachable from the settings button and on \"replaced\" (main.ts leave), but the harm is visual only, so medium rather than high."
+  },
+  {
+   "area": "scene",
+   "severity": "medium",
+   "file": "client/src/audio/cues.ts",
+   "line": 148,
+   "summary": "When a spitter swells, the \"spat\" sound is booked on the audio clock for `SPITTER.swellSeconds` later. When a beetle scrapes, the \"charge\" rumble is booked for `BEETLE.scrapeSeconds` later. Neither booking is ever cancelled.",
+   "scenario": "A player interrupts a swelling spitter with a heavy shot (the intended counter, which the server marks with an `interrupted` event), staggers it, or kills it mid-swell. The spit sound still plays a moment later, though no glob was thrown. The same happens with the charge rumble when a beetle is staggered or killed mid-scrape. Players learn to dodge by these sounds, so they dodge attacks that never come and stop trusting the cue.",
+   "fix": "Keep the voice that `player.play` starts for a follow-up, keyed by enemy id, and stop it on `interrupted`, `staggered` or `killed` for that id. A simpler fix is to drop the booked follow-ups and play \"spat\" when a new glob appears in the snapshot and \"charge\" when a beetle's act turns to `charge`.",
+   "verified": "cues.ts followOf (147-149) books \"charge\"/\"spat\" with a wait, and player.ts play() -> start() calls source.start(context.currentTime + wait) and keeps no handle to cancel it. shared/hits.ts strikeSpitter turns a swell into \"hurt\" on a heavy hit (no glob), a kill removes the enemy, and a stagger freezes `since` in stepSpitters/stepBeetles so the real spit or charge comes 1.8 s later with no sound of its own; the test title in cues.test.ts:104 (\"when the rules let it go\") shows this was not intended."
+  },
+  {
+   "area": "scene",
+   "severity": "medium",
+   "file": "client/src/scene/brutes.ts",
+   "line": 70,
+   "summary": "Each spitter gets its own throat material with an `onBeforeCompile` shader. Slugs and crows keep a hidden understudy so their shader is compiled at load and kept, but brutes have none. The first spitter of a session compiles its shader mid-fight, and the shader is freed again whenever the last spitter is disposed.",
+   "scenario": "The first spitter of the session reaches the field during a wave, and the frame stalls while the skinned toon shader compiles and links. This is often tens to hundreds of milliseconds on Windows/ANGLE or built-in graphics. The stall repeats on later nights after every spitter has died, because disposing the last material frees the program. It lands at the worst moment: enemies are attacking and the telegraph clocks fall behind (see the next finding).",
+   "fix": "In `createBrutes`, create one hidden spitter understudy, as `slugs.ts` and `crows.ts` do: call `createBrute(\"spitter\", models.spitter, <dummy state>, false)`, set `holder.visible = false`, add it to `group` and never dispose it. `stage.prepare()` then compiles its shader and the program is never freed.",
+   "verified": "brutes.ts:70 gives each spitter a toonMaterial with its own onBeforeCompile (a distinct program key), createBrutes adds nothing to the scene before stage.prepare() (scene.ts:189, the only renderer.compile call), and dispose() (193-198) releases the program when the last spitter goes. slugs.ts:278-281 and crows.ts:315-318 keep a hidden understudy with the comment that it stops exactly this stutter, and brutes have none. How long the stall lasts depends on the graphics driver and could not be measured here."
+  },
+  {
+   "area": "interface",
+   "severity": "medium",
+   "file": "client/src/ui/shop.ts",
+   "line": 90,
+   "summary": "The shop's buy buttons (seed packets at line 90, upgrades at line 118) keep keyboard focus after a mouse click. In the new day-time stall the game is running, and controls.ts skips the dodge when focus is on a button, so Space or Enter clicks the same buy button again and spends the shared purse.",
+   "scenario": "In Chrome or Firefox, a player opens the shop at the crate by day or at dusk and clicks 'Buy' on an upgrade or a 5-seed pack. Still standing at the crate, they press Space to dodge. The browser clicks the focused button and buys a second upgrade or pack with the partner's shared money, and no dodge happens. The hotbar already handles this case with onGameClick (it blurs the button), but the shop rows do not.",
+   "fix": "Blur the button after the purchase, the way onGameClick in hotbar.ts does: call `button.blur()` after `onBuy(...)` and after `onBuyTech(...)`, or register both buttons through onGameClick.",
+   "verified": "Confirmed by reading: shop.ts:90 and :118 use plain click listeners with no blur, stall.ts never pauses the controls, and controls.ts:201 skips the roll and preventDefault when the key target is a button (input.ts isOnButton), so Space re-clicks the focused Buy button while the stall is open and the price is still affordable. No guard exists (onGameClick in hotbar.ts:71 is not used here); the window closes once the player presses E/Esc or walks 1.6 m away, and it was not run in a browser, it rests on standard Chrome/Firefox click-focus behaviour."
+  },
+  {
+   "area": "server",
+   "severity": "low",
+   "file": "shared/lobs.ts",
+   "line": 33,
+   "summary": "stepLobs rebuilds `patches` as a new array (`[...patches, ...puddles]`) on every tick that any glob or clod is in the air, even when nothing landed. snapshot.diff compares patches by identity, so the full patch list goes to both players 20 times a second.",
+   "scenario": "On a night with spitters or beetles, lobs are in flight most of the time. Every snapshot then carries every pulp and spit patch on the farm, typically 1 to 2 KB more per tick for each player. snapshot.ts line 111 says patches go out only when one lands or dries, so this is unintended, and it wastes bandwidth on the free plan.",
+   "fix": "`patches: puddles.length > 0 ? [...patches, ...puddles] : patches` in stepLobs.",
+   "verified": "The mechanism is as described: shared/lobs.ts line 33 builds `[...patches, ...puddles]` on every tick with a lob in the air, settleHits (hits.ts 219-220) keeps that identity, and snapshot.diff line 256 sends all patches whenever the identity differs; the only test (snapshot.test.ts 252) runs a night with no lobs so it does not catch it. The size is overstated though: at most 4 spitters (MOST_SPITTERS) with puddles lasting 3 s and a spit every 3.4 s gives about 4 puddles, roughly 300 bytes a tick, and even with two level 3 mortars laying pulp it stays under 1 KB a tick, not 1 to 2 KB. Cloudflare does not charge for outbound traffic and the client redraws patches every frame anyway (client/src/scene/lobs.ts), so nobody notices; it is a small waste, not medium."
+  },
+  {
+   "area": "rules",
+   "severity": "low",
+   "file": "shared/beetles.ts",
+   "line": 134,
+   "summary": "`become()` spreads `changes` before it sets `since: 0`, so any `since` passed to it is thrown away. Three tunings are silently lost. Old Ironback's quick 0.6 s turn between charges becomes a full 0.9 s scrape with re-aiming (beetles.ts:134). A spitter that stops backing off, or gets over a hurt, should be ready to spit at once but waits the full 2.6 s spitRest (spitters.ts:58 and spitters.ts:105).",
+   "scenario": "Old Ironback misses with a charge. It waits 0.9 s and re-aims at the player instead of charging again 0.6 s later in the same line. A spitter interrupted while swelling, or one that just backed off a player, cannot spit for 2.6 s. Both enemies are weaker and behave differently from the tuning.",
+   "fix": "In the three `become` functions (beetles.ts, spitters.ts, and the matching ones in slugs.ts and crows.ts for consistency), put `since: 0` before `...changes`: `{ ...beetle, since: 0, ...changes, act }`. Existing callers never pass `since` except these three, so nothing else changes.",
+   "verified": "Confirmed. `become` in beetles.ts:29 and spitters.ts:20 is `{ ...x, ...changes, act, since: 0 }`, so the `since` passed at beetles.ts:134, spitters.ts:58 and spitters.ts:105 is discarded: Ironback's turn takes the full 0.9 s instead of 0.6 s, and a spitter coming out of `back` or `hurt` waits the full 2.6 s `spitRest`. No test pins these timings. The only effect is that both enemies are easier than tuned (small detail: even the intended since=0.3 is below lockSeconds 0.5, so Ironback would still re-aim for 0.2 s)."
+  },
+  {
+   "area": "rules",
+   "severity": "low",
+   "file": "shared/crows.ts",
+   "line": 174,
+   "summary": "The Queen's call can give her an extra pass of three marks that the night plan never reserved. Calling resets her marks and sends her round again, so she can take more crops than QUEEN_WORTH (or `QUEEN.marks + QUEEN.calls` when `onePass` is set). That breaks the 'never more than 2/3 of the crops' cap that planNight and eatersOf rely on.",
+   "scenario": "Full farm: she makes an unhurt first pass (3 crops), comes round again for her second pass, and is shot to half health during it. She calls, then makes a third pass: 9 crops plus 2 called crows, against 8 reserved. Small farm with `onePass`: she is shot to half during her only pass, calls, and makes a second pass: 3 + 3 + 2 = 8, against 5 reserved.",
+   "fix": "After the call, let her finish the marks she already had instead of starting a new pass. Keep `marks` in `calling()`, and in `call` go back to `mark`/`dive` if any marks are left, else `leave`. Or, smallest change: in `queenCircle`, have a queen that has already `called` and has `again` set go to `leave`.",
+   "verified": "Confirmed. `calling()` (crows.ts:173-176) fires in any act except `call`, clears her marks, and `call` sends her to `arrive` (line 139); `queenCircle` then marks a fresh three without checking `called` or `again`, and `sweep` only sends her to `leave` afterwards. So an unhurt first pass, a second pass and a post-call pass give up to 9 crops plus 2 helpers against QUEEN_WORTH = 8 (tuning.ts:655), and with `onePass` up to 8 against 5 reserved at nights.ts:149; the excess equals the crops she took on the pass the call interrupted (0 to 3). `eatersOf` is only used by nights.test.ts:81, so the cost is just up to 3 more crops lost on a Queen night than the 2/3 cap intends."
+  },
+  {
+   "area": "combat",
+   "severity": "low",
+   "file": "shared/hits.ts",
+   "line": 67,
+   "summary": "A beetle, Ironback included, can be kept staggered forever. A staggered beetle does nothing (beetles.ts:187), hits still drain its poise during the stagger, and the level-3 blunderbuss's staggersWithin restaggers any kind at under 2 m, whatever its poise or armor.",
+   "scenario": "A player with the level-3 blunderbuss stands within 2 m of Ironback and fires every 1.1 s. Each blast staggers it for 1.8 s as soon as the last stagger ends, and the player can finish it (70 damage) in between. Each finish also refunds 4 pumpkin seeds, more than the shots it took. Without level 3, one blunderbuss shot from behind (up to 9\u00d76 poise) drains the whole 45 poise during the stagger, so the next hit restaggers at once. Ironback never charges, slams or throws clods, so the elite night becomes trivial.",
+   "fix": "Don't drain poise while staggered: in shaken, use next.poise = staggered > 0 ? enemy.poise : Math.max(0, left). Also limit isClose to kinds other than beetle, or add a short no-restagger window after a stagger ends.",
+   "verified": "The mechanics hold: shaken() drains poise while staggered and its isClose branch restaggers any kind with staggered===0, beetles.ts:187 skips a staggered beetle entirely, and finishBeetle sets staggered 0 / act march / since 0, so level-3 blast + E repeated every 1.1 s kills Ironback (350 hp, 70 per finish plus blast damage) in about 4-5 cycles while actions.ts finish() gives 4 pumpkin seeds back each time. I rate it low: it is a balance exploit that follows PHASE2's own wording (level 3 \"staggers at once\", blunderbuss \"for beetles up close\"), it needs the top blunderbuss, and the \"as soon as the stagger ends\" wording is slightly off (at a 1.1 s cadence there is a 0.4 s gap unless a finish is interleaved)."
+  },
+  {
+   "area": "combat",
+   "severity": "low",
+   "file": "shared/movement.ts",
+   "line": 224,
+   "summary": "startWaiting places a move that starts between ticks on the straight line between two legal positions. When slide went round a box corner, that line can cut the corner, leaving the player inside the box's margin. slide then ignores every solid for as long as the player stays inside (line 65), so they can walk straight through it.",
+   "scenario": "A player sprints or rolls diagonally past a wall or oak corner, such as from (0.5,1.2) to (1.1,0.8) relative to a wall, and presses a new direction whose `after` falls mid-tick. They are placed at about (0.8,1.0), inside the margin. Holding toward the wall, every tick returns `wanted` unchecked, and they pass through the wall line. Client and server do the same thing, so nobody gets corrected.",
+   "fix": "In slide, ignore only the boxes the player is already inside (filter them out of `solids`) instead of returning `wanted`. Or compute `at` in startWaiting with slide(player, scaled step, solids) instead of a straight-line blend.",
+   "verified": "movement.ts startWaiting line 224 blends player and stepTick(player) in a straight line with no collision check, and slide() allows a one-tick diagonal step round a corner (x passes the box edge first, then z), so the chord cuts the margin: e.g. at the hay (half 1 x 0.5, margin 0.35) sprinting (1,-1) from (1.2,4.351) lands at (1.4475,4.1035) and due=0.5 puts the player at (1.324,4.227), inside; slide line 65 then returns `wanted` unchecked for every solid until they leave. Mid-tick starts are the normal path for every client move (prediction.ts sends after = moveTicks + left), so it needs only a key change in the corner tick; the reviewer's own numbers land exactly on the boundary, but the mechanism is right and the harm is a walk-through glitch only (worked out by hand, no test run)."
+  },
+  {
+   "area": "net",
+   "severity": "low",
+   "file": "client/src/game.ts",
+   "line": 125,
+   "summary": "When the server goes quiet but the socket stays open, `act` drops everything. That includes letting go of the trigger, the E key and movement keys. When messages resume there is no new welcome, and controls.resend() only clears the local `shooting` flag, so the server keeps the old held state.",
+   "scenario": "During a 3 s quiet spell in a fight, the player lets go of the mouse and W. shoot(false) sets shooting=false locally and the message is dropped. The move is planned and dropped too. When server messages resume, status goes back to \"connected\" and resend() sets shooting=false again, so the next frame sends nothing. On the server the player keeps firing (the partner sees shots that should have stopped; non-shooter weapons spend the shared ammo) and keeps walking. The client predicts standing and gets snapped along, until the player clicks or presses a key again.",
+   "fix": "In controls.resend(), send `{type:\"shoot\",down:false}` and the interact release before clearing the local flags. Also have the walker re-send its current keys with a new seq when status returns to connected (the same hook as the reconnect fix).",
+   "verified": "Half right. The firing part is refuted: on return to \"connected\" changeStatus calls controls.resend(), which sends {type:\"tool\"}, and actions.ts:242 sets firing:false and tapped:false on the server. The movement and E-key part holds: act() drops moves planned during the quiet spell (isQuiet path in connection.ts:120-125 brings no welcome, so no new walker), and nothing re-sends them, so the server keeps the old input until the next key change; needs a 3 s stall that recovers on the same socket."
+  },
+  {
+   "area": "net",
+   "severity": "low",
+   "file": "client/src/net/prediction.ts",
+   "line": 65,
+   "summary": "The current trigger state (`firing`) is applied to every replayed tick since the server's last word. Pressing or releasing fire while sprinting therefore rewrites the past and makes the player pop backward or forward on screen. This happens in frame(), outside the smoothing that reconcile does.",
+   "scenario": "A player sprints (Shift+W) and starts shooting. The next frame replays the last ~150 ms with firing=true, so no sprint, and the drawn player jumps back about 29 cm in one frame (measured: x 6.41 to 6.12 instead of moving forward). The server's next word then pulls them forward again, and releasing fire does the reverse. This happens on every press and release while running in a fight.",
+   "fix": "Do not override the server's `firing` in replay: use `{ ...base, phase: 0, queued }` so firing comes from the server's word, and differences are smoothed by reconcile. Alternatively, record when firing changed and apply it only from then, the way `kicked` is split.",
+   "verified": "prediction.ts:69 puts the current `firing` on the base for every tick since baseAt, and isSprinting (movement.ts:88) needs !firing, so toggling the trigger with Shift+move held re-plays about RTT+1 tick at 4.8 instead of 7 m/s (0.11 m per tick) inside frame(), where no offset smoothing applies. The pop is real on every press and release while sprinting but is cosmetic (20-30 cm for one frame), and no test pins the behavior."
+  },
+  {
+   "area": "net",
+   "severity": "low",
+   "file": "client/src/net/trigger.ts",
+   "line": 19,
+   "summary": "A click saved for later (`waiting`) never expires and is taken even when the server cannot take it. The client then fires a shot later that the server never fires.",
+   "scenario": "A downed player clicks in panic (controls.ts:181 has no hp check, and readyAt is in the past, so waiting=true). On the server, work() ignores the click because hp is 0. When the partner revives them, canFire turns true and the client at once shows a seed, sound and impact that never existed. The same happens after clicking with a weapon in the morning, while the partner is away, or while carrying a dish, and the blunderbuss also shows a kick that later snaps back. The left-over guess can also take the server's next real shot's place in early.confirm.",
+   "fix": "Clear `waiting` when the shot is refused for anything other than a dodge, as the server clears `tapped` (downed, morning, carrying, tool change). For example, add `cancel()` that sets waiting=false and call it from pick() and when `!canFire && self.roll === 0`.",
+   "verified": "trigger.ts press() sets waiting with no check, release() leaves it, and frame() only clears it when a shot goes off; controls.ts:181 presses on any canvas click with a weapon, while the shoot message is not sent or is refused by work() (actions.ts:195-199) when downed, in the morning, alone or carrying. When canFire turns true, game.ts:306 fireOwn shows a seed, sound and (blunderbuss) kick the server never fires; pick() also keeps waiting, so a dry click on an empty weapon then switching fires a ghost shot. Cosmetic, one ghost shot each time."
+  },
+  {
+   "area": "net",
+   "severity": "low",
+   "file": "shared/actions.ts",
+   "line": 252,
+   "summary": "Letting go of the trigger just after the client's own trigger fired a held shot can cancel that shot on the server. The server's rhythm runs up to one tick (50 ms) behind the client's, and the release clears `firing` with `tapped` false.",
+   "scenario": "A player holds the Seed Shooter (0.3 s cooldown) and lets go a few ms after the client fired shot N. The release reaches the server before its cooldown reaches 0, so the server never fires N. I estimate this from the timing, without running it: about 1 release in 12 for the shooter. Each time, the player sees a ghost seed and possibly a hit spark on an enemy that took no damage, and the leftover guess is confirmed by the next real shot.",
+   "fix": "On release, keep a shot the client has already shown: `changePlayer(world, player, { firing: false, tapped: player.tapped || (player.firing && player.cooldown <= 1 / TICK_HZ) })`.",
+   "verified": "Mechanism holds: the client trigger fires at readyAt in frame time (trigger.ts:29-31), the server fires only on the tick where cooldown reaches 0 with firing||tapped (weapons.ts:106), and a release applied on arrival sets firing:false with tapped already cleared by fired() (actions.ts:253, weapons.ts:90). Since the release is sent at least one frame after the client's shot, I estimate the window at about 11 ms per 300 ms cycle at 60 fps, roughly 1 release in 25 rather than 1 in 12; the result is one ghost seed, not run."
+  },
+  {
+   "area": "net",
+   "severity": "low",
+   "file": "client/src/game.ts",
+   "line": 306,
+   "summary": "The client's own trigger shots bypass the connection check in `act`. While the status is \"connecting\", frames keep running and the player sees and hears shots, kicks and impacts that were never sent.",
+   "scenario": "During a dropped connection or a quiet spell, the player holds fire. fireOwn shows seeds, plays shot sounds and predicts blunderbuss kicks, but none of it reaches the server, which goes against the comment in act ('nothing may look as if it worked').",
+   "fix": "Return early in fireOwn (or skip trigger.frame) when `status !== \"connected\"`.",
+   "verified": "controls.update and trigger.frame know nothing of status, frame() keeps running on the frozen view (canFire stays true), and game.ts:306 calls fireOwn with no status check while act() drops the shoot message at game.ts:125. So during \"Connection lost\" the player still sees and hears own shots and blunderbuss kicks; cosmetic, in an already broken state."
+  },
+  {
+   "area": "scene",
+   "severity": "low",
+   "file": "client/src/scene/lobs.ts",
+   "line": 96,
+   "summary": "Puddles are drawn at hard-coded sizes (`SIZE.spit` 2.2 m, `SIZE.pulp` 2.6 m) that start at 40% for the first 0.25 s, and the shader cuts the edge at 0.82 \u00b1 0.13 of the half-size. The rules slow everything inside `patch.radius` (`SPITTER.globRadius` = 1.1 m), at full size from the first tick.",
+   "scenario": "The rim of a spit puddle averages about 0.9 m from its middle and dips to about 0.76 m, but the rules slow a player out to 1.1 m. A player stepping around the green edge is still slowed with no puddle under their feet, which looks like lag or a bug. Mortar pulp is drawn at about 1.07 m against a 2.2 m slowing radius, so enemies slow well outside the visible pulp.",
+   "fix": "Size the patch from the rules: `const width = (patch.radius * 2) / 0.82;` with no shrink at the start. That needs `radius` kept on `Patch`; it is already there, since only `dries` is dropped. Then remove `SIZE.spit` and `SIZE.pulp`.",
+   "verified": "The numbers hold: lobs.ts draws spit at 2.2 m across with the rim at 0.82\u00b10.13 of half-size (0.76-1.05 m) while shared/movement.ts isWading slows within patch.radius 1.1 m, and pulp is drawn to about 1.07 m while shared/shots.ts splatter gives it radius gun.splash = 2.2 m. But the player-facing half is weaker than stated: with PLAYER_RADIUS 0.35 a body clear of the drawn puddle is never slowed (0.76 + 0.35 >= 1.1), and pulp only slows enemies (hits.ts stuckIn), in the players' favour, so this is a small visual mismatch, not medium."
+  },
+  {
+   "area": "scene",
+   "severity": "low",
+   "file": "client/src/scene/telegraph.ts",
+   "line": 159,
+   "summary": "A warning's fill runs on a local clock that only adds frame seconds. Those are clamped to 0.1 s in `game.ts`, and the clock is never put back in step with the server's `since` while the act stays the same. After any long frame it runs behind the rules.",
+   "scenario": "A 300 ms hitch (a garbage-collection pause, or the shader compile above) hits during a beetle's 0.9 s scrape or a slug's windup. The lane is then about 0.2 s behind: it shows about 75% full when the charge or lunge lands, and then jumps. The ground warning no longer matches when the rules hurt, at exactly the moment the game is already stuttering.",
+   "fix": "In `clockOf`, never run behind the rules: `if (clock?.act === act) return (clock.since = Math.max(clock.since + seconds, since));`",
+   "verified": "telegraph.ts clockOf (157-162) only does `clock.since += seconds` while the act is unchanged and takes the server's `since` only on an act change; game.ts:273 clamps seconds to MAX_FRAME_SECONDS 0.1, so a 300 ms frame leaves the fill 0.2 s behind until the act flips (about 78% full when a 0.9 s scrape ends). Low rather than medium: it needs a frame over 100 ms inside a sub-second windup, the error is only the excess over 0.1 s, and it corrects itself at the next act."
+  },
+  {
+   "area": "scene",
+   "severity": "low",
+   "file": "client/src/scene/farmer.ts",
+   "line": 311,
+   "summary": "The safe-roll trail emits a 2-piece glowing burst every rendered frame while the roll is safe, so the number of pieces grows with the refresh rate.",
+   "scenario": "One dodge makes about 36 pieces at 60 Hz, about 86 at 144 Hz and about 144 at 240 Hz, per farmer. Both farmers dodging on a fast monitor nearly fill the shared 160-piece glowing pool, which replaces its oldest pieces first. Hit sparks, weak-point bursts and perfect-dodge halos from the same moment vanish early. The trail is also 2.4 times denser on a 144 Hz screen than on a 60 Hz one.",
+   "fix": "Emit on a time budget: add `seconds` to a counter while safe, and emit one burst each time it passes 1/60 s.",
+   "verified": "farmer.ts:311 calls scuff(state, \"trail\") every rendered frame while share < 0.7 (0.35 s of the roll), reactions.ts:297 emits GLOWING.dodge (count 2) each time, and particles.ts emit() is a ring over GLOWING_PIECES = 160 that overwrites the oldest piece whether or not it is still alive. Cosmetic and narrow: trail pieces live about 0.2 s, so other sparks are only cut short when both farmers are in the safe part of a roll together at 144 Hz or more (576 pieces a second), or one at 240 Hz."
+  },
+  {
+   "area": "scene",
+   "severity": "low",
+   "file": "client/src/audio/music.ts",
+   "line": 54,
+   "summary": "Once the night track has started, its `<audio>` element keeps playing, streaming and decoding forever. It is only faded to gain 0, by day, on the title screen and in a hidden tab, and nothing ever pauses it.",
+   "scenario": "After the first dusk, the night track keeps decoding in the background for the rest of the session: through every day, on the title screen after leaving, and while the tab is hidden. That costs CPU and battery on laptops for no sound.",
+   "fix": "In `crossfade`, call `mediaElement.pause()` once a deck's target is 0 (after about 3 \u00d7 CROSSFADE). Alternatively, expose a `stop()` on `Deck` that pauses it, and call it when the track is not heard.",
+   "verified": "music.ts playStream (54-65) only ever calls play(), and crossfade() (76-81) only moves the deck's gain to 0, so after the first dusk the looping night element keeps decoding by day, on the title (audio.leave -> music.setPhase(null)) and in a hidden tab. The cost is one silent AAC decode of a 2.5 MB file; nothing in client/src/audio suspends the AudioContext either, so pausing the element saves little and nobody would notice the difference."
+  },
+  {
+   "area": "interface",
+   "severity": "low",
+   "file": "client/src/main.ts",
+   "line": 90,
+   "summary": "The automatic return now also matches lastFarm(), which lives in localStorage and is shared by every tab. Opening the farm's invite link in a second tab therefore joins silently with the same token and takes the seat from the tab that is playing.",
+   "scenario": "A player is in a game in tab A. They open the invite link they just copied in a new tab to check it, or click the link when their partner pastes it back into chat. Tab B joins with no click. The server replaces tab A, which is thrown back to the title with 'This farm was opened in another tab or window', in the middle of a day or a night fight. Before this change only the same tab's sessionStorage could trigger the return.",
+   "fix": "Auto-enter only when `sessionStorage.getItem(PLAYING_KEY) === returning`, as before. When only lastFarm() matches, show the new Continue button (offer() already does this) and let the player press it.",
+   "verified": "main.ts:90 now auto-enters when the address code equals lastFarm() (localStorage, farmCode.ts) and identity.ts reuses the localStorage token, so a second tab joins with no click and server/src/farm.ts:151 drops the first with CLOSE_REPLACED, which main.ts:48 turns into leave(). It is the stated intent of commit 6f47cc0 and the seat simply moves to the new tab with a clear message and a one-press Continue in the old one, so the harm is a surprise, not a lost game."
+  },
+  {
+   "area": "interface",
+   "severity": "low",
+   "file": "client/src/settings.ts",
+   "line": 60,
+   "summary": "The live version saved the whole settings object on any change, so its saved settings always include `quality: \"high\"`. pickChosen counts that as the player's own choice, so the new automatic graphics suggestion never applies to these returning players.",
+   "scenario": "A returning player on a weak integrated GPU once moved the music slider in the live version, so localStorage holds `{music:0.3,effects:0.8,shake:true,quality:\"high\"}`. After the update, scene.ts calls settings.suggest({quality:'low'}), which is ignored because 'quality' counts as chosen. The game keeps rendering on high and stutters for exactly the players who most need the lower setting. A garbage value such as quality 'ultra' is also pinned as a 'chosen' high.",
+   "fix": "In pickChosen, keep a key only when its saved value is valid and differs from the default (for example skip `quality === DEFAULTS.quality`). Alternatively, bump the storage key so settings saved by the old code count only as values, not as choices.",
+   "verified": "The live settings.ts change() saved the whole object (git show m3-defense:client/src/settings.ts), and pickChosen at settings.ts:37-46 counts every saved key as chosen, so suggest() from scene.ts:184 is ignored for anyone who ever touched a setting. Impact is limited: qualityFor gives built-in graphics 'medium' not 'low', and the frame-time scaler in scene/resolution.ts still lowers sharpness for slow machines."
+  },
+  {
+   "area": "interface",
+   "severity": "low",
+   "file": "client/src/ui/hud.ts",
+   "line": 267,
+   "summary": "Outside the morning, the HUD's Tab handler calls preventDefault on every Tab press, so the day-time stall's buy buttons and close button can never be reached with the keyboard. Tab only folds and unfolds the order card.",
+   "scenario": "A keyboard-only player opens the stall with E by day. Tab opens and closes the order card instead of moving to 'Buy 1'. They cannot buy anything until the next morning's sign, where Tab is allowed.",
+   "fix": "Skip the Tab handler while the stall is open, for example by returning early when `!element(\"#stall\").hidden`, so Tab moves focus inside the panel.",
+   "verified": "hud.ts:266-270 calls preventDefault on every Tab outside the morning unless a dialog is open, #stall is a plain section (index.html:270) and stall.ts handles only E and Esc and moves no focus, so the day stall's buttons cannot be reached by keyboard. Few players are hit: planting, watering and shooting need the mouse anyway, and the same shop is keyboard-reachable every morning."
+  },
+  {
+   "area": "interface",
+   "severity": "low",
+   "file": "client/src/ui/learned.ts",
+   "line": 50,
+   "summary": "Lesson skips are saved per browser with the farm's day number, but they are checked against the day of whatever farm is open. A lesson skipped late on one farm therefore stays hidden for days on a new farm.",
+   "scenario": "A player skips the 'craft' lesson on day 12 of farm A. They start farm B with a new partner, and on B's days 1 to 12 `day <= skip.day` holds, so the craft lesson rests for twelve in-game days instead of one.",
+   "fix": "Store the farm code with each skip and apply the day rest only on the same farm, or record skips as 'rest until the next phase change' instead of using a farm day number.",
+   "verified": "learned.ts:44-50 stores the skip with the farm's day and resting() compares it with the day of whatever farm is open, and worldSigns.ts:133/160 pass view.day with no farm code, so the scenario holds. The effect is tiny: only a hint already shown once is delayed, and after two skips it is hidden for good by design."
+  }
+ ],
+ "unverified": [],
+ "refuted": 3
+}
