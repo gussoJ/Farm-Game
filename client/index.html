@@ -118,6 +118,25 @@
           </div>
         </li>
       </template>
+      <template id="ware-group">
+        <section class="ware-group">
+          <h4><img alt="" /><span class="group-name"></span></h4>
+          <ul class="wares"></ul>
+        </section>
+      </template>
+      <template id="ware">
+        <li>
+          <img alt="" />
+          <div class="about">
+            <h5><span class="ware-name"></span><span class="who"></span></h5>
+            <p class="does"></p>
+          </div>
+          <button>
+            <span class="words"></span>
+            <span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span><img class="material" alt="" /><span class="count"></span></span>
+          </button>
+        </li>
+      </template>
       <template id="packet">
         <li>
           <img alt="" />
@@ -242,24 +261,29 @@
           <section id="shop" aria-labelledby="shop-title">
             <header>
               <h3 id="shop-title">Shop</h3>
+              <ul id="materials" aria-label="What enemies left" hidden></ul>
               <p>Shared purse <img src="/assets/icons/coin.png" alt="" /><strong id="shop-money"></strong></p>
             </header>
-            <div class="shelves">
-              <section aria-label="Seeds">
-                <div class="seed-tabs" role="tablist" aria-label="Seeds">
-                  <button role="tab" id="crops-tab" aria-controls="packets" aria-selected="true">Crop seeds</button>
-                  <button role="tab" id="guards-tab" aria-controls="guards" aria-selected="false" tabindex="-1">Plants that guard</button>
-                </div>
-                <ul id="packets" class="packets" role="tabpanel" aria-labelledby="crops-tab"></ul>
-                <ul id="guards" class="packets" role="tabpanel" aria-labelledby="guards-tab" hidden></ul>
-              </section>
-              <section aria-labelledby="upgrades-title">
-                <h4 id="upgrades-title">Farm upgrades</h4>
-                <ul id="upgrades"></ul>
-              </section>
-              <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
+            <div class="shop-tabs" role="tablist" aria-label="Shelves">
+              <button role="tab" id="seeds-tab" aria-controls="seeds-shelf" aria-selected="true">Seeds</button>
+              <button role="tab" id="farm-tab" aria-controls="farm-shelf" aria-selected="false" tabindex="-1">Farm</button>
+              <button role="tab" id="gear-tab" aria-controls="gear-shelf" aria-selected="false" tabindex="-1">Gear</button>
             </div>
+            <div id="seeds-shelf" class="shelf" role="tabpanel" aria-labelledby="seeds-tab">
+              <ul id="packets" class="packets" aria-label="Crop seeds"></ul>
+              <ul id="guards" class="packets" aria-label="Plants that guard"></ul>
+            </div>
+            <div id="farm-shelf" class="shelf" role="tabpanel" aria-labelledby="farm-tab" hidden>
+              <ul id="upgrades" aria-label="Machines"></ul>
+              <div id="farm-prints" class="ware-groups"></div>
+            </div>
+            <div id="gear-shelf" class="shelf" role="tabpanel" aria-labelledby="gear-tab" hidden>
+              <div id="weapon-prints" class="ware-groups"></div>
+              <div id="wear" class="ware-groups"></div>
+            </div>
+            <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
             <div id="notices">
+              <p id="reach"><img src="/assets/icons/coin.png" alt="" /><span></span></p>
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
               <p id="fields-now"><img src="/assets/icons/compost.png" alt="" /><span></span></p>

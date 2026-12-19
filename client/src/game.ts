@@ -176,6 +176,18 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onBuyTech: (tech) => {
         act({ type: "buyTech", tech });
       },
+      onBuyBlueprint: (blueprint) => {
+        act({ type: "buyBlueprint", blueprint });
+      },
+      onFit: (holder, blueprint) => {
+        act({ type: "fit", holder, blueprint });
+      },
+      onBuyGear: (gear) => {
+        act({ type: "buyGear", gear });
+      },
+      onWear: (gearSlot, gear) => {
+        act({ type: "wear", gearSlot, gear });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();

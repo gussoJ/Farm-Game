@@ -78,12 +78,15 @@ export function nextRecipe(recipe: Recipe, view: View): Recipe {
 
 const LAND_FOR: Partial<Record<DishId, LandId>> = DISH_NEEDS_LAND;
 
+/** False for a dish whose crops grow only on land the farm has not bought. */
+export function growsOnLandOwned(dish: DishId, land: View["land"]): boolean {
+  const needed = LAND_FOR[dish];
+  return needed === undefined || land[needed];
+}
+
 /** Dishes worth a card at the board: on the menu by now, wanted today, or possible with what is in store. */
 export function dishesOnOffer({ day, land, order, crops }: Pick<View, "day" | "land" | "order" | "crops">): readonly DishId[] {
-  const isOnMenu = (dish: DishId) => {
-    const needed = LAND_FOR[dish];
-    return day >= DISH_FROM_DAY[dish] && (needed === undefined || land[needed]);
-  };
+  const isOnMenu = (dish: DishId) => day >= DISH_FROM_DAY[dish] && growsOnLandOwned(dish, land);
   return DISH_IDS.filter((dish) => isOnMenu(dish) || order[dish] > 0 || hasCropsFor(crops, dish));
 }
 

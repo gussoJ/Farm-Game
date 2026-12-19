@@ -1,3 +1,4 @@
+import type { Slot } from "../../../shared/state";
 import { element } from "./elements";
 
 /** The house curve: quick to start, soft to land. Matches --settle in style.css. */
@@ -39,4 +40,12 @@ export const iconOf = (name: string): string => `/assets/icons/${name}.png`;
 
 export function icon(name: string, alt = ""): HTMLImageElement {
   return Object.assign(new Image(), { src: iconOf(name), alt });
+}
+
+/** A dot in the color of a player's shirt. */
+export function shirt(slot: Slot): HTMLElement {
+  const dot = document.createElement("span");
+  dot.className = "shirt";
+  dot.dataset["slot"] = String(slot);
+  return dot;
 }

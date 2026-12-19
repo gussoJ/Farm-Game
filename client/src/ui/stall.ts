@@ -41,7 +41,7 @@ export function createStall(shop: ReturnType<typeof createShop>, signal: AbortSi
     const parent = isOpen ? stall : home;
     if (parent && shelf.parentElement !== parent) parent.append(shelf);
     if (stall.hidden === isOpen) stall.hidden = !isOpen;
-    if (isOpen) shop.update(view);
+    if (isOpen) shop.update(view, self.slot);
     return isOpen;
   };
 }

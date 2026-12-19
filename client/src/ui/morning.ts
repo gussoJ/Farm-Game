@@ -1,19 +1,19 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player, SeedId, TechId } from "../../../shared/state";
+import type { CropId, DishId, Player } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, DISH_NAMES } from "../names";
-import { onChange } from "./draw";
+import { growsOnLandOwned } from "../recipe";
+import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
 import { createOrderLines } from "./orderCard";
-import { createShop, type Purchase, shirt } from "./shop";
+import { reachLine } from "./reach";
+import { createShop, type Purchase } from "./shop";
 import { createStreak } from "./streak";
 
-interface Options {
+type Options = Parameters<typeof createShop>[0] & {
   readonly onReady: (ready: boolean) => void;
-  readonly onBuy: (crop: SeedId, count: number) => void;
-  readonly onBuyTech: (tech: TechId) => void;
-}
+};
 
 /** The crop that takes longest, which decides when to plant for a dish. */
 function slowestCrop(dish: DishId): readonly [crop: CropId, count: number] {
@@ -22,8 +22,8 @@ function slowestCrop(dish: DishId): readonly [crop: CropId, count: number] {
 }
 
 /** Warns about the next new dish in time to grow what it takes. Null once that is planted, or nothing new is coming. */
-export function dishSoon({ day, tiles, crops }: View): string | null {
-  const unprepared = DISH_IDS.filter((dish) => DISH_FROM_DAY[dish] > day).find((dish) => {
+export function dishSoon({ day, tiles, crops, land }: View): string | null {
+  const unprepared = DISH_IDS.filter((dish) => DISH_FROM_DAY[dish] > day && growsOnLandOwned(dish, land)).find((dish) => {
     const [crop, count] = slowestCrop(dish);
     return crops[crop] + tiles.filter((tile) => tile.crop === crop).length < count;
   });
@@ -114,6 +114,7 @@ export function createMorning({ onReady, ...shopping }: Options) {
   const drawDishSoon = createNotice("#dish-soon");
   const drawCrowsSoon = createNotice("#crows-soon");
   const drawFields = createNotice("#fields-now");
+  const drawReach = createNotice("#reach");
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
@@ -141,7 +142,8 @@ export function createMorning({ onReady, ...shopping }: Options) {
       drawDishSoon(dishSoon(view));
       drawCrowsSoon(crowsSoon(view));
       drawFields(fieldsNow(view));
-      shop.update(view);
+      drawReach(reachLine(view));
+      shop.update(view, self.slot);
       drawWho(view.players);
       setText(note, noteFor(self, partner));
       setText(ready, self.ready ? "Not ready yet" : "Ready");

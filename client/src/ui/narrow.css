@@ -251,11 +251,15 @@
   #shop {
     padding: 12px;
   }
-  .shelves {
-    grid-template: none / minmax(0, 1fr);
+  .pages {
+    grid-template-rows: none;
   }
-  .shelves section:last-of-type {
-    grid-area: auto;
+  #ledger,
+  .shelf {
+    overflow: visible;
+  }
+  .shelf {
+    grid-template-columns: minmax(0, 1fr);
   }
   #morning footer {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import { type DishId, type GameEvent, type Player, type Point, type Pot, type Recipe, type SeedId, type Slot, type Sowable, STOVES, type TechId, type Tool } from "../../../shared/state";
+import { type DishId, type GameEvent, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
@@ -65,21 +65,19 @@ export interface HudState {
   readonly screenAt: (spot: Point) => Pixel;
 }
 
-interface Options {
+/** With everything the morning sign and its shop can ask for. */
+type Options = Parameters<typeof createMorning>[0] & {
   readonly code: string;
-  readonly onReady: (ready: boolean) => void;
   readonly onPick: (tool: Tool) => void;
   readonly onPickCrop: (crop: Sowable) => void;
   readonly onPickDish: (dish: DishId) => void;
-  readonly onBuy: (crop: SeedId, count: number) => void;
   /** Presses one of the keys 1 to 4. */
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */
   readonly onPickRecipe: (recipe: Recipe) => void;
-  readonly onBuyTech: (tech: TechId) => void;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
-}
+};
 
 function statusText({ status, partner }: HudState): string {
   switch (status) {
