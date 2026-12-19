@@ -303,7 +303,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
     if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
+    // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
+    if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       actors.push({ ...partnerPose, ...looks(partner, view) });

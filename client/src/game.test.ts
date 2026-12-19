@@ -40,8 +40,9 @@ function play(one: Partial<Player> = {}) {
   vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("HTMLElement", Object);
   const render = vi.fn<GameScene["render"]>();
+  const react = vi.fn<GameScene["react"]>();
   const canvas = new EventTarget() as HTMLCanvasElement;
-  const scene = quiet<GameScene>({ render });
+  const scene = quiet<GameScene>({ render, react });
   startGame({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, scene, audio: quiet<GameAudio>(), canvas, withBot: false, onStatus: () => undefined });
   const view = viewOf(testWorld({ one }), 0);
   const join = () => {
@@ -59,7 +60,9 @@ function play(one: Partial<Player> = {}) {
   join();
   frames(100);
   const press = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
-  return { keys, press, join, frames, sent, drawn: () => render.mock.lastCall?.[0].focus };
+  /** How many shots the player has been shown so far. */
+  const shots = () => react.mock.calls.filter(([event]) => event.type === "shot").length;
+  return { keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus };
 }
 
 test("a key pressed long after one that moved nothing starts the walk from where the player stands", () => {
@@ -111,4 +114,17 @@ test("pulling the trigger in the middle of a sprint does not take back ground al
   frames(2 * FRAME_MS);
 
   expect(drawn()?.x).toBeGreaterThan(before);
+});
+
+test("a trigger held while the server cannot be reached shows no shots, since none of them can be fired", () => {
+  const { press, frames, shots } = play({ tool: "shooter" });
+  press();
+  frames(100);
+  const shown = shots();
+  expect(shown).toBeGreaterThan(0);
+
+  sockets.at(-1)?.drop(1006);
+  frames(1000);
+
+  expect(shots()).toBe(shown);
 });
