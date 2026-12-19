@@ -3,8 +3,9 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import { NO_CROPS } from "../../shared/state";
 import { aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
-import { COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
-import { promptFor } from "./prompts";
+import { tileCenter } from "../../shared/world";
+import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
+import { isAtBoard, promptFor } from "./prompts";
 
 const square = squareAt({ x: -5.5, z: 8 }) ?? -1;
 const nextToIt = { x: squareCenter(square).x + 1.5, z: squareCenter(square).z };
@@ -68,4 +69,47 @@ test("a find says what it is and what it gives", () => {
   expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
   expect(near("crate")).toBe(`Lost crate, ${FINDS.crateSeeds} tomato seeds`);
   expect(near("branch")).toBe("Branch, mends a wall");
+});
+
+describe("in the barn's kitchen corner", () => {
+  const north = { south: false, east: false, west: false, north: true };
+  const carrots = { ...NO_CROPS, carrot: 4 };
+  const inBarn = (farm: Parameters<typeof testWorld>[0] = {}) => {
+    const world = testWorld({ ...farm, farm: { land: north, crops: carrots, ...farm.farm } });
+    return { view: viewOf(world, 0), self: playerIn(world, 0) };
+  };
+  const atBoard = { x: BARN.board.x, z: BARN.board.z + 1 };
+  const atStove = { x: BARN.stove.x, z: BARN.stove.z + 1 };
+
+  test("the board offers its recipes and the sign stands at that board", () => {
+    const { view, self } = inBarn({ one: atBoard });
+
+    expect(isAtBoard(view, self)).toBe(true);
+    expect(promptFor(view, self, null, "soup")).toMatchObject({ text: "Chop for Carrot Soup", hold: true, at: BARN.board });
+  });
+
+  test("is only a barn until the north grounds are bought", () => {
+    const { view, self } = inBarn({ one: atBoard, farm: { land: bareFarm().land } });
+
+    expect(isAtBoard(view, self)).toBe(false);
+  });
+
+  test("the stove's sign stands at the barn's stove, and says when it is busy", () => {
+    const carrying = { ...atStove, carrying: { dish: "soup", cooked: false } } as const;
+    const free = inBarn({ one: carrying });
+    const busy = inBarn({ one: carrying, farm: { stoves: [null, null, { dish: "soup", seconds: 1 }] } });
+
+    expect(promptFor(free.view, free.self, null, "soup")).toMatchObject({ text: "Put it on the stove", at: BARN.stove });
+    expect(promptFor(busy.view, busy.self, null, "soup")).toMatchObject({ text: "The stove is busy", usable: false });
+  });
+});
+
+test("clearing weeds is a hold whose ring fills as the rules count", () => {
+  const tile = 72;
+  const farm = { land: { south: false, east: true, west: false, north: false }, tiles: bareFarm().tiles.map((each, index) => (index === tile ? { ...each, overgrown: true } : each)) };
+  const idle = testWorld({ farm, one: tileCenter(tile) });
+  const held = testWorld({ farm: { ...farm, clearing: [{ slot: 0, tile, seconds: CLEARING.seconds / 2 }] }, one: tileCenter(tile) });
+
+  expect(promptFor(viewOf(idle, 0), playerIn(idle, 0), null, "soup")).toMatchObject({ text: "Clear the weeds", hold: true, progress: 0, at: tileCenter(tile) });
+  expect(promptFor(viewOf(held, 0), playerIn(held, 0), null, "soup")?.progress).toBe(0.5);
 });

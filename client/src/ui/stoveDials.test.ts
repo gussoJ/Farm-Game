@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Pot } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, WARNING_SECONDS } from "../../../shared/tuning";
-import { alarmFor, dialFor, showDials } from "./stoveDials";
+import { alarmFor, dialFor, shownGroups, showDials } from "./stoveDials";
 
 const pot = (seconds: number): Pot => ({ dish: "soup", seconds });
 const burnsAt = COOK_SECONDS + DONE_SECONDS + WARNING_SECONDS;
@@ -45,4 +45,13 @@ test("the alarm names every dish in trouble, so a second one is not missed while
   expect(alarmFor([{ dish: "soup", dial: burnt }, { dish: "pie", dial: fine }])).toBe("Carrot Soup burnt.");
   expect(alarmFor([{ dish: "soup", dial: burnt }, { dish: "pie", dial: warning }])).toBe("Carrot Soup burnt. Pumpkin Pie is about to burn.");
   expect(alarmFor([{ dish: "soup", dial: fine }, { dish: null, dial: fine }])).toBe("");
+});
+
+test("the kitchen's dials and the barn's show apart, each only while its own stoves are out of sight", () => {
+  const dials = [dialFor(pot(3), false), dialFor(null, false), dialFor(pot(5), false)];
+  const seesOnly = (seen: number) => (stoves: readonly number[]) => stoves.includes(seen);
+
+  expect(shownGroups(dials, seesOnly(0))).toEqual([false, true]);
+  expect(shownGroups(dials, seesOnly(2))).toEqual([true, false]);
+  expect(shownGroups([dials[0], dials[1], dialFor(null, false)], () => false)).toEqual([true, false]);
 });

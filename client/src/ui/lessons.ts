@@ -10,6 +10,7 @@ import { COMPOST, COMPOST_HEAP, DEFENSES, KITCHEN, LIKES, PLAYER_SLOTS, WELL, WO
 import { isWeapon } from "../../../shared/weapons";
 import { BUILD_NAMES, CROP_NAMES, DISH_NAMES, GUARD_NAMES, SEED_NAMES } from "../names";
 import { suggestRecipe, underWay } from "../recipe";
+import { stovesOf } from "./showing";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
@@ -96,11 +97,11 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   cook(view, self) {
     if (view.phase !== "day") return null;
     if (self.carrying && !self.carrying.cooked) {
-      const free = KITCHEN.stoves.find((_, index) => !view.stoves[index]);
+      const free = stovesOf(view.land).find((_, index) => !view.stoves[index]);
       return free ? line("cook", "E", "Put it on a stove", spot(free)) : null;
     }
     const done = view.stoves.findIndex((pot) => pot !== null && stoveStage(pot.seconds) !== "cooking");
-    const stove = KITCHEN.stoves[done];
+    const stove = stovesOf(view.land)[done];
     return !self.carrying && stove ? line("cook", "E", "Take the dish off", spot(stove)) : null;
   },
   deliver: (_view, self) => (self.carrying?.cooked ? line("deliver", "E", "Put the dish in the crate", spot(KITCHEN.crate)) : null),

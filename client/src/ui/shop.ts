@@ -4,7 +4,7 @@ import type { CropId, DefenseId, DishId, GameEvent, SeedId, Slot, TechId } from 
 import { canBuyTech } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, CAN_USES, CROPS, DEFENSES, DISHES, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, GUARD_NAMES, TECH_NAMES } from "../names";
-import { CROP_IDS } from "../recipe";
+import { SOWN_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, play } from "./draw";
 import { element, setText } from "./elements";
 
@@ -178,7 +178,7 @@ export function createShop({ onBuy, onBuyTech }: Options) {
   const log = element("#purchases", HTMLElement);
   createSeedTabs();
   const packets = [
-    ...CROP_IDS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
+    ...SOWN_CROPS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
     ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => createPacket(element("#guards", HTMLElement), guard, onBuy)),
   ];
   const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech));

@@ -40,6 +40,14 @@ describe("the build key", () => {
     expect(nextTool("build", "can", null, view({ structures: [standing] }))).toBe("wall");
   });
 
+  test("holds glue traps and shell walls made at the workbench", () => {
+    const kitted = view({ walls: 1, kit: { glueTrap: 1, shellWall: 2 } });
+
+    expect(nextTool("build", "wall", "wall", kitted)).toBe("glueTrap");
+    expect(nextTool("build", "glueTrap", "glueTrap", kitted)).toBe("shellWall");
+    expect(slotOf("shellWall")).toBe("build");
+  });
+
   test("does nothing on a farm with nothing to build", () => {
     expect(nextTool("build", "can", null, view())).toBeNull();
   });

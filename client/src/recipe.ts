@@ -2,8 +2,8 @@ import { DISH_IDS } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropCounts, type CropId, type DefenseId, type DishId, NO_CROPS, type Recipe, type Sowable } from "../../shared/state";
-import { CROPS, DEFENSES, DISHES } from "../../shared/tuning";
+import { type CropCounts, type CropId, type DefenseId, type DishId, type Kit, type LandId, NO_CROPS, type Recipe, type Sowable } from "../../shared/state";
+import { CROPS, DEFENSES, DISH_FROM_DAY, DISH_NEEDS_LAND, DISHES } from "../../shared/tuning";
 
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 
@@ -25,8 +25,11 @@ export function suggestDish(view: View): DishId {
   return missing.find(possible) ?? byPrice.find(possible) ?? missing[0] ?? "soup";
 }
 
+/** Crops that grow from seed. Mushrooms come up by themselves in the woodland. */
+export const SOWN_CROPS: readonly CropId[] = CROP_IDS.filter((crop) => CROPS[crop].seedPrice > 0);
+
 /** Everything key 1 holds: seeds of crops, then of defensive plants, then compost. */
-export const SOWABLES: readonly Sowable[] = [...CROP_IDS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
+export const SOWABLES: readonly Sowable[] = [...SOWN_CROPS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
 
 /** How many of a seed, or baskets of compost, the farm has. */
 export const stockOf = (sowable: Sowable, { seeds, compost }: Pick<View, "seeds" | "compost">): number => (sowable === "compost" ? compost : seeds[sowable]);
@@ -73,6 +76,22 @@ export function nextRecipe(recipe: Recipe, view: View): Recipe {
   return others.find((other) => craftCost(view, other)) ?? recipe;
 }
 
-export function nextDish(dish: DishId): DishId {
-  return DISH_IDS[(DISH_IDS.indexOf(dish) + 1) % DISH_IDS.length] ?? dish;
+const LAND_FOR: Partial<Record<DishId, LandId>> = DISH_NEEDS_LAND;
+
+/** Dishes worth a card at the board: on the menu by now, wanted today, or possible with what is in store. */
+export function dishesOnOffer({ day, land, order, crops }: Pick<View, "day" | "land" | "order" | "crops">): readonly DishId[] {
+  const isOnMenu = (dish: DishId) => {
+    const needed = LAND_FOR[dish];
+    return day >= DISH_FROM_DAY[dish] && (needed === undefined || land[needed]);
+  };
+  return DISH_IDS.filter((dish) => isOnMenu(dish) || order[dish] > 0 || hasCropsFor(crops, dish));
 }
+
+/** The next dish Q offers. Without a farm to ask, every dish there is. */
+export function nextDish(dish: DishId, view?: Pick<View, "day" | "land" | "order" | "crops">): DishId {
+  const dishes = view ? dishesOnOffer(view) : DISH_IDS;
+  return dishes[(dishes.indexOf(dish) + 1) % dishes.length] ?? dish;
+}
+
+/** What the workbench builds from what enemies leave. */
+export const KITS: readonly Kit[] = ["glueTrap", "shellWall"];

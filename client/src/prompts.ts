@@ -2,16 +2,17 @@ import { vanHasLeft } from "../../shared/bell";
 import { type Interaction, interactionFor } from "../../shared/actions";
 import { payNow, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
-import { hasCropsFor } from "../../shared/kitchen";
+import { boardsOf, hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
+import { type CropId, type DishId, distance, type Find, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WELL_REACH, WORKBENCH } from "../../shared/tuning";
 import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 import { CROP_IDS } from "./recipe";
 import { isInAFight, sightedEnemies } from "./ui/lessons";
+import { stovesOf } from "./ui/showing";
 import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
@@ -35,8 +36,13 @@ const tap = (text: string): Prompt => ({ text, hold: false, usable: true, progre
 
 export const TOO_FAR = hint("Too far away. Walk closer");
 
+/** The cutting board in reach: the kitchen's, or the barn's once the north grounds are bought. */
+function boardAt(view: View, player: Player): Point | undefined {
+  return boardsOf(view).find((board) => distance(player, board) <= KITCHEN_REACH);
+}
+
 export function isAtBoard(view: View, player: Player): boolean {
-  return view.phase === "day" && distance(player, KITCHEN.board) <= KITCHEN_REACH;
+  return view.phase === "day" && boardAt(view, player) !== undefined;
 }
 
 /** What it still takes to make the wall whole again. Each seed mends a bit of it. */
@@ -81,8 +87,10 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "mend":
       return { ...tap("Mend the wall with a branch"), left: view.branches };
-    case "clear":
-      return { text: "Clear the weeds", hold: true, usable: true, progress: 0 };
+    case "clear": {
+      const held = view.clearing.find((each) => each.slot === player.slot && each.tile === use.tile);
+      return { text: "Clear the weeds", hold: true, usable: true, progress: (held?.seconds ?? 0) / CLEARING.seconds };
+    }
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -136,10 +144,10 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "find":
       return view.finds.find((each) => each.id === use.id);
     case "chop":
-      return KITCHEN.board;
+      return nearest(player, boardsOf(view));
     case "cook":
     case "take":
-      return KITCHEN.stoves[use.stove];
+      return stovesOf(view.land)[use.stove];
     case "deliver":
       return KITCHEN.crate;
   }
@@ -154,8 +162,9 @@ function explainWall(view: View, player: Player): Prompt | null {
 /** Why nothing can be done here, when that is worth saying. */
 function explain(view: View, player: Player, dish: DishId): Prompt | null {
   if (player.carrying && !player.carrying.cooked) {
-    const atStoves = KITCHEN.stoves.some((stove) => distance(player, stove) <= KITCHEN_REACH);
-    return atStoves && view.phase === "day" ? hint("Both stoves are busy") : null;
+    const inReach = stovesOf(view.land).filter((stove) => distance(player, stove) <= KITCHEN_REACH);
+    if (inReach.length === 0 || view.phase !== "day") return null;
+    return hint(inReach.length > 1 ? "Both stoves are busy" : "The stove is busy");
   }
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_DISHES, type Player } from "../../shared/state";
 import { testWorld } from "../../shared/testWorld";
-import { orderStillNeeds, takenFromOrder } from "./recipe";
+import { dishesOnOffer, nextDish, orderStillNeeds, SOWABLES, takenFromOrder } from "./recipe";
 
 const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
 const viewWith = (farm: Partial<Farm> = {}, one: Partial<Player> = {}) =>
@@ -38,4 +38,35 @@ describe("crafting against the order", () => {
   test("is not worth a warning when it cannot be made anyway", () => {
     expect(takenFromOrder(viewWith({ crops: { ...NO_CROPS, carrot: 3 } }), "crossbow")).toEqual([]);
   });
+});
+
+describe("the dishes the board offers", () => {
+  const west = { south: false, east: false, west: true, north: false };
+
+  test("are the ones on the menu by now, so new dishes come one at a time", () => {
+    expect(dishesOnOffer(viewWith({ crops: NO_CROPS }))).toEqual(["soup"]);
+    expect(dishesOnOffer(viewWith({ crops: NO_CROPS, day: 7 }))).toEqual(["soup", "sauce", "pie", "stew"]);
+  });
+
+  test("leave out mushroom dishes until the woodland is bought", () => {
+    expect(dishesOnOffer(viewWith({ crops: NO_CROPS, day: 12 }))).not.toContain("skillet");
+    expect(dishesOnOffer(viewWith({ crops: NO_CROPS, day: 12, land: west }))).toEqual(["soup", "sauce", "pie", "stew", "skillet", "feast"]);
+  });
+
+  test("always hold what today's order wants and what can be made right now", () => {
+    expect(dishesOnOffer(viewWith({ crops: NO_CROPS, order: { ...order, pie: 1 } }))).toEqual(["soup", "pie"]);
+    expect(dishesOnOffer(viewWith({ crops: { ...NO_CROPS, tomato: 2 } }))).toEqual(["soup", "sauce"]);
+  });
+
+  test("are what Q goes through, and around again", () => {
+    const view = viewWith({ crops: NO_CROPS, day: 5 });
+
+    expect(nextDish("soup", view)).toBe("sauce");
+    expect(nextDish("stew", view)).toBe("soup");
+    expect(nextDish("feast", view)).toBe("soup");
+  });
+});
+
+test("mushrooms are never sown, so key 1 has no packet for them", () => {
+  expect(SOWABLES).toEqual(["carrot", "tomato", "pumpkin", "marigold", "thornbush", "puffball", "compost"]);
 });

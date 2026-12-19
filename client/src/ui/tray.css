@@ -537,8 +537,10 @@
 }
 .needs {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-self: end;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .need {
   display: flex;

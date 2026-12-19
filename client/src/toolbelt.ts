@@ -8,10 +8,10 @@ export const TOOL_SLOTS = ["seeds", "can", "weapon", "build"] as const;
 export type ToolSlot = (typeof TOOL_SLOTS)[number];
 
 export const WEAPONS: readonly Weapon[] = ["shooter", "crossbow", "mortar", "blunderbuss"];
-export const BUILDABLES: readonly Buildable[] = ["wall", "turret", "sprinkler"];
+export const BUILDABLES: readonly Buildable[] = ["wall", "turret", "sprinkler", "glueTrap", "shellWall"];
 
 export function isBuildable(tool: Tool): tool is Buildable {
-  return tool === "wall" || tool === "turret" || tool === "sprinkler";
+  return (BUILDABLES as readonly Tool[]).includes(tool);
 }
 
 export function slotOf(tool: Tool): ToolSlot {

@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
-import type { DishId, GameEvent, Player, Point, Pot, Recipe, SeedId, Slot, Sowable, TechId, Tool } from "../../../shared/state";
+import { type DishId, type GameEvent, type Player, type Point, type Pot, type Recipe, type SeedId, type Slot, type Sowable, STOVES, type TechId, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
-import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
+import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
@@ -244,7 +244,8 @@ function createLookout() {
     signs,
     /** Null for a place in plain view. */
     arrowTo: (at: Pixel) => arrowTo(at, signs()),
-    seesStoves: (screenAt: HudState["screenAt"]) => KITCHEN.stoves.every((stove) => arrowTo(screenAt(stove), signsBesideDials()) === null),
+    seesStoves: (stoves: readonly number[], screenAt: HudState["screenAt"]) =>
+      stoves.every((stove) => STOVES[stove] !== undefined && arrowTo(screenAt(STOVES[stove]), signsBesideDials()) === null),
   };
 }
 
@@ -302,10 +303,10 @@ export function createHud(options: Options) {
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
       drawNight(view, self, partner, pointAt, screenAt);
-      stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
+      stoves.update(state.stoves, (which) => lookout.seesStoves(which, screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
-      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed, view.land));
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
       const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);

@@ -1,5 +1,5 @@
 import { stoveStage, type StoveStage } from "../../../shared/kitchen";
-import type { DishId, Phase, Pot } from "../../../shared/state";
+import { type DishId, type Phase, type Pot, STOVES } from "../../../shared/state";
 import { COOK_SECONDS, DONE_SECONDS, KITCHEN, WARNING_SECONDS } from "../../../shared/tuning";
 import { DISH_NAMES } from "../names";
 import { copyOf, iconOf, onChange } from "./draw";
@@ -37,6 +37,14 @@ export function showDials(dials: readonly Dial[], inPlainView: boolean): boolean
   return !inPlainView && dials.some(({ stage }) => stage !== "empty");
 }
 
+/** Stoves that stand together, by number: the kitchen's two, then the barn's one. Each group's dials come and go together. */
+const GROUPS: readonly (readonly number[])[] = [KITCHEN.stoves.map((_, index) => index), [KITCHEN.stoves.length]];
+
+/** Which groups show their dials. `sees` says whether a group's stoves are in plain view. */
+export function shownGroups(dials: readonly (Dial | undefined)[], sees: (stoves: readonly number[]) => boolean): readonly boolean[] {
+  return GROUPS.map((group) => showDials(group.flatMap((stove) => dials[stove] ?? []), sees(group)));
+}
+
 /** What to say out loud about every dish that is burning or burnt. */
 export function alarmFor(stoves: readonly { readonly dish: DishId | null; readonly dial: Dial }[]): string {
   return stoves
@@ -47,29 +55,33 @@ export function alarmFor(stoves: readonly { readonly dish: DishId | null; readon
     .join(" ");
 }
 
-function createDial(list: HTMLElement) {
+function createDial(list: HTMLElement, where: string) {
   const dial = copyOf("#stove-dial");
   const dish = element("img", HTMLImageElement, dial);
   const label = element(".label", HTMLElement, dial);
   const level = element(".level", SVGElement, dial);
+  setText(element(".where", HTMLElement, dial), where);
   list.append(dial);
   const drawDish = onChange<DishId>((id) => Object.assign(dish, { src: iconOf(id), alt: DISH_NAMES[id] }));
   const drawRing = onChange<string>((ring) => {
     level.setAttribute("stroke-dasharray", `${ring} 1`);
   });
   const drawStage = onChange<string>((stage) => (dial.dataset["stage"] = stage));
-  return (id: DishId | null, { stage, ring, label: words }: Dial): void => {
-    if (id) drawDish(id);
-    drawStage(stage);
-    drawRing(ring.toFixed(3));
-    setText(label, words);
+  return {
+    item: dial,
+    draw(id: DishId | null, { stage, ring, label: words }: Dial): void {
+      if (id) drawDish(id);
+      drawStage(stage);
+      drawRing(ring.toFixed(3));
+      setText(label, words);
+    },
   };
 }
 
 export function createStoveDials() {
   const list = element("#stoves", HTMLElement);
   const alarm = element("#alarm", HTMLElement);
-  const stoves = KITCHEN.stoves.map(() => ({ draw: createDial(list), dish: null as DishId | null, smokesUntil: 0 }));
+  const stoves = STOVES.map((_, index) => ({ ...createDial(list, index < KITCHEN.stoves.length ? "" : "Barn"), dish: null as DishId | null, smokesUntil: 0 }));
 
   return {
     /** The server empties the stove in the same message that says the dish burnt, so the smoke is remembered here. */
@@ -77,7 +89,8 @@ export function createStoveDials() {
       const stove = stoves[index];
       if (stove) stove.smokesUntil = performance.now() + SMOKE_MS;
     },
-    update(pots: readonly (Pot | null)[], inPlainView: boolean, phase: Phase): void {
+    /** `sees` says whether the stoves with these numbers are all in plain view. */
+    update(pots: readonly (Pot | null)[], sees: (stoves: readonly number[]) => boolean, phase: Phase): void {
       const now = performance.now();
       const dials = stoves.map((stove, index) => {
         const pot = pots[index] ?? null;
@@ -87,8 +100,13 @@ export function createStoveDials() {
         stove.draw(stove.dish, dial);
         return dial;
       });
-      list.classList.toggle("shown", phase === "day" && showDials(dials, inPlainView));
+      const shown = phase === "day" ? shownGroups(dials, sees) : [];
+      const any = shown.some(Boolean);
+      list.classList.toggle("shown", any);
       setText(alarm, alarmFor(stoves.flatMap(({ dish }, index) => (dials[index] ? [{ dish, dial: dials[index] }] : []))));
+      // With none left to show, the last ones stay while the row fades away.
+      if (!any) return;
+      for (const [at, group] of GROUPS.entries()) for (const stove of group) stoves[stove]?.item.toggleAttribute("hidden", shown[at] !== true);
     },
   };
 }
