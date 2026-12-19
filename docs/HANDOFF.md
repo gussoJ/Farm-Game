@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 2g done; next is step 3** (phase 3; merge `p2-own` into it as "Decision of 2026-12-19" in step 1 says). Change this line every time a step is finished.
+**Now at: step 3, running** (the owner said on 2026-12-19 to go on with phase 3; see "Step 3 as it is being run" under step 3). Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -214,6 +214,8 @@ All of step 2 happens in the worktree of `phase-2`, except 2e. This release is p
 ### Step 3. Phase 3
 
 All of step 3 happens in the worktree of `phase-3`.
+
+**Step 3 as it is being run (2026-12-19, Opus).** Steps 3a to 3d, with own things merged in, run as one workflow: join `phase-2` into `phase-3`; then in parallel own things on a new branch `p3-own` (from `phase-3`, with `p2-own` merged in, the save upgrade in the version 5 upgrade, the Big Watering Can per player, an empty weapon left out of the hotbar) and the phase 3 review repairs on `p3-fixes`; a fresh reader tries to break own things, then one repair; then both are merged into `phase-3` and every check of step 1f plus two days of the play script runs; then a critic plays. If it was cut off: `.handoff/LOCAL.md` says how to resume it; otherwise look at `git log` of `phase-3`, `p3-own` and `p3-fixes` and carry on by hand from the first part that has no commits. Step 3e (going live) is done by hand after it.
 
 - [ ] **3a. Bring in phases 1 and 2 as they went live:** `git merge --no-ff phase-2`. Keep both sides' behavior in conflicts. Then types, lint, all unit tests. The fuzz test leaves `bellRung` and `ricochet` out on purpose; that stays.
 - [ ] **3a2. Work through the two reviews of phase 3,** `docs/handoff/phase-3-review-rules.md` and `docs/handoff/phase-3-review-client.md`, the way step 1e works through the second review: check each problem against the code as it is after 3a, repair the high and medium ones that hold, mark each in the file. If a file is missing or says its reader did not get through, run that reader again (section 3 says how a reader works). The client review also lists phase 3 text that should move to hover cards and the notice board: move it.
