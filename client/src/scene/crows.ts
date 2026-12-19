@@ -1,8 +1,9 @@
-import { AnimationMixer, type Bone, Color, Group, LoopOnce, type MeshToonMaterial, SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, type Bone, Color, DynamicDrawUsage, Group, InstancedMesh, LoopOnce, Matrix4, type MeshToonMaterial, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { Point } from "../../../shared/state";
-import { CROW, FARM_HALF_SIZE } from "../../../shared/tuning";
-import { type AnimatedModel, skinnedIn } from "../art/models";
+import { tileCenter } from "../../../shared/field";
+import type { CropId, CrowAct, Point } from "../../../shared/state";
+import { CROW, FARM_HALF_SIZE, NIGHT_MAX_CROWS } from "../../../shared/tuning";
+import { type AnimatedModel, type Models, skinnedIn } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 
@@ -10,9 +11,14 @@ export interface CrowState extends Point {
   readonly id: number;
   /** Meters above the ground. */
   readonly height: number;
-  readonly eating: boolean;
+  readonly act: CrowAct;
+  /** Seconds into the act, as the rules last had it. */
+  readonly since: number;
+  /** The tile it has picked, from "mark" on. */
+  readonly target: number | null;
+  /** What it carries off. */
+  readonly loot: CropId | null;
   readonly full: boolean;
-  readonly scared: boolean;
   readonly slowed: boolean;
 }
 
@@ -33,14 +39,19 @@ const ALREADY_HERE = FARM_HALF_SIZE - 2;
 const SETTLED = 0.2;
 const DEPARTURE = { seconds: 1.1, climb: 3.5 } as const;
 const PECK = { rate: 9, dip: 0.75, hop: 0.07 } as const;
-/** Folded wings, as a share of their size. */
+/** Folded wings, as a share of their size: on the ground, tucked to mark a crop, and tucked tight in a dive. */
 const FOLDED = 0.52;
+const TUCKED = { mark: 0.5, dive: 0.28 } as const;
+/** Marking a crop it hangs still and cries: how far the head goes up and the body shakes, in radians and meters. */
+const CRY = { rear: 0.55, seconds: 0.25, shake: 0.05 } as const;
+/** Wingbeats a second, as a share of the recorded flap, for each act that flaps. */
+const FLAP: Partial<Readonly<Record<CrowAct, number>>> = { carry: 2.6, flee: 2.6, dive: 0.4 };
 const FLASH = { seconds: 0.13, strength: 0.8 } as const;
 const JOLT = { meters: 0.35, rate: 7 } as const;
 const FALL = { gravity: 11, push: 2.2, hop: 2.6, spin: 5, seconds: 1.15, shrink: 0.35 } as const;
 
 /** A pale edge, so a dark bird stands out from dark ground at night. */
-const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.35), strength: 0.75 } as const;
+const RIM = { color: new Color(PALETTE.blue).lerp(new Color(PALETTE.cream), 0.6), strength: 1.3 } as const;
 
 function rimmed(material: MeshToonMaterial): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
@@ -102,6 +113,19 @@ function createCrow(model: AnimatedModel, first: CrowState) {
   let dying: number | null = null;
   let leaving: number | null = null;
   let sinking = 0;
+  let lastAct: CrowAct = first.act;
+  let since = first.since;
+  /** Size of the wings, from tucked to open. */
+  let tucked = 1;
+
+  /** Hangs facing the crop it marked, head up for its cry, shaking a little. */
+  function aim(tile: number, seconds: number): void {
+    const { x, z } = tileCenter(tile);
+    yaw += wrap(Math.atan2(x - drawn.x, z - drawn.z) - yaw) * ease(12, seconds);
+    const cry = Math.max(0, 1 - since / CRY.seconds);
+    holder.rotation.set(-CRY.rear * Math.sin(Math.min(1, since / CRY.seconds) * Math.PI), yaw, 0);
+    drawn.x += (Math.random() - 0.5) * CRY.shake * cry;
+  }
 
   /** Turns the nose the way it moves, leans into the turn, and points up or down with the climb. */
   function steer(vx: number, vz: number, climb: number, seconds: number): void {
@@ -121,7 +145,10 @@ function createCrow(model: AnimatedModel, first: CrowState) {
   }
 
   function fly(state: CrowState, seconds: number): void {
-    const { x, z, eating } = state;
+    const { x, z, act } = state;
+    const eating = act === "peck";
+    since = act === lastAct ? since + seconds : state.since;
+    lastAct = act;
     const follow = ease(FOLLOW.speed, seconds);
     if (seconds > 0) {
       speed.x += ((x - spot.x) / seconds - speed.x) * follow;
@@ -134,7 +161,7 @@ function createCrow(model: AnimatedModel, first: CrowState) {
     grounded += (Number(eating) - grounded) * ease(10, seconds);
     if (eating) pecking += PECK.rate * seconds;
     // Nothing to fly to, so it goes round and round.
-    const isWaiting = Math.hypot(speed.x, speed.z) < CIRCLE.below && height > 1;
+    const isWaiting = act === "circle" || (act !== "mark" && act !== "dive" && Math.hypot(speed.x, speed.z) < CIRCLE.below && height > 1);
     circle += (Number(isWaiting) - circle) * ease(3, seconds);
     around += CIRCLE.speed * seconds;
     const late = (1 - Math.min(1, age / ARRIVAL.seconds)) ** 2;
@@ -147,8 +174,11 @@ function createCrow(model: AnimatedModel, first: CrowState) {
     if (seconds > 0) steer((drawn.x - was.x) / seconds, (drawn.z - was.z) / seconds, (height - before) / seconds, seconds);
     glide.weight += (Number(isWaiting) - glide.weight) * ease(6, seconds);
     flap.weight = 1 - glide.weight;
-    flap.timeScale = state.slowed ? 0.7 : state.scared ? 2.4 : 1.7;
-    for (const wing of wings) wing.scale.setScalar(1 - grounded * (1 - FOLDED));
+    flap.timeScale = state.slowed ? 0.7 : (FLAP[act] ?? 1.7);
+    const tuck = act === "mark" ? TUCKED.mark : act === "dive" ? TUCKED.dive : 1;
+    tucked += (tuck - tucked) * ease(14, seconds);
+    for (const wing of wings) wing.scale.setScalar(Math.min(tucked, 1 - grounded * (1 - FOLDED)));
+    if (act === "mark" && state.target !== null) aim(state.target, seconds);
     show(Math.min(1, age * 5));
   }
 
@@ -181,9 +211,9 @@ function createCrow(model: AnimatedModel, first: CrowState) {
     /** The middle of its body. */
     at: (): Vector3 => drawn,
     isOver: (): boolean => dying === 0 || leaving === 0,
-    hit(angle: number): void {
+    hit(angle: number, strength: number): void {
       flash = FLASH.seconds;
-      jolt = 1;
+      jolt = strength;
       joltAngle = angle;
       react.reset().setEffectiveWeight(2).play();
     },
@@ -224,11 +254,61 @@ function createCrow(model: AnimatedModel, first: CrowState) {
 
 type Crow = ReturnType<typeof createCrow>;
 
+/** Stolen crops hanging below the crows that carry them, one draw for each kind of crop. */
+function createLoot(models: Models) {
+  const meshes = new Map(
+    (["carrot", "tomato", "pumpkin"] as const).map((crop) => {
+      const mesh = new InstancedMesh(models.prop(LOOT[crop].model), toonMaterial(), NIGHT_MAX_CROWS);
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      return [crop, mesh] as const;
+    }),
+  );
+  const matrix = new Matrix4();
+  const turn = new Quaternion();
+  const size = new Vector3();
+  const spot = new Vector3();
+  return {
+    meshes: [...meshes.values()],
+    clear(): void {
+      for (const mesh of meshes.values()) mesh.count = 0;
+    },
+    put(crop: CropId, crow: Crow, clock: number): void {
+      const mesh = meshes.get(crop);
+      if (!mesh || mesh.count >= NIGHT_MAX_CROWS) return;
+      // Swings a little below the claws.
+      turn.setFromAxisAngle(Y_AXIS, crow.holder.rotation.y).multiply(swing.setFromAxisAngle(X_AXIS, Math.sin(clock * 9) * 0.35 + 0.4));
+      mesh.setMatrixAt(mesh.count, matrix.compose(spot.copy(crow.at()).setY(crow.at().y - LOOT_BELOW), turn, size.setScalar(LOOT[crop].size)));
+      mesh.count += 1;
+      mesh.visible = true;
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+    hide(): void {
+      for (const mesh of meshes.values()) mesh.visible = mesh.count > 0;
+    },
+  };
+}
+const swing = new Quaternion();
+const X_AXIS = new Vector3(1, 0, 0);
+const Y_AXIS = new Vector3(0, 1, 0);
+/** How far below the crow's middle the stolen crop hangs, in meters, and the size of each crop's model there. */
+const LOOT_BELOW = 0.42;
+const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: number }>> = {
+  carrot: { model: "Carrot_Crop", size: 0.75 },
+  tomato: { model: "Tomato_Crop", size: 2.2 },
+  pumpkin: { model: "Pumpkin_Crop", size: 0.9 },
+};
+
 /** Every crow in the air, on a crop, falling or on its way out. */
-export function createCrows(model: AnimatedModel) {
+export function createCrows(models: Models) {
+  const model = models.crow;
   const group = new Group();
+  const loot = createLoot(models);
+  group.add(...loot.meshes);
+  let clock = 0;
   // Never shown. It keeps the shader on the graphics card, as in slugs.ts.
-  const understudy = createCrow(model, { id: 0, x: 0, z: 0, height: 0, eating: false, full: false, scared: false, slowed: false });
+  const understudy = createCrow(model, { id: 0, x: 0, z: 0, height: 0, act: "circle", since: 0, target: null, loot: null, full: false, slowed: false });
   understudy.holder.visible = false;
   group.add(understudy.holder);
   const alive = new Map<number, Crow>();
@@ -236,13 +316,13 @@ export function createCrows(model: AnimatedModel) {
 
   return {
     group,
-    hit: (id: number, angle: number) => alive.get(id)?.hit(angle),
+    hit: (id: number, angle: number, strength: number) => alive.get(id)?.hit(angle, strength),
     /** Call before the next update, which no longer has this crow. */
     kill(id: number, angle: number): void {
       const crow = alive.get(id);
       if (!crow) return;
       alive.delete(id);
-      crow.hit(angle);
+      crow.hit(angle, 1);
       crow.die();
       going.add(crow);
     },
@@ -254,6 +334,8 @@ export function createCrows(model: AnimatedModel) {
       for (const crow of going) each(crow.at());
     },
     update(states: readonly CrowState[], seconds: number): void {
+      clock += seconds;
+      loot.clear();
       for (const [id, crow] of alive) {
         if (states.some((state) => state.id === id)) continue;
         alive.delete(id);
@@ -268,7 +350,9 @@ export function createCrows(model: AnimatedModel) {
           group.add(crow.holder);
         }
         crow.update(state, seconds);
+        if (state.loot) loot.put(state.loot, crow, clock + state.id);
       }
+      loot.hide();
       for (const crow of going) {
         crow.update(null, seconds);
         if (!crow.isOver()) continue;

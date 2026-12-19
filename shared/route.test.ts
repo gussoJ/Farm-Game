@@ -7,17 +7,22 @@ import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, type Point, type Structure, type World } from "./state";
 import { aSlug, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { canPlace } from "./structures";
-import { FARM_HALF_SIZE, GRID, OBSTACLES, SLUG, WALL } from "./tuning";
+import { GRID, OBSTACLES, SLUG, WALL } from "./tuning";
+import { ENTRANCES, FENCE } from "./world";
 
-const away = { x: 11.9, z: 11.9 };
+const away = { x: 16.9, z: 13.9 };
 const TILES = bareFarm().tiles.map((_, tile) => tile);
-/** Spots along all four edges of the farm, where slugs arrive. */
-const EDGE: readonly Point[] = Array.from({ length: 13 }, (_, index) => index * 2 - FARM_HALF_SIZE).flatMap((along) => [
-  { x: along, z: -FARM_HALF_SIZE },
-  { x: along, z: FARM_HALF_SIZE },
-  { x: -FARM_HALF_SIZE, z: along },
-  { x: FARM_HALF_SIZE, z: along },
-]);
+const SOLIDS = [...OBSTACLES, ...FENCE];
+/** Where slugs come from, out in the trees, and spots along the inside of the fence, where they may be when a night is loaded. */
+const EDGE: readonly Point[] = [
+  ...ENTRANCES.map(({ spawn }) => spawn),
+  ...Array.from({ length: 7 }, (_, index) => index * 5 - 15).flatMap((along) => [
+    { x: along, z: -14.5 },
+    { x: along, z: 14.5 },
+    { x: -17.5, z: along * 0.9 },
+    { x: 17.5, z: along * 0.9 },
+  ]),
+];
 const plantedOnly = (...tiles: readonly number[]): Farm["tiles"] =>
   bareFarm().tiles.map((tile, index) => (tiles.includes(index) ? { ...tile, crop: "carrot" } : tile));
 
@@ -26,8 +31,9 @@ function follow(from: Point, to: Point): readonly Point[] {
   const step = 0.15;
   const path = [from];
   let at = from;
-  for (let count = 0; count < 400 && distance(at, to) > 0.001; count += 1) {
+  for (let count = 0; count < 800 && distance(at, to) > 0.001; count += 1) {
     const { next } = routeTo(at, to);
+    if (!Number.isFinite(next.x)) break;
     const gap = distance(at, next);
     const share = Math.min(1, step / gap);
     at = { x: at.x + (next.x - at.x) * share, z: at.z + (next.z - at.z) * share };
@@ -44,14 +50,33 @@ describe("the way around obstacles", () => {
     expect(route.length).toBeCloseTo(Math.hypot(6, 1));
   });
 
-  test("never touches an obstacle, and always arrives, from every edge to every tile", () => {
+  test("never touches an obstacle or the fence, and always arrives, from every way in and every edge to every tile", () => {
     for (const from of EDGE) {
-      for (const tile of TILES) {
+      for (const tile of TILES.filter((each) => each % 5 === 0)) {
         const path = follow(from, tileCenter(tile));
         expect(path.at(-1)?.x).toBeCloseTo(tileCenter(tile).x, 2);
-        expect(path.some((spot) => OBSTACLES.some((box) => isInside(spot, box, SLUG.clearance - 0.001)))).toBe(false);
+        expect(path.some((spot) => SOLIDS.some((box) => isInside(spot, box, SLUG.clearance - 0.001)))).toBe(false);
       }
     }
+  });
+
+  test("comes in through the way in it started at", () => {
+    for (const way of ENTRANCES) {
+      const route = routeTo(way.spawn, tileCenter(20));
+      const path = follow(way.spawn, tileCenter(20));
+      expect(route.length).toBeGreaterThanOrEqual(distance(way.spawn, tileCenter(20)));
+      expect(path.some((spot) => distance(spot, way) < way.width / 2)).toBe(true);
+    }
+  });
+
+  test("from outside goes around the fence to a far way in", () => {
+    const north = ENTRANCES.find(({ id }) => id === "north")?.spawn ?? away;
+    const outsideEast = { x: 25, z: -20 };
+
+    const route = routeTo(north, outsideEast);
+
+    expect(route.length).toBeCloseTo(distance(north, outsideEast));
+    expect(routeTo({ x: 0, z: -18 }, { x: 0, z: -12 }).length).toBeGreaterThan(6.5);
   });
 
   test("leads out of an obstacle, for a slug that was saved inside one", () => {

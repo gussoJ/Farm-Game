@@ -116,7 +116,7 @@ export function createBench(onPick: (recipe: Recipe) => void) {
   return (view: View, chosen: Recipe): void => {
     benchCards(view).forEach((card, index) => {
       cards[index]?.(card, card.recipe === chosen);
-      if (card.recipe === chosen) setText(gain, card.gain);
+      if (card.recipe === chosen) setText(gain, `${card.gain} Crops spent here cannot be cooked.`);
     });
   };
 }

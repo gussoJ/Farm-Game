@@ -6,7 +6,7 @@
   left: 0;
   display: grid;
   justify-items: center;
-  gap: 16px;
+  gap: 8px;
   /* Centered by its margins, because "left: 50%" would leave its signs only half the window to spread out in. */
   width: max-content;
   max-width: calc(100vw - 32px);
@@ -15,12 +15,15 @@
 #hud[data-phase="morning"] #bottom {
   display: none;
 }
-/* The two signs share one spot. With both up, the one about the mouse moves over the one about the E key. */
+/* Stands over the thing it is about. With both up, the one about the mouse moves over the one about the E key. */
 #signs {
+  position: fixed;
+  top: 0;
+  left: 0;
   display: grid;
   justify-items: center;
   align-items: end;
-  min-height: 56px;
+  max-width: min(24rem, calc(100vw - 32px));
 }
 #signs > p {
   grid-area: 1 / 1;
@@ -31,11 +34,11 @@
 #note {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 24px 8px 8px;
-  border-radius: 28px;
-  font: 700 1.25rem/1.2 var(--lettering);
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 16px 4px 4px;
+  border-radius: 20px;
+  font: 700 1rem/1.2 var(--lettering);
   background: var(--enamel);
   box-shadow: 0 4px 0 var(--enamel-deep);
   opacity: 0;
@@ -53,10 +56,10 @@
   transform: none;
 }
 #note {
-  padding-left: 20px;
+  padding-left: 12px;
 }
 #note.shown.raised {
-  transform: translateY(-4.25rem);
+  transform: translateY(-3rem);
 }
 .mouse {
   flex: none;
@@ -122,13 +125,13 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
 }
 #prompt kbd {
-  width: 1.75rem;
-  height: 1.75rem;
-  font-size: 1.125rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 1rem;
 }
 #prompt kbd::before {
   content: "E";
@@ -148,7 +151,7 @@
   stroke: var(--gold);
 }
 #prompt[data-kind="hold"] {
-  gap: 16px;
+  gap: 12px;
 }
 #prompt[data-kind="hold"] .key {
   margin-left: 4px;
@@ -174,8 +177,8 @@
 }
 #prompt[data-kind="hint"],
 #note[data-kind="hint"] {
-  min-height: 40px;
-  padding: 8px 20px;
+  min-height: 32px;
+  padding: 4px 16px;
   border: 2px dashed rgb(255 240 210 / 45%);
   font: 600 1rem/1.3 "Figtree", sans-serif;
   background: rgb(23 58 48 / 88%);
@@ -189,63 +192,45 @@
 #body {
   position: relative;
 }
+#body {
+  display: grid;
+  gap: 4px;
+}
 #health {
-  width: 272px;
+  width: 200px;
+  height: 10px;
 }
-/* Fills up after a roll. Gone as soon as the next one is possible. */
-#roll {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 12px);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--enamel);
+/* A thin line under the health, only while running or dodging has used some up. */
+#stamina {
+  height: 4px;
+  margin-inline: 8px;
+  border-radius: 2px;
+  background: rgb(23 58 48 / 70%);
   opacity: 0;
-  translate: 0 -50%;
-  transition: opacity 200ms ease;
+  transition: opacity 240ms ease;
 }
-#roll.shown {
+#stamina.shown {
   opacity: 1;
-  transition-duration: 80ms;
 }
-#roll svg {
+#stamina span {
   display: block;
-  fill: none;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cream);
+  transform-origin: left;
 }
-#roll circle {
-  stroke-width: 6;
-  transform: rotate(-90deg);
-  transform-origin: center;
+#stamina.blink span {
+  background: var(--danger);
 }
-#roll .level {
-  stroke: var(--gold);
-}
-#roll .turn {
-  stroke: var(--cream);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 #tray {
   display: grid;
   justify-items: center;
   align-items: end;
-  min-height: 5.375rem;
-}
-#tray > * {
-  transition:
-    opacity 160ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  @starting-style {
-    opacity: 0;
-    transform: translateY(24px);
-  }
+  min-height: 3.75rem;
 }
 #hotbar {
   display: flex;
-  gap: 16px;
+  gap: 8px;
 }
 .slot {
   display: flex;
@@ -260,29 +245,35 @@
 }
 /* Sized like its numbers, so they never grow over the pictures. */
 #hotbar .slot > button {
-  width: 5rem;
-  height: 5rem;
-  padding: 0.5rem;
-  border-radius: 16px;
+  width: 3.5rem;
+  height: 3.5rem;
+  min-height: 0;
+  padding: 0.25rem;
+  border-radius: 12px;
   box-shadow:
     inset 0 0 0 3px var(--enamel),
     inset 0 0 0 5px var(--enamel-lit),
     0 6px 0 var(--enamel-deep);
 }
 #hotbar .slot > button[aria-pressed="true"] {
-  transform: translateY(-8px);
+  transform: translateY(-4px);
   box-shadow:
     inset 0 0 0 3px var(--enamel),
-    inset 0 0 0 6px var(--gold),
-    0 14px 0 var(--enamel-deep);
+    inset 0 0 0 5px var(--gold),
+    0 10px 0 var(--enamel-deep);
 }
 #hotbar .slot > button > img {
-  width: 3.25rem;
-  height: 3.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
   margin: 0.25rem auto 0;
 }
 #hotbar .slot > #tool-weapon {
-  width: 6.75rem;
+  width: 4.75rem;
+}
+/* A number only where it matters: on the slot in hand, and the ammo. Other weapons always show, as there is no other way to see they are owned. */
+#hotbar .slot > button:not([aria-pressed="true"], #tool-weapon) output,
+.slot:not(:has(> button[aria-pressed="true"])) > .others:not(#other-weapons) {
+  display: none;
 }
 /* Nothing to place: a dent where a tool would be. */
 #hotbar #tool-build:disabled {
@@ -296,14 +287,18 @@
 
 #hotbar kbd {
   position: absolute;
-  top: -8px;
+  top: -6px;
   left: -6px;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 4px;
+  font-size: 0.75rem;
 }
 #hotbar output {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
-  font: 800 1.375rem/1 "Figtree", sans-serif;
+  right: 6px;
+  bottom: 4px;
+  font: 800 1rem/1 "Figtree", sans-serif;
   text-shadow:
     0 0 4px var(--enamel-deep),
     0 0 4px var(--enamel-deep),
@@ -314,9 +309,9 @@
 }
 /* What the weapon in hand shoots, on a plate of its own: one kind along the bottom, several in a column. */
 #hotbar #tool-weapon output {
-  inset: auto 0.5rem 0.5rem;
-  border-radius: 8px;
-  font-size: 1.25rem;
+  inset: auto 0.25rem 0.25rem;
+  border-radius: 6px;
+  font-size: 0.9375rem;
   background: var(--enamel-deep);
 }
 #tool-weapon output span {
@@ -326,13 +321,13 @@
   padding: 0 0.5rem 0 0.25rem;
 }
 #tool-weapon output img {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 #hotbar #tool-weapon > img {
-  width: 2.875rem;
-  height: 2.875rem;
-  margin-top: -0.75rem;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -0.5rem;
 }
 #hotbar #tool-weapon:not(:has([data-kinds="1"])) > img {
   margin: 0 auto 0 -0.125rem;
@@ -341,15 +336,15 @@
   inset: 0.5rem 0.5rem 0.5rem auto;
   display: grid;
   align-content: space-evenly;
-  width: 3.375rem;
-  font-size: 0.9375rem;
+  width: 2.5rem;
+  font-size: 0.75rem;
 }
 #tool-weapon output:not([data-kinds="1"]) span {
   padding: 0 0.3125rem 0 0.125rem;
 }
 #tool-weapon output:not([data-kinds="1"]) img {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 /* None left is normal for things that are standing on the farm. */
 #hotbar #tool-build.none output {
@@ -358,31 +353,31 @@
 .others {
   display: grid;
   align-content: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 .others button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 4rem;
-  min-height: 2.25rem;
-  height: 2.25rem;
-  padding: 0 0.625rem 0 0.375rem;
-  border-radius: 10px;
-  font: 800 1rem/1 "Figtree", sans-serif;
+  width: 3rem;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.5rem 0 0.25rem;
+  border-radius: 8px;
+  font: 800 0.75rem/1 "Figtree", sans-serif;
   box-shadow: 0 4px 0 var(--enamel-deep);
 }
 #hotbar .next {
   order: -1;
 }
 #hotbar #other-weapons button {
-  width: 5.25rem;
+  width: 3.5rem;
 }
 #hotbar .others img {
-  height: 1.75rem;
+  height: 1.25rem;
 }
 #hotbar .others .badge {
-  height: 1.375rem;
+  height: 1rem;
   margin: 0.5rem auto 0 -0.75rem;
 }
 #hotbar .others .badge:has(+ .badge) {
@@ -392,26 +387,27 @@
 #hands {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 24px 12px 16px;
+  gap: 8px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 12px;
 }
 #hands-icons {
   display: flex;
 }
 #hands-icons img {
-  width: 72px;
-  height: 72px;
+  width: 40px;
+  height: 40px;
 }
 #hands-icons.chopped img {
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
 }
 #hands-icons.chopped img + img {
   margin-left: -12px;
 }
 #hands strong {
   display: block;
-  font: 800 1.375rem/1.2 var(--lettering);
+  font: 800 1rem/1.2 var(--lettering);
 }
 #hands-next {
   font-weight: 700;
@@ -443,11 +439,11 @@
   justify-items: center;
   align-content: start;
   gap: 4px;
-  width: 9rem;
+  width: 7.5rem;
   height: 100%;
-  min-height: 128px;
-  padding: 12px 8px 10px;
-  border-radius: 16px;
+  min-height: 96px;
+  padding: 8px 4px;
+  border-radius: 12px;
   background: var(--enamel);
   box-shadow:
     inset 0 0 0 3px var(--enamel),
@@ -462,15 +458,15 @@
     0 10px 0 var(--enamel-deep);
 }
 .cards .dish {
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
 }
 .cards small {
   font-size: 0.8125rem;
   font-weight: 600;
 }
 .cards .dish-name {
-  font-size: 1.125rem;
+  font-size: 0.9375rem;
   line-height: 1.1;
 }
 .cards .impossible .dish {
@@ -545,40 +541,61 @@
 #bench {
   display: grid;
   justify-items: center;
-  gap: 12px;
-}
-#bench .cards button {
-  width: 10.5rem;
-  padding-top: 16px;
+  gap: 8px;
 }
 #bench .cards {
-  margin-top: 12px;
+  margin-top: 8px;
 }
-#bench .aside {
-  max-width: min(42rem, calc(100vw - 32px));
-  padding: 8px 20px;
-  border-radius: 16px;
-  text-align: center;
-  text-wrap: balance;
-  background: var(--enamel);
-  box-shadow: 0 4px 0 var(--enamel-deep);
-}
-#bench-gain {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: var(--gold);
-}
+#bench .aside,
 #recipes .aside {
-  padding: 4px 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
   border-radius: 14px;
   font-weight: 700;
   background: var(--enamel);
+  box-shadow: 0 4px 0 var(--enamel-deep);
 }
-
-/* Keeps the three cards beside the order card. */
-@media (max-width: 75em) {
-  #bench .cards button {
-    width: 9.25rem;
-    padding-inline: 4px;
-  }
+#recipes .aside {
+  padding-right: 12px;
+}
+/* The long story waits behind a small question mark. */
+.more {
+  min-height: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font: 800 0.875rem/1 "Figtree", sans-serif;
+}
+.more-text {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  font: 600 0.875rem/1.35 "Figtree", sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  background: var(--enamel-deep);
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% 4px;
+  transition:
+    opacity 200ms ease,
+    visibility 200ms,
+    translate 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.more:is(:hover, :focus-visible) + .more-text {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
+}
+/* While a lesson says the next step next to the stove or crate, the hands sign does not say it twice. */
+#hud:has(#lesson.shown) #hands-next {
+  display: none;
 }

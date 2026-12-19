@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { squareAt, tileCenter } from "./field";
+import { squareAt, squareCenter, tileCenter } from "./field";
 import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId } from "./state";
 import { heatPot, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { CAN_USES, COOK_SECONDS, DONE_SECONDS, FIELD_COLUMNS, QUICK_STOVE_SPEED, TECH, TILE_SIZE, WARNING_SECONDS, WELL } from "./tuning";
+import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, TECH, WARNING_SECONDS, WELL } from "./tuning";
 
 const none = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
 const IDS = Object.keys(TECH) as TechId[];
@@ -23,12 +23,23 @@ describe("buying tech", () => {
     expect(applyAction(now, 0, { type: "buyTech", tech })).toBe(now);
   });
 
-  test("is only possible in the morning, with enough money", () => {
+  test("needs enough money, and is not possible at night", () => {
     const poor = morning(TECH.turret.price - 1);
     expect(applyAction(poor, 0, { type: "buyTech", tech: "turret" })).toBe(poor);
 
-    const day = testWorld({ farm: { money: 10_000 } });
-    expect(applyAction(day, 0, { type: "buyTech", tech: "turret" })).toBe(day);
+    const night = testWorld({ farm: { phase: "night", money: 10_000 } });
+    expect(applyAction(night, 0, { type: "buyTech", tech: "turret" })).toBe(night);
+  });
+
+  test("a turret bought by day can be placed at once", () => {
+    const square = squareAt({ x: 0, z: -3 }) ?? -1;
+    const beside = { x: squareCenter(square).x + 1.4, z: squareCenter(square).z };
+    const day = testWorld({ farm: { money: 10_000, tech: none }, one: beside, two: { x: 11, z: 11 } });
+    const bought = applyAction(day, 0, { type: "buyTech", tech: "turret" });
+    const placed = applyAction(bought, 0, { type: "place", item: "turret", square });
+
+    expect(bought.farm.tech.turret).toBe(1);
+    expect(placed.farm.structures.some(({ kind }) => kind === "turret")).toBe(true);
   });
 
   test("the first one brings the farm to tier one", () => {
@@ -83,12 +94,12 @@ describe("the sprinkler", () => {
   const squareOf = (tile: number) => squareAt(tileCenter(tile)) ?? -1;
   const growing = { crop: "carrot", grown: 0, watered: false } as const;
 
-  test("reaches nine tiles in the middle of the field, and never wraps around its edge", () => {
+  test("reaches nine tiles in the middle of a plot, and never past its edge", () => {
     const tiles = bareFarm().tiles.length;
 
-    expect(sprinkledTiles(squareOf(FIELD_COLUMNS + 1), tiles)).toEqual([0, 1, 2, 6, 7, 8, 12, 13, 14]);
-    expect(sprinkledTiles(squareOf(FIELD_COLUMNS - 1), tiles)).toEqual([4, 5, 10, 11]);
-    expect(sprinkledTiles(squareAt({ x: 0, z: 2 - 4 * TILE_SIZE }) ?? -1, tiles)).toEqual([]);
+    expect(sprinkledTiles(squareOf(5), tiles)).toEqual([0, 1, 2, 4, 5, 6, 8, 9, 10]);
+    expect(sprinkledTiles(squareOf(3), tiles)).toEqual([2, 3, 6, 7]);
+    expect(sprinkledTiles(squareAt({ x: 0, z: -0.7 }) ?? -1, tiles)).toEqual([]);
   });
 
   const sprinkled = () => {
@@ -97,7 +108,7 @@ describe("the sprinkler", () => {
       secondsLeft: 0,
       tech: { ...none, sprinkler: 1 },
       structures: [aStructure({ kind: "sprinkler", square: squareOf(7), hp: 0 })],
-      tiles: bareFarm().tiles.map((tile, index) => (index === 7 || index === 10 ? growing : tile)),
+      tiles: bareFarm().tiles.map((tile, index) => (index === 7 || index === 8 ? growing : tile)),
     };
     return run(testWorld({ farm, one: { ready: true }, two: { ready: true } }), 0.05);
   };
@@ -105,23 +116,23 @@ describe("the sprinkler", () => {
   test("waters everything in reach as the day begins, so it grows overnight", () => {
     const day = sprinkled();
     expect(day.farm.tiles[7]?.watered).toBe(true);
-    expect(day.farm.tiles[10]?.watered).toBe(false);
+    expect(day.farm.tiles[8]?.watered).toBe(false);
     expect(day.events).toContainEqual({ type: "sprinkled", square: squareOf(7) });
 
     const next = run({ ...day, farm: { ...day.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
     expect(next.farm.tiles[7]).toEqual({ ...growing, grown: 1 });
-    expect(next.farm.tiles[10]).toEqual(growing);
+    expect(next.farm.tiles[8]).toEqual(growing);
   });
 
   test("also waters what is planted there later that day, but bare soil is dry again by morning", () => {
     const day = sprinkled();
-    const at = { ...day, players: day.players.map((player) => ({ ...player, ...tileCenter(1) })) };
+    const at = { ...day, players: day.players.map((player) => ({ ...player, ...tileCenter(2) })) };
 
-    const planted = applyAction(at, 0, { type: "use", tool: "seeds", tile: 1, crop: "carrot" });
-    expect(planted.farm.tiles[1]).toEqual({ ...growing, watered: true });
+    const planted = applyAction(at, 0, { type: "use", tool: "seeds", tile: 2, crop: "carrot" });
+    expect(planted.farm.tiles[2]).toEqual({ ...growing, watered: true });
 
     const next = run({ ...planted, farm: { ...planted.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
-    expect(next.farm.tiles[1]?.grown).toBe(1);
-    expect(next.farm.tiles[2]).toEqual(EMPTY_TILE);
+    expect(next.farm.tiles[2]?.grown).toBe(1);
+    expect(next.farm.tiles[3]).toEqual(EMPTY_TILE);
   });
 });

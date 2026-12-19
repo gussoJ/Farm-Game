@@ -1,11 +1,13 @@
+import { vanHasLeft } from "../../shared/bell";
 import { type Interaction, interactionFor } from "../../shared/actions";
 import { payNow, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type DishId, distance, type Player, type Recipe } from "../../shared/state";
+import { type DishId, distance, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
-import { CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL } from "../../shared/tuning";
+import { squareCenter, tileCenter } from "../../shared/field";
+import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 
@@ -19,6 +21,8 @@ export interface Prompt {
   readonly progress: number;
   /** How much the farm has of what this uses up, when that is not on screen already. */
   readonly left?: number;
+  /** What it is about, so the sign can stand next to it. Missing for the player's own business. */
+  readonly at?: Point;
 }
 
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
@@ -50,6 +54,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       return { text: `Help ${partner?.name ?? "your partner"} up`, hold: true, usable: true, progress: (partner?.revive ?? 0) / REVIVE_SECONDS };
     case "refill":
       return tap("Refill the can");
+    case "bell":
+      return { text: "Ring for the evening", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
@@ -67,8 +73,33 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "deliver": {
       if (!player.carrying) return tap("Deliver");
       const pay = payNow(worldOf(view).farm, player.carrying.dish);
+      if (vanHasLeft(view)) return tap("Put it in the crate. No pay now");
       return tap(vanIsHere(view) ? `Hand it over for ${pay}` : "Put it in the crate");
     }
+  }
+}
+
+/** Where the thing being used stands. */
+function placeOf(view: View, player: Player, use: Interaction): Point | undefined {
+  switch (use.kind) {
+    case "revive":
+      return view.players.find((each) => each.slot !== player.slot);
+    case "refill":
+    case "bell":
+      return WELL;
+    case "harvest":
+      return tileCenter(use.tile);
+    case "repair": {
+      const wall = view.structures.find((each) => each.id === use.wall);
+      return wall && squareCenter(wall.square);
+    }
+    case "chop":
+      return KITCHEN.board;
+    case "cook":
+    case "take":
+      return KITCHEN.stoves[use.stove];
+    case "deliver":
+      return KITCHEN.crate;
   }
 }
 
@@ -96,8 +127,8 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   const name = RECIPE_NAMES[recipe];
   const cost = craftCost(view, recipe);
   if (!cost) return hint(`The ${name} is as good as it gets`);
-  if (!canAfford(view, recipe)) return hint(`${name} needs ${listCrops(cost)}`);
-  return tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`);
+  if (!canAfford(view, recipe)) return { ...hint(`${name} needs ${listCrops(cost)}`), at: WORKBENCH };
+  return { ...tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`), at: WORKBENCH };
 }
 
 /** What to show above the hotbar, given where the player stands. */
@@ -109,6 +140,9 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
-  if (use) return describe(view, player, use);
+  if (use) {
+    const at = placeOf(view, player, use);
+    return { ...describe(view, player, use), ...(at && { at: { x: at.x, z: at.z } }) };
+  }
   return recipe ? describeCraft(view, recipe) : explain(view, player, dish);
 }

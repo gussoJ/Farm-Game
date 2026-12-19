@@ -4,7 +4,7 @@ import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, nearest, newFarm, newPlayer, type World } from "./state";
-import { aStructure } from "./testWorld";
+import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
@@ -65,6 +65,31 @@ test("a client that only gets the differences always matches the server, through
   expect([...seen]).toEqual(expect.arrayContaining(["planted", "watered", "shot", "hit", "killed"]));
 });
 
+test("an enemy that only moved is sent as a few numbers, and the client counts its time in the act itself", () => {
+  const before = testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ x: -10, z: 9, slowed: 2 })], crows: [aCrow({ id: 2, x: -15, z: 0 })] }, one: { x: 11, z: -11 }, two: { x: 11, z: -11 } });
+  const after = stepWorld(before, 1 / TICK_HZ);
+
+  const snapshot = diff(before, after, 1);
+
+  expect(snapshot).toMatchObject({ aged: 1 / TICK_HZ, moved: [expect.any(Array), expect.any(Array)] });
+  expect(snapshot?.slugs).toBeUndefined();
+  expect(snapshot?.crows).toBeUndefined();
+  const view = applySnapshot(viewOf(before, 0), snapshot ?? { tick: 1 });
+  expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(after));
+});
+
+test("a player who only walked sends only what changed, and joining sends them whole", () => {
+  const before = applyAction(start, 0, { type: "move", x: 1, z: 0, seq: 1 });
+  const after = stepWorld(before, 1 / TICK_HZ);
+
+  const players = diff(before, after, 1)?.players ?? [];
+
+  expect(players).toHaveLength(1);
+  expect(Object.keys(players[0] ?? {}).sort()).toEqual(["moveTicks", "slot", "velocity", "x"].sort());
+  const alone = { ...start, players: start.players.slice(0, 1) };
+  expect(diff(alone, start, 1)?.players).toEqual([start.players[1]]);
+});
+
 test("a player leaving is part of the difference", () => {
   const after = { ...start, players: start.players.slice(0, 1) };
   const snapshot = diff(start, after, 1);
@@ -123,6 +148,8 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       weapons: { crossbow: 2, mortar: 1 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
+      // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
+      tonight: { kind: "swarm", waves: [], next: 1, countdown: 0 },
       tiles: start.farm.tiles.map((tile) => ({ ...tile, crop: "pumpkin" })),
       structures: [aStructure({ id: 900, square: wall, hp: 40 }), aStructure({ id: 901, kind: "turret", square: post, hp: 0 })],
     },
@@ -185,4 +212,24 @@ test("buying, crafting and sprinkling reach the client as well", () => {
   }
 
   expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2, weapons: { mortar: 1 }, phase: "day" });
+});
+
+test("tonight reaches the client as only what the screen says: the kind, the next wave, its way in, and whether it is close", () => {
+  const wave = { from: ["west", "north"], slugs: ["greedy"], crows: 0, after: 30 } as const;
+  const night = { kind: "pincer", waves: [wave, { ...wave, from: ["east"] }], next: 1, countdown: 2.5 } as const;
+  const world = { ...start, farm: { ...start.farm, tonight: night } };
+
+  expect(viewOf(world, 0).night).toEqual({ kind: "pincer", waves: 2, next: 1, from: ["east"], warning: true });
+  expect(viewOf({ ...world, farm: { ...world.farm, tonight: { ...night, countdown: 20 } } }, 0).night?.warning).toBe(false);
+  expect(viewOf(start, 0).night).toBeNull();
+});
+
+test("a wave counting down sends no header until it is close", () => {
+  const wave = { from: ["west"], slugs: ["greedy"], crows: 0, after: 30 } as const;
+  const night = { kind: "swarm", waves: [wave], next: 0, countdown: 20 } as const;
+  const before = { ...start, farm: { ...start.farm, secondsLeft: 50.5, tonight: night } };
+  const later = (countdown: number) => ({ ...before, farm: { ...before.farm, secondsLeft: 50.4, tonight: { ...night, countdown } } });
+
+  expect(diff(before, later(19.9), 1)).toBeNull();
+  expect(diff(before, later(2.9), 1)?.header?.night?.warning).toBe(true);
 });

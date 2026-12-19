@@ -1,4 +1,30 @@
-import type { Crow, Farm, GameEvent, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import type { Crow, EntranceId, Farm, GameEvent, Night, NightKind, Player, Slot, Slug, Structure, Tile, World } from "./state";
+import { WAVE_WARNING_SECONDS } from "./tuning";
+
+/** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
+export interface NightView {
+  readonly kind: NightKind;
+  readonly waves: number;
+  readonly next: number;
+  /** Where the next wave comes in. Empty once every wave has come. */
+  readonly from: readonly EntranceId[];
+  /** The next wave comes within WAVE_WARNING_SECONDS. */
+  readonly warning: boolean;
+}
+
+function nightView(night: Night | null): NightView | null {
+  if (!night) return null;
+  const coming = night.waves[night.next];
+  const { kind, next } = night;
+  return { kind, waves: night.waves.length, next, from: coming?.from ?? [], warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS };
+}
+
+/** The countdown changes every tick, but the screen only changes with these. */
+function nightChanged(before: Night | null, after: Night | null): boolean {
+  if (before === after) return false;
+  const [old, now] = [nightView(before), nightView(after)];
+  return old?.kind !== now?.kind || old?.waves !== now?.waves || old?.next !== now?.next || old?.warning !== now?.warning;
+}
 
 /** The parts of a farm that change rarely, plus the clock, which is sent once a second. Clients count down in between. */
 type Header = Pick<
@@ -21,7 +47,11 @@ type Header = Pick<
   | "walls"
   | "slugsToCome"
   | "crowsToCome"
->;
+  | "bell"
+> & {
+  /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
+  readonly night: NightView | null;
+};
 
 /** What a client knows about the farm. */
 export interface View extends Header {
@@ -34,6 +64,12 @@ export interface View extends Header {
   readonly players: readonly Player[];
 }
 
+/** An enemy that only moved and grew older: its id, where it is, which way it faces, and for a crow how high it flies. */
+export type Motion = readonly [id: number, x: number, z: number, angle: number, height?: number];
+
+/** What changed about a player: every field for one who just joined, else only those that changed. */
+export type PlayerChange = Partial<Player> & Pick<Player, "slot">;
+
 /** The difference between two ticks. A missing field did not change. */
 export interface Snapshot {
   readonly tick: number;
@@ -45,17 +81,20 @@ export interface Snapshot {
   readonly slugsGone?: readonly number[];
   readonly crows?: readonly Crow[];
   readonly crowsGone?: readonly number[];
-  readonly players?: readonly Player[];
+  /** Slugs and crows that only moved. Each is `aged` seconds further into its act, and its slowing that much nearer its end. */
+  readonly moved?: readonly Motion[];
+  readonly aged?: number;
+  readonly players?: readonly PlayerChange[];
   readonly playersGone?: readonly Slot[];
   readonly events?: readonly GameEvent[];
 }
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
-  const { weapons, tech, walls, slugsToCome, crowsToCome } = farm;
+  const { weapons, tech, walls, slugsToCome, crowsToCome, bell } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
-    ...{ weapons, tech, walls, slugsToCome, crowsToCome },
+    ...{ weapons, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
   };
 }
 
@@ -76,10 +115,11 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "report", "weapons", "tech", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell"] as const),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
-  return newSecond || stovesChanged(before.stoves, after.stoves) || keys.some((key) => before[key] !== after[key]);
+  const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
+  return newSecond || changed || keys.some((key) => before[key] !== after[key]);
 }
 
 /** Compares by identity, which works because the rules never change an object in place. */
@@ -95,6 +135,51 @@ function changes<T, K>(before: readonly T[], after: readonly T[], key: (item: T)
 
 const byId = ({ id }: { readonly id: number }): number => id;
 
+type Enemy = Slug | Crow;
+const MOTION_KEYS: ReadonlySet<string> = new Set(["x", "z", "angle", "height", "since", "slowed"]);
+
+/** What an enemy that only moved becomes, `aged` seconds on. The same sum on server and client, so they agree exactly. */
+function aged<T extends Enemy>(old: T, [, x, z, angle, height]: Motion, seconds: number): T {
+  const slowed = Math.max(0, old.slowed - seconds);
+  return { ...old, x, z, angle, since: old.since + seconds, slowed, ...(height !== undefined && { height }) };
+}
+
+function motionOf(enemy: Enemy): Motion {
+  const { id, x, z, angle } = enemy;
+  return "height" in enemy ? [id, x, z, angle, enemy.height] : [id, x, z, angle];
+}
+
+/** Seconds that enemies still in the same act grew older between two ticks. Ids are shared by slugs and crows. */
+function agedBy(before: readonly Enemy[], changed: readonly Enemy[]): number {
+  const old = new Map(before.map((each) => [each.id, each]));
+  const first = changed.find((each) => old.get(each.id)?.act === each.act);
+  return first ? first.since - (old.get(first.id)?.since ?? 0) : 0;
+}
+
+/** Splits changed enemies into those that only moved `seconds` on, sent as motions, and the rest, sent whole. */
+function motions<T extends Enemy>(before: readonly T[], changed: readonly T[], seconds: number) {
+  const old = new Map(before.map((each) => [each.id, each]));
+  const onlyMoved = (now: T): boolean => {
+    const was = old.get(now.id);
+    if (!was || was.act !== now.act) return false;
+    const keys = Object.keys(now) as (keyof T & string)[];
+    const isSame = keys.every((key) => MOTION_KEYS.has(key) || was[key] === now[key]);
+    const redone = aged(was, motionOf(now), seconds);
+    return isSame && keys.every((key) => redone[key] === now[key]);
+  };
+  return { moved: changed.filter(onlyMoved), whole: changed.filter((each) => !onlyMoved(each)) };
+}
+
+/** Only the fields of `player` that are not the very same as before. */
+function changeOf(before: readonly Player[], player: Player): PlayerChange {
+  const was = before.find(({ slot }) => slot === player.slot);
+  if (!was) return player;
+  // Small parts like `knock` are often rebuilt with the same numbers, so those are compared by value.
+  const isSame = (a: unknown, b: unknown) => a === b || (typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
+  const keys = (Object.keys(player) as (keyof Player)[]).filter((key) => !isSame(player[key], was[key]));
+  return Object.fromEntries([["slot", player.slot], ...keys.map((key) => [key, player[key]])]) as PlayerChange;
+}
+
 /** What to send so a client at `before` catches up to `after`, or null if nothing changed. */
 export function diff(before: World, after: World, tick: number): Snapshot | null {
   const tiles = after.farm.tiles.flatMap((tile, index) =>
@@ -103,6 +188,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const structures = changes(before.farm.structures, after.farm.structures, byId);
   const slugs = changes(before.farm.slugs, after.farm.slugs, byId);
   const crows = changes(before.farm.crows, after.farm.crows, byId);
+  const seconds = agedBy([...before.farm.slugs, ...before.farm.crows], [...slugs.changed, ...crows.changed]);
+  const slugMoves = motions(before.farm.slugs, slugs.changed, seconds);
+  const crowMoves = motions(before.farm.crows, crows.changed, seconds);
+  const moved = [...slugMoves.moved, ...crowMoves.moved].map(motionOf);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
     // The clock stops and starts with the partner's arrival, so clients need the exact time left then.
@@ -110,11 +199,12 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(tiles.length > 0 && { tiles }),
     ...(structures.changed.length > 0 && { structures: structures.changed }),
     ...(structures.gone.length > 0 && { structuresGone: structures.gone }),
-    ...(slugs.changed.length > 0 && { slugs: slugs.changed }),
+    ...(slugMoves.whole.length > 0 && { slugs: slugMoves.whole }),
     ...(slugs.gone.length > 0 && { slugsGone: slugs.gone }),
-    ...(crows.changed.length > 0 && { crows: crows.changed }),
+    ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
+    ...(moved.length > 0 && { moved, aged: seconds }),
     ...(crows.gone.length > 0 && { crowsGone: crows.gone }),
-    ...(players.changed.length > 0 && { players: players.changed }),
+    ...(players.changed.length > 0 && { players: players.changed.map((player) => changeOf(before.players, player)) }),
     ...(players.gone.length > 0 && { playersGone: players.gone }),
     ...(after.events.length > 0 && { events: after.events }),
   };
@@ -134,6 +224,22 @@ function merge<T, K>(
   return [...next.values()];
 }
 
+/** Moves the enemies that only moved. */
+function move<T extends Enemy>(items: readonly T[], { moved, aged: seconds }: Snapshot): readonly T[] {
+  if (!moved || seconds === undefined) return items;
+  const motion = new Map(moved.map((each) => [each[0], each]));
+  return items.map((item) => {
+    const found = motion.get(item.id);
+    return found ? aged(item, found, seconds) : item;
+  });
+}
+
+/** A player as they are after `change`. A player the view does not know yet comes whole. */
+function withChange(players: readonly Player[], change: PlayerChange): Player {
+  const was = players.find(({ slot }) => slot === change.slot);
+  return was ? { ...was, ...change } : (change as Player);
+}
+
 export function applySnapshot(view: View, snapshot: Snapshot): View {
   const changedTiles = new Map(snapshot.tiles);
   return {
@@ -142,8 +248,8 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     tick: snapshot.tick,
     tiles: snapshot.tiles ? view.tiles.map((tile, index) => changedTiles.get(index) ?? tile) : view.tiles,
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
-    slugs: merge(view.slugs, snapshot.slugs, snapshot.slugsGone, byId),
-    crows: merge(view.crows, snapshot.crows, snapshot.crowsGone, byId),
-    players: merge(view.players, snapshot.players, snapshot.playersGone, (player) => player.slot),
+    slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
+    crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
+    players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),
   };
 }

@@ -34,7 +34,22 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "turretShot":
     case "burst":
     case "pinged":
+    case "windup":
+    case "lunged":
+    case "dived":
+    case "dropped":
       return event;
+    case "marked":
+    case "stole":
+      return tileCenter(event.tile);
+    case "hurt":
+      return event.slot === slot ? self : partner;
+    case "interrupted":
+    case "escaped":
+    case "nightKind":
+    case "waveComing":
+    case "waveCame":
+      return null;
     case "placed":
     case "pickedUp":
     case "repaired":
@@ -66,6 +81,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return event.slot === slot ? self : partner;
     case "vanArrived":
     case "vanLeft":
+    case "bellRung":
     case "bought":
     case "boughtTech":
       return null;

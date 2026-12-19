@@ -1,49 +1,34 @@
-import type { GameEvent, Slot, Tool } from "../../../shared/state";
-import { isWeapon } from "../../../shared/weapons";
+import { LESSONS } from "./lessons";
 
-const KEY = "farm-learned";
-/** Everything a hint can teach. */
-const SKILLS = ["walk", "fight", "craft", "switch", "wall", "turret", "sprinkler", "roll", "ping", "crow"] as const;
-export type Skill = (typeof SKILLS)[number];
-/** What a player has shown they can do. Hints about it are over for good. */
-export type Learned = ReadonlySet<Skill>;
+const KEY = "farm-lessons";
+/** Everything worth remembering: lessons done, and enemies met. */
+const KNOWN: readonly string[] = [...LESSONS, "met-slug", "met-crow"];
 
-/** What an event shows this player has understood. Building and crafting count whoever does it, because the farm has it then. */
-export function skillIn(event: GameEvent, self: Slot): Skill | null {
-  switch (event.type) {
-    case "killed":
-      return event.enemy === "crow" ? "crow" : "fight";
-    case "hit":
-      return event.enemy === "crow" ? "crow" : null;
-    case "crafted":
-      return "craft";
-    case "placed":
-      return event.item;
-    case "rolled":
-      return event.slot === self ? "roll" : null;
-    case "pinged":
-      return event.slot === self ? "ping" : null;
-    default:
-      return null;
-  }
-}
+type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
-/** Having any weapon but the first one in hand shows that switching is understood. */
-export const hasSwitched = (tool: Tool): boolean => isWeapon(tool) && tool !== "shooter";
-
-export function parseLearned(saved: string | null): Learned {
-  return new Set(SKILLS.filter((skill) => (saved ?? "").split(",").includes(skill)));
-}
-
-/** Remembers skills in this browser, so nobody is taught the same thing on every farm. */
-export function createMemory(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
-  let learned = parseLearned(storage.getItem(KEY));
-  return {
-    get: (): Learned => learned,
-    add(skill: Skill): void {
-      if (learned.has(skill)) return;
-      learned = new Set([...learned, skill]);
-      storage.setItem(KEY, [...learned].join(","));
-    },
+/** Remembers lessons in this browser, so nobody is taught the same thing on every farm. */
+export function createMemory(storage: Storage = localStorage) {
+  const saved = (storage.getItem(KEY) ?? "").split(",");
+  let learned: ReadonlySet<string> = new Set(KNOWN.filter((each) => saved.includes(each)));
+  const keep = (next: ReadonlySet<string>) => {
+    learned = next;
+    storage.setItem(KEY, [...next].join(","));
   };
+  return {
+    get: (): ReadonlySet<string> => learned,
+    add(thing: string): void {
+      if (!learned.has(thing) && KNOWN.includes(thing)) keep(new Set([...learned, thing]));
+    },
+    hasLearnedAll: (): boolean => KNOWN.every((each) => learned.has(each)),
+    forget: () => { keep(new Set()); },
+    learnAll: () => { keep(new Set(KNOWN)); },
+  };
+}
+
+let shared: ReturnType<typeof createMemory> | undefined;
+
+/** The one memory the lessons and the settings screen share. */
+export function lessonMemory(): ReturnType<typeof createMemory> {
+  shared ??= createMemory();
+  return shared;
 }

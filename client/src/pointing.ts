@@ -1,12 +1,10 @@
 import { squareCenter } from "../../shared/field";
 import { type Buildable, distance, nearest, type Point, type Structure } from "../../shared/state";
-import { TILE_SIZE } from "../../shared/tuning";
+import { CROW_AIM_REACH, TILE_SIZE } from "../../shared/tuning";
 
 /** Where the pointer is at this many meters above the ground. Null when it points past the horizon. */
 export type PointedAt = (height: number) => Point | null;
 
-/** Pointing this close to a crow means the crow, in meters. Wide enough to lead a shot. */
-const CROW_REACH = 1.6;
 /** The top of a crow's head, above the height it flies at, in meters. */
 const CROW_TOP = 1.6;
 /** Steps in height at which something is looked for, in meters. */
@@ -29,7 +27,7 @@ export function aimAt(pointed: PointedAt, crows: readonly (Point & { readonly he
     return spot ? [{ ...spot, away: distance(spot, crow) }] : [];
   }));
   const closest = passed.reduce<(typeof passed)[number] | null>((best, each) => (!best || each.away < best.away ? each : best), null);
-  return closest && closest.away <= CROW_REACH ? { x: closest.x, z: closest.z } : pointed(0);
+  return closest && closest.away <= CROW_AIM_REACH ? { x: closest.x, z: closest.z } : pointed(0);
 }
 
 /** The square of whatever the pointer is drawn over, from its foot to its top. */

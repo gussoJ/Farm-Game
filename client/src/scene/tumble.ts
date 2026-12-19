@@ -35,8 +35,12 @@ export function createTumble(rollSeconds: number) {
       }
       return { started, ended: false };
     },
-    /** Where in the clip to be, or null when not rolling. */
-    stage: (): { readonly clipTime: number } | null => (age === null ? null : { clipTime: CLIP.from + (CLIP.to - CLIP.from) * Math.min(1, age / rollSeconds) }),
+    /** Where in the clip to be, and how much of the roll is done, or null when not rolling. */
+    stage(): { readonly clipTime: number; readonly share: number } | null {
+      if (age === null) return null;
+      const share = Math.min(1, age / rollSeconds);
+      return { clipTime: CLIP.from + (CLIP.to - CLIP.from) * share, share };
+    },
     reset(): void {
       age = null;
       waited = 0;

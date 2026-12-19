@@ -9,6 +9,7 @@ import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { defense } from "./defense.mjs";
 import { kitchen, tools, van } from "./kits.mjs";
+import { world, worldProps } from "./world.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const output = path.resolve(here, "../../client/public/assets/models");
@@ -43,6 +44,7 @@ const jobs = {
   "tools.glb": kits(tools),
   "van.glb": kits(van),
   "defense.glb": kits(defense),
+  "world.glb": { kind: "props", models: [...worldProps.map((name) => ({ name, file: find(`FBX/${name}.fbx`) })), ...kits(world).models] },
   "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
   "farmer.glb": {
     kind: "farmer",

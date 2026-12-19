@@ -1,0 +1,156 @@
+import { describe, expect, test } from "vitest";
+import { tileCenter } from "../../../shared/field";
+import { viewOf } from "../../../shared/snapshot";
+import type { Farm, Player, Tile, Tool } from "../../../shared/state";
+import { aSlug, playerIn, testWorld } from "../../../shared/testWorld";
+import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
+
+const young: Tile = { crop: "carrot", grown: 1, watered: false };
+const ripe: Tile = { crop: "carrot", grown: 9, watered: false };
+const everything = (but: readonly Lesson[] = []) => new Set<string>(LESSONS.filter((lesson) => !but.includes(lesson)));
+
+interface Case {
+  readonly farm?: Partial<Farm>;
+  readonly self?: Partial<Player>;
+  readonly partner?: Partial<Player>;
+  readonly tool?: Tool;
+  readonly learned?: ReadonlySet<string>;
+}
+function lesson({ farm = {}, self = {}, partner = {}, tool = "seeds", learned = new Set() }: Case) {
+  const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0 }, crops: { carrot: 2, tomato: 0, pumpkin: 0 }, ...farm }, one: self, two: partner });
+  return lessonFor(viewOf(world, 0), playerIn(world, 0), { tool, learned });
+}
+
+describe("the first day", () => {
+  test("starts with walking, and nothing else", () => {
+    expect(lesson({})).toMatchObject({ lesson: "walk", key: "WASD" });
+  });
+
+  test("then runs through the farm work in the order of the story", () => {
+    const order: Lesson[] = [];
+    let learned = new Set<string>();
+    const tiles = [ripe, young, ...Array.from({ length: 10 }, () => ({ crop: null, grown: 0, watered: false }))];
+    for (let step = 0; step < 6; step += 1) {
+      const next = lesson({ learned, farm: { tiles } });
+      if (!next) break;
+      order.push(next.lesson);
+      learned = new Set([...learned, next.lesson]);
+    }
+    expect(order).toEqual(["walk", "sprint", "plant", "water", "harvest", "chop"]);
+  });
+
+  test("never says more than about eight words", () => {
+    for (const each of LESSONS) {
+      const next = lesson({ learned: everything([each]), farm: { tiles: [young, ripe], phase: "day" } });
+      if (next) expect(next.text.split(" ").length).toBeLessThanOrEqual(8);
+    }
+  });
+
+  test("names the key to pick up the tool first, then the click", () => {
+    const learned = everything(["plant"]);
+    expect(lesson({ learned, tool: "can" })).toMatchObject({ lesson: "plant", key: "1" });
+    expect(lesson({ learned, tool: "seeds" })).toMatchObject({ lesson: "plant", key: "Click" });
+  });
+
+  test("sends a player with an empty can to the well", () => {
+    const next = lesson({ learned: everything(["water"]), tool: "can", self: { water: 0 }, farm: { tiles: [young] } });
+    expect(next).toMatchObject({ lesson: "water", key: "E", at: WELL });
+  });
+
+  test("points at the dry plant to water", () => {
+    expect(lesson({ learned: everything(["water"]), tool: "can", farm: { tiles: [ripe, young] } })?.at).toEqual(tileCenter(1));
+  });
+
+  test("leads a cook from the board to the stove to the crate", () => {
+    const learned = everything(["chop", "cook", "deliver"]);
+    expect(lesson({ learned })).toMatchObject({ lesson: "chop", at: KITCHEN.board });
+    expect(lesson({ learned, self: { carrying: { dish: "soup", cooked: false } } })).toMatchObject({ lesson: "cook", at: KITCHEN.stoves[0] });
+    expect(lesson({ learned, self: { carrying: { dish: "soup", cooked: true } } })).toMatchObject({ lesson: "deliver", at: KITCHEN.crate });
+  });
+
+  test("asks for a finished dish to come off the stove", () => {
+    const next = lesson({ learned: everything(["cook"]), farm: { stoves: [null, { dish: "soup", seconds: 13 }] } });
+    expect(next).toMatchObject({ lesson: "cook", at: KITCHEN.stoves[1] });
+  });
+
+  test("does not ask for chopping once the order is cooked", () => {
+    expect(lesson({ learned: everything(["chop"]), farm: { crate: { soup: 1, sauce: 0, pie: 0 } } })).toBeNull();
+  });
+});
+
+describe("dusk and night", () => {
+  const dusk = { phase: "dusk", secondsLeft: 40, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+
+  test("shows the workbench at dusk when a weapon can be made", () => {
+    expect(lesson({ learned: everything(["craft"]), farm: dusk })).toMatchObject({ lesson: "craft", key: "E", at: WORKBENCH });
+  });
+
+  test("teaches shooting at the first enemy of the night", () => {
+    const night = { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 8, z: 8 })] } as const;
+    expect(lesson({ learned: everything(["shoot"]), farm: night, tool: "seeds" })).toMatchObject({ lesson: "shoot", key: "3" });
+    expect(lesson({ learned: everything(["shoot"]), farm: night, tool: "shooter" })).toMatchObject({ lesson: "shoot", key: "Click" });
+  });
+
+  test("puts dodging before anything else when an enemy is close", () => {
+    const close = { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 1, z: 0 })] } as const;
+    expect(lesson({ learned: everything(["shoot", "dodge"]), farm: close, self: { x: 0, z: 0 } })).toMatchObject({ lesson: "dodge", key: "Space" });
+  });
+
+  test("puts helping a downed partner first, next to the partner", () => {
+    const next = lesson({ learned: everything(["revive", "dodge"]), partner: { hp: 0, x: 4, z: 2 } });
+    expect(next).toMatchObject({ lesson: "revive", key: "E", at: { x: 4, z: 2 } });
+  });
+
+  test("a downed player only learns to call for help", () => {
+    expect(lesson({ learned: everything(["ping", "plant"]), self: { hp: 0 } })).toMatchObject({ lesson: "ping", key: "F" });
+    expect(lesson({ learned: everything(["plant"]), self: { hp: 0 } })).toBeNull();
+  });
+
+  test("teaches placing what the farm has built but not placed", () => {
+    expect(lesson({ learned: everything(["build"]), farm: { walls: 1 }, tool: "seeds" })).toMatchObject({ lesson: "build", key: "4" });
+    expect(lesson({ learned: everything(["build"]), farm: { walls: 1 }, tool: "wall" })).toMatchObject({ lesson: "build", key: "Click" });
+  });
+});
+
+describe("learning", () => {
+  test("is said nothing at all once everything is learned", () => {
+    expect(lesson({ learned: everything() })).toBeNull();
+  });
+
+  test("counts only what the player did, but the farm's crafting and building for both", () => {
+    expect(lessonIn({ type: "planted", slot: 0, tile: 1 }, 0)).toBe("plant");
+    expect(lessonIn({ type: "planted", slot: 1, tile: 1 }, 0)).toBeNull();
+    expect(lessonIn({ type: "crafted", slot: 1, recipe: "wall", level: 1 }, 0)).toBe("craft");
+    expect(lessonIn({ type: "rolled", slot: 0 }, 0)).toBe("dodge");
+    expect(lessonIn({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 0)).toBe("cook");
+  });
+});
+
+describe("meeting an enemy", () => {
+  const night = { phase: "night", secondsLeft: 100 } as const;
+  const view = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { ...night, ...farm } }), 0);
+
+  test("names the first slug in sight", () => {
+    expect(meetingFor(view({ slugs: [aSlug({ id: 4, x: 2, z: 2 })] }), () => true, new Set())).toMatchObject({ enemy: "slug", id: 4 });
+  });
+
+  test("says nothing about one already met, or one out of sight", () => {
+    const slugs = [aSlug({ id: 4, x: 2, z: 2 })];
+    expect(meetingFor(view({ slugs }), () => true, new Set(["met-slug"]))).toBeNull();
+    expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
+  });
+});
+
+describe("the bell", () => {
+  const gone = { phase: "day", secondsLeft: 30, report: { ...testWorld().farm.report, orderMet: true } } as const;
+
+  test("is taught at the well once the van has left, and not before", () => {
+    expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "E", text: "Ring for the evening", at: WELL });
+    expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
+  });
+
+  test("is learned when anyone rings it", () => {
+    expect(lessonIn({ type: "bellRung", slot: 1 }, 0)).toBe("bell");
+  });
+});

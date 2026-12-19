@@ -1,5 +1,21 @@
-import { mapChanged, type MoveInput, type Player, type Point } from "./state";
-import { CONTACT_GAP, DOWNED_SPEED, FARM_HALF_SIZE, OBSTACLES, PLAYER_RADIUS, PLAYER_SPEED, ROLL } from "./tuning";
+import { clampToOpen } from "./world";
+import { type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
+import {
+  CONTACT_GAP,
+  DOWNED_SPEED,
+  FARM_HALF_SIZE,
+  HIT,
+  LAG,
+  OBSTACLES,
+  PLAYER_RADIUS,
+  PLAYER_SPEED,
+  ROLL,
+  SPEED_CHANGE_PER_TICK,
+  SPRINT_SPEED,
+  STAMINA,
+  TICK_HZ,
+  TIMING,
+} from "./tuning";
 
 /** Something solid, as a box around a middle point. */
 export interface Box extends Point {
@@ -7,10 +23,12 @@ export interface Box extends Point {
   readonly halfDepth: number;
 }
 
-/** A numbered move, as sent by the client. */
-type Move = MoveInput & { readonly seq: number };
+/** A numbered move or dodge, as sent by the client. */
+export type Move = MoveInput & { readonly seq: number; readonly roll: boolean; readonly sprint?: boolean; readonly after?: number };
 
+const TICK = 1 / TICK_HZ;
 const STANDING: MoveInput = { x: 0, z: 0 };
+const STILL: Point = { x: 0, z: 0 };
 
 export function clampToFarm(value: number): number {
   return Math.min(FARM_HALF_SIZE, Math.max(-FARM_HALF_SIZE, value));
@@ -22,15 +40,13 @@ export function isInside({ x, z }: Point, box: Box, margin: number): boolean {
 }
 
 /**
- * Where a walk of `seconds` ends. Used by the server and by the client's prediction, so both agree.
- * It stops exactly where it touches something, so many short steps end in the same place as one long step.
- * Each axis is tried alone, which lets a player slide along a wall.
+ * Where a step of `by` meters ends. It stops exactly where it touches something.
+ * Each axis is tried alone, which lets a player slide along a wall and round a corner instead of sticking.
  */
-export function walk(from: Point, input: MoveInput, speed: number, seconds: number, solids: readonly Box[] = OBSTACLES): Point {
-  const length = Math.hypot(input.x, input.z);
-  if (length === 0) return from;
-  const step = (speed * seconds) / length;
-  const wanted = { x: clampToFarm(from.x + input.x * step), z: clampToFarm(from.z + input.z * step) };
+export function slide(from: Point, by: Point, solids: readonly Box[] = OBSTACLES): Point {
+  if (by.x === 0 && by.z === 0) return from;
+  // Players never leave open ground: the ways in are for enemies.
+  const wanted = clampToOpen({ x: from.x + by.x, z: from.z + by.z });
   // Someone already inside something may always walk out.
   if (solids.some((box) => isInside(from, box, PLAYER_RADIUS))) return wanted;
   const gap = PLAYER_RADIUS + CONTACT_GAP;
@@ -45,23 +61,22 @@ export function walk(from: Point, input: MoveInput, speed: number, seconds: numb
   return { x, z };
 }
 
-export function walkingSpeed(hp: number): number {
-  return hp > 0 ? PLAYER_SPEED : DOWNED_SPEED;
+/** Where a walk of `seconds` at an even `speed` ends. */
+export function walk(from: Point, input: MoveInput, speed: number, seconds: number, solids: readonly Box[] = OBSTACLES): Point {
+  const length = Math.hypot(input.x, input.z);
+  if (length === 0) return from;
+  const step = (speed * seconds) / length;
+  return slide(from, { x: input.x * step, z: input.z * step }, solids);
 }
 
-/** Starts a move at once, or right after the roll that is still going on. */
-export function startMove(player: Player, { seq, x, z }: Move): Player {
-  if (player.roll > 0) return { ...player, nextMove: { seq, x, z } };
-  return { ...player, input: { x, z }, moveSeq: seq, moveTicks: 0, nextMove: null };
+/** Sprinting needs breath, and hands free of the trigger and the knife. */
+export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, input }: Player): boolean {
+  return sprinting && stamina > 0 && !firing && chopping === null && hp > 0 && roll === 0 && (input.x !== 0 || input.z !== 0);
 }
 
-export function canRoll({ hp, roll, rollCooldown }: Player): boolean {
-  return hp > 0 && roll === 0 && rollCooldown <= ROLL.leniency;
-}
-
-/** A roll is a move with its own number, speed and length. */
-export function startRoll(player: Player, move: Move): Player {
-  return { ...startMove(player, move), roll: ROLL.ticks, rollCooldown: ROLL.cooldown };
+export function walkingSpeed(player: Player): number {
+  if (player.hp === 0) return DOWNED_SPEED;
+  return isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED;
 }
 
 /** The way a player rolls: where they walk, or if they stand still, the closest of the eight ways they can walk. */
@@ -72,29 +87,258 @@ export function rollDirection(walking: MoveInput, facing: number): MoveInput {
   return { x: axis(Math.cos(eighth)), z: axis(Math.sin(eighth)) };
 }
 
-function rest(player: Player, seconds: number): Player {
-  if (player.rollCooldown === 0 && player.pingCooldown === 0) return player;
-  return {
-    ...player,
-    rollCooldown: Math.max(0, player.rollCooldown - seconds),
-    pingCooldown: Math.max(0, player.pingCooldown - seconds),
-  };
+/** Which tick of a dodge is under way, from 1 to ROLL.ticks, or 0. Between ticks `roll` already names the next one. */
+export function rollStage({ roll }: Pick<Player, "roll">): number {
+  return Math.max(0, roll - 1);
 }
 
-/** Counts one tick of a roll. At its end the player stands, or goes on with the move that is waiting. */
+/** Nothing can hurt a player who is downed, early in a dodge, or just hit. Asked after the tick's movement. */
+export function isSafe({ hp, roll, safe }: Pick<Player, "hp" | "roll" | "safe">): boolean {
+  const stage = rollStage({ roll });
+  return hp === 0 || safe > 0 || (stage >= ROLL.safe.from && stage <= ROLL.safe.to);
+}
+
+export function canRoll({ hp, roll, stamina }: Player): boolean {
+  return hp > 0 && roll === 0 && stamina >= ROLL.cost - ROLL.leniency;
+}
+
+function begin(player: Player, { seq, x, z, roll, sprint }: Move): Player {
+  const sprinting = sprint ?? player.sprinting;
+  if (!roll) return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0 };
+  // Refused for want of breath: the number still counts, so the client sees where it really went.
+  if (!canRoll(player)) return { ...player, sprinting, moveSeq: seq, moveTicks: 0 };
+  const stamina = Math.max(0, player.stamina - ROLL.cost);
+  return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, stamina, rest: STAMINA.rest };
+}
+
+/** Puts a move in line behind the others. Past TIMING.waiting of them, it no longer waits for its moment. */
+function enqueue(player: Player, { seq, x, z, roll, sprint, after }: Move): Player {
+  const isTimed = after !== undefined && player.queued.length < TIMING.waiting;
+  const waiting: QueuedMove = { seq, x, z, roll, sprint: sprint ?? player.sprinting, ...(isTimed && { after }) };
+  return { ...player, queued: [...player.queued, waiting] };
+}
+
+/** Starts a move or dodge at once, or once the dodge under way and the moves already waiting allow. */
+export function takeMove(player: Player, move: Move): Player {
+  return player.roll > 0 || player.queued.length > 0 ? enqueue(player, move) : begin(player, move);
+}
+
+/** Speeds up or slows down toward `wanted`, by no more than a tick allows. */
+function approach(velocity: Point, wanted: Point): Point {
+  const dx = wanted.x - velocity.x;
+  const dz = wanted.z - velocity.z;
+  const change = Math.hypot(dx, dz);
+  if (change <= SPEED_CHANGE_PER_TICK) return wanted;
+  const share = SPEED_CHANGE_PER_TICK / change;
+  return { x: velocity.x + dx * share, z: velocity.z + dz * share };
+}
+
+function velocityOf(player: Player): Point {
+  const { input, roll } = player;
+  const length = Math.hypot(input.x, input.z);
+  const speed = roll > 0 ? (ROLL.steps[roll - 1] ?? 0) / TICK : walkingSpeed(player);
+  const wanted = length === 0 ? STILL : { x: (input.x / length) * speed, z: (input.z / length) * speed };
+  // A dodge goes at its own speed at once; walking eases in and out.
+  return roll > 0 ? wanted : approach(player.velocity, wanted);
+}
+
+/** What part of the knockback this tick pushes. */
+function knockStep({ knock }: Player): Point {
+  if (knock.x === 0 && knock.z === 0) return STILL;
+  if (Math.hypot(knock.x, knock.z) < HIT.knockEnd) return knock;
+  return { x: knock.x * HIT.knockShare, z: knock.z * HIT.knockShare };
+}
+
+function breathe(player: Player, spent: number): Pick<Player, "stamina" | "rest"> {
+  if (spent > 0) return { stamina: Math.max(0, player.stamina - spent), rest: STAMINA.rest };
+  if (player.rest > 0) return { stamina: player.stamina, rest: player.rest - 1 };
+  return { stamina: Math.min(STAMINA.max, player.stamina + STAMINA.regain * TICK), rest: 0 };
+}
+
+/** Counts one tick of a dodge. At its end the player stands, and what waited may start. */
 function rollOn(player: Player): Player {
   if (player.roll === 0) return player;
-  if (player.roll > 1) return { ...player, roll: player.roll - 1 };
-  const landed = { ...player, roll: 0, input: STANDING };
-  return player.nextMove ? startMove(landed, player.nextMove) : landed;
+  if (player.roll < ROLL.ticks) return { ...player, roll: player.roll + 1 };
+  return { ...player, roll: 0, input: STANDING };
 }
 
-export function movePlayers(players: readonly Player[], seconds: number, solids: readonly Box[] = OBSTACLES): readonly Player[] {
-  return mapChanged(players, (player) => {
-    const rested = rest(player, seconds);
-    if (player.input.x === 0 && player.input.z === 0) return rested;
-    const speed = player.roll > 0 ? ROLL.speed : walkingSpeed(player.hp);
-    const { x, z } = walk(player, player.input, speed, seconds, solids);
-    return rollOn({ ...rested, x, z, moveTicks: player.moveTicks + 1 });
+function settleLag({ lag, lagWanted }: Player): number {
+  return Math.min(LAG.most, Math.max(0, lag + Math.max(-LAG.rate, Math.min(LAG.rate, lagWanted - lag))));
+}
+
+/** One whole tick of the move under way: walking, dodging, knockback and stamina. Waiting moves wait. */
+export function stepTick(player: Player, solids: readonly Box[] = OBSTACLES): Player {
+  const velocity = velocityOf(player);
+  const knocked = knockStep(player);
+  const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
+  const { x, z } = slide(player, by, solids);
+  const knock = { x: player.knock.x - knocked.x, z: player.knock.z - knocked.z };
+  const spent = isSprinting(player) ? STAMINA.sprint * TICK : 0;
+  const breath = breathe(player, spent);
+  const moved: Player = {
+    ...player,
+    ...breath,
+    // Run dry, Shift must be pressed again, or the bar would never fill while it is held.
+    sprinting: player.sprinting && !(spent > 0 && breath.stamina === 0),
+    x,
+    z,
+    velocity,
+    knock: knocked === player.knock ? STILL : knock,
+    moveTicks: player.moveTicks + 1,
+    safe: Math.max(0, player.safe - 1),
+    lag: settleLag(player),
+    pingCooldown: Math.max(0, player.pingCooldown - TICK),
+  };
+  return rollOn(moved);
+}
+
+/** Ticks until the first waiting move starts, counted on the grid of the move under way. Null while dodging or with none. */
+function dueIn({ queued, roll, moveTicks }: Player): number | null {
+  const next = queued[0];
+  if (!next || roll > 0) return null;
+  return Math.max(0, inMillionths((next.after ?? 0) - moveTicks));
+}
+
+/** A move started when it began: possibly between two ticks, from wherever the player was by then. */
+function startWaiting(player: Player, due: number, solids: readonly Box[]): Player {
+  const [next, ...rest] = player.queued;
+  if (!next) return player;
+  const ahead = stepTick(player, solids);
+  const at = due === 0 ? player : { ...player, x: player.x + (ahead.x - player.x) * due, z: player.z + (ahead.z - player.z) * due };
+  return begin({ ...at, queued: rest }, next);
+}
+
+/** Parts of a tick are kept in millionths, so sums like a third plus two thirds come out whole on both sides. */
+const inMillionths = (ticks: number): number => Math.round(ticks * 1e6) / 1e6;
+
+/** What started when, in ticks from the start of `advance`. */
+export interface Began {
+  readonly seq: number;
+  readonly at: number;
+}
+
+/**
+ * Plays `ticks` of time: whole ticks of each move, and every waiting move at its moment, even between ticks.
+ * The server plays one tick at a time; the client plays from the server's word up to now, with the same result.
+ */
+export function advance(player: Player, ticks: number, solids: readonly Box[] = OBSTACLES) {
+  let state = player;
+  let left = inMillionths(ticks);
+  const began: Began[] = [];
+  for (;;) {
+    const due = dueIn(state);
+    if (due !== null && due < 1 && due <= left) {
+      state = startWaiting(state, due, solids);
+      left = inMillionths(left - due);
+      began.push({ seq: state.moveSeq, at: ticks - left });
+    } else if (left >= 1) {
+      state = stepTick(state, solids);
+      left -= 1;
+    } else {
+      return { state, left, began };
+    }
+  }
+}
+
+/**
+ * One server tick of one player. A move that began between ticks leaves this player a part of a tick behind the
+ * server's clock, kept in `phase` and made up later.
+ */
+export function stepPlayer(player: Player, solids: readonly Box[] = OBSTACLES): Player {
+  const { state, left } = advance(player, 1 + player.phase, solids);
+  return { ...state, phase: left };
+}
+
+/** The parts of a player that moving changes, so a late move can be played again from a few ticks back. */
+function movementOf(player: Player): Partial<Player> {
+  const { x, z, velocity, input, sprinting, stamina, rest, roll, queued, moveSeq, moveTicks, phase, knock, safe } = player;
+  return { x, z, velocity, input, sprinting, stamina, rest, roll, queued, moveSeq, moveTicks, phase, knock, safe };
+}
+
+/** A player as they move on, with every tick of the way, so later moves can find where they were. */
+interface Replayed {
+  readonly player: Player;
+  readonly trail: readonly (readonly Player[])[];
+}
+
+/**
+ * Plays a move that arrived late from where the player was when it really began, if that was only a few ticks ago.
+ * The way there is written into the trail, since that is now where the player was.
+ */
+function startLate(world: World, player: Player, move: Move & { readonly after: number }, solids: readonly Box[]): Replayed | null {
+  const back = Math.floor(move.after);
+  const trail = world.trail ?? [];
+  // The latest tick before it began: in the move under way, or with that move still waiting.
+  const isBefore = (then: Player) =>
+    then.slot === player.slot && (then.moveSeq === player.moveSeq ? then.moveTicks <= back : then.queued.some(({ seq }) => seq === player.moveSeq));
+  const index = trail.findIndex((players) => players.some(isBefore));
+  const was = trail[index]?.find(isBefore);
+  // A hit since then is not played again.
+  if (!was || was.hp !== player.hp) return null;
+  const ways = [enqueue({ ...player, ...movementOf(was) }, move)];
+  for (let tick = 0; tick <= index; tick += 1) ways.unshift(stepPlayer(ways[0] ?? player, solids));
+  const [now, ...before] = ways;
+  const rewritten = trail.map((players, at) => {
+    const then = before[at];
+    return at > index || !then ? players : players.map((each) => (each.slot === player.slot ? { ...each, ...movementOf(then) } : each));
   });
+  return { player: { ...player, ...movementOf(now ?? player) }, trail: rewritten };
+}
+
+/**
+ * A move from the client, started at the moment it says it began on the client: one that arrived late is played
+ * from a few ticks back, and one that arrived early waits. So the client's prediction and the server agree exactly.
+ * Bending time is limited to TIMING.most ticks either way.
+ */
+export function arrive(world: World, player: Player, move: Move, solids: readonly Box[]): World {
+  const { player: moved, trail } = timed(world, player, move, solids);
+  return { ...world, players: world.players.map((each) => (each.slot === player.slot ? moved : each)), trail };
+}
+
+function timed(world: World, player: Player, move: Move, solids: readonly Box[]): Replayed {
+  const { after } = move;
+  const trail = world.trail ?? [];
+  if (after === undefined || player.roll > 0 || player.queued.length > 0) return { player: takeMove(player, move), trail };
+  const late = player.moveTicks - after;
+  // Resting its ticks may go uncounted, and it ends the same whenever it ends.
+  if (late <= 0 && isStill(player) && player.stamina === STAMINA.max) return { player: begin(player, move), trail };
+  if (late <= 0) return { player: enqueue(player, { ...move, after: Math.min(after, player.moveTicks + TIMING.most) }), trail };
+  return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move), trail };
+}
+
+/** Not moving and not about to. */
+function isStill({ input, velocity, knock, roll, queued }: Player): boolean {
+  return input.x === 0 && input.z === 0 && velocity.x === 0 && velocity.z === 0 && knock.x === 0 && knock.z === 0 && roll === 0 && queued.length === 0;
+}
+
+/** Nothing about this player would change in a tick, so snapshots can skip them. */
+function isAtRest(player: Player): boolean {
+  const { stamina, safe, pingCooldown, lag, lagWanted } = player;
+  return isStill(player) && stamina === STAMINA.max && safe === 0 && pingCooldown === 0 && lag === lagWanted;
+}
+
+/** Moves everyone on by whole ticks, so the client can predict them exactly. `seconds` is normally one tick. */
+export function movePlayers(players: readonly Player[], seconds: number, solids: readonly Box[] = OBSTACLES): readonly Player[] {
+  let moved = players;
+  for (let tick = 0; tick < Math.round(seconds * TICK_HZ); tick += 1) {
+    moved = mapChanged(moved, (player) => (isAtRest(player) ? player : stepPlayer(player, solids)));
+  }
+  return moved;
+}
+
+/** One tick of everyone's moves, remembering the last few for moves that arrive late. A dodge begun says so. */
+function moveOnce(world: World, solids: readonly Box[]): World {
+  const players = mapChanged(world.players, (player) => (isAtRest(player) ? player : stepPlayer(player, solids)));
+  const rolled: GameEvent[] = players.flatMap((player, index) =>
+    player.roll > 0 && player.moveSeq !== world.players[index]?.moveSeq ? [{ type: "rolled", slot: player.slot }] : [],
+  );
+  const trail = [world.players, ...(world.trail ?? [])].slice(0, TIMING.most + 1);
+  return { ...world, players, trail, events: [...world.events, ...rolled] };
+}
+
+/** Moves everyone on by whole ticks, as movePlayers does, and keeps what late moves need. */
+export function moveAll(world: World, seconds: number, solids: readonly Box[] = OBSTACLES): World {
+  let moved = world;
+  for (let tick = 0; tick < Math.round(seconds * TICK_HZ); tick += 1) moved = moveOnce(moved, solids);
+  return moved;
 }

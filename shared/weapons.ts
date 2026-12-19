@@ -1,7 +1,6 @@
 import { squareCenter } from "./field";
 import {
   type CropCounts,
-  type CropId,
   distance,
   type Farm,
   type GameEvent,
@@ -11,12 +10,14 @@ import {
   type Player,
   type Shot,
   type Tool,
-  total,
   type Weapon,
   type World,
 } from "./state";
+import { blockedAlong } from "./shots";
 import { CROSSBOW, MORTAR, SHOOTER, TURRET } from "./tuning";
 
+/** Less cooldown than this, in seconds, is a rounding leftover. */
+const READY = 1e-9;
 const DIRECT = { pierces: false, splash: 0, slowSeconds: 0 } as const;
 const TURRET_GUN: Gun = { ...DIRECT, ...TURRET };
 /** The only byproduct each crafted weapon takes. The Seed Shooter takes anything. */
@@ -37,16 +38,15 @@ export function gunOf(weapon: Weapon, { weapons }: Pick<Farm, "weapons">): Gun |
   return level ? { ...DIRECT, ...level } : null;
 }
 
-/** Shots left for a weapon. */
+/** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */
 export function ammoFor(weapon: Weapon, byproducts: CropCounts): number {
-  return weapon === "shooter" ? total(byproducts) : byproducts[AMMO[weapon]];
+  return weapon === "shooter" ? Number.POSITIVE_INFINITY : byproducts[AMMO[weapon]];
 }
 
-/** Uses up the weapon's own ammo, or for the Seed Shooter whatever there is most of. */
+/** Uses up the weapon's own ammo. The Seed Shooter spends nothing, so what the farm grew is kept for the others. */
 function spendAmmo(weapon: Weapon, byproducts: CropCounts): CropCounts {
-  const [most] = (Object.entries(byproducts) as [CropId, number][]).sort(([, a], [, b]) => b - a);
-  const crop = weapon === "shooter" ? most?.[0] : AMMO[weapon];
-  return crop ? { ...byproducts, [crop]: byproducts[crop] - 1 } : byproducts;
+  if (weapon === "shooter") return byproducts;
+  return { ...byproducts, [AMMO[weapon]]: byproducts[AMMO[weapon]] - 1 };
 }
 
 /** Meters a shot flies if nothing stops it. The mortar lands where the player aims. */
@@ -55,7 +55,16 @@ export function flightDistance(weapon: Weapon, aimDistance: number): number {
   return weapon === "crossbow" ? CROSSBOW.range : SHOOTER.range;
 }
 
-function shotFrom({ slot, x, z, angle, aimDistance }: Player, weapon: Weapon, gun: Gun): Shot {
+/** Meters this player's shot flies if no enemy stops it: to the end of its range, or to the first oak, boulder or hay in the way. */
+export function shotReach({ x, z, angle, aimDistance }: Pick<Player, "x" | "z" | "angle" | "aimDistance">, weapon: Weapon): number {
+  const meters = flightDistance(weapon, aimDistance);
+  if (weapon === "mortar") return meters;
+  const blocked = blockedAlong({ x, z }, { x: x + Math.cos(angle) * meters, z: z + Math.sin(angle) * meters });
+  return meters * (blocked ?? 1);
+}
+
+function shotFrom(player: Player, weapon: Weapon, gun: Gun): Shot {
+  const { slot, x, z, angle, aimDistance } = player;
   const meters = flightDistance(weapon, aimDistance);
   const seconds = weapon === "mortar" ? MORTAR.flightSeconds : meters / (weapon === "crossbow" ? CROSSBOW : SHOOTER).speed;
   return { slot, gun, x, z, angle, speed: meters / seconds, seconds, struck: [] };
@@ -66,7 +75,8 @@ export function pullTriggers(world: World, seconds: number): World {
   const shots: Shot[] = [];
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
-    const cooldown = Math.max(0, player.cooldown - seconds);
+    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
+    const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
     const { slot, x, z, angle, tool: weapon } = player;
     const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
     const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0;
@@ -75,7 +85,7 @@ export function pullTriggers(world: World, seconds: number): World {
     }
     farm = { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) };
     shots.push(shotFrom(player, weapon, gun));
-    events.push({ type: "shot", slot, weapon, x, z, angle, distance: flightDistance(weapon, player.aimDistance) });
+    events.push({ type: "shot", slot, weapon, x, z, angle, distance: shotReach(player, weapon) });
     return { ...player, tapped: false, cooldown: gun.cooldown };
   });
   if (players === world.players) return world;

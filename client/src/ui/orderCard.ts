@@ -1,15 +1,13 @@
-import { isOrderMet } from "../../../shared/economy";
+import { vanHasLeft } from "../../../shared/bell";
+import { isOrderMet, vanArrives } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { DishId } from "../../../shared/state";
 import { DISH_NAMES } from "../names";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
-import { orderLines, orderNews, showsResult, tipFor, type VanStatus, vanStatus } from "./order";
+import { orderLines, showsResult, tipFor, type VanStatus, vanStatus } from "./order";
 import { clockText } from "./sky";
 import { createStreak } from "./streak";
-
-/** How long the whole card stays after something on it changed, in milliseconds. */
-const READ_MS = 6000;
 
 /** One ring for each dish ordered, ticked for each one handed over. */
 function ticksFor(needed: number, done: number): readonly HTMLElement[] {
@@ -106,14 +104,14 @@ export function createOrderCard() {
   const drawVan = createVan(card);
   const drawBrief = createBrief();
   const drawStreak = createStreak(element("#order-whole", HTMLElement));
-  let readUntil = 0;
-  const notice = onChange<string>(() => (readUntil = performance.now() + READ_MS));
   const drawSettledStreak = createStreak(settled);
 
-  return (view: View, secondsLeft: number): void => {
-    const van = vanStatus(view.phase, secondsLeft);
+  /** `isOpen` shows the whole card instead of its one line. */
+  return (view: View, secondsLeft: number, isOpen: boolean): void => {
+    const hasLeft = vanHasLeft(view);
+    const van = vanStatus(view.phase, secondsLeft, hasLeft, vanArrives(view));
     card.hidden = van.kind === "away";
-    settled.hidden = !showsResult(view.phase, secondsLeft);
+    settled.hidden = !showsResult(view.phase, secondsLeft, hasLeft);
     if (!settled.hidden) {
       const met = view.report.orderMet === true;
       settled.classList.toggle("met", met);
@@ -123,8 +121,7 @@ export function createOrderCard() {
     if (card.hidden) return;
     drawLines(view);
     drawBrief(view, van);
-    notice(orderNews(view, van));
-    card.classList.toggle("brief", performance.now() > readUntil);
+    card.classList.toggle("brief", !isOpen);
     drawVan(view, van);
     drawStreak(view);
     stamp.hidden = !isOrderMet(view);

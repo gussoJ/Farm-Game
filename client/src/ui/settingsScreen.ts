@@ -1,5 +1,6 @@
 import type { Quality, SettingsStore } from "../settings";
 import { element, setText } from "./elements";
+import { lessonMemory } from "./learned";
 import { openScreen } from "./screen";
 
 const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
@@ -9,12 +10,14 @@ const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: stri
   { keys: ["W", "A", "S", "D"], does: "Move" },
   { keys: ["Mouse"], does: "Aim" },
   { keys: ["Left click"], does: "Use a tool, shoot, build or pick up" },
-  { keys: ["Space"], does: "Roll, safe from bites" },
-  { keys: ["E"], does: "Interact. Hold to chop or mend" },
+  { keys: ["Shift"], does: "Run" },
+  { keys: ["Space"], does: "Dodge, safe from attacks" },
+  { keys: ["E"], does: "Interact. Hold to chop, mend or ring the bell" },
   { keys: ["F"], does: "Show your partner a spot" },
   { keys: ["1", "2", "3", "4"], does: "Seeds, water, weapon, build" },
   { keys: ["1", "3", "4"], does: "Press again for the next one" },
   { keys: ["Q"], does: "Switch recipe at the cutting board and the workbench" },
+  { keys: ["Tab"], does: "Open the whole order" },
   { keys: ["Esc"], does: "Settings" },
   { keys: ["F3"], does: "Debug numbers" },
 ];
@@ -74,6 +77,7 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   bindVolume("music", settings);
   bindVolume("effects", settings);
   bindShake(settings);
+  bindLessons();
   bindQuality(settings);
   return {
     /** Tells the screen which farm is open, or null on the title. */
@@ -94,6 +98,24 @@ function bindVolume(name: "music" | "effects", settings: SettingsStore): void {
     slider.style.setProperty("--level", slider.value);
     setText(level, percent);
   });
+}
+
+/** Off skips every lesson. On starts them all over. */
+function bindLessons(): void {
+  const toggle = element("#lessons", HTMLInputElement);
+  const state = element("#lessons-state", HTMLElement);
+  const memory = lessonMemory();
+  const draw = () => {
+    toggle.checked = !memory.hasLearnedAll();
+    setText(state, toggle.checked ? "On" : "Off");
+  };
+  toggle.addEventListener("change", () => {
+    if (toggle.checked) memory.forget();
+    else memory.learnAll();
+    draw();
+  });
+  element("#settings", HTMLDialogElement).addEventListener("toggle", draw);
+  draw();
 }
 
 function bindShake(settings: SettingsStore): void {

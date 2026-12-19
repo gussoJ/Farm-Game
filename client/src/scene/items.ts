@@ -8,7 +8,7 @@ import { wholeTurret } from "./buildPreview";
 /** Small things that move between hands, stoves, board, crate, workbench and van. */
 const KINDS = [
   ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
-  ...(["Pot", "WateringCan", "BigWateringCan", "SeedBag", "SoupTop", "SauceTop"] as const),
+  ...(["Pot", "WateringCan", "BigWateringCan", "Knife", "SeedBag", "SoupTop", "SauceTop"] as const),
   ...(["Crossbow", "CrossbowII", "CrossbowIII", "CarrotBolt", "Mortar", "MortarII", "MortarIII", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number];

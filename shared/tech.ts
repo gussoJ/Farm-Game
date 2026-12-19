@@ -1,6 +1,7 @@
-import { squareCenter, tileAt } from "./field";
+import { isShopOpen } from "./economy";
+import { squareCenter, tileAt, tileCenter } from "./field";
 import type { Farm, GameEvent, Pot, Slot, TechId, World } from "./state";
-import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, FIELD_COLUMNS, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH } from "./tuning";
+import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, TILE_SIZE } from "./tuning";
 
 type Owned = Pick<Farm, "tech">;
 
@@ -10,7 +11,7 @@ export function techTier({ tech }: Owned): number {
 }
 
 export function canBuyTech({ phase, money, tech }: Pick<Farm, "phase" | "money" | "tech">, id: TechId): boolean {
-  return phase === "morning" && tech[id] < TECH[id].limit && money >= TECH[id].price;
+  return isShopOpen(phase) && tech[id] < TECH[id].limit && money >= TECH[id].price;
 }
 
 export function buyTech(world: World, slot: Slot, id: TechId): World {
@@ -42,17 +43,15 @@ export function heatPot(pot: Pot, seconds: number, { tech }: Owned): Pot {
   return { ...pot, seconds: pot.seconds + cooked };
 }
 
-/** The tiles a sprinkler on this square waters. */
+/** The tiles a sprinkler on this square waters: its own and those around it in the same plot. */
 export function sprinkledTiles(square: number, tileCount: number): readonly number[] {
-  const middle = tileAt(squareCenter(square));
-  if (middle === null) return [];
-  const column = middle % FIELD_COLUMNS;
-  const row = Math.floor(middle / FIELD_COLUMNS);
-  return Array.from({ length: tileCount }, (_, tile) => tile).filter(
-    (tile) =>
-      Math.abs((tile % FIELD_COLUMNS) - column) <= SPRINKLER_REACH &&
-      Math.abs(Math.floor(tile / FIELD_COLUMNS) - row) <= SPRINKLER_REACH,
-  );
+  const middle = squareCenter(square);
+  if (tileAt(middle) === null) return [];
+  const reach = (SPRINKLER_REACH + 0.5) * TILE_SIZE;
+  return Array.from({ length: tileCount }, (_, tile) => tile).filter((tile) => {
+    const { x, z } = tileCenter(tile);
+    return Math.abs(x - middle.x) < reach && Math.abs(z - middle.z) < reach;
+  });
 }
 
 /** Wets the soil around every sprinkler, planted or not, so whatever is planted there later that day is watered too. */

@@ -1,8 +1,10 @@
+import { canRing } from "./bell";
 import { craft } from "./crafting";
+import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
 import { isReady, tileCenter } from "./field";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
-import { canRoll, startMove, startRoll } from "./movement";
+import { arrive } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
@@ -17,23 +19,32 @@ import {
   type Recipe,
   type Slot,
   type TechId,
+  type Tile,
   type Tool,
   type World,
 } from "./state";
-import { pickUp, place, wallToRepair } from "./structures";
+import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
-import { CROPS, PLAYER_SLOTS, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
+import { CROPS, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TILE_REACH, WELL, WELL_REACH } from "./tuning";
 import { ammoFor, gunOf, isWeapon } from "./weapons";
 
+/** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
+interface Seen {
+  readonly seen?: number;
+}
+
 export type Action =
-  /** `seq` counts up, so the client can match server positions to its own prediction. */
-  | ({ readonly type: "move" | "roll"; readonly seq: number } & MoveInput)
+  /**
+   * `seq` counts up, so the client can match server positions to its own prediction. `sprint`: Shift is held.
+   * `after`: ticks into the move before at which this one began on the client.
+   */
+  | ({ readonly type: "move" | "roll"; readonly seq: number; readonly sprint?: boolean; readonly after?: number } & MoveInput & Seen)
   /** `distance` is how many meters away the player points. */
-  | { readonly type: "aim"; readonly angle: number; readonly distance: number }
+  | ({ readonly type: "aim"; readonly angle: number; readonly distance: number } & Seen)
   | { readonly type: "tool"; readonly tool: Tool }
   | { readonly type: "use"; readonly tool: "seeds"; readonly tile: number; readonly crop: CropId }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
-  | { readonly type: "shoot"; readonly down: boolean }
+  | ({ readonly type: "shoot"; readonly down: boolean } & Seen)
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
@@ -49,7 +60,7 @@ type Work = Extract<Action, { type: "use" | "shoot" | "interact" | "craft" | "pl
 
 export type Interaction =
   | KitchenUse
-  | { readonly kind: "revive" | "refill" }
+  | { readonly kind: "revive" | "refill" | "bell" }
   | { readonly kind: "harvest"; readonly tile: number }
   | { readonly kind: "repair"; readonly wall: number };
 
@@ -78,11 +89,16 @@ function plant(world: World, player: Player, index: number, crop: CropId): World
   };
 }
 
+const isThirsty = (tile: Tile | undefined): boolean => tile?.crop != null && !tile.watered && !isReady(tile);
+
+/** One pour waters the tile pointed at and the one behind it, seen from the player. */
 function water(world: World, player: Player, index: number): World {
-  const tile = world.farm.tiles[index];
-  if (!tile?.crop || tile.watered || isReady(tile) || player.water === 0 || !canReach(player, index)) return world;
-  const wet = { ...world, farm: { ...world.farm, tiles: changeTile(world, index, { ...tile, watered: true }) } };
-  return changePlayer(wet, player, { water: player.water - 1 }, { type: "watered", slot: player.slot, tile: index });
+  if (player.water === 0 || !canReach(player, index)) return world;
+  const wetted = [index, tileBehind(player, index)].filter((each): each is number => each !== null && isThirsty(world.farm.tiles[each]));
+  if (wetted.length === 0) return world;
+  const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
+  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile }));
+  return changePlayer({ ...world, farm: { ...world.farm, tiles } }, player, { water: player.water - 1 }, ...events);
 }
 
 function harvest(world: World, player: Player, index: number): World {
@@ -110,6 +126,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
   if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
+  if (canRing(world, player)) return { kind: "bell" };
   const target = tile === null ? undefined : world.farm.tiles[tile];
   if (tile !== null && target && isReady(target) && canReach(player, tile)) return { kind: "harvest", tile };
   const wall = world.farm.phase === "morning" ? null : wallToRepair(world.farm, player);
@@ -124,6 +141,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
       return changePlayer(world, player, { reviving: true });
     case "refill":
       return changePlayer(world, player, { water: canSize(world.farm) }, { type: "refilled", slot: player.slot });
+    case "bell":
+      return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
     case "harvest":
       return harvest(world, player, interaction.tile);
     case "repair":
@@ -139,7 +158,8 @@ function shoot(world: World, player: Player): World {
   const { tool, slot } = player;
   if (!isWeapon(tool) || !gunOf(tool, world.farm)) return world;
   return ammoFor(tool, world.farm.byproducts) > 0
-    ? changePlayer(world, player, { firing: true, tapped: true })
+    ? // A click is remembered only if the weapon is nearly ready.
+      changePlayer(world, player, { firing: true, tapped: player.cooldown <= SHOT_BUFFER })
     : changePlayer(world, player, {}, { type: "empty", slot });
 }
 
@@ -164,10 +184,19 @@ function work(world: World, player: Player, action: Work): World {
   }
 }
 
-function roll(world: World, player: Player, move: Extract<Action, { type: "move" | "roll" }>): World {
-  if (canRoll(player)) return changePlayer(world, player, startRoll(player, move), { type: "rolled", slot: player.slot });
-  // Refused, but the number still counts, so the client sees where it really went.
-  return player.roll > 0 ? world : changePlayer(world, player, { moveSeq: move.seq, moveTicks: 0 });
+/** Moves and dodges. A dodge that starts at once is worth a sound; one that waits for the dodge under way is not. */
+function move(world: World, player: Player, { type, seq, x, z, sprint, after }: Extract<Action, { type: "move" | "roll" }>): World {
+  const wanted = { seq, x, z, roll: type === "roll", ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+  const arrived = arrive(world, player, wanted, solidsOf(world.farm));
+  const moved = arrived.players.find(({ slot }) => slot === player.slot);
+  const rolled = moved !== undefined && moved.roll > 0 && moved.moveSeq !== player.moveSeq;
+  return rolled ? { ...arrived, events: [...arrived.events, { type: "rolled", slot: player.slot }] } : arrived;
+}
+
+/** Stops whatever interact was held for. */
+function letGo(world: World, player: Player): World {
+  const released = changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+  return world.farm.bell?.slot === player.slot ? { ...released, farm: { ...released.farm, bell: null } } : released;
 }
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
@@ -177,9 +206,8 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
 
   switch (action.type) {
     case "move":
-      return changePlayer(world, player, startMove(player, action));
     case "roll":
-      return roll(world, player, action);
+      return move(world, player, action);
     case "aim":
       return changePlayer(world, player, { angle: action.angle, aimDistance: action.distance });
     case "tool":
@@ -197,7 +225,7 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });
     case "interact":
-      return action.down ? work(world, player, action) : changePlayer(world, player, { reviving: false, chopping: null, repairing: null });
+      return action.down ? work(world, player, action) : letGo(world, player);
     default:
       return work(world, player, action);
   }

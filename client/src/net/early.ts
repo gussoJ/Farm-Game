@@ -1,7 +1,6 @@
 import { type Action, applyAction } from "../../../shared/actions";
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, World } from "../../../shared/state";
-import { flightDistance, isWeapon } from "../../../shared/weapons";
 import { worldOf } from "./farmClient";
 
 /**
@@ -11,6 +10,12 @@ import { worldOf } from "./farmClient";
 const WAIT_MS = { least: 1000, most: 4000 } as const;
 /** How many round trips an answer may take. */
 const WAIT_PINGS = 4;
+/**
+ * Work held for, such as chopping, is believed for a shorter time: a refusal (a partner took the board first) is
+ * otherwise shown as progress the server does not have. In milliseconds, and round trips.
+ */
+const STARTED_MS = { least: 300, most: 1000 } as const;
+const STARTED_PINGS = 2;
 
 interface Guess {
   readonly action: Action;
@@ -19,6 +24,10 @@ interface Guess {
   readonly at: Point;
   readonly madeAt: number;
 }
+
+/** Work that goes on for as long as the key is held: chopping, mending a wall, helping a partner up. It causes no event when it starts. */
+const isBusy = (player: Player | undefined): boolean => player !== undefined && (player.chopping !== null || player.repairing !== null || player.reviving);
+const ownIn = ({ players }: { readonly players: readonly Player[] }, slot: Player["slot"]) => players.find((each) => each.slot === slot);
 
 function isSame(a: GameEvent | undefined, b: GameEvent): boolean {
   if (a?.type !== b.type) return false;
@@ -31,23 +40,19 @@ function moveTo(world: World, slot: Player["slot"], { x, z }: Point): World {
   return { ...world, players: world.players.map((each) => (each.slot === slot ? { ...each, x, z } : each)) };
 }
 
-/** The shot leaves on the server's next step, so it is not an event of the action itself. */
-function firstShot(world: World, { slot }: Player, action: Action): GameEvent | undefined {
-  const player = world.players.find((each) => each.slot === slot);
-  if (action.type !== "shoot" || !player?.tapped || player.cooldown > 0 || !isWeapon(player.tool)) return undefined;
-  const { tool: weapon, x, z, angle, aimDistance } = player;
-  return { type: "shot", slot, weapon, x, z, angle, distance: flightDistance(weapon, aimDistance) };
-}
-
 /**
  * Shows a player's own actions before the server's answer, by asking the shared rules what they will do.
  * The server stays in charge: what it refuses is dropped again. `ping` is the round trip in milliseconds, if known.
  */
 export function createEarly(ping: () => number | null = () => null) {
   let guesses: readonly Guess[] = [];
+  /** The key went down to start such work, and the server has not said so yet. */
+  let started: Omit<Guess, "event"> | null = null;
   const forgetOld = (now: number) => {
     const wait = Math.min(WAIT_MS.most, Math.max(WAIT_MS.least, (ping() ?? WAIT_MS.most) * WAIT_PINGS));
     if (guesses.some(({ madeAt }) => now - madeAt > wait)) guesses = guesses.filter(({ madeAt }) => now - madeAt <= wait);
+    const startedWait = Math.min(STARTED_MS.most, Math.max(STARTED_MS.least, (ping() ?? STARTED_MS.most) * STARTED_PINGS));
+    if (started && now - started.madeAt > startedWait) started = null;
   };
 
   /** Does every unanswered action on top of what the server last said. */
@@ -65,11 +70,20 @@ export function createEarly(ping: () => number | null = () => null) {
       forgetOld(now);
       const before = moveTo(replay(view, self), self.slot, self);
       const after = applyAction(before, self.slot, action);
-      const caused = after.events.length > before.events.length ? after.events.at(-1) : firstShot(after, self, action);
-      const isSecondShot = caused?.type === "shot" && guesses.some(({ event }) => event.type === "shot");
-      if (!caused || isSecondShot) return null;
+      if (action.type === "interact") {
+        const isStarting = action.down && !isBusy(ownIn(before, self.slot)) && isBusy(ownIn(after, self.slot));
+        started = isStarting ? { action, at: { x: self.x, z: self.z }, madeAt: now } : null;
+      }
+      const caused = after.events.length > before.events.length ? after.events.at(-1) : undefined;
+      if (!caused) return null;
       guesses = [...guesses, { action, event: caused, at: { x: self.x, z: self.z }, madeAt: now }];
       return caused;
+    },
+
+    /** A shot the player's own trigger already showed. The server's copy of it is then not shown again. */
+    fired(event: Extract<GameEvent, { type: "shot" }>, now: number): void {
+      forgetOld(now);
+      guesses = [...guesses, { action: { type: "shoot", down: true }, event, at: { x: event.x, z: event.z }, madeAt: now }];
     },
 
     /** True if this event from the server was already shown. Each one counts once. */
@@ -83,14 +97,18 @@ export function createEarly(ping: () => number | null = () => null) {
     /** The farm with the player's own unanswered actions already done. */
     apply(view: View, self: Player, now: number): View {
       forgetOld(now);
-      if (guesses.length === 0) return view;
-      const { farm, players } = moveTo(replay(view, self), self.slot, self);
+      if (isBusy(self)) started = null;
+      if (guesses.length === 0 && !started) return view;
+      const replayed = replay(view, self);
+      const working = started ? applyAction(moveTo(replayed, self.slot, started.at), self.slot, started.action) : replayed;
+      const { farm, players } = moveTo(working, self.slot, self);
       return { ...view, ...farm, players };
     },
 
     /** Needed on rejoining, when old actions will never be answered. */
     clear(): void {
       guesses = [];
+      started = null;
     },
   };
 }

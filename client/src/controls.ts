@@ -12,12 +12,14 @@ import {
   type Point,
   type Recipe,
   type Tool,
+  type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
 import { AIM_HZ, PLAYER_SLOTS, TILE_REACH } from "../../shared/tuning";
-import { isWeapon } from "../../shared/weapons";
+import { ammoFor, gunOf, isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
+import { createTrigger } from "./net/trigger";
 import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
 import { aimAt, type PointedAt, standingAt } from "./pointing";
 import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
@@ -69,6 +71,15 @@ export interface Pointing {
   readonly craft: Recipe | null;
   /** Where the thing in hand would go, while building. */
   readonly build: BuildSpot | null;
+  /** The player's own shot went off this frame, as the server will fire it too. */
+  readonly fired: boolean;
+}
+
+/** Whether a shot would go off now: not mid-dodge, not with hands full, and with ammo left. */
+function canFire(view: View, self: Player, weapon: Weapon): boolean {
+  const isOpen = view.phase !== "morning" && view.players.length === PLAYER_SLOTS.length;
+  const isFree = self.hp > 0 && self.roll === 0 && !self.carrying && !self.chopping;
+  return isOpen && isFree && ammoFor(weapon, view.byproducts) > 0;
 }
 
 function canCraftHere(view: View, self: Player): boolean {
@@ -117,6 +128,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   let lastUse = { tool: "", tile: -1, at: 0 };
   let paused = false;
   let tooFarUntil = 0;
+  const trigger = createTrigger();
 
   const shoot = (down: boolean) => {
     if (shooting === down) return;
@@ -137,6 +149,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   const pick = (next: Tool) => {
     if (next === tool) return;
     shooting = false;
+    trigger.release();
     tool = next;
     remembered.set(slotOf(tool), tool);
     send({ type: "tool", tool });
@@ -154,6 +167,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   };
   const releaseAll = () => {
     mouseHeld = false;
+    trigger.release();
     shoot(false);
     releaseInteract();
   };
@@ -164,9 +178,11 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     pointer = { x: event.clientX, y: event.clientY };
     mouseHeld = true;
     clicked = true;
+    if (isWeapon(tool) && !paused) trigger.press(performance.now());
   }, { signal });
   window.addEventListener("pointerup", () => {
     mouseHeld = false;
+    trigger.release();
   }, { signal });
   window.addEventListener("blur", releaseAll, { signal });
   // The browser can take over mid-press, and then never reports the release.
@@ -264,6 +280,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     pickDish: (next: DishId): void => {
       chosenDish = next;
     },
+    /** The trigger is held. A sprint stops while it is. */
+    isShooting: (): boolean => shooting,
     /** Takes up whatever the player held before the page was closed. */
     takeUp(held: Tool): void {
       tool = held;
@@ -303,9 +321,12 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       let highlight: number | null = null;
       const build = buildSpot(view, self, pointed);
       if (build && working) useBuildSpot(build, pressed, now);
+      let fired = false;
       if (isWeapon(tool)) {
         if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         else shoot(false);
+        const gun = gunOf(tool, view);
+        fired = gun !== null && trigger.frame(now, canFire(view, self, tool), gun.cooldown);
       } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
         const use: Action & { type: "use" } =
           tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
@@ -345,7 +366,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
       const prompt = now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt };
+      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt, fired };
     },
   };
 }

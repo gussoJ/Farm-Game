@@ -444,6 +444,19 @@ export const SOUNDS = named({
       { wave: "noise", at: strike * 1.3, fall: 0.03, gain: gain * 0.2, filter: { type: "band", at: 1200, q: 1 } },
     ]),
   },
+  bellRung: {
+    note: "A small iron bell on the well, struck twice. The evening starts now.",
+    level: -21,
+    voices: 1,
+    carries: true,
+    // Iron rings out of tune with itself: partials at odd ratios, the clang dying first.
+    source: [0, 0.32].flatMap((at, strike): readonly Layer[] => [
+      ...ring(880, 1.4, at, strike ? 0.8 : 1),
+      { wave: "sine", pitch: 880 * 2.76, at, fall: 0.5, gain: 0.22 },
+      { wave: "sine", pitch: 880 * 5.4, at, fall: 0.18, gain: 0.1 },
+      { wave: "noise", at, fall: 0.02, gain: 0.35, filter: { type: "band", at: 3200, q: 1.2 } },
+    ]),
+  },
   night: {
     note: "Two low notes rubbing against each other. Something is in the grass.",
     level: -24,
@@ -566,11 +579,122 @@ export const SOUNDS = named({
       ...note(1047, 0.42, 0.8, 0.5),
     ],
   },
-  noMoney: {
-    note: "Two low wooden thuds. No, but no hard feelings.",
-    level: -28,
+  switched: {
+    note: "Something wooden taken off its hook.",
+    level: -36,
+    voices: 2,
+    source: [...knock(440, 0, 0.6), ...knock(262, 0.045, 0.5)],
+  },
+  bitten: {
+    note: "A dull bump and a short drop. Ouch, but nobody is hurt.",
+    level: -30,
     voices: 1,
-    source: [...knock(196, 0), ...note(233, 0, 0.14, 0.7), ...knock(155, 0.14), ...note(185, 0.14, 0.22, 0.7)],
+    source: [...knock(147, 0), { wave: "triangle", pitch: [392, 208], fall: 0.16, gain: 0.8 }, ...note(156, 0.03, 0.18, 0.5)],
+  },
+
+  // --- Attacks, waves and running ---
+  windup: {
+    note: "A slow wet creak, rising: something is gathering itself. Leave its lane now.",
+    level: -27,
+    voices: 3,
+    source: [
+      { wave: "saw", pitch: [70, 95, 150], attack: 0.15, hold: 0.35, fall: 0.15, filter: { type: "band", at: [500, 900], q: 2.5 }, vibrato: { hertz: 13, depth: 0.08 } },
+      { wave: "noise", attack: 0.2, hold: 0.3, fall: 0.12, gain: 0.35, filter: { type: "band", at: [600, 1300], q: 1.5 } },
+    ],
+  },
+  lunged: {
+    note: "A wet whoosh forward that ends in a slap on the soil.",
+    level: -29,
+    voices: 3,
+    source: [
+      { wave: "noise", attack: 0.06, fall: 0.18, filter: { type: "band", at: [500, 1800], q: 0.9 } },
+      { wave: "noise", at: 0.28, fall: 0.1, gain: 1.1, filter: { type: "band", at: [1400, 500], q: 1 } },
+      { wave: "sine", pitch: [220, 90], at: 0.28, fall: 0.1, gain: 0.5 },
+    ],
+  },
+  interrupted: {
+    note: "A soft bonk and a squelch: knocked clean out of its windup.",
+    level: -28,
+    source: [...knock(196, 0, 0.8), { wave: "noise", at: 0.04, fall: 0.12, gain: 0.8, filter: { type: "band", at: [1200, 500], q: 1.1 } }],
+  },
+  marked: {
+    note: "One sharp, high caw from a bird hanging still: that crop is mine.",
+    level: -23,
+    voices: 2,
+    source: caw(0, 760, 0.24),
+  },
+  dived: {
+    note: "A falling whistle of air, fast. Out of the ring.",
+    level: -26,
+    voices: 2,
+    source: [
+      { wave: "sine", pitch: [1900, 700], attack: 0.03, hold: 0.12, fall: 0.15, gain: 0.5 },
+      { wave: "noise", attack: 0.05, hold: 0.1, fall: 0.15, filter: { type: "band", at: [3000, 900], q: 2 } },
+    ],
+  },
+  stole: {
+    note: "A rip of leaves and a pleased little caw. It has one of yours.",
+    level: -24,
+    voices: 2,
+    source: [
+      { wave: "noise", fall: 0.1, gain: 1.1, filter: { type: "band", at: [2400, 900], q: 0.9 } },
+      ...caw(0.12, 640, 0.08, 0.8),
+    ],
+  },
+  dropped: {
+    note: "Got it back: a bump and two bright notes going up.",
+    level: -23,
+    source: [...knock(220, 0, 0.7), ...note(784, 0.06, 0.2, 0.8), ...note(1175, 0.14, 0.4, 0.9)],
+  },
+  escaped: {
+    note: "A caw, far off and fading. That crop is gone.",
+    level: -31,
+    source: [...caw(0, 520, 0.16, 0.8), ...note(311, 0.1, 0.5, 0.5)],
+  },
+  hurt: {
+    note: "A hard thump and a sinking note. That one got you.",
+    level: -26,
+    voices: 1,
+    source: [
+      { wave: "sine", pitch: [180, 60], fall: 0.18, gain: 1.1 },
+      { wave: "noise", fall: 0.1, gain: 0.8, filter: { type: "low", at: 1100 } },
+      { wave: "triangle", pitch: [330, 220], at: 0.05, fall: 0.25, gain: 0.6 },
+    ],
+  },
+  nightKind: {
+    note: "Three low drum knocks: tonight is a night of its own.",
+    level: -28,
+    carries: true,
+    source: [0, 0.22, 0.44].flatMap((at): readonly Layer[] => [...knock(98, at, 0.6), { wave: "sine", pitch: [90, 60], at, attack: 0.01, hold: 0.06, fall: 0.4 }]),
+  },
+  waveComing: {
+    note: "One long low farm horn, from the side they come from. Get ready.",
+    level: -21,
+    carries: true,
+    source: [
+      { wave: "saw", pitch: [110, 131, 131, 123], attack: 0.15, hold: 0.7, fall: 0.4, filter: { type: "low", at: 900, q: 1.2 } },
+      { wave: "triangle", pitch: [220, 262, 262, 247], attack: 0.15, hold: 0.7, fall: 0.4, gain: 0.4 },
+    ],
+  },
+  waveCame: {
+    note: "Two short horn blasts: they are here.",
+    level: -22,
+    carries: true,
+    source: [0, 0.24].flatMap((at): readonly Layer[] => [
+      { wave: "saw", pitch: 147, at, attack: 0.02, hold: 0.12, fall: 0.08, filter: { type: "low", at: 1100, q: 1.2 } },
+      { wave: "triangle", pitch: 294, at, attack: 0.02, hold: 0.12, fall: 0.08, gain: 0.4 },
+    ]),
+  },
+  stepSprint: {
+    note: "A quick scuff under a running foot, laid over the usual step.",
+    level: -38,
+    voices: 2,
+    source: [{ wave: "noise", attack: 0.01, fall: 0.08, filter: { type: "band", at: [1400, 700], q: 0.8 } }],
+  },
+  winded: {
+    note: "A puff of breath out, then nothing: no running or rolling for a moment.",
+    level: -30,
+    source: [{ wave: "noise", attack: 0.03, hold: 0.08, fall: 0.25, filter: { type: "band", at: [1100, 700], q: 1.2 } }, ...note(220, 0.05, 0.25, 0.3)],
   },
 });
 

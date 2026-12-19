@@ -1,22 +1,8 @@
 import { flyShots } from "./shots";
 import { distance, type GameEvent, mapChanged, type Player, type World } from "./state";
 import { stepRepairs } from "./structures";
-import { PLAYER_MAX_HP, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP, SLUG } from "./tuning";
+import { PLAYER_MAX_HP, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP } from "./tuning";
 import { fireTurrets, pullTriggers } from "./weapons";
-
-function bite(world: World, seconds: number): World {
-  const events: GameEvent[] = [];
-  const players = mapChanged(world.players, (player) => {
-    if (player.hp === 0 || player.roll > 0) return player;
-    const biting = world.farm.slugs.filter((slug) => !slug.full && distance(slug, player) <= SLUG.radius).length;
-    if (biting === 0) return player;
-    const hp = Math.max(0, player.hp - biting * SLUG.biteDamage * seconds);
-    if (hp > 0) return { ...player, hp };
-    events.push({ type: "downed", slot: player.slot });
-    return { ...player, hp, firing: false, tapped: false, reviving: false, chopping: null, repairing: null };
-  });
-  return players === world.players ? world : { ...world, players, events: [...world.events, ...events] };
-}
 
 function revive(world: World, seconds: number): World {
   const events: GameEvent[] = [];
@@ -36,5 +22,5 @@ function revive(world: World, seconds: number): World {
 
 export function stepCombat(world: World, seconds: number): World {
   const shot = flyShots(fireTurrets(pullTriggers(world, seconds), seconds), seconds);
-  return stepRepairs(revive(bite(shot, seconds), seconds), seconds);
+  return stepRepairs(revive(shot, seconds), seconds);
 }

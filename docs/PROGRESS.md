@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-16. Current stage: M3 is live and waits for a playtest. M4, polish, is next.
+Last updated: 2026-12-16. Current stage: M3 is live. Phase 1 of the owner's new direction is being built.
 
 ## Done
 
@@ -73,7 +73,7 @@ Still needed before M2 is finished:
 * Done: two code reviews and an 11-day play-test by an agent, with the bugs and the confusing first-day moments fixed.
 * Left from that play-test, to be done along with M3 and M4: the news sign can cover your own farmer, signs pile up on very small screens, text at 200% does not enlarge the HUD, soup and pie icons are easy to mix up, the slug is too smooth, the order card is big, the barn path and the van's gateway look open but are not, a downed player slides.
 * Playtest by both players. Nobody has heard the sounds yet; they were only measured.
-* Music for day and night. The user picks it. Its place is ready in `client/src/audio/music.ts`.
+* Music for day and night: done in M4.
 
 ## In progress: M3, defense
 
@@ -92,9 +92,13 @@ Still needed before M3 is finished:
 
 * Playtest by both players.
 
+## In progress: phase 1 of the new direction
+
+On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. Phase 1 is described in `docs/PHASE1.md`. It is built on the branch `phase-1`, which also holds what was done for M4: music, instant feedback, faster pictures on slow laptops and smoother animation.
+
 ## Next
 
-* M4, polish. Gaps against the brief: music (the user picks it), a performance pass on integrated graphics, and the looks listed under Known issues.
+* Phases 2 to 5 of `docs/DIRECTION.md`, one branch and one pull request each, without asking in between.
 
 ## Decisions
 
@@ -137,7 +141,16 @@ Still needed before M3 is finished:
   * While no enemy is on the farm, the next ones come within 5 seconds. Simulated pairs lose no more crops than before.
   * Slugs go around turrets, unless there is no room.
   * A slug that has eaten goes home, and chews its way out if it has been walled in. Worth watching in a playtest.
+* 2026-12-16, icons: drawn from the game's own models (`tools/models/icons.mjs`) instead of Kenney's, because kenney.nl refuses scripts and these match the world. Kenney's sounds are not used either, for the same reason: every sound is made by code.
 * Taking a deployed version back: farms saved by the newer version cannot be read by the older one. The save from before the upgrade is kept on the server as `save-before-version-N`. Going back from M3 to M2 would mean copying `save-before-version-3` over `save` for each farm, and losing what was played since.
+
+## Music
+
+Picked by the user on 2026-12-16 and downloaded by hand, because OpenGameArt refuses scripts. Both are listed there as CC0, so they may be used for anything.
+
+* Day: "Menu Music" by mrpoly (`awesomeness.wav`), https://opengameart.org/content/menu-music. The author made it from altered Apple loops. It has exactly 120 beats a minute, so `day.m4a` goes around every 48 seconds (`client/src/audio/music.ts`).
+* Night: "Creepy Forest (F)" by Augmentality (`forest.ogg`), https://opengameart.org/content/creepy-forest-f. Cut after its fade-out at 206 seconds and made twice as loud, to match the day.
+* Converted with `afconvert -f m4af -d aac`, which every Mac has.
 
 ## Known issues
 

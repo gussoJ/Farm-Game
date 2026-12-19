@@ -1,5 +1,7 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
+import { vanArrives } from "../../shared/economy";
+import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
   CLOSE_BAD_MESSAGE,
@@ -23,7 +25,6 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
   TICK_HZ,
-  VAN_ARRIVES,
 } from "../../shared/tuning";
 import { pickSeat, type Seats } from "./seats";
 
@@ -53,6 +54,8 @@ interface Session {
 }
 
 const SAVE_KEY = "save";
+/** Ticks played at once at most to catch up after a stall; beyond that the clock starts over. */
+const MOST_CATCH_UP = 5;
 
 /** One farm, shared by two players. The server owns all game state. */
 export class FarmServer extends Server<Env> {
@@ -68,6 +71,8 @@ export class FarmServer extends Server<Env> {
   private published: World | null = null;
   private savedAt = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** When tick 0 would have been, had every tick come on time. */
+  private clockFrom: number | undefined;
 
   override async onStart(): Promise<void> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
@@ -110,7 +115,9 @@ export class FarmServer extends Server<Env> {
       connection.send(encode({ type: "pong", t: message.t }));
     } else if (session.slot !== null && this.world) {
       this.sessions.set(id, { ...session, activeAt: now });
-      this.world = applyAction(this.world, session.slot, message);
+      const seen = "seen" in message ? message.seen : undefined;
+      // The message is applied in the next step, so that is when the player acted.
+      this.world = applyAction(noteSeen(this.world, session.slot, seen, this.tickCount + 1), session.slot, message);
     }
   }
 
@@ -151,8 +158,12 @@ export class FarmServer extends Server<Env> {
     this.seats = { ...this.seats, [slot]: token };
     connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
     this.save();
+    this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
     this.timer ??= setInterval(() => {
-      this.tick();
+      // Timers run late on a busy machine; catching up keeps the game's clock on the players' clocks.
+      const due = Math.floor((Date.now() - (this.clockFrom ?? 0)) / (1000 / TICK_HZ)) - this.tickCount;
+      for (let tick = 0; tick < Math.min(due, MOST_CATCH_UP); tick += 1) this.tick();
+      if (due > MOST_CATCH_UP) this.clockFrom = Date.now() - this.tickCount * (1000 / TICK_HZ);
     }, 1000 / TICK_HZ);
   }
 
@@ -188,7 +199,7 @@ export class FarmServer extends Server<Env> {
     const speed = Number((farm.phase === "night" ? this.env.DEV_NIGHT_SPEED : this.env.DEV_DAY_SPEED) ?? 1);
     if (speed <= 1 || world.players.length < 2 || farm.phase === "morning") return world;
     // Stops just short of the moment the van comes, because jumping over it would skip the van's pay.
-    const vanComes = DAY_SECONDS - VAN_ARRIVES + 0.01;
+    const vanComes = DAY_SECONDS - vanArrives(farm) + 0.01;
     const stop = farm.phase === "day" && farm.secondsLeft > vanComes ? vanComes : 0.01;
     return { ...world, farm: { ...farm, secondsLeft: Math.max(stop, farm.secondsLeft - (speed - 1) / TICK_HZ) } };
   }
@@ -213,7 +224,7 @@ export class FarmServer extends Server<Env> {
     this.sessions.delete(id);
     const leaving = this.world?.players.find((player) => player.slot === session.slot);
     if (!this.world || !leaving) return;
-    const still = { input: { x: 0, z: 0 }, roll: 0, nextMove: null } as const;
+    const still = { input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 }, knock: { x: 0, z: 0 }, roll: 0, queued: [] } as const;
     const idle = { ...still, firing: false, tapped: false, reviving: false, chopping: null, repairing: null, ready: false } as const;
     this.change({ ...this.world, players: this.world.players.filter((player) => player !== leaving) });
     this.away.set(session.token, { ...leaving, ...idle });
@@ -221,6 +232,7 @@ export class FarmServer extends Server<Env> {
     // An empty farm must not keep ticking: running time counts against the free plan.
     clearInterval(this.timer ?? null);
     this.timer = undefined;
+    this.clockFrom = undefined;
     this.save();
   }
 }

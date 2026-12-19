@@ -1,0 +1,158 @@
+import { canAfford } from "../../../shared/crafting";
+import { vanHasLeft } from "../../../shared/bell";
+import { isOrderMet } from "../../../shared/economy";
+import { isReady, tileCenter } from "../../../shared/field";
+import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
+import type { View } from "../../../shared/snapshot";
+import { distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
+import { inStock } from "../../../shared/structures";
+import { KITCHEN, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
+import { isWeapon } from "../../../shared/weapons";
+import { BUILD_NAMES, DISH_NAMES } from "../names";
+import { suggestRecipe, underWay } from "../recipe";
+import { BUILDABLES, isBuildable } from "../toolbelt";
+
+/** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive"] as const;
+export type Lesson = (typeof LESSONS)[number];
+
+/** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
+export interface LessonLine {
+  readonly lesson: Lesson;
+  readonly key: string;
+  readonly text: string;
+  readonly at: Point | null;
+}
+
+export interface LessonContext {
+  readonly tool: Tool;
+  /** Lessons done, and enemies met as `met-slug` and `met-crow`. */
+  readonly learned: ReadonlySet<string>;
+}
+
+/** Closer than this, an enemy is worth dodging, in meters. */
+const DODGE_CLOSE = 3;
+
+type Rule = (view: View, self: Player, tool: Tool) => LessonLine | null;
+const line = (lesson: Lesson, key: string, text: string, at: Point | null = null): LessonLine => ({ lesson, key, text, at });
+const spot = ({ x, z }: Point): Point => ({ x, z });
+
+function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolean): Point | undefined {
+  return nearest(self, tiles.flatMap((tile, index) => (fits(tile) ? [tileCenter(index)] : [])));
+}
+
+const hungry = (view: View) => [...view.slugs, ...view.crows].filter(({ full }) => !full);
+
+const RULES: Readonly<Record<Lesson, Rule>> = {
+  walk: () => line("walk", "WASD", "Walk around"),
+  sprint: (view) => (view.phase === "day" ? line("sprint", "Shift", "Hold to run") : null),
+  plant(view, self, tool) {
+    const soil = nearestTile(view, self, (tile) => tile.crop === null);
+    if (view.phase !== "day" || !soil || Object.values(view.seeds).every((count) => count === 0)) return null;
+    return tool === "seeds" ? line("plant", "Click", "Plant seeds on bare soil", soil) : line("plant", "1", "Take the seeds");
+  },
+  water(view, self, tool) {
+    const dry = nearestTile(view, self, (tile) => tile.crop !== null && !tile.watered && !isReady(tile));
+    if (view.phase !== "day" || !dry) return null;
+    if (self.water === 0) return line("water", "E", "Fill the can at the well", spot(WELL));
+    return tool === "can" ? line("water", "Click", "Water the dry plant", dry) : line("water", "2", "Take the watering can");
+  },
+  harvest(view, self) {
+    const ripe = nearestTile(view, self, isReady);
+    return view.phase === "day" && ripe ? line("harvest", "E", "Harvest the ripe crop", ripe) : null;
+  },
+  chop(view, self) {
+    const missing = Object.keys(DISH_NAMES).some((dish) => {
+      const id = dish as keyof typeof DISH_NAMES;
+      return underWay(view, id) < view.order[id] && hasCropsFor(view.crops, id);
+    });
+    if (view.phase !== "day" || self.carrying || !missing || isOrderMet(view)) return null;
+    return line("chop", "E", "Hold at the board to chop", spot(KITCHEN.board));
+  },
+  cook(view, self) {
+    if (view.phase !== "day") return null;
+    if (self.carrying && !self.carrying.cooked) {
+      const free = KITCHEN.stoves.find((_, index) => !view.stoves[index]);
+      return free ? line("cook", "E", "Put it on a stove", spot(free)) : null;
+    }
+    const done = view.stoves.findIndex((pot) => pot !== null && stoveStage(pot.seconds) !== "cooking");
+    const stove = KITCHEN.stoves[done];
+    return !self.carrying && stove ? line("cook", "E", "Take the dish off", spot(stove)) : null;
+  },
+  deliver: (_view, self) => (self.carrying?.cooked ? line("deliver", "E", "Put the dish in the crate", spot(KITCHEN.crate)) : null),
+  craft: (view) => (view.phase === "dusk" && canAfford(view, suggestRecipe(view)) ? line("craft", "E", "Make a weapon here", spot(WORKBENCH)) : null),
+  build(view, _self, tool) {
+    const item = BUILDABLES.find((each) => inStock(view, each) > 0 && (view.phase !== "night" || each === "wall"));
+    if (!item) return null;
+    return isBuildable(tool) ? line("build", "Click", `Place the ${BUILD_NAMES[tool]}`) : line("build", "4", `Take the ${BUILD_NAMES[item]}`);
+  },
+  shoot(view, _self, tool) {
+    if (view.phase !== "night" || hungry(view).length === 0) return null;
+    return isWeapon(tool) ? line("shoot", "Click", "Hold to shoot") : line("shoot", "3", "Take the Seed Shooter");
+  },
+  dodge: (view, self) => (hungry(view).some((enemy) => distance(enemy, self) < DODGE_CLOSE) ? line("dodge", "Space", "Dodge out of the way") : null),
+  bell: (view) => (vanHasLeft(view) ? line("bell", "E", "Ring for the evening", spot(WELL)) : null),
+  ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
+  revive(view, self) {
+    const down = view.players.find(({ slot, hp }) => slot !== self.slot && hp === 0);
+    return down ? line("revive", "E", `Hold by ${down.name} to help`, spot(down)) : null;
+  },
+};
+
+/** Urgent ones first, then the story of day 1. */
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "bell", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping"];
+
+/** The one lesson worth showing now, or null. Never two at once. */
+export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
+  if (view.phase === "morning") return null;
+  if (self.hp === 0) return learned.has("ping") ? null : line("ping", "F", "Call your partner for help");
+  const open = PRIORITY.filter((lesson) => !learned.has(lesson));
+  const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open;
+  for (const lesson of allowed) {
+    const found = RULES[lesson](view, self, tool);
+    if (found) return found;
+  }
+  return null;
+}
+
+const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
+  planted: "plant",
+  watered: "water",
+  harvested: "harvest",
+  chopped: "chop",
+  taken: "cook",
+  delivered: "deliver",
+  shot: "shoot",
+  rolled: "dodge",
+  pinged: "ping",
+};
+
+/** What an event shows this player has learned. The farm's crafting and building count for both. */
+export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
+  if (event.type === "crafted") return "craft";
+  if (event.type === "placed") return "build";
+  if (event.type === "bellRung") return "bell";
+  // `slot` is the one who got up, so the other one did the helping.
+  if (event.type === "revived") return event.slot === self ? null : "revive";
+  return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;
+}
+
+export type EnemyKind = "slug" | "crow";
+export interface Meeting {
+  readonly enemy: EnemyKind;
+  readonly id: number;
+  readonly name: string;
+  readonly warning: string;
+}
+
+const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
+  slug: { name: "Slug", warning: "Lunges when it rears up" },
+  crow: { name: "Crow", warning: "Dives at the red ring" },
+};
+
+/** The first enemy of a kind not met before, once it is in sight. */
+export function meetingFor(view: View, isInView: (spot: Point) => boolean, learned: ReadonlySet<string>): Meeting | null {
+  const enemies = [...view.slugs.map((each) => ({ ...each, enemy: "slug" as const })), ...view.crows.map((each) => ({ ...each, enemy: "crow" as const }))];
+  const found = enemies.find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
+  return found ? { enemy: found.enemy, id: found.id, ...MEETINGS[found.enemy] } : null;
+}

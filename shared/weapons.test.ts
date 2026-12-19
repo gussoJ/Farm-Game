@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
 import { type CraftedWeapon, NO_CROPS, type Player, total, type World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROSSBOW, CROW, MORTAR, SHOOTER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
+import { CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
 const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
 const plenty = { carrot: 50, tomato: 50, pumpkin: 50 };
@@ -81,13 +81,36 @@ describe("shooting", () => {
     expect(applyAction(cheating, 0, { type: "shoot", down: true })).toBe(cheating);
   });
 
+  test("held, the Seed Shooter fires at exactly its rhythm, a shot every 6 ticks", () => {
+    const held = applyAction(armed({ tool: "shooter" }), 0, { type: "shoot", down: true });
+
+    const shots = run(held, 3).events.filter(({ type }) => type === "shot");
+
+    expect(shots).toHaveLength(Math.floor(3 / SHOOTER.cooldown));
+  });
+
+  test("a click just before the weapon is ready fires when it is, an earlier one does not", () => {
+    const shotsAfter = (cooldown: number) => run(tap(armed({ tool: "shooter", cooldown })), 0.4).events.filter(({ type }) => type === "shot");
+
+    expect(shotsAfter(SHOT_BUFFER)).toHaveLength(1);
+    expect(shotsAfter(SHOT_BUFFER + 0.1)).toHaveLength(0);
+  });
+
   test("a tool that is not a weapon does not shoot", () => {
     const before = armed({ tool: "can" });
     expect(applyAction(before, 0, { type: "shoot", down: true })).toBe(before);
   });
 
+  test("the Seed Shooter never runs dry and spends nothing, so the grown ammo is kept for the crossbow and mortar", () => {
+    const byproducts = { carrot: 0, tomato: 0, pumpkin: 0 };
+
+    const after = run(tap(armed({ tool: "shooter", aimDistance: 5 }, { byproducts })), 0.1);
+
+    expect(after.farm.byproducts).toEqual(byproducts);
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", slot: 0, weapon: "shooter" }));
+  });
+
   test.each([
-    ["shooter", "carrot"],
     ["crossbow", "carrot"],
     ["mortar", "tomato"],
   ] as const)("the %s uses one %s byproduct per shot", (tool, crop) => {
@@ -170,7 +193,7 @@ describe("shooting", () => {
 
   test("crows are hit at any height, by seeds, bolts and bursts", () => {
     for (const tool of ["shooter", "crossbow", "mortar"] as const) {
-      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, full: true, slowed: 9 })];
+      const crows = [aCrow({ x: 5, z: origin.z, height: CROW.height, act: "leave", full: true, slowed: 9 })];
       const after = run(tap(armed({ tool, aimDistance: 5 }, { crows })), 0.9);
 
       expect(after.events).toContainEqual(expect.objectContaining({ enemy: "crow", slot: 0 }));

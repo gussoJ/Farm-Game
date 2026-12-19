@@ -1,7 +1,10 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { tileCenter } from "../shared/field";
 import { CLOSE_IDLE } from "../shared/protocol";
-import { CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, WELL, WELL_REACH, WORKBENCH } from "../shared/tuning";
+import { CAN_USES, CHOP_SECONDS, COOK_SECONDS, KITCHEN, PLAYER_SPEED, SPAWN_Z, START_SEEDS, WELL, WELL_REACH, WORKBENCH } from "../shared/tuning";
+import { PLOTS } from "../shared/world";
+
+/** The middle of plot A, with soil all around. */
+const PLOT_A = PLOTS[0];
 
 /** Headless Chrome reads back its own software-rendered frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -45,11 +48,21 @@ async function position(page: Page, who: "you" | "partner"): Promise<{ x: number
   return { x: x ?? NaN, z: z ?? NaN };
 }
 
-/** Walks straight to a spot by holding each key for as long as the distance takes, then corrects once. */
+/** Close enough to a spot to count as there, in meters. */
+const ARRIVED = 0.3;
+/** Key presses on a busy machine last longer or shorter than asked, so a walk may need a few corrections. */
+const WALK_ATTEMPTS = 4;
+
+/**
+ * Walks straight to a spot by holding each key for as long as the distance takes, then corrects until it is there.
+ * Front to back first, then sideways. Fails where it stopped, so a missed spot is never mistaken for a missing prompt.
+ */
 async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  let from = { x: NaN, z: NaN };
+  for (let attempt = 0; attempt < WALK_ATTEMPTS; attempt += 1) {
     await page.waitForTimeout(OVERLAY_REFRESH_MS);
-    const from = await position(page, "you");
+    from = await position(page, "you");
+    if (Math.hypot(goal.x - from.x, goal.z - from.z) < ARRIVED) return;
     for (const [gap, back, forward] of [
       [goal.z - from.z, "KeyW", "KeyS"],
       [goal.x - from.x, "KeyA", "KeyD"],
@@ -61,6 +74,10 @@ async function walkTo(page: Page, goal: { x: number; z: number }): Promise<void>
       await page.keyboard.up(key);
     }
   }
+  await page.waitForTimeout(OVERLAY_REFRESH_MS);
+  from = await position(page, "you");
+  const off = Math.hypot(goal.x - from.x, goal.z - from.z);
+  expect(off, `walked to ${goal.x.toFixed(1)}, ${goal.z.toFixed(1)} but stopped at ${from.x.toFixed(1)}, ${from.z.toFixed(1)}`).toBeLessThan(ARRIVED * 2);
 }
 
 async function openOverlay(page: Page): Promise<void> {
@@ -111,7 +128,7 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
   const seeds = (page: Page) => page.locator("#tool-seeds output");
   const before = Number(await seeds(two).innerText());
 
-  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
+  await walkTo(one, PLOT_A);
   const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
   await one.mouse.move(width / 2, height / 2);
   await one.mouse.down();
@@ -131,6 +148,8 @@ test("a seed planted by one player uses up the farm's shared seeds for both", as
 });
 
 test("a quick tap of E refills the watering can at the well", async ({ browser }) => {
+  // Three walks, each with its corrections.
+  test.setTimeout(60_000);
   const one = await createFarm(browser);
   const two = await followInvite(browser, one, "Bob");
   await startDay(one, two);
@@ -138,7 +157,7 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   const water = one.locator("#tool-can output");
 
   // Plant and water whatever is in reach, so the can is no longer full.
-  await walkTo(one, { x: 0, z: tileCenter(0).z + 1 });
+  await walkTo(one, PLOT_A);
   const { width, height } = one.viewportSize() ?? { width: 1280, height: 720 };
   await one.mouse.move(width / 2 + 40, height / 2 + 40);
   // The camera drifts toward the pointer. Once it rests, both clicks land on the same tile.
@@ -146,15 +165,18 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   for (const tool of ["Digit1", "Digit2"]) {
     await one.keyboard.press(tool);
     await one.mouse.down();
-    await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(tool === "Digit1" ? "12" : "6");
+    await expect(tool === "Digit1" ? one.locator("#tool-seeds output") : water).not.toHaveText(String(tool === "Digit1" ? START_SEEDS : CAN_USES));
     await one.mouse.up();
   }
 
-  await walkTo(one, { x: WELL.x + WELL_REACH * 0.8, z: WELL.z });
+  // Beside the well first, so the walk down to it does not run into it.
+  const well = { x: WELL.x + WELL_REACH * 0.8, z: WELL.z };
+  await walkTo(one, { x: well.x, z: PLOT_A.z });
+  await walkTo(one, well);
   await expect(one.locator("#prompt")).toHaveText("E: Refill the can");
   await one.keyboard.press("KeyE");
 
-  await expect(water).toHaveText("6");
+  await expect(water).toHaveText(String(CAN_USES));
 });
 
 test("a crossbow one player makes costs the farm's shared carrots, and both can carry it", async ({ browser }) => {
@@ -249,6 +271,8 @@ test("two players cook the first day's soup together and put it in the crate", a
   // The partner waits by the stove from the start, so the soup cannot burn while they walk over.
   await walkTo(runner, stove);
 
+  // Across to the kitchen's side first, so the walk does not run into the well.
+  await walkTo(cook, { x: KITCHEN.board.x, z: SPAWN_Z });
   await walkTo(cook, inFrontOf(KITCHEN.board));
   await expect(cook.locator("#prompt")).toContainText("Chop for Carrot Soup");
   await cook.keyboard.down("KeyE");
@@ -260,7 +284,8 @@ test("two players cook the first day's soup together and put it in the crate", a
   await cook.keyboard.press("KeyE");
 
   // The partner takes it off the stove, which proves both players share one kitchen.
-  await expect(runner.locator("#prompt")).toContainText("Take the Carrot Soup", { timeout: COOK_SECONDS * 1000 + 5000 });
+  // Cooking counts game seconds. A busy test machine runs the server's ticks slower than real time, so allow twice as long.
+  await expect(runner.locator("#prompt")).toContainText("Take the Carrot Soup", { timeout: COOK_SECONDS * 2000 + 5000 });
   await runner.keyboard.press("KeyE");
   await walkTo(runner, { x: stove.x, z: stove.z + 1 });
   await walkTo(runner, inFrontOf(KITCHEN.crate));

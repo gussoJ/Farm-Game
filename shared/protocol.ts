@@ -76,19 +76,40 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
 
+/** More ticks than any move lasts in a day, so `after` cannot be absurd. */
+const MOST_AFTER = 1e7;
+
+/** `seen`, `sprint` and `after` may be left out. If they are there, they must make sense. */
+function optional(fields: Record<string, unknown>): { readonly seen?: number; readonly sprint?: boolean; readonly after?: number } | null {
+  const { seen, sprint, after } = fields;
+  const isAfter = typeof after === "number" && Number.isFinite(after) && after >= 0 && after <= MOST_AFTER;
+  if ((seen !== undefined && !isWhole(seen)) || (sprint !== undefined && !isFlag(sprint)) || (after !== undefined && !isAfter)) return null;
+  return { ...(seen !== undefined && { seen }), ...(sprint !== undefined && { sprint }), ...(after !== undefined && isAfter && { after }) };
+}
+
+function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Action | null {
+  const { x, z, seq } = fields;
+  const extra = optional(fields);
+  if (!extra || !isAxis(x) || !isAxis(z) || !isWhole(seq)) return null;
+  // A roll always goes somewhere.
+  if (type === "roll" && x === 0 && z === 0) return null;
+  return { type, x, z, seq, ...extra };
+}
+
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
-  const { x, z, seq, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
+  const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
   const { recipe, item, square, tech } = fields;
+  const seen = optional(fields)?.seen;
+  if (fields["seen"] !== undefined && seen === undefined) return null;
+  const extra = seen === undefined ? {} : { seen };
   switch (type) {
     case "move":
-      return isAxis(x) && isAxis(z) && isWhole(seq) ? { type, x, z, seq } : null;
     case "roll":
-      // A roll always goes somewhere.
-      return isAxis(x) && isAxis(z) && (x !== 0 || z !== 0) && isWhole(seq) ? { type, x, z, seq } : null;
+      return parseMove(type, fields);
     case "aim":
       if (!isNumber(angle) || Math.abs(angle) > Math.PI) return null;
-      return isNumber(distance) && distance >= 0 ? { type, angle, distance } : null;
+      return isNumber(distance) && distance >= 0 ? { type, angle, distance, ...extra } : null;
     case "tool":
       return isTool(tool) ? { type, tool } : null;
     case "use":
@@ -96,7 +117,7 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       if (tool === "seeds") return isCrop(crop) ? { type, tool, tile, crop } : null;
       return tool === "can" ? { type, tool, tile } : null;
     case "shoot":
-      return isFlag(down) ? { type, down } : null;
+      return isFlag(down) ? { type, down, ...extra } : null;
     case "interact":
       return isFlag(down) && (tile === null || isWhole(tile)) && (dish === null || isDish(dish))
         ? { type, down, tile, dish }

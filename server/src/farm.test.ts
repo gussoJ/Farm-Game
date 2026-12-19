@@ -19,7 +19,7 @@ import {
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
-import { SAVED_IN_M2 } from "../../shared/savedInM2";
+import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { squareAt } from "../../shared/field";
 import { isInside } from "../../shared/movement";
 import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
@@ -259,7 +259,9 @@ test("sends snapshots to both players while one moves, and nothing once they sto
 
   say(ann, { type: "move", x: 1, z: 0, seq: 1 });
   vi.advanceTimersByTime(500);
-  expect(snapshots(bob).at(-1)?.players).toMatchObject([{ slot: 0, moveSeq: 1 }]);
+  // Only what changed is sent, so the new move shows up once and the walking after it in later snapshots.
+  expect(snapshots(bob).flatMap((each) => each.players ?? [])).toContainEqual(expect.objectContaining({ slot: 0, moveSeq: 1 }));
+  expect(snapshots(bob).at(-1)?.players).toMatchObject([{ slot: 0 }]);
 
   say(ann, { type: "move", x: 0, z: 0, seq: 2 });
   vi.advanceTimersByTime(100);
@@ -305,25 +307,26 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   const [welcome] = join("ann", false).received;
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
-  expect(welcome.view).toMatchObject({ day: 5, crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 3, crops: { carrot: 9 } } });
+  // It was saved at night, so it wakes up the next morning.
+  expect(welcome.view).toMatchObject({ day: 6, phase: "morning", crops: { carrot: 9 }, seeds: { carrot: 7 } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 4, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-3")).toEqual(before);
+  expect(saved.get("save-before-version-4")).toEqual(before);
 });
 
-test("a farm saved in milestone 2 opens with everything it had, and the old save is kept", async () => {
-  const before = { farm: SAVED_IN_M2, seats: { 1: tokenOf("bob") } };
+test("a farm saved in milestone 3 opens with everything it had, and the old save is kept", async () => {
+  const before = { farm: SAVED_IN_M3, seats: { 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
 
   const [welcome] = join("bob", false).received;
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
-  const { day, money, raises, seeds, crops, byproducts } = SAVED_IN_M2;
+  const { day, money, raises, seeds, crops, weapons } = SAVED_IN_M3;
   expect(welcome.slot).toBe(1);
-  expect(welcome.view).toMatchObject({ day, money, raises, seeds, crops, byproducts, structures: [], crows: [] });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 3, money } });
-  expect(saved.get("save-before-version-3")).toEqual(before);
+  expect(welcome.view).toMatchObject({ day: day + 1, money, raises, seeds, crops, weapons, slugs: [], crows: [] });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 4, money } });
+  expect(saved.get("save-before-version-4")).toEqual(before);
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
@@ -349,7 +352,7 @@ test("a player who drops out in the middle of a roll comes back standing still",
   const [welcome] = join("ann").received;
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
-  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, nextMove: null, input: { x: 0, z: 0 } });
+  expect(welcome.view.players.find((player) => player.slot === 0)).toMatchObject({ roll: 0, queued: [], input: { x: 0, z: 0 }, velocity: { x: 0, z: 0 } });
 });
 
 test("a save from an unknown version is left alone", async () => {

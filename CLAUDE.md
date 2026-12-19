@@ -1,6 +1,8 @@
 # Farm Game (placeholder name)
 
-**Every session: read `docs/DESIGN.md` and `docs/PROGRESS.md` first, before doing anything else.**
+**Every session: read `docs/DIRECTION.md`, `docs/DESIGN.md` and `docs/PROGRESS.md` first, before doing anything else.**
+
+`docs/DIRECTION.md` is the owner's newer direction from 2026-12-17, word for word. Where it and the brief disagree, it wins. It is built phase by phase, and `docs/PHASE1.md` says how the current phase is built. Don't edit the direction.
 
 `docs/DESIGN.md` is the original build brief, saved unchanged. Don't edit it. Decisions made since then go in `docs/PROGRESS.md`.
 

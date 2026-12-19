@@ -5,18 +5,17 @@ import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Outlined } from "./glow";
-import { FENCE_LINE } from "./scenery";
 
 const COUNTER_TOP = 0.92;
 /** Fills the space the rules keep free for the crate. */
 const CRATE_SCALE = 1.07;
 
 /** Torches stand just behind the ends of the counter, at the posts of the gateway, and against the well and the workbench, where nobody can walk. */
+// The van's gateway has lanterns of its own (scene/gates.ts), so it needs no torches.
 export const TORCHES = [
-  { x: 2.3, z: -8.82 },
-  { x: 8.12, z: -8.82 },
-  { x: FENCE_LINE + 0.12, z: -10.16 },
-  { x: FENCE_LINE + 0.12, z: -5.08 },
+  // Either end of the counter, just in front, so the flags hang over the cooks and not across the path.
+  { x: KITCHEN.board.x - 1.1, z: KITCHEN.board.z + 0.75 },
+  { x: KITCHEN.stoves[1].x + 1.2, z: KITCHEN.board.z + 0.75 },
   { x: WELL.x + 0.82, z: WELL.z + 0.82 },
   { x: WORKBENCH.x + 1.18, z: WORKBENCH.z - 0.3 },
 ] as const;

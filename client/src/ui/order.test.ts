@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_DISHES } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, MAX_RAISES, NIGHT_SECONDS, VAN_ARRIVES } from "../../../shared/tuning";
-import { completesOrder, orderLines, orderNews, showsResult, streakText, tipFor, vanStatus } from "./order";
+import { completesOrder, orderLines, showsResult, streakText, tipFor, vanStatus } from "./order";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm }), 0);
 const order = { soup: 2, sauce: 1, pie: 0 };
@@ -40,6 +40,7 @@ describe("the van", () => {
 
   test.each(["morning", "dusk", "night"] as const)("is away at %s", (phase) => {
     expect(vanStatus(phase, 10)).toEqual({ kind: "away" });
+    expect(vanStatus("day", 100, true)).toEqual({ kind: "away" });
   });
 });
 
@@ -74,20 +75,6 @@ describe("the day's result", () => {
     expect(showsResult("dusk", 1)).toBe(false);
     expect(showsResult("night", NIGHT_SECONDS)).toBe(false);
     expect(showsResult("day", 10)).toBe(false);
-  });
-});
-
-describe("what brings the whole order card back", () => {
-  const at = (secondsLeft: number, farm: Partial<Farm> = {}) => {
-    const view = viewWith({ order, secondsLeft, ...farm });
-    return orderNews(view, vanStatus("day", secondsLeft));
-  };
-
-  test("is a dish handed over, the van coming close, and its arrival, but never the clock alone", () => {
-    expect(at(DAY_SECONDS - 10)).toBe(at(DAY_SECONDS - 20));
-    expect(at(DAY_SECONDS - 10, { crate: { ...NO_DISHES, soup: 1 } })).not.toBe(at(DAY_SECONDS - 10));
-    expect(at(DAY_SECONDS - VAN_ARRIVES + 10)).not.toBe(at(DAY_SECONDS - 10));
-    expect(at(DAY_SECONDS - VAN_ARRIVES - 5)).not.toBe(at(DAY_SECONDS - VAN_ARRIVES + 10));
-    expect(at(40)).toBe(at(30));
+    expect(showsResult("day", 100, true)).toBe(true);
   });
 });

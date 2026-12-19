@@ -7,7 +7,7 @@ import { aStructure, playerIn, testWorld } from "../../../shared/testWorld";
 import { GRID, WALL, WELL } from "../../../shared/tuning";
 import { noteFor } from "./note";
 
-const free = squareAt({ x: -5.5, z: 8 }) ?? -1;
+const free = squareAt({ x: -11.2, z: 6.3 }) ?? -1;
 const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
 const soil = squareAt(tileCenter(0)) ?? -1;
 const stock = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
@@ -76,7 +76,7 @@ describe("with a weapon in hand", () => {
   test("names the ammo that has run out, and stays quiet while there is some", () => {
     expect(ask("crossbow", { ...NO_CROPS, tomato: 5 })?.text).toBe("Out of carrot tops. Press 3 for another weapon");
     expect(ask("mortar", { ...NO_CROPS, carrot: 5 })?.text).toContain("Out of tomato vines");
-    expect(ask("shooter", NO_CROPS)?.text).toContain("Every harvest leaves some");
+    expect(ask("shooter", NO_CROPS)).toBeNull();
     expect(ask("shooter", { ...NO_CROPS, pumpkin: 1 })).toBeNull();
   });
 });

@@ -1,20 +1,16 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
-import { nextArrival } from "./enemies";
+import { planNight } from "./nights";
 import { nextRandom } from "./random";
-import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, total, type World } from "./state";
+import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
   CROPS,
-  CROW,
   CROWS_FROM_DAY,
   DAWN_AFTER_LAST,
   DAY_SECONDS,
   DAYS_PER_EXTRA_CROW,
-  DAYS_PER_EXTRA_IN_WAVE,
   DUSK_SECONDS,
   FREE_SEEDS,
-  MAX_SLUG_WAVE,
-  MORNING_AMMO_MARGIN,
   NIGHT_BASE_SLUGS,
   NIGHT_CROW_SHARE,
   NIGHT_DAYS_PER_TIER,
@@ -25,7 +21,6 @@ import {
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
   PLAYER_MAX_HP,
-  SHOOTER,
   SLUG,
 } from "./tuning";
 
@@ -44,11 +39,6 @@ export function slugSpeed(farm: Pick<Farm, "day" | "tech">): number {
   return Math.min(SLUG.maxSpeed, SLUG.speed + SLUG.speedPerDay * (nightLevel(farm) - 1));
 }
 
-/** How many slugs arrive at about the same time tonight. */
-export function slugWave(farm: Pick<Farm, "day" | "tech">): number {
-  return Math.min(MAX_SLUG_WAVE, 1 + Math.floor((nightLevel(farm) - 1) / DAYS_PER_EXTRA_IN_WAVE));
-}
-
 export interface Enemies {
   readonly slugs: number;
   readonly crows: number;
@@ -62,13 +52,6 @@ export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number
   const crows = Math.min(mostCrows, NIGHT_MAX_CROWS, Math.max(1, Math.floor(hungry * NIGHT_CROW_SHARE)));
   const mostSlugs = Math.min(NIGHT_MAX_SLUGS, NIGHT_BASE_SLUGS + NIGHT_SLUGS_PER_DAY * (level - 1));
   return { slugs: Math.min(mostSlugs, hungry - crows), crows };
-}
-
-/** Enough for the busiest night this farm could have, with a full field. */
-function ammoForNight(farm: Farm): number {
-  const { slugs, crows } = enemiesTonight(farm, farm.tiles.length);
-  const hits = slugs * Math.ceil(slugHp(farm) / SHOOTER.damage) + crows * Math.ceil(CROW.hp / SHOOTER.damage);
-  return Math.ceil(hits * MORNING_AMMO_MARGIN);
 }
 
 export function startDayIfReady(world: World): World {
@@ -104,7 +87,6 @@ export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, random] = orderFor(farm.day + 1, farm.random);
-  const missingAmmo = Math.max(0, ammoForNight({ ...farm, day: farm.day + 1 }) - total(farm.byproducts));
   return {
     ...world,
     farm: {
@@ -117,8 +99,9 @@ export function endNight(world: World, cropsTrampled: number): World {
       slugsToCome: 0,
       crows: [],
       crowsToCome: 0,
+      // Kept so the next night can be of another kind, but marked as over.
+      tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
       seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },
-      byproducts: { ...farm.byproducts, carrot: farm.byproducts.carrot + missingAmmo },
       order,
       random,
     },
@@ -136,14 +119,28 @@ export function endNight(world: World, cropsTrampled: number): World {
   };
 }
 
-/** The day is over: the van leaves, and whatever is still in the kitchen is gone. */
+/** The day is over: the van leaves, whatever is still in the kitchen is gone, and tonight is planned and announced. */
 function endDay(world: World): World {
   const settled = sendVanOff(world);
+  const [tonight, random] = planNight(settled.farm);
+  const announced = { type: "nightKind", kind: tonight.kind, from: tonight.waves[0]?.from ?? [] } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
+    events: [...settled.events, announced],
   };
+}
+
+/** Nightfall: everyone in tonight's plan is on the way. A farm that skipped the end of the day plans now. */
+function startNight(world: World): World {
+  const planned = world.farm.tonight?.next === 0 ? world.farm.tonight : null;
+  const [tonight, random] = planned ? [planned, world.farm.random] : planNight(world.farm);
+  const farm = { ...world.farm, tonight, random };
+  const waves = tonight.waves;
+  const slugsToCome = waves.reduce((sum, wave) => sum + wave.slugs.length, 0);
+  const crowsToCome = waves.reduce((sum, wave) => sum + wave.crows, 0);
+  return { ...world, farm: { ...farm, slugsToCome, crowsToCome, phase: "night", secondsLeft: NIGHT_SECONDS } };
 }
 
 /** Every enemy has come, and is dead or gone. */
@@ -161,11 +158,8 @@ export function stepClock(world: World, seconds: number): World {
   switch (farm.phase) {
     case "day":
       return endDay(world);
-    case "dusk": {
-      const { slugs, crows } = enemiesTonight(farm, farm.tiles.filter((tile) => tile.crop).length);
-      const arrivals = { slugsToCome: slugs, nextSlugIn: 0, crowsToCome: crows, nextCrowIn: nextArrival(NIGHT_SECONDS, crows + 1) };
-      return { ...world, farm: { ...farm, ...arrivals, phase: "night", secondsLeft: NIGHT_SECONDS } };
-    }
+    case "dusk":
+      return startNight(world);
     case "night":
       return endNight(world, 0);
     case "morning":

@@ -1,20 +1,22 @@
 import { orderFor } from "./economy";
+import type { EntranceId } from "./world";
 import {
   CAN_USES,
   CROPS,
   type DISHES,
-  FIELD_COLUMNS,
-  FIELD_ROWS,
   PLAYER_MAX_HP,
   type PLAYER_SLOTS,
   KITCHEN,
   SPAWN_X,
+  SPAWN_Z,
+  STAMINA,
   START_AMMO,
   START_CARROTS,
   START_MONEY,
   START_PLANTED,
   START_SEEDS,
   type TECH,
+  TILE_COUNT,
 } from "./tuning";
 
 export type Slot = (typeof PLAYER_SLOTS)[number];
@@ -46,6 +48,15 @@ export interface MoveInput {
   readonly z: Axis;
 }
 
+/** A move or dodge waiting for its moment: the end of a dodge, or `after`. */
+export interface QueuedMove extends MoveInput {
+  readonly seq: number;
+  readonly roll: boolean;
+  readonly sprint: boolean;
+  /** Ticks into the move before it at which this one began on the client, so both sides start it at the same moment. */
+  readonly after?: number;
+}
+
 export interface Tile {
   readonly crop: CropId | null;
   /** Watered days so far. */
@@ -53,28 +64,90 @@ export interface Tile {
   readonly watered: boolean;
 }
 
-/** What slugs and crows have in common. Ids are never shared between the two. */
-interface Enemy extends Point {
+/** A place that hurts during one tick. `angle` is the way it knocks a player. */
+export interface Hazard extends Point {
+  readonly radius: number;
+  readonly damage: number;
+  /** The enemy whose attack this is. */
+  readonly by: number;
+  readonly angle: number;
+}
+
+/** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
+export type SlugAct = "crawl" | "eat" | "windup" | "lunge" | "recover" | "hurt" | "retreat" | "leave";
+/** Greedy slugs go for crops, bold ones for players, shy ones back off when hurt. */
+export type Temper = "greedy" | "bold" | "shy";
+
+export interface Slug extends Point {
   readonly id: number;
   readonly hp: number;
+  readonly maxHp: number;
+  readonly act: SlugAct;
+  /** Seconds since this act began. */
+  readonly since: number;
+  /** Which way it faces, or lunges. */
+  readonly angle: number;
+  readonly temper: Temper;
+  /** The crop it goes for first. */
+  readonly likes: CropId;
+  /** Seconds of its meal eaten so far. A hit pauses the meal but does not undo it. */
+  readonly meal: number;
+  /** The player it has turned on, or null if it is after crops. */
+  readonly foe: Slot | null;
   /** Has eaten its one crop and is on its way off the farm. */
   readonly full: boolean;
   /** Seconds left of being slowed by a mortar. */
   readonly slowed: number;
 }
 
-export interface Slug extends Enemy {
-  /** Seconds spent eating the crop underneath, or chewing the wall in its way. */
-  readonly eating: number;
+/** What a crow is doing. */
+export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave";
+
+export interface Crow extends Point {
+  readonly id: number;
+  readonly hp: number;
+  /** Meters above the ground. */
+  readonly height: number;
+  readonly act: CrowAct;
+  /** Seconds since this act began. */
+  readonly since: number;
+  /** Which way it flies. */
+  readonly angle: number;
+  /** The tile it has picked, from "mark" on. */
+  readonly target: number | null;
+  /** What it stole. Shot down, it drops this and the players get it. */
+  readonly loot: CropId | null;
+  /** Times it was scared off before it could steal. */
+  readonly scares: number;
+  /** Has stolen, or given up, and is on its way off the farm. */
+  readonly full: boolean;
+  /** Seconds left of being slowed by a mortar. */
+  readonly slowed: number;
 }
 
-export interface Crow extends Enemy {
-  /** Seconds spent eating the crop underneath. */
-  readonly eating: number;
-  /** Meters above the ground. 0 while it eats. */
-  readonly height: number;
-  /** Seconds until it dares to come back after a hit. 0 if it is not scared. */
-  readonly scared: number;
+/** The ways into the farm through the fence. */
+export type { EntranceId };
+
+/** What sort of attack a night is. */
+export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege";
+
+/** A group of enemies that comes in together. */
+export interface Wave {
+  readonly from: readonly EntranceId[];
+  readonly slugs: readonly Temper[];
+  readonly crows: number;
+  /** Seconds after the last wave began, at the latest. */
+  readonly after: number;
+}
+
+/** The plan for a night, made at dusk. The same for both players, and saved. */
+export interface Night {
+  readonly kind: NightKind;
+  readonly waves: readonly Wave[];
+  /** Index of the next wave to come. Equal to the number of waves once all have come. */
+  readonly next: number;
+  /** Seconds until the next wave comes. */
+  readonly countdown: number;
 }
 
 /** Something built on a square. */
@@ -115,11 +188,15 @@ export interface Report {
   readonly orderMet: boolean | null;
   /** The streak ended in a raise. */
   readonly raised: boolean;
+  /** Seconds into the day when the van comes early for a full order. Null: it comes at its usual time. */
+  readonly vanComes: number | null;
+  /** Seconds into the day when the van took the order and drove off. Null until then. */
+  readonly vanLeaves: number | null;
 }
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 3;
+  readonly version: 4;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -147,12 +224,15 @@ export interface Farm {
   readonly walls: number;
   readonly structures: readonly Structure[];
   readonly slugs: readonly Slug[];
+  /** Slugs and crows of tonight's waves that have not come yet. */
   readonly slugsToCome: number;
-  readonly nextSlugIn: number;
   readonly crows: readonly Crow[];
   readonly crowsToCome: number;
-  readonly nextCrowIn: number;
+  /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
+  readonly tonight: Night | null;
   readonly report: Report;
+  /** Who is ringing the well's bell to start dusk early, and for how many seconds so far. */
+  readonly bell: { readonly slot: Slot; readonly seconds: number } | null;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -169,12 +249,28 @@ export interface Player extends Point {
   /** Number of the last move the server applied, and for how many ticks it has been moving that way. */
   readonly moveSeq: number;
   readonly moveTicks: number;
-  /** Ticks left of a dodge-roll in the direction of `input`. 0 means not rolling. */
+  /** Meters per second it moved in its last tick. Walking speeds up and slows down over a tick or two, not at once. */
+  readonly velocity: Point;
+  /** Shift is held. It only makes the player faster while walking with stamina left, and not while firing or downed. */
+  readonly sprinting: boolean;
+  /** From 0 to STAMINA.max. Sprinting and dodging spend it. */
+  readonly stamina: number;
+  /** Ticks until stamina starts coming back. */
+  readonly rest: number;
+  /** How many ticks into a dodge, from 1 to ROLL.ticks, in the direction of `input`. 0 means not dodging. */
   readonly roll: number;
-  /** Seconds until the next roll. */
-  readonly rollCooldown: number;
-  /** A move that arrived during a roll. It starts when the roll ends. */
-  readonly nextMove: (MoveInput & { readonly seq: number }) | null;
+  /** Moves and dodges that arrived early or during a dodge, started in order as soon as each may. */
+  readonly queued: readonly QueuedMove[];
+  /** Part of a tick this player's moves are behind the server's clock, from starting a move between ticks. Below 1. */
+  readonly phase: number;
+  /** Ticks left in which nothing can hurt, after a hit. */
+  readonly safe: number;
+  /** Meters of knockback still to come. Pushed out over a few ticks. */
+  readonly knock: Point;
+  /** How many ticks late this player sees enemies, from 0 to LAG.most. Measured by the server from `seen`, and changes slowly. */
+  readonly lag: number;
+  /** The latest measurement, which `lag` moves toward. */
+  readonly lagWanted: number;
   readonly tool: Tool;
   /** 0 means downed. */
   readonly hp: number;
@@ -237,6 +333,8 @@ export type GameEvent =
   | { readonly type: "delivered"; readonly slot: Slot; readonly dish: DishId; readonly paid: number }
   | { readonly type: "vanArrived"; readonly paid: number; readonly tip: number }
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
+  /** Someone rang the well's bell, so dusk starts now. */
+  | { readonly type: "bellRung"; readonly slot: Slot }
   | { readonly type: "bought"; readonly slot: Slot; readonly crop: CropId; readonly count: number }
   | { readonly type: "boughtTech"; readonly slot: Slot; readonly tech: TechId }
   /** `level` is the weapon's new level, and always 1 for a wall. */
@@ -258,14 +356,51 @@ export type GameEvent =
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
   /** `slot` is null when a turret did it. `angle` is the way the enemy was knocked. */
   | ({ readonly type: "hit" | "killed"; readonly enemy: "slug" | "crow"; readonly id: number; readonly slot: Slot | null; readonly damage: number; readonly angle: number } & Point)
-  | { readonly type: "eaten"; readonly tile: number };
+  | { readonly type: "eaten"; readonly tile: number }
+  /** A slug rears up. It lunges along `angle` 0.7 s later; the angle is fixed after 0.45 s. */
+  | ({ readonly type: "windup"; readonly id: number; readonly angle: number } & Point)
+  /** A slug lunges 3 m along `angle`, from here. */
+  | ({ readonly type: "lunged"; readonly id: number; readonly angle: number } & Point)
+  /** A hit broke off a slug's windup or meal. */
+  | { readonly type: "interrupted"; readonly id: number }
+  /** A crow picked the crop on `tile`; it dives 0.9 s later. */
+  | { readonly type: "marked"; readonly id: number; readonly tile: number }
+  /** A crow dives from here at `tile`. */
+  | ({ readonly type: "dived"; readonly id: number; readonly tile: number } & Point)
+  /** A crow pulled up the crop on `tile` and is carrying it off. */
+  | { readonly type: "stole"; readonly id: number; readonly tile: number; readonly crop: CropId }
+  /** A crow was shot while carrying a crop. The crop went into the farm's harvest. */
+  | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
+  /** A crow carried its crop off the farm. */
+  | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
+  /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. */
+  | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number } & Point)
+  /** Dusk: what tonight brings, and where the first wave comes in. */
+  | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[] }
+  /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
+  | { readonly type: "waveComing"; readonly wave: number; readonly from: readonly EntranceId[]; readonly seconds: number }
+  /** Wave `wave` has arrived. */
+  | { readonly type: "waveCame"; readonly wave: number; readonly from: readonly EntranceId[] };
 
 export interface World {
   readonly farm: Farm;
   readonly players: readonly Player[];
   readonly shots: readonly Shot[];
   readonly events: readonly GameEvent[];
+  /** The last few ticks, newest first, for judging fairly what each player saw. Never saved or sent. See past.ts. */
+  readonly past?: readonly Moment[];
+  /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
+  readonly trail?: readonly (readonly Player[])[];
 }
+
+/** One tick as players will see it a moment later. */
+export interface Moment {
+  /** Where every enemy was. */
+  readonly enemies: readonly (Point & { readonly id: number })[];
+  /** What hurt in that tick. */
+  readonly hazards: readonly Hazard[];
+}
+
 
 export const EMPTY_TILE: Tile = { crop: null, grown: 0, watered: false };
 export const EMPTY_REPORT: Report = {
@@ -277,6 +412,8 @@ export const EMPTY_REPORT: Report = {
   tips: 0,
   orderMet: null,
   raised: false,
+  vanComes: null,
+  vanLeaves: null,
 };
 export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0 };
 export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };
@@ -285,7 +422,7 @@ export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 export function newFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 3,
+    version: 4,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -298,7 +435,7 @@ export function newFarm(seed: number): Farm {
     order,
     crate: NO_DISHES,
     stoves: COLD_STOVES,
-    tiles: Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) =>
+    tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
     weapons: { crossbow: 0, mortar: 0 },
@@ -307,11 +444,11 @@ export function newFarm(seed: number): Farm {
     structures: [],
     slugs: [],
     slugsToCome: 0,
-    nextSlugIn: 0,
     crows: [],
     crowsToCome: 0,
-    nextCrowIn: 0,
+    tonight: null,
     report: EMPTY_REPORT,
+    bell: null,
     nextId: 1,
     random,
   };
@@ -322,15 +459,23 @@ export function newPlayer(slot: Slot, name: string): Player {
     slot,
     name,
     x: SPAWN_X[slot],
-    z: -2.5,
+    z: SPAWN_Z,
     angle: Math.PI / 2,
     aimDistance: 0,
     input: { x: 0, z: 0 },
     moveSeq: 0,
     moveTicks: 0,
+    velocity: { x: 0, z: 0 },
+    sprinting: false,
+    stamina: STAMINA.max,
+    rest: 0,
     roll: 0,
-    rollCooldown: 0,
-    nextMove: null,
+    queued: [],
+    safe: 0,
+    knock: { x: 0, z: 0 },
+    lag: 0,
+    lagWanted: 0,
+    phase: 0,
     tool: "seeds",
     hp: PLAYER_MAX_HP,
     revive: 0,
