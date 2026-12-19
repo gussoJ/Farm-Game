@@ -324,7 +324,7 @@ export function createHud(options: Options) {
       const isSowing = state.tool === "seeds";
       const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
       pickCount.update(screenAt);
-      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)));
+      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);

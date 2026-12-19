@@ -1060,7 +1060,8 @@
   font: 600 0.875rem/1.2 var(--lettering);
   box-shadow: 0 3px 0 var(--enamel-deep);
 }
-#tile-line .words:empty {
+#tile-line .words:empty,
+#tile-line:not(.rested) .words {
   display: none;
 }
 #tile-line .clods {

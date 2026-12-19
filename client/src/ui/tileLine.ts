@@ -11,6 +11,8 @@ import { placeAbove } from "./worldSigns";
 /** How far below the tile's middle the line sits, in pixels. Below, so it never meets the signs over heads. */
 const UNDER_TILE = 44;
 const SOIL_WORDS = ["Tired soil", "Plain soil", "Good soil", "Rich soil"] as const;
+/** Without seeds in hand the words wait, as a hover card does, until the pointer rests on one tile this long, in milliseconds. */
+const REST_MS = 500;
 
 export interface TileLine {
   /** From 0 (tired) to 3 (rich). */
@@ -52,7 +54,7 @@ export function lineWords({ neighbors, tires, dry }: TileLine): string {
   return parts.filter((part): part is string => typeof part === "string").join(". ");
 }
 
-/** One small line by the tile under the pointer. */
+/** One small line by the tile under the pointer: the clods at once, the words while sowing or once the pointer rests. */
 export function createTileLine() {
   const sign = element("#tile-line", HTMLElement);
   const clods = element("#tile-line .clods", HTMLElement);
@@ -65,8 +67,13 @@ export function createTileLine() {
     sign.dataset["liked"] = liked;
     setText(words, text);
   });
-  return (line: TileLine | null, at: Pixel | null): void => {
+  let restingOn: number | null = null;
+  let restingSince = 0;
+  return (line: TileLine | null, at: Pixel | null, tile: number | null, isSowing: boolean): void => {
     sign.classList.toggle("shown", line !== null && at !== null);
+    const now = performance.now();
+    if (tile !== restingOn) [restingOn, restingSince] = [tile, now];
+    sign.classList.toggle("rested", isSowing || now - restingSince >= REST_MS);
     if (!line || !at) return;
     draw(`${line.soil}|${Boolean(line.neighbors?.liked && !line.tires)}|${line.good}|${lineWords(line)}`);
     placeAbove(sign, { x: at.x, y: at.y + UNDER_TILE + sign.offsetHeight }, 0);
