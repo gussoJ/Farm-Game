@@ -1,4 +1,4 @@
-import { isOrderMet, sendVanOff, vanArrives, vanIsHere } from "./economy";
+import { isOrderMet, sendVanOff, vanArrives, vanIsHere, welcomeVan } from "./economy";
 import { distance, type Farm, type Player, type World } from "./state";
 import { BELL_SECONDS, DAY_SECONDS, VAN_EARLY_SECONDS, WELL, WELL_REACH } from "./tuning";
 
@@ -34,9 +34,16 @@ function callVan(world: World): World {
   return { ...world, farm: { ...farm, report: { ...farm.report, vanComes: comes } } };
 }
 
+/** Everyone is ready for night: the van takes what is in the crate, paying if it had not come yet, and the clock ends the day on this same tick. */
+function endIfAllReady(world: World): World {
+  if (world.farm.phase !== "day" || !world.players.every((player) => player.ready)) return world;
+  const settled = sendVanOff(vanIsHere(world.farm) ? world : welcomeVan(world));
+  return { ...settled, farm: { ...settled.farm, secondsLeft: 0 } };
+}
+
 /** The van leaves as soon as the whole order is in the crate, and the bell may be rung. */
 export function stepDay(world: World, seconds: number): World {
   const { farm } = world;
   const isDone = vanIsHere(farm) && !vanHasLeft(farm) && isOrderMet(farm);
-  return ring(isDone ? sendVanOff(world) : callVan(world), seconds);
+  return endIfAllReady(ring(isDone ? sendVanOff(world) : callVan(world), seconds));
 }

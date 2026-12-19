@@ -12,7 +12,9 @@ This file lives on the branch itself (the tools would not let the agent write ou
 - Decision: "by day" means phase is not "night" (morning, day, dusk). A night whose enemies are all dead still counts as night until dawn; simpler, and it lasts five seconds.
 - Not checked: how it feels in a browser. For one snapshot at nightfall the client may still think it is day; the usual correction blends that away.
 
-## 2. Ready for night from anywhere. NOT STARTED in code. The plan below is complete; follow it in order.
+## 2. Ready for night from anywhere. HALF DONE: the rule is in (plan steps 1 to 4, commit "feat: both players ready ends the day"). Left: steps 5 to 8 below (the bell casting the vote, the key, the button, the texts).
+
+State after that commit: sending `{ type: "ready", ready: true }` by day sets the sender's `ready`; when every player is ready `endIfAllReady` in shared/bell.ts pays the crate if the van had not come, settles the order and ends the day on that tick. Tests in shared/readyVote.test.ts. The bell still works the old way (ends the day alone, only after the van left). No client control sends the vote by day yet.
 
 What exists today (read, not changed):
 - shared/bell.ts: `canRing` is true only once the van has left (`vanHasLeft`: phase "day" and `report.orderMet !== null`), the player is alive and within WELL_REACH of WELL. Holding interact sets `farm.bell = { slot, seconds }`; `ring` counts it up in `stepDay`; at BELL_SECONDS (1) it sets `farm.secondsLeft` to 0 and adds the event `bellRung`. `stepClock` in shared/phases.ts then runs `endDay` on the same tick: `sendVanOff` (settles the order once), dusk for DUSK_SECONDS (45), tonight is planned.
