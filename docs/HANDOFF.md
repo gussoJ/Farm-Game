@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 1a.** Change this line every time a step is finished.
+**Now at: step 1b** (the first release without own things; see "Decision of 2026-12-19" in step 1). Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -127,7 +127,7 @@ That evening a last sprint started seven pieces at the same time and ran until t
 | review of phase 3, client | a report, no code | `docs/handoff/phase-3-review-client.md` | read phase 3's scene, ui and wiring at 684cfa9; used in step 3 |
 | review of phase 4, rules | a report, no code | `docs/handoff/phase-4-review-rules.md` | read phase 4's rules at 56c6db5, and list every place that keeps weapons, ammunition, water, blueprints or gear on the farm as a whole; used in step 4 |
 
-- [ ] **1a. Take stock.** First, in the main folder: `git status --short docs/handoff`. Notes and reports the sprint wrote after the last commit are still uncommitted there. Check that they hold no local paths (`grep -rn -E "/Users/|/private/tmp" docs/handoff` must print nothing; remove such lines if it does), then `git add docs/handoff` and commit them by path. Then, for each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
+- [x] **1a. Take stock.** First, in the main folder: `git status --short docs/handoff`. Notes and reports the sprint wrote after the last commit are still uncommitted there. Check that they hold no local paths (`grep -rn -E "/Users/|/private/tmp" docs/handoff` must print nothing; remove such lines if it does), then `git add docs/handoff` and commit them by path. Then, for each of the first four pieces: read its notes; `git log --oneline aac11c7..<branch>`; `git status --short` in its worktree (must be empty; if not, read the diff, then commit what is sound); `npm run typecheck` and its own tests. Write one line per piece here: finished, half done (what is left), or not started. If a notes file is missing, the piece did not get far: judge by its commits alone.
   * State when this was last written, 23:58 on 2026-12-18: see "Sprint results" at the end of this step.
 - [ ] **1b. Finish every unfinished piece.** One agent per branch, in that branch's worktree, briefed as section 3 says. The job is the matching one in `docs/handoff/playtest-2026-12-18.md` (give its full path) plus what the piece's notes list as left. For spitters the job is in `sprint/spitters.md`.
   * **Done when**, for each: its notes say nothing is left, the tree is clean, and types, lint and all unit tests pass on its branch.
@@ -146,6 +146,22 @@ That evening a last sprint started seven pieces at the same time and ran until t
   * **Done when:** all five are green in the output you read yourself.
 - [ ] **1g. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
   * **Done when:** `git log -1 phase-2` and `git log -1 p2-fixes` show the same commit. If it is not a fast-forward, stop and find out why.
+
+**Stock-take of 2026-12-19, 11:20 (step 1a).** All sprint agents had stopped (cut off by the limit at about 23:30). Every worktree was clean. Notes and reports are committed in the main folder.
+
+| Piece | Last commit | State | Left |
+|---|---|---|---|
+| own things, `p2-own` | e5f48c0 | about a third: the Seed Shooter hand-over (b9b070a), the types (`Farm.second`, `seatFarm`), the rules and the view for own weapons and ammunition | the save upgrade (a version 3 farm must fill `second`; do this first), `server/src/dev.ts`, the fuzz test and the play script, a look at the HUD with two players, the Big Watering Can, and the tests its notes list. Full list in `sprint/own-things.md` |
+| the day, `p2-day` | f790cf3 | free sprint by day (6bec672), ready vote rule (cb3c4e6), button and N key at the clock (f92be5c), the bell casts the vote at any time (405afa7) | the prompt text "Ring: ready for night" (`client/src/prompts.ts`), a look at the button in a browser (it may not take clicks), the first-days table and its tuning (not started; the ready vote covers "too long" meanwhile) |
+| the notice board, `p2-board` | 3aac89e | "Quiet for now" removed, hover cards on the order and the purse, last 12 notices, the panel, the order no longer opens by itself at the kitchen | the object in the world (a Signpost at a spot off the paths, see `sprint/board.md`), a look in a browser, end-to-end tests that may expect the order card at the kitchen, hover cards on the stove dials |
+| spitters, on `p2-fixes` | 54ebb7a | finished | a fresh look at the two pictures; the pool at full windup may be too bright |
+| second review "is it fixed" | report | all 30 checked: 4 low problems (weapon switch right after a shot, E held through a reconnect, spit and charge heard again on reconnect, no test for clearing phase 2 parts on the title) | repair them (step 1e) |
+| second review "what did it break" | report | read shared rules, prediction, sounds, scene, settings, lessons, shop: nothing found | not read: `server/src`, `client/src/net` beyond prediction, `game.ts` and `controls.ts` (reconnect and message counts), saves |
+| phase 3 reviews | reports | rules: 2 problems (a picker stays holding E after a drop-out, medium; every press of E picks at once, low). Client: 4 medium (soil only readable while sowing, soil shade, compost words in a fight, bites that outlive the slug) | both readers stopped early; for step 3 |
+| phase 4 rules review | report | 6 problems, one high (mushroom seeds free and sowable anywhere) | its list of farm-wide weapons, ammunition and gear was not written; for step 4 |
+| roadmap | b0f9761 | 23 of 24 applied, plus the appendix | the read-through for leftovers listed in `sprint/roadmap.md` |
+
+**Decision of 2026-12-19 (Opus), and why.** The weekly limit for all models stood at 93% (Fable 100%) until 2026-12-23 at 13:00 local time, about an hour or two of agent work. Own things is the largest unfinished piece and needs its own review. So the first release is: `p2-fixes` (phases 1 and 2, the 30 fixes, spitters) plus `p2-day` and `p2-board`. Own things goes with phase 3 instead: phase 3 is not live, so its save version 5 carries the split of weapons and ammunition, and no extra version is needed. In step 3, merge `p2-own` into `phase-3` after 3a, and move the save upgrade of `sprint/own-things.md` step 3 from the version 4 upgrade into the version 5 upgrade. Steps 1b to 1d below therefore cover only the day and the board.
 
 **The two readers** (only if 1e needs one run again). Both read `p2-fixes` and change nothing; each writes at most 12 problems with a concrete case; an empty list is a fine answer.
 

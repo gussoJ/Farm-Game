@@ -12,7 +12,7 @@ This file lives on the branch itself (the tools would not let the agent write ou
 - Decision: "by day" means phase is not "night" (morning, day, dusk). A night whose enemies are all dead still counts as night until dawn; simpler, and it lasts five seconds.
 - Not checked: how it feels in a browser. For one snapshot at nightfall the client may still think it is day; the usual correction blends that away.
 
-## 2. Ready for night from anywhere. HALF DONE: the rule is in (plan steps 1 to 4, commit "feat: both players ready ends the day"). Steps 6 and 7 are also in (commit "feat: ready for night button and key at the clock"): client/src/ui/readyVote.ts makes a small button inside `#sky` and listens for the N key itself (so client/src/controls.ts is untouched); hooked in client/src/ui/hud.ts with `createReadyVote(options.onReady, options.signal)` and `drawVote(view.phase, self, partner)`; style at the end of client/src/ui/hud.css. Left: step 5 (the bell casting the vote at any time of day) and step 8 (the prompt text). Not checked: the button was never seen in a browser, so its place, size and whether it takes clicks (the HUD may switch pointer events off) need a look; the tutorial does not mention N yet.
+## 2. Ready for night from anywhere. HALF DONE: the rule is in (plan steps 1 to 4, commit "feat: both players ready ends the day"). Steps 6 and 7 are also in (commit "feat: ready for night button and key at the clock"): client/src/ui/readyVote.ts makes a small button inside `#sky` and listens for the N key itself (so client/src/controls.ts is untouched); hooked in client/src/ui/hud.ts with `createReadyVote(options.onReady, options.signal)` and `drawVote(view.phase, self, partner)`; style at the end of client/src/ui/hud.css. Steps 5 and 8 are in too (commit "feat: the bell casts the ready vote at any time of day"): `canRing` is true all day at the well; a full ring sets the ringer's `ready` (it never takes it back) and no longer ends the day alone; the prompt reads "Ring: ready for night"; the hint "The bell rings once the van has gone" is gone from client/src/prompts.ts. shared/fuzz.test.ts: its random players now send `ready: false` by day, or they would vote every day over before cooking. So job 2 is complete in code. NOT RUN when this was written: the long shared/fuzz.test.ts and the whole suite (`npm test`), and `npm run lint` on everything; run them first and fix what they show. The lesson in client/src/ui/lessons.ts still teaches the bell only after the van has left, which is harmless. Not checked: the button was never seen in a browser, so its place, size and whether it takes clicks (the HUD may switch pointer events off) need a look; the tutorial does not mention N yet.
 
 State after that commit: sending `{ type: "ready", ready: true }` by day sets the sender's `ready`; when every player is ready `endIfAllReady` in shared/bell.ts pays the crate if the van had not come, settles the order and ends the day on that tick. Tests in shared/readyVote.test.ts. The bell still works the old way (ends the day alone, only after the van left). No client control sends the vote by day yet.
 
@@ -32,7 +32,38 @@ Plan (reuse `ready`; no new field, no new message):
 8. Texts: client/src/prompts.ts line 61 "Ring for the evening" should read "Ring: ready for night"; client/src/ui/lessons.ts line 106 shows the bell lesson only after the van has left, which is still fine.
 - Decisions: the vote reuses `ready`; the bell only ever sets the vote (taking it back is the key or the button); a rejoining player has not voted; alone, time stands still as before, so nothing can end.
 
-## 3. The first days table and tuning. NOT STARTED.
+## 3. The first days table and tuning. TABLE "BEFORE" WRITTEN; NO NUMBER CHANGED YET.
 
-Numbers read so far (shared/tuning.ts): DAY_SECONDS 300, VAN_ARRIVES 210, VAN_EARLY_SECONDS 6, DUSK_SECONDS 45, NIGHT_SECONDS 180, START_SEEDS 12, START_CARROTS 4, START_PLANTED 6, START_MONEY 30, PLAYER_SPEED and SPRINT_SPEED 7, DISH_FROM_DAY and DAYS_PER_EXTRA_DISH decide the order (day 1 is one dish). Still to read: CROPS (days to grow), cooking and chopping seconds in the kitchen constants, CAN_USES 10.
-To do, in order: (a) write the minute by minute table for day 1 and day 2 from those numbers; (b) where more than about 40 seconds have nothing to decide or do, change only shared/tuning.ts (likely: a shorter DAY_SECONDS with VAN_ARRIVES moved in step, or more ripe at the start); many tests name DAY_SECONDS and VAN_ARRIVES by constant, so run the whole shared suite after any change; (c) put the table before and after here. Do not touch nights, enemies or shared/nights.ts. Once job 2 is in, both players can also end a slow day themselves, which is the cheap fix if tuning is not done.
+Numbers read in shared/tuning.ts and shared/state.ts (`newFarm`): DAY_SECONDS 300, VAN_ARRIVES 210, VAN_EARLY_SECONDS 6, DUSK_SECONDS 45, NIGHT_SECONDS 180. Start: 12 carrot seeds (START_SEEDS), 4 carrots in store (START_CARROTS), 6 carrots planted one watering from ripe (START_PLANTED, `grown` = days - 1), 30 money, 50 carrot tops. Carrot: 2 watered days, seed price 2. Soup: 2 carrots, pays 20, tip 20 percent for a whole order. CHOP_SECONDS 3, COOK_SECONDS 12, can 10 pours and each pour waters two tiles. The order (`orderFor` in shared/economy.ts) is one dish on days 1 to 3, and only soup can be ordered before day 5, so days 1 to 3 each ask for exactly one soup. FREE_SEEDS tops carrot seeds up to 4 each morning.
+
+The times below are worked out from those numbers with walking guessed at 5 to 10 seconds per trip. They were NOT measured with the simulated players; do that if there is time (client/src/bot.ts and the bot tests).
+
+Day 1 as it is now (two new players, 300 seconds):
+
+| Time | What there is to decide or do |
+| --- | --- |
+| 0:00 to 0:20 | One waters the 6 planted carrots (3 pours). The other takes 2 carrots to the board, chops (3 s) and puts the soup on (12 s). |
+| 0:20 to 0:50 | Plant the 12 seeds and water them (6 pours, the can lasts). The soup is done at about 0:25 and goes in the crate. That is the whole order. |
+| 0:50 to 1:00 | The van comes 6 seconds after the order is whole, pays 20 and a tip of 4, and leaves. Money 54. Up to 27 more carrot seeds can be bought, planted and watered (one refill): about 60 more seconds for two players if they think of it. |
+| 1:00 to 2:00 | Buying, planting and watering those seeds, if they do. A second soup from the 2 carrots left earns nothing: the van is gone. |
+| 2:00 to 5:00 | NOTHING. About 180 seconds with nothing to decide or do. Before this branch the bell could end it, but only once a player found the bell. |
+
+Day 2 as it is now (300 seconds):
+
+| Time | What there is to decide or do |
+| --- | --- |
+| 0:00 to 0:30 | Harvest the 6 ripe carrots (8 in store with the 2 left). Water what was planted on day 1 (12 to 39 tiles, one or two refills). |
+| 0:30 to 1:00 | Cook the one soup of the order, crate it, the van comes 6 seconds later and leaves. Plant the 4 free seeds and any bought. |
+| 1:00 to 1:30 | Spend the money (seeds or the first craft at the workbench). |
+| 1:30 to 5:00 | NOTHING. About 210 seconds. |
+
+So both first days have a dead stretch of about three minutes, far over the 40 second limit. That is what the owner felt.
+
+What already helps on this branch: job 2. Both players press N (or the button at the clock, or ring the bell) and the day ends at once, so the dead stretch is now as short as the players want.
+
+What is LEFT for job 3, in order (numbers in shared/tuning.ts only):
+1. Make the day itself shorter, because new players will not know the vote on day 1. Suggested: DAY_SECONDS 300 to 180 and VAN_ARRIVES 210 to 120 (keep the 90 seconds of PAY_FALL_SECONDS before the day ends). Check a late day still fits: days 7 and later order 3 dishes; two stoves, 3 chops of 3 s and 12 s of cooking each is about 60 seconds of kitchen work plus harvest, so 120 seconds to the van is enough for two players. A first day only shorter than the others is NOT possible with numbers alone: `startDayIfReady` in shared/phases.ts uses the one DAY_SECONDS for every day; it would need a small rule change there (for example a table of seconds for the first days in shared/tuning.ts).
+2. After any change run the whole suite: many tests use DAY_SECONDS and VAN_ARRIVES by name, some may hold fixed seconds (shared/bell.test.ts uses `DAY_SECONDS - VAN_ARRIVES - 5`, client/src/ui/sky.test.ts and the bot tests may assume 300).
+3. Give day 1 more to do rather than less time: START_PLANTED 6 to 8 does not add a decision. A better number change is START_CARROTS 4 to 2 with the 6 planted carrots ripe at the start is not possible by numbers (ripeness is `days - 1` in `newFarm`). So prefer step 1.
+4. Write the table "after" here, with the same rows, once the numbers are changed.
+Do not touch nights, enemies or shared/nights.ts.

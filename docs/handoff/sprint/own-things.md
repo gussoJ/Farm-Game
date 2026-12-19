@@ -14,6 +14,14 @@ Branch `p2-own`, cut from `p2-fixes`. Written 2026-12-18 at the end of a sprint 
 
 - `99037f8` contract: the second seat has its own weapons and ammunition. Step 1 of the list below is DONE: `Kit`, `Farm.second`, `seatFarm` (at the end of `shared/state.ts`), `newFarm`, and `armBoth` in `shared/testWorld.ts`. Nothing reads `second` yet, so the game still plays as before: both players use the first seat's weapons and ammunition. Checked: typecheck, and the save, snapshot, weapon, farm and server tests (139).
 
+- `e5f48c0` feat: each player owns their weapons and ammunition. Steps 2 and 4 and the client change of the list below are DONE in this one commit, the way the section "Read this before steps 2 to 7" says. Checked: typecheck; all tests in `shared/`, `client/src` and `server/src` ran once with only two failures, both fixed and run again (`shared/snapshot.test.ts`, `shared/weapons.test.ts`). The whole run was NOT repeated after those two fixes, and lint was not run: run `npm run typecheck`, `npm run lint` and `npx vitest run --maxWorkers=2` first thing.
+  - `shared/actions.ts`: `applyAction` turns the farm for the second seat and back (`applyOwn` is the old body). Crafting, harvesting, the finishing-blow ammunition, `shoot`, `tool` and the start of mending all act on the acting seat.
+  - `shared/weapons.ts` `pullTriggers` and `shared/structures.ts` `stepRepairs` read and spend the acting player's own.
+  - `shared/snapshot.ts`: the view carries `second`; a header is sent when what is inside it changes.
+  - `client/src/net/farmClient.ts`: `view()` and `onView` give the player's own under `weapons` and `byproducts`; `wouldWork` turns the view back before the rules run. The test for `wouldWork` as the second seat is NOT written yet.
+  - Tests added in `shared/weapons.test.ts`: own ammunition and own weapons; a crafted weapon goes to the crafter only. Not written yet: a harvest by the second seat adds to `second.byproducts`; mending by the second seat spends `second.byproducts`.
+  - STILL LEFT of the list below: step 3 (the save upgrade: today a version 3 save and an older version 4 save load with the second seat unarmed and with only the starting ammunition; an older version 4 save has no `second` at all and WILL CRASH on load until `withPhase2` in `shared/migrate.ts` adds it), `server/src/dev.ts` (arms only the first seat), step 5 (own ammunition prediction), step 6 (check `shared/fuzz.test.ts`, the bot, `e2e/play/night.ts`), step 7 (look at the HUD with two players), then the Big Watering Can. Do step 3 FIRST.
+
 ## Half done
 
 Nothing. No uncommitted work is left in the worktree.
