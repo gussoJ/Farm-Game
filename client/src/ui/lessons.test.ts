@@ -118,10 +118,12 @@ describe("learning", () => {
     expect(lesson({ learned: everything() })).toBeNull();
   });
 
-  test("counts only what the player did, but the farm's crafting and building for both", () => {
+  test("counts only what the player did, but the farm's walls and building for both", () => {
     expect(lessonIn({ type: "planted", slot: 0, tile: 1 }, 0)).toBe("plant");
     expect(lessonIn({ type: "planted", slot: 1, tile: 1 }, 0)).toBeNull();
     expect(lessonIn({ type: "crafted", slot: 1, recipe: "wall", level: 1 }, 0)).toBe("craft");
+    expect(lessonIn({ type: "crafted", slot: 1, recipe: "crossbow", level: 1 }, 0)).toBeNull();
+    expect(lessonIn({ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }, 0)).toBe("craft");
     expect(lessonIn({ type: "rolled", slot: 0 }, 0)).toBe("dodge");
     expect(lessonIn({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 0)).toBe("cook");
   });

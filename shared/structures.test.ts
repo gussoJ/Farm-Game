@@ -144,6 +144,18 @@ describe("repairing a wall", () => {
     expect(run(released, 1).farm.structures[0]?.hp).toBe(10);
   });
 
+  test("the second seat mends with its own pumpkin seeds", () => {
+    const base = damaged(50, 0);
+    const second = { ...base.farm.second, byproducts: { carrot: 0, tomato: 0, pumpkin: 3 } };
+    const world = { ...base, farm: { ...base.farm, second }, players: base.players.map((each) => ({ ...each, ...beside })) };
+
+    const after = run(applyAction(world, 1, hold), WALL.repairSeconds + 0.1);
+
+    expect(after.farm.structures[0]?.hp).toBe(50 + WALL.repairHp);
+    expect(after.farm.second.byproducts.pumpkin).toBe(2);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+  });
+
   test("pressing again does not start the count over", () => {
     let now = damaged(50, 10);
     for (let tick = 0; tick < TICK_HZ; tick += 1) now = run(applyAction(now, 0, hold), 1 / TICK_HZ);

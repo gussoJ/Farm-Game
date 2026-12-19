@@ -176,9 +176,9 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   fed: "soil",
 };
 
-/** What an event shows this player has learned. The farm's crafting and building count for both. */
+/** What an event shows this player has learned. The farm's walls and building count for both; a weapon only for its maker. */
 export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
-  if (event.type === "crafted") return "craft";
+  if (event.type === "crafted") return event.recipe === "wall" || event.slot === self ? "craft" : null;
   if (event.type === "placed") return "build";
   if (event.type === "bellRung") return "bell";
   // `slot` is the one who got up, so the other one did the helping.

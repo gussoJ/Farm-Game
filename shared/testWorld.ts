@@ -9,9 +9,16 @@ export function bareFarm(): Farm {
 }
 
 /** Two players in the middle of the first day. Tests change only what they are about. */
+/** A test that arms "the farm" means both players, unless it says what the second seat has. */
+function armBoth(farm: Farm, { weapons, byproducts, tech, second }: Partial<Farm>): Farm {
+  if (second) return farm;
+  const kit = { weapons: weapons ?? farm.second.weapons, byproducts: byproducts ?? farm.second.byproducts, bigCan: tech?.bigCan ?? farm.second.bigCan };
+  return { ...farm, second: kit };
+}
+
 export function testWorld(changes: { farm?: Partial<Farm>; one?: Partial<Player>; two?: Partial<Player> } = {}): World {
   return {
-    farm: { ...bareFarm(), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm },
+    farm: armBoth({ ...bareFarm(), phase: "day", secondsLeft: DAY_SECONDS, ...changes.farm }, changes.farm ?? {}),
     players: [
       { ...newPlayer(0, "One"), ...changes.one },
       { ...newPlayer(1, "Two"), ...changes.two },

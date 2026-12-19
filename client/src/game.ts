@@ -1,6 +1,6 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
-import type { GameEvent, Player, Point, Tool } from "../../shared/state";
+import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
@@ -32,10 +32,12 @@ const MAX_FRAME_SECONDS = 0.1;
 /** A change in how far the player moves from one frame to the next smaller than this does not show, in meters. */
 const SEEN_MOVE = 0.002;
 
-/** Everything about a player that shows, except where they are. */
+/** Everything about a player that shows, except where they are. `farm` is the farm as that player owns it. */
 const looks = (player: Player, farm: View) => {
   const { slot, tool, hp, revive, carrying, chopping, roll } = player;
   return {
+    weapons: farm.weapons,
+    bigCan: farm.tech.bigCan > 0,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     rolling: roll > 0,
     dodge: rollStage(player),
@@ -246,7 +248,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
   function show(event: GameEvent, source: EventSource): void {
     if (event.type === "shot" && event.weapon === "blunderbuss") {
-      if (source !== "confirmed") scene.blunderbuss(event.slot, event, client.view()?.weapons.blunderbuss ?? 1);
+      const view = client.view();
+      const kit = view && (event.slot === client.self()?.slot ? view : seatFarm(view, 1));
+      if (source !== "confirmed") scene.blunderbuss(event.slot, event, kit?.weapons.blunderbuss ?? 1);
       return;
     }
     scene.react(event, source);
@@ -308,7 +312,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, ...looks(partner, view) });
+      // The view holds this player's own kit; with the kits changed over it is the partner's.
+      actors.push({ ...partnerPose, ...looks(partner, seatFarm(view, 1)) });
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };

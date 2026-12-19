@@ -7,7 +7,7 @@ import { nextTool, slotOf } from "./toolbelt";
 const view = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("the weapon key", () => {
-  const armed = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 } });
+  const armed = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 5, pumpkin: 0 } });
 
   test("goes through every weapon the farm has made, and around again", () => {
     expect(nextTool("weapon", "shooter", "shooter", armed)).toBe("crossbow");
@@ -16,8 +16,15 @@ describe("the weapon key", () => {
   });
 
   test("leaves out the ones nobody has made", () => {
-    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 } }))).toBe("mortar");
+    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 1, pumpkin: 0 } }))).toBe("mortar");
     expect(nextTool("weapon", "shooter", "shooter", view())).toBe("shooter");
+  });
+
+  test("leaves out a crafted weapon with no ammunition left, since it cannot be held", () => {
+    const dry = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 } });
+
+    expect(nextTool("weapon", "crossbow", "crossbow", dry)).toBe("shooter");
+    expect(nextTool("weapon", "seeds", "mortar", dry)).toBe("shooter");
   });
 
   test("comes back to the weapon held last, not to the first one", () => {

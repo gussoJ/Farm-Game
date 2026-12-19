@@ -292,7 +292,7 @@ export function createHud(options: Options) {
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
       pickCount.react(event, self);
-      const item = newsFor(event, view);
+      const item = newsFor(event, view, self);
       if (!item) return;
       news.show(item);
       notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });

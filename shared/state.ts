@@ -420,7 +420,7 @@ export interface Farm {
   readonly compost: number;
   /** Fallen branches picked up. Each mends a wall fully, without seeds. */
   readonly branches: number;
-  /** Carrot tops, tomato vines and pumpkin seeds. Any of them works as ammo for the Seed Shooter. */
+  /** The first seat's own ammunition: carrot tops, tomato vines and pumpkin seeds. Any of them works in the Seed Shooter. */
   readonly byproducts: CropCounts;
   /** Today's order. */
   readonly order: DishCounts;
@@ -430,8 +430,10 @@ export interface Farm {
   readonly crateBonus: number;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
-  /** Level of each crafted weapon. 0 means the farm does not have it yet. */
+  /** The first seat's own level of each crafted weapon. 0 means not made yet. */
   readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  /** The second seat's own. Kept by seat, so whoever sits there next has it. */
+  readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
   readonly tech: Readonly<Record<TechId, number>>;
   /** Crafted walls that have not been placed. */
@@ -760,6 +762,7 @@ export function newFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0 },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -840,4 +843,36 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
     (best, option) => (best && distance(from, best) <= distance(from, option) ? best : option),
     undefined,
   );
+}
+
+/** What one seat owns and does not share: its weapons, their ammunition and its watering can. */
+export interface Kit {
+  readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  readonly byproducts: CropCounts;
+  /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
+  readonly bigCan: number;
+}
+
+type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit };
+
+/**
+ * The farm as one seat owns it: `weapons`, `byproducts` and `tech.bigCan` are that seat's. For the second seat the two kits
+ * change places, so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
+ */
+export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
+  if (slot === 0) return farm;
+  const { weapons, byproducts, tech, second } = farm;
+  // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
+  const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, tech: swapped, second: { weapons, byproducts, bigCan: tech.bigCan } };
+}
+
+/** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */
+export function asSeat(world: World, slot: Slot, rule: (seated: World) => World): World {
+  const own = seatFarm(world.farm, slot);
+  if (own === world.farm) return rule(world);
+  const turned = { ...world, farm: own };
+  const after = rule(turned);
+  if (after === turned) return world;
+  return { ...after, farm: after.farm === own ? world.farm : seatFarm(after.farm, slot) };
 }

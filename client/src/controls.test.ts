@@ -270,6 +270,19 @@ describe("on the farm", () => {
     expect(frame(1020).fired).toBe(false);
   });
 
+  test("an empty weapon is put away for the Seed Shooter at once, as the server does, and the click goes off with it", () => {
+    const { controls, frame, click, send } = play();
+    controls.pick("crossbow");
+    send.mockClear();
+    const dry = { byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+    click();
+
+    const shown = frame(1000, dry);
+
+    expect(shown).toMatchObject({ tool: "shooter", fired: true });
+    expect(send).not.toHaveBeenCalledWith({ type: "tool", tool: "shooter" });
+  });
+
   test("a player who is down pings themselves, whatever the mouse is over", () => {
     const { keys, send, frame, point, self } = play({ hp: 0 });
     point({ x: self.x + 3, z: self.z });

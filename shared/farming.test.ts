@@ -51,6 +51,18 @@ describe("pressing E in the field", () => {
     expect(after.events).toContainEqual({ type: "composted", slot: 0 });
   });
 
+  test("at the heap the second seat composts its own tops, vines or seeds", () => {
+    const second = { ...bareFarm().second, byproducts: { carrot: 0, tomato: 9, pumpkin: 0 } };
+    const base = field({ byproducts: { carrot: 0, tomato: 0, pumpkin: 0 }, second });
+    const world = { ...base, players: base.players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
+
+    const after = applyAction(world, 1, { type: "interact", down: true, tile: null, dish: null });
+
+    expect(after.farm.second.byproducts.tomato).toBe(9 - COMPOST.byproducts);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+    expect(after.farm.compost).toBe(1);
+  });
+
   test("picks a ripe crop before pulling up a defensive plant, and pulls one up when pointed at", () => {
     const marigold = { guard: { kind: "marigold", uses: 1 }, grown: DEFENSES.marigold.days } as const;
     const world = field({}, [5, marigold], [6, { crop: "carrot", grown: CROPS.carrot.days }]);

@@ -1,6 +1,6 @@
 import { type Action, applyAction } from "../../../shared/actions";
 import type { View } from "../../../shared/snapshot";
-import type { GameEvent, Player, Point, World } from "../../../shared/state";
+import { type GameEvent, type Player, type Point, seatFarm, type World } from "../../../shared/state";
 import { worldOf } from "./farmClient";
 
 /**
@@ -55,13 +55,13 @@ export function createEarly(ping: () => number | null = () => null) {
     if (started && now - started.madeAt > startedWait) started = null;
   };
 
-  /** Does every unanswered action on top of what the server last said. */
+  /** Does every unanswered action on top of what the server last said. The view holds the player's own kit in the first seat's place, so it is turned back for the rules. */
   function replay(view: View, self: Player): World {
     return guesses.reduce((world, { action, event, at }) => {
       const next = applyAction(moveTo(world, self.slot, at), self.slot, action);
       // Something else happened there in the meantime, so the server's word counts.
       return event.type === "shot" || isSame(next.events.at(-1), event) ? next : world;
-    }, worldOf(view));
+    }, worldOf(seatFarm(view, self.slot)));
   }
 
   return {
@@ -102,7 +102,7 @@ export function createEarly(ping: () => number | null = () => null) {
       const replayed = replay(view, self);
       const working = started ? applyAction(moveTo(replayed, self.slot, started.at), self.slot, started.action) : replayed;
       const { farm, players } = moveTo(working, self.slot, self);
-      return { ...view, ...farm, players };
+      return { ...view, ...seatFarm(farm, self.slot), players };
     },
 
     /** Needed on rejoining, when old actions will never be answered. */

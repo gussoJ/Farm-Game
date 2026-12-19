@@ -42,7 +42,7 @@ import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping"> {
+export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
@@ -493,7 +493,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
         const actor = { ...known, ...step.update(known, spot, seconds) };
         actors.push(actor);
-        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
+        farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
