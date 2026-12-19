@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
-import { aCrow, aSlug } from "../../../shared/testWorld";
-import { calling, nightLoops } from "./night";
+import type { Lob } from "../../../shared/state";
+import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
+import { calling, charging, nightLoops, spat } from "./night";
 
 const here = { x: 0, z: 0 };
 
@@ -28,4 +29,23 @@ test("chewing is heard only from slugs at a wall, not from slugs at a crop", () 
   expect(nightLoops([atCrop], [], here).chew).toBeNull();
   expect(nightLoops([atCrop, atWall], [], here).chew).toMatchObject({ id: 4 });
   expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], here).chew).toBeNull();
+});
+
+test("a beetle is heard charging once, when its charge begins, and never if its scrape is cut short", () => {
+  const scraping = aBeetle({ act: "scrape", since: 0.8 });
+  const offItGoes = aBeetle({ act: "charge" });
+
+  expect(charging([scraping], [offItGoes])).toEqual([offItGoes]);
+  expect(charging([offItGoes], [aBeetle({ act: "charge", since: 0.2 })])).toEqual([]);
+  expect(charging([scraping], [aBeetle({ act: "scrape", since: 0.8, staggered: 1.8 })])).toEqual([]);
+  expect(charging([scraping], [])).toEqual([]);
+});
+
+test("a spit is heard once, when its glob leaves the spitter, and a clod is no spit", () => {
+  const glob: Lob = { id: 7, kind: "glob", from: { x: 1, z: 2 }, to: { x: 6, z: 2 }, since: 0, seconds: 0.9, by: 5 };
+
+  expect(spat([], [glob])).toEqual([glob]);
+  expect(spat([glob], [{ ...glob, since: 0.1 }])).toEqual([]);
+  expect(spat([], [{ ...glob, kind: "clod" }])).toEqual([]);
+  expect(spat([], [])).toEqual([]);
 });

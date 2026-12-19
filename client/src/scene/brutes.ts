@@ -62,7 +62,7 @@ function sacMiddle(mesh: SkinnedMesh): Vector3 {
   return middle.divideScalar(Math.max(1, count));
 }
 
-function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: boolean) {
+function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | "z" | "angle" | "act" | "since">, elite: boolean) {
   const root = clone(model.root);
   const uniforms = { swell: { value: 1 }, glow: { value: 0 } };
   const [mesh] = skinnedIn(root);
@@ -207,6 +207,10 @@ export function createBrutes(models: Models) {
   const alive = new Map<string, Brute>();
   const going = new Set<Brute>();
   const key = (kind: Kind, id: number) => `${kind}${id}`;
+  // Never shown. It keeps the throat's shader on the graphics card, as in slugs.ts, so the first spitter of a night does not stutter.
+  const understudy = createBrute("spitter", models.spitter, { x: 0, z: 0, angle: 0, act: "creep", since: 0 }, false);
+  understudy.holder.visible = false;
+  group.add(understudy.holder);
 
   function sync(kind: Kind, states: readonly State[], seconds: number): void {
     for (const state of states) {
