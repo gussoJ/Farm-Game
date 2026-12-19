@@ -19,7 +19,10 @@ const STARTED_PINGS = 2;
 
 interface Guess {
   readonly action: Action;
+  /** The last thing it caused, which a replay must cause again. */
   readonly event: GameEvent;
+  /** All it caused that the server has not confirmed yet: a row of crops picked at once is several. */
+  readonly pending: readonly GameEvent[];
   /** Where the player stood, so walking on does not undo the guess. */
   readonly at: Point;
   readonly madeAt: number;
@@ -47,7 +50,7 @@ function moveTo(world: World, slot: Player["slot"], { x, z }: Point): World {
 export function createEarly(ping: () => number | null = () => null) {
   let guesses: readonly Guess[] = [];
   /** The key went down to start such work, and the server has not said so yet. */
-  let started: Omit<Guess, "event"> | null = null;
+  let started: Omit<Guess, "event" | "pending"> | null = null;
   const forgetOld = (now: number) => {
     const wait = Math.min(WAIT_MS.most, Math.max(WAIT_MS.least, (ping() ?? WAIT_MS.most) * WAIT_PINGS));
     if (guesses.some(({ madeAt }) => now - madeAt > wait)) guesses = guesses.filter(({ madeAt }) => now - madeAt <= wait);
@@ -64,34 +67,44 @@ export function createEarly(ping: () => number | null = () => null) {
     }, worldOf(view));
   }
 
+  /** Call when sending an action. Returns everything it will cause, to be shown now. */
+  function foreseeAll(view: View, self: Player, action: Action, now: number): readonly GameEvent[] {
+    forgetOld(now);
+    const before = moveTo(replay(view, self), self.slot, self);
+    const after = applyAction(before, self.slot, action);
+    if (action.type === "interact") {
+      const isStarting = action.down && !isBusy(ownIn(before, self.slot)) && isBusy(ownIn(after, self.slot));
+      started = isStarting ? { action, at: { x: self.x, z: self.z }, madeAt: now } : null;
+    }
+    const caused = after.events.slice(before.events.length);
+    const last = caused.at(-1);
+    if (!last) return [];
+    guesses = [...guesses, { action, event: last, pending: caused, at: { x: self.x, z: self.z }, madeAt: now }];
+    return caused;
+  }
+
   return {
-    /** Call when sending an action. Returns what it will cause, to be shown now, if anything. */
+    foreseeAll,
+    /** The last thing an action will cause, if anything. */
     foresee(view: View, self: Player, action: Action, now: number): GameEvent | null {
-      forgetOld(now);
-      const before = moveTo(replay(view, self), self.slot, self);
-      const after = applyAction(before, self.slot, action);
-      if (action.type === "interact") {
-        const isStarting = action.down && !isBusy(ownIn(before, self.slot)) && isBusy(ownIn(after, self.slot));
-        started = isStarting ? { action, at: { x: self.x, z: self.z }, madeAt: now } : null;
-      }
-      const caused = after.events.length > before.events.length ? after.events.at(-1) : undefined;
-      if (!caused) return null;
-      guesses = [...guesses, { action, event: caused, at: { x: self.x, z: self.z }, madeAt: now }];
-      return caused;
+      return foreseeAll(view, self, action, now).at(-1) ?? null;
     },
 
     /** A shot the player's own trigger already showed. The server's copy of it is then not shown again. */
     fired(event: Extract<GameEvent, { type: "shot" }>, now: number): void {
       forgetOld(now);
-      guesses = [...guesses, { action: { type: "shoot", down: true }, event, at: { x: event.x, z: event.z }, madeAt: now }];
+      guesses = [...guesses, { action: { type: "shoot", down: true }, event, pending: [event], at: { x: event.x, z: event.z }, madeAt: now }];
     },
 
     /** True if this event from the server was already shown. Each one counts once. */
     confirm(event: GameEvent, now: number): boolean {
       forgetOld(now);
-      const answered = guesses.find((guess) => isSame(event, guess.event));
-      guesses = guesses.filter((guess) => guess !== answered);
-      return answered !== undefined;
+      const answered = guesses.find((guess) => guess.pending.some((each) => isSame(event, each)));
+      if (!answered) return false;
+      const match = answered.pending.find((each) => isSame(event, each));
+      const pending = answered.pending.filter((each) => each !== match);
+      guesses = pending.length === 0 ? guesses.filter((guess) => guess !== answered) : guesses.map((guess) => (guess === answered ? { ...guess, pending } : guess));
+      return true;
     },
 
     /** The farm with the player's own unanswered actions already done. */

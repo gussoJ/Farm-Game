@@ -4,7 +4,7 @@ import type { SettingsStore } from "../settings";
 import { cuesFor } from "./cues";
 import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
-import { placeFrom } from "./mix";
+import { inTurn, placeFrom, type Turn } from "./mix";
 import { createMusic } from "./music";
 import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
@@ -15,6 +15,8 @@ import { LOOPS, type LoopName, type SoundName } from "./sounds";
 const DUSK_BELL_WAIT = 1.4;
 /** Time between heartbeats while hurt badly, in milliseconds. */
 const HEARTBEAT_MS = 900;
+/** A row of crops picked together plays its notes one after another, this far apart, in seconds, not as one loud chord. */
+const ROW_NOTE_STEP = 0.08;
 
 /** What the night's sounds are made from. */
 type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs">;
@@ -53,6 +55,7 @@ export function createAudio(settings: SettingsStore) {
   const ears = createNightEars();
   let wasWinded = false;
   let lastBeat = -Infinity;
+  let pick: Turn | null = null;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
     for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
       player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
@@ -65,7 +68,9 @@ export function createAudio(settings: SettingsStore) {
     /** Plays what just happened on the farm. */
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[]): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
-      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait);
+      if (event.type === "harvested") pick = inTurn(pick, performance.now());
+      const later = event.type === "harvested" && pick ? pick.turn * ROW_NOTE_STEP : 0;
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait + later);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */

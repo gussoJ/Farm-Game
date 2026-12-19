@@ -128,10 +128,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const action: Action = isTimed ? { ...bare, seen: seen() } : bare;
     const view = client.view();
     const self = client.self();
-    const event = view && self && early.foresee(view, self, action, performance.now());
-    if (event) {
+    for (const event of view && self ? early.foreseeAll(view, self, action, performance.now()) : []) {
       show(event, "early");
-      audio.react(event, self.slot, view.players);
+      audio.react(event, self?.slot, view?.players ?? []);
     }
     client.send(action);
   };

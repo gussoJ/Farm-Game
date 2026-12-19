@@ -146,6 +146,17 @@ describe("a player's own action", () => {
   });
 });
 
+test("a row that comes up together is shown whole at once, and none of it again when the server says so", () => {
+  const row = testWorld().farm.tiles.map((each, at) => (at < 3 ? RIPE : each));
+  const { view, self, early } = start({ tiles: row });
+
+  const shown = early.foreseeAll(view, self, harvest(0), 0);
+
+  expect(shown.map((event) => event.type === "harvested" && event.tile)).toEqual([0, 1, 2]);
+  expect(shown.map((event) => early.confirm(event, 50))).toEqual([true, true, true]);
+  expect(early.confirm(shown[0] ?? { type: "empty", slot: 0 }, 60)).toBe(false);
+});
+
 test("taking a dish is confirmed only by the stove it was taken from", () => {
   const world = testWorld({
     farm: { stoves: [{ dish: "soup", seconds: COOK_SECONDS + 1 }, { dish: "soup", seconds: COOK_SECONDS + 1 }] },
