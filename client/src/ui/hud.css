@@ -1091,6 +1091,11 @@
 #purse {
   position: relative;
 }
+/* A card being read goes over its neighbours: the settings button by the purse, the signs under the stove dials. */
+#right:has([data-card]:hover),
+#overhead:has([data-card]:hover) {
+  z-index: 1;
+}
 #stores [data-card] {
   position: static;
 }
