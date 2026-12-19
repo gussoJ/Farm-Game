@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
 import type { Farm, Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WORKBENCH } from "../../shared/tuning";
+import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -88,6 +88,18 @@ describe("on the farm", () => {
     all.send.mockClear();
     return { ...all, frame, self };
   }
+
+  test("E held through a lost connection is pressed again once the server is heard again, since the server starts from scratch", () => {
+    const { keys, send, frame, controls } = play({ x: WELL.x, z: WELL.z + 1, water: 0 });
+    keys.press("KeyE");
+    frame();
+    send.mockClear();
+
+    controls.resend();
+    frame();
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "interact", down: true }));
+  });
 
   test("pressing 3 again moves on to the next weapon, and 4 takes out something to build", () => {
     const { keys, send } = play();

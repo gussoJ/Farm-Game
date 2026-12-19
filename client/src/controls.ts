@@ -300,8 +300,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       sentAngle = null;
       toolDue = false;
       send({ type: "tool", tool });
-      // A release the server missed would leave it chopping, mending or reviving with nobody at the key.
-      if (!interactHeld) send({ type: "interact", down: false, tile: null, dish: null });
+      // A release the server missed would leave it chopping, mending or reviving with nobody at the key; a held key is pressed again.
+      if (interactHeld) interactWanted = true;
+      else send({ type: "interact", down: false, tile: null, dish: null });
     },
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
