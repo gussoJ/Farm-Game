@@ -124,6 +124,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   let shooting = false;
   /** When the player's own trigger last went off. */
   let firedAt = -Infinity;
+  /** A tool change held back until the server has fired the shot just shown. */
+  let toolDue = false;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
   let sentFar = 0;
@@ -157,7 +159,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (!clicked) trigger.forget();
     tool = next;
     remembered.set(slotOf(tool), tool);
-    send({ type: "tool", tool });
+    // The server fires up to a tick after the shot is shown here. Told sooner of the new tool, it would drop that shot.
+    toolDue = performance.now() - firedAt < 1000 / TICK_HZ;
+    if (!toolDue) send({ type: "tool", tool });
   };
   /** Pressing the key of what is already in hand moves on to the next thing behind that key. */
   const pickSlot = (slot: ToolSlot) => {
@@ -294,6 +298,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     resend(): void {
       shooting = false;
       sentAngle = null;
+      toolDue = false;
       send({ type: "tool", tool });
       // A release the server missed would leave it chopping, mending or reviving with nobody at the key.
       if (!interactHeld) send({ type: "interact", down: false, tile: null, dish: null });
@@ -301,6 +306,10 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
       known = view;
+      if (toolDue && now - firedAt >= 1000 / TICK_HZ) {
+        toolDue = false;
+        send({ type: "tool", tool });
+      }
       const mouse = pointer;
       const pointed: PointedAt = (height) => mouse && groundAt(mouse.x, mouse.y, height);
       const ground = pointed(0);
@@ -328,7 +337,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       if (build && working) useBuildSpot(build, pressed, now);
       let fired = false;
       if (isWeapon(tool)) {
-        if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
+        // Pulled before the server knows the new weapon, the trigger would be let go by it: kept for the frame it is told.
+        if (working && toolDue) clicked ||= pressed;
+        else if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
         // The server fires up to a tick after the shot is shown here. Told sooner that the trigger is up, it would never fire it.
         else if (now - firedAt >= 1000 / TICK_HZ) shoot(false);
         const gun = gunOf(tool, view);

@@ -27,7 +27,7 @@ function setUp() {
     keys.release("mouse");
     window.dispatchEvent(new Event("pointerup"));
   };
-  return { keys, send, roll, game, controls, point, click };
+  return { keys, send, roll, game, controls, point, click, canvas };
 }
 
 test("after a reload the player still holds what they held", () => {
@@ -182,6 +182,37 @@ describe("on the farm", () => {
 
     frame(1000 + 1000 / TICK_HZ);
     expect(send).toHaveBeenCalledWith(letGo);
+  });
+
+  test("changing weapon just after a shot reaches the server a tick later, so it still fires the shot the player saw", () => {
+    const { controls, send, frame, click } = play();
+    controls.pick("shooter");
+    click();
+    expect(frame(1000).fired).toBe(true);
+    const crossbow = { type: "tool", tool: "crossbow" };
+
+    vi.stubGlobal("performance", { now: () => 1020 });
+    controls.pick("crossbow");
+    frame(1020);
+    expect(send).not.toHaveBeenCalledWith(crossbow);
+
+    frame(1000 + 1000 / TICK_HZ);
+    expect(send).toHaveBeenCalledWith(crossbow);
+  });
+
+  test("a trigger held through that change is told to the server only after the new weapon, or the server would let go of it", () => {
+    const { controls, send, frame, canvas } = play();
+    controls.pick("shooter");
+    canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
+    expect(frame(1000).fired).toBe(true);
+    send.mockClear();
+
+    vi.stubGlobal("performance", { now: () => 1020 });
+    controls.pick("crossbow");
+    frame(1020);
+    frame(1000 + 1000 / TICK_HZ);
+
+    expect(send.mock.calls).toEqual([[{ type: "tool", tool: "crossbow" }], [{ type: "shoot", down: true }]]);
   });
 
   test("a second of the fastest clicking while turning takes at most half of what the server allows, so walking, dodging and a bunched-up connection fit too", () => {
