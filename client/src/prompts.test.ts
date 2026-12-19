@@ -50,17 +50,13 @@ describe("at the compost heap", () => {
   };
   const fight = { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: heap.x + 2, z: heap.z })] } as const;
 
-  test("says what goes in, and how many baskets are ready", () => {
-    expect(atHeap(9, 2)).toMatchObject({ text: `Compost ${COMPOST.byproducts} carrot tops. 2 baskets ready`, usable: true });
+  test("says what goes in; how the heap works is on the notice board", () => {
+    expect(atHeap(9, 2)).toMatchObject({ text: `Compost ${COMPOST.byproducts} carrot tops`, usable: true });
+    expect(atHeap(1, 1)).toBeNull();
   });
 
-  test("says what it takes when there is too little", () => {
-    expect(atHeap(1, 1)).toMatchObject({ text: `Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. 1 basket ready`, usable: false });
-  });
-
-  test("keeps quiet in a fight, where tops are ammunition, and says nothing to explain itself at night", () => {
+  test("keeps quiet in a fight, where tops are ammunition", () => {
     expect(atHeap(9, 2, fight)).toBeNull();
-    expect(atHeap(1, 1, { phase: "night", secondsLeft: 100 })).toBeNull();
   });
 });
 

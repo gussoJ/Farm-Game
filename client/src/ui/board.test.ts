@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
+import { COMPOST, KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
 import { SCENES } from "../scene/dressing";
-import { BOARD_AT, canReadBoard, forecastWords, SEED_SHELVES, shopWords, staysOpen } from "./board";
+import { BOARD_AT, canReadBoard, fieldWords, forecastWords, SEED_SHELVES, shopWords, staysOpen } from "./board";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
 const selfOf = (world: ReturnType<typeof testWorld>): Player => world.players[0] as Player;
@@ -47,6 +47,16 @@ describe("the notice board", () => {
     expect(SEED_SHELVES.map(({ label, price }) => `${label} ${price}`)).toEqual([
       "carrot seeds 2", "tomato seeds 4", "pumpkin seeds 10", "marigold seeds 6", "thornbush seeds 5", "puffball seeds 8",
     ]);
+  });
+
+  test("keeps the field's notes: compost ready and how the heap makes it, branches in hand, and who likes whom", () => {
+    expect(fieldWords({ compost: 2, branches: 1 })).toEqual([
+      `2 baskets of compost ready. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into one`,
+      "1 branch to mend a wall with",
+      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots",
+    ]);
+    expect(fieldWords({ compost: 1, branches: 0 })[0]).toMatch(/^1 basket of compost ready/);
+    expect(fieldWords({ compost: 0, branches: 0 })).toHaveLength(2);
   });
 
   test("has no forecast before the dusk line is known", () => {

@@ -40,7 +40,7 @@ export function tileLine(tiles: readonly Tile[], tile: number, inHand: Sowable |
   return { soil: here.soil, neighbors: { liked, wants }, tires: here.last === crop, dry: growing && here.dry, good };
 }
 
-const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : GUARD_NAMES[kind]);
+export const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : GUARD_NAMES[kind]);
 
 /** The words after the clods. Soil is said by the clods, and in words only for screen readers. */
 export function lineWords({ neighbors, tires, dry }: TileLine): string {

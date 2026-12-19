@@ -71,7 +71,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "repair":
       return describeRepair(view, player, use.wall);
     case "compost":
-      return tap(`Compost ${COMPOST.byproducts} ${BYPRODUCT_NAMES[mostPlentiful(view)]}. ${baskets(view.compost)}`);
+      return tap(`Compost ${COMPOST.byproducts} ${BYPRODUCT_NAMES[mostPlentiful(view)]}`);
     case "uproot": {
       const guard = view.tiles[use.tile]?.guard?.kind;
       return tap(`Pull up the ${guard ?? "plant"}`);
@@ -98,8 +98,6 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
   }
 }
-
-const baskets = (count: number): string => `${count} ${count === 1 ? "basket" : "baskets"} ready`;
 
 /** The kind the heap takes: the one there is most of, as the rule picks it. */
 const mostPlentiful = ({ byproducts }: View): CropId => CROP_IDS.reduce((most, each) => (byproducts[each] > byproducts[most] ? each : most));
@@ -157,9 +155,6 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
   }
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
-  if (distance(player, COMPOST_HEAP) <= COMPOST.reach && view.phase === "day" && !isInAFight(view, player)) {
-    return { ...hint(`Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. ${baskets(view.compost)}`), at: COMPOST_HEAP };
-  }
   if (canReadBoard(view, player)) return { ...tap("Read the notice board"), at: BOARD_AT };
   if (!isAtBoard(view, player)) return explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");

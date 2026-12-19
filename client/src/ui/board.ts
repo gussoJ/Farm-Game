@@ -1,10 +1,11 @@
 import { vanHasLeft } from "../../../shared/bell";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
-import { type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
-import { CROPS, DEFENSES, KITCHEN_REACH, NOTICE_BOARD, TECH } from "../../../shared/tuning";
+import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
+import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { CROP_NAMES, TECH_NAMES } from "../names";
+import { plural } from "./tileLine";
 import { CROP_IDS } from "../recipe";
 import { icon, onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -46,6 +47,19 @@ export function vanWords(view: View, secondsLeft: number): string {
   if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)}. ${tip}`;
   if (van.kind === "here") return `The van pays ${van.percent}% of the price now, and leaves in ${clockText(van.seconds)}`;
   return "The van has gone. A new order comes in the morning";
+}
+
+const capital = (words: string): string => `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;
+
+/** The field's notes, kept here rather than on the screen: compost ready, branches in hand, and which plants like which. */
+export function fieldWords({ compost, branches }: Pick<View, "compost" | "branches">): readonly string[] {
+  const baskets = `${compost} ${compost === 1 ? "basket" : "baskets"} of compost ready`;
+  const likes = (Object.entries(LIKES) as [CropId, CropId | DefenseId][]).map(([crop, liked]) => `${plural(crop)} like ${plural(liked)}`);
+  return [
+    `${baskets}. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into one`,
+    ...(branches > 0 ? [`${branches} ${branches === 1 ? "branch" : "branches"} to mend a wall with`] : []),
+    capital(likes.join(", ")),
+  ];
 }
 
 /** Every seed the shop sells, the plants that guard the field after the crops. */
@@ -99,6 +113,10 @@ function createPanel() {
   const drawLines = createOrderLines(part("lines"));
   const drawShelves = createShelves(part("shop"));
   const drawNotices = createNoticeList(part("notices"));
+  const drawFields = onChange<string>((json) => {
+    const lines = (JSON.parse(json) as readonly string[]).map((words) => Object.assign(document.createElement("li"), { textContent: words }));
+    part("fields").replaceChildren(...lines);
+  });
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
     const forecast = forecastWords(view.night);
     part("lines").hidden = view.phase !== "day";
@@ -107,6 +125,7 @@ function createPanel() {
     setText(part("night"), forecast.text);
     setText(part("from"), forecast.from);
     setText(part("open"), shopWords(view.phase));
+    drawFields(JSON.stringify(fieldWords(view)));
     drawShelves(view);
     drawNotices(JSON.stringify(notices));
     part("none").hidden = notices.length > 0;
