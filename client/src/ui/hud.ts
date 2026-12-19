@@ -25,7 +25,7 @@ import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
 import { createSky } from "./sky";
-import { isOrderOpen, partnerVoice } from "./showing";
+import { partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
@@ -303,7 +303,8 @@ export function createHud(options: Options) {
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
-      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      // The order stays as icons and counts. Its words are under the pointer, on Tab, and on the notice board.
+      drawOrder(view, secondsLeft, isTabbed);
       const isBusy = drawSigns(state);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
