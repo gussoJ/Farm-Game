@@ -1,12 +1,12 @@
 # Phase 10: machines with a catch
 
-Built on phases 8 and 9. The saboteur, the harvest cart and the robot farmhand come from the earlier phase 5 plan, where the machines were rows in the shop; the lean comes from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
+Built on phases 8 and 9. The saboteur, the harvest cart and the robot farmhand come from the earlier phase 5 plan, where the machines were rows in the shop; the lean that stood here is cut (section 3). Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** machines take a chore off every morning, no night is won by building alone, and no morning is only chores.
 
-## 1. The saboteur (from day 14)
+## 1. The saboteur (from day 34)
 
-A weasel that comes in on the side where neither player is. It goes for turrets, sprinklers, lanterns, carts and the farmhand, and for the water tower's valve when it is open. It does no damage and takes nothing away: a touch stops the thing for 10 s, shown by sparks and a crooked hat. 25 health, quick, flees when shot. Worth 2. It keeps automation a thing to look after.
+A weasel that comes in on the side where neither player is. It goes for turrets, sprinklers, lanterns, carts and the farmhand, and for the water tower's valve when it is open. It does no damage and takes nothing away: a touched thing stays stopped until a player mends it (E, 2 s), shown by sparks and a crooked hat. A cart or a sprinkler still stopped at dawn does not work that morning, so leaving the fight to mend is a choice. That is the one rule; the earlier "stopped for 10 s" is gone. 25 health, quick, flees when shot. Worth 2. It keeps automation a thing to look after.
 
 * It comes in this phase's first step, before any machine, because turrets and sprinklers are already worth stopping.
 * The target table of phase 2 gets weights for sprinklers, lanterns and machines, for the saboteur only. The code has none yet.
@@ -22,19 +22,15 @@ A project (phase 9's rule). The paddock has to be bought first.
 | 3. The farmhand | 800 | 30 | 4 | 3 shell | the **robot farmhand** |
 
 * **Harvest cart:** parked beside a plot and moved by day like a turret. At dawn it picks every ripe crop of that plot. Cart-picked crops lose one quality step, so good and golden ones are still worth picking by hand.
-* **Robot farmhand:** by day it waters and replants one chosen plot with whatever seeds the farm has. At night it stands in the shed.
-* **Nothing is fed.** The farmhand of the earlier plan ate 2 byproducts every morning. That was upkeep on something already earned, and it is gone. What stays is the saboteur: after its touch a machine needs a 2 s repair with E.
+* **Robot farmhand:** by day it waters and replants one chosen plot with what stood on each tile, from plain seeds only: never a golden seed, a sport or a defensive plant's seed. At night it stands in the shed.
+* **Nothing is fed.** The farmhand of the earlier plan ate 2 byproducts every morning. That was upkeep on something already earned, and it is gone. What stays is the saboteur: a machine it touched stays stopped until it is mended (section 1).
 * With the sprinkler line at the water tower (phase 9), no automation is a row in the shop. No farm will ever need a refund for one.
 
 ## 3. The lean
 
-From day 15 the director leans a little toward what the farm relies on. When the night is made at dusk:
+Cut. The earlier plan let the director lean 20% toward what a farm relies on. On a share of a few bodies that mostly rounds to nothing, and it was never announced, so it could not be a decision. The worths of phase 8 and the easing after a bad night (phase 6) already cover the guide's adapting director.
 
-* more than 12 walls standing: moles are 20% more of the night;
-* more than 4 turrets, sprinklers, carts and farmhands together: saboteurs are 20% more;
-* more than 60 tiles planted: harvester pests are 20% more.
-
-The night's total stays the same. The lean is never announced: the forecast still names the kind and the way in. The night is still made from the farm's own random number and saved, so both players get the same one.
+What a saboteur night does get is a task, by phase 6's rule: no machine stays stopped longer than 10 s.
 
 ## 4. What the player sees
 
@@ -45,7 +41,7 @@ The night's total stays the same. The lean is never announced: the forecast stil
 ## 5. Over the network and in the save
 
 * Carts and the farmhand are structures with a plot. The farmhand is one more moving body, by day only, when no enemies are about.
-* Version 12. The shed is in `projects`, at stage 0 on old farms.
+* Version 13. The shed is in `projects`, at stage 0 on old farms.
 * Three new bodies to model: the weasel, the cart, the farmhand. The shed's lean-to is the only new building piece.
 
 ## 6. Order, each step can go live alone
@@ -53,7 +49,6 @@ The night's total stays the same. The lean is never announced: the forecast stil
 1. **The saboteur and its targets.**
 2. **The shed's first two stages: the carts.**
 3. **The farmhand.**
-4. **The lean.**
 
 ## 7. Not in phase 10
 
@@ -62,4 +57,4 @@ The night's total stays the same. The lean is never announced: the forecast stil
 * **Drones, artillery, anti-air, a mortar turret:** turrets never win alone, and crows stay the thing turrets cannot hit.
 * Damage upgrades for the turret. Its poise stays 0 on purpose; phase 4's blueprints give it its choice.
 * Fertilizer dispensers, planters apart from the farmhand, processing machines.
-* A lean toward pests that resist the damage a farm deals. That would be resistance by another name.
+* A lean of any kind (section 3).
