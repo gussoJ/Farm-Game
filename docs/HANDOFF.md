@@ -1,0 +1,266 @@
+# Handoff
+
+Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
+
+**Now at: step 1a.** Change this line every time a step is finished.
+
+## 0. How to use this file
+
+1. Read sections 1 to 3 once. Then work through section 4 from the top, one step at a time.
+2. A step is finished only when every line under "Done when" is true and you have seen it yourself: you ran the command and read its output, or you read the diff. What an agent reports is a claim, not a check.
+3. After each step: tick its box, change the "Now at" line, write anything surprising under the step, and commit this file in the main folder (`docs: ...`).
+4. If a step fails twice in the same way, stop. Write what happened under the step and tell the owner. Do not invent a way around it.
+5. Do not skip ahead, and do not add steps the plan does not have. A good idea that is not in a plan goes in `docs/IDEAS.md`.
+6. When a design choice is unclear, take the simpler option and write it under "Decisions" in `docs/PROGRESS.md`. Ask the owner only when the choice is expensive to undo. Section 8 lists what already waits for the owner.
+
+## 1. Rules that always hold
+
+**The owner's rules**
+
+* Free and open-source only. No new dependency without asking the owner. No paid services or keys, except the owner's own Cloudflare account. Never commit secrets.
+* No primitive shapes or placeholders as final art.
+* Commit in small steps: `type: what changed` (feat, fix, refactor, docs, test, chore, perf, ci), then a blank line, then the co-author line your session's instructions give.
+* What cannot be checked here (how sounds sound, how a fight feels, frame rate on a real laptop) is said plainly, with a short checklist for the owner to test.
+* The owner wants speed and quality: use several agents, review everything before it goes live, and say plainly when a usage limit or the machine sets the pace.
+* Keep going from step to step without asking for a go-ahead. After a usage limit resets, pick up where things stopped.
+
+**Never do these**
+
+* Never force-push, delete a branch, remove a worktree, or merge a pull request. The owner merges.
+* Never create the Cloudflare Pages project again and never deploy with `--force`.
+* Never type a password or a token. If `wrangler` or `gh` says it is signed out, stop and ask the owner to sign in.
+* The repository is public. No local paths, real names or email addresses in any file or commit. The commit email is set in this repository's git config to a GitHub no-reply address: never change it.
+* Never use a bare `git stash`.
+
+**This machine**
+
+* It is a small Mac (8 GB). At most three agents at a time. Unit tests: `npx vitest run --maxWorkers=2`. Every browser run goes through the helper script `withbrowser.sh`, which has two slots. Never run two end-to-end runs at once. Stop every program you start, and only those.
+* With its lid closed on battery the Mac sleeps, and agents die with "ENOTFOUND". If that happens, do not start them again in a loop: tell the owner the Mac must stay open and plugged in.
+* A usage limit can cut an agent off at any moment. So every agent commits after each finished step, and work that was cut off is checked (types, tests, a read of the diff) before anyone builds on it.
+
+**Code**
+
+* TypeScript strict, no `any`. `shared/` is pure and never mutates. Every gameplay number is in `shared/tuning.ts`. Tests first for logic. Small files and functions. Comments say only why, in one plain line.
+
+## 2. Where everything is
+
+**The main folder** (where a session starts) has the branch `roadmap` checked out. It is for documents only: edit `docs/` and `CLAUDE.md` here and nowhere else. Never build, test or deploy from it; its code is an old copy of phase 2. Code branches never edit `docs/`.
+
+**Code** lives on the branches below, each checked out in its own worktree. Find one with `git worktree list | grep <branch>`. If a worktree has no `node_modules`, link the main folder's: `ln -s "<main folder>/node_modules" node_modules`.
+
+| Branch | Holds | State at the pause |
+|---|---|---|
+| `m3-defense` | M3 | **live now** |
+| `phase-1` | phase 1 | built; goes live together with phase 2 |
+| `phase-2` | phases 1 and 2 with the final night tuning | 10f9778; waits for `p2-fixes` |
+| `p2-fixes` | `phase-2` plus the fixes of all 30 review findings | aac11c7; types and lint clean, 1146 unit tests pass; never run in a browser |
+| `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
+| `phase-3` | phase 3, joined | 684cfa9; 1173 unit tests passed at the join; lacks the last 3 commits of `phase-2` and all the fixes |
+| `phase-4` | phase 4 rules joined with phase 3 | 56c6db5; 1216 unit tests pass |
+| `p4-combat`, `p4-interface`, `p4-land` | the three unfinished parts of phase 4 | see `docs/handoff/phase-4-parts.md` |
+| `p4-models` | pictures, sounds and icons of phase 4 | 47116b7; finished; 1195 tests pass there |
+| `roadmap` | every document | this branch |
+| everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
+
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is M3.
+
+**Saves:** live farms are version 3. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+
+**Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
+
+**The helper folder** holds what every agent uses: `BRIEF.md` (house rules, ports, how to look at your own work), `withbrowser.sh`, `withservers.sh`, `oldfarm.mjs`, the picture studio in `world/`, the source model packs and the music. Its path is in `.handoff/LOCAL.md`, a file that is on this machine only and not in git. The system empties the helper folder on a restart; `.handoff/scratchpad/` is a copy, and `LOCAL.md` says how to put it back. If `.handoff/` does not exist, read section 9.
+
+**Other files for this handoff**
+
+* `docs/handoff/findings-phases-1-2.json`: the 30 review findings that `p2-fixes` fixes.
+* `docs/handoff/phase-4-parts.md`: the three unfinished parts of phase 4, each with its state and its brief.
+* `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap, not repaired yet, and the questions for the owner.
+* `docs/handoff/guide-items.json`: every item of the owner's long-term guide with the id the roadmap uses.
+
+## 3. How to give work to an agent
+
+One agent, one job, one worktree. Write every brief with these seven parts, in this order. Leave none out.
+
+1. **Goal:** one sentence saying what will be true when the agent is done.
+2. **Where:** the branch, and "find its worktree with `git worktree list`, cd into it, work only there".
+3. **Read first:** `CLAUDE.md`, the phase plan (`docs/PHASEn.md`, and which sections), and `BRIEF.md` in the helper folder (give its full path from `LOCAL.md`).
+4. **Yours:** the files it owns. **Not yours:** `docs/`, `shared/tuning.ts` balance numbers unless the job is balance, other agents' files.
+5. **Ports:** its own pair for server and client, from `BRIEF.md`. No two running agents share a pair.
+6. **Before you finish:** `npm run typecheck`, `npx eslint . --max-warnings 0`, `npx vitest run --maxWorkers=2` (all of it, or its own files while working). A test that only timed out under load is run again alone. Never weaken a test to make it pass. Commit after every finished step. Never push or deploy. Start no other agents.
+7. **Return:** the branch, the last commit, what was done, the numbers of the checks, what was not checked, and what still looks or feels cheap.
+
+Then check the return yourself: `git -C <worktree> log --oneline -5`, `git -C <worktree> status --short` (must be empty), and run the three checks once.
+
+**Who builds, who reads.** Whoever built a thing does not review it. After a builder: one fresh agent reads the diff and tries to break it (at most 10 problems, most harmful first, each with a concrete case). Then one agent repairs what holds. That is the whole loop: build, read, repair. Do not add rounds.
+
+**Two things may run side by side** only when they touch different files in different worktrees. When in doubt, run them one after the other.
+
+## 4. The plan
+
+Three tracks. Track A is what ships next and comes first. Tracks B and C may run beside it, as long as no more than three agents run in all.
+
+* **Track A, releases:** steps 1, 2, 3, then 4c to 4e.
+* **Track B, phase 4 parts:** steps 4a and 4b.
+* **Track C, documents:** step 5.
+
+After step 5 and step 4e are both finished, step 6 begins.
+
+### Step 1. Finish phases 1 and 2 on `p2-fixes`
+
+All of step 1 happens in the worktree of `p2-fixes`.
+
+- [ ] **1a. A crafted weapon that runs dry hands over to the Seed Shooter.**
+  The Seed Shooter never runs out. The crossbow, the mortar and the blunderbuss shoot harvested things and can run out. Today a player whose weapon is empty clicks and nothing happens, in the middle of a fight.
+  * Make the rule in `shared/`, so the server and the client's prediction agree: when the last round is spent, or a shot is asked for with nothing to shoot, the player holds the Seed Shooter from then on.
+  * The HUD shows the change with what it already has: the weapon in the hands, and at most one short line. No new panel.
+  * Picking the weapon again once there is ammunition works as before.
+  * Read first how weapons are held, chosen and predicted, and how the simulated players in the tests choose weapons, so they are not broken.
+  * Test first. One commit.
+  * **Done when:** a unit test shows the hand-over in the rules and one shows the prediction agrees; types, lint and all unit tests pass.
+
+- [ ] **1b. Spitters can be seen at night.**
+  Night is deep blue with pools of lamp light. A spitter stands back at range, mostly outside the pools, and the play-test could not see one until its glob landed.
+  * Look at how slugs, crows and beetles stay readable in the dark (rim, eyes, outline, the warning before an attack). Give the spitter the same kind of treatment, plus a throat that glows as it swells, so a player can find it and read the windup from 20 m.
+  * At most one more draw call. No allocation per frame. Spitters that look the same share a material.
+  * Take a night picture before and after with the studio (`world/studio.mjs` in the helper folder; read the file to see how it is run) through `withbrowser.sh`, and look at both.
+  * One commit.
+  * **Done when:** you have opened both pictures and the spitter is plainly easier to find in the second; types, lint and the scene's tests pass.
+
+- [ ] **1c. Two fresh readers try to break `p2-fixes`, then one repair.**
+  * Reader one, "is it fixed": takes the 30 findings in `docs/handoff/findings-phases-1-2.json` one by one, traces each scenario through the code as it is now, and reports every finding that is not fixed, half fixed, fixed in one caller only, or fixed with a test that would pass anyway.
+  * Reader two, "what did it break": reads `git diff phase-2...p2-fixes` expecting damage. It looks for: server and prediction disagreeing (moves, sprint, dodge, weapon in hand); a limit a tampered client still gets around, or one an honest fast player now hits (60 messages a second, the queue of 16 moves); held keys or clicks lost or doubled around a reconnect; state not cleared on the title screen; saves that stop opening; sounds or pictures that fire twice or never; mutation in `shared/`; tests weakened to pass. It reads 1a and 1b the same way.
+  * Each reports at most 12 problems with a concrete case. An empty list is a fine answer. Readers change nothing.
+  * One repair agent checks each report against the code, drops what does not hold with one line saying why, and repairs every high and medium one that holds and the small low ones. Test first, one commit each.
+  * **Done when:** every report is marked repaired, dropped or left, each with a reason; types, lint and all unit tests pass.
+
+- [ ] **1d. Every check, in this order.** Other agents should be idle while the browser runs go.
+  1. `npm run typecheck`, `npx eslint . --max-warnings 0`, `npx vitest run --maxWorkers=2`.
+  2. `npm run test:e2e` once, through `withbrowser.sh`. A test that only timed out is run again alone; it counts as passing when it has passed once. Write down which ones needed a second run.
+  3. Old farms: the tests for upgrading saves pass, and in a browser a version 3 farm saved by day and one saved in the middle of a night both open and play on. `oldfarm.mjs` and `m3.mjs` in the helper folder show how earlier checks did this.
+  4. `npm run build`.
+  * Fix what fails at its root and run that step again.
+  * **Done when:** all four are green in the output you read yourself.
+
+- [ ] **1e. Move `phase-2` forward.** In the worktree of `phase-2`, with a clean tree: `git merge --ff-only p2-fixes`.
+  * **Done when:** `git log -1 phase-2` and `git log -1 p2-fixes` show the same commit. If it is not a fast-forward, stop and find out why.
+
+Known and accepted, to list under "Known gaps" in the pull request and not to fix now:
+
+* Within 2 m a level 3 blunderbuss can stagger a beetle again the moment a stagger ends; at level 2 a blast from behind takes 54 poise against a beetle's 45.
+* A shot can still show and then not count when the trigger is let go by a window losing focus, a pause, or a weapon switch right after the shot.
+* A client that floods moves can keep 16 queued, about 1 KB a snapshot.
+* Interrupting a spitter's swell buys about 1.2 s.
+
+### Step 2. Put phases 1 and 2 live
+
+All of step 2 happens in the worktree of `phase-2`.
+
+- [ ] **2a. Before the deploy, make an old farm on the live site:** `node <helper folder>/oldfarm.mjs "$PWD" make` through `withbrowser.sh`. Keep the line it prints that starts with `at last`.
+- [ ] **2b. Deploy the server, then the client, one right after the other:**
+  `WRANGLER_HIDE_BANNER=true npm run deploy:server`
+  `WRANGLER_HIDE_BANNER=true npm run deploy:client`
+- [ ] **2c. Wait one minute** (Cloudflare can serve the old version for a few seconds), then `npm run test:live` through `withbrowser.sh`.
+- [ ] **2d. Open the old farm again:** `node <helper folder>/oldfarm.mjs "$PWD" open`. Its `at first` line must show the money, stores and seeds of the `at last` line from 2a, and `problems` must be empty.
+  * **If 2c or 2d fails:** do not roll back by yourself. A fault that is small and whose cause is clear is fixed forward, through the same checks as 1d. Anything else: stop and tell the owner exactly what is broken on the live site.
+- [ ] **2e. Push and open the pull requests.** `git push -u origin phase-1 phase-2`. Then two draft pull requests: `phase-1` onto `m3-defense`, and `phase-2` onto `phase-1`. Write each like the earlier ones (`pr4.md` in the helper folder is the pattern): what is new in plain words, a testing list with boxes ticked only for what was done, and "Known gaps". Do not turn on auto-merge and do not watch CI in a loop.
+- [ ] **2f. Write it down.** In `docs/PROGRESS.md`: the live version and what changed. Tick this step here.
+- [ ] **2g. Tell the owner:** a short list of what changed in play, and the checklist of section 7.
+  * **Done when:** the live site runs phases 1 and 2, the old farm opened, both pull requests exist, and the owner has the list.
+
+### Step 3. Phase 3
+
+All of step 3 happens in the worktree of `phase-3`.
+
+- [ ] **3a. Bring in phases 1 and 2 as they went live:** `git merge --no-ff phase-2`. Keep both sides' behavior in conflicts. Then types, lint, all unit tests. The fuzz test leaves `bellRung` and `ricochet` out on purpose; that stays.
+- [ ] **3b. One clean end-to-end run** with no other agent working, through `withbrowser.sh`. Earlier, every test passed at least once but never all in one run, because the machine was loaded.
+- [ ] **3c. The play script:** `npm run play` through `withbrowser.sh`, at least two days. Read its log; zero console errors.
+- [ ] **3d. A critic plays.** One fresh agent plays through the play script's pictures and log and the screens, as a player who has an evening to spend, and answers: would I play a second evening, and what are the three things that most stand in the way? Repair what is small and clearly right. Bigger wishes go in `docs/IDEAS.md` or to the owner.
+- [ ] **3e. Go live like step 2**, with these differences: the old farm is made on the live phase 2 version before the deploy; the pull request is `phase-3` onto `phase-2`.
+  * **Done when:** the same as step 2, for phase 3.
+
+### Step 4. Phase 4
+
+- [ ] **4a. Finish the three parts** (track B; may run beside steps 1 to 3). `docs/handoff/phase-4-parts.md` has each part's state and brief. One agent per part, in the part's own worktree. Tell each: the last commit on the branch is unfinished, unreviewed work that was saved when its builder was cut off; read `git log phase-4..HEAD` and `git diff phase-4...HEAD` first, keep what is sound, and finish the job.
+  * **Done when**, for each part: types, lint and all unit tests pass on its branch, the tree is clean, and you have looked at its pictures.
+- [ ] **4b. Read and repair each part:** one fresh reader per part, then one repair, as in section 3.
+- [ ] **4c. Join** on `phase-4`, as the last section of `docs/handoff/phase-4-parts.md` says. Then `git merge --no-ff phase-3` to bring in what went live. Then types, lint, all unit tests, and two days of the play script from day 6: `PLAY_START_DAY=6 PLAY_DAYS=2 PLAY_SERVER_PORT=8864 PLAY_CLIENT_PORT=5264 npm run play` through `withbrowser.sh`. Read the log and look at five of its pictures.
+- [ ] **4d. Ask the owner question 1 of section 8 before going live,** if it is not answered yet. Without an answer, go on with the default.
+- [ ] **4e. A critic plays, then go live** like steps 3d and 3e. The old farm is made on the live phase 3 version; the pull request is `phase-4` onto `phase-3`.
+
+### Step 5. Repair the roadmap (documents only, in the main folder)
+
+The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. Nothing is repaired yet. Do not build phase 5 before this step is finished.
+
+- [ ] **5a. Apply every fix in `docs/handoff/roadmap-review.json` as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. Do not redesign; where a fix gives a number, use that number. Three things to know:
+  * Two of them are about timing and belong together (first of `completeness`, ninth of `buildable`): spread the first days of new things over days 6 to 60, about one new thing every three days, seasons after the first building, the long nights not before about day 60, and make the unlock test also fail when too much arrives at once.
+  * The second of `completeness` changes the order phases are built in to **5, 8, 11, 6, 7, 9, 10, 12, 13, 14, 15**. The files keep their numbers; only the table and the "Needs" column change.
+  * Several fixes change phase 5's list of counters before it is frozen. Do those first.
+- [ ] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
+- [ ] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
+- [ ] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
+- [ ] **5e. Tell the owner the questions** (section 8), in plain words, each with its default.
+  * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
+
+### Step 6. Phases 5 to 15
+
+In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built only after the owner says yes. Every phase goes through the same recipe:
+
+- [ ] Read `docs/PHASEn.md` whole, and the rows about it in `docs/ROADMAP.md`.
+- [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
+- [ ] Split the plan into its steps (each plan names three or four, and each can go live alone). For each step: rules in `shared/` first with tests, then the server, then the client, then pictures and sounds. Different files, different agents; the same files, one after the other.
+- [ ] Build, read, repair, as in section 3.
+- [ ] Every check as in step 1d, with the old farm made on the release before.
+- [ ] A critic plays, as in step 3d.
+- [ ] Go live as in step 2, with a draft pull request onto the branch of the release before.
+- [ ] `docs/PROGRESS.md`, this file's "Now at" line, and the list for the owner.
+
+## 5. Decided already. Do not reopen.
+
+* Phases 1 and 2 ship together, because a play-test of phase 1 alone found fights too passive.
+* Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
+* Health lost does not have to climb from day 5 to day 10. Making enemies tougher by numbers is against the owner's guide; crops lost already climb.
+* The Seed Shooter never runs out. The other weapons use only what was harvested.
+* Money plus three materials (slime, feathers, shell). Two equipment slots. No upkeep on anything already earned. Turrets never win a night alone. The world stays 64 by 56 m.
+* Art is the Quaternius family. The owner chose the music.
+* The fixes for the six review areas are merged as they are; the readers of step 1c are the check on them.
+
+## 6. Known weak spots
+
+Carry these into "Known gaps" of the pull requests until someone fixes them.
+
+* Pincer nights are still the hardest: someone goes down on about 42% of them for an average simulated pair.
+* Swarm nights are mild.
+* Ammunition for the crafted weapons runs low late in a long game.
+* The play script plays passively, so it understates how a fight feels.
+* Phase 4 pictures: blueprints are hard to tell apart on small icons, glue traps are hard to see at night, drops are small at the game's distance.
+
+## 7. Never checked by anyone. The owner's checklist.
+
+Give the owner this list with every release, shortened to what the release touches.
+
+* How every sound sounds. They were only measured. Phase 4 adds 15 more.
+* Frame rate on a laptop with integrated graphics.
+* How fights feel with two people: the dodge, the stagger, the finishing blow, leaps.
+* The Magpie Queen (days 10, 20 and so on) seen in a real game.
+* Whether nights are fun after the last tuning. No play-test has been run since.
+* Rejoining after losing the connection in the middle of a night.
+
+## 8. Waiting for the owner
+
+Each has a default, so none of them stops the work.
+
+1. May phase 5's counters go into phase 4's save before phase 4 goes live? Days that were not counted never come back. **Default:** no; counting starts with phase 5.
+2. Is it right that automation is built in stages on fixed spots and the farmhand is never fed? **Default:** yes, as the roadmap has it.
+3. Seasons (phase 14): build them after phase 13 has been played, or rule them out now? The greenhouse goes with them. **Default:** not built until the owner says yes.
+4. The world stays its size and exploring stays inside the fence, which gives about 15 good hours of new things, not the guide's 30. Accept, keep room for a second area, or take the middle answer of one discovery on each piece of land? **Default:** accept.
+5. Keep two equipment slots, or add a third later? **Default:** two.
+6. `CLAUDE.md` was given three lines on 2026-12-18 that name this file, the guide and the roadmap. The owner may reword or remove them.
+7. The four older pull requests are still unmerged.
+
+## 9. On another machine, or if the session's folders are gone
+
+* Every branch of section 2 is pushed to the owner's repository as a backup. Clone it and check out `roadmap` for the documents.
+* There are no worktrees then. Make one per branch as you need it: `git worktree add ../<branch> <branch>`, then `npm ci` once in the first and link `node_modules` into the others.
+* The helper folder is not in git. `BRIEF.md`'s rules are summed up in sections 1 and 3 of this file. `withbrowser.sh` only limits how many browsers run at once; without it, run one browser job at a time. The old-farm check of step 2 can be done by hand: make a farm on the live site in two browser windows, note the money and stores, deploy, open the same link again.
+* The source model packs are the CC0 Quaternius packs named under "Art sources" in `docs/PROGRESS.md`. They are needed only to build new models.
+* `wrangler` and `gh` must be signed in by the owner.
