@@ -1,0 +1,45 @@
+import { describe, expect, test } from "vitest";
+import { viewOf } from "../../../shared/snapshot";
+import type { Farm, Player } from "../../../shared/state";
+import { testWorld } from "../../../shared/testWorld";
+import { BOARD_AT, canReadBoard, forecastWords, shopWords, staysOpen } from "./board";
+
+const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
+const selfOf = (world: ReturnType<typeof testWorld>): Player => world.players[0] as Player;
+
+describe("the notice board", () => {
+  test("can be read by whoever stands at it, with empty hands, once the day has begun", () => {
+    const at = worldWith({});
+    const away = worldWith({}, { x: BOARD_AT.x - 4 });
+    const morning = worldWith({ phase: "morning" });
+    const down = worldWith({}, { hp: 0 });
+
+    expect(canReadBoard(viewOf(at, 0), selfOf(at))).toBe(true);
+    expect(canReadBoard(viewOf(away, 0), selfOf(away))).toBe(false);
+    expect(canReadBoard(viewOf(morning, 0), selfOf(morning))).toBe(false);
+    expect(canReadBoard(viewOf(down, 0), selfOf(down))).toBe(false);
+  });
+
+  test("closes when its reader is hit", () => {
+    const world = worldWith({}, { hp: 60 });
+    const view = viewOf(world, 0);
+
+    expect(staysOpen(view, selfOf(world), 60)).toBe(true);
+    expect(staysOpen(view, selfOf(world), 80)).toBe(false);
+  });
+
+  test("says when the shop is open", () => {
+    expect(shopWords("day")).toBe("Open now, at the crate by the gate. Closed at night");
+    expect(shopWords("night")).toBe("Closed for the night. It opens again in the morning");
+  });
+
+  test("has no forecast before the dusk line is known", () => {
+    expect(forecastWords(null)).toEqual({ text: "The forecast is pinned up at dusk", from: "" });
+  });
+
+  test("gives tonight's forecast as the dusk line does", () => {
+    const tonight = { kind: "swarm", elite: null, waves: 3, next: 0, from: [], ways: ["west"], warning: false, brings: [] } as const;
+
+    expect(forecastWords(tonight)).toEqual({ text: "A swarm tonight", from: "From the west" });
+  });
+});

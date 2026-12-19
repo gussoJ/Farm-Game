@@ -7,6 +7,7 @@ import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createBoard } from "./board";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -260,6 +261,7 @@ export function createHud(options: Options) {
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
+  const drawBoard = createBoard(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
@@ -307,6 +309,7 @@ export function createHud(options: Options) {
       drawBottom(state);
       morning.update(view, self, partner);
       drawStall(view, self);
+      drawBoard(view, self, secondsLeft, notices);
     },
   };
 }
