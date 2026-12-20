@@ -161,6 +161,12 @@ describe("the bell", () => {
     expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
   });
 
+  test("waits while there is still something to pick up or compost today", () => {
+    const find = { id: 1, kind: "branch", crop: "carrot", x: 2, z: 2 } as const;
+    expect(lesson({ farm: { ...gone, finds: [find] }, learned: everything(["bell", "finds"]) })).toMatchObject({ lesson: "finds" });
+    expect(lesson({ farm: gone, learned: everything(["bell", "compost"]) })).toMatchObject({ lesson: "compost" });
+  });
+
   test("is not taught to a player who has already voted", () => {
     expect(lesson({ farm: gone, self: { ready: true }, learned: everything(["bell"]) })).toBeNull();
   });
@@ -192,20 +198,20 @@ describe("the new farm work, after day 1", () => {
 
   test("each waits for its day, and then for the moment it matters", () => {
     const find = { id: 1, kind: "mushrooms", crop: "carrot", x: 2, z: 2 } as const;
-    expect(later(1, { finds: [find] }, "finds")).toBeNull();
-    expect(later(2, { finds: [find] }, "finds")).toMatchObject({ key: "E", at: { x: 2, z: 2 } });
-    expect(later(2, {}, "finds")).toBeNull();
+    expect(later(1, { finds: [find] }, "finds")).toMatchObject({ key: "E", at: { x: 2, z: 2 } });
+    expect(later(1, {}, "finds")).toBeNull();
 
     const tops = { byproducts: { carrot: 4, tomato: 0, pumpkin: 0 } };
-    expect(later(2, tops, "compost")).toBeNull();
-    expect(later(3, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
+    expect(later(1, { byproducts: { carrot: 3, tomato: 0, pumpkin: 0 } }, "compost")).toBeNull();
+    expect(later(1, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
 
     expect(later(5, { tiles: [EMPTY_TILE] }, "soil")).toBeNull();
     expect(later(5, { tiles: [tired] }, "soil")).toMatchObject({ lesson: "soil", at: tileCenter(0), text: "Tired soil. Compost it, or leave it empty a night" });
 
     const bothSeeds = { seeds: { ...NO_SEEDS, carrot: 2, tomato: 2 } };
-    expect(later(6, { seeds: { ...NO_SEEDS, carrot: 2 } }, "neighbors")).toBeNull();
-    expect(later(6, bothSeeds, "neighbors")).toMatchObject({ text: "Carrots grow better beside tomatoes" });
+    expect(later(3, bothSeeds, "neighbors")).toBeNull();
+    expect(later(4, { seeds: { ...NO_SEEDS, carrot: 2 } }, "neighbors")).toBeNull();
+    expect(later(4, bothSeeds, "neighbors")).toMatchObject({ text: "Carrots grow better beside tomatoes" });
   });
 
   test("defensive seeds are pointed out once the farm has some", () => {

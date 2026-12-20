@@ -187,6 +187,8 @@ export const CROPS = {
 export const CAN_USES = 10;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
+/** Tomato seeds on a new farm, so carrots can be planted beside the neighbor they like from day 1. */
+export const START_TOMATO_SEEDS = 4;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
 /** Carrots on a new farm. Enough for the first day's order, and to try again if the first soup burns. */

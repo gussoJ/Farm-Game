@@ -75,7 +75,7 @@ describe("pressing E in the field", () => {
     const lying = (kind: "branch" | "mushrooms" | "crate") => ({ ...field({ finds: [{ id: 9, kind, crop: "tomato", ...at }] }), players: field().players.map((each) => (each.slot === 0 ? { ...each, ...at, hp: 50 } : each)) });
     expect(act(lying("branch")).farm).toMatchObject({ branches: 1, finds: [] });
     expect(one(act(lying("mushrooms"))).hp).toBe(50 + FINDS.heal);
-    expect(act(lying("crate")).farm.seeds.tomato).toBe(FINDS.crateSeeds);
+    expect(act(lying("crate")).farm.seeds.tomato).toBe(field().farm.seeds.tomato + FINDS.crateSeeds);
   });
 
   test("with a branch, mends a damaged wall all the way at once", () => {

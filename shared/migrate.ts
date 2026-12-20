@@ -216,6 +216,7 @@ function fromV3(old: FarmV3): Farm {
     ...shareKits(weapons, byproducts, tech.bigCan),
     seeds: { ...NO_SEEDS, ...seeds },
     tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index])),
+    finds: [],
     nextId: old.nextId,
     random: old.random,
   };
