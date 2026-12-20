@@ -2,13 +2,14 @@
 import type { Page } from "@playwright/test";
 import { vanHasLeft } from "../../shared/bell";
 import { DISH_IDS } from "../../shared/economy";
-import { isReady, tileCenter } from "../../shared/field";
+import { isReady, isThirsty, tileCenter } from "../../shared/field";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropId, type DishId, nearest, type Player, type Point } from "../../shared/state";
-import { BELL_SECONDS, CHOP_SECONDS, COOK_SECONDS, CROPS, DISHES, KITCHEN, TECH, WELL } from "../../shared/tuning";
+import { type CropId, type DishId, nearest, type Player, type Point, type SeedId, type Sowable } from "../../shared/state";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, DEFENSES, DISHES, KITCHEN, TECH, WELL } from "../../shared/tuning";
 import { suggestDish, underWay } from "../../client/src/recipe";
 import type { Hands } from "./hands";
+import { feedTarget, isCompostWanted, sowableFor } from "./sowing";
 
 /** Where the player stands to use something: in front of it, toward the farm, in meters. */
 const IN_FRONT = 0.9;
@@ -29,11 +30,14 @@ export interface Job {
   readonly act: (hands: Hands, now: View) => Promise<void>;
 }
 
+/** Beside the crate, on the kitchen's side, in meters. Its front corner held the player against the crate when it came from the stoves. */
+const CRATE_SIDE = 1.1;
+
 const front = (spot: Point): Point => ({ x: spot.x, z: spot.z + IN_FRONT });
 const press = (hands: Hands) => hands.key("KeyE", 80);
 
 function kitchenJob(view: View, me: Player): Job | null {
-  if (me.carrying?.cooked) return { key: "deliver", to: front(KITCHEN.crate), near: KITCHEN_NEAR, act: press };
+  if (me.carrying?.cooked) return { key: "deliver", to: { x: KITCHEN.crate.x - CRATE_SIDE, z: KITCHEN.crate.z }, near: KITCHEN_NEAR, act: press };
   const freeStove = KITCHEN.stoves.find((_, index) => view.stoves[index] === null);
   if (me.carrying && freeStove) return { key: "cook", to: front(freeStove), near: KITCHEN_NEAR, act: press };
   const done = KITCHEN.stoves.find((_, index) => (view.stoves[index]?.seconds ?? 0) >= COOK_SECONDS);
@@ -49,13 +53,29 @@ function fieldJob(view: View, me: Player): Job | null {
   const tiles = view.tiles.map((tile, index) => ({ ...tileCenter(index), tile, index }));
   const ripe = nearest(me, tiles.filter(({ tile }) => isReady(tile)));
   if (ripe) return { key: `pick ${ripe.index}`, to: ripe, near: TILE_NEAR, act: async (hands) => { await hands.aim(ripe, true); await press(hands); } };
-  const dry = nearest(me, tiles.filter(({ tile }) => tile.crop && !tile.watered && !isReady(tile)));
+  const dry = nearest(me, tiles.filter(({ tile }) => isThirsty(tile)));
   if (dry && me.water === 0) return { key: "well", to: { x: WELL.x + 1.6, z: WELL.z }, near: KITCHEN_NEAR, act: press };
   if (dry) return { key: `water ${dry.index}`, to: dry, near: TILE_NEAR, act: async (hands) => { if (await hands.take("can", "can")) await hands.click(dry); } };
-  const bare = nearest(me, tiles.filter(({ tile }) => !tile.crop));
-  const hasSeeds = Object.values(view.seeds).some((count) => count > 0);
-  if (bare && hasSeeds) return { key: `plant ${bare.index}`, to: bare, near: TILE_NEAR, act: async (hands) => { if (await hands.take("seeds", "seeds")) await hands.click(bare); } };
-  return null;
+  return compostJob(view, me) ?? plantJob(view, me);
+}
+
+/** Sows the chosen seed or compost on a tile. */
+const sowJob = (key: string, tile: number, what: Sowable): Job => {
+  const spot = tileCenter(tile);
+  return { key, to: spot, near: TILE_NEAR, act: async (hands) => { if (await hands.choose(what)) await hands.click(spot); } };
+};
+
+/** Once the field is picked and watered: compost on growing crops that are not on rich soil, made at the heap from spare tops. */
+function compostJob(view: View, me: Player): Job | null {
+  const poor = feedTarget(view, me);
+  if (poor !== null) return sowJob(`feed ${poor}`, poor, "compost");
+  return isCompostWanted(view) ? { key: "compost", to: COMPOST_HEAP, near: COMPOST.reach - 0.6, act: press } : null;
+}
+
+function plantJob(view: View, me: Player): Job | null {
+  const bare = nearest(me, view.tiles.flatMap((tile, index) => (!tile.crop && !tile.guard ? [{ ...tileCenter(index), index }] : [])));
+  const what = bare ? sowableFor(view, bare.index) : null;
+  return bare && what ? sowJob(`plant ${bare.index}`, bare.index, what) : null;
 }
 
 function bellJob(view: View): Job | null {
@@ -68,12 +88,17 @@ export function dayJob(view: View, me: Player): Job | null {
   return kitchenJob(view, me) ?? fieldJob(view, me) ?? bellJob(view);
 }
 
-/** The crop the order uses most that is running low. */
-function seedToBuy(view: View): CropId | null {
+/** Marigolds for a field that has none, first if there is money to spare; else the crop the order uses most that is running low. */
+export function seedToBuy(view: View): SeedId | null {
+  const guards = DEFENSES.marigold.seedPrice * BUY_COUNT;
+  const hasMarigolds = view.seeds.marigold > 0 || view.tiles.some(({ guard }) => guard?.kind === "marigold");
+  const wantsGuards = !hasMarigolds && view.money >= guards;
+  if (wantsGuards && view.money >= guards * 2) return "marigold";
   const needs = (dish: DishId, crop: CropId): number => (DISHES[dish].needs as Partial<Record<CropId, number>>)[crop] ?? 0;
   const wanted = (crop: CropId) => DISH_IDS.reduce((sum, dish) => sum + view.order[dish] * needs(dish, crop), 0);
   const low = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] < FEW_SEEDS && view.money >= CROPS[crop].seedPrice * BUY_COUNT);
-  return low.sort((a, b) => wanted(b) - wanted(a) || CROPS[b].seedPrice - CROPS[a].seedPrice)[0] ?? null;
+  const crop = low.sort((a, b) => wanted(b) - wanted(a) || CROPS[b].seedPrice - CROPS[a].seedPrice)[0];
+  return crop ?? (wantsGuards ? "marigold" : null);
 }
 
 /** Buys one sensible thing in the morning shop: seeds that are running low, or else the Big Watering Can. Returns what it bought. */
@@ -81,6 +106,7 @@ export async function shop(page: Page, view: View): Promise<string | null> {
   const crop = seedToBuy(view);
   const shopPanel = page.locator("#shop");
   if (crop) {
+    await shopPanel.getByRole("tab", { name: crop in CROPS ? "Crop seeds" : "Plants that guard" }).click();
     const button = shopPanel.getByRole("button", { name: new RegExp(`^Buy ${BUY_COUNT} ${crop} seeds for`, "i") });
     if ((await button.count()) === 0 || !(await button.first().isEnabled())) return null;
     await button.first().click();

@@ -1,6 +1,7 @@
 // What the player writes down while it plays: a few numbers per night, and anything that looked wrong.
 import type { View } from "../../shared/snapshot";
 import { distance, type GameEvent, type Point, type Slot } from "../../shared/state";
+import { ROW_LENGTH } from "../../shared/tuning";
 
 /** An enemy closer than this counts as something to do, in meters. */
 const NEAR = 15;
@@ -33,6 +34,17 @@ export interface Night {
   stuck: number;
 }
 
+/** Phase 3 work done by this player in a day. */
+interface Work {
+  made: number;
+  spread: number;
+  guards: number;
+  rows: number;
+  good: number;
+}
+
+const NO_WORK: Readonly<Work> = { made: 0, spread: 0, guards: 0, rows: 0, good: 0 };
+
 interface Still extends Point {
   readonly since: number;
 }
@@ -56,6 +68,7 @@ export function createNotes(slot: () => Slot | null) {
     odd.push(text);
   };
   const days: string[] = [];
+  let work: Work = { ...NO_WORK };
   let started: number | null = null;
   let phase = "";
   /** When something happened, as a player would say it: the day or night, and seconds into the run. */
@@ -104,6 +117,19 @@ export function createNotes(slot: () => Slot | null) {
     }
   }
 
+  /** Compost, guard plants, rows and good crops among one look's events. A row comes up in one go, so its picks arrive together. */
+  function farmWork(view: View, list: readonly GameEvent[]): void {
+    const mine = list.filter((event) => "slot" in event && event.slot === slot());
+    const picked = mine.filter((event) => event.type === "harvested");
+    work = {
+      made: work.made + mine.filter((event) => event.type === "composted").length,
+      spread: work.spread + mine.filter((event) => event.type === "fed").length,
+      guards: work.guards + mine.filter((event) => event.type === "planted" && view.tiles[event.tile]?.guard).length,
+      rows: work.rows + (picked.length >= ROW_LENGTH ? 1 : 0),
+      good: work.good + picked.filter((event) => event.quality !== "normal").length,
+    };
+  }
+
   return {
     nightFalls(day: number, kind: string, waves: number): void {
       nights.push({ day, kind, waves, hpLost: 0, partnerHpLost: 0, cropsLost: 0, dodges: 0, perfect: 0, finishes: 0, kills: 0, downs: 0, seconds: 0, quiet: 0, stuck: 0 });
@@ -116,6 +142,7 @@ export function createNotes(slot: () => Slot | null) {
       phase = view.phase;
       enemies(view, at);
       events(list, at);
+      farmWork(view, list);
       const tonight = night();
       if (view.phase !== "night" || !tonight) return;
       tonight.seconds += step;
@@ -126,7 +153,9 @@ export function createNotes(slot: () => Slot | null) {
     dayEnds(view: View, bought: string | null): void {
       const { report } = view;
       const met = report.orderMet === null ? "not settled" : report.orderMet ? "met" : "missed";
-      days.push(`Day ${view.day}: order ${met}, earned ${report.earned} + ${report.tips} tips, harvested ${report.harvested}, ${view.tiles.filter(({ crop }) => crop).length} tiles planted, bought ${bought ?? "nothing"}.`);
+      const done = `compost made ${work.made}, spread ${work.spread}; guard plants ${work.guards}; rows ${work.rows}; good crops ${work.good}.`;
+      days.push(`Day ${view.day}: order ${met}, earned ${report.earned} + ${report.tips} tips, harvested ${report.harvested}, ${view.tiles.filter(({ crop }) => crop).length} tiles planted, bought ${bought ?? "nothing"}; ${done}`);
+      work = { ...NO_WORK };
     },
     idle(seconds: number): void {
       idle += seconds;
