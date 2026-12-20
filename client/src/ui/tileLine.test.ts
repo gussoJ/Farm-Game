@@ -35,19 +35,19 @@ describe("the line beside a tile", () => {
   });
 
   test("says when a growing crop missed a watering, and when everything is set for a good one", () => {
-    const rich = { crop: "carrot", soil: 3 } as const;
-    expect(tileLine(plot({ 1: { crop: "tomato" } }, { ...rich, dry: true }), 0, null)).toMatchObject({ dry: true, good: false });
-    expect(tileLine(plot({ 1: { crop: "tomato" } }, rich), 0, null)).toMatchObject({ dry: false, good: true });
-    expect(tileLine(plot({}, rich), 0, null)?.good).toBe(false);
+    const dark = { crop: "carrot", soil: 2 } as const;
+    expect(tileLine(plot({ 1: { crop: "tomato" } }, { ...dark, dry: true }), 0, null)).toMatchObject({ dry: true, good: false });
+    expect(tileLine(plot({ 1: { crop: "tomato" } }, dark), 0, null)).toMatchObject({ dry: false, good: true });
+    expect(tileLine(plot({}, dark), 0, null)?.good).toBe(false);
   });
 
   test("says when only richer soil stands between a growing crop and a good one", () => {
-    const paired = (soil: number, dry = false) => tileLine(plot({ 1: { crop: "tomato" } }, { crop: "carrot", soil, dry }), 0, null);
+    const paired = (soil: number) => tileLine(plot({ 1: { crop: "tomato" } }, { crop: "carrot", soil }), 0, null);
     const plain = paired(1);
     expect(plain).toMatchObject({ good: false, richer: true });
     expect(plain && lineWords(plain)).toBe("Likes the tomatoes. Rich soil would make it good");
-    expect(paired(3)?.richer).toBe(false);
-    expect(paired(1, true)?.richer).toBe(false);
+    expect(paired(2)).toMatchObject({ good: true, richer: false });
+    expect(tileLine(plot({}, { crop: "carrot", soil: 0, dry: true }), 0, null)?.richer).toBe(false);
     expect(tileLine(plot({ 1: { crop: "tomato" } }, { crop: "carrot", soil: 1, grown: 2 }), 0, null)?.richer).toBe(false);
   });
 

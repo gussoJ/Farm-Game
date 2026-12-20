@@ -232,15 +232,17 @@ export const QUALITY = {
   /** A liked neighbor on one of the four sides. */
   neighborPoint: 1,
   /**
-   * Points from which a crop is good, and from which it may be golden. All four: rich soil, never dry, a liked neighbor.
-   * Measured with simulated pairs over 12 days: one that rotates, pairs neighbors and composts earns about 30% more than
-   * one that plants carrots everywhere (25 to 40% wanted); at three points carrot fields were good half the time.
+   * Points from which a crop is good, and from which it may be golden. Good is within reach of a new farm's dark soil, with
+   * water and a liked neighbor; golden needs rich soil too. Weighed by the simulated pairs in shared/pairs.test.ts.
    */
-  good: 4,
+  good: 3,
   golden: 4,
   goldenChance: 0.25,
-  /** Extra share of a dish's price, averaged over the crops in it. Good pays half again; a dish of golden crops pays double. */
-  bonus: { normal: 0, good: 0.5, golden: 1 },
+  /**
+   * Extra share of a dish's price, averaged over the crops in it. A dish of golden crops pays double. Good at 0.4, so good
+   * crops raise an average pair's ten days by about 13% (half again made it 16%) and a careful pair's by about 46%.
+   */
+  bonus: { normal: 0, good: 0.4, golden: 1 },
 } as const;
 /** Which neighbor each crop likes. A marigold is a defensive plant. */
 export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot" } as const;
