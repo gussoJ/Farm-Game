@@ -43,12 +43,15 @@ function poorTiles({ tiles }: View): readonly number[] {
 /** Days a growing crop still needs. */
 const daysLeft = (tile: Tile | undefined): number => (tile?.crop ? CROPS[tile.crop].days - tile.grown : Infinity);
 
-/** The tile worth a basket of compost, if the farm has one: the crop closest to ripe, so it pays soonest, then the closest one. */
+/**
+ * The tile worth a basket of compost, if the farm has one: the youngest crop, then the closest one. Crows dive for the crops
+ * grown furthest, and compost's half day of growth would put a nearly ripe one first in line.
+ */
 export function feedTarget(view: View, me: Point): number | null {
   if (view.compost === 0) return null;
   const poor = poorTiles(view);
-  const soonest = Math.min(...poor.map((index) => daysLeft(view.tiles[index])));
-  const first = poor.filter((index) => daysLeft(view.tiles[index]) === soonest);
+  const youngest = Math.max(...poor.map((index) => daysLeft(view.tiles[index])));
+  const first = poor.filter((index) => daysLeft(view.tiles[index]) === youngest);
   return nearest(me, first.map((index) => ({ ...tileCenter(index), index })))?.index ?? null;
 }
 

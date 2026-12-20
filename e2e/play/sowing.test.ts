@@ -36,8 +36,8 @@ describe("what the play script's player sows", () => {
     expect(feedTarget(farm({ tiles: field({ 0: { crop: "carrot", soil: SOIL.most } }), compost: 1 }), { x: 0, z: 0 })).toBeNull();
   });
 
-  it("spreads compost first where it pays soonest: the crop closest to ripe, even if another is nearer", () => {
-    const tiles = field({ 30: { crop: "carrot" }, 0: { crop: "carrot", grown: 1 } });
+  it("spreads compost first on the youngest crop, which crows leave for the ripest, even if another is nearer", () => {
+    const tiles = field({ 30: { crop: "carrot", grown: 1 }, 0: { crop: "carrot" } });
     // Tile 30 is in plot C, a step from the player; tile 0 is across the farm.
     expect(feedTarget(farm({ tiles, compost: 1 }), { x: -4.9, z: 7 })).toBe(0);
   });
