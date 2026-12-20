@@ -65,11 +65,11 @@ const sowJob = (key: string, tile: number, what: Sowable): Job => {
   return { key, to: spot, near: TILE_NEAR, act: async (hands) => { if (await hands.choose(what)) await hands.click(spot); } };
 };
 
-/** Once the field is picked and watered: compost on growing crops that are not on rich soil, made at the heap from spare tops. */
+/** Once the field is picked and watered: baskets made at the heap from spare tops, all in one go, then spread on growing crops not on rich soil. */
 function compostJob(view: View, me: Player): Job | null {
+  if (isCompostWanted(view)) return { key: "compost", to: COMPOST_HEAP, near: COMPOST.reach - 0.6, act: press };
   const poor = feedTarget(view, me);
-  if (poor !== null) return sowJob(`feed ${poor}`, poor, "compost");
-  return isCompostWanted(view) ? { key: "compost", to: COMPOST_HEAP, near: COMPOST.reach - 0.6, act: press } : null;
+  return poor === null ? null : sowJob(`feed ${poor}`, poor, "compost");
 }
 
 function plantJob(view: View, me: Player): Job | null {

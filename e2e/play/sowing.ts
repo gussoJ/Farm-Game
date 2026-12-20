@@ -52,7 +52,7 @@ export function feedTarget(view: View, me: Point): number | null {
   return nearest(me, first.map((index) => ({ ...tileCenter(index), index })))?.index ?? null;
 }
 
-/** Whether compost is worth making now: somewhere to put it, and tops to spare. */
-export const isCompostWanted = (view: View): boolean => view.compost === 0 && poorTiles(view).length > 0 && topsToSpare(view.byproducts);
+/** Whether another basket is worth making now: more crops to put it on than baskets, and tops to spare. */
+export const isCompostWanted = (view: View): boolean => poorTiles(view).length > view.compost && topsToSpare(view.byproducts);
 
 export const topsToSpare = (byproducts: CropCounts): boolean => Object.values(byproducts).some((count) => count >= TOPS_KEPT + COMPOST.byproducts);

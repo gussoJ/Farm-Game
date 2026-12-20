@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../../shared/snapshot";
 import { EMPTY_TILE, NO_CROPS, NO_SEEDS, type Tile } from "../../shared/state";
 import { SOIL, TILE_COUNT } from "../../shared/tuning";
-import { feedTarget, sowableFor, topsToSpare } from "./sowing";
+import { feedTarget, isCompostWanted, sowableFor, topsToSpare } from "./sowing";
 
 const field = (placed: Readonly<Record<number, Partial<Tile>>>): readonly Tile[] =>
   Array.from({ length: TILE_COUNT }, (_, index) => ({ ...EMPTY_TILE, ...placed[index] }));
@@ -40,6 +40,14 @@ describe("what the play script's player sows", () => {
     const tiles = field({ 30: { crop: "carrot" }, 0: { crop: "carrot", grown: 1 } });
     // Tile 30 is in plot C, a step from the player; tile 0 is across the farm.
     expect(feedTarget(farm({ tiles, compost: 1 }), { x: -4.9, z: 7 })).toBe(0);
+  });
+
+  it("makes baskets in one go at the heap, as many as there are crops to spread them on", () => {
+    const tiles = field({ 0: { crop: "carrot" }, 1: { crop: "carrot" } });
+    const tops = { ...NO_CROPS, carrot: 16 };
+    expect(isCompostWanted(farm({ tiles, compost: 1, byproducts: tops }))).toBe(true);
+    expect(isCompostWanted(farm({ tiles, compost: 2, byproducts: tops }))).toBe(false);
+    expect(isCompostWanted(farm({ tiles, compost: 0, byproducts: { ...NO_CROPS, carrot: 11 } }))).toBe(false);
   });
 
   it("keeps a night's worth of tops for its weapons and makes compost of the rest", () => {
