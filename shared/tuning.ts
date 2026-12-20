@@ -169,8 +169,8 @@ export const WELL_REACH = 2.2;
 export const BELL_SECONDS = 1;
 
 // --- Day structure, in seconds. Morning has no timer. ---
-/** Farming and cooking. */
-export const DAY_SECONDS = 300;
+/** Farming and cooking. Four minutes: with finds and compost a new pair is busy for about three, and the vote ends it sooner. */
+export const DAY_SECONDS = 240;
 /** Getting ready for the night. */
 export const DUSK_SECONDS = 45;
 /** Defending the farm. */
@@ -323,8 +323,8 @@ export const WARNING_SECONDS = 4;
 export const KITCHEN_REACH = 1.6;
 
 // --- The order and the van ---
-/** Seconds into the day when the van arrives. It stays until the day ends. */
-export const VAN_ARRIVES = 210;
+/** Seconds into the day when the van arrives, PAY_FALL_SECONDS before the day ends. It stays until the day ends. */
+export const VAN_ARRIVES = 150;
 /** Seconds after the whole order is in the crate until the van comes for it, if that is before its usual time. */
 export const VAN_EARLY_SECONDS = 6;
 /** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
