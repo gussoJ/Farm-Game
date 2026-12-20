@@ -70,6 +70,16 @@ describe("what the van pays", () => {
     expect(run(paid, 20).farm.money).toBe(paid.farm.money);
   });
 
+  test("never comes back to pay again once it has left, even if a saved clock puts it on the road again", () => {
+    const crate = { soup: 1, sauce: 0, pie: 0 };
+    const report = { ...testWorld().farm.report, vanComes: 40, orderMet: true };
+    const beforeIt = testWorld({ farm: { order: crate, crate, report, money: 0, secondsLeft: DAY_SECONDS - 39.5 } });
+    const twiceRung = { ...beforeIt, players: beforeIt.players.map((each) => ({ ...each, ready: true })) };
+
+    expect(run(beforeIt, 1).farm.money).toBe(0);
+    expect(run(twiceRung, 0.1).farm.money).toBe(0);
+  });
+
   test("pays late dishes as they are delivered, at the rate of that moment", () => {
     const halfway = AT_ARRIVAL - PAY_FALL_SECONDS / 2;
     const late = testWorld({ farm: { secondsLeft: halfway, money: 0 }, one: soupInHand });
