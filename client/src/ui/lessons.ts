@@ -132,7 +132,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   },
   soil(view, self) {
     const tired = nearestTile(view, self, (tile) => tile.soil === 0 && tile.crop === null && !tile.guard);
-    return view.phase === "day" && tired ? line("soil", "1", "Tired soil. Compost it, or plant something else", tired) : null;
+    return view.phase === "day" && tired ? line("soil", "1", "Tired soil. Compost it, or leave it empty a night", tired) : null;
   },
   neighbors(view) {
     const pair = likedPair(view);

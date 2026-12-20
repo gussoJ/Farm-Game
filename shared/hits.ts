@@ -156,7 +156,7 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
 
 const NO_MARKS = { poise: 0, weak: false, armored: false } as const;
 
-/** An elite's death is worth money; the golden seed waits for phase 3. */
+/** An elite's death is worth money; the golden seed waits for phase 4. */
 const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen?: boolean }): Farm =>
   enemy.elite || enemy.queen ? { ...farm, money: farm.money + ELITE_REWARD.money } : farm;
 

@@ -201,7 +201,7 @@ describe("the new farm work, after day 1", () => {
     expect(later(3, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
 
     expect(later(5, { tiles: [EMPTY_TILE] }, "soil")).toBeNull();
-    expect(later(5, { tiles: [tired] }, "soil")).toMatchObject({ lesson: "soil", at: tileCenter(0) });
+    expect(later(5, { tiles: [tired] }, "soil")).toMatchObject({ lesson: "soil", at: tileCenter(0), text: "Tired soil. Compost it, or leave it empty a night" });
 
     const bothSeeds = { seeds: { ...NO_SEEDS, carrot: 2, tomato: 2 } };
     expect(later(6, { seeds: { ...NO_SEEDS, carrot: 2 } }, "neighbors")).toBeNull();
