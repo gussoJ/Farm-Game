@@ -1,4 +1,5 @@
 import { orderFor } from "./economy";
+import { placeFinds } from "./finds";
 import type { EntranceId } from "./world";
 import {
   CAN_USES,
@@ -16,6 +17,7 @@ import {
   START_MONEY,
   START_PLANTED,
   START_SEEDS,
+  START_TOMATO_SEEDS,
   SOIL,
   type TECH,
   TILE_COUNT,
@@ -740,7 +742,13 @@ export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAI
 export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };
 export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
 
+/** A new farm, with the same finds lying about as on any later morning. */
 export function newFarm(seed: number): Farm {
+  const farm = unfoundFarm(seed);
+  return { ...farm, ...placeFinds(farm) };
+}
+
+function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
     version: 5,
@@ -750,7 +758,7 @@ export function newFarm(seed: number): Farm {
     money: START_MONEY,
     raises: 0,
     streak: 0,
-    seeds: { ...NO_SEEDS, carrot: START_SEEDS },
+    seeds: { ...NO_SEEDS, carrot: START_SEEDS, tomato: START_TOMATO_SEEDS },
     crops: { ...NO_CROPS, carrot: START_CARROTS },
     fine: NO_FINE,
     compost: 0,

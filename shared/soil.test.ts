@@ -31,17 +31,16 @@ describe("quality", () => {
     expect(qualityPoints(field([0, carrot({ soil: 1, dry: true })]), 0)).toBe(0);
   });
 
-  test("all four points (rich soil, never dry, a liked neighbor) make a good crop, golden about one time in four", () => {
-    const almost = field([0, carrot({ soil: 2 })], [1, { crop: "tomato" }]);
+  test("three points (dark soil, never dry, a liked neighbor) make a good crop, four golden about one time in four", () => {
+    const dark = field([0, carrot({ soil: 2 })], [1, { crop: "tomato" }]);
     const best = field([0, carrot({ soil: 3 })], [1, { crop: "tomato" }]);
-    const alone = field([0, carrot({ soil: 3 })]);
+    const alone = field([0, carrot({ soil: 2 })]);
     const judge = (tiles: readonly Tile[], seed: number) => ripen(tiles, 0, seed)[0];
     const seeds = Array.from({ length: 400 }, (_, seed) => seed * 7919 + 1);
-    for (const plain of [almost, alone]) {
-      const plainOnes = seeds.map((seed) => judge(plain, seed)).filter(({ surprise }) => surprise === null);
-      expect(plainOnes.every(({ quality }) => quality === "normal")).toBe(true);
-    }
-    expect(seeds.map((seed) => judge(best, seed)).filter(({ surprise, quality }) => surprise === null && quality === "normal")).toEqual([]);
+    const unsurprised = (tiles: readonly Tile[]) => seeds.map((seed) => judge(tiles, seed)).filter(({ surprise }) => surprise === null);
+    expect(unsurprised(alone).every(({ quality }) => quality === "normal")).toBe(true);
+    expect(unsurprised(dark).every(({ quality }) => quality === "good")).toBe(true);
+    expect(unsurprised(best).filter(({ quality }) => quality === "normal")).toEqual([]);
     const golden = seeds.filter((seed) => judge(best, seed).quality === "golden").length / seeds.length;
     expect(golden).toBeGreaterThan(0.15);
     expect(golden).toBeLessThan(0.35);

@@ -304,21 +304,23 @@ describe("slugs", () => {
   const night = { phase: "night", secondsLeft: NIGHT_SECONDS } as const;
   const away = { x: 11, z: -11 };
 
-  test("all of the night's slugs arrive, and later nights bring more", () => {
-    const count = (day: number) => {
+  test("all of the night's slugs arrive, and later nights bring more enemies", () => {
+    const count = (day: number, kinds: (farm: World["farm"]) => readonly { readonly id: number }[] = (farm) => farm.slugs) => {
       const fullField = bareFarm().tiles.map(() => young);
       const duskEnd = world({ farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: fullField }, one: away, two: away });
       let now = run(duskEnd, 0.05);
       const seen = new Set<number>();
       for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
         now = stepWorld({ ...now, players: now.players.map((each) => ({ ...each, hp: PLAYER_MAX_HP })) }, 1 / TICK_HZ);
-        for (const each of now.farm.slugs) seen.add(each.id);
+        for (const each of kinds(now.farm)) seen.add(each.id);
       }
       return seen.size;
     };
 
+    // Which kind of night day 4 brings is random, and a raid sends crows where a swarm sends slugs.
+    const enemies = (farm: World["farm"]) => [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters];
     expect(count(1)).toBe(DAY_ONE_SLUGS.reduce((sum, each) => sum + each, 0));
-    expect(count(4)).toBeGreaterThan(count(1));
+    expect(count(4, enemies)).toBeGreaterThan(count(1, enemies));
   });
 
   test("a slug walks to the nearest crop and eats it in five seconds", () => {

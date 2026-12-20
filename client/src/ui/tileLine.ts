@@ -1,7 +1,7 @@
 import { isReady } from "../../../shared/field";
 import { neighborsOf, qualityPoints } from "../../../shared/soil";
 import type { CropId, DefenseId, Sowable, Tile } from "../../../shared/state";
-import { LIKES, QUALITY } from "../../../shared/tuning";
+import { LIKES, QUALITY, SOIL } from "../../../shared/tuning";
 import type { Pixel } from "../scene/stage";
 import { CROP_NAMES, GUARD_NAMES } from "../names";
 import { onChange } from "./draw";
@@ -10,7 +10,7 @@ import { placeAbove } from "./worldSigns";
 
 /** How far below the tile's middle the line sits, in pixels. Below, so it never meets the signs over heads. */
 const UNDER_TILE = 44;
-const SOIL_WORDS = ["Tired soil", "Plain soil", "Good soil", "Rich soil"] as const;
+const SOIL_WORDS = ["Tired soil", "Plain soil", "Dark soil", "Rich soil"] as const;
 /** Without seeds in hand the words wait, as a hover card does, until the pointer rests on one tile this long, in milliseconds. */
 const REST_MS = 500;
 
@@ -25,6 +25,8 @@ export interface TileLine {
   readonly dry: boolean;
   /** The crop here is still growing, and as things stand it will ripen good or better. */
   readonly good: boolean;
+  /** The crop here is still growing and is not set to ripen good, but would be on rich soil. */
+  readonly richer: boolean;
 }
 
 const isCrop = (sowable: Sowable): sowable is CropId => sowable in LIKES;
@@ -36,19 +38,21 @@ export function tileLine(tiles: readonly Tile[], tile: number, inHand: Sowable |
   const crop = here.crop ?? (here.guard === null && inHand !== null && isCrop(inHand) ? inHand : null);
   const growing = here.crop !== null && !isReady(here);
   const good = growing && qualityPoints(tiles, tile) >= QUALITY.good;
-  if (!crop) return { soil: here.soil, neighbors: null, tires: false, dry: false, good };
+  const richer = growing && !good && qualityPoints(tiles.with(tile, { ...here, soil: SOIL.most }), tile) >= QUALITY.good;
+  if (!crop) return { soil: here.soil, neighbors: null, tires: false, dry: false, good, richer };
   const wants: CropId | DefenseId = LIKES[crop];
   const liked = neighborsOf(tile).some((side) => tiles[side]?.crop === wants || tiles[side]?.guard?.kind === wants);
-  return { soil: here.soil, neighbors: { liked, wants }, tires: here.last === crop, dry: growing && here.dry, good };
+  return { soil: here.soil, neighbors: { liked, wants }, tires: here.last === crop, dry: growing && here.dry, good, richer };
 }
 
 export const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : GUARD_NAMES[kind]);
 
 /** The words after the clods. Soil is said by the clods, and in words only for screen readers. */
-export function lineWords({ neighbors, tires, dry }: TileLine): string {
+export function lineWords({ neighbors, tires, dry, richer }: TileLine): string {
   const parts = [
     neighbors && (neighbors.liked ? `Likes the ${plural(neighbors.wants)}` : `Wants ${plural(neighbors.wants)} beside it`),
     dry && "Missed a watering",
+    richer && "Rich soil would make it good",
     tires && "Same as last time, tires the soil",
   ];
   return parts.filter((part): part is string => typeof part === "string").join(". ");

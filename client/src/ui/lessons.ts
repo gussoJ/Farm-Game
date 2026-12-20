@@ -30,8 +30,8 @@ export interface LessonContext {
   readonly learned: ReadonlySet<string>;
 }
 
-/** Phase 3's lessons, one new one a day from day 2, and each only once it matters. */
-const FROM_DAY: Partial<Record<Lesson, number>> = { finds: 2, compost: 3, guards: 4, soil: 5, neighbors: 6 };
+/** Phase 3's lessons: finds and compost fill day 1 once the order is done, the rest come later, each only once it matters. */
+const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4, neighbors: 4, soil: 5 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
 export const TELLING: readonly Lesson[] = ["guards", "neighbors"];
 
@@ -132,7 +132,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   },
   soil(view, self) {
     const tired = nearestTile(view, self, (tile) => tile.soil === 0 && tile.crop === null && !tile.guard);
-    return view.phase === "day" && tired ? line("soil", "1", "Tired soil. Compost it, or plant something else", tired) : null;
+    return view.phase === "day" && tired ? line("soil", "1", "Tired soil. Compost it, or leave it empty a night", tired) : null;
   },
   neighbors(view) {
     const pair = likedPair(view);
@@ -144,8 +144,8 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   },
 };
 
-/** Urgent ones first, then the story of day 1. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "bell", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "compost", "guards", "soil", "neighbors"];
+/** Urgent ones first, then the story of day 1. The vote for night last, so it never cuts short what is left to learn today. */
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "compost", "guards", "soil", "neighbors", "bell"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {

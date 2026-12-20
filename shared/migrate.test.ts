@@ -99,6 +99,8 @@ test("a farm saved in the day keeps its day and its clock", () => {
   const farm = upgradeFarm({ ...SAVED_IN_M3, phase: "day", secondsLeft: 100, slugs: [], crows: [] });
 
   expect(farm).toMatchObject({ day: SAVED_IN_M3.day, phase: "day", secondsLeft: 100, order: SAVED_IN_M3.order });
+  expect(farm.finds).toEqual([]);
+  expect(farm.seeds).toEqual({ ...SAVED_IN_M3.seeds, marigold: 0, thornbush: 0, puffball: 0 });
 });
 
 test("a farm saved in milestone 1 keeps everything it had, and wakes up the next morning", () => {

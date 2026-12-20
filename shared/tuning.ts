@@ -169,8 +169,8 @@ export const WELL_REACH = 2.2;
 export const BELL_SECONDS = 1;
 
 // --- Day structure, in seconds. Morning has no timer. ---
-/** Farming and cooking. */
-export const DAY_SECONDS = 300;
+/** Farming and cooking. Four minutes: with finds and compost a new pair is busy for about three, and the vote ends it sooner. */
+export const DAY_SECONDS = 240;
 /** Getting ready for the night. */
 export const DUSK_SECONDS = 45;
 /** Defending the farm. */
@@ -187,6 +187,8 @@ export const CROPS = {
 export const CAN_USES = 10;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
+/** Tomato seeds on a new farm, so carrots can be planted beside the neighbor they like from day 1. */
+export const START_TOMATO_SEEDS = 4;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
 /** Carrots on a new farm. Enough for the first day's order, and to try again if the first soup burns. */
@@ -232,15 +234,17 @@ export const QUALITY = {
   /** A liked neighbor on one of the four sides. */
   neighborPoint: 1,
   /**
-   * Points from which a crop is good, and from which it may be golden. All four: rich soil, never dry, a liked neighbor.
-   * Measured with simulated pairs over 12 days: one that rotates, pairs neighbors and composts earns about 30% more than
-   * one that plants carrots everywhere (25 to 40% wanted); at three points carrot fields were good half the time.
+   * Points from which a crop is good, and from which it may be golden. Good is within reach of a new farm's dark soil, with
+   * water and a liked neighbor; golden needs rich soil too. Weighed by the simulated pairs in shared/pairs.test.ts.
    */
-  good: 4,
+  good: 3,
   golden: 4,
   goldenChance: 0.25,
-  /** Extra share of a dish's price, averaged over the crops in it. Good pays half again; a dish of golden crops pays double. */
-  bonus: { normal: 0, good: 0.5, golden: 1 },
+  /**
+   * Extra share of a dish's price, averaged over the crops in it. A dish of golden crops pays double. Good at 0.4, so good
+   * crops raise an average pair's ten days by about 13% (half again made it 16%) and a careful pair's by about 46%.
+   */
+  bonus: { normal: 0, good: 0.4, golden: 1 },
 } as const;
 /** Which neighbor each crop likes. A marigold is a defensive plant. */
 export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot" } as const;
@@ -319,8 +323,8 @@ export const WARNING_SECONDS = 4;
 export const KITCHEN_REACH = 1.6;
 
 // --- The order and the van ---
-/** Seconds into the day when the van arrives. It stays until the day ends. */
-export const VAN_ARRIVES = 210;
+/** Seconds into the day when the van arrives, PAY_FALL_SECONDS before the day ends. It stays until the day ends. */
+export const VAN_ARRIVES = 150;
 /** Seconds after the whole order is in the crate until the van comes for it, if that is before its usual time. */
 export const VAN_EARLY_SECONDS = 6;
 /** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
@@ -755,7 +759,7 @@ export const QUEEN = {
 
 /** The Magpie Queen steals like this many crows: three marks on each of her two passes, and two crows she calls. */
 export const QUEEN_WORTH = QUEEN.marks * 2 + QUEEN.calls;
-/** What an elite is worth when it dies. The golden seed waits for phase 3. */
+/** What an elite is worth when it dies. The golden seed waits for phase 4. */
 export const ELITE_REWARD = { money: 60 } as const;
 /** Every this many nights ends with an elite, Old Ironback first. */
 export const ELITE_EVERY = 5;

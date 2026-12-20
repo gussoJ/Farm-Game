@@ -2,10 +2,10 @@ import { stepWorld } from "./simulation";
 import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
 import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SLUG, TICK_HZ, WALL } from "./tuning";
 
-/** A farm with nothing planted, so tests only meet the crops they put there. */
+/** A farm with nothing planted and nothing lying about, so tests only meet the crops and finds they put there. */
 export function bareFarm(): Farm {
   const farm = newFarm(1);
-  return { ...farm, tiles: farm.tiles.map(() => EMPTY_TILE) };
+  return { ...farm, tiles: farm.tiles.map(() => EMPTY_TILE), finds: [] };
 }
 
 /** Two players in the middle of the first day. Tests change only what they are about. */

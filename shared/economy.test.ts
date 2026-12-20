@@ -11,12 +11,15 @@ import {
   DISHES,
   FIELD_COLUMNS,
   FIELD_ROWS,
+  FINDS,
   FREE_SEEDS,
   KITCHEN,
   MAX_ORDER,
   MAX_RAISES,
   PAY_FALL_SECONDS,
   PAY_FLOOR,
+  START_SEEDS,
+  START_TOMATO_SEEDS,
   VAN_ARRIVES,
 } from "./tuning";
 
@@ -65,6 +68,16 @@ describe("what the van pays", () => {
     const paid = run(vanSoon({ order: none, crate: { soup: 2, sauce: 0, pie: 0 } }), 0.1);
 
     expect(run(paid, 20).farm.money).toBe(paid.farm.money);
+  });
+
+  test("never comes back to pay again once it has left, even if a saved clock puts it on the road again", () => {
+    const crate = { soup: 1, sauce: 0, pie: 0 };
+    const report = { ...testWorld().farm.report, vanComes: 40, orderMet: true };
+    const beforeIt = testWorld({ farm: { order: crate, crate, report, money: 0, secondsLeft: DAY_SECONDS - 39.5 } });
+    const twiceRung = { ...beforeIt, players: beforeIt.players.map((each) => ({ ...each, ready: true })) };
+
+    expect(run(beforeIt, 1).farm.money).toBe(0);
+    expect(run(twiceRung, 0.1).farm.money).toBe(0);
   });
 
   test("pays late dishes as they are delivered, at the rate of that moment", () => {
@@ -160,6 +173,17 @@ describe("orders", () => {
     for (let day = 1; day <= 60; day += 1) {
       for (let random = 0; random < 20; random += 1) expect(tilesFor(orderFor(day, random)[0])).toBeLessThanOrEqual(tiles * 0.75);
     }
+  });
+
+  test("a new farm has finds to pick up on day 1, and tomato seeds so carrots can have the neighbor they like", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const farm = newFarm(seed);
+      expect(farm.finds.length).toBeGreaterThanOrEqual(FINDS.least);
+      expect(farm.finds.length).toBeLessThanOrEqual(FINDS.most);
+      expect(farm.finds.every(({ id }) => id < farm.nextId)).toBe(true);
+      expect(farm.seeds).toMatchObject({ carrot: START_SEEDS, tomato: START_TOMATO_SEEDS });
+    }
+    expect(START_TOMATO_SEEDS).toBeGreaterThan(0);
   });
 
   test("the row a new farm starts with is enough for the second day's order", () => {
