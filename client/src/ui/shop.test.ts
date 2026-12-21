@@ -60,7 +60,7 @@ describe("a farm upgrade", () => {
   });
 
   test("says out loud why it cannot be bought", () => {
-    expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe("Buy the Big Watering Can for 80. Not enough money");
+    expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe(`Buy the Big Watering Can for ${TECH.bigCan.price}. Not enough money`);
     expect(upgradeFor(viewWith({ money: 999, tech: { ...none, sprinkler: 2 } }), "sprinkler").label).toBe("Sprinkler: you have 2, and that is the most a farm can have");
   });
 

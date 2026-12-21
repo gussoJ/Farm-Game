@@ -258,7 +258,9 @@ export const QUALITY = {
   goldenChance: 0.25,
   /**
    * Extra share of a dish's price, averaged over the crops in it. A dish of golden crops pays double. Good at 0.4, so good
-   * crops raise an average pair's ten days by about 13% (half again made it 16%) and a careful pair's by about 46%.
+   * crops raise an average pair's ten days by about 13% and a careful pair's by about 49%, which ends a third ahead of an
+   * average pair. Weighed with the crate paying for every dish: at a half the average gain is 16%, at a quarter careful
+   * pairs end less than a quarter ahead.
    */
   bonus: { normal: 0, good: 0.4, golden: 1 },
 } as const;
@@ -490,12 +492,12 @@ export const WALL = {
  * kitchen corner and the windmill.
  */
 export const LAND = {
-  // The brief said 250. At 250 even a pair that saves gets the paddock on day 8, because early orders barely pay for seeds;
-  // at 150 a saving pair gets it on day 6. See the phase 4 economy table in the report.
-  south: { price: 150, sign: { x: -1.5, z: 14.4 } },
-  east: { price: 400, sign: { x: 17.4, z: 2 } },
-  west: { price: 350, sign: { x: -17.4, z: -3 } },
-  north: { price: 600, sign: { x: -10, z: -14.4 } },
+  // The brief said 250, weighed when only the order was paid. With the crate paying for every dish a pair that saves can pay
+  // 600 on day 7 and buys the rest about every three days after; the simulated pairs in shared/pairs.test.ts hold it there.
+  south: { price: 600, sign: { x: -1.5, z: 14.4 } },
+  east: { price: 1600, sign: { x: 17.4, z: 2 } },
+  west: { price: 1400, sign: { x: -17.4, z: -3 } },
+  north: { price: 2400, sign: { x: -10, z: -14.4 } },
 } as const;
 /** How close to a land's sign a player must stand to buy it, in meters. */
 export const SIGN_REACH = 2;
@@ -525,23 +527,23 @@ export const LAND_OBSTACLES = {
 // --- Materials, blueprints and gear (phase 4) ---
 /**
  * Upgrades that change how a thing works. Each thing holds one, chosen each morning for free.
- * `price`: money; `material`: one kind and how many.
+ * `price`: money, so that an average pair can pay for its first weapon blueprint on day 4 or 5; `material`: one kind and how many.
  */
 export const BLUEPRINTS = {
-  twinBolts: { holder: "crossbow", price: 120, material: "feathers", count: 3 },
-  barbed: { holder: "crossbow", price: 120, material: "slime", count: 3 },
-  sticky: { holder: "mortar", price: 140, material: "slime", count: 3 },
-  triple: { holder: "mortar", price: 140, material: "shell", count: 2 },
-  slugShot: { holder: "blunderbuss", price: 140, material: "shell", count: 3 },
-  springStock: { holder: "blunderbuss", price: 120, material: "feathers", count: 3 },
-  rapid: { holder: "shooter", price: 90, material: "feathers", count: 2 },
-  marker: { holder: "shooter", price: 90, material: "slime", count: 2 },
-  watchman: { holder: "turret", price: 110, material: "feathers", count: 2 },
-  grumpy: { holder: "turret", price: 110, material: "shell", count: 2 },
-  bigPot: { holder: "kitchen", price: 160, material: "shell", count: 2 },
-  slowCooker: { holder: "kitchen", price: 100, material: "slime", count: 2 },
-  rainBarrel: { holder: "field", price: 100, material: "slime", count: 2 },
-  beehives: { holder: "field", price: 180, material: "feathers", count: 3 },
+  twinBolts: { holder: "crossbow", price: 300, material: "feathers", count: 3 },
+  barbed: { holder: "crossbow", price: 300, material: "slime", count: 3 },
+  sticky: { holder: "mortar", price: 350, material: "slime", count: 3 },
+  triple: { holder: "mortar", price: 350, material: "shell", count: 2 },
+  slugShot: { holder: "blunderbuss", price: 350, material: "shell", count: 3 },
+  springStock: { holder: "blunderbuss", price: 300, material: "feathers", count: 3 },
+  rapid: { holder: "shooter", price: 225, material: "feathers", count: 2 },
+  marker: { holder: "shooter", price: 225, material: "slime", count: 2 },
+  watchman: { holder: "turret", price: 275, material: "feathers", count: 2 },
+  grumpy: { holder: "turret", price: 275, material: "shell", count: 2 },
+  bigPot: { holder: "kitchen", price: 400, material: "shell", count: 2 },
+  slowCooker: { holder: "kitchen", price: 250, material: "slime", count: 2 },
+  rainBarrel: { holder: "field", price: 250, material: "slime", count: 2 },
+  beehives: { holder: "field", price: 450, material: "feathers", count: 3 },
 } as const;
 /** Numbers of the blueprints whose effects live in these rules. Weapon and turret effects are listed for their owners. */
 export const BLUEPRINT_EFFECTS = {
@@ -565,13 +567,13 @@ export const BLUEPRINT_EFFECTS = {
 } as const;
 /** Two things each farmer wears, bought once with money and a material, then chosen by each player. */
 export const GEAR = {
-  light: { slot: "boots", price: 80, material: "feathers", count: 2 },
-  grippy: { slot: "boots", price: 80, material: "slime", count: 2 },
-  muddy: { slot: "boots", price: 60, material: "slime", count: 1 },
-  medic: { slot: "belt", price: 100, material: "feathers", count: 2 },
-  ammo: { slot: "belt", price: 90, material: "shell", count: 2 },
-  chef: { slot: "belt", price: 90, material: "slime", count: 2 },
-  builder: { slot: "belt", price: 70, material: "shell", count: 1 },
+  light: { slot: "boots", price: 200, material: "feathers", count: 2 },
+  grippy: { slot: "boots", price: 200, material: "slime", count: 2 },
+  muddy: { slot: "boots", price: 150, material: "slime", count: 1 },
+  medic: { slot: "belt", price: 250, material: "feathers", count: 2 },
+  ammo: { slot: "belt", price: 225, material: "shell", count: 2 },
+  chef: { slot: "belt", price: 225, material: "slime", count: 2 },
+  builder: { slot: "belt", price: 175, material: "shell", count: 1 },
 } as const;
 export const GEAR_EFFECTS = {
   /** Walking speed and dodge distance, as shares. */
@@ -590,10 +592,10 @@ export const SHELL_WALL = { cost: { shell: 3 }, hp: 200 } as const;
 // --- Tech tier 1, bought with money in the morning ---
 /** `price`: money for one. `limit`: the most a farm can own. */
 export const TECH = {
-  bigCan: { price: 80, limit: 1 },
-  quickStove: { price: 150, limit: 1 },
-  sprinkler: { price: 200, limit: 2 },
-  turret: { price: 150, limit: 2 },
+  bigCan: { price: 200, limit: 1 },
+  quickStove: { price: 375, limit: 1 },
+  sprinkler: { price: 500, limit: 2 },
+  turret: { price: 375, limit: 2 },
 } as const;
 /** How many times more water the Big Watering Can holds. */
 export const BIG_CAN_FACTOR = 2;

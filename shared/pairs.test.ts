@@ -11,10 +11,10 @@ import { hasCropsFor, type KitchenUse, stepKitchen, useKitchen } from "./kitchen
 import { stepDay } from "./bell";
 import { endNight, startDayIfReady, stepClock } from "./phases";
 import { neighborsOf } from "./soil";
-import { type CropId, distance, type DishId, newFarm, newPlayer, NO_FINE, type Point, type Sowable, type World } from "./state";
+import { type CropId, distance, type DishId, isWeaponHolder, newFarm, newPlayer, NO_FINE, type Point, type Sowable, type World } from "./state";
 import { playerIn } from "./testWorld";
 import { isTileOpen } from "./world";
-import { CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, DAY_SECONDS, DISHES, KITCHEN, LIKES, PICK, SOIL, SPRINT_SPEED } from "./tuning";
+import { BLUEPRINTS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, DAY_SECONDS, DISHES, KITCHEN, LAND, LIKES, PICK, SOIL, SPRINT_SPEED } from "./tuning";
 
 const DAYS = 10;
 const FARMS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -213,5 +213,29 @@ describe("simulated pairs over ten days", () => {
   test("a pair that rotates, pairs neighbors and composts gains far more from quality, carrots everywhere almost nothing", () => {
     expect(gain(careful)).toBeGreaterThan(gain(average) * 2);
     expect(gain(plain)).toBeLessThan(0.03);
+  });
+});
+
+describe("what a pair that saves can buy, and when", () => {
+  /** The first day whose morning finds the money there. Money after day one is there on the morning of day two. */
+  const dayFor = (money: readonly number[], price: number) => money.findIndex((each) => each >= price) + 2;
+  const cheapest = (prices: readonly number[]) => Math.min(...prices);
+  const weaponBlueprint = cheapest(Object.values(BLUEPRINTS).filter(({ holder }) => isWeaponHolder(holder)).map(({ price }) => price));
+  const firstLand = cheapest(Object.values(LAND).map(({ price }) => price));
+  const averageMoney = moneyByDay(average);
+
+  test("an average pair can pay for its first weapon blueprint on day 4 or 5, and for its first piece of land on day 6 to 8", () => {
+    expect(dayFor(averageMoney, weaponBlueprint)).toBeGreaterThanOrEqual(4);
+    expect(dayFor(averageMoney, weaponBlueprint)).toBeLessThanOrEqual(5);
+    expect(dayFor(averageMoney, firstLand)).toBeGreaterThanOrEqual(6);
+    expect(dayFor(averageMoney, firstLand)).toBeLessThanOrEqual(8);
+  });
+
+  test("a careful pair ends ten days with at least a quarter more money than an average one", () => {
+    expect(moneyByDay(careful)[DAYS - 1] ?? 0).toBeGreaterThanOrEqual(1.25 * (averageMoney[DAYS - 1] ?? 0));
+  });
+
+  test("carrots everywhere is no trap: such a pair has its first piece of land at most a day after an average pair", () => {
+    expect(dayFor(moneyByDay(plain), firstLand)).toBeLessThanOrEqual(dayFor(averageMoney, firstLand) + 1);
   });
 });
