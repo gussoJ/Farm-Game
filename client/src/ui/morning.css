@@ -6,7 +6,8 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   width: min(1080px, calc(100vw - 32px));
-  max-height: calc(100dvh - 156px);
+  /* One height for every tab, so the sign does not jump when a shelf is chosen. */
+  height: min(calc(100dvh - 156px), 48rem);
   margin-left: max(-540px, calc(16px - 50vw));
   padding: 8px;
   border-radius: 24px;
@@ -173,9 +174,21 @@
   width: 20px;
   height: 20px;
 }
-#order-choices .dishes,
+/* The name has the whole top line, so a long one never runs into the pay. */
+#order-choices .whose {
+  grid-column: 2 / -1;
+}
+#order-choices .pays {
+  grid-area: 2 / 3;
+}
+#order-choices .dishes {
+  grid-area: 2 / 2;
+}
 #order-choices .extras {
   grid-column: 2 / -1;
+}
+#order-choices .dishes,
+#order-choices .extras {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 6px;

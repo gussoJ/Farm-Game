@@ -91,7 +91,7 @@ function card(choice: OrderChoice, alone: boolean, onChoose: (special: boolean) 
   setText(element(".pays output", HTMLElement, item), String(choice.pays));
   element(".dishes", HTMLElement, item).append(...choice.dishes.map((dish) => Object.assign(icon(dish), { title: DISH_NAMES[dish] })));
   const extras = element(".extras", HTMLElement, item);
-  if (wish) extras.append(line(WISH_PICTURES[wish], WISH_WORDS[wish]));
+  if (wish) extras.append(Object.assign(line(WISH_PICTURES[wish], WISH_WORDS[wish]), { className: "wish" }));
   if (gift) extras.append(line(giftPicture(gift), `Gift: ${giftWords(gift)}`));
   button.ariaChecked = String(choice.chosen);
   button.ariaLabel = choiceLabel(choice);

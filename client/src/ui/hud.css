@@ -21,6 +21,8 @@
 }
 #right {
   right: 16px;
+  /* The stove dials are wider than the column with big text; they must not push the purse off the screen. */
+  grid-template-columns: minmax(0, 1fr);
   width: var(--right);
 }
 #overhead {
@@ -352,7 +354,8 @@
   display: grid;
   justify-items: center;
   width: max-content;
-  max-width: min(26rem, 44vw);
+  /* Stops short of the settings button beside the right column, even with big text. */
+  max-width: min(26rem, 44vw, calc(100vw - 2 * (var(--right) + 96px)));
   padding: 10px 24px 12px;
   text-align: center;
   text-wrap: balance;
@@ -527,18 +530,35 @@
   height: 26px;
   margin-right: -2px;
 }
+/* The pale wish pictures sit on a round enamel badge, or they fade into the cream slips. */
+#brief-wish,
+#order-customer .wish img,
+#order-choices .wish img {
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--enamel);
+}
 /* A wish that can no longer come true stays, greyed, so nobody wonders where it went. */
 #brief-wish.spoiled,
 #order-customer .spoiled img {
   filter: grayscale(1);
   opacity: 0.55;
 }
+/* A customer's portrait sits beside their name, as on the morning's slip. */
+#order-title:has(#order-face:not([hidden])) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 14px 22px;
+  text-align: left;
+}
 #order-face {
-  width: 32px;
-  height: 32px;
-  margin: -4px 6px -6px 0;
-  vertical-align: middle;
+  flex: none;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
+  background: #efe2c4;
 }
 #order-customer {
   display: grid;
