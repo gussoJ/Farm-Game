@@ -1,25 +1,33 @@
-// Simulated pairs over ten days, to weigh what good crops are worth. Walking, the can and the nights are left out:
-// the field, the kitchen, the van, the shop and the dawn are the real rules.
+// Simulated pairs over ten days, to weigh prices and what good crops are worth. The kitchen, the van and the vote run on the
+// real clock by the real rules, so a pair sells only what its stoves can cook in the day and is paid as the game pays.
+// Walking is left out but for the run to the crate, the field is the second player's work and taken to fit in the day,
+// and nights cost nothing.
 import { describe, expect, test } from "vitest";
-import { buySeeds, DISH_IDS, seedPrice, sendVanOff, welcomeVan } from "./economy";
+import { buySeeds, DISH_IDS, seedPrice } from "./economy";
 import { doFarm, sow } from "./farming";
 import { isReady, isThirsty, tileCenter } from "./field";
 import { harvestAt } from "./harvest";
-import { hasCropsFor, stepKitchen, useKitchen } from "./kitchen";
-import { endNight, startDayIfReady } from "./phases";
+import { hasCropsFor, type KitchenUse, stepKitchen, useKitchen } from "./kitchen";
+import { stepDay } from "./bell";
+import { endNight, startDayIfReady, stepClock } from "./phases";
 import { neighborsOf } from "./soil";
-import { type CropId, type DishId, newFarm, newPlayer, NO_FINE, type Point, type Sowable, type World } from "./state";
+import { type CropId, distance, type DishId, newFarm, newPlayer, NO_FINE, type Point, type Sowable, type World } from "./state";
 import { playerIn } from "./testWorld";
-import { CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, DISHES, KITCHEN, LIKES, SOIL } from "./tuning";
+import { isTileOpen } from "./world";
+import { CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, DAY_SECONDS, DISHES, KITCHEN, LIKES, PICK, SOIL, SPRINT_SPEED } from "./tuning";
 
 const DAYS = 10;
 const FARMS = [1, 2, 3, 4, 5, 6, 7, 8];
-/** Dishes two players get through in a day besides the field work: a guess, the same for every pair. */
-const DISHES_A_DAY = 10;
 /** Tops a careful pair keeps for its weapons before making compost of the rest. */
 const AMMO_KEPT = 20;
 /** What the field grows once orders ask for more than soup: carrots, then tomatoes from day 2, pumpkins from day 3. */
 const MIX: readonly CropId[] = ["carrot", "tomato", "carrot", "pumpkin"];
+/** Seconds of game time between two looks at the clock. Chopping and cooking take whole multiples of it. */
+const STEP = 0.5;
+/** Seconds to carry a dish from the stoves to the crate and come back, at a run. */
+const CRATE_RUN = (2 * distance(KITCHEN.stoves[0], KITCHEN.crate)) / SPRINT_SPEED;
+/** Most dishes the stoves could finish in a day, if the first is chopped as the day begins and none ever waits. */
+const MOST_A_DAY = KITCHEN.stoves.length * Math.floor((DAY_SECONDS - CHOP_SECONDS) / COOK_SECONDS);
 
 interface Pair {
   /** The crop for each empty tile, in the order the tiles are sown. */
@@ -28,6 +36,7 @@ interface Pair {
 }
 
 const moved = (world: World, to: Point): World => ({ ...world, players: world.players.map((each) => (each.slot === 0 ? { ...each, x: to.x, z: to.z } : each)) });
+const allReady = (world: World): World => ({ ...world, players: world.players.map((each) => ({ ...each, ready: true })) });
 
 function wanted(day: number, count: number): readonly CropId[] {
   const mix = MIX.filter((crop) => crop === "carrot" || (crop === "tomato" ? day >= 2 : day >= 3));
@@ -76,36 +85,51 @@ const careful: Pair = {
   composts: true,
 };
 
-function cook(world: World, dish: DishId): World | null {
-  if (!hasCropsFor(world.farm.crops, dish)) return null;
-  const steps: readonly ((now: World) => World)[] = [
-    (now) => stepKitchen(useKitchen(now, playerIn(now, 0), { kind: "chop", dish }), CHOP_SECONDS),
-    (now) => stepKitchen(useKitchen(now, playerIn(now, 0), { kind: "cook", stove: 0 }), COOK_SECONDS),
-    (now) => useKitchen(now, playerIn(now, 0), { kind: "take", stove: 0 }),
-    (now) => useKitchen(now, playerIn(now, 0), { kind: "deliver" }),
-  ];
-  return steps.reduce((now, step) => step(now), moved(world, KITCHEN.board));
-}
-
-/** The order first, then the dearest dishes the store still allows, all in the crate before the van comes. */
-function kitchen(world: World): World {
-  const ordered = DISH_IDS.flatMap((dish) => Array.from({ length: world.farm.order[dish] }, () => dish));
-  const byPrice = [...DISH_IDS].sort((a, b) => DISHES[b].price - DISHES[a].price);
+/** Time passes as on the server by day, without walking or fighting: the board, the stoves, the vote, the van and the clock. */
+function pass(world: World, seconds: number): World {
   let now = world;
-  for (let cooked = 0; cooked < DISHES_A_DAY; cooked += 1) {
-    const dish = ordered[cooked] ?? byPrice.find((each) => hasCropsFor(now.farm.crops, each));
-    const next = dish ? cook(now, dish) : null;
-    if (!next) {
-      if (cooked >= ordered.length) break;
-      continue;
-    }
-    now = next;
+  for (let left = seconds; left > 1e-9 && now.farm.phase === "day"; left -= STEP) {
+    const step = Math.min(STEP, left);
+    now = stepClock(stepDay(stepKitchen(now, step), step), step);
   }
   return now;
 }
 
+const cookAt = (world: World, use: KitchenUse): World => useKitchen(world, playerIn(world, 0), use);
+
+/** The order's missing dishes first, then the dearest dish the store still allows. */
+function nextDish({ farm }: World): DishId | undefined {
+  const planned = (dish: DishId) => farm.crate[dish] + farm.stoves.filter((pot) => pot?.dish === dish).length;
+  const byPrice = [...DISH_IDS].sort((a, b) => DISHES[b].price - DISHES[a].price);
+  const ordered = DISH_IDS.find((dish) => planned(dish) < farm.order[dish] && hasCropsFor(farm.crops, dish));
+  return ordered ?? byPrice.find((dish) => hasCropsFor(farm.crops, dish));
+}
+
+/** Chops a dish for each stove and puts it on, lets them cook, then runs each to the crate. */
+function batch(world: World): World {
+  let now = world;
+  for (let stove = 0; stove < KITCHEN.stoves.length; stove += 1) {
+    const dish = nextDish(now);
+    if (!dish) break;
+    now = cookAt(pass(cookAt(now, { kind: "chop", dish }), CHOP_SECONDS), { kind: "cook", stove });
+  }
+  const full = now.farm.stoves.flatMap((pot, stove) => (pot ? [stove] : []));
+  return full.reduce((each, stove) => cookAt(pass(cookAt(each, { kind: "take", stove }), CRATE_RUN), { kind: "deliver" }), pass(now, COOK_SECONDS));
+}
+
+/** Cooks while there are crops and time for one more round of the stoves. */
+function kitchen(world: World): World {
+  const round = KITCHEN.stoves.length * (CHOP_SECONDS + CRATE_RUN) + COOK_SECONDS;
+  let now = moved(world, KITCHEN.board);
+  while (now.farm.phase === "day" && now.farm.secondsLeft > round && nextDish(now)) now = batch(now);
+  return now;
+}
+
+/** Picks every ripe crop, one pick after another. */
 function harvest(world: World): World {
-  return world.farm.tiles.reduce((now, _, tile) => (now.farm.tiles[tile] && isReady(now.farm.tiles[tile]) ? harvestAt(now, 0, tile) : now), world);
+  const ripe = world.farm.tiles.flatMap((tile, index) => (isReady(tile) ? [index] : []));
+  const picked = ripe.reduce((now, tile) => (now.farm.tiles[tile] && isReady(now.farm.tiles[tile]) ? harvestAt(now, 0, tile) : now), world);
+  return pass(picked, ripe.length * PICK.seconds);
 }
 
 const sowAt = (world: World, tile: number, what: Sowable): World => {
@@ -114,7 +138,7 @@ const sowAt = (world: World, tile: number, what: Sowable): World => {
 };
 
 function plant(world: World, pair: Pair): World {
-  const empty = world.farm.tiles.flatMap((tile, index) => (tile.crop === null && tile.guard === null ? [index] : []));
+  const empty = world.farm.tiles.flatMap((tile, index) => (tile.crop === null && tile.guard === null && isTileOpen(index, world.farm.land) ? [index] : []));
   const [bought, crops] = pair.sow(world, empty);
   return empty.reduce((now, tile, index) => sowAt(now, tile, crops[index] ?? "carrot"), bought);
 }
@@ -128,30 +152,58 @@ function compost(world: World): World {
 
 const water = (world: World): World => ({ ...world, farm: { ...world.farm, tiles: world.farm.tiles.map((tile) => (isThirsty(tile) ? { ...tile, watered: true } : tile)) } });
 
-/** One day and its night: pick, cook and sell, sow, compost, water, then a night that costs nothing. */
-function day(world: World, pair: Pair, fine: boolean): World {
-  const started = startDayIfReady({ ...world, players: world.players.map((each) => ({ ...each, ready: true })) });
-  const picked = harvest(started);
+const sold = (world: World): number => world.events.filter((event) => event.type === "delivered").length;
+
+/** One day and its night: pick, cook and sell, vote the day over, then sow, compost and water at dusk, and a night that costs nothing. */
+function day(world: World, pair: Pair, fine: boolean): { readonly world: World; readonly dishes: number } {
+  const picked = harvest(startDayIfReady(allReady(world)));
   const judged = fine ? picked : { ...picked, farm: { ...picked.farm, fine: NO_FINE } };
-  const sown = plant(sendVanOff(welcomeVan(kitchen(judged))), pair);
+  const cooked = kitchen(judged);
+  const sown = plant(pass(allReady(cooked), STEP), pair);
   const tended = water(pair.composts ? compost(sown) : sown);
-  return { ...endNight(tended, 0), events: [] };
+  return { world: { ...endNight(tended, 0), events: [] }, dishes: sold(cooked) };
 }
 
-/** Money after ten days, averaged over the farms. `fine` false counts every crop as plain. */
-function moneyAfter(pair: Pair, fine = true): number {
-  const play = (seed: number) => Array.from({ length: DAYS }).reduce<World>((world) => day(world, pair, fine), {
-    farm: newFarm(seed),
-    players: [newPlayer(0, "One"), newPlayer(1, "Two")],
-    shots: [],
-    events: [],
-  });
-  return FARMS.reduce((sum, seed) => sum + play(seed).farm.money, 0) / FARMS.length;
+const start = (seed: number): World => ({ farm: newFarm(seed), players: [newPlayer(0, "One"), newPlayer(1, "Two")], shots: [], events: [] });
+
+/** Money at each dawn and dishes sold each day, day 1 first. `fine` false counts every crop as plain. */
+function play(pair: Pair, seed: number, fine: boolean): readonly { readonly money: number; readonly dishes: number }[] {
+  const days: { readonly money: number; readonly dishes: number }[] = [];
+  let world = start(seed);
+  for (let count = 0; count < DAYS; count += 1) {
+    const next = day(world, pair, fine);
+    world = next.world;
+    days.push({ money: world.farm.money, dishes: next.dishes });
+  }
+  return days;
 }
+
+/** Money after each day, averaged over the farms. */
+function moneyByDay(pair: Pair, fine = true): readonly number[] {
+  const runs = FARMS.map((seed) => play(pair, seed, fine));
+  return Array.from({ length: DAYS }, (_, index) => runs.reduce((sum, run) => sum + (run[index]?.money ?? 0), 0) / FARMS.length);
+}
+
+describe("the simulated kitchen", () => {
+  test("sells no more in a day than the clock and the stoves allow, even with crops for a hundred dishes", () => {
+    const plenty = start(1);
+    const stocked = { ...plenty, farm: { ...plenty.farm, crops: { ...plenty.farm.crops, carrot: 200 } } };
+
+    const dishes = sold(kitchen(startDayIfReady(allReady(stocked))));
+
+    expect(dishes).toBeGreaterThan(MOST_A_DAY / 3);
+    expect(dishes).toBeLessThanOrEqual(MOST_A_DAY);
+  });
+
+  test("never sells more in a day than the stoves allow, on any farm", () => {
+    for (const pair of [average, careful, plain]) expect(Math.max(...play(pair, 1, true).map(({ dishes }) => dishes))).toBeLessThanOrEqual(MOST_A_DAY);
+  });
+});
 
 describe("simulated pairs over ten days", () => {
+  const last = (money: readonly number[]) => money[money.length - 1] ?? 0;
   /** How much more a pair ends with because its good and golden crops pay more, against the same pair with plain crops only. */
-  const gain = (pair: Pair) => moneyAfter(pair) / moneyAfter(pair, false) - 1;
+  const gain = (pair: Pair) => last(moneyByDay(pair)) / last(moneyByDay(pair, false)) - 1;
 
   test("good crops raise an average pair's money by at most about 15%, so they are a reward and not the economy", () => {
     expect(gain(average)).toBeGreaterThan(0.05);
