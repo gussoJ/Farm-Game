@@ -39,7 +39,7 @@ import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
 import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeGadget, wear } from "./workshop";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH } from "./tuning";
+import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
@@ -228,6 +228,8 @@ function move(world: World, player: Player, { type, seq, x, z, sprint, after }: 
  * the eight ways a dodge goes. Refused, neither happens.
  */
 function spring(world: World, player: Player, { seq, angle, sprint, after }: Extract<Action, { type: "spring" }>): World {
+  // A full line gives its last place away, and a paid throw must never be the one that goes.
+  if (player.queued.length >= TIMING.line - 1) return world;
   const fired = fireSprung(world, player.slot, angle);
   const shooter = fired?.players.find(({ slot }) => slot === player.slot);
   if (!fired || !shooter) return world;

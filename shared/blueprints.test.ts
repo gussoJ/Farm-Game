@@ -6,7 +6,7 @@ import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
 import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TIMING, TURRET, WEAK_DAMAGE } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -223,6 +223,18 @@ describe("the blunderbuss's spring stock", () => {
     for (const world of [plain, sprung({}, { byproducts: { ...ammo, pumpkin: 0 } }), sprung({ cooldown: 0.5 })]) {
       expect(spring(world)).toBe(world);
     }
+  });
+
+  test("a flood of moves sent after it can never take its throw away from the shot", () => {
+    const step = (seq: number) => ({ seq, x: 1 as const, z: 0 as const, roll: false, sprint: false });
+    const waiting = Array.from({ length: TIMING.line - 2 }, (_, index) => step(index + 1));
+    let world = spring(sprung({ roll: ROLL.ticks - 1, queued: waiting }), 99);
+    for (let seq = 100; seq < 120; seq += 1) world = applyAction(world, 0, { type: "move", seq, x: 0, z: 1 });
+
+    expect(ofType(world, "shot")).toHaveLength(1);
+    expect(playerIn(world, 0).queued.filter(({ thrown }) => thrown)).toHaveLength(1);
+    const full = sprung({ roll: ROLL.ticks - 1, queued: [...waiting, step(50)] });
+    expect(spring(full, 99)).toBe(full);
   });
 
   test("a held trigger never fires it: each shot comes with its throw", () => {
