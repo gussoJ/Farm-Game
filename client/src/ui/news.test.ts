@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_DISHES } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
+import { LAND_BRINGS } from "./does";
 import { newsFor } from "./news";
 
 const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
@@ -63,4 +64,25 @@ test("a new weapon is news for the one who made it, since it is theirs alone; a 
 
 test("everything else stays quiet", () => {
   expect(newsFor({ type: "done", stove: 0 }, viewWith(), 0)).toBeNull();
+});
+
+describe("phase 4's moments", () => {
+  test("land bought is a celebration, with what it brings", () => {
+    expect(newsFor({ type: "boughtLand", slot: 1, land: "west" }, viewWith(), 0)).toEqual({ title: "The West Woodland is yours!", detail: LAND_BRINGS.west, party: true });
+  });
+
+  test("a customer's wish come true names the customer, the extra pay and the gift", () => {
+    const special = { customer: "the Miller", wish: "fine", order, gift: { kind: "seeds", seed: "puffball", count: 4 }, spoiled: false } as const;
+
+    expect(newsFor({ type: "gifted", gift: special.gift, paid: 30 }, viewWith({ special, takingSpecial: true }), 0)).toEqual({
+      title: "The Miller is delighted",
+      detail: "30 more, and 4 puffballs to plant.",
+      party: true,
+    });
+  });
+
+  test("a glue trap or shell wall made is news only to its maker, who is told where it is", () => {
+    expect(newsFor({ type: "madeGadget", slot: 0, gadget: "glueTrap" }, viewWith(), 0)).toEqual({ title: "A Glue Trap is ready", detail: "Press 4 to place it.", party: false });
+    expect(newsFor({ type: "madeGadget", slot: 1, gadget: "glueTrap" }, viewWith(), 0)).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import { type DishId, type GameEvent, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
+import { type DishId, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
@@ -22,6 +22,7 @@ import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
+import { createEKey, createLandHold } from "./landHold";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
@@ -78,6 +79,8 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */
   readonly onPickRecipe: (recipe: Recipe) => void;
+  /** Buys land, once E has been held at its sign. */
+  readonly onBuyLand: (land: LandId) => void;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
 };
@@ -270,6 +273,8 @@ export function createHud(options: Options) {
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
   const drawBoard = createBoard(options.signal);
+  const holdLand = createLandHold(options.onBuyLand);
+  const isEDown = createEKey(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
@@ -317,7 +322,8 @@ export function createHud(options: Options) {
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
+      const prompt = isShopping && state.prompt ? { ...state.prompt, text: "Close the shop" } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
+      const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.
       const isSowing = state.tool === "seeds";

@@ -36,7 +36,7 @@ export function orderChoices(view: Pick<View, "order" | "special" | "takingSpeci
 }
 
 /** "The Miller" at the start of a line, for "the Miller". */
-const named = (customer: string): string => `${customer[0]?.toUpperCase() ?? ""}${customer.slice(1)}`;
+export const named = (customer: string): string => `${customer[0]?.toUpperCase() ?? ""}${customer.slice(1)}`;
 
 /** The customer's part of the order being cooked: whose it is, the wish and the gift. Null for the regular order. */
 export interface CustomerOrder {

@@ -195,6 +195,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onChooseOrder: (special) => {
         act({ type: "chooseOrder", special });
       },
+      onBuyLand: (land) => {
+        act({ type: "buyLand", land });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();

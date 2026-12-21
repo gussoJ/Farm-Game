@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
-import { type Farm, NO_CROPS } from "../../shared/state";
+import { type Farm, NO_CROPS, NO_LAND } from "../../shared/state";
 import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
-import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
+import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, LAND, WALL, WELL } from "../../shared/tuning";
+import { LAND_BRINGS } from "./ui/does";
 import { isAtBoard, promptFor } from "./prompts";
 
 const square = squareAt({ x: -5.5, z: 8 }) ?? -1;
@@ -122,4 +123,29 @@ test("clearing weeds is a hold whose ring fills as the rules count", () => {
 
   expect(promptFor(viewOf(idle, 0), playerIn(idle, 0), null, "soup")).toMatchObject({ text: "Clear the weeds", hold: true, progress: 0, at: tileCenter(tile) });
   expect(promptFor(viewOf(held, 0), playerIn(held, 0), null, "soup")?.progress).toBe(0.5);
+});
+
+describe("at the sign of land for sale", () => {
+  const atSign = (farm: Partial<Farm>) => {
+    const world = testWorld({ farm, one: { x: LAND.south.sign.x, z: LAND.south.sign.z - 0.5 } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
+  };
+
+  test("says the price and what the land brings, and E held buys it", () => {
+    expect(atSign({ money: LAND.south.price })).toMatchObject({
+      text: `Buy the South Paddock for ${LAND.south.price}`,
+      detail: LAND_BRINGS.south,
+      hold: true,
+      usable: true,
+      land: "south",
+      at: LAND.south.sign,
+    });
+  });
+
+  test("is quiet when the price cannot be paid, or at dusk, and says nothing once the land is bought", () => {
+    expect(atSign({ money: LAND.south.price - 1 })).toMatchObject({ text: `South Paddock for sale: ${LAND.south.price}`, usable: false });
+    expect(atSign({ money: LAND.south.price - 1 })).not.toHaveProperty("land");
+    expect(atSign({ money: LAND.south.price, phase: "dusk" })).toBeNull();
+    expect(atSign({ money: LAND.south.price, land: { ...NO_LAND, south: true } })).toBeNull();
+  });
 });
