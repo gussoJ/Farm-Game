@@ -148,9 +148,9 @@ export function pickUp(world: World, player: Player, square: number): World {
 const canRepair = ({ kind, hp, square, shell }: Structure, player: Player) =>
   kind === "wall" && hp < fullHp({ kind, shell }) && distance(player, squareCenter(square)) <= BUILD_REACH;
 
-/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. */
-export function wallToRepair({ structures, byproducts, worn }: Pick<Farm, "structures" | "byproducts" | "worn">, player: Player): Structure | null {
-  if (byproducts.pumpkin === 0 && !wears({ worn }, player.slot, "builder")) return null;
+/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. The farm is the player's seat's. */
+export function wallToRepair({ structures, byproducts, outfit }: Pick<Farm, "structures" | "byproducts" | "outfit">, player: Player): Structure | null {
+  if (byproducts.pumpkin === 0 && !wears({ outfit }, "builder")) return null;
   const damaged = structures.filter((each) => canRepair(each, player));
   return nearest(player, damaged.map((wall) => ({ ...squareCenter(wall.square), wall })))?.wall ?? null;
 }
@@ -165,7 +165,7 @@ export function stepRepairs(world: World, seconds: number): World {
     const wall = farm.structures.find((each) => each.id === id);
     // The seed that mends is the mender's own; the builder's belt mends for nothing.
     const own = seatFarm(farm, player.slot);
-    const cost = wears(farm, player.slot, "builder") ? 0 : 1;
+    const cost = wears(own, "builder") ? 0 : 1;
     if (!wall || player.hp === 0 || own.byproducts.pumpkin < cost || !canRepair(wall, player)) return { ...player, repairing: null };
     const progress = before + seconds;
     if (progress < WALL.repairSeconds) return { ...player, repairing: { wall: id, seconds: progress } };

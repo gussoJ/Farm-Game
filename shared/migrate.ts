@@ -11,6 +11,7 @@ import {
   NO_CROPS,
   NO_DISHES,
   NO_FINE,
+  NO_OUTFIT,
   NO_SEEDS,
   type DefenseId,
   type Fine,
@@ -185,7 +186,7 @@ interface FarmV5
   readonly seeds: Readonly<Record<OldCrop | DefenseId, number>>;
   readonly crops: OldCounts;
   readonly byproducts: OldCounts;
-  readonly second: Omit<Kit, "byproducts"> & { readonly byproducts: OldCounts };
+  readonly second: Omit<Kit, "byproducts" | "outfit"> & { readonly byproducts: OldCounts };
   readonly fine: Readonly<Record<OldCrop, Fine>>;
   readonly order: OldDishes;
   readonly crate: OldDishes;
@@ -201,7 +202,7 @@ function fromV5(old: FarmV5): Farm {
     seeds: { ...NO_SEEDS, ...old.seeds },
     crops: { ...NO_CROPS, ...old.crops },
     byproducts: { ...NO_CROPS, ...old.byproducts },
-    second: { ...old.second, byproducts: { ...NO_CROPS, ...old.second.byproducts } },
+    second: { ...old.second, byproducts: { ...NO_CROPS, ...old.second.byproducts }, outfit: NO_OUTFIT },
     fine: { ...NO_FINE, ...old.fine },
     order: { ...NO_DISHES, ...old.order },
     crate: { ...NO_DISHES, ...old.crate },
@@ -234,7 +235,7 @@ const halve = (counts: OldCounts, round: (half: number) => number): CropCounts =
 /** Weapons, ammunition and the can were the whole farm's. Both seats keep the weapons and the can; the ammunition is shared out, an odd one to the first seat. */
 function shareKits(weapons: Partial<Farm["weapons"]>, byproducts: OldCounts, bigCan: number): Pick<Farm, "weapons" | "byproducts" | "second"> {
   const levels = { crossbow: 0, mortar: 0, blunderbuss: 0, ...weapons };
-  return { weapons: levels, byproducts: halve(byproducts, Math.ceil), second: { weapons: levels, byproducts: halve(byproducts, Math.floor), bigCan } };
+  return { weapons: levels, byproducts: halve(byproducts, Math.ceil), second: { weapons: levels, byproducts: halve(byproducts, Math.floor), bigCan, outfit: NO_OUTFIT } };
 }
 
 /** Soil, quality, compost and the rest of phase 3 start empty. Crops in store count as normal. */

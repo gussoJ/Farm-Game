@@ -25,7 +25,7 @@ export function gearedFor(farm: Farm, day: number): Farm {
     weapons,
     byproducts,
     // Each of the pair has made and gathered their own.
-    second: { weapons, byproducts, bigCan },
+    second: { ...farm.second, weapons, byproducts, bigCan },
     crops: { ...farm.crops, carrot: farm.crops.carrot + day, tomato: late(3, day), pumpkin: late(5, Math.floor(day / 2)) },
     seeds: { ...farm.seeds, carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
     walls: late(3, 2 + day),

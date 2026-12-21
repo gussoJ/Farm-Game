@@ -12,6 +12,7 @@ import {
   type Player,
   type Point,
   type Pot,
+  seatFarm,
   STOVES,
   type World,
 } from "./state";
@@ -154,7 +155,7 @@ function chop(world: World, seconds: number): World {
     if (!player.chopping) return player;
     const { dish } = player.chopping;
     if (player.hp === 0 || !nearBoard(world.farm, player) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
-    const progress = player.chopping.seconds + seconds * (wears(world.farm, player.slot, "chef") ? GEAR_EFFECTS.chefSpeed : 1);
+    const progress = player.chopping.seconds + seconds * (wears(seatFarm(world.farm, player.slot), "chef") ? GEAR_EFFECTS.chefSpeed : 1);
     if (progress < CHOP_SECONDS) return { ...player, chopping: { dish, seconds: progress } };
     const { bonus, ...left } = spendCrops({ ...world.farm, ...store }, dish);
     store = left;

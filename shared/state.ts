@@ -71,6 +71,10 @@ export type Material = "slime" | "feathers" | "shell";
 export type BlueprintId = keyof typeof BLUEPRINTS;
 /** What can hold one blueprint. */
 export type Holder = (typeof BLUEPRINTS)[BlueprintId]["holder"];
+/** The weapons, whose blueprints each seat buys and fits for itself. */
+export type WeaponHolder = Extract<Holder, CraftedWeapon | "shooter">;
+/** What stands on the farm, whose blueprints are shared. */
+export type FarmHolder = Exclude<Holder, WeaponHolder>;
 export type GearId = keyof typeof GEAR;
 export type GearSlot = (typeof GEAR)[GearId]["slot"];
 export type Wish = "fine" | "early" | "feast";
@@ -95,6 +99,13 @@ export interface Clearing {
 export interface Worn {
   readonly boots: GearId | null;
   readonly belt: GearId | null;
+}
+/** What one seat bought for itself: blueprints for its weapons, the one each weapon holds, and gear bought and worn. */
+export interface Outfit {
+  readonly blueprints: readonly BlueprintId[];
+  readonly fitted: Readonly<Record<WeaponHolder, BlueprintId | null>>;
+  readonly gear: readonly GearId[];
+  readonly worn: Worn;
 }
 /** What a player holds. A buildable means they are choosing where to put it. */
 export type Tool = "seeds" | "can" | Weapon | Buildable;
@@ -521,12 +532,11 @@ export interface Farm {
   readonly land: Readonly<Record<LandId, boolean>>;
   readonly clearing: readonly Clearing[];
   readonly materials: Readonly<Record<Material, number>>;
-  /** Blueprints owned, and the one each thing holds. */
+  /** The farm's blueprints, for the turret, the kitchen and the field, and the one each holds. Weapon blueprints are each seat's own. */
   readonly blueprints: readonly BlueprintId[];
-  readonly fitted: Readonly<Record<Holder, BlueprintId | null>>;
-  /** Gear owned by the farm, and what each player wears of it. */
-  readonly gear: readonly GearId[];
-  readonly worn: Readonly<Record<Slot, Worn>>;
+  readonly fitted: Readonly<Record<FarmHolder, BlueprintId | null>>;
+  /** The first seat's own weapon blueprints and gear. The second seat's are in `second`. */
+  readonly outfit: Outfit;
   /** Glue traps and shell walls built and not yet placed. */
   readonly gadgets: Readonly<Record<Gadget, number>>;
   /** Today's special order, and whether the players took it instead of the regular one. */
@@ -830,17 +840,16 @@ export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAI
 export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
 export const NO_LAND: Farm["land"] = { south: false, east: false, west: false, north: false };
 export const NO_MATERIALS: Farm["materials"] = { slime: 0, feathers: 0, shell: 0 };
-export const NOTHING_FITTED: Farm["fitted"] = {
-  crossbow: null,
-  mortar: null,
-  blunderbuss: null,
-  shooter: null,
-  turret: null,
-  kitchen: null,
-  field: null,
+export const NOTHING_FITTED: Farm["fitted"] = { turret: null, kitchen: null, field: null };
+export const NO_OUTFIT: Outfit = {
+  blueprints: [],
+  fitted: { crossbow: null, mortar: null, blunderbuss: null, shooter: null },
+  gear: [],
+  worn: { boots: null, belt: null },
 };
-const BARE: Worn = { boots: null, belt: null };
-export const NOTHING_WORN: Farm["worn"] = { 0: BARE, 1: BARE };
+export function isWeaponHolder(holder: Holder): holder is WeaponHolder {
+  return holder in NO_OUTFIT.fitted;
+}
 export const NO_GADGETS: Farm["gadgets"] = { glueTrap: 0, shellWall: 0 };
 /** What a farm starts phase 4 with, and what an older save is given. */
 export const PHASE_4_START = {
@@ -849,8 +858,7 @@ export const PHASE_4_START = {
   materials: NO_MATERIALS,
   blueprints: [],
   fitted: NOTHING_FITTED,
-  gear: [],
-  worn: NOTHING_WORN,
+  outfit: NO_OUTFIT,
   gadgets: NO_GADGETS,
   special: null,
   takingSpecial: false,
@@ -895,7 +903,7 @@ function unfoundFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0 },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -979,26 +987,28 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
   );
 }
 
-/** What one seat owns and does not share: its weapons, their ammunition and its watering can. */
+/** What one seat owns and does not share: its weapons, their ammunition, its watering can, and its weapon blueprints and gear. */
 export interface Kit {
   readonly weapons: Readonly<Record<CraftedWeapon, number>>;
   readonly byproducts: CropCounts;
   /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
   readonly bigCan: number;
+  readonly outfit: Outfit;
 }
 
 type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit };
 
 /**
- * The farm as one seat owns it: `weapons`, `byproducts` and `tech.bigCan` are that seat's. For the second seat the two kits
+ * The farm as one seat owns it: `weapons`, `byproducts`, `outfit` and `tech.bigCan` are that seat's. For the second seat the two kits
  * change places, so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, tech, second } = farm;
+  const { weapons, byproducts, outfit, tech, second } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, tech: swapped, second: { weapons, byproducts, bigCan: tech.bigCan } };
+  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit };
 }
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */

@@ -134,7 +134,7 @@ function header(farm: Farm): Header {
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
     ...{ fine, compost, branches, finds, thorns },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
-    ...{ gear: farm.gear, worn: farm.worn, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
+    ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
 }
 
@@ -161,7 +161,9 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
   // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
-  const kit = before.second.weapons !== after.second.weapons || before.second.byproducts !== after.second.byproducts || before.second.bigCan !== after.second.bigCan;
+  const { second: was } = before;
+  const { second: now } = after;
+  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit;
   const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
-import { type CraftedWeapon, NO_CROPS, type Player, type Recipe, total, type World } from "./state";
+import { type CraftedWeapon, NO_CROPS, NO_OUTFIT, type Player, type Recipe, total, type World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
@@ -155,7 +155,7 @@ describe("shooting", () => {
   });
 
   test("each player shoots their own ammunition and holds only the weapons they made themselves", () => {
-    const mine = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0 };
+    const mine = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0, outfit: NO_OUTFIT };
     const none = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
     const before = testWorld({ farm: { ...QUIET_NIGHT, ...none, second: mine }, one: origin, two: { ...away, tool: "crossbow" } });
 

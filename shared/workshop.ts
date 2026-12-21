@@ -11,6 +11,7 @@ import {
   type GearSlot,
   type Holder,
   type Gadget,
+  isWeaponHolder,
   type Material,
   type Player,
   type Point,
@@ -41,74 +42,89 @@ function pay(farm: Farm, cost: { readonly price: number; readonly material: Mate
   return { ...farm, money: farm.money - cost.price, materials: { ...farm.materials, [cost.material]: farm.materials[cost.material] - cost.count } };
 }
 
-export function canBuyBlueprint(farm: Farm, id: BlueprintId): boolean {
-  return isShopOpen(farm.phase) && !farm.blueprints.includes(id) && canPay(farm, BLUEPRINTS[id]);
+/** Whether this seat has the blueprint: a weapon's among its own, any other among the farm's. */
+function owns(farm: Pick<Farm, "blueprints" | "outfit">, id: BlueprintId): boolean {
+  return (isWeaponHolder(BLUEPRINTS[id].holder) ? farm.outfit.blueprints : farm.blueprints).includes(id);
 }
 
-/** Bought once, kept forever. A thing's first blueprint is fitted at once. */
+/**
+ * The blueprint a thing holds. A weapon's is one seat's own: pass the farm as that seat sees it, `seatFarm(farm, slot)`.
+ * Inside an action the farm already is the acting seat's. The turret's, the kitchen's and the field's are the same for both.
+ */
+export function fittedTo(farm: Pick<Farm, "fitted" | "outfit">, holder: Holder): BlueprintId | null {
+  return isWeaponHolder(holder) ? farm.outfit.fitted[holder] : farm.fitted[holder];
+}
+
+/** True if the seat this farm is turned to wears this gear: pass `seatFarm(farm, slot)`, as for `fittedTo`. */
+export function wears(farm: Pick<Farm, "outfit">, id: GearId): boolean {
+  const { worn } = farm.outfit;
+  return worn.boots === id || worn.belt === id;
+}
+
+function withFitted(farm: Farm, holder: Holder, id: BlueprintId | null): Farm {
+  if (!isWeaponHolder(holder)) return { ...farm, fitted: { ...farm.fitted, [holder]: id } };
+  return { ...farm, outfit: { ...farm.outfit, fitted: { ...farm.outfit.fitted, [holder]: id } } };
+}
+
+export function canBuyBlueprint(farm: Farm, id: BlueprintId): boolean {
+  return isShopOpen(farm.phase) && !owns(farm, id) && canPay(farm, BLUEPRINTS[id]);
+}
+
+/** Bought once, kept forever: a weapon's by the buyer's seat only, any other by the farm. A thing's first blueprint is fitted at once. */
 export function buyBlueprint(world: World, slot: Slot, id: BlueprintId): World {
   const { farm } = world;
   if (!canBuyBlueprint(farm, id)) return world;
-  const holder = BLUEPRINTS[id].holder;
-  const fitted = farm.fitted[holder] === null ? { ...farm.fitted, [holder]: id } : farm.fitted;
+  const { holder } = BLUEPRINTS[id];
+  const paid = pay(farm, BLUEPRINTS[id]);
+  const owned = isWeaponHolder(holder) ? { ...paid, outfit: { ...farm.outfit, blueprints: [...farm.outfit.blueprints, id] } } : { ...paid, blueprints: [...farm.blueprints, id] };
   return {
     ...world,
-    farm: { ...pay(farm, BLUEPRINTS[id]), blueprints: [...farm.blueprints, id], fitted },
+    farm: fittedTo(farm, holder) === null ? withFitted(owned, holder, id) : owned,
     events: [...world.events, { type: "boughtBlueprint", slot, blueprint: id }],
   };
 }
 
-/** Changes the blueprint a thing holds, for free, in the morning only; null takes it out. */
+/** Changes the blueprint a thing holds, for free, in the morning only; null takes it out. A weapon's is the acting seat's own. */
 export function fit(world: World, slot: Slot, holder: Holder, id: BlueprintId | null): World {
   const { farm } = world;
-  const fits = id === null || (farm.blueprints.includes(id) && BLUEPRINTS[id].holder === holder);
-  if (farm.phase !== "morning" || !fits || farm.fitted[holder] === id) return world;
+  const fits = id === null || (owns(farm, id) && BLUEPRINTS[id].holder === holder);
+  if (farm.phase !== "morning" || !fits || fittedTo(farm, holder) === id) return world;
   return {
     ...world,
-    farm: { ...farm, fitted: { ...farm.fitted, [holder]: id } },
+    farm: withFitted(farm, holder, id),
     events: [...world.events, { type: "fitted", slot, holder, blueprint: id }],
   };
 }
 
-/** The blueprint a thing holds, if any. */
-export function fittedTo(farm: Pick<Farm, "fitted">, holder: Holder): BlueprintId | null {
-  return farm.fitted[holder];
-}
-
 export function canBuyGear(farm: Farm, id: GearId): boolean {
-  return isShopOpen(farm.phase) && !farm.gear.includes(id) && canPay(farm, GEAR[id]);
+  return isShopOpen(farm.phase) && !farm.outfit.gear.includes(id) && canPay(farm, GEAR[id]);
 }
 
-/** Bought once for the farm; each player then chooses what to wear. The buyer puts it on if that slot is bare. */
+/** Bought once by a seat, for that seat only. The buyer puts it on if that slot is bare. */
 export function buyGear(world: World, slot: Slot, id: GearId): World {
   const { farm } = world;
   if (!canBuyGear(farm, id)) return world;
+  const { outfit } = farm;
   const gearSlot = GEAR[id].slot;
-  const mine = farm.worn[slot];
-  const worn = mine[gearSlot] === null ? { ...farm.worn, [slot]: { ...mine, [gearSlot]: id } } : farm.worn;
+  const worn = outfit.worn[gearSlot] === null ? { ...outfit.worn, [gearSlot]: id } : outfit.worn;
   return {
     ...world,
-    farm: { ...pay(farm, GEAR[id]), gear: [...farm.gear, id], worn },
+    farm: { ...pay(farm, GEAR[id]), outfit: { ...outfit, gear: [...outfit.gear, id], worn } },
     events: [...world.events, { type: "boughtGear", slot, gear: id }],
   };
 }
 
-/** Puts on owned gear, or takes it off with null, at any time but at night. Both players may wear the same. */
+/** Puts on the seat's own gear, or takes it off with null, at any time but at night. */
 export function wear(world: World, slot: Slot, gearSlot: GearSlot, id: GearId | null): World {
   const { farm } = world;
-  const fits = id === null || (farm.gear.includes(id) && GEAR[id].slot === gearSlot);
-  if (farm.phase === "night" || !fits || farm.worn[slot][gearSlot] === id) return world;
+  const { outfit } = farm;
+  const fits = id === null || (outfit.gear.includes(id) && GEAR[id].slot === gearSlot);
+  if (farm.phase === "night" || !fits || outfit.worn[gearSlot] === id) return world;
   return {
     ...world,
-    farm: { ...farm, worn: { ...farm.worn, [slot]: { ...farm.worn[slot], [gearSlot]: id } } },
+    farm: { ...farm, outfit: { ...outfit, worn: { ...outfit.worn, [gearSlot]: id } } },
     events: [...world.events, { type: "wore", slot, gearSlot, gear: id }],
   };
-}
-
-/** True if this player wears this gear. */
-export function wears(farm: Pick<Farm, "worn">, slot: Slot, id: GearId): boolean {
-  const worn = farm.worn[slot];
-  return worn.boots === id || worn.belt === id;
 }
 
 const GADGET_COST: Readonly<Record<Gadget, Partial<Record<Material, number>>>> = { glueTrap: GLUE_TRAP.cost, shellWall: SHELL_WALL.cost };

@@ -7,7 +7,7 @@ import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, type Player, type Point, seatFarm, type World } from "./state";
+import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
@@ -92,12 +92,12 @@ function randomWorld(dice: Dice): World {
     compost: dice.below(4),
     branches: dice.below(2),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
-    second: { weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) }, byproducts: some(60), bigCan: dice.below(2) },
+    second: { weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) }, byproducts: some(60), bigCan: dice.below(2), outfit: NO_OUTFIT },
     walls: dice.below(6),
     // Some land, some materials, and today's special, so phase 4 is in play from the start.
     land: { south: dice.chance(0.5), east: dice.chance(0.5), west: dice.chance(0.5), north: dice.chance(0.5) },
     materials: { slime: dice.below(8), feathers: dice.below(8), shell: dice.below(8) },
-    special: dice.chance(0.5) ? specialFor({ land: EVERY_LAND, blueprints: [] }, day, dice.below(1e9))[0] : null,
+    special: dice.chance(0.5) ? specialFor({ ...newFarm(1), land: EVERY_LAND }, day, dice.below(1e9))[0] : null,
     ...dice.pick<Partial<Farm>>([
       {},
       { phase: "dusk", secondsLeft: DUSK_SECONDS },
@@ -161,6 +161,7 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
     { type: "buyBlueprint", blueprint: dice.pick<BlueprintId>(["slowCooker", "bigPot", "rainBarrel", "beehives", "rapid", "twinBolts"]) },
     { type: "fit", holder: "kitchen", blueprint: dice.pick<BlueprintId | null>([null, "bigPot", "slowCooker"]) },
     { type: "fit", holder: "field", blueprint: dice.pick<BlueprintId | null>([null, "rainBarrel", "beehives"]) },
+    { type: "fit", holder: "crossbow", blueprint: dice.pick<BlueprintId | null>([null, "twinBolts", "barbed"]) },
     { type: "buyGear", gear: dice.pick<GearId>(["chef", "builder", "ammo", "light", "medic"]) },
     { type: "wear", gearSlot: "belt", gear: dice.pick<GearId | null>([null, "chef", "builder", "ammo", "medic"]) },
     { type: "makeGadget", gadget: dice.pick(["glueTrap", "shellWall"]) },
@@ -207,8 +208,14 @@ function problemsOf({ farm, players }: World): readonly string[] {
       players.every((each) => isOpen(each, farm.land)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
     "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
     "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
+    "a seat holds or wears what it does not own": [farm.outfit, farm.second.outfit].every(isOwnedOutfit),
   };
   return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
+}
+
+/** Every blueprint a seat's weapons hold and every piece it wears is its own. */
+function isOwnedOutfit({ blueprints, fitted, gear, worn }: Outfit): boolean {
+  return Object.values(fitted).every((id) => id === null || blueprints.includes(id)) && [worn.boots, worn.belt].every((id) => id === null || gear.includes(id));
 }
 
 /** True if a player can walk somewhere, or clear the way. */

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, seatFarm } from "../../../shared/state";
+import { type Farm, NO_OUTFIT, type Outfit, seatFarm } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { fakeSockets, restoreSockets, sockets } from "../testSocket";
@@ -39,7 +39,7 @@ describe("the farm between two messages from the server", () => {
 });
 
 describe("asking the rules as the second seat", () => {
-  const kit = (crossbow: number) => ({ weapons: { crossbow, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0 });
+  const kit = (crossbow: number) => ({ weapons: { crossbow, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0, outfit: NO_OUTFIT });
   /** The view as the second player's client holds it: their own kit where the first seat's is. */
   const asSecond = (first: number, second: number) => seatFarm(viewOf(testWorld({ farm: { ...kit(first), second: kit(second) } }), 0), 1);
   const takeUp = { type: "tool", tool: "crossbow" } as const;
@@ -56,6 +56,16 @@ describe("asking the rules as the second seat", () => {
     const me = own.players[1];
 
     expect(me && wouldWork(own, me, takeUp)).toBe(false);
+  });
+
+  test("putting on a belt works with the second seat's own, and not with the partner's", () => {
+    const chef = { ...NO_OUTFIT, gear: ["chef" as const] };
+    const as = (first: Outfit, second: Outfit) => seatFarm(viewOf(testWorld({ farm: { outfit: first, second: { ...kit(0), outfit: second } } }), 0), 1);
+    const wearIt = { type: "wear", gearSlot: "belt", gear: "chef" } as const;
+    const [mine, partners] = [as(NO_OUTFIT, chef), as(chef, NO_OUTFIT)];
+
+    expect(mine.players[1] && wouldWork(mine, mine.players[1], wearIt)).toBe(true);
+    expect(partners.players[1] && wouldWork(partners, partners.players[1], wearIt)).toBe(false);
   });
 });
 

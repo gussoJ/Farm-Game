@@ -8,7 +8,7 @@ import { BUILT_IN_M3 } from "./builtInM3";
 import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
 import { SAVED_IN_P3 } from "./savedInP3";
-import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, PHASE_4_START } from "./state";
+import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_4_START } from "./state";
 import { zoneOfTile } from "./world";
 import { inStock } from "./structures";
 import { run, testWorld } from "./testWorld";
@@ -39,8 +39,8 @@ describe("a farm saved in phase 3", () => {
     expect(farm.crate).toEqual({ ...old.crate, stew: 0, skillet: 0, feast: 0 });
   });
 
-  test("keeps the second seat's own weapons, ammunition and can", () => {
-    expect(farm.second).toEqual({ ...old.second, byproducts: { ...old.second.byproducts, mushroom: 0 } });
+  test("keeps the second seat's own weapons, ammunition and can, with no blueprints or gear yet", () => {
+    expect(farm.second).toEqual({ ...old.second, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
   });
 
   test("keeps its pie cooking, and the barn's stove is cold", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { orderFor, sendVanOff } from "./economy";
-import { isWishMet, specialFor, streakReward } from "./orders";
+import { isWishMet, ownedByBoth, specialFor, streakReward } from "./orders";
 import { type Farm, NO_DISHES, NO_LAND, type Special } from "./state";
 import { testWorld } from "./testWorld";
 import { DAY_SECONDS, DISHES, MAX_ORDER, MAX_ORDER_WITH_LAND, SPECIAL, VAN_ARRIVES } from "./tuning";
@@ -31,8 +31,8 @@ describe("a special order", () => {
   const day = (farm: Partial<Farm> = {}) => testWorld({ farm: { phase: "day", day: 5, order: { ...NO_DISHES, soup: 2 }, special, ...farm } });
 
   test("is offered from day three", () => {
-    expect(specialFor({ land: NO_LAND, blueprints: [] }, SPECIAL.fromDay - 1, 7)[0]).toBeNull();
-    expect(specialFor({ land: NO_LAND, blueprints: [] }, SPECIAL.fromDay, 7)[0]).toMatchObject({ spoiled: false });
+    expect(specialFor(testWorld().farm, SPECIAL.fromDay - 1, 7)[0]).toBeNull();
+    expect(specialFor(testWorld().farm, SPECIAL.fromDay, 7)[0]).toMatchObject({ spoiled: false });
   });
 
   test("taken, its order changes places with the regular one, and back again; not once a dish is in the crate", () => {
@@ -46,8 +46,15 @@ describe("a special order", () => {
     const met = day({ takingSpecial: true, order: special.order, crate: special.order, money: 0 });
     const after = sendVanOff(met).farm;
     expect(after.money).toBe(Math.round(2 * DISHES.pie.price * (SPECIAL.pay - 1)));
-    expect(after.blueprints).toEqual(["rapid"]);
     expect(after.report.orderMet).toBe(true);
+  });
+
+  test("a weapon blueprint as a gift goes to both seats, earned together; any other to the farm", () => {
+    const met = (gift: Special["gift"]) => sendVanOff(day({ takingSpecial: true, order: special.order, crate: special.order, special: { ...special, gift } })).farm;
+    const weapon = met({ kind: "blueprint", blueprint: "rapid" });
+    expect([weapon.blueprints, weapon.outfit.blueprints, weapon.second.outfit.blueprints]).toEqual([[], ["rapid"], ["rapid"]]);
+    const kitchen = met({ kind: "blueprint", blueprint: "bigPot" });
+    expect([kitchen.blueprints, kitchen.outfit.blueprints, kitchen.second.outfit.blueprints]).toEqual([["bigPot"], [], []]);
   });
 
   test("a wish for it by noon needs the van to come early, before the middle of the day", () => {
@@ -61,7 +68,7 @@ describe("a special order", () => {
   test("a dish of plain crops spoils the wish: no pay, no gift, and the streak ends", () => {
     const spoiled = day({ takingSpecial: true, order: special.order, crate: special.order, money: 0, streak: 2, special: { ...special, spoiled: true } });
     const after = sendVanOff(spoiled).farm;
-    expect(after).toMatchObject({ money: 0, blueprints: [], streak: 0, report: { orderMet: false } });
+    expect(after).toMatchObject({ money: 0, blueprints: [], outfit: { blueprints: [] }, streak: 0, report: { orderMet: false } });
   });
 });
 
@@ -71,5 +78,5 @@ test("every third full order in a row brings a raise and a blueprint in turn", (
   expect(first.farm.raises).toBe(farm.raises + 1);
   const second = streakReward(first.farm);
   expect(second.farm.raises).toBe(first.farm.raises);
-  expect(second.farm.blueprints).toHaveLength(1);
+  expect(ownedByBoth(second.farm)).toHaveLength(1);
 });

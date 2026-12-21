@@ -12,6 +12,7 @@ import {
   type LandId,
   NO_GADGETS,
   NOTHING_FITTED,
+  NO_OUTFIT,
   NO_DISHES,
   NO_SEEDS,
   type Recipe,
@@ -80,7 +81,7 @@ const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
 const isLand = isOneOf<LandId>(LAND);
 const isBlueprint = isOneOf<BlueprintId>(BLUEPRINTS);
-const isHolder = isOneOf<Holder>(NOTHING_FITTED);
+const isHolder = isOneOf<Holder>({ ...NOTHING_FITTED, ...NO_OUTFIT.fitted });
 const isGear = isOneOf<GearId>(GEAR);
 const isGearSlot = isOneOf<GearSlot>({ boots: true, belt: true });
 const isGadget = isOneOf<Gadget>(NO_GADGETS);
