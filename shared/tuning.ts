@@ -332,7 +332,10 @@ export const DISHES = {
 } as const;
 /** Seconds of holding interact at the cutting board. */
 export const CHOP_SECONDS = 3;
-/** Seconds on the stove until a dish is done. */
+/**
+ * Seconds on the stove until a dish is done. One cook keeps both stoves going with a dish every 6 to 9 seconds, 25 to 35 in a
+ * day, while the home field grows about 24 crops a day, 12 dishes: what a pair sells is bounded by its field, not its stoves.
+ */
 export const COOK_SECONDS = 12;
 /** Seconds a finished dish can safely wait on the stove. */
 export const DONE_SECONDS = 8;
