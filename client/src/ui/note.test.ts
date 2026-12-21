@@ -5,7 +5,7 @@ import { type Buildable, type Farm, NO_CROPS, type Player } from "../../../share
 import { canPickUp, canPlace } from "../../../shared/structures";
 import { aStructure, playerIn, testWorld } from "../../../shared/testWorld";
 import { GRID, WALL, WELL } from "../../../shared/tuning";
-import { noteFor } from "./note";
+import { createHintFade, noteFor } from "./note";
 
 const free = squareAt({ x: -11.2, z: 6.3 }) ?? -1;
 const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
@@ -94,5 +94,27 @@ describe("at the workbench", () => {
 
   test("says nothing about the order while there is enough for both", () => {
     expect(ask({ crops: { ...NO_CROPS, carrot: 6 } })?.kind).not.toBe("warning");
+  });
+});
+
+describe("a hint about building", () => {
+  const hint = { kind: "hint", text: "There is no room here", left: 7 } as const;
+
+  test("goes once it has said the same for a few seconds, because by then no click is waiting on it", () => {
+    const fade = createHintFade();
+
+    expect(fade(hint, 0)).toBe(hint);
+    expect(fade(hint, 3.9)).toBe(hint);
+    expect(fade({ ...hint, left: 6 }, 4.1)).toBeNull();
+  });
+
+  test("comes back when it has something new to say, and what a click does never fades", () => {
+    const fade = createHintFade();
+    const click = { kind: "click", text: "Place the Pumpkin Wall", left: 7 } as const;
+    fade(hint, 0);
+
+    expect(fade(click, 9)).toBe(click);
+    expect(fade(click, 30)).toBe(click);
+    expect(fade(hint, 31)).toBe(hint);
   });
 });

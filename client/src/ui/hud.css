@@ -198,37 +198,38 @@
     -1px 0 0 var(--enamel-deep);
 }
 
-/* Two round dials under the clock, like a range cooker seen from across the farm. */
+/* Round dials under the order, like a range cooker seen from across the farm. Out of the way of the farmer, who stands mid-screen. */
 #stoves {
   display: flex;
-  gap: 24px;
+  justify-content: end;
+  gap: 8px;
   height: 0;
   opacity: 0;
-  transform: translateY(-16px);
+  transform: translateY(-12px);
   transition:
     opacity 200ms ease,
     height var(--settle),
     transform var(--settle);
 }
 #stoves.shown {
-  height: calc(88px + 1.5rem);
+  height: calc(64px + 1.5rem);
   opacity: 1;
   transform: none;
 }
 #stoves li {
   align-content: start;
-  padding-top: 8px;
+  padding-top: 4px;
   display: grid;
   justify-items: center;
   /* Wide enough for its longest label, so the dials never push each other around. */
-  width: max(88px, 6rem);
+  width: max(72px, 5rem);
 }
 #stoves .face {
   position: relative;
   display: grid;
   place-items: center;
-  width: 80px;
-  height: 80px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: var(--enamel);
   box-shadow: 0 4px 0 var(--enamel-deep);
@@ -239,8 +240,8 @@
   grid-area: 1 / 1;
 }
 #stoves img {
-  width: 48px;
-  height: 48px;
+  width: 38px;
+  height: 38px;
 }
 #stoves .face > svg:first-child {
   width: 100%;
@@ -261,9 +262,9 @@
 #stoves .label {
   position: relative;
   margin-top: -8px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 12px;
-  font: 700 1rem/1.5rem var(--lettering);
+  font: 700 0.875rem/1.375rem var(--lettering);
   white-space: nowrap;
   background: var(--enamel-deep);
 }
@@ -1214,7 +1215,7 @@
 #purse {
   position: relative;
 }
-/* A card being read goes over its neighbours: the settings button by the purse, the signs under the stove dials. */
+/* A card being read goes over its neighbours: the settings button by the purse, the dials under the order. */
 #right:has([data-card]:hover),
 #overhead:has([data-card]:hover) {
   z-index: 1;
@@ -1230,12 +1231,10 @@
   top: 0;
   right: calc(100% + 32px);
 }
-/* Under its own dial, at the top of the screen. Hidden dials catch no pointer. */
+/* Beside its own dial, toward the middle like the purse's. Hidden dials catch no pointer. */
 #stoves [data-card]::after {
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
+  top: 8px;
+  right: calc(100% + 8px);
 }
 #stoves:not(.shown) [data-card] {
   pointer-events: none;
