@@ -96,7 +96,9 @@ export function seedToBuy(view: View): SeedId | null {
   if (wantsGuards && view.money >= guards * 2) return "marigold";
   const needs = (dish: DishId, crop: CropId): number => (DISHES[dish].needs as Partial<Record<CropId, number>>)[crop] ?? 0;
   const wanted = (crop: CropId) => DISH_IDS.reduce((sum, dish) => sum + view.order[dish] * needs(dish, crop), 0);
-  const low = (Object.keys(CROPS) as CropId[]).filter((crop) => view.seeds[crop] < FEW_SEEDS && view.money >= CROPS[crop].seedPrice * BUY_COUNT);
+  // A seed priced 0 is not sold: mushrooms grow only in the woodland.
+  const sold = (Object.keys(CROPS) as CropId[]).filter((crop) => CROPS[crop].seedPrice > 0);
+  const low = sold.filter((crop) => view.seeds[crop] < FEW_SEEDS && view.money >= CROPS[crop].seedPrice * BUY_COUNT);
   const crop = low.sort((a, b) => wanted(b) - wanted(a) || CROPS[b].seedPrice - CROPS[a].seedPrice)[0];
   return crop ?? (wantsGuards ? "marigold" : null);
 }

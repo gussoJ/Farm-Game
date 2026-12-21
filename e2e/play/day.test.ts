@@ -23,6 +23,12 @@ describe("what the play script's player buys in the morning", () => {
     expect(seedToBuy(viewOf(world({ ...lowOnSeeds, money: 155, tiles: guarded }), 1))).toBe("carrot");
     expect(seedToBuy(viewOf(world({ ...lowOnSeeds, money: 40 }), 1))).toBe("carrot");
   });
+
+  it("never asks for mushroom seeds, which the shop does not sell", () => {
+    const guarded = newFarm(1).tiles.map((tile, index) => (index === 40 ? { ...EMPTY_TILE, guard: { kind: "marigold" as const, uses: 1 } } : tile));
+    const stocked = { ...NO_SEEDS, carrot: 9, tomato: 9, pumpkin: 9 };
+    expect(seedToBuy(viewOf(world({ seeds: stocked, money: 0, tiles: guarded }), 1))).toBeNull();
+  });
 });
 
 describe("what the play script's player does by day", () => {

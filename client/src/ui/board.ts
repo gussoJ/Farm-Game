@@ -6,7 +6,7 @@ import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } fr
 import { isTyping } from "../input";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
-import { CROP_IDS } from "../recipe";
+import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { isInAFight } from "./lessons";
@@ -65,7 +65,7 @@ export function fieldWords({ compost, branches }: Pick<View, "compost" | "branch
 /** Every seed the shop sells, the plants that guard the field after the crops. */
 export const SEED_SHELVES: readonly { readonly name: string; readonly label: string; readonly price: number }[] = [
   // Mushrooms have no price: they grow by themselves in the woodland.
-  ...CROP_IDS.filter((crop) => CROPS[crop].seedPrice > 0).map((crop) => ({ name: `seeds-${crop}`, label: `${CROP_NAMES[crop].one} seeds`, price: CROPS[crop].seedPrice })),
+  ...SOLD_CROPS.map((crop) => ({ name: `seeds-${crop}`, label: `${CROP_NAMES[crop].one} seeds`, price: CROPS[crop].seedPrice })),
   ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => ({ name: `seeds-${guard}`, label: `${guard} seeds`, price: DEFENSES[guard].seedPrice })),
 ];
 
