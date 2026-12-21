@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_SEEDS, NO_DISHES, type Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { KITCHEN } from "../../shared/tuning";
+import { DISHES, KITCHEN, QUALITY } from "../../shared/tuning";
 import { promptFor } from "./prompts";
 import { nextCrop, suggestDish } from "./recipe";
 
@@ -86,9 +86,12 @@ describe("prompts", () => {
     expect(prompt({ stoves: [{ dish: "pie", seconds: 13 }, null] }, at(KITCHEN.stoves[0]))?.text).toBe("Take the Pumpkin Pie");
   });
 
-  test("say what the van will pay right now", () => {
+  test("say what a dish put in the crate now earns, quality included", () => {
     const inHand = { ...at(KITCHEN.crate), carrying: { dish: "soup", cooked: true } } as const;
-    expect(prompt({}, inHand)?.text).toBe("Put it in the crate");
+    const fine = { ...inHand, carrying: { ...inHand.carrying, bonus: QUALITY.bonus.good } };
+    expect(prompt({}, inHand)?.text).toBe(`Put it in the crate: ${DISHES.soup.price} when the van comes`);
+    expect(prompt({}, fine)?.text).toBe(`Put it in the crate: ${Math.round(DISHES.soup.price * (1 + QUALITY.bonus.good))} when the van comes`);
     expect(prompt({ secondsLeft: 45 }, inHand)?.text).toBe("Hand it over for 15");
+    expect(prompt({ secondsLeft: 45, order: { ...NO_DISHES, soup: 1 }, crate: { ...NO_DISHES, soup: 1 } }, inHand)?.text).toBe("Hand it over for 15");
   });
 });

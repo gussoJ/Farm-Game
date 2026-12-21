@@ -11,9 +11,11 @@ import {
   NO_CROPS,
   NO_DISHES,
   NO_FINE,
+  NO_OUTFIT,
   NO_SEEDS,
   type DefenseId,
   type Fine,
+  type Kit,
   PHASE_4_START,
   type Pot,
   type Report,
@@ -179,11 +181,12 @@ type Phase4Field = keyof typeof PHASE_4_START;
  * Never change this, and when Farm changes again, write the old fields out here.
  */
 interface FarmV5
-  extends Omit<Farm, "version" | Phase4Field | "seeds" | "crops" | "byproducts" | "fine" | "order" | "crate" | "tiles"> {
+  extends Omit<Farm, "version" | Phase4Field | "seeds" | "crops" | "byproducts" | "second" | "fine" | "order" | "crate" | "tiles"> {
   readonly version: 5;
   readonly seeds: Readonly<Record<OldCrop | DefenseId, number>>;
   readonly crops: OldCounts;
   readonly byproducts: OldCounts;
+  readonly second: Omit<Kit, "byproducts" | "outfit"> & { readonly byproducts: OldCounts };
   readonly fine: Readonly<Record<OldCrop, Fine>>;
   readonly order: OldDishes;
   readonly crate: OldDishes;
@@ -199,6 +202,7 @@ function fromV5(old: FarmV5): Farm {
     seeds: { ...NO_SEEDS, ...old.seeds },
     crops: { ...NO_CROPS, ...old.crops },
     byproducts: { ...NO_CROPS, ...old.byproducts },
+    second: { ...old.second, byproducts: { ...NO_CROPS, ...old.second.byproducts }, outfit: NO_OUTFIT },
     fine: { ...NO_FINE, ...old.fine },
     order: { ...NO_DISHES, ...old.order },
     crate: { ...NO_DISHES, ...old.crate },
@@ -219,7 +223,20 @@ interface FarmV4 extends Omit<FarmV5, "version" | "seeds" | "tiles" | Phase3Fiel
   readonly seeds: OldCounts;
   readonly tiles: readonly TileV4[];
 }
-type Phase3Field = "fine" | "compost" | "branches" | "crateBonus" | "thorns" | "finds" | "pickers";
+type Phase3Field = "fine" | "compost" | "branches" | "crateBonus" | "thorns" | "finds" | "pickers" | "second";
+
+const halve = (counts: OldCounts, round: (half: number) => number): CropCounts => ({
+  ...NO_CROPS,
+  carrot: round(counts.carrot / 2),
+  tomato: round(counts.tomato / 2),
+  pumpkin: round(counts.pumpkin / 2),
+});
+
+/** Weapons, ammunition and the can were the whole farm's. Both seats keep the weapons and the can; the ammunition is shared out, an odd one to the first seat. */
+function shareKits(weapons: Partial<Farm["weapons"]>, byproducts: OldCounts, bigCan: number): Pick<Farm, "weapons" | "byproducts" | "second"> {
+  const levels = { crossbow: 0, mortar: 0, blunderbuss: 0, ...weapons };
+  return { weapons: levels, byproducts: halve(byproducts, Math.ceil), second: { weapons: levels, byproducts: halve(byproducts, Math.floor), bigCan, outfit: NO_OUTFIT } };
+}
 
 /** Soil, quality, compost and the rest of phase 3 start empty. Crops in store count as normal. */
 function fromV4(old: FarmV4): FarmV5 {
@@ -228,6 +245,7 @@ function fromV4(old: FarmV4): FarmV5 {
     version: 5,
     seeds: { marigold: 0, thornbush: 0, puffball: 0, ...old.seeds },
     tiles: old.tiles.map((tile) => toTile(tile)),
+    ...shareKits(old.weapons, old.byproducts, old.tech.bigCan),
     fine: { carrot: NO_FINE.carrot, tomato: NO_FINE.tomato, pumpkin: NO_FINE.pumpkin },
     compost: 0,
     branches: 0,
@@ -245,13 +263,14 @@ function fromV3(old: FarmV3): Farm {
     ...newFarm(old.random),
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
     ...rebuild(old.structures, old.walls),
+    ...shareKits(weapons, byproducts, tech.bigCan),
     seeds: { ...NO_SEEDS, ...seeds },
     crops: { ...NO_CROPS, ...crops },
-    byproducts: { ...NO_CROPS, ...byproducts },
     order: { ...NO_DISHES, ...order },
     crate: { ...NO_DISHES, ...crate },
     stoves: COLD_STOVES.map((cold, index) => stoves[index] ?? cold),
     tiles: Array.from({ length: TILE_COUNT }, (_, index) => toTile(old.tiles[index], index)),
+    finds: [],
     nextId: old.nextId,
     random: old.random,
   };

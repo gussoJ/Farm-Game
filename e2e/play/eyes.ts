@@ -2,7 +2,7 @@
 import type { Page, WebSocket } from "@playwright/test";
 import type { ServerMessage } from "../../shared/protocol";
 import { applySnapshot, type View } from "../../shared/snapshot";
-import type { GameEvent, Player, Slot } from "../../shared/state";
+import { type GameEvent, type Player, seatFarm, type Slot } from "../../shared/state";
 
 export interface Seen {
   readonly at: number;
@@ -66,7 +66,8 @@ export function watch(page: Page): Eyes {
     });
   });
   return {
-    view: () => view,
+    // The server sends both seats' kits; the player's own goes where the game's own client puts it.
+    view: () => view && seatFarm(view, slot ?? 0),
     me: () => view?.players.find((each) => each.slot === slot),
     partner: () => view?.players.find((each) => each.slot !== slot),
     events: (since) => seen.filter(({ at }) => at > since),

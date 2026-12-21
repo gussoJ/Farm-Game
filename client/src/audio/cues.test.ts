@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
-import { BEETLE, KITCHEN, WELL } from "../../../shared/tuning";
+import { KITCHEN, WELL } from "../../../shared/tuning";
 import { cuesFor, type Ears } from "./cues";
 
 const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
@@ -101,13 +101,23 @@ test("a turret is heard from where it stands, and a wall that breaks from anywhe
 });
 
 describe("beetles, spitters and the queen", () => {
-  test("each have their own sound, and a charge or spit follows its warning when the rules let it go", () => {
-    const scrape = cuesFor({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 }, ears);
-    expect(scrape.map(({ name, wait }) => [name, wait])).toEqual([["scrape", 0], ["charge", BEETLE.scrapeSeconds]]);
+  test("each have their own sound", () => {
+    expect(first({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 }, ears).name).toBe("scrape");
     expect(first({ type: "swelled", id: 2, x: 0, z: 0 }, ears).name).toBe("swell");
     expect(first({ type: "splashed", id: 3, kind: "clod", x: 0, z: 0 }, ears).name).toBe("clods");
     expect(first({ type: "called", id: 4, x: 0, z: 0 }, ears).name).toBe("queenCall");
     expect(first({ type: "killed", enemy: "spitter", id: 2, slot: 0, damage: 9, angle: 0, poise: 0, weak: false, armored: false, x: 0, z: 0 }, ears).name).toBe("spitterKilled");
+  });
+
+  test("a warning books no charge or spit, since a stagger, a heavy shot or a kill can still call it off", () => {
+    expect(names({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 })).toEqual(["scrape"]);
+    expect(names({ type: "swelled", id: 2, x: 0, z: 0 })).toEqual(["swell"]);
+  });
+
+  test("a beetle on its back and a belly that opens are heard a moment after the crash and the slam", () => {
+    expect(names({ type: "crashed", id: 1, flipped: true, x: 0, z: 0 })).toEqual(["crashed", "flipped"]);
+    expect(names({ type: "crashed", id: 1, flipped: false, x: 0, z: 0 })).toEqual(["crashed"]);
+    expect(names({ type: "slammed", id: 1, x: 0, z: 0 })).toEqual(["slammed", "opened"]);
   });
 });
 

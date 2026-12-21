@@ -41,13 +41,14 @@ export function createMemory(storage: Storage = localStorage) {
       if (!learned.has(thing) && KNOWN.includes(thing)) keep(new Set([...learned, thing]));
     },
     hasLearnedAll: (): boolean => KNOWN.every((each) => learned.has(each)),
-    /** A lesson went away undone on `day`: it rests until a later day, and after MOST_SKIPS for good. */
+    /** A lesson went away undone on `day`: it rests for that day, and after MOST_SKIPS for good. */
     skip(lesson: string, day: number): void {
       keepSkips(new Map([...skips, [lesson, { count: (skips.get(lesson)?.count ?? 0) + 1, day }]]));
     },
     /** Lessons not to show on `day`. */
     resting: (day: number): ReadonlySet<string> =>
-      new Set([...skips].filter(([, skip]) => skip.count >= MOST_SKIPS || day <= skip.day).map(([lesson]) => lesson)),
+      // shortcut: another farm on the same day number rests it for that day too, save the farm code with a skip if that ever matters.
+      new Set([...skips].filter(([, skip]) => skip.count >= MOST_SKIPS || day === skip.day).map(([lesson]) => lesson)),
     forget: () => {
       keep(new Set());
       keepSkips(new Map());

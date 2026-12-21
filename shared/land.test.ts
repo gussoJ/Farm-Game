@@ -16,19 +16,26 @@ const letGo = { type: "interact", down: false, tile: null, dish: null } as const
 
 describe("buying land", () => {
   test("costs its price, at its sign, by day, once", () => {
-    const world = testWorld({ farm: { phase: "day", money: 300 }, one: at(LAND.south.sign) });
+    const world = testWorld({ farm: { phase: "day", money: 9999 }, one: at(LAND.south.sign) });
     const bought = applyAction(world, 0, { type: "buyLand", land: "south" });
-    expect(bought.farm).toMatchObject({ money: 300 - LAND.south.price, land: { ...NO_LAND, south: true } });
+    expect(bought.farm).toMatchObject({ money: 9999 - LAND.south.price, land: { ...NO_LAND, south: true } });
     expect(bought.events).toContainEqual({ type: "boughtLand", slot: 0, land: "south" });
     expect(applyAction({ ...bought, farm: { ...bought.farm, money: 999 } }, 0, { type: "buyLand", land: "south" }).farm.money).toBe(999);
   });
 
   test("is refused far from the sign, at night or without the money", () => {
     const action = { type: "buyLand", land: "east" } as const;
-    const rich = { phase: "day", money: 999 } as const;
+    const rich = { phase: "day", money: 9999 } as const;
     expect(applyAction(testWorld({ farm: rich, one: { x: 0, z: 0 } }), 0, action).farm.land.east).toBe(false);
     expect(applyAction(testWorld({ farm: { ...rich, phase: "night" }, one: at(LAND.east.sign) }), 0, action).farm.land.east).toBe(false);
     expect(applyAction(testWorld({ farm: { ...rich, money: LAND.east.price - 1 }, one: at(LAND.east.sign) }), 0, action).farm.land.east).toBe(false);
+  });
+
+  test("is refused at dusk, when the night's ways in are already planned from the land owned", () => {
+    const action = { type: "buyLand", land: "west" } as const;
+    const dusk = testWorld({ farm: { phase: "dusk", money: 9999 }, one: at(LAND.west.sign) });
+    expect(applyAction(dusk, 0, action)).toBe(dusk);
+    expect(applyAction(testWorld({ farm: { phase: "morning", money: 9999 }, one: at(LAND.west.sign) }), 0, action).farm.land.west).toBe(true);
   });
 });
 

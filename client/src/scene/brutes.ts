@@ -6,6 +6,7 @@ import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { beetlePose, type EnemyPose, spitterPose } from "./enemyPose";
 import type { BeetleState, SpitterState } from "./phase2";
+import { createThroatLights } from "./throatLights";
 
 /** Meters long as drawn, and for the spitter meters tall, since its arms make it wide. Old Ironback is half again as big. */
 const SIZE = { beetle: 1.45, ironback: 2.15, spitter: 1.25 } as const;
@@ -19,7 +20,11 @@ const JOLT = { meters: 0.3, rate: 9 } as const;
 /** A staggered enemy glows softly gold, pulsing this often a second. */
 const STAGGER_GLOW = { color: new Color(PALETTE.gold), strength: 0.35, pulses: 2.2 } as const;
 /** The throat lights this warm before a spit. */
-const THROAT_GLOW = new Color(PALETTE.gold).lerp(new Color(PALETTE.carrot), 0.35).multiplyScalar(1.6);
+const THROAT_GLOW = new Color(PALETTE.gold).lerp(new Color(PALETTE.carrot), 0.6).multiplyScalar(1.8);
+/** A pale sickly edge, so a dark spitter stands out from dark ground at night. It warms with the throat as the spit comes. */
+const RIM = new Color(PALETTE.grass).lerp(new Color(PALETTE.cream), 0.45).multiplyScalar(1.2);
+/** Between spits the throat still smolders, so a spitter can be found in the dark: its low glow, how much of it comes and goes, and how often a second. */
+const EMBER = { low: 0.3, swing: 0.12, beats: 0.8 } as const;
 /** A death: seconds, and how high a finished beetle is thrown and how fast it spins. */
 const DEATH = { seconds: 0.9, toss: 3.2, spin: 9, gravity: 12 } as const;
 const SHIVER = 0.06;
@@ -31,16 +36,22 @@ const target = new Vector3();
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const ease = (rate: number, seconds: number) => 1 - Math.exp(-rate * seconds);
 
-/** Swells the points marked as throat around their own middle, and lights them. */
+/** How brightly the throat is lit, from 0 to 1: the windup, or the smolder below it. `clock` is the spitter's own seconds. */
+export const throatGlow = (windup: number, clock: number): number => Math.max(windup, EMBER.low + EMBER.swing * Math.sin(clock * Math.PI * 2 * EMBER.beats));
+
+/** Swells the points marked as throat around their own middle, and lights them and the body's edge. */
 function throated(material: MeshToonMaterial, middle: Vector3, uniforms: { swell: { value: number }; glow: { value: number } }): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { sacMiddle: { value: middle }, throatColor: { value: THROAT_GLOW } });
+    Object.assign(shader.uniforms, uniforms, { sacMiddle: { value: middle }, throatColor: { value: THROAT_GLOW }, rim: { value: RIM } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float _sac;\nuniform float swell;\nuniform vec3 sacMiddle;\nvarying float vSac;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSac = _sac;\ntransformed = mix(transformed, sacMiddle + (transformed - sacMiddle) * swell, _sac);");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float glow;\nuniform vec3 throatColor;\nvarying float vSac;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += throatColor * glow * vSac;");
+      .replace("#include <common>", "#include <common>\nuniform float glow;\nuniform vec3 throatColor;\nuniform vec3 rim;\nvarying float vSac;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += throatColor * glow * vSac + mix(rim, throatColor, glow * glow) * (1.0 + glow) * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);",
+      );
   };
   return material;
 }
@@ -62,7 +73,7 @@ function sacMiddle(mesh: SkinnedMesh): Vector3 {
   return middle.divideScalar(Math.max(1, count));
 }
 
-function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: boolean) {
+function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | "z" | "angle" | "act" | "since">, elite: boolean) {
   const root = clone(model.root);
   const uniforms = { swell: { value: 1 }, glow: { value: 0 } };
   const [mesh] = skinnedIn(root);
@@ -106,6 +117,7 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
   let act: State["act"] = first.act;
   let since = first.since;
   let staggered = 0;
+  let clock = 0;
   let flash = 0;
   let jolt = 0;
   let joltAngle = 0;
@@ -127,7 +139,7 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
     body.rotation.set(-pose.pitch, yaw, pose.wobble * 0.5 + pose.flip * Math.PI);
     body.scale.set(pose.wide, pose.tall, pose.long);
     uniforms.swell.value = pose.swell;
-    uniforms.glow.value = pose.glow;
+    uniforms.glow.value = throatGlow(pose.glow, clock);
     const pulse = staggered * (0.6 + 0.4 * Math.sin(since * Math.PI * 2 * STAGGER_GLOW.pulses));
     material.emissive.copy(STAGGER_GLOW.color).multiplyScalar(pulse * STAGGER_GLOW.strength).addScalar((flash / FLASH.seconds) * FLASH.strength);
   }
@@ -149,6 +161,8 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
   return {
     holder,
     at: (): Point => at,
+    /** How brightly its throat is lit now, from 0 to 1. */
+    glow: (): number => uniforms.glow.value,
     isOver: (): boolean => dying === 0,
     /** `strength` is about 1 for the hardest hits. */
     hit(angle: number, strength: number): void {
@@ -170,6 +184,7 @@ function createBrute(kind: Kind, model: AnimatedModel, first: State, elite: bool
       death.reset().play();
     },
     update(state: State | null, seconds: number): void {
+      clock += seconds;
       flash = Math.max(0, flash - seconds);
       jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-JOLT.rate * seconds);
       if (state) {
@@ -207,6 +222,11 @@ export function createBrutes(models: Models) {
   const alive = new Map<string, Brute>();
   const going = new Set<Brute>();
   const key = (kind: Kind, id: number) => `${kind}${id}`;
+  // Never shown. It keeps the throat's shader on the graphics card, as in slugs.ts, so the first spitter of a night does not stutter.
+  const understudy = createBrute("spitter", models.spitter, { x: 0, z: 0, angle: 0, act: "creep", since: 0 }, false);
+  understudy.holder.visible = false;
+  const lights = createThroatLights(THROAT_GLOW);
+  group.add(understudy.holder, lights.mesh);
 
   function sync(kind: Kind, states: readonly State[], seconds: number): void {
     for (const state of states) {
@@ -219,6 +239,7 @@ export function createBrutes(models: Models) {
         group.add(brute.holder);
       }
       brute.update(state, seconds);
+      if (kind === "spitter") lights.put(brute.at(), brute.glow());
     }
   }
 
@@ -246,6 +267,7 @@ export function createBrutes(models: Models) {
         brute.die(0, false);
         going.add(brute);
       }
+      lights.clear();
       sync("beetle", beetles, seconds);
       sync("spitter", spitters, seconds);
       for (const brute of going) {

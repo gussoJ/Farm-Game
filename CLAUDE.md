@@ -4,6 +4,10 @@
 
 `docs/DIRECTION.md` is the owner's newer direction from 2026-12-17, word for word. Where it and the brief disagree, it wins. It is built phase by phase, and `docs/PHASE1.md` says how the current phase is built. Don't edit the direction.
 
+`docs/HANDOFF.md` says where the work stands and what to do next, step by step. Read it right after those three, and follow it.
+
+`docs/LONGTERM.md` is the owner's guide for long-term play, word for word, and `docs/ROADMAP.md` says which phase builds each part of it. Don't edit the guide.
+
 `docs/DESIGN.md` is the original build brief, saved unchanged. Don't edit it. Decisions made since then go in `docs/PROGRESS.md`.
 
 ## Working rules

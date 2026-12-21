@@ -17,7 +17,8 @@ type ActStep = (moved: Moved, spitter: Spitter, scene: Scene, seconds: number) =
 const SPIT_SHOWN = 0.3;
 
 function become(spitter: Spitter, act: SpitterAct, changes: Partial<Spitter> = {}): Spitter {
-  return { ...spitter, ...changes, act, since: 0 };
+  // The act starts from nothing unless `changes` says how far in it is: back from a hurt it is rested already.
+  return { ...spitter, since: 0, ...changes, act };
 }
 
 function withSpitter(moved: Moved, next: Spitter): Moved {
@@ -74,8 +75,10 @@ const creep: ActStep = (moved, spitter, scene, seconds) => {
     return gap > SPITTER.farthest ? creepTo(moved, spitter, prey, seconds) : withSpitter(moved, spitter);
   }
   const turret = turretOf(moved.farm, spitter);
-  if (!turret) return withSpitter(moved, spitter);
-  if (distance(turret, spitter) > SPITTER.spitRange) return creepTo(moved, spitter, turret, seconds);
+  // Nobody in sight and nothing to jam: it goes looking, or it would hold up the waves and the dawn from the trees.
+  const goal = turret ?? nearest(spitter, scene.standing);
+  if (!goal) return withSpitter(moved, spitter);
+  if (!turret || distance(turret, spitter) > SPITTER.spitRange) return creepTo(moved, spitter, goal, seconds);
   return isRested ? startSwell(moved, spitter, angleTo(spitter, turret)) : withSpitter(moved, spitter);
 };
 

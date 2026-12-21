@@ -1,0 +1,1109 @@
+{
+ "about": "Every item of docs/LONGTERM.md with the id that docs/ROADMAP.md uses for it, as two readers mapped it on 2026-12-18.",
+ "items": [
+  {
+   "id": "10.1",
+   "section": 10,
+   "recommendation": "Permanent farm projects that take several days of investment, as main long-term goals.",
+   "status": "partly",
+   "where": "Phase 4, PHASE4.md 1 (land bought at its sign)",
+   "note": "Land is one payment; only the east field takes days of clearing. Missing: paying in or building over days."
+  },
+  {
+   "id": "10.2",
+   "section": 10,
+   "recommendation": "Greenhouse: special crops in controlled conditions, unusual varieties, less seasonal impact.",
+   "status": "new",
+   "where": "nowhere (DIRECTION.md 4 names it as a possible use of new land)",
+   "note": "Only earns its place if seasons or weather hurt outdoor crops; neither exists yet."
+  },
+  {
+   "id": "10.3",
+   "section": 10,
+   "recommendation": "Orchard: fruit trees that produce over long periods, need upkeep, unlock recipes.",
+   "status": "new",
+   "where": "nowhere (DIRECTION.md 4 names it)",
+   "note": "Needs fruit, dishes and tree art. Its upkeep goes against the guide's own no-upkeep rule (20.4)."
+  },
+  {
+   "id": "10.4",
+   "section": 10,
+   "recommendation": "Water tower: better irrigation, more watering capacity, supports farm machinery.",
+   "status": "partly",
+   "where": "Built: Big Watering Can, sprinklers (tuning.ts TECH). Phase 4 rain barrel; phase 5 sprinkler line",
+   "note": "The effects exist as upgrades. Missing: one visible building that carries them."
+  },
+  {
+   "id": "10.5",
+   "section": 10,
+   "recommendation": "Workshop: advanced crafting, weapon modifications, specialized ammunition.",
+   "status": "partly",
+   "where": "Built: workbench, weapon levels (PHASE2.md 3). Phase 4 blueprints (PHASE4.md 3)",
+   "note": "Missing: the workbench growing as a building. Special ammo undoes phase 2's one byproduct per weapon."
+  },
+  {
+   "id": "10.6",
+   "section": 10,
+   "recommendation": "Research laboratory: spends rare enemy materials to unlock technology, crop properties and equipment.",
+   "status": "new",
+   "where": "nowhere; phase 4 spends materials straight in the shop (PHASE4.md 5)",
+   "note": "Would be a place for what the shop's gear tab already does. See 11.1."
+  },
+  {
+   "id": "10.7",
+   "section": 10,
+   "recommendation": "Advanced kitchen: complex recipes, more cooking capacity, more valuable contracts.",
+   "status": "planned",
+   "where": "Phase 4, PHASE4.md 1 to 3: barn kitchen corner, six dishes, big pot, special orders",
+   "note": "Quick Stove is already built. Not framed as one building with stages."
+  },
+  {
+   "id": "10.8",
+   "section": 10,
+   "recommendation": "Reinforced perimeter: advanced defensive structures, tougher walls and gates, richer layouts.",
+   "status": "partly",
+   "where": "Phase 4 shell wall and glue trap; phase 5 lantern and barrel",
+   "note": "Missing: gates and a perimeter upgrade. DIRECTION.md 4 forbids sealing the farm completely."
+  },
+  {
+   "id": "10.9",
+   "section": 10,
+   "recommendation": "Storage facility: more resource capacity, better organization, maybe automated processing.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "No storage cap exists, so nothing to raise. It would need an invented limit first: a weak decision."
+  },
+  {
+   "id": "10.10",
+   "section": 10,
+   "recommendation": "Every building shows physical construction stages; a finished project visibly changes the farm.",
+   "status": "partly",
+   "where": "Phase 4 land opens fences; phase 5 farm book cosmetics (PHASE5.md 8)",
+   "note": "Missing: staged building looks. Each stage costs kit work and draw calls (about 170 now)."
+  },
+  {
+   "id": "11.1",
+   "section": 11,
+   "recommendation": "Research system that turns finds into unlocks: crops, weapons, structures, machinery, equipment, recipes.",
+   "status": "partly",
+   "where": "Built: morning tech shop. Phase 4: blueprints and gear for money plus a material",
+   "note": "Unlocking exists as buying. Missing: a research step or tree between the find and the unlock."
+  },
+  {
+   "id": "11.2",
+   "section": 11,
+   "recommendation": "Research materials collected from rare crops, elites, events, exploration and discoveries.",
+   "status": "conflicts",
+   "where": "PHASE4.md 5; DIRECTION.md 44",
+   "note": "Phase 4 fixes three materials, no more. Reuse them and golden seeds instead of a research resource."
+  },
+  {
+   "id": "11.3",
+   "section": 11,
+   "recommendation": "Research gated by specific finds: first beetle kill, a rare mushroom, a destroyed nest.",
+   "status": "partly",
+   "where": "Phase 4 materials by enemy kind; phase 5 nests",
+   "note": "Shell already gates the shell wall. Missing: explicit first-kill or first-find unlocks; cheap to add."
+  },
+  {
+   "id": "12.1",
+   "section": 12,
+   "recommendation": "Daily objectives with small rewards, such as harvest 20 carrots or lose no crops.",
+   "status": "planned",
+   "where": "Phase 5, PHASE5.md 7 (daily challenges)",
+   "note": "One optional challenge a morning, 40 money or a rare seed. Matches DIRECTION.md 45."
+  },
+  {
+   "id": "12.2",
+   "section": 12,
+   "recommendation": "Multi-day contracts (100 tomatoes, 50 slugs, 30 exceptional crops) paying blueprints, seeds, equipment, unlocks.",
+   "status": "new",
+   "where": "nowhere; phase 4 special orders last one day",
+   "note": "Needs only saved counters and one card. Fits phase 5 beside the daily challenges."
+  },
+  {
+   "id": "12.3",
+   "section": 12,
+   "recommendation": "Major achievements: 50 nights, every elite, every crop, every building, a night without downs.",
+   "status": "partly",
+   "where": "Phase 5 farm book, PHASE5.md 8 (firsts and bests)",
+   "note": "The book records what happened. Missing: named goals shown ahead, and lifetime counters in the save."
+  },
+  {
+   "id": "12.4",
+   "section": 12,
+   "recommendation": "Achievements sometimes unlock real content, not only notifications.",
+   "status": "partly",
+   "where": "Phase 5 farm book: every tenth page gives a farm cosmetic",
+   "note": "Missing: unlocks that change play, such as a blueprint or a seed."
+  },
+  {
+   "id": "13.1",
+   "section": 13,
+   "recommendation": "Five 20-day progression seasons (establishment to advanced survival), then endless; milestones, never resets.",
+   "status": "new",
+   "where": "nowhere; PHASE5.md 11 leaves seasons out on purpose",
+   "note": "Phases 1 to 5 place all content by day 25. Spreading it over 100 days needs far more."
+  },
+  {
+   "id": "13.2",
+   "section": 13,
+   "recommendation": "Spring, summer, autumn and winter change growth, water need, order value, pests and invasions.",
+   "status": "new",
+   "where": "nowhere; phase 5 rain, fog and wind last one night",
+   "note": "Could be a rule set plus a palette recolor. Winter snow art is the costly part."
+  },
+  {
+   "id": "13.3",
+   "section": 13,
+   "recommendation": "Each season has benefits and drawbacks, and players can prepare for the next one.",
+   "status": "new",
+   "where": "nowhere; the dusk forecast pattern exists (PHASE1.md 5, PHASE5.md 2)",
+   "note": "Reuse the morning screen to announce the coming season some days ahead."
+  },
+  {
+   "id": "14.1",
+   "section": 14,
+   "recommendation": "Optional endless challenge on the existing farm after the main progression.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 8 (after day 20)",
+   "note": "The farm already never ends and nights hold steady after day 30. Missing: an opt-in harder track."
+  },
+  {
+   "id": "14.2",
+   "section": 14,
+   "recommendation": "Scale by combinations, directions, abilities, modifiers and objectives, with a cap on health and damage.",
+   "status": "planned",
+   "where": "Built: squads, elite every fifth night (PHASE2.md 6, 7). Phase 5: health stops at day 20",
+   "note": "Extra objectives during a night are the one listed lever in no phase. See 15.10."
+  },
+  {
+   "id": "14.3",
+   "section": 14,
+   "recommendation": "Rewards based on night performance, plus personal and co-op survival records.",
+   "status": "partly",
+   "where": "Built: finish and elite rewards. Phase 4 skill-only materials; phase 5 farm book bests",
+   "note": "Missing: a per-night result that pays, and record nights kept in the save."
+  },
+  {
+   "id": "14.4",
+   "section": 14,
+   "recommendation": "Endless rewards: exclusive cosmetics, decorations, special modifications, unique seeds, prestige titles, trophies.",
+   "status": "partly",
+   "where": "Phase 5 farm book cosmetics (weathervane, flags, painted barn)",
+   "note": "Missing: titles, trophies, exclusive blueprints. PHASE5.md 11 rules out prestige resets, not titles."
+  },
+  {
+   "id": "15.1",
+   "section": 15,
+   "recommendation": "Traveling merchant with unusual seeds, recipes and crafting components.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 6 (Trader: one blueprint at half price)",
+   "note": "Missing: stock found nowhere else. Needs a cart or van look and one shop tab."
+  },
+  {
+   "id": "15.2",
+   "section": 15,
+   "recommendation": "Day troubles: a broken water pump to repair, a crop infestation to treat.",
+   "status": "new",
+   "where": "nowhere; the phase 5 saboteur stops machines at night only",
+   "note": "Risk of chores. Phase 5 events are all gifts; a cure could reuse compost or marigolds."
+  },
+  {
+   "id": "15.3",
+   "section": 15,
+   "recommendation": "Fertile soil event: one section gives unusually high quality for a while.",
+   "status": "new",
+   "where": "nowhere; builds on phase 3 soil (PHASE3.md 1)",
+   "note": "Nearly free: raise one plot's soil for a day and say so in the morning."
+  },
+  {
+   "id": "15.4",
+   "section": 15,
+   "recommendation": "Wandering animal that appears nearby and can be attracted to the farm.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Implies a livestock system. Too big unless the animal is one simple helper or a cosmetic."
+  },
+  {
+   "id": "15.5",
+   "section": 15,
+   "recommendation": "Special delivery (an unusually valuable contract) and a mysterious rare seed found on the property.",
+   "status": "planned",
+   "where": "Built: phase 3 daily finds, golden seed. Phase 4 special orders; phase 5 market day, seed swap",
+   "note": "Fully covered once phases 4 and 5 are in."
+  },
+  {
+   "id": "15.6",
+   "section": 15,
+   "recommendation": "Decoy invasion: enemies come from one side, then a second group attacks elsewhere.",
+   "status": "built",
+   "where": "Phase 2, PHASE2.md 6 (Bait squad); phase 1 pincer nights",
+   "note": "BAIT_LATE in tuning.ts: the pack comes 4 s after the lone beetle."
+  },
+  {
+   "id": "15.7",
+   "section": 15,
+   "recommendation": "Wandering elite: a powerful enemy that appears outside the main invasion.",
+   "status": "new",
+   "where": "nowhere; elites come only on every fifth night",
+   "note": "Enemies exist only at night today. A surprise elite on an ordinary night is the cheap form."
+  },
+  {
+   "id": "15.8",
+   "section": 15,
+   "recommendation": "Stolen equipment (enemies carry off defensive parts) and an infestation outbreak in one farm section.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 1 (saboteur, nest builder)",
+   "note": "Saboteur disables but never steals; a nest is the local outbreak. Theft of structures is missing."
+  },
+  {
+   "id": "15.9",
+   "section": 15,
+   "recommendation": "Resource carrier: a rare enemy carrying materials that tries to escape.",
+   "status": "partly",
+   "where": "Phase 5 harvester pest; IDEAS.md golden pest",
+   "note": "Harvester flees with a crop and can drop a golden seed. Missing: one that brings materials in."
+  },
+  {
+   "id": "15.10",
+   "section": 15,
+   "recommendation": "Emergency objective: protect a named building or valuable crop until the night ends.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 6 (giant pumpkin, which harvester pests want most)",
+   "note": "Missing: a stated night objective with its own reward."
+  },
+  {
+   "id": "16.1",
+   "section": 16,
+   "recommendation": "Explorable day areas beyond the farm: forests, abandoned farms, caves, nests, ruins, unlocked progressively.",
+   "status": "partly",
+   "where": "Phase 4, PHASE4.md 1 (four pieces of land, woodland); phase 3 daily finds",
+   "note": "World is fixed at 64 by 56 m (world.ts). Only two south corners, 14 by 13 m each, are unassigned."
+  },
+  {
+   "id": "16.2",
+   "section": 16,
+   "recommendation": "Finds only exploring gives: special seeds, blueprints, ancient machinery.",
+   "status": "partly",
+   "where": "Phase 3 lost crate; phase 4 broken cart, old plough, seeds while clearing",
+   "note": "Missing: a blueprint or a working machine as a find. Cart and plough read as scenery."
+  },
+  {
+   "id": "16.3",
+   "section": 16,
+   "recommendation": "Rare minerals and unique crafting components as exploration resources.",
+   "status": "conflicts",
+   "where": "PHASE4.md 5; DIRECTION.md 44 and 46",
+   "note": "Phase 4 allows three enemy materials, no more. Wood from stumps only mends walls."
+  },
+  {
+   "id": "16.4",
+   "section": 16,
+   "recommendation": "Optional elite enemies or special encounters inside exploration areas.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "No daytime combat exists. It must stay far from the kitchen so cooking stays calm."
+  },
+  {
+   "id": "17.1",
+   "section": 17,
+   "recommendation": "Collection journal that records every discovery and reveals entries as players meet things.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 8 (farm book on the morning screen)",
+   "note": "The book lists firsts and bests. Missing: sections, descriptions, and blanks for the undiscovered."
+  },
+  {
+   "id": "17.2",
+   "section": 17,
+   "recommendation": "Journal pages for crops, recipes and equipment: conditions, quality, uses, ingredients, value.",
+   "status": "partly",
+   "where": "Built: recipe cards, signs near things (PHASE1.md 6). Phase 4 shop tabs",
+   "note": "The facts exist near each object. Missing: one place to reread them."
+  },
+  {
+   "id": "17.3",
+   "section": 17,
+   "recommendation": "Enemy pages: attack patterns, weak points, drops, variants, defeated totals.",
+   "status": "partly",
+   "where": "Built: first-meeting lines (PHASE2.md 8). Phase 5 book: each kind finished",
+   "note": "Missing: a rereadable page per kind, and kill counts in the save."
+  },
+  {
+   "id": "17.4",
+   "section": 17,
+   "recommendation": "Rare discoveries: golden mutations, enemy variants, secret recipes, rare merchants, hidden areas; never grind-rare.",
+   "status": "partly",
+   "where": "Built: golden crops, one-in-forty surprises (PHASE3.md 3, 6). Phase 5 giant pumpkin",
+   "note": "Missing: secret recipes, enemy variants, hidden spots."
+  },
+  {
+   "id": "18.1",
+   "section": 18,
+   "recommendation": "Equipment-based, swappable specializations: farmer/engineer, hunter, botanist, defender.",
+   "status": "partly",
+   "where": "Phase 4, PHASE4.md 4 (boots and belts, chosen per player)",
+   "note": "Medic, ammo, chef, builder belts exist. Missing: hunter and botanist effects. Stay at two slots (DIRECTION.md 32)."
+  },
+  {
+   "id": "18.2",
+   "section": 18,
+   "recommendation": "Co-op situations: defend two areas at once, beat an elite with coordinated attacks.",
+   "status": "planned",
+   "where": "Built: pincer, heist squad, beetle's back. Phase 4 marker blueprint; phase 5 crossfire",
+   "note": "Split defence is built; combined attacks arrive with phases 4 and 5."
+  },
+  {
+   "id": "18.3",
+   "section": 18,
+   "recommendation": "Stated co-op goals: a no-down night, a large shared delivery, one guards a structure while the other fights.",
+   "status": "partly",
+   "where": "Phase 5 daily challenges and farm book (PHASE5.md 7, 8)",
+   "note": "Challenges can hold these. Missing: no-down and guard goals among the starting eight."
+  },
+  {
+   "id": "18.4",
+   "section": 18,
+   "recommendation": "Shared farm record: crops, dishes, enemies, nights, structures, rare finds, elites, co-op achievements.",
+   "status": "partly",
+   "where": "Built: the day's Report (state.ts). Phase 5 farm book",
+   "note": "The Farm save has no lifetime totals. Add counters with empty defaults; no network cost."
+  },
+  {
+   "id": "18.5",
+   "section": 18,
+   "recommendation": "Trophy room or achievement display on the farm.",
+   "status": "partly",
+   "where": "Phase 5 farm book cosmetics, shown on the farm",
+   "note": "Missing: one spot, such as the barn wall, where trophies gather."
+  },
+  {
+   "id": "19.1",
+   "section": 19,
+   "recommendation": "Farm history statistics: lifetime totals plus bests (highest delivery, most valuable crop, hardest night).",
+   "status": "partly",
+   "where": "Built: morning Report of one day. Phase 5 farm book bests",
+   "note": "About twelve counters in the save cover it. Same work as 18.4."
+  },
+  {
+   "id": "19.2",
+   "section": 19,
+   "recommendation": "Show important achievements on a physical journal or board inside the farm.",
+   "status": "partly",
+   "where": "Phase 5 farm book, which is a morning screen only",
+   "note": "Missing: a board or book in the world, for example at the barn, that opens it."
+  },
+  {
+   "id": "20.1",
+   "section": 20,
+   "recommendation": "Three resource tiers: wood, stone; metal, processed and refined goods; elite drops, components, research materials.",
+   "status": "conflicts",
+   "where": "PHASE4.md 5; DIRECTION.md 44, 46 and part XVI",
+   "note": "Owner fixed money plus three enemy materials. The guide's own section 25 warns against this."
+  },
+  {
+   "id": "20.2",
+   "section": 20,
+   "recommendation": "Keep currencies few; no separate currency per building, upgrade or crafting system.",
+   "status": "built",
+   "where": "Phases 1 to 4: money, crops, byproducts; three materials in PHASE4.md 5",
+   "note": "Already the rule."
+  },
+  {
+   "id": "20.3",
+   "section": 20,
+   "recommendation": "Lasting sinks: land, building upgrades, modifications, crafting, decoration, research, automation, merchant.",
+   "status": "partly",
+   "where": "Built: tech shop. Phase 4 land, blueprints, gear; phase 5 automation",
+   "note": "Priced items total about 4,000 money, bought once. Missing: sinks after that, such as decoration."
+  },
+  {
+   "id": "20.4",
+   "section": 20,
+   "recommendation": "No upkeep: never charge resources just to keep what was already earned.",
+   "status": "conflicts",
+   "where": "DIRECTION.md 10; PHASE5.md 4 (farmhand eats 2 byproducts every morning)",
+   "note": "The owner's direction lets robots need maintenance. Phase 5 can drop the feeding and keep the saboteur."
+  },
+  {
+   "id": "21.1",
+   "section": 21,
+   "recommendation": "Rewards on three time scales: immediate, medium-term, and long-term ones that visibly change the farm.",
+   "status": "partly",
+   "where": "Built: harvest, kill and dish feedback. Phase 4 land and gear; phase 5 farm book",
+   "note": "The long-term layer is thin: no buildings, sets or collections to complete."
+  },
+  {
+   "id": "21.2",
+   "section": 21,
+   "recommendation": "Always several kinds of goals open at once; no single linear unlock chain.",
+   "status": "partly",
+   "where": "Phase 4, PHASE4.md 7 (the morning line names the next purchase)",
+   "note": "Tracks exist (land, blueprints, gear, streak). Missing: showing two or three open goals together."
+  },
+  {
+   "id": "22.1",
+   "section": 22,
+   "recommendation": "Pacing curve that keeps bringing new things through the first 30 hours and beyond.",
+   "status": "partly",
+   "where": "Phases 1 to 5: last new thing on day 25 (PHASE5.md 1, 8)",
+   "note": "A day is about 10 minutes, so day 25 is hour 4. Thirty hours is about 180 days."
+  },
+  {
+   "id": "23.1",
+   "section": 23,
+   "recommendation": "Less permanent text; tutorials appear when relevant and vanish; the world itself shows state.",
+   "status": "built",
+   "where": "Phase 1, PHASE1.md 6; wall damage looks, crop stages, telegraphs",
+   "note": "One-line lessons, shown once. Phase 3 shows soil and quality on the tile and the plant."
+  },
+  {
+   "id": "23.2",
+   "section": 23,
+   "recommendation": "Keep within reach: day and time, coming invasion, orders, resources, equipment, objectives, property condition.",
+   "status": "partly",
+   "where": "Built: HUD (PHASE1.md 6), dusk forecast. Phase 5 challenge line",
+   "note": "Missing: current goals and the farm's condition at a glance."
+  },
+  {
+   "id": "23.3",
+   "section": 23,
+   "recommendation": "A farm overview, a building management interface, and a quest and contract journal.",
+   "status": "new",
+   "where": "nowhere; phase 4 land signs and the phase 5 challenge line come closest",
+   "note": "Worth it only once buildings and contracts exist. One map screen plus a book page could do it."
+  },
+  {
+   "id": "23.4",
+   "section": 23,
+   "recommendation": "Screens for enemy discoveries, crafting and research, and farm statistics.",
+   "status": "partly",
+   "where": "Built: workbench cards, morning summary. Phase 4 shop tabs; phase 5 farm book",
+   "note": "Enemy and statistics pages are missing (17.3, 19.1). One book with tabs covers them."
+  },
+  {
+   "id": "24.1",
+   "section": 24,
+   "recommendation": "Readable warnings for major attacks; rare enemies identifiable; modifiers announced before they bite.",
+   "status": "planned",
+   "where": "Built: telegraphs, elites named at dusk. Phase 5 modifiers named at dusk",
+   "note": "Covered. PHASE5.md 2 already says fog never hides telegraphs."
+  },
+  {
+   "id": "24.2",
+   "section": 24,
+   "recommendation": "Test enemy combinations for difficulty; give ways to recover; make no single defence mandatory.",
+   "status": "built",
+   "where": "PHASE1.md 5 targets; caps in tuning.ts; play script (e2e/play); no game over",
+   "note": "Each new pest, modifier and event needs the same check before it ships."
+  },
+  {
+   "id": "24.3",
+   "section": 24,
+   "recommendation": "Important resources obtainable through more than one method.",
+   "status": "partly",
+   "where": "Built: seeds from shop, free seeds, crates. Phase 4 materials (PHASE4.md 5)",
+   "note": "Slime, feathers and shell come only from finishers and weak-point hits. Gear needs them; add a second source."
+  },
+  {
+   "id": "25.1",
+   "section": 25,
+   "recommendation": "No daily-login pressure, no loss while away, no routine wipes of the farm.",
+   "status": "built",
+   "where": "simulation.ts (time stands still unless both play); saves upgrade; no game over",
+   "note": "Seasons, contracts and challenges must count farm days, never real dates."
+  },
+  {
+   "id": "25.2",
+   "section": 25,
+   "recommendation": "Few clearly different crops; automation gradually removes routine farming work.",
+   "status": "planned",
+   "where": "Built: three crops, three defensive plants, sprinkler. Phase 4 mushroom; phase 5 automation",
+   "note": "Greenhouse varieties, orchard fruit and seasonal crops (10.2, 10.3, 13.2) pull the other way."
+  },
+  {
+   "id": "26.1",
+   "section": 26,
+   "recommendation": "Priorities 1 to 3 in order: core feel, combat variety, farming and economy.",
+   "status": "planned",
+   "where": "Phases 1 to 3 built; weapon modifications and richer orders in phase 4",
+   "note": "Same order as DIRECTION.md 50. Only multi-day contracts are in no phase."
+  },
+  {
+   "id": "26.2",
+   "section": 26,
+   "recommendation": "Priority 4: land, major buildings, permanent projects, research, equipment sets, deeper crafting.",
+   "status": "partly",
+   "where": "Phase 4 land, blueprints, boots and belts",
+   "note": "Buildings, projects, research and sets are in no phase. Six-slot sets go against DIRECTION.md 32."
+  },
+  {
+   "id": "26.3",
+   "section": 26,
+   "recommendation": "Priority 5: invasion director, modifiers, events, rare discoveries, journal, history, co-op achievements.",
+   "status": "partly",
+   "where": "Built: night kinds, squads with worth. Phase 5 modifiers, events, farm book",
+   "note": "Missing: a director that budgets across all kinds, a full journal, lifetime statistics."
+  },
+  {
+   "id": "26.4",
+   "section": 26,
+   "recommendation": "Priority 6: seasonal progression, advanced combinations, optional endless invasions, prestige cosmetics, advanced co-op challenges.",
+   "status": "partly",
+   "where": "Phase 5, PHASE5.md 8 (after day 20, elite rotation, cosmetics)",
+   "note": "Seasons and an opt-in endless track are in no phase. The guide itself puts them last."
+  },
+  {
+   "id": "27.1",
+   "section": 27,
+   "recommendation": "Every major system feeds another: farming, combat, cooking, exploration, property, progression.",
+   "status": "partly",
+   "where": "Built: crops as ammo and walls, defensive plants. Phase 4 materials, land, streak rewards",
+   "note": "Weakest links: exploration into anything, and cooking into building projects."
+  },
+  {
+   "id": "1.1",
+   "section": 1,
+   "recommendation": "Days with more worthwhile jobs than fit: farming, cooking, gathering, crafting, building, expanding, exploring, preparing.",
+   "status": "partly",
+   "where": "Phases 1-4: PHASE1.md, PHASE3.md \u00a77, PHASE4.md \u00a71-2; DAY_SECONDS in shared/tuning.ts",
+   "note": "Missing: exploring and gathering beyond morning finds. Day pressure is mostly the van today."
+  },
+  {
+   "id": "1.2",
+   "section": 1,
+   "recommendation": "After each night, rewards by performance: enemy materials, seeds, money, equipment, research materials, trophies.",
+   "status": "partly",
+   "where": "Phase 2 elite reward (PHASE2.md \u00a77); phase 4 materials from skilled kills (PHASE4.md \u00a75)",
+   "note": "Missing: reward by night result, trophies, research materials. Combat money must stay small (DIRECTION \u00a714)."
+  },
+  {
+   "id": "1.3",
+   "section": 1,
+   "recommendation": "Damaged structures and lost crops shape the next day, while a bad night stays recoverable.",
+   "status": "built",
+   "where": "Phases 1-2: Report in shared/state.ts; FREE_SEEDS, NIGHT_MOST_PER_CROP, BOTH_DOWN_CROPS_LOST in shared/tuning.ts",
+   "note": "Walls keep their damage overnight; turrets are only jammed, never damaged."
+  },
+  {
+   "id": "2.1",
+   "section": 2,
+   "recommendation": "A considerably larger, fixed, coherent world with distinct areas, not generated map pieces.",
+   "status": "built",
+   "where": "Phase 1: PHASE1.md \u00a71; ZONES and WORLD_BOUNDS in shared/world.ts",
+   "note": "64 by 56 m with five zones; only the home farm is open."
+  },
+  {
+   "id": "2.2",
+   "section": 2,
+   "recommendation": "Buy or unlock more usable land over time; each area offers something of its own.",
+   "status": "planned",
+   "where": "Phase 4: PHASE4.md \u00a71 (paddock, east field, woodland, north grounds)"
+  },
+  {
+   "id": "2.3",
+   "section": 2,
+   "recommendation": "Unlock land through materials, contracts, clearing an infestation or beating an elite, not money alone.",
+   "status": "partly",
+   "where": "Phase 4: PHASE4.md \u00a71 (money only; east field is cleared tile by tile)",
+   "note": "All four zones sell for money in fixed phase 4; conditions fit only land added later."
+  },
+  {
+   "id": "2.4",
+   "section": 2,
+   "recommendation": "Dedicated zones: greenhouse district, orchard, research garden, livestock area.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "World's four zones are all assigned in PHASE4.md \u00a71; these must live inside them. Livestock is a whole new system."
+  },
+  {
+   "id": "2.5",
+   "section": 2,
+   "recommendation": "Industrial area: workshops, crafting stations, laboratories, storage buildings, advanced machinery.",
+   "status": "partly",
+   "where": "Workbench built (WORKBENCH in shared/tuning.ts); phase 4 barn and windmill (PHASE4.md \u00a71)",
+   "note": "Missing: laboratory, storage building, and a yard that groups them."
+  },
+  {
+   "id": "2.6",
+   "section": 2,
+   "recommendation": "Exploration areas: forests, abandoned structures, caves, enemy nests, resource-gathering spots.",
+   "status": "partly",
+   "where": "Phase 4 woodland and overgrown east field (PHASE4.md \u00a71); phase 5 nests (PHASE5.md \u00a71)",
+   "note": "Players never leave the fence (PHASE1.md \u00a71); nothing lies beyond the four zones."
+  },
+  {
+   "id": "2.7",
+   "section": 2,
+   "recommendation": "Extensive layout freedom, so farms look and work differently: crop layouts, defensive arrangements.",
+   "status": "partly",
+   "where": "Phase 1: 46 by 40 building grid (PHASE1.md \u00a71); shared/structures.ts",
+   "note": "Walls, turrets and sprinklers move freely; plots, kitchen, well and workbench are fixed."
+  },
+  {
+   "id": "2.8",
+   "section": 2,
+   "recommendation": "Personalization: decorative buildings, fences, gates, paths, garden decorations, statues, trophies, lighting, building looks; farm shows progress.",
+   "status": "partly",
+   "where": "Phase 5: PHASE5.md \u00a78 (farm book cosmetics), \u00a73 (lantern)",
+   "note": "Missing: player-placed decor and DESIGN.md's tier looks for buildings. Decor costs draw calls (about 170 now)."
+  },
+  {
+   "id": "3.1",
+   "section": 3,
+   "recommendation": "Crop categories with different purposes: cooking, crafting, defensive, medicinal, industrial, rare.",
+   "status": "partly",
+   "where": "CROPS in shared/tuning.ts; phase 3 PHASE3.md \u00a75, \u00a77; phase 4 mushroom; phase 5 giant pumpkin",
+   "note": "Missing: industrial crops for fuel or machinery. Section 25 warns against look-alike crops."
+  },
+  {
+   "id": "3.2",
+   "section": 3,
+   "recommendation": "Carrot, tomato and pumpkin differ beyond price: basic ammo, explosive ammo, walls.",
+   "status": "built",
+   "where": "Phases 1-2: CROPS, CROSSBOW, MORTAR, WALL in shared/tuning.ts; PHASE2.md \u00a73"
+  },
+  {
+   "id": "3.3",
+   "section": 3,
+   "recommendation": "Mushrooms: grown in a special environment, medicinal, with poisonous or explosive varieties.",
+   "status": "planned",
+   "where": "Phase 3 puffball and healing mushrooms (PHASE3.md \u00a75, \u00a77); phase 4 woodland crop (PHASE4.md \u00a71-2)",
+   "note": "No poisonous variety."
+  },
+  {
+   "id": "3.4",
+   "section": 3,
+   "recommendation": "Five quality levels (normal, high, exceptional, rare, mutated) driven by soil, water, fertilizer, neighbors, equipment, chance.",
+   "status": "partly",
+   "where": "Phase 3: PHASE3.md \u00a71-4 (normal, good, golden)",
+   "note": "Three levels, as DIRECTION \u00a78 names. More must still be readable on the plant itself."
+  },
+  {
+   "id": "3.5",
+   "section": 3,
+   "recommendation": "Higher quality improves crafting results and defensive items, not only cooking rewards.",
+   "status": "partly",
+   "where": "Phase 3: PHASE3.md \u00a73 (dish price only)",
+   "note": "By rule, weapons and walls take the plainest crop first. Phase 3 read from docs only."
+  },
+  {
+   "id": "3.6",
+   "section": 3,
+   "recommendation": "Rare mutations with unusual properties: explosive tomatoes, frost-resistant pumpkins, fast carrots, charged plants.",
+   "status": "partly",
+   "where": "Phase 3 surprises (PHASE3.md \u00a76); phase 5 giant pumpkin (PHASE5.md \u00a76)",
+   "note": "Missing: mutations that change what a crop does."
+  },
+  {
+   "id": "3.7",
+   "section": 3,
+   "recommendation": "Light soil types affecting growth speed, water needs, fertilizer effect and which crops grow.",
+   "status": "partly",
+   "where": "Phase 3 soil 0-3 and compost (PHASE3.md \u00a71-2); phase 4 land traits (PHASE4.md \u00a71)",
+   "note": "PHASE3.md \u00a71 says soil decides quality and nothing else; zone traits are the planned stand-in."
+  },
+  {
+   "id": "3.8",
+   "section": 3,
+   "recommendation": "Companion planting, pest-repelling plants, helpful insects and crop rotation that reward layout.",
+   "status": "built",
+   "where": "Phase 3: PHASE3.md \u00a71 (rotation), \u00a74 (neighbors), \u00a75 (marigold)",
+   "note": "Helpful insects come as the phase 4 beehives blueprint (PHASE4.md \u00a73)."
+  },
+  {
+   "id": "3.9",
+   "section": 3,
+   "recommendation": "Automation unlocks: sprinklers, irrigation systems, automatic harvesters, seed planters.",
+   "status": "planned",
+   "where": "Sprinkler built (TECH in shared/tuning.ts); phase 5 line, cart, farmhand (PHASE5.md \u00a74)"
+  },
+  {
+   "id": "3.10",
+   "section": 3,
+   "recommendation": "More machines: fertilizer dispensers, storage systems, greenhouse temperature controls, advanced processing machinery.",
+   "status": "new",
+   "where": "nowhere; nearest is the phase 4 windmill making compost (PHASE4.md \u00a71)",
+   "note": "Crops are uncapped counters, so storage adds no decision; greenhouse controls need seasons, left out in PHASE5.md \u00a711."
+  },
+  {
+   "id": "3.11",
+   "section": 3,
+   "recommendation": "Farming events: fertile soil, rare seed finds, mutations, weather, seed merchants, crop disease, valuable orders.",
+   "status": "partly",
+   "where": "Phase 3 PHASE3.md \u00a76-7; phase 4 PHASE4.md \u00a72; phase 5 PHASE5.md \u00a72, \u00a76",
+   "note": "Missing: fertile-soil patch, crop disease, a merchant who sells seeds."
+  },
+  {
+   "id": "4.1",
+   "section": 4,
+   "recommendation": "Daily orders varying in ingredients, quantity, difficulty, deadline, payment, conditions; some customers pay more for quality.",
+   "status": "planned",
+   "where": "Phase 4: PHASE4.md \u00a72 (mixed orders, special order); quality pay built in PHASE3.md \u00a73"
+  },
+  {
+   "id": "4.2",
+   "section": 4,
+   "recommendation": "Multi-day delivery contracts paying substantial rewards, blueprints, seeds and progression items.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Guide's sizes (100 tomatoes in five days) outgrow the field; scale down. Adds one saved field."
+  },
+  {
+   "id": "4.3",
+   "section": 4,
+   "recommendation": "Cooking equipment tiers (stove, advanced station, industrial kitchen, processing) unlocking complex recipes; kitchen visibly develops.",
+   "status": "partly",
+   "where": "Quick Stove built (TECH, shared/tuning.ts); phase 4 barn kitchen, big pot (PHASE4.md \u00a71, \u00a73)",
+   "note": "Recipes unlock by day, land and streak, not equipment. Bigger kitchens must keep cooking calm."
+  },
+  {
+   "id": "4.4",
+   "section": 4,
+   "recommendation": "Advanced recipes combining several crop types and rare ingredients.",
+   "status": "planned",
+   "where": "Phase 4: PHASE4.md \u00a72 (stew, mushroom skillet, harvest feast)"
+  },
+  {
+   "id": "4.5",
+   "section": 4,
+   "recommendation": "Different customers: cheap bulk buyers, and ones paying very well for rare or high-quality products.",
+   "status": "partly",
+   "where": "Phase 4: PHASE4.md \u00a72 (a named customer with a wish)",
+   "note": "Missing: a recurring cast and a bulk buyer."
+  },
+  {
+   "id": "4.6",
+   "section": 4,
+   "recommendation": "Occasional special merchants selling rare seeds, crafting components, exclusive recipes, equipment modifications, cosmetics.",
+   "status": "partly",
+   "where": "Phase 5: PHASE5.md \u00a76 (trader with one half-price blueprint; seed swap)",
+   "note": "Missing: exclusive stock. Should sell for money only, no new currency."
+  },
+  {
+   "id": "5.1",
+   "section": 5,
+   "recommendation": "Responsive movement: immediate direction changes, smooth acceleration, reliable collision, responsive aiming, minimal input delay.",
+   "status": "built",
+   "where": "Phase 1: PHASE1.md \u00a72-3; SPEED_CHANGE_PER_TICK and LAG in shared/tuning.ts; shared/movement.ts",
+   "note": "Feel still awaits the two-player playtest (PROGRESS.md)."
+  },
+  {
+   "id": "5.2",
+   "section": 5,
+   "recommendation": "Dodge roll: short invulnerability, clear recovery, stamina cost, directional input, animation, visible reward for good timing.",
+   "status": "built",
+   "where": "Phase 1 ROLL in shared/tuning.ts (PHASE1.md \u00a72); phase 2 perfect dodge (PHASE2.md \u00a72)"
+  },
+  {
+   "id": "5.3",
+   "section": 5,
+   "recommendation": "Distinct pistol, shotgun, crossbow and explosive launcher: own rate, range, damage, recoil, special mechanics.",
+   "status": "built",
+   "where": "Phase 2: PHASE2.md \u00a73; SHOOTER, BLUNDERBUSS, CROSSBOW, MORTAR in shared/tuning.ts"
+  },
+  {
+   "id": "5.4",
+   "section": 5,
+   "recommendation": "Rifle: accurate, medium to long range, rewards precise aim; mods for precision and armor penetration.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Overlaps the crossbow and phase 4 slug shot; DIRECTION \u00a716 prefers three or four distinct weapons."
+  },
+  {
+   "id": "5.5",
+   "section": 5,
+   "recommendation": "Specialized weapons: freeze, poison, electric, and ones producing persistent ground effects.",
+   "status": "partly",
+   "where": "Phase 2 mortar pulp (MORTAR level 3); phase 4 barbed and sticky (PHASE4.md \u00a73)",
+   "note": "Missing: freeze and electric. Cheapest as blueprints, not new guns."
+  },
+  {
+   "id": "5.6",
+   "section": 5,
+   "recommendation": "Hit feedback: reactions, knockback, stagger, damage numbers, critical indicators, impact sounds, explosions, screen shake, hit-stop, death animations.",
+   "status": "built",
+   "where": "Phases 1-2: PHASE1.md \u00a74; PHASE2.md \u00a71, \u00a73, \u00a78; client/src/scene/effects/feel.ts",
+   "note": "Sounds are made by code; how they sound needs the owner's ears."
+  },
+  {
+   "id": "5.7",
+   "section": 5,
+   "recommendation": "Clear telegraphs for every attack; weak points, interruptible charges, openings after misses, weapon-specific damage.",
+   "status": "built",
+   "where": "Phases 1-2: PHASE1.md \u00a74, \u00a76; PHASE2.md \u00a71, \u00a73, \u00a75; POISE, WEAK_DAMAGE in shared/tuning.ts"
+  },
+  {
+   "id": "5.8",
+   "section": 5,
+   "recommendation": "Limited magazines and reload mechanics for certain weapons.",
+   "status": "new",
+   "where": "nowhere; weapons have cooldowns only (shared/tuning.ts)",
+   "note": "PHASE2.md \u00a73 removed shooter ammo to simplify the screen; a reload key adds counted messages."
+  },
+  {
+   "id": "5.9",
+   "section": 5,
+   "recommendation": "Ammunition crafted from crops and materials, with specialized types, never so scarce nobody can fight.",
+   "status": "built",
+   "where": "Phase 2: PHASE2.md \u00a73 (byproducts as ammo, endless Seed Shooter)",
+   "note": "Special ammo arrives as phase 4 blueprints: slug shot, barbed, sticky (PHASE4.md \u00a73)."
+  },
+  {
+   "id": "6.1",
+   "section": 6,
+   "recommendation": "Slug, Armored Beetle, Crow and Spitter, each a distinct tactical problem.",
+   "status": "built",
+   "where": "Phases 1-2: PHASE1.md \u00a74, PHASE2.md \u00a75; shared/slugs.ts, crows.ts, beetles.ts, spitters.ts"
+  },
+  {
+   "id": "6.2",
+   "section": 6,
+   "recommendation": "Burrowing Mole, Nest Builder and Saboteur.",
+   "status": "planned",
+   "where": "Phase 5: PHASE5.md \u00a71"
+  },
+  {
+   "id": "6.3",
+   "section": 6,
+   "recommendation": "Resource Carrier: carries valuable materials, tries to escape, rewards interception.",
+   "status": "partly",
+   "where": "Phase 5: PHASE5.md \u00a71 (harvester pest steals a crop, may drop a golden seed)",
+   "note": "No enemy arrives carrying loot. Same idea as the golden pest in IDEAS.md."
+  },
+  {
+   "id": "6.4",
+   "section": 6,
+   "recommendation": "Explosive Pest: heads for players or structures, glows in warning, explodes for area damage.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Fits the telegraph rule; could reuse the puffball or barrel burst."
+  },
+  {
+   "id": "6.5",
+   "section": 6,
+   "recommendation": "Elite variants with additional attacks, distinct looks and better rewards.",
+   "status": "built",
+   "where": "Phase 2 Ironback and Magpie Queen (PHASE2.md \u00a77); phase 5 two more (PHASE5.md \u00a71)"
+  },
+  {
+   "id": "6.6",
+   "section": 6,
+   "recommendation": "Per-enemy target preferences: some ignore players for crops, some hunt players, some dismantle defenses.",
+   "status": "built",
+   "where": "Phase 2: PHASE2.md \u00a74; TARGETS in shared/tuning.ts; shared/targets.ts"
+  },
+  {
+   "id": "6.7",
+   "section": 6,
+   "recommendation": "Buildings, resource storage, other enemies and nests as targets as well.",
+   "status": "partly",
+   "where": "Phase 2 PHASE2.md \u00a74 names kitchen and sprinklers; phase 5 mole, saboteur (PHASE5.md \u00a71)",
+   "note": "TARGETS in code has no kitchen or sprinkler weight yet; no storage exists to raid."
+  },
+  {
+   "id": "6.8",
+   "section": 6,
+   "recommendation": "Complementary enemy combinations instead of simply more basic enemies.",
+   "status": "built",
+   "where": "Phase 2: PHASE2.md \u00a76; shared/squads.ts (ram, crossfire, heist, bait, screen)",
+   "note": "Combinations with moles, nests and saboteurs are planned (PHASE5.md \u00a71)."
+  },
+  {
+   "id": "7.1",
+   "section": 7,
+   "recommendation": "A director generating varied nights: Crop Raid, Aerial Raid, Siege, Elite Hunt.",
+   "status": "built",
+   "where": "Phases 1-2: PHASE1.md \u00a75 (swarm, pincer, raid, hunt, siege); PHASE2.md \u00a77; shared/nights.ts"
+  },
+  {
+   "id": "7.2",
+   "section": 7,
+   "recommendation": "Further night types: Heavy Assault, Underground Invasion, Nesting Night.",
+   "status": "partly",
+   "where": "Phase 2 ram and bait squads (PHASE2.md \u00a76); phase 5 moles and nests (PHASE5.md \u00a71)",
+   "note": "The pests exist or are planned; no night kind is built around them."
+  },
+  {
+   "id": "7.3",
+   "section": 7,
+   "recommendation": "Infestation night: poisonous enemies create hazardous areas that restrict movement.",
+   "status": "new",
+   "where": "nowhere; spitter puddles only slow (PHASE2.md \u00a75)",
+   "note": "Rain doubling puddle time (PHASE5.md \u00a72) is the nearest planned thing."
+  },
+  {
+   "id": "7.4",
+   "section": 7,
+   "recommendation": "Weather modifiers: heavy rain, reduced visibility, strong winds, with upsides such as rain helping crops.",
+   "status": "planned",
+   "where": "Phase 5: PHASE5.md \u00a72 (rain, fog, wind; rain waters the field)"
+  },
+  {
+   "id": "7.5",
+   "section": 7,
+   "recommendation": "Modifiers: faster or more aggressive enemies, poisonous ground, turret malfunctions, increased crop vulnerability.",
+   "status": "partly",
+   "where": "Hunt night (PHASE1.md \u00a75); glob jams turrets (PHASE2.md \u00a75); saboteur (PHASE5.md \u00a71)",
+   "note": "PHASE5.md \u00a711 dropped frenzy as a mere wave mix. No night-wide versions exist."
+  },
+  {
+   "id": "7.6",
+   "section": 7,
+   "recommendation": "Modifier: increased enemy resistance.",
+   "status": "conflicts",
+   "where": "nowhere",
+   "note": "Against DIRECTION \u00a719 (health stays modest) and the guide's own section 25."
+  },
+  {
+   "id": "7.7",
+   "section": 7,
+   "recommendation": "Threat budget: points per enemy, spent on differing combinations, sized by progression and player performance.",
+   "status": "partly",
+   "where": "Phase 2: SQUAD_WORTH, NIGHT_ENEMIES_PER_CROP in shared/tuning.ts; shared/squads.ts, shared/nights.ts",
+   "note": "Squads cost slug-equivalents; day, tech and crops size nights. Missing: per-kind points, performance input."
+  },
+  {
+   "id": "7.8",
+   "section": 7,
+   "recommendation": "Checks against excessively difficult or unfair enemy combinations.",
+   "status": "built",
+   "where": "Phase 2: MOST_BEETLES, MOST_SPITTERS, attackersAtOnce in shared/tuning.ts; balance script (PHASE1.md \u00a75)"
+  },
+  {
+   "id": "7.9",
+   "section": 7,
+   "recommendation": "Subtly adaptive director: walls invite burrowers, turrets saboteurs, big fields raiders, single damage types resistant enemies.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Needs phase 5 moles and saboteurs first; nights must stay seeded and saved (PHASE1.md \u00a75)."
+  },
+  {
+   "id": "8.1",
+   "section": 8,
+   "recommendation": "Carrot Crossbow turret: basic projectile turret, upgradable for penetration and accuracy.",
+   "status": "partly",
+   "where": "Scarecrow Turret built (TURRET in shared/tuning.ts); phase 4 watchman, grumpy (PHASE4.md \u00a73)",
+   "note": "No damage upgrades on purpose: turret poise is 0 so it never wins alone."
+  },
+  {
+   "id": "8.2",
+   "section": 8,
+   "recommendation": "Tomato Mortar structure: automatic explosive area damage, lingering ground effects.",
+   "status": "new",
+   "where": "nowhere; the phase 5 explosive barrel is player-triggered (PHASE5.md \u00a73)",
+   "note": "An area turret threatens 'turrets never win alone'; PHASE5.md \u00a711 already refused a second turret."
+  },
+  {
+   "id": "8.3",
+   "section": 8,
+   "recommendation": "Pumpkin Wall that can be reinforced; structures take damage and need occasional repairs.",
+   "status": "built",
+   "where": "WALL in shared/tuning.ts; shared/structures.ts; phase 4 shell wall (PHASE4.md \u00a75)",
+   "note": "Walls do not slow enemies; turrets are jammed, never damaged."
+  },
+  {
+   "id": "8.4",
+   "section": 8,
+   "recommendation": "Scarecrow that distracts or redirects certain enemies, especially crop raiders.",
+   "status": "partly",
+   "where": "Phase 3 marigold (PHASE3.md \u00a75); phase 5 lantern stops crow marks (PHASE5.md \u00a73)",
+   "note": "The game's scarecrow is its turret; nothing yet draws enemies toward itself."
+  },
+  {
+   "id": "8.5",
+   "section": 8,
+   "recommendation": "Spike Trap placed along attack routes.",
+   "status": "built",
+   "where": "Phase 3 thornbush, also on open ground (PHASE3.md \u00a75); phase 4 glue trap (PHASE4.md \u00a75)"
+  },
+  {
+   "id": "8.6",
+   "section": 8,
+   "recommendation": "Electric Fence (damages, stuns, needs energy) and Sprinkler Turret (area slow or weaken).",
+   "status": "new",
+   "where": "nowhere; the fence is left out in PHASE5.md \u00a711",
+   "note": "Fence was dropped for needing power. Letting sprinklers slow enemies at night is one cheap rule."
+  },
+  {
+   "id": "8.7",
+   "section": 8,
+   "recommendation": "Automated defensive drones, heavy artillery, specialized anti-air defenses.",
+   "status": "conflicts",
+   "where": "Soft anti-air only: watchman blueprint (PHASE4.md \u00a73), lantern (PHASE5.md \u00a73)",
+   "note": "Against 'turrets never win alone' (DIRECTION \u00a725); crows stay what turrets cannot hit (PHASE2.md \u00a76)."
+  },
+  {
+   "id": "8.8",
+   "section": 8,
+   "recommendation": "Healing stations and repair stations.",
+   "status": "partly",
+   "where": "Phase 5 lantern halves revive time (PHASE5.md \u00a73); phase 4 builder belt (PHASE4.md \u00a74)",
+   "note": "No station heals or mends by itself."
+  },
+  {
+   "id": "8.9",
+   "section": 8,
+   "recommendation": "Upgrade specializations per structure that change behavior: explosive, chemical, cluster.",
+   "status": "partly",
+   "where": "Phase 4: PHASE4.md \u00a73 (turret blueprints, one held at a time)",
+   "note": "Only the turret has paths; walls, traps and sprinklers have none."
+  },
+  {
+   "id": "8.10",
+   "section": 8,
+   "recommendation": "Structures that need ammunition, fuel or specialized materials to keep running.",
+   "status": "conflicts",
+   "where": "Limited-use items only: thornbush, glue trap, farmhand feed (PHASE3.md \u00a75, PHASE4.md \u00a75, PHASE5.md \u00a74)",
+   "note": "DESIGN.md: turrets use no ammo. Guide section 20 itself rejects upkeep on things already earned."
+  },
+  {
+   "id": "9.1",
+   "section": 9,
+   "recommendation": "Several modification paths per weapon, free to experiment with.",
+   "status": "planned",
+   "where": "Phase 4: PHASE4.md \u00a73 (two blueprints per weapon, one held, swapped free each morning)",
+   "note": "Weapon levels 1 to 3 are built (shared/tuning.ts)."
+  },
+  {
+   "id": "9.2",
+   "section": 9,
+   "recommendation": "Mod lists: shotgun spread, knockback, crits, explosive; crossbow ricochet, bolts; mortar radius, cluster, poison, fire.",
+   "status": "planned",
+   "where": "Phase 2 weapon levels (shared/tuning.ts); phase 4 blueprints (PHASE4.md \u00a73)",
+   "note": "Ricochet, radius, pulp built; twin, barbed, triple, sticky planned. Missing: crit, explosive shot, poison shell."
+  },
+  {
+   "id": "9.3",
+   "section": 9,
+   "recommendation": "Six equipment slots: boots, gloves, armor, goggles, backpack, accessories.",
+   "status": "conflicts",
+   "where": "Phase 4: PHASE4.md \u00a74 (two slots: boots and belt)",
+   "note": "Phase 4 is fixed at two; DIRECTION \u00a732 wants few slots. A third could come later."
+  },
+  {
+   "id": "9.4",
+   "section": 9,
+   "recommendation": "Farmer's Boots, Engineer's Belt and Forager's Backpack.",
+   "status": "planned",
+   "where": "Phase 4: PHASE4.md \u00a74 (light boots, builder belt, ammo belt)",
+   "note": "Nothing has a carrying limit to raise; the ammo belt gives extra harvest materials instead."
+  },
+  {
+   "id": "9.5",
+   "section": 9,
+   "recommendation": "Combat Jacket (less damage, knockback resistance) and Precision Goggles (weak-point damage, better aiming).",
+   "status": "new",
+   "where": "nowhere",
+   "note": "Plain number bonuses, which DIRECTION \u00a731 advises against; both need slots phase 4 lacks."
+  },
+  {
+   "id": "9.6",
+   "section": 9,
+   "recommendation": "Equipment sets with bonuses: Engineer, Hunter, Botanist.",
+   "status": "new",
+   "where": "nowhere",
+   "note": "With two slots a set is a boots-and-belt pair; a pair bonus is cheap to add."
+  }
+ ]
+}

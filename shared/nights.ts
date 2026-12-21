@@ -12,9 +12,11 @@ import {
   HUNT_COUNT,
   LEAP,
   NIGHT_MOST_PER_CROP,
+  PINCER_COUNT,
   PINCER_LATE,
   QUEEN,
   QUEEN_WORTH,
+  FINAL_BOLD,
   FIRST_WAVE_SECONDS,
   HUNT_BOLD_SHARE,
   RAID_CROWS,
@@ -97,6 +99,15 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
   );
 }
 
+/** The last wave sends more slugs at the players each day, its squads' too; a swarm and a siege still go for the crops. */
+function bolder(wave: Wave, day: number, kind: NightKind): Wave {
+  if (kind === "swarm" || kind === "siege") return wave;
+  let more = Math.max(0, day - FINAL_BOLD.fromDay + 1) * FINAL_BOLD.perDay;
+  const turn = (tempers: readonly Temper[]): readonly Temper[] => tempers.map((temper) => (more-- > 0 ? "bold" : temper));
+  const slugs = turn(wave.slugs);
+  return { ...wave, slugs, squads: (wave.squads ?? []).map((squad) => ({ ...squad, slugs: turn(squad.slugs) })) };
+}
+
 /** Day one's waves, cut from the end if the farm has fewer crops than the lesson needs. */
 function dayOne(slugs: number): readonly number[] {
   let left = slugs;
@@ -131,7 +142,7 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const usual = enemiesTonight(farm, planted);
   const crows = crowsOf(kind, usual);
   const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
-  const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : kind === "hunt" ? HUNT_COUNT : 1)));
+  const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : kind === "hunt" ? HUNT_COUNT : kind === "pincer" ? PINCER_COUNT : 1)));
   const [ways, afterWays] = waysIn(kind, afterKind, farm.land);
   const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
@@ -149,7 +160,8 @@ export function planNight(farm: Farm): readonly [Night, number] {
     const [list, next] = farm.day === 1 ? [Array.from({ length: slugCount }, () => "bold" as const), squads.random] : tempers(farm.day, kind, slugCount - squads.slugs, squads.random);
     picked = { last: squads.last, random: next };
     const from = index === 0 ? ways.slice(0, 1) : ways;
-    return { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: squads.squads, ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
+    const made: Wave = { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: squads.squads, ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
+    return isFinal ? bolder(made, farm.day, kind) : made;
   });
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS, ...(elite && { elite }) }, picked.random];
 }
@@ -177,7 +189,9 @@ export function spawnSlugs(farm: Farm, wave: Pick<Wave, "from" | "slugs"> & Part
     const hp = kind === "swarm" ? SWARM.hp : slugHp(now) * (kind === "siege" ? SIEGE_HP : 1);
     const late = kind === "pincer" && index % wave.from.length === 1 ? PINCER_LATE * slugSpeed(now) : 0;
     const spot = slugSpot(door, Math.floor(index / wave.from.length), back + late);
-    const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper, likes, meal: 0, foe: null, full: false, slowed: 0, ...(now.day < LEAP.fromDay && { lunges: true }) };
+    // A pincer's late side goes for the crops while the pair is busy with the first.
+    const wants = late > 0 ? "greedy" : temper;
+    const slug: Slug = { ...spot, id: now.nextId, hp, maxHp: hp, act: "crawl", since: 0, angle: angleTo(spot, { x: 0, z: 0 }), temper: wants, likes, meal: 0, foe: null, full: false, slowed: 0, ...(now.day < LEAP.fromDay && { lunges: true }) };
     return { ...now, random, nextId: now.nextId + 1, slugs: [...now.slugs, slug] };
   }, farm);
 }

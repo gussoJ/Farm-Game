@@ -25,9 +25,9 @@ function play(serverFires: boolean): number[] {
     if (tick > told) {
       told = tick;
       const server = serverFires ? serverAfter(tick) : START;
-      prediction.reconcile({ ...server, moveTicks: 0 }, now, [], false);
+      prediction.reconcile({ ...server, moveTicks: 0 }, now, []);
     }
-    xs.push(prediction.frame(now, [], false).drawn.x);
+    xs.push(prediction.frame(now, []).drawn.x);
   }
   return xs;
 }

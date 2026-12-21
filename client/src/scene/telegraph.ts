@@ -156,7 +156,8 @@ export function createTelegraphs() {
 
   function clockOf(id: string, act: string, since: number, seconds: number): number {
     const clock = clocks.get(id);
-    if (clock?.act === act) return (clock.since += seconds);
+    // Never behind the rules: a frame's seconds are capped, so a long one would leave the shape short when the attack lands.
+    if (clock?.act === act) return (clock.since = Math.max(clock.since + seconds, since));
     clocks.set(id, { act, since });
     return since;
   }

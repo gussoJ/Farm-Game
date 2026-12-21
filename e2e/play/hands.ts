@@ -3,10 +3,12 @@ import type { Page } from "@playwright/test";
 import { PerspectiveCamera, Vector3 } from "three";
 import { routeTo } from "../../shared/route";
 import { solidsOf } from "../../shared/structures";
-import { distance, type MoveInput, type Point, type Tool } from "../../shared/state";
+import { distance, type MoveInput, type Point, type Sowable, type Tool } from "../../shared/state";
 import { isInside } from "../../shared/movement";
 import { FENCE, isOpen } from "../../shared/world";
 import { CAMERA_OFFSET, cameraGoal } from "../../client/src/scene/view";
+import { SEED_NAMES } from "../../client/src/names";
+import { SOWABLES } from "../../client/src/recipe";
 import type { Eyes } from "./eyes";
 import type { Notes } from "./notes";
 import type { Skill } from "./options";
@@ -133,6 +135,17 @@ export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, 
         await sleep(220);
       }
       return eyes.me()?.tool === tool;
+    },
+    /** Takes the seeds and presses 1 until the hotbar shows this seed or compost, as a person reads it. False if it never comes. */
+    async choose(sowable: Sowable): Promise<boolean> {
+      if (!(await this.take("seeds", "seeds"))) return false;
+      const name = sowable === "compost" ? "Compost" : `${SEED_NAMES[sowable]} seeds`;
+      for (let tries = 0; tries < SOWABLES.length; tries += 1) {
+        if ((await page.locator("#tool-seeds").getAttribute("aria-label"))?.startsWith(name)) return true;
+        await this.key("Digit1");
+        await sleep(220);
+      }
+      return false;
     },
   };
 }

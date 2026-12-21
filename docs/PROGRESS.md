@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-16. Current stage: M3 is live. Phase 1 of the owner's new direction is being built.
+Last updated: 2026-12-20. Current stage: **phase 3 with its polish is live** on top of phases 1 and 2, with own things (each player owns their weapons, ammunition, water and Big Watering Can). Phase 4 is being built. **What to do next, step by step: `docs/HANDOFF.md`.**
 
 ## Done
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-16. Current stage: M3 is live. Phase 1 of the owner's new 
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is M3 as of 2026-12-16.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is phase 3 with its polish as of 2026-12-20, commit 83610ea on `phase-3`.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -94,14 +94,21 @@ Still needed before M3 is finished:
 
 ## In progress: the owner's new direction
 
-On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. How each is built: `docs/PHASE1.md` to `docs/PHASE4.md`.
+On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRECTION.md`. Its five phases replace the rest of M4 and all of M5. On 2026-12-18 the owner added `docs/LONGTERM.md`, a guide for long-term play. `docs/ROADMAP.md` lists every phase, says which phase builds each part of the guide and what is left out, and ends with four questions for the owner. Read both at the start of a session, like the direction. How each phase is built: `docs/PHASE1.md` to `docs/PHASE15.md`.
 
-* **Phases 1 and 2 ship together**, because a play-test of phase 1 alone said fights were still passive. Branches `phase-1` and `phase-2` (which contains it). Everything is joined on `phase-2` and all tests pass. Left: the new enemies have to be wired into the picture (branch `p2-wiring`), a run of the play script (branch `tools-play`, `e2e/play/`), one more play-test for fun, then deploy, live checks and two pull requests (`phase-1` onto `m3-defense`, `phase-2` onto `phase-1`).
-* **Phase 3:** rules done on `p3-rules`, pictures on `p3-models`, interface on `p3-interface`.
-* **Phase 4:** rules started on `p4-rules`.
-* **Phase 5** has no plan yet.
+* **Phases 1 and 2 are live** since 2026-12-19 (`phase-2` at 7abe525), shipped together because a play-test of phase 1 alone said fights were still passive. With them: the fixes of all 30 review findings (`docs/handoff/findings-phases-1-2.json`), spitters readable at night, and from the owner's play-test of 2026-12-18 sprinting free by day, "ready for night" (button at the clock, N key, or the bell at any time of day; both players end the day at once), hover cards on the order, the purse and the stove dials, and a notice board (a signpost west of the kitchen counter) with the order, tonight's forecast, the shop and the last 12 notices. Checks before going live: types, lint, 1177 unit tests, 15 end-to-end tests locally and 15 on the live site, a farm made on live M3 opened on the new version with its day, money, stores and seeds. Pull requests: `phase-1` onto `m3-defense`, `phase-2` onto `phase-1`.
+* **The owner's play-test of 2026-12-18** (they played M3): the day is too long with too little to do early, weapons, ammunition and water should belong to each player, "Quiet now" should go, orders and passing messages should be readable again on hover and on a notice board, and sprinting should be easy by day. Their words, the decisions and the three jobs are in `docs/handoff/playtest-2026-12-18.md`. The jobs were started on `p2-own`, `p2-day` and `p2-board` in a last sprint that evening and ship with the first release; how far each got is in `docs/handoff/sprint/`.
+* **Phase 3 is live** since 2026-12-19 (`phase-3` at e9c5dbf): soil, quality, neighbors, row harvest, compost, defensive plants, finds, streaks, and **own things** from the owner's play-test (weapons, weapon levels, ammunition, water and the Big Watering Can belong to one player; money, seeds, crops, materials and buildings are shared; live farms upgrade with both seats keeping the farm's weapons and the ammunition split). Also the six problems of the phase 3 reviews and more found after them, phase 3's words moved to hover and a "The fields" part of the notice board. Checks: types, lint, 1303 unit tests, 15 end-to-end tests locally (first run) and 15 on the live site, a farm saved by the live phase 2 version opened as version 5, two days of the play script with no console errors. A critic said "not yet, but close"; its points are the next step in `docs/HANDOFF.md`. Pull request: gussoJ/Farm-Game#7, `phase-3` onto `phase-2`.
+* **Phase 3's polish is live** since 2026-12-20 (`phase-3` at 83610ea), from the critic's points: good crops at 3 soil points (as `docs/PHASE3.md` said) paying 40% more, a four-minute day with the van at 2:30, two or three finds and a few tomato seeds on day 1, the compost lesson on day 1 and the bell lesson last, "Dark soil" and "Rich soil would make it good" on the tile line, the thornbush's own build ghost, a van that settled the order never paying again, and the play script's bots composting, planting guards and harvesting rows. Checks: types, lint, 1320 unit tests, 15 end-to-end tests in one run and 15 on the live site, old saves, play runs from day 1 and day 5 with no console errors, a farm made on live phase 3 opened unchanged. A second critic said "not yet": money is capped at the order (the van leaves seconds after the order is full) and nobody has played one farm from day 1 to day 10; both go into phase 4's first step. The same pull request carries it.
+* **Phase 4:** rules finished and joined with phase 3 on `phase-4` (save version 6, not live, 1216 unit tests). Pictures, sounds and icons finished on `p4-models`. Three parts are unfinished on `p4-combat`, `p4-interface` and `p4-land`; `docs/handoff/phase-4-parts.md` says how far each got. Its plan is treated as fixed.
+* **Phases 5 to 15:** planned on 2026-12-18, not started. Two readers then found 24 problems in these plans (`docs/handoff/roadmap-review.json`); they are not repaired yet, and phase 5 is not built before they are. The earlier phase 5 plan was rewritten to blend the guide in: its farm book comes first, as the guide's journal (phase 5); its nights, pests, machines, elites and events are phases 6, 8, 10, 11 and 12; the guide's goals, buildings, decor, seasons and long nights are phases 7, 9, 13, 14 and 15.
+* **Waiting for the owner:** the questions in `docs/ROADMAP.md`. Until they are answered, counting starts with phase 5 (save version 7), and phase 14 is not built.
+* `CLAUDE.md` names `docs/HANDOFF.md`, `docs/LONGTERM.md` and `docs/ROADMAP.md` since 2026-12-18, added at a handoff the owner asked for. The owner may reword those lines.
+* **Where documents are edited:** only on the branch `roadmap`, which the main folder has checked out. Code branches do not edit `docs/`; the documents are merged into a phase's branch when it goes live.
 
 ## Decisions
+
+* 2026-12-20: the money cap the second phase 3 critic found is fixed in phase 4's first step, not as a separate phase 3 release, because phase 4's land, blueprint and gear prices must be weighed against the same rule. The live game keeps the cap until phase 4 goes live.
 
 * 2026-12-15, name: "Farm Game" stays as the placeholder for now.
 * 2026-12-15, where: all sessions run locally on the Mac.

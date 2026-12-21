@@ -3,10 +3,11 @@ import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
 import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
-import { CROW, OBSTACLES, SLUG, SPITTER } from "./tuning";
+import { CROW, SLUG, SPITTER } from "./tuning";
+import { WORLD_OBSTACLES } from "./world";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
-const SHOT_STOPPERS: readonly Box[] = OBSTACLES.filter(({ stopsShots }) => stopsShots);
+const SHOT_STOPPERS: readonly Box[] = WORLD_OBSTACLES.filter(({ stopsShots }) => stopsShots);
 
 /** Less flying time than this is a rounding leftover, in seconds. */
 const LANDED = 1e-9;

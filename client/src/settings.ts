@@ -1,4 +1,7 @@
-const KEY = "farm-settings";
+/** Holds only what the player chose. */
+const KEY = "farm-choices";
+/** The first version kept every setting here, chosen or not. */
+const OLD_KEY = "farm-settings";
 const QUALITIES = ["low", "medium", "high"] as const;
 
 export type Quality = (typeof QUALITIES)[number];
@@ -38,10 +41,17 @@ function pickChosen(saved: string, settings: Settings): Partial<Settings> {
   try {
     const data: unknown = JSON.parse(saved);
     if (typeof data !== "object" || data === null) return {};
-    return Object.fromEntries(Object.entries(settings).filter(([key]) => key in data));
+    const named: Partial<Record<string, unknown>> = { ...data };
+    // A damaged value fell back to its default, which nobody chose.
+    return Object.fromEntries(Object.entries(settings).filter(([key, value]) => named[key] === value));
   } catch {
     return {};
   }
+}
+
+/** The first version saved every setting, so there only what differs from the default was a choice. */
+function chosenBefore(old: string | null): Partial<Settings> {
+  return Object.fromEntries(Object.entries(parseSettings(old)).filter(([key, value]) => value !== DEFAULTS[key as keyof Settings]));
 }
 
 export interface SettingsStore {
@@ -55,9 +65,9 @@ export interface SettingsStore {
 
 export function createSettings(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): SettingsStore {
   const saved = storage.getItem(KEY);
-  let current = parseSettings(saved);
   // Only what the player chose is saved, so a guess is never mistaken for a choice.
-  let chosen: Partial<Settings> = saved ? pickChosen(saved, current) : {};
+  let chosen: Partial<Settings> = saved === null ? chosenBefore(storage.getItem(OLD_KEY)) : pickChosen(saved, parseSettings(saved));
+  let current: Settings = { ...DEFAULTS, ...chosen };
   const listeners: ((settings: Settings) => void)[] = [];
   const tell = () => {
     for (const listener of listeners) listener(current);

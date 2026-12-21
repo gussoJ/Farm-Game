@@ -3,9 +3,9 @@ import { applyAction } from "./actions";
 import { doFarm, farmInteraction, sow } from "./farming";
 import { placeFinds } from "./finds";
 import { parseClientMessage } from "./protocol";
-import { EMPTY_TILE, type Farm, type Tile, type World } from "./state";
+import { distance, EMPTY_TILE, type Farm, type Tile, type World } from "./state";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SOIL, TILE_COUNT, WALL } from "./tuning";
+import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, KITCHEN_REACH, NOTICE_BOARD, SOIL, TILE_COUNT, WALL } from "./tuning";
 import { isBuildableGround, squareAt, squareCenter, tileCenter } from "./world";
 
 const at = tileCenter(5);
@@ -26,6 +26,11 @@ describe("sowing", () => {
     expect(sown.farm.tiles[5]?.guard).toEqual({ kind: "marigold", uses: DEFENSES.marigold.uses });
     expect(sown.farm.seeds.marigold).toBe(0);
     expect(sow(world, one(world), 6, "carrot")).toBe(world);
+  });
+
+  test("mushrooms are never sown, even with seeds in store", () => {
+    const world = field({ seeds: { ...bareFarm().seeds, mushroom: 3 } });
+    expect(sow(world, one(world), 5, "mushroom")).toBe(world);
   });
 
   test("compost makes the soil richer and the plant half a day older, once a day", () => {
@@ -51,6 +56,18 @@ describe("pressing E in the field", () => {
     expect(after.events).toContainEqual({ type: "composted", slot: 0 });
   });
 
+  test("at the heap the second seat composts its own tops, vines or seeds", () => {
+    const second = { ...bareFarm().second, byproducts: { carrot: 0, tomato: 9, pumpkin: 0, mushroom: 0 } };
+    const base = field({ byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, second });
+    const world = { ...base, players: base.players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
+
+    const after = applyAction(world, 1, { type: "interact", down: true, tile: null, dish: null });
+
+    expect(after.farm.second.byproducts.tomato).toBe(9 - COMPOST.byproducts);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+    expect(after.farm.compost).toBe(1);
+  });
+
   test("picks a ripe crop before pulling up a defensive plant, and pulls one up when pointed at", () => {
     const marigold = { guard: { kind: "marigold", uses: 1 }, grown: DEFENSES.marigold.days } as const;
     const world = field({}, [5, marigold], [6, { crop: "carrot", grown: CROPS.carrot.days }]);
@@ -63,7 +80,7 @@ describe("pressing E in the field", () => {
     const lying = (kind: "branch" | "mushrooms" | "crate") => ({ ...field({ finds: [{ id: 9, kind, crop: "tomato", ...at }] }), players: field().players.map((each) => (each.slot === 0 ? { ...each, ...at, hp: 50 } : each)) });
     expect(act(lying("branch")).farm).toMatchObject({ branches: 1, finds: [] });
     expect(one(act(lying("mushrooms"))).hp).toBe(50 + FINDS.heal);
-    expect(act(lying("crate")).farm.seeds.tomato).toBe(FINDS.crateSeeds);
+    expect(act(lying("crate")).farm.seeds.tomato).toBe(field().farm.seeds.tomato + FINDS.crateSeeds);
   });
 
   test("with a branch, mends a damaged wall all the way at once", () => {
@@ -82,6 +99,13 @@ test("each morning two or three things lie on free open ground, mushrooms by the
     expect(finds.length).toBeLessThanOrEqual(FINDS.most);
     expect(nextId).toBe(bareFarm().nextId + finds.length);
     for (const find of finds) expect(isBuildableGround(squareAt(find) ?? -1, false, BUILD_CLEARANCE)).toBe(true);
+  }
+});
+
+test("nothing lies within reach of the notice board, so one E never both reads it and picks a find up", () => {
+  for (let seed = 1; seed < 2000; seed += 1) {
+    const { finds } = placeFinds({ ...bareFarm(), random: seed * 7907 });
+    for (const find of finds) expect(distance(find, NOTICE_BOARD)).toBeGreaterThan(KITCHEN_REACH + FINDS.reach);
   }
 });
 

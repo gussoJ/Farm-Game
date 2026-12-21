@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
-import { type CraftedWeapon, NO_CROPS, type Player, type Recipe, total, type World } from "./state";
+import { type CraftedWeapon, NO_CROPS, NO_OUTFIT, type Player, type Recipe, total, type World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
 
@@ -10,15 +10,14 @@ const plenty = { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 };
 const craft = (recipe: Recipe) => ({ type: "craft", recipe }) as const;
 
 describe("the workbench", () => {
-  test("turns whole crops into a weapon that both players can hold", () => {
+  test("turns the farm's whole crops into a weapon for the player who made it, not for the partner", () => {
     const after = applyAction(testWorld({ farm: { crops: plenty }, one: atBench }), 0, craft("crossbow"));
 
     expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0, blunderbuss: 0 });
     expect(after.farm.crops).toEqual({ ...plenty, carrot: plenty.carrot - CROSSBOW.levels[0].cost.carrot });
     expect(after.events).toEqual([{ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }]);
-    for (const slot of [0, 1] as const) {
-      expect(playerIn(applyAction(after, slot, { type: "tool", tool: "crossbow" }), slot).tool).toBe("crossbow");
-    }
+    expect(playerIn(applyAction(after, 0, { type: "tool", tool: "crossbow" }), 0).tool).toBe("crossbow");
+    expect(applyAction(after, 1, { type: "tool", tool: "crossbow" })).toBe(after);
   });
 
   test.each(["crossbow", "mortar", "blunderbuss"] as const)("upgrades the %s to its last level, and then takes no more crops", (weapon: CraftedWeapon) => {
@@ -132,6 +131,47 @@ describe("shooting", () => {
 
     expect(after.events).toEqual([{ type: "empty", slot: 0 }]);
     expect(run(after, 1).farm.byproducts).toEqual(byproducts);
+  });
+
+  test("the last round spent hands over to the Seed Shooter, and the held trigger goes on with it", () => {
+    const held = applyAction(armed({ tool: "crossbow" }, { byproducts: { carrot: 1, tomato: 0, pumpkin: 0, mushroom: 0 } }), 0, { type: "shoot", down: true });
+
+    const after = run(held, CROSSBOW.levels[0].cooldown + 0.1);
+
+    expect(playerIn(after, 0).tool).toBe("shooter");
+    expect(after.events.filter(({ type }) => type === "shot").map((shot) => "weapon" in shot && shot.weapon)).toEqual(["crossbow", "shooter"]);
+  });
+
+  test("a click with an empty weapon fires the Seed Shooter instead, and the empty weapon cannot be taken up again", () => {
+    const dry = { carrot: 0, tomato: 9, pumpkin: 9, mushroom: 0 };
+
+    const after = run(tap(armed({ tool: "crossbow" }, { byproducts: dry })), 0.1);
+
+    expect(playerIn(after, 0).tool).toBe("shooter");
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", weapon: "shooter" }));
+    expect(applyAction(after, 0, { type: "tool", tool: "crossbow" })).toBe(after);
+    const restocked = { ...after, farm: { ...after.farm, byproducts: { ...dry, carrot: 1 } } };
+    expect(playerIn(applyAction(restocked, 0, { type: "tool", tool: "crossbow" }), 0).tool).toBe("crossbow");
+  });
+
+  test("each player shoots their own ammunition and holds only the weapons they made themselves", () => {
+    const mine = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0, outfit: NO_OUTFIT };
+    const none = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
+    const before = testWorld({ farm: { ...QUIET_NIGHT, ...none, second: mine }, one: origin, two: { ...away, tool: "crossbow" } });
+
+    expect(applyAction(before, 0, { type: "tool", tool: "crossbow" })).toBe(before);
+    const after = run(applyAction(before, 1, { type: "shoot", down: true }), 0.1);
+
+    expect(after.farm.second.byproducts.carrot).toBe(4);
+    expect(after.farm.byproducts).toEqual(none.byproducts);
+    expect(after.events).toContainEqual(expect.objectContaining({ type: "shot", slot: 1, weapon: "crossbow" }));
+  });
+
+  test("a weapon made at the workbench goes to the player who made it, and so does the byproduct of their harvest", () => {
+    const after = applyAction(testWorld({ farm: { crops: plenty }, two: atBench }), 1, craft("crossbow"));
+
+    expect(after.farm.second.weapons.crossbow).toBe(1);
+    expect(after.farm.weapons.crossbow).toBe(0);
   });
 
   test("a seed stops in the first slug, a bolt goes through all of them, once each", () => {

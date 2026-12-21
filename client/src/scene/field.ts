@@ -36,6 +36,13 @@ const GROWN_HEAD_START = 0.09;
 const SHIVER = { turn: 0.12, rate: 38, seconds: 0.15 } as const;
 /** Sparks a second off a golden crop. */
 const GOLDEN_SPARKS = 2.2;
+/** Seconds a crop takes to look whole again once nothing eats it, as the meal stays with the slug. */
+const BITE_FADE_SECONDS = 1;
+
+/** How eaten a crop looks: what the slug on it has eaten, or `eaten` null and fading back to whole. */
+export function bittenNow(bitten: number, eaten: number | null, seconds: number): number {
+  return eaten === null ? Math.max(0, bitten - seconds / BITE_FADE_SECONDS) : Math.max(bitten, Math.min(1, eaten));
+}
 
 /** One tile of plowed soil: three rounded ridges with rough, hand-dug edges. */
 function furrows(): BufferGeometry {
@@ -115,7 +122,7 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
     ground.setXYZW(index, EMPTY_TILE.soil, 0, 0, hash(index, 11));
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0, eaten: null as number | null };
   });
 
   function placeCrop(drawn: (typeof tiles)[number], { crop, quality }: { readonly crop: CropId; readonly quality: Quality | null }, stage: GrowthStage, tile: number): void {
@@ -136,10 +143,10 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
       const drawn = tiles[tile];
       if (drawn) drawn.shiver = SHIVER.seconds;
     },
-    /** A slug has eaten `share` of this crop, from 0 to 1. Bites stay until the crop is gone. */
+    /** A slug has eaten `share` of this crop, from 0 to 1. Call every frame while it eats; the bites fade after. */
     bite(tile: number, share: number): void {
       const drawn = tiles[tile];
-      if (drawn) drawn.bitten = Math.max(drawn.bitten, Math.min(1, share));
+      if (drawn) drawn.eaten = share;
     },
     update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
       const ease = 1 - Math.exp(-SOAK_RATE * seconds);
@@ -156,6 +163,8 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
         drawn.compost += (Number(tile.composted) - drawn.compost) * settle;
         soil.setColorAt(index, soilColor(drawn.level, drawn.wetness, color));
         ground.setXYZW(index, drawn.level, drawn.compost, drawn.wetness, hash(index, 11));
+        drawn.bitten = bittenNow(drawn.bitten, drawn.eaten, seconds);
+        drawn.eaten = null;
         if (!tile.crop) {
           Object.assign(drawn, { look: "", bitten: 0 });
           return;
