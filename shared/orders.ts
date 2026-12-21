@@ -1,9 +1,9 @@
 // Special orders: a named customer offers another order each morning, with a wish. Met, it pays half again and brings a gift;
 // missed, it costs only the streak. And the rewards for every third full order in a row.
-import { DISH_IDS, fullPrice, orderFor } from "./economy";
+import { DISH_IDS, fullPrice, isOrderMet, orderFor } from "./economy";
 import { nextRandom } from "./random";
 import { type BlueprintId, type DefenseId, type DishCounts, type Farm, type Gift, type GameEvent, isWeaponHolder, type Slot, type Special, type Wish, type World } from "./state";
-import { BLUEPRINTS, DEFENSES, DISH_FROM_DAY, MAX_RAISES, QUALITY, SPECIAL, STREAK_REWARDS, VAN_ARRIVES } from "./tuning";
+import { BLUEPRINTS, DAY_SECONDS, DEFENSES, DISH_FROM_DAY, MAX_RAISES, QUALITY, SPECIAL, STREAK_REWARDS } from "./tuning";
 
 const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];
 const DEFENSE_IDS = Object.keys(DEFENSES) as readonly DefenseId[];
@@ -76,16 +76,21 @@ export function chooseOrder(world: World, slot: Slot, special: boolean): World {
 /** A dish going into the crate: one of plain crops spoils a wish for all good or better. */
 export function noteDelivery(farm: Farm, bonus: number): Farm["special"] {
   const { special } = farm;
-  return special && farm.takingSpecial && bonus < QUALITY.bonus.good ? { ...special, spoiled: true } : special;
+  return special && farm.takingSpecial && special.wish === "fine" && bonus < QUALITY.bonus.good ? { ...special, spoiled: true } : special;
+}
+
+/** Noon has passed without the whole order in the crate: a wish for it by noon can no longer come true. */
+export function passNoon(farm: Farm): Farm {
+  const { special } = farm;
+  const isLate = farm.phase === "day" && DAY_SECONDS - farm.secondsLeft >= SPECIAL.earlySeconds && !isOrderMet(farm);
+  return special && farm.takingSpecial && special.wish === "early" && !special.spoiled && isLate ? { ...farm, special: { ...special, spoiled: true } } : farm;
 }
 
 /** Whether the customer's wish came true, with the order full. */
 export function isWishMet(farm: Farm): boolean {
   const { special } = farm;
   if (!special) return false;
-  if (special.wish === "fine") return !special.spoiled;
-  if (special.wish === "early") return (farm.report.vanComes ?? VAN_ARRIVES) <= SPECIAL.earlySeconds;
-  return farm.crate.feast > 0;
+  return special.wish === "feast" ? farm.crate.feast > 0 : !special.spoiled;
 }
 
 function giveGift(farm: Farm, gift: Gift): Farm {

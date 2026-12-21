@@ -59,6 +59,11 @@ export function payNow(farm: Farm, dish: DishId, bonus = 0): number {
   return isOpen ? Math.round(fullPrice(farm, dish) * (1 + bonus) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
 }
 
+/** What a dish put in the crate now earns: in full when the van comes, or what it pays at once once it is here. */
+export function crateWorth(farm: Farm, dish: DishId, bonus = 0): number {
+  return vanIsHere(farm) ? payNow(farm, dish, bonus) : Math.round(fullPrice(farm, dish) * (1 + bonus));
+}
+
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
   return DISH_IDS.every((dish) => crate[dish] >= order[dish]);
 }

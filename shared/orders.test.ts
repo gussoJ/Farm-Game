@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { orderFor, sendVanOff } from "./economy";
 import { isWishMet, ownedByBoth, specialFor, streakReward } from "./orders";
-import { type Farm, NO_DISHES, NO_LAND, type Special } from "./state";
-import { testWorld } from "./testWorld";
-import { DAY_SECONDS, DISHES, MAX_ORDER, MAX_ORDER_WITH_LAND, SPECIAL, VAN_ARRIVES } from "./tuning";
+import { type Farm, NO_DISHES, NO_LAND, type Special, type World } from "./state";
+import { run, testWorld } from "./testWorld";
+import { DAY_SECONDS, DISHES, KITCHEN, MAX_ORDER, MAX_ORDER_WITH_LAND, SPECIAL } from "./tuning";
 
 const total = (order: Farm["order"]) => Object.values(order).reduce((sum, count) => sum + count, 0);
 const EVERY = { south: true, east: true, west: true, north: true } as const;
@@ -28,6 +28,8 @@ describe("orders and land", () => {
 
 describe("a special order", () => {
   const special: Special = { customer: "Old Tom", wish: "fine", order: { ...NO_DISHES, pie: 2 }, gift: { kind: "blueprint", blueprint: "rapid" }, spoiled: false };
+  const deliver = { type: "interact", down: true, tile: null, dish: null } as const;
+  const plainPieInHand = { one: { x: KITCHEN.crate.x, z: KITCHEN.crate.z + 0.9, carrying: { dish: "pie", cooked: true, bonus: 0 } } } as const;
   const day = (farm: Partial<Farm> = {}) => testWorld({ farm: { phase: "day", day: 5, order: { ...NO_DISHES, soup: 2 }, special, ...farm } });
 
   test("is offered from day three", () => {
@@ -57,12 +59,16 @@ describe("a special order", () => {
     expect([kitchen.blueprints, kitchen.outfit.blueprints, kitchen.second.outfit.blueprints]).toEqual([["bigPot"], [], []]);
   });
 
-  test("a wish for it by noon needs the van to come early, before the middle of the day", () => {
+  test("a wish for it by noon needs the whole order in the crate by the middle of the day, plain or not", () => {
     const early = { ...special, wish: "early" } as const;
-    const vanAt = (vanComes: number | null) => isWishMet(day({ special: early, report: { ...testWorld().farm.report, vanComes } }).farm);
-    expect(vanAt(null)).toBe(false);
-    expect(vanAt(VAN_ARRIVES)).toBe(false);
-    expect(vanAt(DAY_SECONDS / 2)).toBe(true);
+    const atNoon = (crate: Farm["crate"]) => run(day({ takingSpecial: true, special: early, order: special.order, crate, secondsLeft: DAY_SECONDS - SPECIAL.earlySeconds + 0.5 }), 1);
+    const settled = (world: World) => sendVanOff(world).farm.report.orderMet;
+    const late = atNoon({ ...NO_DISHES, pie: 1 });
+
+    expect(settled(atNoon(special.order))).toBe(true);
+    expect(settled({ ...late, farm: { ...late.farm, crate: special.order } })).toBe(false);
+    const plainPie = testWorld({ farm: { day: 5, special: early, takingSpecial: true, order: special.order }, ...plainPieInHand });
+    expect(isWishMet(applyAction(plainPie, 0, deliver).farm)).toBe(true);
   });
 
   test("a dish of plain crops spoils the wish: no pay, no gift, and the streak ends", () => {

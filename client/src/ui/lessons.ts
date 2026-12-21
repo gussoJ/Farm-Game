@@ -1,6 +1,5 @@
 import { canAfford } from "../../../shared/crafting";
-import { vanHasLeft } from "../../../shared/bell";
-import { isOrderMet } from "../../../shared/economy";
+import { isOrderMet, vanIsHere } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
@@ -115,8 +114,8 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     return isWeapon(tool) ? line("shoot", "Click", "Hold to shoot") : line("shoot", "3", "Take the Seed Shooter");
   },
   dodge: (view, self) => (hungry(view).some((enemy) => distance(enemy, self) < DODGE_CLOSE) ? line("dodge", "Space", "Dodge out of the way") : null),
-  // Taught once the van has gone, when there is nothing left to wait for.
-  bell: (view, self) => (vanHasLeft(view) && !self.ready ? line("bell", "N", "Ready for night. Or ring the bell", spot(WELL)) : null),
+  // Taught once the van has paid for the whole order, when there is nothing left to wait for.
+  bell: (view, self) => (vanIsHere(view) && isOrderMet(view) && !self.ready ? line("bell", "N", "Ready for night. Or ring the bell", spot(WELL)) : null),
   ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
   finds(view, self) {
     const find = nearest(self, view.finds);

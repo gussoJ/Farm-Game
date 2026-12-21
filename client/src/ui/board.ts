@@ -44,8 +44,8 @@ export function forecastWords(tonight: NightView | null): { readonly text: strin
 export function vanWords(view: View, secondsLeft: number): string {
   const van = vanStatus(view.phase, secondsLeft, vanHasLeft(view), vanArrives(view));
   const tip = isOrderMet(view) ? `A tip of ${tipFor(view)} is on its way` : `A full order by then earns a tip of ${tipFor(view)}`;
-  if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)}. ${tip}`;
-  if (van.kind === "here") return `The van pays ${van.percent}% of the price now, and leaves in ${clockText(van.seconds)}`;
+  if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)} and pays in full for every dish in the crate. ${tip}`;
+  if (van.kind === "here") return `Every dish handed over now earns ${van.percent}% of its price, until the van leaves in ${clockText(van.seconds)}`;
   return "The van has gone. A new order comes in the morning";
 }
 

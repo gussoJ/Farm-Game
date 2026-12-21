@@ -1,6 +1,6 @@
 import { vanHasLeft } from "../../shared/bell";
 import { type Interaction, interactionFor } from "../../shared/actions";
-import { payNow, vanIsHere } from "../../shared/economy";
+import { crateWorth, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
@@ -94,9 +94,9 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "deliver": {
       if (!player.carrying) return tap("Deliver");
-      const pay = payNow(worldOf(view).farm, player.carrying.dish);
       if (vanHasLeft(view)) return tap("Put it in the crate. No pay now");
-      return tap(vanIsHere(view) ? `Hand it over for ${pay}` : "Put it in the crate");
+      const pay = crateWorth(worldOf(view).farm, player.carrying.dish, player.carrying.bonus);
+      return tap(vanIsHere(view) ? `Hand it over for ${pay}` : `Put it in the crate: ${pay} when the van comes`);
     }
   }
 }

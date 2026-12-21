@@ -86,7 +86,7 @@ export interface Special {
   /** The order not being taken: the special's own until the players take it, then the regular one, so they can switch back. */
   readonly order: DishCounts;
   readonly gift: Gift;
-  /** A dish of plain crops went in the crate, so a wish for all good or better cannot be met. */
+  /** The wish cannot come true any more: a dish of plain crops went in the crate, or noon passed before the order was full. */
   readonly spoiled: boolean;
 }
 /** A player holding E over an overgrown tile. */
@@ -464,7 +464,7 @@ export interface Report {
   readonly orderMet: boolean | null;
   /** The streak ended in a raise. */
   readonly raised: boolean;
-  /** Seconds into the day when the van comes early for a full order. Null: it comes at its usual time. */
+  /** Seconds into the day when the van came early for a full order, in farms saved before it stopped doing so. Null: its usual time. */
   readonly vanComes: number | null;
   /** Seconds into the day when the van took the order and drove off. Null until then. */
   readonly vanLeaves: number | null;
