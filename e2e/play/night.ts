@@ -50,7 +50,8 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
     const spot = squareCenter(square);
     return {
       key: `wall ${way} ${square}`,
-      to: insideOf(way, INSIDE + 0.8),
+      // Walking to the wall's own square, not to the waiting spot, which is out of building reach of the squares by the gap.
+      to: spot,
       near: BUILD_REACH - 1,
       act: async (hands) => {
         if (await hands.take("wall", "build")) await hands.click(spot);
