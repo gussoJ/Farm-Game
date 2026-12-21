@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import { type DishId, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
+import { type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
@@ -79,6 +79,8 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */
   readonly onPickRecipe: (recipe: Recipe) => void;
+  /** Makes a glue trap or shell wall at the workbench. */
+  readonly onMakeGadget: (gadget: Gadget) => void;
   /** Buys land, once E has been held at its sign. */
   readonly onBuyLand: (land: LandId) => void;
   /** Aborted when the player leaves the farm. */
@@ -161,12 +163,12 @@ function createPartnerSign(code: string) {
 }
 
 /** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, the recipes or the workbench. */
-function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }: Options) {
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget }: Options) {
   const tray = element("#tray", HTMLElement);
   const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
-  const drawBench = createBench(onPickRecipe);
+  const drawBench = createBench(onPickRecipe, onMakeGadget);
   const drawFace = onChange<string>((face) => {
     for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
   });

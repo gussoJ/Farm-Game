@@ -198,6 +198,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onBuyLand: (land) => {
         act({ type: "buyLand", land });
       },
+      onMakeGadget: (gadget) => {
+        act({ type: "makeGadget", gadget });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
