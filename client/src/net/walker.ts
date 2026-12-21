@@ -72,6 +72,21 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       return state.roll > 0 ? "remembered" : "rolled";
     },
 
+    /**
+     * A spring stock's shot along `angle`: sent as a move, so the throw back is shown at once and the server times it the
+     * same. False if no throw can start now: in a dodge or a throw, or down.
+     */
+    spring(angle: number, at: number): boolean {
+      const { state } = now(at);
+      if (state.roll > 0 || state.hp === 0) return false;
+      seq += 1;
+      const move: Move = { ...rollDirection(STANDING, angle + Math.PI), seq, roll: true, sprint, thrown: true };
+      const after = prediction.plan(move, at, solids);
+      send({ type: "spring", seq, angle, sprint, after });
+      go(keys, false, at);
+      return true;
+    },
+
     /** Our own shot pushed us back. */
     kick: (by: Point, at: number): void => { prediction.kick(by, at); },
 

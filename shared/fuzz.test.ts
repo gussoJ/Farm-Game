@@ -133,11 +133,14 @@ function urgent({ players }: World, { slot, carrying }: Player): Point | undefin
   return players.find((each) => each.slot !== slot && each.hp === 0);
 }
 
+const NONSENSE = ["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "sowThorn", "win"] as const;
+
 /** Nonsense a broken or hostile client might send. */
-function nonsense(dice: Dice): unknown {
+function nonsense(dice: Dice, types: readonly [string, ...string[]] = NONSENSE): unknown {
   const junk = () => dice.pick<unknown>([-1, 0, 0.5, 1e9, 1e300, NaN, null, "wall", "__proto__", [], {}, true]);
-  const type = dice.pick(["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "sowThorn", "win"]);
-  return { type, x: junk(), z: junk(), seq: junk(), angle: junk(), distance: junk(), tool: junk(), tile: junk(), crop: junk(), count: junk(), down: junk(), dish: junk(), recipe: junk(), item: junk(), square: junk(), tech: junk(), ready: junk() };
+  const type = dice.pick(types);
+  const odd = { after: junk(), sprint: junk() };
+  return { type, x: junk(), z: junk(), seq: junk(), angle: junk(), distance: junk(), tool: junk(), tile: junk(), crop: junk(), count: junk(), down: junk(), dish: junk(), recipe: junk(), item: junk(), square: junk(), tech: junk(), ready: junk(), ...(type === "spring" && odd) };
 }
 
 /** Something a player could plausibly do here, whether or not the rules allow it right now. */
@@ -271,8 +274,9 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
 /** Plays several days of two players doing random things, checking everything on the way. */
 function play(seed: number): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
-  // Its own stream, so the outfits leave every other choice as it was.
-  let world = randomWorld(dice, createDice(seed * 104_729));
+  // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
+  const kits = createDice(seed * 104_729);
+  let world = randomWorld(dice, kits);
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -292,6 +296,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
       if (tick % 5 === slot) said.push({ type: "move", x: toward(goal.x - player.x), z: toward(goal.z - player.z), seq: tick });
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
       if (dice.chance(0.05)) said.push(nonsense(dice));
+      if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -344,8 +349,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  // shortcut: the spring stock's throw is not built yet, so nothing throws; take it out of here when it is.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "thrown", ...notYet]);
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

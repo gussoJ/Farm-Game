@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { movePlayers } from "./movement";
+import { hurtPlayers } from "./past";
 import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
 import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, MORTAR, POISE, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -179,6 +181,69 @@ describe("the blunderbuss's slug shot", () => {
 
     expect(hurt("slugShot")).toEqual([11]);
     expect(new Set(hurt())).toEqual(new Set([10, 11, 12]));
+  });
+});
+
+describe("the blunderbuss's spring stock", () => {
+  const aim = Math.PI / 4;
+  const sprung = (one: Partial<Player> = {}, farm: Partial<Farm> = {}) => armed({ tool: "blunderbuss", x: 2, z: -6, ...one }, farm, "springStock");
+  const spring = (world: World, seq = 1) => applyAction(world, 0, { type: "spring", seq, angle: aim });
+  /** Players move and the fight goes on, tick by tick. */
+  const ticks = (start: World, count: number) => {
+    let now = start;
+    for (let each = 0; each < count; each += 1) now = stepCombat({ ...now, players: movePlayers(now.players, TICK) }, TICK);
+    return now;
+  };
+
+  test("fires the cone and throws the shooter 2.5 m back, away from the aim, for one pumpkin top", () => {
+    const after = ticks(spring(sprung()), ROLL.ticks);
+
+    const thrown = playerIn(after, 0);
+    expect(ofType(after, "shot")).toEqual([expect.objectContaining({ weapon: "blunderbuss", angle: aim })]);
+    expect(ofType(after, "thrown")).toEqual([expect.objectContaining({ slot: 0, angle: aim, meters: BLUEPRINT_EFFECTS.springStockMeters })]);
+    expect(after.farm.byproducts.pumpkin).toBe(ammo.pumpkin - 1);
+    expect(Math.hypot(thrown.x - 2, thrown.z + 6)).toBeCloseTo(BLUEPRINT_EFFECTS.springStockMeters);
+    expect(Math.atan2(-6 - thrown.z, 2 - thrown.x)).toBeCloseTo(aim);
+  });
+
+  test("costs no stamina, kicks nothing more, and nothing can hurt the shooter in its first ticks", () => {
+    const flying = ticks(spring(sprung()), 3);
+    const hazard = { ...playerIn(flying, 0), radius: 1, damage: 30, by: 9, angle: 0 };
+
+    const hit = hurtPlayers(flying, [hazard]);
+
+    expect(playerIn(flying, 0)).toMatchObject({ stamina: playerIn(sprung(), 0).stamina, knock: { x: 0, z: 0 } });
+    expect(playerIn(hit, 0).hp).toBe(playerIn(flying, 0).hp);
+    expect(ofType(flying, "rolled")).toEqual([]);
+  });
+
+  test("does nothing without the blueprint, without a pumpkin top, or long before the blunderbuss is ready", () => {
+    const plain = armed({ tool: "blunderbuss", x: 2, z: -6 });
+
+    for (const world of [plain, sprung({}, { byproducts: { ...ammo, pumpkin: 0 } }), sprung({ cooldown: 0.5 })]) {
+      expect(spring(world)).toBe(world);
+    }
+  });
+
+  test("a held trigger never fires it: each shot comes with its throw", () => {
+    const held = applyAction(sprung(), 0, { type: "shoot", down: true });
+
+    expect(ofType(ticks(held, 40), "shot")).toEqual([]);
+  });
+
+  test("sent a little early it still fires, and the time it came early is added to the next wait", () => {
+    const early = spring(sprung({ cooldown: 0.15 }));
+
+    expect(ofType(early, "shot")).toHaveLength(1);
+    expect(playerIn(early, 0).cooldown).toBeCloseTo(BLUNDERBUSS.levels[0].cooldown + 0.15);
+  });
+
+  test("sent over and over, it fires no faster than the blunderbuss always did", () => {
+    let world = sprung({}, { byproducts: { ...ammo, pumpkin: 99 } });
+    for (let tick = 0; tick < 4 * TICK_HZ; tick += 1) world = ticks(spring({ ...world, events: [] }, tick + 1), 1);
+
+    const fired = 99 - world.farm.byproducts.pumpkin;
+    expect(fired).toBeLessThanOrEqual(Math.ceil(4 / BLUNDERBUSS.levels[0].cooldown) + 1);
   });
 });
 

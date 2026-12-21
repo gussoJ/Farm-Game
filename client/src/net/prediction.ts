@@ -20,9 +20,10 @@ export interface Predicted {
 
 const lerp = (from: Point, to: Point, t: number): Point => ({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });
 
-const waiting = ({ seq, x, z, roll, sprint, after }: Move, sprinting: boolean): QueuedMove => ({
+const waiting = ({ seq, x, z, roll, sprint, after, thrown }: Move, sprinting: boolean): QueuedMove => ({
   ...{ seq, x, z, roll, sprint: sprint ?? sprinting },
   ...(after !== undefined && { after }),
+  ...(thrown && { thrown }),
 });
 
 /** The server's word is from past the moment our next move began, which it will go back to when that move arrives. */

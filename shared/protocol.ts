@@ -113,6 +113,15 @@ function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Acti
   return { type, x, z, seq, ...extra };
 }
 
+/** A spring stock's shot: an aim, and a number and timing like any move. */
+function parseSpring(fields: Record<string, unknown>): Action | null {
+  const { angle, seq } = fields;
+  const extra = optional(fields);
+  if (!extra || !isNumber(angle) || Math.abs(angle) > Math.PI || !isWhole(seq)) return null;
+  const { sprint, after } = extra;
+  return { type: "spring", angle, seq, ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+}
+
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
@@ -124,6 +133,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "move":
     case "roll":
       return parseMove(type, fields);
+    case "spring":
+      return parseSpring(fields);
     case "aim":
       if (!isNumber(angle) || Math.abs(angle) > Math.PI) return null;
       return isNumber(distance) && distance >= 0 ? { type, angle, distance, ...extra } : null;

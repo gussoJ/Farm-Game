@@ -6,7 +6,7 @@ import { solidsOf } from "../../../shared/structures";
 import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
 import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { GEAR_EFFECTS, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
+import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
 
 const FRAME_MS = 1000 / 60;
@@ -15,8 +15,10 @@ const STOP = { x: 0, z: 0 } as const;
 const RIGHT = { x: 1, z: 0 } as const;
 const OPEN = { x: 2.5, z: -5 } as const;
 const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
+/** Where a spring stock is aimed in these tests: up the screen, so it throws the shooter down it. */
+const SPRING_AIM = -Math.PI / 2;
 
-type Key = readonly [atMs: number, key: MoveInput | "roll" | "shift" | "unshift"];
+type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift"];
 
 interface Options {
   readonly from?: Point;
@@ -60,6 +62,7 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
       for (const each of [walker, alone]) {
         if (key === "roll") answers.push(each.roll(Math.PI / 2, now));
+        else if (key === "spring") each.spring(SPRING_AIM, now);
         else if (key === "shift" || key === "unshift") each.setSprint(key === "shift", now);
         else each.press(key, now);
       }
@@ -241,5 +244,29 @@ describe("boots, predicted at 80 ms ping with jitter", () => {
     expect(error(muddy.path)).toBeLessThan(1e-6);
     expect(slowed.server.x).toBeLessThan(plain.server.x - 0.3);
     expect(muddy.server.x).toBeCloseTo(plain.server.x, 6);
+  });
+});
+
+describe("a spring stock's throw, predicted at 80 ms ping with jitter", () => {
+  const springy: Partial<Farm> = {
+    weapons: { crossbow: 0, mortar: 0, blunderbuss: 1 },
+    byproducts: { carrot: 0, tomato: 0, pumpkin: 5, mushroom: 0 },
+    outfit: { ...NO_OUTFIT, blueprints: ["springStock"], fitted: { ...NO_OUTFIT.fitted, blunderbuss: "springStock" } },
+  };
+
+  test("throws the shooter 2.5 m back from the aim and needs no correction", () => {
+    for (const offset of [0, 13, 31]) {
+      const { path, server } = play([[100, "spring"]], 1500, { delay: jittery, offset, farm: springy, start: { tool: "blunderbuss" } });
+
+      expect(error(path)).toBeLessThan(1e-6);
+      expect(server.z).toBeCloseTo(OPEN.z + BLUEPRINT_EFFECTS.springStockMeters);
+    }
+  });
+
+  test("walks on after the throw with the keys held, and still needs no correction", () => {
+    const { path, server } = play([[0, RIGHT], [300, "spring"], [900, STOP]], 2000, { delay: jittery, offset: 13, farm: springy, start: { tool: "blunderbuss" } });
+
+    expect(error(path)).toBeLessThan(1e-6);
+    expect(server.x).toBeGreaterThan(OPEN.x + 1);
   });
 });

@@ -128,8 +128,8 @@ export interface QueuedMove extends MoveInput {
   readonly sprint: boolean;
   /** Ticks into the move before it at which this one began on the client, so both sides start it at the same moment. */
   readonly after?: number;
-  /** The aim of a spring stock's shot, which throws the player back the other way as this move begins. */
-  readonly thrown?: number;
+  /** A spring stock's throw, back along `x` and `z`, instead of a dodge. */
+  readonly thrown?: boolean;
 }
 
 export interface Tile {
@@ -588,6 +588,8 @@ export interface Player extends Point {
   readonly rest: number;
   /** How many ticks into a dodge, from 1 to ROLL.ticks, in the direction of `input`. 0 means not dodging. */
   readonly roll: number;
+  /** The dodge under way is a spring stock's throw: shorter, free, and no tumble. */
+  readonly thrown: boolean;
   /** Moves and dodges that arrived early or during a dodge, started in order as soon as each may. */
   readonly queued: readonly QueuedMove[];
   /** Part of a tick this player's moves are behind the server's clock, from starting a move between ticks. Below 1. */
@@ -977,6 +979,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     stamina: STAMINA.max,
     rest: 0,
     roll: 0,
+    thrown: false,
     queued: [],
     safe: 0,
     knock: { x: 0, z: 0 },

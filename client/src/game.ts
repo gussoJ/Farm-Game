@@ -40,7 +40,8 @@ const looks = (player: Player, farm: View) => {
     weapons: farm.weapons,
     bigCan: farm.tech.bigCan > 0,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
-    rolling: roll > 0,
+    // A spring stock's throw flings the farmer back without a tumble.
+    rolling: roll > 0 && !player.thrown,
     dodge: rollStage(player),
     sprinting: isSprinting(player),
     safe: isSafe(player),
@@ -263,6 +264,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     const own = client.view();
     if (!isWeapon(tool) || !own) return;
+    // A spring stock's shot goes as a move, so its throw is shown at once; none can start mid-dodge.
+    if (isSprung(own, tool) && walker?.spring(angle, now) !== true) return;
     const aimDistance = aim ? Math.hypot(aim.x - x, aim.z - z) : self.aimDistance;
     const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
     for (const event of events) {
