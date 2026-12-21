@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 3f, running** as the workflow `phase-3-polish` (started 2026-12-20; the owner said to carry on holding nothing back). Then step 4. Change this line every time a step is finished.
+**Now at: step 4, running** as the workflow `phase-4-release` (started 2026-12-20 after the polish went live; see "Step 4 as it is being run"). Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -50,22 +50,22 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 
 | Branch | Holds | State at the pause |
 |---|---|---|
-| `m3-defense` | M3 | **live now** |
+| `m3-defense` | M3 | was live until 2026-12-19 |
 | `phase-1` | phase 1 | built; goes live together with phase 2 |
 | `phase-2` | phases 1 and 2 with the final night tuning | 10f9778; waits for `p2-fixes` |
 | `p2-fixes` | `phase-2` plus the fixes of all 30 review findings; the branch the first release is built on | aac11c7 plus whatever the sprint's spitter work added; at aac11c7 types and lint were clean and 1146 unit tests passed; never run in a browser |
 | `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
-| `phase-3` | phase 3, joined | 684cfa9; 1173 unit tests passed at the join; lacks the last 3 commits of `phase-2` and all the fixes |
-| `phase-4` | phase 4 rules joined with phase 3 | 56c6db5; 1216 unit tests pass |
+| `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | **live now**, 83610ea plus the documents; 1320 unit tests |
+| `phase-4` | phase 4 rules joined with an early phase 3 | 56c6db5; step 4 joins the live `phase-3` into it first |
 | `p4-combat`, `p4-interface`, `p4-land` | the three unfinished parts of phase 4 | see `docs/handoff/phase-4-parts.md` |
 | `p4-models` | pictures, sounds and icons of phase 4 | 47116b7; finished; 1195 tests pass there |
 | `roadmap` | every document | this branch |
 | everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
 
-**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is M3.
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 3 with its polish (`phase-3` at 83610ea, since 2026-12-20).
 
-**Saves:** live farms are version 3. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+**Saves:** live farms are version 5. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
 
 **Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
 
@@ -229,7 +229,7 @@ All of step 3 happens in the worktree of `phase-3`.
 
 **Step 3f as it is being run (2026-12-20, Opus).** One workflow: a builder on `p3-polish` (the five small fixes, good crops at 3 points checked against the simulated pairs, the first-days table and day 1 filled with numbers and lesson days only, the play script's bots taught to compost, plant guards and harvest rows), then one agent reads the diff, runs every check and two play runs (from day 1 and from day 5) and merges `p3-polish` into `phase-3`, then a second critic. First run, cut off by the 5-hour limit after the builder committed the five small fixes (59f98d2), good crops at 3 points paying 40% more (935f2d5), day 1 with finds, tomato seeds and the compost lesson (b31e921), a van that settled the order never paying again (b057814), and a four-minute day with the van at two and a half minutes (1082cf6); its play-script work was left uncommitted in `e2e/play`. Resumed at 15:07 with the builder pointed at that branch to finish it. Going live is by hand after it, like step 2 (the pull request gussoJ/Farm-Game#7 then carries the polish too). The account moved to a Pro plan: its 5-hour window is small, so long runs get cut off by the limit and are resumed after it (see `.handoff/LOCAL.md`).
 
-- [ ] **3f. The critic's points** (it said "not yet, but close"). Do these before phase 4, on a branch `p3-polish` from `phase-3`, and release them like step 2.
+- [x] **3f. The critic's points** (it said "not yet, but close"). Do these before phase 4, on a branch `p3-polish` from `phase-3`, and release them like step 2.
   1. **Small fixes it listed, each clearly right:** in `client/src/ui/lessons.ts` the tired-soil lesson says "Compost it, or leave it empty a night" (planting another crop does not raise soil); in `client/src/ui/tileLine.ts` add "Rich soil would make it good" when a growing crop has its liked neighbor, is watered and its soil is below the top level, and rename soil level 2 from "Good soil" to "Dark soil"; the comments in `shared/tuning.ts` and `shared/hits.ts` that say the elite's golden seed "waits for phase 3" say phase 4; in `client/src/scene/buildPreview.ts` give the thornbush its ghost from the "Thornbush" model and remove the shortcut.
   2. **Quality is all or nothing.** `QUALITY.good` is 4 in `shared/tuning.ts`, but `docs/PHASE3.md` said 3. Every tile starts at soil level 2, so only level 3 can give a good crop, and a pair doing every visible right thing gets plain crops. Default: go back to good at 3 points, with a smaller good bonus if the simulated pairs earn too much, and keep 4 points for golden. Check it against the simulated pairs.
   3. **Day 1 is still thin** (the owner's first complaint). Day 1 is one soup with a minute to spare, nothing harvested, nothing to pick up; nights 1 and 2 have about six slugs and players stand still. Default, numbers and lesson days only: two or three finds on day 1 too (`newFarm` starts with `finds: []`), a few tomato seeds at the start so a liked pair is possible, the compost and neighbor lessons a day or two earlier (`FROM_DAY` in `client/src/ui/lessons.ts`), and the first-days table that `docs/handoff/sprint/day.md` planned. Leave nights and enemies alone.
@@ -237,7 +237,13 @@ All of step 3 happens in the worktree of `phase-3`.
   * Known low issues from step 3, for "Known gaps": a compost-ripened crop can show as a twin or golden on your own screen for one round trip; the header resends finds and thorns once a second; past about 45 thornbushes the garden stops drawing plants; E at the heap still composts in a fight; mushrooms are eaten at full health; a queued pick whose tile is gone picks the nearest ripe crop.
   * Owner checklist for phase 3: name each tile's soil level after watering, by day and at night; does a golden crop look and sound special; do the rising picking notes feel good; can a puffball burst be read in a fight; does owning your own weapons feel right, and does the player who does not harvest run short of ammunition.
 
+**How step 3f went (2026-12-20, Opus).** The builder finished on `p3-polish` (b17987b): good crops at 3 soil points paying 40% more (simulated pairs: +12.7% on average, +46% for careful ones, carrots only +1.1%), a four-minute day with the van at 2:30, day 1 with two or three finds, tomato seeds and the compost lesson, the bell lesson last, the five small fixes, and the play script's bots composting, planting a guard and harvesting rows. A second agent read the diff (nothing to fix), merged it into `phase-3` (83610ea) and ran every check: types, lint, 1320 unit tests, 15 end-to-end tests in one run, old saves, build, play runs from day 1 (idle 0 s; all six crops of day 2 good) and from day 5, no console errors. Deployed 2026-12-20 (server version ac0f1ece); a farm made on live phase 3 during the day opened with its day, money, stores and seeds; 15 live tests passed.
+
+The second critic said "not yet": (1) money is capped at the order: the van comes 6 s after the order is full and leaves on the next tick, so an extra dish pays only if it goes in before the last one the order asks for; the simulated pairs never run the clock and sell up to 10 dishes a day, so quality and prices were weighed in a game nobody can reach (the play runs earned about 32 coins a day); (2) nobody has played one farm from day 1 past day 2 (the day-5 run is a geared stand-in, which also keeps the day-1 order); (3) nights 1 and 2 are mostly waiting, with one spike on night 1. Seen again: shots at a spitter that did nothing, a player held back with nothing in the way, the "no room here" sign staying up 20 s at night, the bot failing to place a wall at dusk. Points 1 and 2 and its small fixes go into step 4. Point 3 is night tuning, which section 5 calls finished, so it waits for the owner (section 8, question 8).
+
 ### Step 4. Phase 4
+
+**Step 4 as it is being run (2026-12-20, Opus).** One workflow, `phase-4-release`, in this order: (1) join the live `phase-3` into `phase-4`; (2) on `phase-4`: the six problems of the rules review, weapon blueprints, boots and belts per player (the turret's, kitchen's and field's blueprints stay the farm's; shared money and materials pay, the buyer owns it), the version 6 upgrade from version 5 as the live game writes it, and the critic's small fixes; (3) on `phase-4`: the money cap (critic point 1): choose the rule, make the simulated pairs sell by the game's own rule and within what two players can cook in a day, and weigh the prices of quality, upgrades, land, blueprints and gear again; (4) the three parts, each in its own worktree after merging the new `phase-4`, each then read by a fresh reader and repaired once (the combat reader also reads the per-player blueprints and gear); (5) join the parts and `p4-models` on `phase-4` with the wiring; (6) every check of step 1f, the draw-call bench with all land bought, play runs from day 6 (two days) and one farm from day 1 to day 10 (critic point 2); (7) a critic. So 4a, 4b, 4b2 and 4c run inside it, in a different order from the boxes below (the base comes first, as `docs/handoff/phase-4-parts.md` asks). Going live (4e) is by hand after it, like step 2. If it was cut off: `.handoff/LOCAL.md` says how to resume it; otherwise look at `git log` of `phase-4` and the `p4-` branches and carry on by hand from the first part with no commits.
 
 - [ ] **4a. Finish the three parts** (own things is now live: the parts build on `phase-3` as it is, with weapon blueprints, boots and belts per player) (track B; may run beside steps 1 to 3). `docs/handoff/phase-4-parts.md` has each part's state and brief. One agent per part, in the part's own worktree. Tell each: the last commit on the branch is unfinished, unreviewed work that was saved when its builder was cut off; read `git log phase-4..HEAD` and `git diff phase-4...HEAD` first, keep what is sound, and finish the job.
   * **Done when**, for each part: types, lint and all unit tests pass on its branch, the tree is clean, and you have looked at its pictures.
@@ -321,6 +327,7 @@ Each has a default, so none of them stops the work.
 5. Keep two equipment slots, or add a third later? **Default:** two.
 6. `CLAUDE.md` was given three lines on 2026-12-18 that name this file, the guide and the roadmap. The owner may reword or remove them.
 7. The four older pull requests are still unmerged.
+8. Nights 1 and 2 are mostly waiting: in the play runs both players spent 53 to 55 of about 88 seconds with no enemy within 15 m, yet night 1 took a bot down to 10 health. Section 5 calls the night tuning finished. Retune the first two nights? **Default:** leave them until the owner has played them.
 
 ## 9. On another machine, or if the session's folders are gone
 
