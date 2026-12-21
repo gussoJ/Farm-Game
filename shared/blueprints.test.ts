@@ -6,7 +6,7 @@ import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
 import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, MORTAR, POISE, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -352,5 +352,32 @@ describe("nothing a blueprint does is free", () => {
     expect(playerIn(after, 0)).toMatchObject({ hp: 40, stamina: 20 });
     expect(ofType(after, "shot").length).toBeGreaterThan(0);
     expect(after.farm.byproducts).toEqual(usual.farm.byproducts);
+  });
+});
+
+describe("what each seat carries is its own", () => {
+  const bare = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: ammo, bigCan: 0, outfit: NO_OUTFIT };
+
+  test("a blueprint fights only for the seat that fitted it", () => {
+    const start = armed({ tool: "crossbow" }, { second: bare }, "twinBolts");
+    const partner = { ...start, players: start.players.map((each) => (each.slot === 1 ? { ...each, ...origin, tool: "crossbow" as const } : each)) };
+
+    expect(ofType(fight(tap(partner, 1), 0.1), "shot")).toHaveLength(1);
+    expect(ofType(fight(tap(partner, 0), 0.1), "shot")).toHaveLength(2);
+  });
+
+  test("the medic belt gets a partner up in 0.8 s with 30 health more, worn by the one who helps", () => {
+    const downed = { x: 1, z: origin.z, hp: 0 };
+    const medic = { ...NO_OUTFIT, gear: ["medic" as const], worn: { boots: null, belt: "medic" as const } };
+    const helping = (outfit: Partial<Farm>) => applyAction(testWorld({ farm: { ...QUIET_NIGHT, ...outfit }, one: downed, two: { ...origin } }), 1, { type: "interact", down: true, tile: null, dish: null });
+    const { seconds, extraHp } = GEAR_EFFECTS.medic;
+
+    const quick = helping({ second: { ...bare, outfit: medic } });
+    expect(playerIn(fight(quick, seconds - 0.1), 0).hp).toBe(0);
+    expect(playerIn(fight(quick, seconds + 0.1), 0).hp).toBe(Math.min(PLAYER_MAX_HP, REVIVED_HP + extraHp));
+
+    const wornByTheDowned = helping({ outfit: medic, second: bare });
+    expect(playerIn(fight(wornByTheDowned, seconds + 0.1), 0).hp).toBe(0);
+    expect(playerIn(fight(wornByTheDowned, REVIVE_SECONDS + 0.1), 0).hp).toBe(REVIVED_HP);
   });
 });
