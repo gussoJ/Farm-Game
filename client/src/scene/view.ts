@@ -19,7 +19,7 @@ const EDGE = { side: 4, back: 3, front: 5 } as const;
 const FENCE_OUT = FENCE_LINE.east - 18;
 
 /** The fence around everything owned, as the box that holds it. */
-function fenceAround(land: Owned): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
+export function fenceAround(land: Owned): { readonly west: number; readonly east: number; readonly north: number; readonly south: number } {
   const open = ZONES.filter(({ id }) => id === "home" || land[id]);
   return {
     west: Math.min(...open.map(({ minX }) => minX)) - FENCE_OUT,

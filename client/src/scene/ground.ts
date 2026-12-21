@@ -5,6 +5,7 @@ import { toonMaterial } from "../art/toon";
 import { EAST_FIELD } from "./land";
 import { BUYING_SECONDS, eased, lampsFor, MOST_LAMPS, pathsFor, wornFor } from "./layout";
 import { nightShade } from "./seeThrough";
+import { fenceAround } from "./view";
 
 export { distanceToPath, isOnField } from "./layout";
 
@@ -173,7 +174,8 @@ const PAINT = /* glsl */ `
   float meadow = hills(spot * 0.075);
   float fine = hills(spot * 0.9);
   // Three meadow tones in big soft shapes, darker toward the fence and the trees, lighter in the middle.
-  vec2 fromMiddle = abs(spot) / fenceHalf;
+  vec4 fence = mix(fenceBefore, fenceAfter, landChange);
+  vec2 fromMiddle = abs(spot - (fence.xy + fence.zw) * 0.5) / ((fence.zw - fence.xy) * 0.5);
   float outward = smoothstep(0.45, 1.15, max(fromMiddle.x, fromMiddle.y));
   vec3 grass = mix(grassColor, grassLight, cut(0.02, meadow - outward * 0.5 + fine * 0.05));
   grass = mix(grass, grassDark, cut(0.2, -meadow + outward * 0.55 + fine * 0.05));
@@ -232,6 +234,12 @@ export function createGround(): Ground {
   const paths = pair(WIDTH * PATH_PIXELS, DEPTH * PATH_PIXELS, paintPaths);
   const zones = pair(WIDTH, DEPTH, paintZones);
   const lampSpots = Array.from({ length: MOST_LAMPS }, () => NOWHERE.clone());
+  // The meadow darkens toward the fence around everything owned.
+  const fences = { before: { value: new Vector4() }, after: { value: new Vector4() } };
+  const boxOf = (land: Owned) => {
+    const { west, north, east, south } = fenceAround(land);
+    return new Vector4(west, north, east, south);
+  };
   const colors = {
     grassColor: PALETTE.grass,
     grassLight: mix(PALETTE.grass, PALETTE.gold, 0.34).getHex(),
@@ -253,7 +261,8 @@ export function createGround(): Ground {
     landChange: change,
     groundCorner: { value: new Vector2(PAINTED.minX, PAINTED.minZ) },
     groundSize: { value: new Vector2(WIDTH, DEPTH) },
-    fenceHalf: { value: new Vector2(FENCE_LINE.east, FENCE_LINE.south) },
+    fenceBefore: fences.before,
+    fenceAfter: fences.after,
     fieldArea: { value: new Vector4(EAST_FIELD.minX, EAST_FIELD.firstRow - EAST_FIELD.row / 2, EAST_FIELD.maxX, EAST_FIELD.firstRow + EAST_FIELD.row * (EAST_FIELD.rows - 0.5)) },
     fieldRow: { value: EAST_FIELD.row },
     // Halfway out to where pests gather, so the glow sits on the land beyond the gap.
@@ -274,7 +283,7 @@ export function createGround(): Ground {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathBefore;\nuniform sampler2D pathAfter;\nuniform sampler2D zoneBefore;\nuniform sampler2D zoneAfter;\nuniform float landChange;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec2 fenceHalf;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ALL_ENTRANCES.length}];\nuniform float danger[${ALL_ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 lampSpot[${MOST_LAMPS}];\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
+        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathBefore;\nuniform sampler2D pathAfter;\nuniform sampler2D zoneBefore;\nuniform sampler2D zoneAfter;\nuniform float landChange;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec4 fenceBefore;\nuniform vec4 fenceAfter;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ALL_ENTRANCES.length}];\nuniform float danger[${ALL_ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 lampSpot[${MOST_LAMPS}];\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
       )
       .replace("#include <map_fragment>", PAINT)
       .replace("#include <emissivemap_fragment>", DANGER);
@@ -283,6 +292,8 @@ export function createGround(): Ground {
   mesh.receiveShadow = true;
   let changing = 1;
   function setLand(land: Owned, instant: boolean): void {
+    fences.before.value = instant ? boxOf(land) : fences.after.value;
+    fences.after.value = boxOf(land);
     paths.paint(land, instant);
     zones.paint(land, instant);
     changing = instant ? 1 : 0;

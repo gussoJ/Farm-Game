@@ -10,12 +10,12 @@ import { swayingBaked } from "./wind";
 
 /** The tufts on one tile: which model, where from its middle in meters, how big. Spread to the edges, so the tile reads as gone wild. */
 const TUFTS: readonly (readonly [model: string, x: number, z: number, size: number])[] = [
-  ["Grass", -0.4, -0.35, 1.5],
-  ["Grass", 0.38, -0.3, 1.35],
-  ["Grass", 0.05, 0.4, 1.55],
-  ["Grass", -0.42, 0.38, 1.2],
-  ["Wheat_4", 0.42, 0.36, 1.3],
-  ["Wheat_4", -0.05, -0.05, 1.4],
+  ["Grass", -0.38, -0.32, 1.05],
+  ["Grass_Short", 0.36, -0.34, 1.4],
+  ["Grass", 0.1, 0.38, 0.9],
+  ["Plant_1", -0.4, 0.36, 0.8],
+  ["Grass_Short", 0.42, 0.3, 1.25],
+  ["Wheat_4", -0.02, -0.02, 0.85],
 ];
 /** How quickly tufts go down once a tile is cleared, per second. */
 const CLEAR_RATE = 6;

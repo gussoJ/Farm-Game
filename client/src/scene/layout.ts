@@ -70,13 +70,12 @@ const LANES: Readonly<Record<LandId, readonly Path[]>> = {
     { points: [out("southWest", 0), { x: -9.8, z: 20.3 }, out("paddockWest", 0)], width: 1.2 },
     { points: [{ x: -9.9, z: 23.4 }, { x: -4, z: 23.7 }, { x: 0.8, z: 23.2 }], width: 1.1 },
   ],
+  // One lane down the field by the old fence, and one across to each way in, leaving meadow between the plots.
   east: [
-    { points: [{ x: 19.7, z: -8 }, { x: 19.5, z: -2.8 }, { x: 19.6, z: 4.2 }, { x: 19.4, z: 11.4 }], width: 1.3 },
-    { points: [out("east", 0), { x: 19.6, z: 6.2 }], width: 1.3 },
-    { points: [{ x: 19.5, z: -2.8 }, { x: 27.5, z: -2.8 }], width: 1.1 },
-    { points: [{ x: 19.6, z: 4.2 }, { x: 27.5, z: 4.2 }], width: 1.1 },
-    { points: [{ x: 27.6, z: -8 }, { x: 27.5, z: -2.8 }, { x: 27.5, z: 4.2 }, { x: 27.6, z: 10 }, out("fieldEast", 0)], width: 1.1 },
-    { points: [{ x: 27.5, z: 0 }, out("plough", 0)], width: 1.1 },
+    { points: [{ x: 19.7, z: -8 }, { x: 19.5, z: -2.8 }, { x: 19.6, z: 4.2 }, { x: 19.4, z: 11.2 }], width: 1.2 },
+    { points: [out("east", 0), { x: 19.6, z: 6.2 }], width: 1.2 },
+    { points: [{ x: 19.5, z: -2.8 }, { x: 26.4, z: -2.8 }, { x: 27.6, z: -0.8 }, out("plough", 0)], width: 1 },
+    { points: [{ x: 19.4, z: 11.2 }, { x: 24.2, z: 11.5 }, out("fieldEast", 0)], width: 1 },
   ],
   west: [
     { points: [out("west", 0), { x: -20.2, z: 2.6 }, { x: -20.4, z: -2.2 }, { x: -23.6, z: -3.6 }, { x: -26.8, z: -4.9 }, out("woods", 0)], width: 1 },

@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+import { BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import type { Point } from "../../../shared/state";
 import { entranceById, type EntranceId, HOME_ONLY, landKey, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
@@ -132,7 +132,7 @@ export function createGates(models: Models) {
   }
 
   /** The broken fence and the van's gate are moved, never thrown away; the baked pieces are made anew each time. */
-  const isKept = (each: Group): boolean => each === vanGate || [...broken.values()].includes(each);
+  const isKept = (each: Object3D): boolean => each === vanGate || [...broken.values()].some((fence) => fence === each);
   /** Shows the broken fence where it is with this land, and nowhere else. */
   const showBroken = (): void => {
     for (const [id, fence] of broken) fence.visible = id === featuresFor(land).broken;
@@ -175,8 +175,11 @@ export function createGates(models: Models) {
       const next = piecesFor(owned);
       const { staying: kept, going: gone, coming: come } = sorted(pieces, next);
       [land, pieces, drawn] = [owned, next, -1];
-      group.remove(staying);
-      dispose(staying);
+      // What came up last time is part of what stands now, so it goes with the rest and is baked anew.
+      for (const each of group.children.filter((child) => child instanceof Group && !isKept(child))) {
+        group.remove(each);
+        dispose(each);
+      }
       staying = bake(instant ? next : kept);
       group.add(staying);
       change = 1;
@@ -211,7 +214,7 @@ function featureWays(feature: "broken"): readonly EntranceId[] {
 }
 
 /** Frees what a baked group drew with: its merged shapes and its copies' places. Models and materials are shared, so they stay. */
-function dispose(group: Group): void {
+function dispose(group: Object3D): void {
   group.traverse((each) => {
     if (each instanceof InstancedMesh) each.dispose();
     else if (each instanceof Mesh && each.geometry instanceof BufferGeometry) each.geometry.dispose();
