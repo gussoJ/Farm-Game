@@ -4,7 +4,8 @@ import { toonMaterial } from "../art/toon";
 
 /** Soil from tired to rich: pale, plain, dark, darkest. Wet soil is these, darker still and with water in the hollows. */
 const LEVEL_TINTS = [0.32, 0, 0.45, 0.82] as const;
-const WET_SHADE = 0.62;
+// Light enough that watered plain soil stays paler than dry rich soil, so puddles say wet and the shade says the level.
+const WET_SHADE = 0.75;
 /** An earthworm: salmon, not the slugs' pink, and much smaller. */
 const WORM = new Color(PALETTE.red).lerp(new Color(PALETTE.cream), 0.42);
 const STRAW = new Color(PALETTE.gold).lerp(new Color(PALETTE.wood), 0.25);
@@ -76,8 +77,9 @@ const MARKS = /* glsl */ `
   float crack = 1.0 - smoothstep(0.02, 0.045, crackEdge(p * 2.6 + seed));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.42, crack * tired);
   float which;
-  float rich = smoothstep(1.5, 2.6, level);
-  float crumb = speck(p * 5.5 + seed, 0.3 + 0.35 * smoothstep(2.4, 3.0, level), 0.3, which) * rich;
+  // Full strength from good soil on, and cells twice as wide so each crumb reads from the camera.
+  float rich = smoothstep(1.5, 2.0, level);
+  float crumb = speck(p * 2.75 + seed, 0.3 + 0.35 * smoothstep(2.4, 3.0, level), 0.3, which) * rich;
   diffuseColor.rgb = mix(diffuseColor.rgb, which > 0.5 ? diffuseColor.rgb * 1.55 : diffuseColor.rgb * 0.55, crumb);
   float worm = smoothstep(2.6, 2.95, level);
   vec2 start = (soilHash2(vec2(seed, 1.0)) - 0.5) * 0.5;

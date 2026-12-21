@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isDoubled, loopChanges, makeRoom, placeFrom, varyPitch } from "./mix";
+import { inTurn, isDoubled, loopChanges, makeRoom, placeFrom, varyPitch } from "./mix";
 
 const HERE = { x: 2, z: -1 };
 
@@ -71,4 +71,13 @@ test("the same sound twice at the same moment plays once, unless the second one 
   expect(isDoubled(playing, 0.9, 10.01)).toBe(false);
   expect(isDoubled(playing, 0.5, 10.2)).toBe(false);
   expect(isDoubled([], 1, 0)).toBe(false);
+});
+
+test("sounds heard at the same moment, as a row of crops comes up, take turns; one heard later starts a new run", () => {
+  const first = inTurn(null, 1000);
+  const second = inTurn(first, 1002);
+  const third = inTurn(second, 1003);
+  const later = inTurn(third, 1100);
+
+  expect([first, second, third, later].map(({ turn }) => turn)).toEqual([0, 1, 2, 0]);
 });

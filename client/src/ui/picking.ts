@@ -62,10 +62,12 @@ export function createPickCount() {
       state = next;
       shownUntil = performance.now() + SHOWN_MS;
     },
-    update(screenAt: (spot: Point) => Pixel): void {
+    /** Returns whether the count is on screen. */
+    update(screenAt: (spot: Point) => Pixel): boolean {
       const isShown = performance.now() < shownUntil;
       sign.classList.toggle("shown", isShown);
       if (isShown) placeAbove(sign, screenAt(tileCenter(state.tile)), OVER_PICK);
+      return isShown;
     },
   };
 }

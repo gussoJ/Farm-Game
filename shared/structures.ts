@@ -13,6 +13,7 @@ import {
   fullHp,
   type Structure,
   type World,
+  seatFarm,
 } from "./state";
 import { wears } from "./workshop";
 import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, MAX_WALLS, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
@@ -75,9 +76,9 @@ export function wallInTheWay({ structures }: Built, from: Point, to: Point): Str
 }
 
 /** How many the farm has that are not standing anywhere. */
-export function inStock({ walls, tech, kit, structures }: Pick<Farm, "walls" | "tech" | "kit" | "structures">, item: Buildable): number {
+export function inStock({ walls, tech, gadgets, structures }: Pick<Farm, "walls" | "tech" | "gadgets" | "structures">, item: Buildable): number {
   if (item === "wall") return walls;
-  if (item === "glueTrap" || item === "shellWall") return kit[item];
+  if (item === "glueTrap" || item === "shellWall") return gadgets[item];
   return tech[item] - structures.filter(({ kind }) => kind === item).length;
 }
 
@@ -92,6 +93,8 @@ export function canPlace({ farm, players }: World, player: Player, item: Buildab
   if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
   if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE, farm.land)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
+  // A thornbush holds its square, as a wall would hold it against the thornbush.
+  if (farm.thorns.some((each) => each.square === square)) return false;
   const space = squareBox(square);
   return item === "sprinkler" || !players.some((each) => isInside(each, space, PLAYER_RADIUS));
 }
@@ -102,13 +105,13 @@ export function place(world: World, player: Player, item: Buildable, square: num
   // A shell wall stands as a wall, so everything that deals with walls deals with it.
   const shape = item === "shellWall" ? { kind: "wall", shell: true } as const : { kind: item };
   const built: Structure = { id: farm.nextId, ...shape, square, hp: fullHp(shape), cooldown: 0 };
-  const kit = item === "glueTrap" || item === "shellWall" ? { ...farm.kit, [item]: farm.kit[item] - 1 } : farm.kit;
+  const gadgets = item === "glueTrap" || item === "shellWall" ? { ...farm.gadgets, [item]: farm.gadgets[item] - 1 } : farm.gadgets;
   return {
     ...world,
     farm: {
       ...farm,
       nextId: farm.nextId + 1,
-      kit,
+      gadgets,
       walls: item === "wall" ? farm.walls - 1 : farm.walls,
       structures: [...farm.structures, built],
     },
@@ -128,13 +131,13 @@ export function pickUp(world: World, player: Player, square: number): World {
   if (!built || !canPickUp(world, player, square)) return world;
   const isWhole = built.hp === fullHp(built);
   const isWholeWall = built.kind === "wall" && !built.shell && isWhole;
-  // A trap with uses left, or a whole shell wall, goes back in stock; a used one is spent.
+  // An unused trap or a whole shell wall goes back in stock; a used one is spent, as a damaged wall is.
   const back = built.shell ? "shellWall" : built.kind === "glueTrap" ? "glueTrap" : null;
   return {
     ...world,
     farm: {
       ...farm,
-      kit: back && (isWhole || back === "glueTrap") && built.hp > 0 ? { ...farm.kit, [back]: farm.kit[back] + 1 } : farm.kit,
+      gadgets: back && isWhole ? { ...farm.gadgets, [back]: farm.gadgets[back] + 1 } : farm.gadgets,
       walls: isWholeWall ? farm.walls + 1 : farm.walls,
       structures: farm.structures.filter((each) => each !== built),
     },
@@ -145,9 +148,9 @@ export function pickUp(world: World, player: Player, square: number): World {
 const canRepair = ({ kind, hp, square, shell }: Structure, player: Player) =>
   kind === "wall" && hp < fullHp({ kind, shell }) && distance(player, squareCenter(square)) <= BUILD_REACH;
 
-/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. */
-export function wallToRepair({ structures, byproducts, worn }: Pick<Farm, "structures" | "byproducts" | "worn">, player: Player): Structure | null {
-  if (byproducts.pumpkin === 0 && !wears({ worn }, player.slot, "builder")) return null;
+/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. The farm is the player's seat's. */
+export function wallToRepair({ structures, byproducts, outfit }: Pick<Farm, "structures" | "byproducts" | "outfit">, player: Player): Structure | null {
+  if (byproducts.pumpkin === 0 && !wears({ outfit }, "builder")) return null;
   const damaged = structures.filter((each) => canRepair(each, player));
   return nearest(player, damaged.map((wall) => ({ ...squareCenter(wall.square), wall })))?.wall ?? null;
 }
@@ -160,18 +163,15 @@ export function stepRepairs(world: World, seconds: number): World {
     if (!player.repairing) return player;
     const { wall: id, seconds: before } = player.repairing;
     const wall = farm.structures.find((each) => each.id === id);
-    const isFree = wears(farm, player.slot, "builder");
-    if (!wall || player.hp === 0 || (farm.byproducts.pumpkin === 0 && !isFree) || !canRepair(wall, player)) return { ...player, repairing: null };
+    // The seed that mends is the mender's own; the builder's belt mends for nothing.
+    const own = seatFarm(farm, player.slot);
+    const cost = wears(own, "builder") ? 0 : 1;
+    if (!wall || player.hp === 0 || own.byproducts.pumpkin < cost || !canRepair(wall, player)) return { ...player, repairing: null };
     const progress = before + seconds;
     if (progress < WALL.repairSeconds) return { ...player, repairing: { wall: id, seconds: progress } };
     const mended = { ...wall, hp: Math.min(fullHp(wall), wall.hp + WALL.repairHp) };
-    // The builder's belt mends for nothing.
-    const cost = wears(farm, player.slot, "builder") ? 0 : 1;
-    farm = {
-      ...farm,
-      byproducts: { ...farm.byproducts, pumpkin: farm.byproducts.pumpkin - cost },
-      structures: farm.structures.map((each) => (each === wall ? mended : each)),
-    };
+    const spent = { ...own, byproducts: { ...own.byproducts, pumpkin: own.byproducts.pumpkin - cost } };
+    farm = { ...seatFarm(spent, player.slot), structures: farm.structures.map((each) => (each === wall ? mended : each)) };
     events.push({ type: "repaired", slot: player.slot, square: wall.square });
     return { ...player, repairing: { wall: id, seconds: 0 } };
   });

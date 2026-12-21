@@ -33,7 +33,8 @@ export function sow(world: World, player: Player, index: number, what: Sowable):
   if (!tile || !tileInReach(player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
-  if (tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0 || !isSowable(farm, tile, index)) return world;
+  // Mushrooms grow only in the woodland's beds, which tend themselves.
+  if (what === "mushroom" || tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0 || !isSowable(farm, tile, index)) return world;
   const planted: Tile = isCrop(what)
     ? { ...cleared(tile), crop: what }
     : { ...cleared(tile), guard: { kind: what, uses: DEFENSES[what].uses } };

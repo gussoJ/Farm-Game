@@ -1,9 +1,9 @@
 // Special orders: a named customer offers another order each morning, with a wish. Met, it pays half again and brings a gift;
 // missed, it costs only the streak. And the rewards for every third full order in a row.
-import { DISH_IDS, fullPrice, orderFor } from "./economy";
+import { DISH_IDS, fullPrice, isOrderMet, orderFor } from "./economy";
 import { nextRandom } from "./random";
-import type { BlueprintId, DefenseId, DishCounts, Farm, Gift, GameEvent, Slot, Special, Wish, World } from "./state";
-import { BLUEPRINTS, DEFENSES, DISH_FROM_DAY, MAX_RAISES, QUALITY, SPECIAL, STREAK_REWARDS, VAN_ARRIVES } from "./tuning";
+import { type BlueprintId, type DefenseId, type DishCounts, type Farm, type Gift, type GameEvent, isWeaponHolder, type Slot, type Special, type Wish, type World } from "./state";
+import { BLUEPRINTS, DAY_SECONDS, DEFENSES, DISH_FROM_DAY, MAX_RAISES, QUALITY, SPECIAL, STREAK_REWARDS } from "./tuning";
 
 const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];
 const DEFENSE_IDS = Object.keys(DEFENSES) as readonly DefenseId[];
@@ -19,8 +19,22 @@ export function newBlueprint(owned: readonly BlueprintId[], value: number): Blue
   );
 }
 
-function giftFor(farm: Pick<Farm, "blueprints">, value: number, kind: number): Gift {
-  const blueprint = value < SPECIAL.blueprintGifts ? newBlueprint(farm.blueprints, kind) : undefined;
+type Owners = Pick<Farm, "blueprints" | "outfit" | "second">;
+
+/** Blueprints both seats can use: the farm's, and the weapon blueprints each seat has bought or been given. */
+export function ownedByBoth(farm: Owners): readonly BlueprintId[] {
+  return [...farm.blueprints, ...farm.outfit.blueprints.filter((id) => farm.second.outfit.blueprints.includes(id))];
+}
+
+/** A gift was earned together, so a weapon blueprint goes to each seat that lacks it; any other to the farm. */
+function giveBlueprint(farm: Farm, id: BlueprintId): Farm {
+  if (!isWeaponHolder(BLUEPRINTS[id].holder)) return farm.blueprints.includes(id) ? farm : { ...farm, blueprints: [...farm.blueprints, id] };
+  const add = (outfit: Farm["outfit"]) => (outfit.blueprints.includes(id) ? outfit : { ...outfit, blueprints: [...outfit.blueprints, id] });
+  return { ...farm, outfit: add(farm.outfit), second: { ...farm.second, outfit: add(farm.second.outfit) } };
+}
+
+function giftFor(farm: Owners, value: number, kind: number): Gift {
+  const blueprint = value < SPECIAL.blueprintGifts ? newBlueprint(ownedByBoth(farm), kind) : undefined;
   if (blueprint) return { kind: "blueprint", blueprint };
   return { kind: "seeds", seed: pickBy(DEFENSE_IDS, kind) ?? "marigold", count: SPECIAL.giftSeeds };
 }
@@ -32,7 +46,7 @@ function withFeast(order: DishCounts): DishCounts {
 }
 
 /** The morning's special order, from SPECIAL.fromDay on: its own mix of dishes, a customer, a wish and a gift. */
-export function specialFor(farm: Pick<Farm, "land" | "blueprints">, day: number, random: number): readonly [Special | null, number] {
+export function specialFor(farm: Pick<Farm, "land"> & Owners, day: number, random: number): readonly [Special | null, number] {
   if (day < SPECIAL.fromDay) return [null, random];
   const [mix, afterMix] = orderFor(day, random, farm.land);
   const [who, afterWho] = nextRandom(afterMix);
@@ -62,20 +76,25 @@ export function chooseOrder(world: World, slot: Slot, special: boolean): World {
 /** A dish going into the crate: one of plain crops spoils a wish for all good or better. */
 export function noteDelivery(farm: Farm, bonus: number): Farm["special"] {
   const { special } = farm;
-  return special && farm.takingSpecial && bonus < QUALITY.bonus.good ? { ...special, spoiled: true } : special;
+  return special && farm.takingSpecial && special.wish === "fine" && bonus < QUALITY.bonus.good ? { ...special, spoiled: true } : special;
+}
+
+/** Noon has passed without the whole order in the crate: a wish for it by noon can no longer come true. */
+export function passNoon(farm: Farm): Farm {
+  const { special } = farm;
+  const isLate = farm.phase === "day" && DAY_SECONDS - farm.secondsLeft >= SPECIAL.earlySeconds && !isOrderMet(farm);
+  return special && farm.takingSpecial && special.wish === "early" && !special.spoiled && isLate ? { ...farm, special: { ...special, spoiled: true } } : farm;
 }
 
 /** Whether the customer's wish came true, with the order full. */
 export function isWishMet(farm: Farm): boolean {
   const { special } = farm;
   if (!special) return false;
-  if (special.wish === "fine") return !special.spoiled;
-  if (special.wish === "early") return (farm.report.vanComes ?? VAN_ARRIVES) <= SPECIAL.earlySeconds;
-  return farm.crate.feast > 0;
+  return special.wish === "feast" ? farm.crate.feast > 0 : !special.spoiled;
 }
 
 function giveGift(farm: Farm, gift: Gift): Farm {
-  if (gift.kind === "blueprint") return farm.blueprints.includes(gift.blueprint) ? farm : { ...farm, blueprints: [...farm.blueprints, gift.blueprint] };
+  if (gift.kind === "blueprint") return giveBlueprint(farm, gift.blueprint);
   return { ...farm, seeds: { ...farm.seeds, [gift.seed]: farm.seeds[gift.seed] + gift.count } };
 }
 
@@ -91,9 +110,9 @@ export function paySpecial(farm: Farm): { readonly farm: Farm; readonly events: 
 export function streakReward(farm: Farm): { readonly farm: Farm; readonly raised: boolean } {
   const reward = STREAK_REWARDS[farm.rewards % STREAK_REWARDS.length];
   const [value, random] = nextRandom(farm.random);
-  const blueprint = reward === "blueprint" ? newBlueprint(farm.blueprints, value) : undefined;
+  const blueprint = reward === "blueprint" ? newBlueprint(ownedByBoth(farm), value) : undefined;
   const rewarded = { ...farm, rewards: farm.rewards + 1, random };
-  if (blueprint) return { farm: { ...rewarded, blueprints: [...farm.blueprints, blueprint] }, raised: false };
+  if (blueprint) return { farm: giveBlueprint(rewarded, blueprint), raised: false };
   const raises = Math.min(MAX_RAISES, farm.raises + 1);
   return { farm: { ...rewarded, raises }, raised: raises > farm.raises };
 }

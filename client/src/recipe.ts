@@ -6,6 +6,8 @@ import { type CropCounts, type CropId, type DefenseId, type DishId, NO_CROPS, ty
 import { CROPS, DEFENSES, DISHES } from "../../shared/tuning";
 
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
+/** Crops whose seeds the shop sells. Mushrooms grow only in the woodland, so their seeds cost nothing and are not for sale. */
+export const SOLD_CROPS = CROP_IDS.filter((crop) => CROPS[crop].seedPrice > 0);
 
 /** Dishes of one kind that are delivered, cooking, or in someone's hands. */
 export function underWay({ crate, stoves, players }: View, dish: DishId): number {

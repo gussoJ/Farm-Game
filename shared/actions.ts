@@ -20,6 +20,7 @@ import {
   type Player,
   type Point,
   type Recipe,
+  asSeat,
   type SeedId,
   type Slot,
   type Sowable,
@@ -27,7 +28,7 @@ import {
   type GearId,
   type GearSlot,
   type Holder,
-  type Kit,
+  type Gadget,
   type LandId,
   type TechId,
   type Tool,
@@ -37,9 +38,9 @@ import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
-import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeKit, wear } from "./workshop";
+import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH } from "./tuning";
-import { AMMO, ammoFor, gunOf, isWeapon } from "./weapons";
+import { AMMO, ammoFor, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
 const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -80,10 +81,10 @@ export type Action =
   | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "buyGear"; readonly gear: GearId }
   | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
-  | { readonly type: "makeKit"; readonly kit: Kit };
+  | { readonly type: "makeGadget"; readonly gadget: Gadget };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
@@ -176,10 +177,11 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
 function shoot(world: World, player: Player): World {
   const { tool, slot } = player;
   if (!isWeapon(tool) || !gunOf(tool, world.farm)) return world;
-  return ammoFor(tool, world.farm.byproducts) > 0
-    ? // A click is remembered only if the weapon is nearly ready.
-      changePlayer(world, player, { firing: true, tapped: player.cooldown <= SHOT_BUFFER })
-    : changePlayer(world, player, {}, { type: "empty", slot });
+  // A click is remembered only if the weapon is nearly ready.
+  const pulled = { firing: true, tapped: player.cooldown <= SHOT_BUFFER };
+  if (ammoFor(tool, world.farm.byproducts) > 0) return changePlayer(world, player, pulled);
+  // The same click goes on with the Seed Shooter, so it is never wasted in a fight.
+  return changePlayer(world, player, { ...pulled, tool: "shooter" }, { type: "empty", slot });
 }
 
 function work(world: World, player: Player, action: Work): World {
@@ -199,6 +201,8 @@ function work(world: World, player: Player, action: Work): World {
       return shoot(world, player);
     case "craft":
       return craft(world, player, action.recipe);
+    case "makeGadget":
+      return makeGadget(world, player, action.gadget);
     case "place":
       return place(world, player, action.item, action.square);
     case "pickUp":
@@ -223,6 +227,10 @@ function letGo(world: World, player: Player): World {
 
 /** Applies one player's action. Returns the same world if the rules do not allow it. */
 export function applyAction(world: World, slot: Slot, action: Action): World {
+  return asSeat(world, slot, (seated) => applyOwn(seated, slot, action));
+}
+
+function applyOwn(world: World, slot: Slot, action: Action): World {
   const player = world.players.find((each) => each.slot === slot);
   if (!player) return world;
 
@@ -234,11 +242,14 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return changePlayer(world, player, { angle: action.angle, aimDistance: action.distance });
     case "tool":
       if (isWeapon(action.tool) && !gunOf(action.tool, world.farm)) return world;
+      // An empty weapon would be handed back at the next tick anyway.
+      if (isWeapon(action.tool) && handOver(action.tool, world.farm.byproducts) !== action.tool) return world;
       return changePlayer(world, player, { tool: action.tool, firing: false, tapped: false });
     case "ping":
       return ping(world, player, action);
     case "ready":
-      return world.farm.phase === "morning" ? changePlayer(world, player, { ready: action.ready }) : world;
+      // By day it is the vote to end the day early. Never at dusk or at night.
+      return world.farm.phase === "morning" || world.farm.phase === "day" ? changePlayer(world, player, { ready: action.ready }) : world;
     case "buy":
       return buySeeds(world, slot, action.crop, action.count);
     case "buyTech":
@@ -255,8 +266,6 @@ export function applyAction(world: World, slot: Slot, action: Action): World {
       return buyGear(world, slot, action.gear);
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
-    case "makeKit":
-      return makeKit(world, player, action.kit);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

@@ -1,3 +1,4 @@
+import { orderFor } from "../../shared/economy";
 import type { Farm } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
 
@@ -15,16 +16,24 @@ export function gearedFor(farm: Farm, day: number): Farm {
   if (day <= 1) return farm;
   const late = (from: number, amount: number) => (day >= from ? amount : 0);
   const isSown = (index: number) => index < plantedBy(day) && isTileOpen(index, farm.land);
+  const weapons = { crossbow: levelOn(day, 2, 3), mortar: levelOn(day, 4, 3), blunderbuss: levelOn(day, 6, 3) };
+  const byproducts = { ...farm.byproducts, carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) };
+  const bigCan = day >= 4 ? 1 : 0;
+  const [order, random] = orderFor(day, farm.random, farm.land);
   return {
     ...farm,
     day,
+    order,
+    random,
     money: farm.money + 25 * day,
-    weapons: { crossbow: levelOn(day, 2, 3), mortar: levelOn(day, 4, 3), blunderbuss: levelOn(day, 6, 3) },
+    weapons,
+    byproducts,
+    // Each of the pair has made and gathered their own.
+    second: { ...farm.second, weapons, byproducts, bigCan },
     crops: { ...farm.crops, carrot: farm.crops.carrot + day, tomato: late(3, day), pumpkin: late(5, Math.floor(day / 2)) },
-    byproducts: { ...farm.byproducts, carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) },
     seeds: { ...farm.seeds, carrot: farm.seeds.carrot + 4, tomato: late(2, 4), pumpkin: late(4, 2) },
     walls: late(3, 2 + day),
     tiles: farm.tiles.map((tile, index) => (tile.crop || !isSown(index) ? tile : { ...tile, crop: "carrot" as const, grown: 0, watered: false })),
-    tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan: day >= 4 ? 1 : 0 },
+    tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan },
   };
 }

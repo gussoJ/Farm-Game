@@ -8,10 +8,11 @@ import {
   type GearId,
   type GearSlot,
   type Holder,
-  type Kit,
+  type Gadget,
   type LandId,
-  NO_KIT,
+  NO_GADGETS,
   NOTHING_FITTED,
+  NO_OUTFIT,
   NO_DISHES,
   NO_SEEDS,
   type Recipe,
@@ -80,10 +81,10 @@ const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
 const isLand = isOneOf<LandId>(LAND);
 const isBlueprint = isOneOf<BlueprintId>(BLUEPRINTS);
-const isHolder = isOneOf<Holder>(NOTHING_FITTED);
+const isHolder = isOneOf<Holder>({ ...NOTHING_FITTED, ...NO_OUTFIT.fitted });
 const isGear = isOneOf<GearId>(GEAR);
 const isGearSlot = isOneOf<GearSlot>({ boots: true, belt: true });
-const isKit = isOneOf<Kit>(NO_KIT);
+const isGadget = isOneOf<Gadget>(NO_GADGETS);
 const isSeed = isOneOf<SeedId>(NO_SEEDS);
 const isSowable = (value: unknown): value is Sowable => value === "compost" || isSeed(value);
 const isDish = isOneOf<DishId>(NO_DISHES);
@@ -115,7 +116,7 @@ function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Acti
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, kit } = fields;
+  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -165,8 +166,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isGear(gear) ? { type, gear } : null;
     case "wear":
       return isGearSlot(gearSlot) && (gear === null || isGear(gear)) ? { type, gearSlot, gear } : null;
-    case "makeKit":
-      return isKit(kit) ? { type, kit } : null;
+    case "makeGadget":
+      return isGadget(gadget) ? { type, gadget } : null;
     default:
       return null;
   }

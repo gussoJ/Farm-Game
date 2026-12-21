@@ -7,6 +7,20 @@ const PATIENCE = 0.15;
 /** Half of a roll's speed is faster than anyone walks. In meters per second. */
 const ROLLING_PACE = ROLL.speed / 2;
 
+/** Streaks of light a safe roll leaves each second. Counted in time, or a fast screen would leave more and push other sparks out of their pool. */
+const TRAILS = 60;
+
+/** Says in which frames a safe roll leaves a streak: never more than one a frame, since they would lie on top of each other. */
+export function createTrail() {
+  let owed = 0;
+  return (safe: boolean, seconds: number): boolean => {
+    owed = safe ? owed + seconds * TRAILS : 0;
+    if (owed < 1) return false;
+    owed %= 1;
+    return true;
+  };
+}
+
 /** Fits the roll animation to the rules' roll, however many frames that takes. */
 export function createTumble(rollSeconds: number) {
   let age: number | null = null;

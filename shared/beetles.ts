@@ -26,7 +26,8 @@ export function beetleHp(day: number, elite = false): number {
 export const beetleRadius = ({ elite }: Pick<Beetle, "elite">): number => BEETLE.radius * (elite ? IRONBACK.scale : 1);
 
 export function become(beetle: Beetle, act: BeetleAct, changes: Partial<Beetle> = {}): Beetle {
-  return { ...beetle, ...changes, act, since: 0 };
+  // The act starts from nothing unless `changes` says how far in it is: Old Ironback's turn is the end of a scrape.
+  return { ...beetle, since: 0, ...changes, act };
 }
 
 function withBeetle(moved: Moved, next: Beetle): Moved {

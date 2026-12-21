@@ -63,4 +63,19 @@ describe("play notes", () => {
     expect(notes.summary()).toContain('"Stays" has been up');
     expect(notes.summary()).not.toContain('"Goes"');
   });
+
+  it("writes down each day's farm work: compost made and spread, guard plants, rows picked and good crops", () => {
+    const notes = createNotes(() => 0);
+    const guarded = { crop: null, guard: { kind: "marigold", uses: 1 } };
+    const report = { orderMet: true, earned: 50, tips: 10, harvested: 4 };
+    const day = { phase: "day", day: 5, slugs: [], crows: [], beetles: [], spitters: [], tiles: [guarded, { crop: null }], report } as unknown as View;
+    const picked = (slot: 0 | 1, quality: "normal" | "good"): GameEvent => ({ type: "harvested", slot, tile: 1, crop: "carrot", quality, count: 1, extra: 0, note: 0, surprise: null });
+
+    notes.look(day, [{ type: "composted", slot: 0 }, { type: "fed", slot: 0, tile: 1 }, { type: "planted", slot: 0, tile: 0 }, { type: "planted", slot: 0, tile: 1 }], ME, 1);
+    notes.look(day, [picked(0, "good"), picked(0, "normal"), picked(0, "normal"), picked(1, "good")], ME, 2);
+    notes.look(day, [picked(0, "normal")], ME, 3);
+    notes.dayEnds(day, null);
+
+    expect(notes.summary()).toContain("compost made 1, spread 1; guard plants 1; rows 1; good crops 1.");
+  });
 });

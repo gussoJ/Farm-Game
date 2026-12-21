@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { NightView } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
-import { aCrow, aSlug, testWorld } from "../../../shared/testWorld";
+import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { lastEnemies, nightNews, toPointAt, waveLine } from "./night";
 
@@ -19,15 +19,23 @@ describe("the end of a night", () => {
     expect(nightNews(viewWith({ crows: [aCrow()] }))?.text).toBe("1 crow left");
   });
 
+  test("counts beetles and spitters too, and never says the last one is leaving while they stay", () => {
+    const beetles = [aBeetle()];
+    const spitters = [aSpitter({ id: 8 }), aSpitter({ id: 9 })];
+
+    expect(nightNews(viewWith({ slugs: [aSlug()], beetles, spitters }))?.text).toBe("1 slug, 1 beetle and 2 spitters left");
+    expect(nightNews(viewWith({ slugs: [aSlug({ full: true })], spitters }))?.kind).toBe("left");
+  });
+
   test("says when the rest is only on its way out", () => {
     expect(nightNews(viewWith({ slugs: [aSlug({ full: true })] }))).toEqual({ kind: "leaving", text: "The last one is leaving" });
     expect(nightNews(viewWith({ slugs: [aSlug({ full: true }), aSlug({ id: 4 })] }))?.kind).toBe("left");
   });
 
-  test("promises dawn once everyone is gone, and not in a lull between two waves", () => {
+  test("promises dawn once everyone is gone, and says nothing in a lull between two waves", () => {
     expect(nightNews(viewWith({}))?.kind).toBe("dawn");
-    expect(nightNews(viewWith({ slugsToCome: 2 }))).toEqual({ kind: "lull", text: "Quiet for now. More are coming" });
-    expect(nightNews(viewWith({ crowsToCome: 1 }))?.kind).toBe("lull");
+    expect(nightNews(viewWith({ slugsToCome: 2 }))).toBeNull();
+    expect(nightNews(viewWith({ crowsToCome: 1 }))).toBeNull();
     expect(nightNews(viewWith({ phase: "day" }))).toBeNull();
   });
 
@@ -35,7 +43,7 @@ describe("the end of a night", () => {
     let world = testWorld({ farm: { phase: "night", secondsLeft: NIGHT_SECONDS, day, slugsToCome: 9, crowsToCome: 3 }, one: { x: 11, z: 11 }, two: { x: 11, z: -11 } });
     for (let tick = 0; tick < (NIGHT_SECONDS - 1) * TICK_HZ; tick += 1) {
       world = stepWorld(world, 1 / TICK_HZ);
-      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect([undefined, "lull"]).toContain(nightNews(viewOf(world, 0))?.kind);
+      if (world.farm.slugsToCome + world.farm.crowsToCome > 0) expect(nightNews(viewOf(world, 0))).toBeNull();
     }
   });
 });

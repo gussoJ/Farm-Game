@@ -1,7 +1,7 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
-import type { GameEvent, Player, Point, Tool } from "../../shared/state";
-import { isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
+import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
+import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
 import { isWeapon, shotReach } from "../../shared/weapons";
@@ -32,10 +32,12 @@ const MAX_FRAME_SECONDS = 0.1;
 /** A change in how far the player moves from one frame to the next smaller than this does not show, in meters. */
 const SEEN_MOVE = 0.002;
 
-/** Everything about a player that shows, except where they are. */
+/** Everything about a player that shows, except where they are. `farm` is the farm as that player owns it. */
 const looks = (player: Player, farm: View) => {
   const { slot, tool, hp, revive, carrying, chopping, roll } = player;
   return {
+    weapons: farm.weapons,
+    bigCan: farm.tech.bigCan > 0,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     rolling: roll > 0,
     dodge: rollStage(player),
@@ -111,8 +113,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let stepBefore: Point = { x: 0, z: 0 };
   const movement = trackMovement(
     (input) => {
-      pressedAt ??= performance.now();
-      walker?.press(input, pressedAt);
+      const now = performance.now();
+      pressedAt ??= now;
+      walker?.press(input, now);
     },
     signal,
     (held) => walker?.setSprint(held, performance.now()),
@@ -127,10 +130,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const action: Action = isTimed ? { ...bare, seen: seen() } : bare;
     const view = client.view();
     const self = client.self();
-    const event = view && self && early.foresee(view, self, action, performance.now());
-    if (event) {
+    for (const event of view && self ? early.foreseeAll(view, self, action, performance.now()) : []) {
       show(event, "early");
-      audio.react(event, self.slot, view.players);
+      audio.react(event, self?.slot, view?.players ?? []);
     }
     client.send(action);
   };
@@ -156,6 +158,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     if (!started && self) controls.takeUp(self.tool);
     controls.resend();
+    // Only now can anything be sent: keys held through a lost connection, or changed during one, are still unknown to the server.
+    walker?.resend(movement.direction(), movement.sprinting(), performance.now());
     if (started) return;
     started = true;
     hud = createHud({
@@ -198,9 +202,6 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       enemyTracks = new Map();
       early.clear();
       walker = self ? createWalker(self, now, act) : null;
-      // Keys may already be held when a dropped connection comes back.
-      walker?.press(movement.direction(), now);
-      walker?.setSprint(movement.sprinting(), now);
     }
     if (!joined) hearPartner(partner);
     partnerBefore = partner;
@@ -246,7 +247,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
   function show(event: GameEvent, source: EventSource): void {
     if (event.type === "shot" && event.weapon === "blunderbuss") {
-      if (source !== "confirmed") scene.blunderbuss(event.slot, event, client.view()?.weapons.blunderbuss ?? 1);
+      const view = client.view();
+      const kit = view && (event.slot === client.self()?.slot ? view : seatFarm(view, 1));
+      if (source !== "confirmed") scene.blunderbuss(event.slot, event, kit?.weapons.blunderbuss ?? 1);
       return;
     }
     scene.react(event, source);
@@ -279,7 +282,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const view = early.apply(known, knownSelf, now);
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
-    const predicted = walker.frame(now, solidsOf(view), controls.isShooting());
+    walker.calm(isCalm(view));
+    const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.
     const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };
@@ -303,10 +307,12 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const nudge = partner && partnerPose && !walker.isKicked() ? shoved(predicted.state, { ...partner, ...partnerPose }) : null;
     if (nudge) walker.kick(nudge, now);
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
-    if (pointing.fired && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
+    // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
+    if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
     const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
-      actors.push({ ...partnerPose, ...looks(partner, view) });
+      // The view holds this player's own kit; with the kits changed over it is the partner's.
+      actors.push({ ...partnerPose, ...looks(partner, seatFarm(view, 1)) });
     }
 
     const spotOf = ({ id, x, z }: Point & { readonly id: number }): Point => enemyTracks.get(id)?.at(tick) ?? { x, z };
@@ -320,7 +326,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
-    audio.setNight(status === "connected" ? view.slugs : [], status === "connected" ? view.crows : []);
+    audio.setNight(status === "connected" ? view : null);
     scene.render({
       seconds,
       self: self.slot,
@@ -361,7 +367,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       tool: pointing.tool,
       prompt: pointing.prompt,
       crop: pointing.crop,
-      tile: pointing.highlight,
+      tile: pointing.hovered,
       recipe: pointing.recipe,
       craft: pointing.craft,
       build: pointing.build,

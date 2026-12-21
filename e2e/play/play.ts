@@ -201,8 +201,12 @@ async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>)
   return bought;
 }
 
+/** Each run's own folder under the one asked for, named by when it started, so a new run never overwrites an old one. */
+const runFolder = (out: string): string => `${out}/${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}`;
+
 test("play", async ({ browser }) => {
-  const options = readOptions();
+  const asked = readOptions();
+  const options = { ...asked, out: runFolder(asked.out) };
   mkdirSync(options.out, { recursive: true });
   const first = await arrive(browser, "Ann", options.pages === 1 ? "/?bot=1" : "/", "Create a farm", options, 1);
   const players = [first];
@@ -214,5 +218,5 @@ test("play", async ({ browser }) => {
   await Promise.all(players.map((each) => play(each, options)));
   const log = players.map(({ name, notes }) => `${name}, ${options.skill}, from day ${options.startDay}, seed ${options.seed}:\n${notes.summary()}`).join("\n\n");
   writeFileSync(`${options.out}/play-log.txt`, `${log}\n`);
-  process.stdout.write(`\n${log}\n`);
+  process.stdout.write(`\n${log}\n\nPictures and log: ${options.out}\n`);
 });
