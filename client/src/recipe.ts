@@ -2,10 +2,12 @@ import { DISH_IDS } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type CropCounts, type CropId, type DefenseId, type DishId, type Kit, type LandId, NO_CROPS, type Recipe, type Sowable } from "../../shared/state";
+import { type CropCounts, type CropId, type DefenseId, type DishId, type Gadget, type LandId, NO_CROPS, type Recipe, type Sowable } from "../../shared/state";
 import { CROPS, DEFENSES, DISH_FROM_DAY, DISH_NEEDS_LAND, DISHES } from "../../shared/tuning";
 
 export const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
+/** Crops whose seeds the shop sells. Mushrooms grow only in the woodland, so their seeds cost nothing and are not for sale. */
+export const SOLD_CROPS = CROP_IDS.filter((crop) => CROPS[crop].seedPrice > 0);
 
 /** Dishes of one kind that are delivered, cooking, or in someone's hands. */
 export function underWay({ crate, stoves, players }: View, dish: DishId): number {
@@ -25,11 +27,8 @@ export function suggestDish(view: View): DishId {
   return missing.find(possible) ?? byPrice.find(possible) ?? missing[0] ?? "soup";
 }
 
-/** Crops that grow from seed. Mushrooms come up by themselves in the woodland. */
-export const SOWN_CROPS: readonly CropId[] = CROP_IDS.filter((crop) => CROPS[crop].seedPrice > 0);
-
 /** Everything key 1 holds: seeds of crops, then of defensive plants, then compost. */
-export const SOWABLES: readonly Sowable[] = [...SOWN_CROPS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
+export const SOWABLES: readonly Sowable[] = [...SOLD_CROPS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
 
 /** How many of a seed, or baskets of compost, the farm has. */
 export const stockOf = (sowable: Sowable, { seeds, compost }: Pick<View, "seeds" | "compost">): number => (sowable === "compost" ? compost : seeds[sowable]);
@@ -97,4 +96,4 @@ export function nextDish(dish: DishId, view?: Pick<View, "day" | "land" | "order
 }
 
 /** What the workbench builds from what enemies leave. */
-export const KITS: readonly Kit[] = ["glueTrap", "shellWall"];
+export const GADGETS: readonly Gadget[] = ["glueTrap", "shellWall"];

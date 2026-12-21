@@ -143,7 +143,7 @@ export function createMorning({ onReady, ...shopping }: Options) {
       drawCrowsSoon(crowsSoon(view));
       drawFields(fieldsNow(view));
       drawReach(reachLine(view));
-      shop.update(view, self.slot);
+      shop.update(view);
       drawWho(view.players);
       setText(note, noteFor(self, partner));
       setText(ready, self.ready ? "Not ready yet" : "Ready");

@@ -23,6 +23,13 @@ export function fineLabel(crop: CropId, count: number, { good, golden }: Fine): 
   return [`${count} ${CROP_NAMES[crop][count === 1 ? "one" : "many"]}`, good > 0 && `${good} good`, golden > 0 && `${golden} golden`].filter(Boolean).join(", ");
 }
 
+/** A store's hover card: "Tomatoes in store, for cooking and crafting. The stars count 2 good and 1 golden, worth more in a dish". */
+export function storeCard(crop: CropId, { good, golden }: Fine): string {
+  const name = CROP_NAMES[crop].many;
+  const card = `${name[0]?.toUpperCase() ?? ""}${name.slice(1)} in store, for cooking and crafting`;
+  return good + golden > 0 ? `${card}. The stars count ${good} good and ${golden} golden, worth more in a dish` : card;
+}
+
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
@@ -71,6 +78,7 @@ export function createPurse() {
         setText(good, fine.good > 0 ? String(fine.good) : "");
         setText(golden, fine.golden > 0 ? String(fine.golden) : "");
         item.setAttribute("aria-label", fineLabel(crop, view.crops[crop], fine));
+        item.dataset["card"] = storeCard(crop, fine);
         item.classList.toggle("none", view.crops[crop] === 0);
       }
     },

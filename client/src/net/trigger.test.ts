@@ -57,3 +57,15 @@ test("fires nothing while it cannot, such as in the middle of a dodge", () => {
   expect(trigger.frame(0, false, COOLDOWN)).toBe(false);
   expect(trigger.frame(FRAME_MS, true, COOLDOWN)).toBe(true);
 });
+
+test("a forgotten click never fires, but a trigger that is still held does", () => {
+  const trigger = createTrigger();
+  trigger.press(0);
+  trigger.release();
+  trigger.forget();
+  expect(run(trigger, 0, 1000)).toEqual([]);
+
+  trigger.press(1000);
+  trigger.forget();
+  expect(run(trigger, 1000, 1100)).toHaveLength(1);
+});

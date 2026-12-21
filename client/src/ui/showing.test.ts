@@ -1,21 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { NO_CROPS, NO_LAND } from "../../../shared/state";
 import { BARN, KITCHEN, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
-import { isOrderOpen, partnerVoice, showsCrops, showsStore, stovesOf } from "./showing";
+import { partnerVoice, showsCrops, showsStore, stovesOf } from "./showing";
 
 const field = { x: 1, z: 6 };
-
-describe("the order", () => {
-  test("is one slim line out on the farm", () => {
-    expect(isOrderOpen(field, false)).toBe(false);
-  });
-
-  test("opens into the whole card at the kitchen or the crate, or on Tab", () => {
-    expect(isOrderOpen(KITCHEN.board, false)).toBe(true);
-    expect(isOrderOpen(KITCHEN.crate, false)).toBe(true);
-    expect(isOrderOpen(field, true)).toBe(true);
-  });
-});
 
 describe("the crops in store", () => {
   test("stay hidden out on the farm", () => {
@@ -46,8 +34,7 @@ describe("the barn's kitchen corner", () => {
   const north = { ...NO_LAND, north: true };
 
   test("counts as kitchen once the north grounds are bought", () => {
-    expect(isOrderOpen(BARN.board, false)).toBe(false);
-    expect(isOrderOpen(BARN.board, false, north)).toBe(true);
+    expect(showsCrops({ phase: "day", at: BARN.stove, sinceChange: 99 })).toBe(false);
     expect(showsCrops({ phase: "day", at: BARN.stove, sinceChange: 99, land: north })).toBe(true);
   });
 

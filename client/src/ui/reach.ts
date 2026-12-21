@@ -4,7 +4,7 @@ import { BLUEPRINTS, GEAR, LAND, TECH } from "../../../shared/tuning";
 import { LAND_IDS } from "../../../shared/world";
 import { BLUEPRINT_NAMES, GEAR_NAMES, LAND_NAMES, TECH_NAMES } from "../names";
 import { LAND_SIGN_AT } from "./does";
-import { BLUEPRINT_IDS, GEAR_IDS, holdersOnShelf } from "./wares";
+import { BLUEPRINT_IDS, GEAR_IDS, holdersOnShelf, ownsBlueprint } from "./wares";
 
 type ShopId = TechId | BlueprintId | GearId;
 
@@ -23,8 +23,8 @@ function wanted(view: View): readonly { readonly id: ShopId; readonly price: num
   const hasMaterialFor = ({ material, count }: (typeof GEAR)[GearId] | (typeof BLUEPRINTS)[BlueprintId]) => view.materials[material] >= count;
   return [
     ...TECH_IDS.filter((id) => view.tech[id] < TECH[id].limit).map((id) => ({ id, price: TECH[id].price })),
-    ...BLUEPRINT_IDS.filter((id) => !view.blueprints.includes(id) && holders.includes(BLUEPRINTS[id].holder) && hasMaterialFor(BLUEPRINTS[id])).map((id) => ({ id, price: BLUEPRINTS[id].price })),
-    ...GEAR_IDS.filter((id) => !view.gear.includes(id) && hasMaterialFor(GEAR[id])).map((id) => ({ id, price: GEAR[id].price })),
+    ...BLUEPRINT_IDS.filter((id) => !ownsBlueprint(view, id) && holders.includes(BLUEPRINTS[id].holder) && hasMaterialFor(BLUEPRINTS[id])).map((id) => ({ id, price: BLUEPRINTS[id].price })),
+    ...GEAR_IDS.filter((id) => !view.outfit.gear.includes(id) && hasMaterialFor(GEAR[id])).map((id) => ({ id, price: GEAR[id].price })),
   ];
 }
 

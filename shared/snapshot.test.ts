@@ -4,9 +4,9 @@ import { type Action, applyAction } from "./actions";
 import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, nearest, newFarm, newPlayer, type World } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, TICK_HZ, WORKBENCH } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
@@ -148,6 +148,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       day: 12,
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
+      second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1, outfit: NO_OUTFIT },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
@@ -269,10 +270,65 @@ test("mortar pulp is not sent again while it lies, only once when it dries", () 
   expect(view.patches).toEqual([]);
 });
 
+test("puddles are not sent again while a glob is in the air, only once when it lands", () => {
+  const glob = { id: 9, kind: "glob" as const, from: { x: -7, z: -6 }, to: { x: 0, z: -6 }, since: 0, seconds: SPITTER.flightSeconds, by: 5 };
+  let world = testWorld({ farm: { ...QUIET_NIGHT, lobs: [glob] } });
+  const sent: number[] = [];
+  for (let tick = 1; tick <= (SPITTER.flightSeconds + 0.5) * TICK_HZ; tick += 1) {
+    const next = stepWorld(world, 1 / TICK_HZ);
+    const snapshot = diff(world, next, tick);
+    if (snapshot?.patches) sent.push(snapshot.patches.length);
+    world = next;
+  }
+
+  expect(sent).toEqual([1]);
+});
+
 test("tonight's view names the beetles and spitters its squads bring, and Old Ironback as a beetle", () => {
   const squad = { kind: "ram" as const, from: "west" as const, slugs: [], beetles: 0, spitters: 2, crows: 0, late: 0 };
   const night = { kind: "siege" as const, next: 0, countdown: 8, elite: "ironback" as const, waves: [{ from: ["west" as const], slugs: [], crows: 0, after: 0, squads: [squad], elite: "ironback" as const }] };
   const world = testWorld({ farm: { ...QUIET_NIGHT, tonight: night } });
 
   expect(viewOf(world, 0).night?.brings).toEqual(["beetles", "spitters"]);
+});
+
+test("a Big Watering Can the second seat buys reaches the client, and is that seat's only", () => {
+  const before: World = { ...start, farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000 } };
+
+  const after = applyAction(before, 1, { type: "buyTech", tech: "bigCan" });
+  const view = applySnapshot(viewOf(before, 0), diff(before, after, 1) ?? { tick: 1 });
+
+  expect([view.tech.bigCan, seatFarm(view, 1).tech.bigCan]).toEqual([0, 1]);
+});
+
+test("watering by the second seat sends no header while only the first seat has the Big Watering Can", () => {
+  const tiles = start.farm.tiles.map((_, index) => (index === 5 ? { ...EMPTY_TILE, crop: "carrot" as const } : EMPTY_TILE));
+  const tech = { ...start.farm.tech, bigCan: 1 };
+  const before = testWorld({ farm: { tiles, tech, second: { ...start.farm.second, bigCan: 0 } }, two: tileCenter(5) });
+
+  const after = applyAction(before, 1, { type: "use", tool: "can", tile: 5 });
+
+  expect(after.farm.tiles[5]?.watered).toBe(true);
+  expect(diff(before, after, 1)?.header).toBeUndefined();
+});
+
+test("blueprints and gear the second seat buys reach the client, and are that seat's only", () => {
+  const before: World = { ...start, farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, materials: { slime: 9, feathers: 9, shell: 9 } } };
+
+  const after = applyAction(applyAction(before, 1, { type: "buyBlueprint", blueprint: "rapid" }), 1, { type: "buyGear", gear: "light" });
+  const view = applySnapshot(viewOf(before, 0), diff(before, after, 1) ?? { tick: 1 });
+
+  expect(seatFarm(view, 1).outfit).toEqual({ ...NO_OUTFIT, blueprints: ["rapid"], fitted: { ...NO_OUTFIT.fitted, shooter: "rapid" }, gear: ["light"], worn: { boots: "light", belt: null } });
+  expect(view.outfit).toEqual(NO_OUTFIT);
+});
+
+test("work by the second seat sends no header while its blueprints and gear stay as they were", () => {
+  const tiles = start.farm.tiles.map((_, index) => (index === 5 ? { ...EMPTY_TILE, crop: "carrot" as const } : EMPTY_TILE));
+  const geared = { ...NO_OUTFIT, gear: ["muddy" as const], worn: { boots: "muddy" as const, belt: null } };
+  const before = testWorld({ farm: { tiles, second: { ...start.farm.second, outfit: geared } }, two: tileCenter(5) });
+
+  const after = applyAction(before, 1, { type: "use", tool: "can", tile: 5 });
+
+  expect(after.farm.tiles[5]?.watered).toBe(true);
+  expect(diff(before, after, 1)?.header).toBeUndefined();
 });

@@ -42,7 +42,7 @@ import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping"> {
+export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
@@ -435,6 +435,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         pest.update([], CLEAR_SECONDS);
         pest.update([], CLEAR_SECONDS);
       }
+      // The title never draws a night, so nothing else would take its beetles, globs, warnings, bars and red glow away.
+      brutes.update([], [], CLEAR_SECONDS);
+      lobs.update(NO_PHASE2);
+      bars.update(NO_PHASE2, brutes.at, CLEAR_SECONDS);
+      telegraphs.update([], [], CLEAR_SECONDS);
+      omens.update("day", CLEAR_SECONDS);
+      ground.tick(0, 0);
       // The first lands every bolt, and the second takes the ones stuck in the ground.
       shots.update(CLEAR_SECONDS, []);
       shots.update(CLEAR_SECONDS, []);
@@ -486,7 +493,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
         const actor = { ...known, ...step.update(known, spot, seconds) };
         actors.push(actor);
-        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
+        farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);

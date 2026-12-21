@@ -15,8 +15,8 @@ import {
   type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
-import { AIM_HZ, PLAYER_SLOTS, TILE_REACH } from "../../shared/tuning";
-import { ammoFor, gunOf, isWeapon } from "../../shared/weapons";
+import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
+import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
 import { createTrigger } from "./net/trigger";
@@ -61,6 +61,8 @@ export interface Pointing {
   readonly tool: Tool;
   /** The tile a click would affect. */
   readonly highlight: number | null;
+  /** The tile under the pointer, whatever is in hand. */
+  readonly hovered: number | null;
   /** Which seeds, or compost, a click puts down. */
   readonly crop: Sowable;
   /** The recipe on offer, while standing at the cutting board. */
@@ -123,6 +125,10 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Where the button last went down to build. */
   let lastBuild = { square: -1, at: -Infinity };
   let shooting = false;
+  /** When the player's own trigger last went off. */
+  let firedAt = -Infinity;
+  /** A tool change held back until the server has fired the shot just shown. */
+  let toolDue = false;
   let sentAngle: number | null = null;
   let sentAngleAt = 0;
   let sentFar = 0;
@@ -139,7 +145,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Pulls the trigger, making sure the server knows exactly where the first seed should go. */
   const startShooting = (angle: number | null, far: number, now: number) => {
     if (shooting) return;
-    if (angle !== null) {
+    // An aim the server already has is not worth one of the few messages it allows each second.
+    if (angle !== null && (angle !== sentAngle || far !== sentFar)) {
       sentAngle = angle;
       sentAngleAt = now;
       sentFar = far;
@@ -151,9 +158,13 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (next === tool) return;
     shooting = false;
     trigger.release();
+    // The server drops a remembered click when the tool changes. One it has yet to hear of belongs to the new tool.
+    if (!clicked) trigger.forget();
     tool = next;
     remembered.set(slotOf(tool), tool);
-    send({ type: "tool", tool });
+    // The server fires up to a tick after the shot is shown here. Told sooner of the new tool, it would drop that shot.
+    toolDue = performance.now() - firedAt < 1000 / TICK_HZ;
+    if (!toolDue) send({ type: "tool", tool });
   };
   /** Pressing the key of what is already in hand moves on to the next thing behind that key. */
   const pickSlot = (slot: ToolSlot) => {
@@ -295,8 +306,6 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     pickDish: (next: DishId): void => {
       chosenDish = next;
     },
-    /** The trigger is held. A sprint stops while it is. */
-    isShooting: (): boolean => shooting,
     /** Takes up whatever the player held before the page was closed. */
     takeUp(held: Tool): void {
       tool = held;
@@ -306,11 +315,24 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     resend(): void {
       shooting = false;
       sentAngle = null;
+      toolDue = false;
       send({ type: "tool", tool });
+      // A release the server missed would leave it chopping, mending or reviving with nobody at the key; a held key is pressed again.
+      if (interactHeld) interactWanted = true;
+      else send({ type: "interact", down: false, tile: null, dish: null });
     },
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
       known = view;
+      // The server puts an empty weapon away by the same rule, so nothing is sent.
+      if (isWeapon(tool) && handOver(tool, view.byproducts) !== tool) {
+        tool = "shooter";
+        remembered.set(slotOf(tool), tool);
+      }
+      if (toolDue && now - firedAt >= 1000 / TICK_HZ) {
+        toolDue = false;
+        send({ type: "tool", tool });
+      }
       const mouse = pointer;
       const pointed: PointedAt = (height) => mouse && groundAt(mouse.x, mouse.y, height);
       const ground = pointed(0);
@@ -342,10 +364,17 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       if (built && working) useBuildSpot(built, pressed, now);
       let fired = false;
       if (isWeapon(tool)) {
-        if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
-        else shoot(false);
+        // Pulled before the server knows the new weapon, the trigger would be let go by it: kept for the frame it is told.
+        if (working && toolDue) clicked ||= pressed;
+        else if (working && self.hp > 0 && view.phase !== "morning") startShooting(angle, far, now);
+        // The server fires up to a tick after the shot is shown here. Told sooner that the trigger is up, it would never fire it.
+        else if (now - firedAt >= 1000 / TICK_HZ) shoot(false);
         const gun = gunOf(tool, view);
-        fired = gun !== null && trigger.frame(now, canFire(view, self, tool), gun.cooldown);
+        const able = canFire(view, self, tool);
+        // The server never takes a click it cannot fire, except in a dodge, which only makes it wait.
+        if (!able && self.roll === 0) trigger.forget();
+        fired = gun !== null && trigger.frame(now, able, gun.cooldown);
+        if (fired) firedAt = now;
       } else if (hovered !== null && (tool === "seeds" || tool === "can")) {
         const use: Action & { type: "use" } =
           tool === "seeds" ? { type: "use", tool, tile: hovered, crop } : { type: "use", tool, tile: hovered };
@@ -385,7 +414,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
       const prompt = now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt, fired };
+      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, build, prompt, fired };
     },
   };
 }

@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
+import { isCalm } from "../../../shared/movement";
 import { solidsOf } from "../../../shared/structures";
-import type { MoveInput, Player, Point, Structure, World } from "../../../shared/state";
+import type { Farm, MoveInput, Player, Point, Structure, World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
-import { playerIn, run, testWorld } from "../../../shared/testWorld";
+import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
 import { PLAYER_SPEED, ROLL, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
 
@@ -27,11 +28,12 @@ interface Options {
   readonly start?: Partial<Player>;
   /** When an enemy's attack lands on the player, in milliseconds. */
   readonly hitAt?: number;
+  readonly farm?: Partial<Farm>;
 }
 
 /** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt }: Options) {
-  let server: World = testWorld({ farm: { structures }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
+function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt, farm = {} }: Options) {
+  let server: World = testWorld({ farm: { structures, ...farm }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
   const inbox: { at: number; action: Action }[] = [];
   const outbox: { at: number; player: Player }[] = [];
   const answers: RollAnswer[] = [];
@@ -48,7 +50,11 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
   let nextTick = offset;
   for (let now = 0; now < totalMs; now += FRAME_MS) {
     sentAt = now;
-    for (const each of [walker, alone]) each.frame(now, solids, false);
+    for (const each of [walker, alone]) {
+      // As the game does every frame: running is free by day.
+      each.calm(isCalm(server.farm));
+      each.frame(now, solids);
+    }
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
       for (const each of [walker, alone]) {
         if (key === "roll") answers.push(each.roll(Math.PI / 2, now));
@@ -66,7 +72,7 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
       outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
     for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player, now);
-    path.push({ at: now, drawn: walker.frame(now, solids, false).drawn, alone: alone.frame(now, solids, false).drawn });
+    path.push({ at: now, drawn: walker.frame(now, solids).drawn, alone: alone.frame(now, solids).drawn });
   }
   return { path, server: playerIn(server, 0), rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
 }
@@ -165,7 +171,7 @@ describe("predicted walking", () => {
   });
 
   test("sprinting until the breath runs out is predicted with no more correction than starting to run", () => {
-    const { path, server } = play([[0, "shift"], [10, RIGHT], [4000, STOP]], 4500, { delay: jittery, offset: 7, from: { x: -11, z: -5 }, start: { stamina: 30 } });
+    const { path, server } = play([[0, "shift"], [10, RIGHT], [4000, STOP]], 4500, { delay: jittery, offset: 7, from: { x: -11, z: -5 }, start: { stamina: 30 }, farm: QUIET_NIGHT });
 
     expect(error(path)).toBeLessThan(1e-6);
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);

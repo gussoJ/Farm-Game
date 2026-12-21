@@ -179,7 +179,7 @@ test("a quick tap of E refills the watering can at the well", async ({ browser }
   await expect(water).toHaveText(String(CAN_USES));
 });
 
-test("a crossbow one player makes costs the farm's shared carrots, and both can carry it", async ({ browser }) => {
+test("a crossbow one player makes costs the farm's shared carrots, and only its maker carries it", async ({ browser }) => {
   const one = await createFarm(browser);
   const two = await followInvite(browser, one, "Bob");
   await startDay(one, two);
@@ -191,10 +191,9 @@ test("a crossbow one player makes costs the farm's shared carrots, and both can 
   await expect(one.locator("#prompt")).toHaveText("E: Make a Carrot Crossbow for 4 carrots");
   await one.keyboard.press("KeyE");
 
-  for (const page of [one, two]) {
-    await expect(carrots(page)).toHaveText("0");
-    await expect(page.getByRole("button", { name: /crossbow/i })).toBeVisible();
-  }
+  for (const page of [one, two]) await expect(carrots(page)).toHaveText("0");
+  await expect(one.getByRole("button", { name: /crossbow/i })).toBeVisible();
+  await expect(two.getByRole("button", { name: /crossbow/i })).toHaveCount(0);
 });
 
 test("a third player is turned away, and gets in by itself once someone leaves", async ({ browser }) => {

@@ -1,7 +1,7 @@
 import type { Action } from "../../../shared/actions";
 import { applyAction } from "../../../shared/actions";
 import { applySnapshot, type View } from "../../../shared/snapshot";
-import { type GameEvent, newFarm, type Player, type Slot, type World } from "../../../shared/state";
+import { type GameEvent, newFarm, type Player, seatFarm, type Slot, type World } from "../../../shared/state";
 import { heatPot } from "../../../shared/tech";
 import { PLAYER_SLOTS, QUIET_LIMIT_MS } from "../../../shared/tuning";
 import { connect, type Connection, type Identity, type Status } from "./connection";
@@ -63,18 +63,19 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
         ({ slot, view } = message);
         timedAt = performance.now();
         lostAt = null;
-        onView?.(view, true);
+        onView?.(seatFarm(view, slot), true);
         return;
       }
       if (!view) return;
       view = applySnapshot(view, message);
       if (message.header) timedAt = performance.now();
-      onView?.(view, false);
+      onView?.(seatFarm(view, slot ?? 0), false);
       for (const event of message.events ?? []) onEvent?.(event);
     },
   });
 
-  const now = (): View | null => view && viewAfter(view, ((lostAt ?? performance.now()) - timedAt) / 1000);
+  // Readers on this side find the player's own weapons and ammunition where the first seat's are.
+  const now = (): View | null => view && seatFarm(viewAfter(view, ((lostAt ?? performance.now()) - timedAt) / 1000), slot ?? 0);
 
   return {
     ...connection,
@@ -86,7 +87,8 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
 
 /** Asks the shared rules whether an action would do anything, so prompts are honest and pointless messages are not sent. */
 export function wouldWork(view: View, player: Player, action: Action): boolean {
-  const world = worldOf(view);
+  // The view is the player's own, and the rules turn the farm for the second seat themselves.
+  const world = worldOf(seatFarm(view, player.slot));
   return applyAction(world, player.slot, action) !== world;
 }
 

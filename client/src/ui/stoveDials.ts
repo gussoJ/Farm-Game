@@ -55,6 +55,23 @@ export function alarmFor(stoves: readonly { readonly dish: DishId | null; readon
     .join(" ");
 }
 
+/** The words behind a dial, for its hover card. */
+export function cardFor(dish: DishId | null, { stage, label }: Dial): string {
+  const name = dish ? DISH_NAMES[dish] : "The dish";
+  switch (stage) {
+    case "empty":
+      return "This stove is free";
+    case "cooking":
+      return `${name} is cooking, done in ${label}`;
+    case "done":
+      return `${name} is done. Take it off before it burns`;
+    case "warning":
+      return `${name} is about to burn. Take it off now`;
+    case "burnt":
+      return `${name} burnt. The stove is free again`;
+  }
+}
+
 function createDial(list: HTMLElement, where: string) {
   const dial = copyOf("#stove-dial");
   const dish = element("img", HTMLImageElement, dial);
@@ -67,13 +84,15 @@ function createDial(list: HTMLElement, where: string) {
     level.setAttribute("stroke-dasharray", `${ring} 1`);
   });
   const drawStage = onChange<string>((stage) => (dial.dataset["stage"] = stage));
+  const drawCard = onChange<string>((words) => (dial.dataset["card"] = words));
   return {
     item: dial,
-    draw(id: DishId | null, { stage, ring, label: words }: Dial): void {
+    draw(id: DishId | null, shown: Dial): void {
       if (id) drawDish(id);
-      drawStage(stage);
-      drawRing(ring.toFixed(3));
-      setText(label, words);
+      drawStage(shown.stage);
+      drawRing(shown.ring.toFixed(3));
+      setText(label, shown.label);
+      drawCard(cardFor(id, shown));
     },
   };
 }

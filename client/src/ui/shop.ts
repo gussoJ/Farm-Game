@@ -4,7 +4,7 @@ import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Materia
 import { canBuyTech } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
 import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
-import { SOWN_CROPS } from "../recipe";
+import { SOLD_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, play, shirt } from "./draw";
 import { element, setText } from "./elements";
 import { nextInShop } from "./reach";
@@ -50,7 +50,7 @@ export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
 const SPRINKLED = SPRINKLER_REACH * 2 + 1;
 /** What each upgrade does, in one short line. */
 export const DOES: Readonly<Record<TechId, string>> = {
-  bigCan: `Cans hold ${CAN_USES * BIG_CAN_FACTOR}, not ${CAN_USES}.`,
+  bigCan: `Your own can holds ${CAN_USES * BIG_CAN_FACTOR}, not ${CAN_USES}.`,
   quickStove: `Stoves ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
   sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} each morning.`,
   turret: "Shoots slugs, not crows.",
@@ -194,7 +194,7 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
     materials.list.hidden = id === "seeds-tab";
   });
   const packets = [
-    ...SOWN_CROPS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
+    ...SOLD_CROPS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
     ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => createPacket(element("#guards", HTMLElement), guard, onBuy)),
   ];
   const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => ({ tech, draw: createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech) }));
@@ -209,8 +209,8 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
       log.replaceChildren(...purchases.map((purchase) => purchaseLine(purchase, players.find(({ slot }) => slot === purchase.slot)?.name ?? "Your partner")));
       if (log.firstElementChild) play(log.firstElementChild, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], 240);
     },
-    /** `self` is the player looking, because boots and belts are their own. */
-    update(view: View, self: Slot): void {
+    /** The view is the player's own, so their weapon blueprints and gear are on the Gear shelf. */
+    update(view: View): void {
       if (view.day !== day) {
         day = view.day;
         purchases = [];
@@ -220,7 +220,7 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
       const next = nextInShop(view);
       for (const draw of packets) draw(view);
       for (const { tech, draw } of upgrades) draw(view, next?.id === tech ? next.short : null);
-      drawWares(view, next?.id ?? null, self);
+      drawWares(view, next?.id ?? null);
       materials.draw(view.materials);
       for (const tab of tabs) tab.classList.toggle("has-next", next !== null && tabOf(next.id) === tab.id);
     },

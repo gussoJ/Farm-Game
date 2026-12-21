@@ -27,7 +27,8 @@ export const SAVED_IN_P3 = {
     { ...soil(2), crop: "pumpkin", grown: 4, watered: false, last: "pumpkin", quality: "good", surprise: "giant" },
     ...Array.from({ length: 35 }, () => soil(3)),
   ],
-  weapons: { crossbow: 2, mortar: 1 },
+  weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
+  second: { weapons: { crossbow: 1, mortar: 0, blunderbuss: 1 }, byproducts: { carrot: 20, tomato: 9, pumpkin: 4 }, bigCan: 0 },
   tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 1 },
   walls: 2,
   structures: [
@@ -41,9 +42,36 @@ export const SAVED_IN_P3 = {
   slugsToCome: 0,
   crows: [],
   crowsToCome: 0,
+  patches: [],
+  beetles: [],
+  spitters: [],
+  lobs: [],
   tonight: null,
   report: { harvested: 4, eaten: 0, trampled: 0, burnt: 0, earned: 30, tips: 2, orderMet: null, raised: false, vanComes: null, vanLeaves: null },
   bell: null,
   nextId: 44,
   random: 902344117,
+};
+
+/** The same farm as phase 3 saved it at night, written out by hand too: a wave in, a slug on the farm, a crow overhead and one wave to come. */
+export const SAVED_IN_P3_AT_NIGHT = {
+  ...SAVED_IN_P3,
+  phase: "night",
+  secondsLeft: 61,
+  stoves: [null, null],
+  slugs: [{ id: 44, x: -12, z: 2, hp: 30, maxHp: 30, act: "crawl", since: 1.5, angle: 0, temper: "greedy", likes: "carrot", meal: 0, foe: null, full: false, slowed: 0, poise: 12, sinceHit: 4 }],
+  slugsToCome: 1,
+  crows: [{ id: 45, x: 2, z: -3, hp: 20, height: 6, act: "circle", since: 2, angle: 1.2, target: null, loot: null, scares: 0, full: false, slowed: 0 }],
+  crowsToCome: 0,
+  tonight: {
+    kind: "swarm",
+    waves: [
+      { from: ["west"], slugs: ["greedy"], crows: 1, after: 0 },
+      { from: ["south"], slugs: ["shy"], crows: 0, after: 40 },
+    ],
+    next: 1,
+    countdown: 12,
+  },
+  report: { ...SAVED_IN_P3.report, eaten: 1 },
+  nextId: 46,
 };

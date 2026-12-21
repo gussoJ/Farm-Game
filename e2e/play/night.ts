@@ -13,6 +13,8 @@ const WALLS_PER_WAY = 3;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
+/** How far in from a wall's square the player stands to build it, in meters: in reach with half a meter to spare, and off the square it would block. */
+const BUILD_FROM = 2;
 
 /** What the player needs to know of any enemy to choose one. */
 interface Enemy extends Point {
@@ -48,10 +50,11 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
     const square = wallSquares(view, way)[0];
     if (square === undefined) return null;
     const spot = squareCenter(square);
+    const step = INWARD[entranceById(way).side] ?? { x: 0, z: 0 };
     return {
       key: `wall ${way} ${square}`,
-      to: insideOf(way, INSIDE + 0.8),
-      near: BUILD_REACH - 1,
+      to: { x: spot.x + step.x * BUILD_FROM, z: spot.z + step.z * BUILD_FROM },
+      near: BUILD_REACH - BUILD_FROM - 0.5,
       act: async (hands) => {
         if (await hands.take("wall", "build")) await hands.click(spot);
       },

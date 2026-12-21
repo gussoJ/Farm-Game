@@ -2,7 +2,8 @@
 const GAP = 8;
 /** The bands move rarely, and measuring them is slow. In milliseconds. */
 const MEASURE_EVERY = 250;
-const TOP_BAND = "#sky, #night-note.shown";
+// The stove dials hang under the clock by day, and a sign over the head would hide their words.
+const TOP_BAND = "#sky, #night-note.shown, #stoves.shown";
 const BOTTOM_BAND = "#bottom, #tray";
 
 /** The part of the window between the clock and wave line at the top and the tool bar at the bottom, in pixels from the top. */

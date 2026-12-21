@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
-import { NO_CROPS } from "../../shared/state";
-import { aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
+import { type Farm, NO_CROPS } from "../../shared/state";
+import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
 import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
 import { isAtBoard, promptFor } from "./prompts";
@@ -37,28 +37,38 @@ describe("at the bell", () => {
     return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
   };
 
-  test("says why it cannot ring while the van is still to come", () => {
-    expect(atWell(null)).toMatchObject({ text: "The bell rings once the van has gone", usable: false });
-  });
-
-  test("offers the ring once the van has gone", () => {
-    expect(atWell(true)?.text).toBe("Ring for the evening");
+  test("offers the ring at any time of day, as the vote for night", () => {
+    expect(atWell(null)).toMatchObject({ text: "Ring: ready for night", usable: true });
+    expect(atWell(true)?.text).toBe("Ring: ready for night");
   });
 });
 
 describe("at the compost heap", () => {
-  const atHeap = (carrot: number, compost: number) => {
-    const world = testWorld({ farm: { phase: "day", byproducts: { ...NO_CROPS, carrot }, compost }, one: { x: COMPOST_HEAP.x + 0.5, z: COMPOST_HEAP.z } });
+  const heap = { x: COMPOST_HEAP.x + 0.5, z: COMPOST_HEAP.z };
+  const atHeap = (carrot: number, compost: number, farm: Partial<Farm> = {}) => {
+    const world = testWorld({ farm: { phase: "day", byproducts: { ...NO_CROPS, carrot }, compost, ...farm }, one: heap });
     return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
   };
+  const fight = { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: heap.x + 2, z: heap.z })] } as const;
 
-  test("says what goes in, and how many baskets there are", () => {
-    expect(atHeap(9, 2)).toMatchObject({ text: `Compost ${COMPOST.byproducts} carrot tops. 2 baskets made`, usable: true });
+  test("says what goes in; how the heap works is on the notice board", () => {
+    expect(atHeap(9, 2)).toMatchObject({ text: `Compost ${COMPOST.byproducts} carrot tops`, usable: true });
+    expect(atHeap(1, 1)).toBeNull();
   });
 
-  test("says what it takes when there is too little", () => {
-    expect(atHeap(1, 1)).toMatchObject({ text: `Compost takes ${COMPOST.byproducts} tops, vines or seeds of one kind. 1 basket made`, usable: false });
+  test("keeps quiet in a fight, where tops are ammunition", () => {
+    expect(atHeap(9, 2, fight)).toBeNull();
   });
+});
+
+test("in a fight, a branch, a crate or a plant to pull up waits, while mushrooms that heal still show", () => {
+  const near = (kind: "branch" | "mushrooms" | "crate") => {
+    const world = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 5, z: 3 })], finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3 } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")?.text;
+  };
+  expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
+  expect(near("crate")).toBeUndefined();
+  expect(near("branch")).toBeUndefined();
 });
 
 test("a find says what it is and what it gives", () => {

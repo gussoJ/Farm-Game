@@ -25,6 +25,9 @@ test.each<ClientMessage>([
   { type: "shoot", down: true },
   { type: "interact", down: true, tile: null, dish: null },
   { type: "ready", ready: false },
+  { type: "fit", holder: "crossbow", blueprint: "twinBolts" },
+  { type: "fit", holder: "kitchen", blueprint: null },
+  { type: "wear", gearSlot: "belt", gear: "chef" },
 ])("accepts a well-formed $type message", (message) => {
   expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
 });

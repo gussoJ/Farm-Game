@@ -20,11 +20,6 @@ export function stovesOf(land: Land): readonly Point[] {
 const kitchenSpots = (land: Land): readonly Point[] => [...boardsOf({ land }), ...stovesOf(land), KITCHEN.crate];
 const isNear = (at: Point, spots: readonly Point[]): boolean => spots.some((spot) => distance(at, spot) <= NEAR);
 
-/** The whole order card, instead of its one line. */
-export function isOrderOpen(at: Point, tabbed: boolean, land: Land = NO_LAND): boolean {
-  return tabbed || isNear(at, kitchenSpots(land));
-}
-
 /** Crops show where they are spent, and for a moment after they change. */
 export function showsCrops({ phase, at, sinceChange, land = NO_LAND }: { readonly phase: Phase; readonly at: Point; readonly sinceChange: number; readonly land?: Land }): boolean {
   return phase === "morning" || sinceChange <= CROPS_SECONDS || isNear(at, [...kitchenSpots(land), WORKBENCH]);

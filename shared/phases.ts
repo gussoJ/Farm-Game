@@ -29,17 +29,17 @@ import {
 } from "./tuning";
 
 /** Better tools attract tougher nights: having tech counts as a few more days. */
-function nightLevel(farm: Pick<Farm, "day" | "tech">): number {
+function nightLevel(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return farm.day + techTier(farm) * NIGHT_DAYS_PER_TIER;
 }
 
 /** Health of the slugs that come tonight. */
-export function slugHp(farm: Pick<Farm, "day" | "tech">): number {
+export function slugHp(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return Math.min(SLUG.maxHp, SLUG.hp + SLUG.hpPerDay * (nightLevel(farm) - 1));
 }
 
 /** Meters per second of the slugs that come tonight. */
-export function slugSpeed(farm: Pick<Farm, "day" | "tech">): number {
+export function slugSpeed(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return Math.min(SLUG.maxSpeed, SLUG.speed + SLUG.speedPerDay * (nightLevel(farm) - 1));
 }
 
@@ -49,7 +49,7 @@ export interface Enemies {
 }
 
 /** Who comes tonight, given how many crops are planted. A farm that is struggling gets a night it can handle. */
-export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number): Enemies {
+export function enemiesTonight(farm: Pick<Farm, "day" | "tech" | "second">, planted: number): Enemies {
   const level = nightLevel(farm);
   const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
   const mostCrows = farm.day < CROWS_FROM_DAY ? 0 : 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW);
@@ -139,7 +139,7 @@ function endDay(world: World): World {
   return {
     ...settled,
     farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
-    players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null })),
+    players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null, ready: false })),
     events: [...settled.events, announced],
   };
 }

@@ -1,7 +1,7 @@
 // Things that lie about by day: placed at dawn, gone by dusk.
 import { nextRandom } from "./random";
-import type { CropId, Farm, Find, FindKind, Point } from "./state";
-import { BUILD_CLEARANCE, FINDS } from "./tuning";
+import { type CropId, distance, type Farm, type Find, type FindKind, type Point } from "./state";
+import { BUILD_CLEARANCE, FINDS, KITCHEN_REACH, NOTICE_BOARD } from "./tuning";
 import { FENCE_LINE, isBuildableGround, SQUARE_COUNT, squareAt, squareCenter } from "./world";
 
 const KINDS: readonly FindKind[] = ["branch", "mushrooms", "crate"];
@@ -28,6 +28,8 @@ function byTheFence(along: number, side: number): Point {
 function isFree(farm: Pick<Farm, "structures">, taken: readonly Point[], point: Point): boolean {
   const square = squareAt(point);
   if (square === null || !isBuildableGround(square, false, BUILD_CLEARANCE)) return false;
+  // E reads the board, so a find there would be picked up by the same press.
+  if (distance(point, NOTICE_BOARD) <= KITCHEN_REACH + FINDS.reach) return false;
   return !farm.structures.some((each) => each.square === square) && !taken.some((each) => squareAt(each) === square);
 }
 

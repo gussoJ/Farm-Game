@@ -1,6 +1,6 @@
 import { loadModels } from "./art/models";
 import { createAudio, type GameAudio } from "./audio/audio";
-import { codeInAddress, lastFarm, rememberFarm, showCodeInAddress } from "./farmCode";
+import { codeInAddress, isReload, lastFarm, rememberFarm, showCodeInAddress } from "./farmCode";
 import { type Game, startGame } from "./game";
 import { identityFor, savedName } from "./identity";
 import { createScene, type GameScene } from "./scene/scene";
@@ -86,8 +86,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
 
   requestAnimationFrame(drawTitle);
   const returning = codeInAddress();
-  // A reload, or an old link to the farm played last: straight back into the same seat.
-  if (returning && [sessionStorage.getItem(PLAYING_KEY), lastFarm()].includes(returning) && savedName()) {
+  if (returning && isReload(returning, sessionStorage.getItem(PLAYING_KEY)) && savedName()) {
     enter({ code: returning, name: savedName(), create: false });
   }
 }

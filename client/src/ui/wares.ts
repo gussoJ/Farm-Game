@@ -1,11 +1,11 @@
 import type { View } from "../../../shared/snapshot";
-import type { BlueprintId, GearId, GearSlot, Holder, Material, Slot } from "../../../shared/state";
-import { BLUEPRINTS, GEAR, PLAYER_SLOTS } from "../../../shared/tuning";
-import { canBuyBlueprint, canBuyGear } from "../../../shared/workshop";
+import { type BlueprintId, type GearId, type GearSlot, type Holder, isWeaponHolder, type Material } from "../../../shared/state";
+import { BLUEPRINTS, GEAR } from "../../../shared/tuning";
+import { canBuyBlueprint, canBuyGear, fittedTo } from "../../../shared/workshop";
 import { BLUEPRINT_NAMES, GEAR_NAMES, HOLDER_NAMES, MATERIAL_NAMES } from "../names";
 import { worldOf } from "../net/farmClient";
 import { WEAPONS } from "../toolbelt";
-import { copyOf, iconOf, onChange, shirt } from "./draw";
+import { copyOf, iconOf, onChange } from "./draw";
 import { BLUEPRINT_DOES, GEAR_DOES } from "./does";
 import { element, setText } from "./elements";
 
@@ -41,24 +41,27 @@ function forSale(view: View, name: string, { price, material, count }: Cost, can
 
 const had = (state: Offer["state"], label: string): Offer => ({ state, canBuy: false, short: 0, label });
 
+/** Whether this player has the blueprint: a weapon's among their own, any other among the farm's. The view is the player's own. */
+export function ownsBlueprint(view: Pick<View, "blueprints" | "outfit">, id: BlueprintId): boolean {
+  return (isWeaponHolder(BLUEPRINTS[id].holder) ? view.outfit.blueprints : view.blueprints).includes(id);
+}
+
 export function blueprintOffer(view: View, id: BlueprintId): Offer {
   const name = BLUEPRINT_NAMES[id];
   const { holder } = BLUEPRINTS[id];
-  if (!view.blueprints.includes(id)) return forSale(view, `${name} blueprint`, BLUEPRINTS[id], canBuyBlueprint(worldOf(view).farm, id));
-  if (view.fitted[holder] === id) return had("chosen", `${name}, fitted to the ${HOLDER_NAMES[holder]}`);
+  if (!ownsBlueprint(view, id)) return forSale(view, `${name} blueprint`, BLUEPRINTS[id], canBuyBlueprint(worldOf(view).farm, id));
+  if (fittedTo(view, holder) === id) return had("chosen", `${name}, fitted to the ${HOLDER_NAMES[holder]}`);
   if (view.phase === "morning") return had("choose", `Fit ${name} to the ${HOLDER_NAMES[holder]}`);
   return had("owned", `${name}. Blueprints are changed in the morning`);
 }
 
-export function gearOffer(view: View, id: GearId, self: Slot): Offer {
+/** Boots and belts are each player's own: the view is theirs. */
+export function gearOffer(view: View, id: GearId): Offer {
   const name = GEAR_NAMES[id];
-  if (!view.gear.includes(id)) return forSale(view, name, GEAR[id], canBuyGear(worldOf(view).farm, id));
-  return view.worn[self][GEAR[id].slot] === id ? had("chosen", `You wear the ${name}`) : had("choose", `Put on the ${name}`);
-}
-
-/** The players who have this on. */
-export function wearers({ worn }: Pick<View, "worn">, id: GearId): readonly Slot[] {
-  return PLAYER_SLOTS.filter((slot) => worn[slot][GEAR[id].slot] === id);
+  const { gear, worn } = view.outfit;
+  if (!gear.includes(id)) return forSale(view, name, GEAR[id], canBuyGear(worldOf(view).farm, id));
+  if (view.phase === "night") return had("owned", `${name}. Changed by day`);
+  return worn[GEAR[id].slot] === id ? had("chosen", `You wear the ${name}`) : had("choose", `Put on the ${name}`);
 }
 
 /** What the farm has that can hold a blueprint: weapons it has made, a turret it owns, and always the kitchen and the fields. */
@@ -84,7 +87,6 @@ function createWare(list: HTMLElement, ware: Ware) {
   const row = copyOf("#ware");
   const button = element("button", HTMLButtonElement, row);
   const words = element(".words", HTMLElement, row);
-  const who = element(".who", HTMLElement, row);
   let state: Offer["state"] = "buy";
   element("img", HTMLImageElement, row).src = iconOf(ware.picture);
   setText(element(".ware-name", HTMLElement, row), ware.name);
@@ -98,7 +100,7 @@ function createWare(list: HTMLElement, ware: Ware) {
   list.append(row);
 
   const draw = onChange<string>((json) => {
-    const { offer, worn, next } = JSON.parse(json) as { offer: Offer; worn: readonly Slot[]; next: boolean };
+    const { offer, next } = JSON.parse(json) as { offer: Offer; next: boolean };
     state = offer.state;
     row.dataset["state"] = offer.state;
     row.classList.toggle("next", next);
@@ -107,10 +109,9 @@ function createWare(list: HTMLElement, ware: Ware) {
     button.disabled = offer.state === "owned" || (offer.state === "buy" && !offer.canBuy);
     button.ariaLabel = offer.label;
     if (offer.state !== "buy") button.ariaPressed = String(offer.state === "chosen");
-    who.replaceChildren(...worn.map(shirt));
   });
-  return (offer: Offer, worn: readonly Slot[], next: boolean): void => {
-    draw(JSON.stringify({ offer, worn, next }));
+  return (offer: Offer, next: boolean): void => {
+    draw(JSON.stringify({ offer, next }));
   };
 }
 
@@ -154,7 +155,7 @@ function createHolder(shelf: HTMLElement, holder: Holder, { onBuyBlueprint, onFi
   return (view: View, next: string | null): void => {
     const shown = holdersOnShelf(view).includes(holder);
     if (group.hidden === shown) group.hidden = !shown;
-    if (shown) for (const { id, draw } of wares) draw(blueprintOffer(view, id), [], next === id);
+    if (shown) for (const { id, draw } of wares) draw(blueprintOffer(view, id), next === id);
   };
 }
 
@@ -174,8 +175,8 @@ function createGearSlot(shelf: HTMLElement, gearSlot: GearSlot, { onBuyGear, onW
       },
     }),
   }));
-  return (view: View, next: string | null, self: Slot): void => {
-    for (const { id, draw } of wares) draw(gearOffer(view, id, self), wearers(view, id), next === id);
+  return (view: View, next: string | null): void => {
+    for (const { id, draw } of wares) draw(gearOffer(view, id), next === id);
   };
 }
 
@@ -187,8 +188,8 @@ export function createWares(options: WareOptions) {
     ...WEAPONS.map((weapon) => createHolder(shelf("weapon-prints"), weapon, options)),
   ];
   const slots = GEAR_SLOTS.map((gearSlot) => createGearSlot(shelf("wear"), gearSlot, options));
-  return (view: View, next: string | null, self: Slot): void => {
+  return (view: View, next: string | null): void => {
     for (const draw of holders) draw(view, next);
-    for (const draw of slots) draw(view, next, self);
+    for (const draw of slots) draw(view, next);
   };
 }

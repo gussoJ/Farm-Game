@@ -1,11 +1,12 @@
-import type { Crow, GameEvent, Phase, Player, Point, Pot, Slot, Slug } from "../../../shared/state";
+import type { View } from "../../../shared/snapshot";
+import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
 import { cuesFor } from "./cues";
 import { createFootsteps } from "./footsteps";
 import { kitchenLoops, smoothed } from "./kitchen";
-import { placeFrom } from "./mix";
+import { inTurn, placeFrom, type Turn } from "./mix";
 import { createMusic } from "./music";
-import { calling, nightLoops } from "./night";
+import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
 import { isLow } from "../ui/health";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
@@ -14,6 +15,11 @@ import { LOOPS, type LoopName, type SoundName } from "./sounds";
 const DUSK_BELL_WAIT = 1.4;
 /** Time between heartbeats while hurt badly, in milliseconds. */
 const HEARTBEAT_MS = 900;
+/** A row of crops picked together plays its notes one after another, this far apart, in seconds, not as one loud chord. */
+const ROW_NOTE_STEP = 0.08;
+
+/** What the night's sounds are made from. */
+type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs">;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -46,9 +52,10 @@ export function createAudio(settings: SettingsStore) {
   let partner: Point | null = null;
   let phase: Phase | null = null;
   let pots: readonly (Pot | null)[] = [];
-  let flock: readonly Crow[] = [];
+  const ears = createNightEars();
   let wasWinded = false;
   let lastBeat = -Infinity;
+  let pick: Turn | null = null;
   const setLoops = (loops: Partial<Record<LoopName, Point | null>>) => {
     for (const [name, at] of Object.entries(loops) as [LoopName, Point | null][]) {
       player.loop(name, at && placeFrom(self, at, LOOPS[name].carries !== true));
@@ -61,7 +68,9 @@ export function createAudio(settings: SettingsStore) {
     /** Plays what just happened on the farm. */
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[]): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
-      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait);
+      if (event.type === "harvested") pick = inTurn(pick, performance.now());
+      const later = event.type === "harvested" && pick ? pick.turn * ROW_NOTE_STEP : 0;
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed })) player.play(name, placement, wait + later);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
@@ -83,17 +92,17 @@ export function createAudio(settings: SettingsStore) {
       setLoops(kitchenLoops(pots, players));
     },
 
-    /** Call every frame. Crows call as they come in, beat their wings close by, and slugs can be heard chewing on a wall. */
-    setNight(slugs: readonly Slug[], crows: readonly Crow[]): void {
-      for (const crow of calling(flock, crows)) player.play("crowCall", placeFrom(self, crow, true));
-      flock = crows;
-      setLoops(nightLoops(slugs, crows, self));
+    /** Call every frame, with null while the farm stands still. Crows call as they come in, beat their wings close by, slugs chew on a wall, and a charge or a spit is heard as it happens. */
+    setNight(farm: Night | null): void {
+      for (const { name, at } of ears.hear(farm)) player.play(name, placeFrom(self, at, true));
+      setLoops(nightLoops(farm?.slugs ?? [], farm?.crows ?? [], self));
     },
 
     /** Silences the kitchen and the night, and forgets the farm, so the next one starts fresh. */
     leave(): void {
       this.setKitchen([], []);
-      this.setNight([], []);
+      this.setNight(null);
+      ears.forget();
       phase = null;
       partner = null;
       music.setPhase(null);

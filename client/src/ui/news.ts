@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { GameEvent } from "../../../shared/state";
+import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
 import { WEAPON_NAMES } from "../names";
 import { element, setText } from "./elements";
@@ -17,8 +17,8 @@ export interface News {
   readonly party: boolean;
 }
 
-/** The few moments worth stopping both players for. `view` already includes what the event changed. */
-export function newsFor(event: GameEvent, view: View): News | null {
+/** The few moments worth stopping a player for. `view` already includes what the event changed. */
+export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
   switch (event.type) {
     case "vanArrived": {
       const { paid, tip } = event;
@@ -37,10 +37,11 @@ export function newsFor(event: GameEvent, view: View): News | null {
       return { title: "The van left without the full order", detail: "Tomorrow is a new chance. Raises are never lost.", party: false };
     }
     case "crafted": {
-      if (event.recipe === "wall") return null;
+      // A weapon is its maker's own, so it is no news to the partner.
+      if (event.recipe === "wall" || event.slot !== self) return null;
       const name = WEAPON_NAMES[event.recipe];
-      if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: "Better for both of you, right away.", party: false };
-      return { title: `You have a ${name}!`, detail: "Both of you can use it. Press 3 to switch weapons.", party: false };
+      if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: "Better right away.", party: false };
+      return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
     default:
       return null;

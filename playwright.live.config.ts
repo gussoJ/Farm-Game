@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 /** The same two-player tests against the deployed game. Run after each deploy. */
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: "play/**",
   workers: 1,
   // The overlay the tests read refreshes only once a second.
   expect: { timeout: 10_000 },

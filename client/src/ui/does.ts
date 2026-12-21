@@ -1,4 +1,4 @@
-import type { BlueprintId, GearId, Gift, Kit, LandId, Wish } from "../../../shared/state";
+import type { BlueprintId, GearId, Gadget, Gift, LandId, Wish } from "../../../shared/state";
 import { BLUEPRINT_EFFECTS, CHOP_SECONDS, GEAR_EFFECTS, GLUE_TRAP, PADDOCK_FASTER_DAYS, SHELL_WALL, WALL } from "../../../shared/tuning";
 import { BLUEPRINT_NAMES, GUARD_NAMES } from "../names";
 
@@ -49,7 +49,7 @@ export const GEAR_DOES: Readonly<Record<GearId, string>> = {
   builder: "Mend walls for nothing.",
 };
 
-export const KIT_DOES: Readonly<Record<Kit, string>> = {
+export const GADGET_DOES: Readonly<Record<Gadget, string>> = {
   glueTrap: `Slows whatever crosses it to a crawl. ${GLUE_TRAP.uses} uses.`,
   shellWall: `A wall with ${SHELL_WALL.hp} health, not ${WALL.hp}.`,
 };
