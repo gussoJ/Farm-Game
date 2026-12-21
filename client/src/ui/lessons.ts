@@ -5,15 +5,17 @@ import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, type DefenseId, distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
-import { COMPOST, COMPOST_HEAP, DEFENSES, KITCHEN, LIKES, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
+import { COMPOST, COMPOST_HEAP, DEFENSES, KITCHEN, LAND, LIKES, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { BUILD_NAMES, CROP_NAMES, DISH_NAMES, GUARD_NAMES, SEED_NAMES } from "../names";
-import { suggestRecipe, underWay } from "../recipe";
+import { canMakeGadget } from "../../../shared/workshop";
+import { LAND_IDS } from "../../../shared/world";
+import { BUILD_NAMES, CROP_NAMES, DISH_NAMES, GUARD_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
+import { GADGETS, suggestRecipe, underWay } from "../recipe";
 import { stovesOf } from "./showing";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
-export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "compost", "guards", "soil", "neighbors"] as const;
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "compost", "guards", "soil", "neighbors", "land", "clear", "materials", "gadget"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
 /** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
@@ -33,7 +35,7 @@ export interface LessonContext {
 /** Phase 3's lessons: finds and compost fill day 1 once the order is done, the rest come later, each only once it matters. */
 const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4, neighbors: 4, soil: 5 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
-export const TELLING: readonly Lesson[] = ["guards", "neighbors"];
+export const TELLING: readonly Lesson[] = ["guards", "neighbors", "materials"];
 
 const cropsName = (crop: CropId): string => CROP_NAMES[crop].many.replace(/^./, (first) => first.toUpperCase());
 
@@ -138,6 +140,22 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     const pair = likedPair(view);
     return view.phase === "day" && pair ? line("neighbors", "1", `${cropsName(pair[0])} grow better beside ${pair[1] in GUARD_NAMES ? GUARD_NAMES[pair[1] as DefenseId] : CROP_NAMES[pair[1] as CropId].many}`) : null;
   },
+  land(view) {
+    const land = LAND_IDS.find((id) => !view.land[id] && view.money >= LAND[id].price);
+    return view.phase === "day" && land ? line("land", "E", `Buy the ${LAND_NAMES[land]} at its sign`, spot(LAND[land].sign)) : null;
+  },
+  clear(view, self) {
+    const weeds = nearestTile(view, self, (tile) => tile.overgrown);
+    return view.phase === "day" && view.land.east && weeds ? line("clear", "E", "Hold to clear the weeds", weeds) : null;
+  },
+  materials(view) {
+    const some = Object.values(view.materials).some((count) => count > 0);
+    return view.phase === "day" && some ? line("materials", "E", "The shop takes slime, feathers and shell", spot(KITCHEN.crate)) : null;
+  },
+  gadget(view) {
+    const gadget = GADGETS.find((each) => canMakeGadget(view, each));
+    return view.phase !== "night" && gadget ? line("gadget", "Click", `Make a ${BUILD_NAMES[gadget]} here`, spot(WORKBENCH)) : null;
+  },
   revive(view, self) {
     const down = view.players.find(({ slot, hp }) => slot !== self.slot && hp === 0);
     return down ? line("revive", "E", `Hold by ${down.name} to help`, spot(down)) : null;
@@ -145,7 +163,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
 };
 
 /** Urgent ones first, then the story of day 1. The vote for night last, so it never cuts short what is left to learn today. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "compost", "guards", "soil", "neighbors", "bell"];
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "compost", "guards", "soil", "neighbors", "land", "clear", "materials", "gadget", "bell"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
@@ -174,12 +192,17 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   composted: "compost",
   found: "finds",
   fed: "soil",
+  clearedTile: "clear",
+  madeGadget: "gadget",
 };
 
 /** What an event shows this player has learned. The farm's walls and building count for both; a weapon only for its maker. */
 export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   if (event.type === "crafted") return event.recipe === "wall" || event.slot === self ? "craft" : null;
   if (event.type === "placed") return "build";
+  // Land and what the shop takes in payment are the farm's, so either player's purchase teaches both.
+  if (event.type === "boughtLand") return "land";
+  if (event.type === "boughtBlueprint" || event.type === "boughtGear") return "materials";
   if (event.type === "bellRung") return "bell";
   // `slot` is the one who got up, so the other one did the helping.
   if (event.type === "revived") return event.slot === self ? null : "revive";

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_DISHES, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
-import { COMPOST_HEAP, DAY_SECONDS, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import { COMPOST_HEAP, DAY_SECONDS, GLUE_TRAP, KITCHEN, LAND, WELL, WORKBENCH } from "../../../shared/tuning";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
 
 const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
@@ -224,5 +224,37 @@ describe("the new farm work, after day 1", () => {
     expect(lessonIn({ type: "composted", slot: 0 }, 0)).toBe("compost");
     expect(lessonIn({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 }, 0)).toBe("finds");
     expect(lessonIn({ type: "fed", slot: 0, tile: 1 }, 0)).toBe("soil");
+  });
+});
+
+describe("phase 4's new things, one at a time, each when it first matters", () => {
+  const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: NO_DISHES };
+  const now = (farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day: 6, ...farm } });
+  const noMaterials = { slime: 0, feathers: 0, shell: 0 };
+
+  test("land waits until the money is there, then points at its sign", () => {
+    expect(now({ money: LAND.south.price - 1 }, "land")).toBeNull();
+    expect(now({ money: LAND.south.price }, "land")).toMatchObject({ key: "E", text: "Buy the South Paddock at its sign", at: LAND.south.sign });
+    expect(now({ money: LAND.south.price, phase: "dusk" }, "land")).toBeNull();
+  });
+
+  test("weeds are pointed out once the east field is the farm's", () => {
+    const tiles = Array.from({ length: 80 }, (_, index) => (index === 72 ? { ...EMPTY_TILE, overgrown: true } : EMPTY_TILE));
+    expect(now({ tiles }, "clear")).toBeNull();
+    expect(now({ tiles, land: { ...NO_LAND, east: true } }, "clear")).toMatchObject({ key: "E", text: "Hold to clear the weeds", at: tileCenter(72) });
+  });
+
+  test("what enemies leave is told once there is some, and a glue trap once there is enough for one", () => {
+    expect(now({ materials: noMaterials }, "materials")).toBeNull();
+    expect(now({ materials: { ...noMaterials, slime: 1 } }, "materials")).toMatchObject({ text: "The shop takes slime, feathers and shell", at: KITCHEN.crate });
+    expect(now({ materials: { ...noMaterials, slime: GLUE_TRAP.cost.slime - 1 } }, "gadget")).toBeNull();
+    expect(now({ materials: { ...noMaterials, slime: GLUE_TRAP.cost.slime } }, "gadget")).toMatchObject({ key: "Click", text: "Make a Glue Trap here", at: WORKBENCH });
+  });
+
+  test("are learned by doing them; land and what the shop takes count for both players", () => {
+    expect(lessonIn({ type: "boughtLand", slot: 1, land: "south" }, 0)).toBe("land");
+    expect(lessonIn({ type: "clearedTile", slot: 0, tile: 72, seeds: null }, 0)).toBe("clear");
+    expect(lessonIn({ type: "boughtGear", slot: 1, gear: "light" }, 0)).toBe("materials");
+    expect(lessonIn({ type: "madeGadget", slot: 0, gadget: "glueTrap" }, 0)).toBe("gadget");
   });
 });
