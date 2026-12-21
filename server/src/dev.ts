@@ -1,3 +1,4 @@
+import { orderFor } from "../../shared/economy";
 import type { Farm } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
 
@@ -18,9 +19,12 @@ export function gearedFor(farm: Farm, day: number): Farm {
   const weapons = { crossbow: levelOn(day, 2, 3), mortar: levelOn(day, 4, 3), blunderbuss: levelOn(day, 6, 3) };
   const byproducts = { ...farm.byproducts, carrot: 6 + 2 * day, tomato: late(4, 4 + day), pumpkin: late(6, 4 + day) };
   const bigCan = day >= 4 ? 1 : 0;
+  const [order, random] = orderFor(day, farm.random, farm.land);
   return {
     ...farm,
     day,
+    order,
+    random,
     money: farm.money + 25 * day,
     weapons,
     byproducts,
