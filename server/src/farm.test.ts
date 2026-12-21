@@ -21,9 +21,10 @@ import {
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { SAVED_IN_P1 } from "../../shared/savedInP1";
+import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "../../shared/savedInP3";
 import { squareAt } from "../../shared/field";
 import { isInside } from "../../shared/movement";
-import { newFarm, newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -355,6 +356,21 @@ test.each([
 
   for (const view of views) expect(view).toMatchObject({ money: live.money, weapons: live.weapons });
   expect(saved.get("save")).toMatchObject({ farm: { version: 6, weapons: live.weapons, second: { weapons: live.weapons } } });
+  expect(saved.get("save-before-version-6")).toEqual(before);
+});
+
+test.each([
+  ["by day", SAVED_IN_P3],
+  ["at night", SAVED_IN_P3_AT_NIGHT],
+])("a live version 5 farm saved %s opens as version 6 with each seat's own things, no blueprints or gear, and the old save kept", async (_, live) => {
+  const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  saved.set("save", before);
+  farm = await boot();
+
+  const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
+
+  for (const view of views) expect(view).toMatchObject({ phase: live.phase, money: live.money, weapons: live.weapons, second: { weapons: live.second.weapons, outfit: NO_OUTFIT }, outfit: NO_OUTFIT });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 6, phase: live.phase, second: { weapons: live.second.weapons, bigCan: live.second.bigCan, outfit: NO_OUTFIT }, outfit: NO_OUTFIT } });
   expect(saved.get("save-before-version-6")).toEqual(before);
 });
 

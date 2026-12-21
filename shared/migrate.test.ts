@@ -7,7 +7,7 @@ import { SAVED_IN_M2 } from "./savedInM2";
 import { BUILT_IN_M3 } from "./builtInM3";
 import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
-import { SAVED_IN_P3 } from "./savedInP3";
+import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "./savedInP3";
 import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_4_START } from "./state";
 import { zoneOfTile } from "./world";
 import { inStock } from "./structures";
@@ -64,6 +64,28 @@ describe("a farm saved in phase 3", () => {
   });
 });
 
+describe("a farm saved at night by the live game, phase 3", () => {
+  const farm = upgradeFarm(SAVED_IN_P3_AT_NIGHT);
+  const old = SAVED_IN_P3_AT_NIGHT;
+
+  test("opens as version 6 in the middle of the same night, with its enemies and the plan for the rest", () => {
+    const { day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random } = old;
+    expect(farm).toMatchObject({ version: 6, day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random });
+  });
+
+  test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
+    expect(farm).toMatchObject({ weapons: old.weapons, byproducts: { ...old.byproducts, mushroom: 0 }, tech: old.tech, blueprints: [] });
+    expect(farm.second).toEqual({ ...old.second, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
+    expect(farm.outfit).toEqual(NO_OUTFIT);
+  });
+
+  test("plays on through the rest of its night", () => {
+    const later = run(testWorld({ farm, one: away, two: away }), 3);
+    expect(later.farm).toMatchObject({ version: 6, phase: "night" });
+    expect(later.farm.tonight?.countdown).toBeLessThan(old.tonight.countdown);
+  });
+});
+
 test("only the east field starts overgrown", () => {
   const tiles = newFarm(1).tiles;
   tiles.forEach((tile, index) => { expect(tile.overgrown).toBe(zoneOfTile(index) === "east"); });
@@ -77,6 +99,10 @@ describe("a farm saved in phase 1", () => {
     expect(farm).toMatchObject({ version: 6, day, phase, secondsLeft, money, crops, order, crate, structures, walls, nextId, random });
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
     expect(farm.stoves[0]).toEqual(SAVED_IN_P1.stoves[0]);
+  });
+
+  test("gives neither seat weapon blueprints or gear", () => {
+    expect([farm.outfit, farm.second.outfit, farm.blueprints]).toEqual([NO_OUTFIT, NO_OUTFIT, []]);
   });
 
   test("has no seeds of the new plants, no fine crops and nothing of phase 3 yet", () => {
@@ -107,6 +133,7 @@ describe("a farm saved in milestone 3", () => {
   test("keeps its day count, money, crops, weapons, tech and streak", () => {
     const { raises, streak, money, seeds, crops, byproducts, weapons, tech } = SAVED_IN_M3;
     expect(farm).toMatchObject({ version: 6, raises, streak, money, seeds, crops, weapons, tech });
+    expect([farm.outfit, farm.second.outfit]).toEqual([NO_OUTFIT, NO_OUTFIT]);
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
   });
 
