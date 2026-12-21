@@ -35,17 +35,49 @@ export function orderChoices(view: Pick<View, "order" | "special" | "takingSpeci
   return [usual, { special: true, chosen: takingSpecial, dishes: listed(theirs), pays: Math.round(worth(theirs) * SPECIAL.pay), customer, wish, gift }];
 }
 
+/** "The Miller" at the start of a line, for "the Miller". */
+const named = (customer: string): string => `${customer[0]?.toUpperCase() ?? ""}${customer.slice(1)}`;
+
+/** The customer's part of the order being cooked: whose it is, the wish and the gift. Null for the regular order. */
+export interface CustomerOrder {
+  readonly title: string;
+  readonly face: string;
+  readonly wish: string;
+  readonly wishPicture: string;
+  readonly gift: string;
+  readonly giftPicture: string;
+  /** The wish cannot come true any more: no gift and the usual pay. */
+  readonly spoiled: boolean;
+}
+
+export function customerOrder({ special, takingSpecial }: Pick<View, "special" | "takingSpecial">): CustomerOrder | null {
+  if (!special || !takingSpecial) return null;
+  const { customer, wish, gift, spoiled } = special;
+  return {
+    title: `${named(customer)}'s order`,
+    face: iconOf(customerPicture(customer)),
+    wish: spoiled ? `${WISH_WORDS[wish]}: missed, so the usual pay` : WISH_WORDS[wish],
+    wishPicture: WISH_PICTURES[wish],
+    gift: `Half again the pay, and ${giftWords(gift)}`,
+    giftPicture: giftPicture(gift),
+    spoiled,
+  };
+}
+
 /** "customer-mrs-pennywhistle" for Mrs Pennywhistle. */
 export const customerPicture = (customer: string): string => `customer-${customer.toLowerCase().replaceAll(" ", "-")}`;
 
-export const WISH_PICTURES: Readonly<Record<Wish, string>> = { fine: "quality-good", early: "van", feast: "feast" };
+const VAN_PICTURE = "/assets/icons/van.svg";
 
-const giftPicture = (gift: Gift): string => (gift.kind === "blueprint" ? "gift-blueprint" : `seeds-${gift.seed}`);
+/** Pictures by path. "By noon" has no clock of its own yet, so it shows the van it must be ready for. */
+export const WISH_PICTURES: Readonly<Record<Wish, string>> = { fine: iconOf("quality-good"), early: VAN_PICTURE, feast: iconOf("feast") };
+
+export const giftPicture = (gift: Gift): string => iconOf(gift.kind === "blueprint" ? "gift-blueprint" : `seeds-${gift.seed}`);
 
 /** What a card says to a screen reader. */
 export function choiceLabel({ dishes, pays, customer, wish, gift }: OrderChoice): string {
   const counts = [...new Set(dishes)].map((dish) => `${dishes.filter((each) => each === dish).length} ${DISH_NAMES[dish]}`).join(", ");
-  const whose = customer ? `${customer}'s order` : "The regular order";
+  const whose = customer ? `${named(customer)}'s order` : "The regular order";
   return `${whose}: ${counts}. ${wish ? `${WISH_WORDS[wish]}. ` : ""}Pays ${pays}${gift ? `, and ${giftWords(gift)}` : ""}.`;
 }
 
@@ -53,15 +85,14 @@ function card(choice: OrderChoice, alone: boolean, onChoose: (special: boolean) 
   const item = copyOf("#order-choice");
   const button = element("button", HTMLButtonElement, item);
   const { customer, wish, gift } = choice;
-  const face = element(".face", HTMLImageElement, item);
-  if (customer) face.src = iconOf(customerPicture(customer));
-  else face.remove();
-  setText(element(".whose", HTMLElement, item), customer ?? (alone ? "Today's order" : "Regular order"));
+  // The regular order comes with the van, so the van is its face.
+  element(".face", HTMLImageElement, item).src = customer ? iconOf(customerPicture(customer)) : VAN_PICTURE;
+  setText(element(".whose", HTMLElement, item), customer ? named(customer) : alone ? "Today's order" : "Regular order");
   setText(element(".pays output", HTMLElement, item), String(choice.pays));
   element(".dishes", HTMLElement, item).append(...choice.dishes.map((dish) => Object.assign(icon(dish), { title: DISH_NAMES[dish] })));
   const extras = element(".extras", HTMLElement, item);
-  if (wish) extras.append(line(iconOf(WISH_PICTURES[wish]), WISH_WORDS[wish]));
-  if (gift) extras.append(line(iconOf(giftPicture(gift)), `Gift: ${giftWords(gift)}`));
+  if (wish) extras.append(line(WISH_PICTURES[wish], WISH_WORDS[wish]));
+  if (gift) extras.append(line(giftPicture(gift), `Gift: ${giftWords(gift)}`));
   button.ariaChecked = String(choice.chosen);
   button.ariaLabel = choiceLabel(choice);
   // With one order there is nothing to choose, and with two the chosen one cannot be un-chosen.

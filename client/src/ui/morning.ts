@@ -6,13 +6,15 @@ import { countCrops, DISH_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
 import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
-import { createOrderLines } from "./orderCard";
+import { createOrderChoice } from "./orderChoice";
 import { reachLine } from "./reach";
 import { createShop, type Purchase } from "./shop";
 import { createStreak } from "./streak";
 
 type Options = Parameters<typeof createShop>[0] & {
   readonly onReady: (ready: boolean) => void;
+  /** Takes the customer's order, or goes back to the regular one. */
+  readonly onChooseOrder: (special: boolean) => void;
 };
 
 /** The crop that takes longest, which decides when to plant for a dish. */
@@ -108,7 +110,7 @@ function createYesterday() {
 }
 
 /** Yesterday's result, today's order, the shop, and the Ready button. */
-export function createMorning({ onReady, ...shopping }: Options) {
+export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) {
   const sign = element("#morning", HTMLElement);
   const title = element("#morning-title", HTMLElement);
   const drawDishSoon = createNotice("#dish-soon");
@@ -118,7 +120,7 @@ export function createMorning({ onReady, ...shopping }: Options) {
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
-  const drawOrder = createOrderLines(element("#today-lines", HTMLElement));
+  const drawOrder = createOrderChoice(onChooseOrder);
   const drawWho = createWho();
   const shop = createShop(shopping);
   let isReady = false;

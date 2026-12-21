@@ -1,9 +1,9 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_DISHES, type Special } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { DISHES, SPECIAL } from "../../../shared/tuning";
-import { choiceLabel, customerPicture, orderChoices } from "./orderChoice";
+import { choiceLabel, customerOrder, customerPicture, orderChoices } from "./orderChoice";
 
 const regular = { ...NO_DISHES, soup: 2 };
 const wanted = { ...NO_DISHES, soup: 1, sauce: 1 };
@@ -43,4 +43,25 @@ test("each card says everything out loud", () => {
 
 test("every customer has a face", () => {
   expect(SPECIAL.customers.map(customerPicture)).toEqual(["customer-mrs-pennywhistle", "customer-the-miller", "customer-old-tom", "customer-the-vicar", "customer-granny-oak", "customer-the-schoolteacher"]);
+});
+
+describe("the customer's order being cooked", () => {
+  const taken = { order: wanted, special: { ...special, order: regular }, takingSpecial: true };
+
+  test("is named on the order, with the wish and the gift, and the regular order has none of it", () => {
+    expect(customerOrder(viewWith())).toBeNull();
+    expect(customerOrder(viewWith({ special }))).toBeNull();
+    expect(customerOrder(viewWith(taken))).toMatchObject({
+      title: "Mrs Pennywhistle's order",
+      wish: "Every crop good or better",
+      gift: "Half again the pay, and 4 puffballs to plant",
+      spoiled: false,
+    });
+  });
+
+  test("says so once the wish cannot come true, and a name that starts small is written as one", () => {
+    const spoiled = viewWith({ ...taken, special: { ...taken.special, customer: "the Miller", spoiled: true } });
+
+    expect(customerOrder(spoiled)).toMatchObject({ title: "The Miller's order", wish: "Every crop good or better: missed, so the usual pay", spoiled: true });
+  });
 });

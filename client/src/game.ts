@@ -192,6 +192,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onWear: (gearSlot, gear) => {
         act({ type: "wear", gearSlot, gear });
       },
+      onChooseOrder: (special) => {
+        act({ type: "chooseOrder", special });
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();

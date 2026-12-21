@@ -118,6 +118,17 @@
           </div>
         </li>
       </template>
+      <template id="order-choice">
+        <li>
+          <button role="radio">
+            <img class="face" alt="" />
+            <span class="whose"></span>
+            <span class="pays"><img src="/assets/icons/coin.png" alt="" /><output></output></span>
+            <span class="dishes"></span>
+            <span class="extras"></span>
+          </button>
+        </li>
+      </template>
       <template id="ware-group">
         <section class="ware-group">
           <h4><img alt="" /><span class="group-name"></span></h4>
@@ -197,8 +208,12 @@
           <section id="order" aria-labelledby="order-title" hidden>
             <div class="fold whole">
               <div id="order-whole">
-                <h2 id="order-title">Today's order</h2>
+                <h2 id="order-title"><img id="order-face" alt="" hidden /><span id="order-whose">Today's order</span></h2>
                 <ul id="order-lines" class="order-lines"></ul>
+                <div id="order-customer" hidden>
+                  <p class="wish"><img alt="" /><span></span></p>
+                  <p class="gift"><img alt="" /><span></span></p>
+                </div>
                 <p id="order-stamp" class="stamp" hidden>Full order</p>
                 <div id="van">
                   <div id="van-road" aria-hidden="true">
@@ -213,6 +228,7 @@
             </div>
             <div class="fold short" aria-hidden="true">
               <div id="order-brief">
+                <img id="brief-wish" alt="" hidden />
                 <ul id="brief-lines"></ul>
                 <p><img src="/assets/icons/van.svg" alt="" /><strong id="brief-when"></strong></p>
               </div>
@@ -254,8 +270,8 @@
               </dl>
             </section>
             <section id="today">
-              <h3>Today's order</h3>
-              <ul id="today-lines" class="order-lines"></ul>
+              <h3 id="today-title">Today's order</h3>
+              <ul id="order-choices" role="radiogroup" aria-labelledby="today-title"></ul>
             </section>
           </div>
           <section id="shop" aria-labelledby="shop-title">
@@ -309,6 +325,7 @@
         </header>
         <section class="pinned">
           <h3>Today's order</h3>
+          <p id="board-whose" hidden></p>
           <ul id="board-lines" class="order-lines"></ul>
           <p id="board-van"></p>
         </section>
