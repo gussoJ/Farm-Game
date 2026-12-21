@@ -1,21 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
-import { distance } from "../../shared/state";
+import type { Point } from "../../shared/state";
+import { canPlace } from "../../shared/structures";
 import { playerIn, testWorld } from "../../shared/testWorld";
-import { BUILD_REACH } from "../../shared/tuning";
-import { ENTRANCES, squareCenter } from "../../shared/world";
+import { ENTRANCES } from "../../shared/world";
 import { duskJob } from "./night";
 
-describe("play at dusk", () => {
-  it("builds each wall from where it can reach it, at every way in", () => {
-    const ways = ENTRANCES.filter(({ id }) => id !== "gate");
-    for (const way of ways) {
-      const world = testWorld({ farm: { phase: "dusk", walls: 10 }, one: { x: 0, z: 0 } });
-      const view = { ...viewOf(world, 0), night: { kind: "swarm", elite: null, waves: 1, next: 0, from: [way.id], ways: [way.id], warning: false, brings: [] } } as const;
-      const job = duskJob(view, playerIn(world, 0), () => false);
-      const square = Number(job?.key.split(" ")[2]);
+/** Where a walk to `to` may stop: there, or anywhere on the ring `near` meters around it. */
+const stops = (to: Point, near: number): readonly Point[] => [
+  to,
+  ...Array.from({ length: 12 }, (_, step) => ({ x: to.x + Math.cos((step * Math.PI) / 6) * near, z: to.z + Math.sin((step * Math.PI) / 6) * near })),
+];
 
-      expect(job && distance(job.to, squareCenter(square)) + job.near).toBeLessThanOrEqual(BUILD_REACH);
+describe("play at dusk", () => {
+  it("stops only where the game lets it build the wall, at every way in", () => {
+    for (const way of ENTRANCES.filter(({ id }) => id !== "gate")) {
+      const dusk = testWorld({ farm: { phase: "dusk", walls: 10 }, one: { x: 0, z: 0 } });
+      const view = { ...viewOf(dusk, 0), night: { kind: "swarm", elite: null, waves: 1, next: 0, from: [way.id], ways: [way.id], warning: false, brings: [] } } as const;
+      const job = duskJob(view, playerIn(dusk, 0), () => false);
+      if (!job) throw new Error(`no wall job at ${way.id}`);
+      const square = Number(job.key.split(" ")[2]);
+
+      for (const stop of stops(job.to, job.near)) {
+        const world = testWorld({ farm: { phase: "dusk", walls: 10 }, one: stop });
+        expect(canPlace(world, playerIn(world, 0), "wall", square), `${way.id} from ${stop.x.toFixed(1)}, ${stop.z.toFixed(1)}`).toBe(true);
+      }
     }
   });
 });
