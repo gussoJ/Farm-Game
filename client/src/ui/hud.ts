@@ -323,9 +323,10 @@ export function createHud(options: Options) {
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.
       const isSowing = state.tool === "seeds";
       const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
-      pickCount.update(screenAt);
+      const isPicking = pickCount.update(screenAt);
       drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
-      teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
+      // A lesson waits while the pick count floats over the player, or one covers the other.
+      teacher.update({ view, self, tool: state.tool, screenAt, isBusy: isBusy || isPicking }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
       drawBoard(view, self, secondsLeft, notices);
