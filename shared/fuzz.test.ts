@@ -82,7 +82,7 @@ function randomWorld(dice: Dice): World {
   const farm: Farm = {
     ...newFarm(dice.below(1e9)),
     day,
-    money: dice.below(1500),
+    money: dice.below(5000),
     seeds: { ...some(12), marigold: dice.below(4), thornbush: dice.below(4), puffball: dice.below(4) },
     crops,
     byproducts: some(60),

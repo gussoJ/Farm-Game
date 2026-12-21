@@ -1,7 +1,6 @@
 // What the player does by day: the order first, then the field, then the bell.
 import type { Page } from "@playwright/test";
-import { vanHasLeft } from "../../shared/bell";
-import { DISH_IDS } from "../../shared/economy";
+import { DISH_IDS, isOrderMet, vanIsHere } from "../../shared/economy";
 import { isReady, isThirsty, tileCenter } from "../../shared/field";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
@@ -79,7 +78,7 @@ function plantJob(view: View, me: Player): Job | null {
 }
 
 function bellJob(view: View): Job | null {
-  if (!vanHasLeft(view)) return null;
+  if (!vanIsHere(view) || !isOrderMet(view)) return null;
   return { key: "bell", to: { x: WELL.x + 1.6, z: WELL.z }, near: KITCHEN_NEAR, act: (hands) => hands.key("KeyE", (BELL_SECONDS + 0.4) * 1000) };
 }
 

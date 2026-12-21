@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
-import { EMPTY_TILE, newFarm, newPlayer, NO_SEEDS, type World } from "../../shared/state";
-import { KITCHEN, KITCHEN_REACH } from "../../shared/tuning";
+import { EMPTY_TILE, newFarm, newPlayer, NO_CROPS, NO_DISHES, NO_SEEDS, type World } from "../../shared/state";
+import { DAY_SECONDS, KITCHEN, KITCHEN_REACH, VAN_ARRIVES } from "../../shared/tuning";
 import { dayJob, seedToBuy } from "./day";
 
 const world = (farm: Partial<World["farm"]> = {}): World => ({
@@ -39,5 +39,13 @@ describe("what the play script's player does by day", () => {
     expect(job?.key).toBe("deliver");
     expect(job && Math.hypot(job.to.x - KITCHEN.crate.x, job.to.z - KITCHEN.crate.z)).toBeLessThan(KITCHEN_REACH - (job?.near ?? 0));
     expect(job?.to.x).toBeLessThan(KITCHEN.crate.x);
+  });
+
+  it("rings the bell once the van has paid for the whole order and there is nothing else to do", () => {
+    const full = { ...NO_DISHES, soup: 1 };
+    const idle = { tiles: newFarm(1).tiles.map(() => EMPTY_TILE), seeds: NO_SEEDS, crops: NO_CROPS, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: full, crate: full };
+    const at = (secondsLeft: number) => dayJob(viewOf(world({ ...idle, secondsLeft }), 1), newPlayer(0, "Ann"))?.key;
+    expect(at(DAY_SECONDS - VAN_ARRIVES - 1)).toBe("bell");
+    expect(at(DAY_SECONDS - 10)).toBeUndefined();
   });
 });
