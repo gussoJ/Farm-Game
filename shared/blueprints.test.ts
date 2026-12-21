@@ -6,7 +6,7 @@ import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
 import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -95,7 +95,7 @@ describe("the mortar's blueprints", () => {
   const aimed = (world: World, distance: number) => applyAction(world, 0, { type: "aim", angle: 0, distance });
   const facing = aBeetle({ x: 6, z: origin.z, angle: Math.PI });
 
-  test("sticky: a shell that lands on a beetle clings to it, and bursts inside its armor", () => {
+  test("sticky: a shell that lands on a beetle clings to it, and bursts inside its armor, where it is soft", () => {
     const { seconds } = BLUEPRINT_EFFECTS.sticky;
     const start = tap(aimed(armed({ tool: "mortar" }, { beetles: [facing] }, "sticky"), 5.5));
 
@@ -106,8 +106,8 @@ describe("the mortar's blueprints", () => {
 
     const after = fight(clinging, seconds);
     expect(ofType(after, "burst")).toEqual([expect.objectContaining({ x: facing.x, z: facing.z })]);
-    expect(after.farm.beetles[0]?.hp).toBe(facing.hp - MORTAR.levels[0].damage);
-    expect(ofType(after, "hit").slice(-1)).toEqual([expect.objectContaining({ enemy: "beetle", armored: false, weak: false })]);
+    expect(after.farm.beetles[0]?.hp).toBe(facing.hp - MORTAR.levels[0].damage * WEAK_DAMAGE);
+    expect(ofType(after, "hit").slice(-1)).toEqual([expect.objectContaining({ enemy: "beetle", armored: false, weak: true })]);
   });
 
   test("sticky: the burst catches what stands around the one carrying it, and armor stops that as ever", () => {

@@ -568,13 +568,13 @@ export const BLUEPRINT_EFFECTS = {
   springStockEarly: 0.2,
   /** Grumpy turret: range and push, in meters. */
   grumpy: { range: 3.5, push: 1.2 },
-  /** Sticky: meters from where a shell lands within which it clings to an enemy, and seconds until it bursts there, inside any armor. */
+  /** Sticky: meters from where a shell lands within which it clings to an enemy, and seconds until it bursts there, inside any armor, on the soft part. */
   sticky: { reach: 1.2, seconds: 0.8 },
   /** Triple: three shells in a row along the aim, this many meters apart, each this share of the damage and poise. */
   tripleShare: 0.45,
   tripleGap: 1.2,
   /** Slug shot: the blunderbuss fires one heavy ball of this share of the cone's damage and poise, with the crossbow's reach, through armor. */
-  slugShotShare: 0.8,
+  slugShotShare: 0.5,
   /** Watchman: the turret marks a crow for this long instead of shooting, and what players' hits do to it meanwhile, as a share. */
   watchmanSeconds: 4,
   watchmanShare: 1.5,

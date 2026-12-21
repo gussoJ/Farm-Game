@@ -58,9 +58,9 @@ interface Weighed {
   readonly spot: Spot;
 }
 
-/** Where a blow lands. Armor that stops nothing of it is no armor. */
+/** Where a blow lands. Armor that stops nothing of it is no armor, and under a beetle's armor it is soft. */
 function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): Spot {
-  if (inside && kind === "beetle") return enemy.act === "flipped" ? "weak" : "plain";
+  if (inside && kind === "beetle") return "weak";
   const spot = SPOTS[kind](enemy, angle);
   return spot === "armor" && (gun.armored ?? 1) >= 1 ? "plain" : spot;
 }
