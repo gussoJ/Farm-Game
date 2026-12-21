@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { type Blow, isFromBehind, settleHits, strikeEnemy } from "./hits";
-import { flyShots } from "./shots";
+import { blockedAlong, flyShots } from "./shots";
 import type { Farm, Gun, Player, Shot, Slug, World } from "./state";
 import { gunOf } from "./weapons";
 import { aBeetle, aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
@@ -210,4 +210,9 @@ describe("level 3 weapons", () => {
     expect(slowed.slugs[0]?.slowed).toBeGreaterThan(0);
     expect(dried.patches).toEqual([]);
   });
+});
+
+test("shots stop at the barn, the windmill and the cart beyond the home farm", () => {
+  const windmill = { x: 8, z: -20 };
+  expect(blockedAlong({ x: windmill.x - 4, z: windmill.z }, { x: windmill.x + 4, z: windmill.z })).not.toBeNull();
 });

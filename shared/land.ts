@@ -1,5 +1,4 @@
 // Land beyond the home farm: buying it at its sign, clearing the east field, the woodland's mushrooms and the windmill.
-import { isShopOpen } from "./economy";
 import { nextRandom } from "./random";
 import { type CropId, distance, type Farm, type LandId, nearest, type Player, type Slot, type Tile, type World } from "./state";
 import { CLEARING, LAND, SIGN_REACH, TILE_REACH, WINDMILL_COMPOST } from "./tuning";
@@ -8,8 +7,9 @@ import { tileCenter, zoneOfTile } from "./world";
 /** Crops whose seeds can turn up while clearing. */
 const WILD_SEEDS: readonly CropId[] = ["carrot", "tomato", "pumpkin"];
 
+/** Morning and day only: at dusk the night's ways in are planned from the land owned, and new land would put them inside it. */
 export function canBuyLand(farm: Pick<Farm, "phase" | "money" | "land">, player: Player, land: LandId): boolean {
-  return isShopOpen(farm.phase) && !farm.land[land] && farm.money >= LAND[land].price && distance(player, LAND[land].sign) <= SIGN_REACH;
+  return (farm.phase === "morning" || farm.phase === "day") && !farm.land[land] && farm.money >= LAND[land].price && distance(player, LAND[land].sign) <= SIGN_REACH;
 }
 
 /** Bought at its sign: the fence moves out, its ways in open, and the woodland's mushrooms come up at once. */

@@ -84,7 +84,7 @@ export type Action =
   | { readonly type: "makeGadget"; readonly gadget: Gadget };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
@@ -201,6 +201,8 @@ function work(world: World, player: Player, action: Work): World {
       return shoot(world, player);
     case "craft":
       return craft(world, player, action.recipe);
+    case "makeGadget":
+      return makeGadget(world, player, action.gadget);
     case "place":
       return place(world, player, action.item, action.square);
     case "pickUp":
@@ -264,8 +266,6 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return buyGear(world, slot, action.gear);
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
-    case "makeGadget":
-      return makeGadget(world, player, action.gadget);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

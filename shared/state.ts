@@ -435,6 +435,8 @@ export interface Pot {
   readonly bonus?: number;
   /** Dishes in it: two in a big pot. Left out means one. */
   readonly servings?: number;
+  /** A big pot's second dish's bonus, from its own crops. `bonus` is the first's. */
+  readonly nextBonus?: number;
 }
 
 /** What happened since the day began. Shown in the morning. */

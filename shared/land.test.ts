@@ -30,6 +30,13 @@ describe("buying land", () => {
     expect(applyAction(testWorld({ farm: { ...rich, phase: "night" }, one: at(LAND.east.sign) }), 0, action).farm.land.east).toBe(false);
     expect(applyAction(testWorld({ farm: { ...rich, money: LAND.east.price - 1 }, one: at(LAND.east.sign) }), 0, action).farm.land.east).toBe(false);
   });
+
+  test("is refused at dusk, when the night's ways in are already planned from the land owned", () => {
+    const action = { type: "buyLand", land: "west" } as const;
+    const dusk = testWorld({ farm: { phase: "dusk", money: 999 }, one: at(LAND.west.sign) });
+    expect(applyAction(dusk, 0, action)).toBe(dusk);
+    expect(applyAction(testWorld({ farm: { phase: "morning", money: 999 }, one: at(LAND.west.sign) }), 0, action).farm.land.west).toBe(true);
+  });
 });
 
 describe("the fence and the ways in follow the land", () => {

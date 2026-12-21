@@ -249,6 +249,11 @@ describe("the shop", () => {
     expect(applyAction(before, 0, { type: "buy", crop: "carrot", count })).toBe(before);
   });
 
+  test("never sells mushroom seeds, which cost nothing and grow only in the woodland", () => {
+    const before = morning(0);
+    expect(applyAction(before, 0, { type: "buy", crop: "mushroom", count: 10 })).toBe(before);
+  });
+
   test("stays open by day and at dusk, and is closed at night", () => {
     const buy = { type: "buy", crop: "carrot", count: 1 } as const;
     for (const phase of ["day", "dusk"] as const) {

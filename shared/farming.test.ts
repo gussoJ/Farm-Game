@@ -28,6 +28,11 @@ describe("sowing", () => {
     expect(sow(world, one(world), 6, "carrot")).toBe(world);
   });
 
+  test("mushrooms are never sown, even with seeds in store", () => {
+    const world = field({ seeds: { ...bareFarm().seeds, mushroom: 3 } });
+    expect(sow(world, one(world), 5, "mushroom")).toBe(world);
+  });
+
   test("compost makes the soil richer and the plant half a day older, once a day", () => {
     const world = field({ compost: 2 }, [5, { crop: "pumpkin", soil: 1 }]);
     const fed = sow(world, one(world), 5, "compost");

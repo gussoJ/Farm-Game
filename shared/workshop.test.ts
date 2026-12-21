@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { strikeEnemy } from "./hits";
 import { stepKitchen } from "./kitchen";
-import { NO_DISHES, NO_MATERIALS, NOTHING_FITTED, type Farm } from "./state";
+import { NO_DISHES, NO_MATERIALS, NOTHING_FITTED, type Farm, type World } from "./state";
 import { stepGlue, stepRepairs } from "./structures";
 import { aSlug, aStructure, playerIn, testWorld } from "./testWorld";
 import { BLUEPRINTS, CHOP_SECONDS, COOK_SECONDS, DONE_SECONDS, GEAR, GLUE_TRAP, SHELL_WALL, WALL, WARNING_SECONDS, WORKBENCH } from "./tuning";
@@ -60,6 +60,21 @@ describe("blueprints", () => {
     expect(cooking.farm.crops.carrot).toBe(0);
   });
 
+  test("big pot: each of its two dishes keeps the quality of its own crops", () => {
+    const plain = { carrot: 2, tomato: 0, pumpkin: 0, mushroom: 0 } as const;
+    const cooked = (bonus: number) => {
+      const farm = { fitted: { ...NOTHING_FITTED, kitchen: "bigPot" }, crops: plain, order: { ...NO_DISHES, soup: 2 } } as const;
+      const world = testWorld({ farm, one: { x: 8, z: -10.7, carrying: { dish: "soup", cooked: false, bonus } } });
+      const press = { type: "interact", down: true, tile: null, dish: null } as const;
+      const done = (each: World) => ({ ...each, farm: { ...each.farm, stoves: each.farm.stoves.map((pot) => pot && { ...pot, seconds: COOK_SECONDS }) } });
+      const first = applyAction(done(applyAction(world, 0, press)), 0, press);
+      const emptyHanded = { ...first, players: first.players.map((each) => (each.slot === 0 ? { ...each, carrying: null } : each)) };
+      return [playerIn(first, 0).carrying?.bonus, playerIn(applyAction(emptyHanded, 0, press), 0).carrying?.bonus];
+    };
+    expect(cooked(1)).toEqual([1, 0]);
+    expect(cooked(0)).toEqual([0, 0]);
+  });
+
   test("rain barrel: an empty can fills at any plot", () => {
     const fitted = { ...NOTHING_FITTED, field: "rainBarrel" } as const;
     const byPlot = { ...playerIn(testWorld(), 0), x: -5.6, z: -0.7, water: 0 };
@@ -104,12 +119,35 @@ describe("the gadgets", () => {
     expect(made.farm.materials).toEqual({ slime: 9 - GLUE_TRAP.cost.slime, feathers: 9, shell: 9 - SHELL_WALL.cost.shell });
   });
 
+  test("making one is work: not alone, not while down, not with a dish in hand", () => {
+    const bench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
+    const make = { type: "makeGadget", gadget: "glueTrap" } as const;
+    const alone = testWorld({ farm: rich, one: bench });
+    const refused = [
+      { ...alone, players: alone.players.filter(({ slot }) => slot === 0) },
+      testWorld({ farm: rich, one: { ...bench, hp: 0 } }),
+      testWorld({ farm: rich, one: { ...bench, carrying: { dish: "soup", cooked: false, bonus: 0 } } }),
+    ];
+    for (const world of refused) expect(applyAction(world, 0, make)).toBe(world);
+  });
+
   test("a shell wall stands as a wall with twice the health", () => {
     const square = squareAt({ x: 0, z: -3 }) ?? 0;
     const world = testWorld({ farm: { gadgets: { glueTrap: 0, shellWall: 1 } }, one: { ...squareCenter(square), x: squareCenter(square).x + 1.4 }, two: { x: 11, z: 11 } });
     const placed = applyAction(world, 0, { type: "place", item: "shellWall", square });
     expect(placed.farm.structures).toContainEqual(expect.objectContaining({ kind: "wall", shell: true, hp: SHELL_WALL.hp }));
     expect(placed.farm.gadgets.shellWall).toBe(0);
+  });
+
+  test("a used glue trap is spent when picked up; only an unused one goes back in stock", () => {
+    const square = squareAt({ x: 0, z: -3 }) ?? 0;
+    const near = { ...squareCenter(square), x: squareCenter(square).x + 1.4 };
+    const pickedUp = (hp: number) => {
+      const world = testWorld({ farm: { phase: "day", structures: [aStructure({ kind: "glueTrap", square, hp })] }, one: near, two: { x: 11, z: 11 } });
+      return applyAction(world, 0, { type: "pickUp", square }).farm;
+    };
+    expect(pickedUp(1)).toMatchObject({ structures: [], gadgets: { glueTrap: 0 } });
+    expect(pickedUp(GLUE_TRAP.uses).gadgets.glueTrap).toBe(1);
   });
 
   test("a glue trap slows what crawls onto it, a use at a time", () => {

@@ -131,13 +131,13 @@ export function pickUp(world: World, player: Player, square: number): World {
   if (!built || !canPickUp(world, player, square)) return world;
   const isWhole = built.hp === fullHp(built);
   const isWholeWall = built.kind === "wall" && !built.shell && isWhole;
-  // A trap with uses left, or a whole shell wall, goes back in stock; a used one is spent.
+  // An unused trap or a whole shell wall goes back in stock; a used one is spent, as a damaged wall is.
   const back = built.shell ? "shellWall" : built.kind === "glueTrap" ? "glueTrap" : null;
   return {
     ...world,
     farm: {
       ...farm,
-      gadgets: back && (isWhole || back === "glueTrap") && built.hp > 0 ? { ...farm.gadgets, [back]: farm.gadgets[back] + 1 } : farm.gadgets,
+      gadgets: back && isWhole ? { ...farm.gadgets, [back]: farm.gadgets[back] + 1 } : farm.gadgets,
       walls: isWholeWall ? farm.walls + 1 : farm.walls,
       structures: farm.structures.filter((each) => each !== built),
     },

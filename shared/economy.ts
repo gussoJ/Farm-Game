@@ -142,7 +142,8 @@ export function buySeeds(world: World, slot: World["players"][number]["slot"], c
   const { farm } = world;
   const price = seedPrice(crop) * count;
   const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
-  if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money) return world;
+  // A seed priced 0 is one the shop does not sell: mushrooms come only from the woodland's beds.
+  if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money || seedPrice(crop) === 0) return world;
   return {
     ...world,
     farm: { ...farm, money: farm.money - price, seeds: { ...farm.seeds, [crop]: farm.seeds[crop] + count } },

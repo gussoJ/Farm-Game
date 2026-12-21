@@ -109,16 +109,18 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
       // A big pot takes the crops for a second dish of the same kind, if there are any.
       const isBig = farm.fitted.kitchen === "bigPot" && hasCropsFor(farm.crops, carrying.dish);
       const second = isBig ? spendCrops(farm, carrying.dish) : null;
-      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2 } : {}) };
+      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}) };
       const store = second ? { crops: second.crops, fine: second.fine } : {};
       return finish({ carrying: null }, { ...store, stoves: replace(farm.stoves, use.stove, pot) }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
     }
     case "take": {
       const pot = farm.stoves[use.stove];
       if (!pot) return world;
+      const { nextBonus, ...rest } = pot;
+      const left = (pot.servings ?? 1) > 1 ? { ...rest, servings: (pot.servings ?? 1) - 1, bonus: nextBonus ?? pot.bonus } : null;
       return finish(
         { carrying: { dish: pot.dish, cooked: true, bonus: pot.bonus ?? 0 }, firing: false, tapped: false },
-        { stoves: replace(farm.stoves, use.stove, (pot.servings ?? 1) > 1 ? { ...pot, servings: (pot.servings ?? 1) - 1 } : null) },
+        { stoves: replace(farm.stoves, use.stove, left) },
         { type: "taken", slot, stove: use.stove, dish: pot.dish },
       );
     }
