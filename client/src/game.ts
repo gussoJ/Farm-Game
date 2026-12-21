@@ -289,6 +289,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
     walker.calm(isCalm(view));
+    walker.boots(view.outfit.worn.boots);
     const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.

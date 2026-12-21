@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
-import { isCalm } from "../../../shared/movement";
+import { isCalm, puddlesOf } from "../../../shared/movement";
 import { solidsOf } from "../../../shared/structures";
-import type { Farm, MoveInput, Player, Point, Structure, World } from "../../../shared/state";
+import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
 import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { PLAYER_SPEED, ROLL, TICK_HZ, WELL } from "../../../shared/tuning";
+import { GEAR_EFFECTS, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
 
 const FRAME_MS = 1000 / 60;
@@ -51,8 +51,10 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
   for (let now = 0; now < totalMs; now += FRAME_MS) {
     sentAt = now;
     for (const each of [walker, alone]) {
-      // As the game does every frame: running is free by day.
+      // As the game does every frame: running is free by day, puddles slow, and the boots are the seat's own.
       each.calm(isCalm(server.farm));
+      each.wet(puddlesOf(server.farm.patches));
+      each.boots(server.farm.outfit.worn.boots);
       each.frame(now, solids);
     }
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
@@ -206,5 +208,38 @@ describe("predicted walking", () => {
 
     // A normal walking frame covers about 8 cm. Twice that would be visible as a hitch.
     expect(Math.max(...steps)).toBeLessThan(((PLAYER_SPEED * FRAME_MS) / 1000) * 2);
+  });
+});
+
+describe("boots, predicted at 80 ms ping with jitter", () => {
+  const wearing = (boots: GearId): Partial<Farm> => ({ outfit: { ...NO_OUTFIT, gear: [boots], worn: { boots, belt: null } } });
+  const walkRight: readonly Key[] = [[0, RIGHT], [1500, STOP]];
+  const from = { x: -8, z: -5 };
+
+  test("light boots walk 8% farther, with no correction", () => {
+    const plain = play(walkRight, 2500, { delay: jittery, offset: 13, from });
+    const light = play(walkRight, 2500, { delay: jittery, offset: 13, from, farm: wearing("light") });
+
+    expect(error(light.path)).toBeLessThan(1e-6);
+    expect(light.server.x - from.x).toBeCloseTo((plain.server.x - from.x) * GEAR_EFFECTS.lightSpeed, 1);
+  });
+
+  test("grippy boots dodge 0.8 m farther, with no correction", () => {
+    const { path, server } = play([[100, "roll"]], 1500, { delay: jittery, offset: 13, farm: wearing("grippy") });
+
+    expect(error(path)).toBeLessThan(1e-6);
+    expect(server.z).toBeCloseTo(OPEN.z + ROLL_METERS + GEAR_EFFECTS.grippyDodge);
+  });
+
+  test("muddy boots wade through a puddle at full speed, with no correction", () => {
+    const puddle: Patch = { id: 1, kind: "spit", x: -6, z: -5, radius: SPITTER.globRadius, seconds: 99, dries: -99 };
+    const wet = { patches: [puddle] };
+    const plain = play(walkRight, 2500, { delay: jittery, offset: 13, from });
+    const slowed = play(walkRight, 2500, { delay: jittery, offset: 13, from, farm: wet });
+    const muddy = play(walkRight, 2500, { delay: jittery, offset: 13, from, farm: { ...wet, ...wearing("muddy") } });
+
+    expect(error(muddy.path)).toBeLessThan(1e-6);
+    expect(slowed.server.x).toBeLessThan(plain.server.x - 0.3);
+    expect(muddy.server.x).toBeCloseTo(plain.server.x, 6);
   });
 });
