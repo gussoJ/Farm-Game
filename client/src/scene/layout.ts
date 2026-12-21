@@ -22,6 +22,14 @@ export interface Path {
 
 export type Area = Point & { readonly halfWidth: number; readonly halfDepth: number };
 
+/** Seconds the farm takes to change when land is bought: the old fence sinks, the new one rises, paths and plots come. */
+export const BUYING_SECONDS = 1.6;
+/** How far a change has come, from 0 to 1, eased so it starts and ends gently. */
+export const eased = (share: number): number => {
+  const t = Math.min(1, Math.max(0, share));
+  return t * t * (3 - 2 * t);
+};
+
 const out = (id: EntranceId, meters: number): Point => {
   const way = entranceById(id);
   const sign = way.side === "west" || way.side === "north" ? -1 : 1;

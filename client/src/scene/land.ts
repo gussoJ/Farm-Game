@@ -130,6 +130,9 @@ interface Growth {
   readonly wild: readonly Placement[];
 }
 
+/** The most room any of these models takes at the largest size it is given. */
+const girth = (models: readonly string[], high: number): number => Math.max(...models.map((model) => SOLID_RADIUS[model] ?? 0)) * high;
+
 /** Solid-looking things: for good where no land's fence or way in will ever be, on `land` while it is wild where its neighbors leave room. */
 function settle(spots: readonly Placement[], radius: number, road: number, land: LandId): Growth {
   const clear = (owned: Owned) => (spot: Placement) => !blocksTheWay(spot, radius, owned) && distanceToRoad(spot) > road + radius && !inSomething(spot, radius);
@@ -145,6 +148,7 @@ function sprout(spots: readonly Placement[], land: LandId): Growth {
 
 const TREES = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "PineTree_1", "PineTree_2", "PineTree_3", "BirchTree_2"];
 const WOOD_TREES = ["CommonTree_1", "CommonTree_2", "CommonTree_5", "PineTree_1", "PineTree_3", "Willow_1", "BirchTree_1"];
+const LITTER = ["TreeStump_Moss", "Rock_Moss_1", "Rock_Moss_2", "WoodLog_Moss"];
 const BUILDINGS: Plan = {
   Silo: [{ x: -15.2, z: -27.5, turn: 0.4 }],
   WaterTower: [{ x: 17, z: -27.3, turn: 0.2 }],
@@ -170,13 +174,13 @@ interface Wilds {
 function west(): { readonly ring: Plan; readonly wild: Plan } {
   const area = { ...GROUNDS.west, minX: WORLD_BOUNDS.minX };
   const floor = { ...area, minX: ALL.minX };
-  const trees = settle(spread(area, 2.6, 12).filter((spot) => spot.x < FENCE_LINE.west - 3.2), 1, ROAD_CLEARANCE.tall, "west");
+  const trees = settle(spread(area, 2.6, 12).filter((spot) => spot.x < FENCE_LINE.west - 3.2), girth(WOOD_TREES, 2.5), ROAD_CLEARANCE.tall, "west");
   const ferns = sprout(spread(floor, 2.8, 21).filter((spot) => spot.x < FENCE_LINE.west - 1.2 && !blocksTheWay(spot, 0.4, without("west"))), "west");
   const isPatch = (spot: Point) => hash(Math.floor(spot.x / 5), Math.floor(spot.z / 5)) > 0.86;
   const mushrooms = sprout(spread(floor, 2.4, 22).filter((spot) => isPatch(spot) && spot.x < FENCE_LINE.west - 1.5 && !blocksTheWay(spot, 0.2, without("west"))), "west");
-  const litter = settle(spread(floor, 5.5, 23).filter((spot) => spot.x < FENCE_LINE.west - 2.5), 1.4, ROAD_CLEARANCE.low, "west");
+  const litter = settle(spread(floor, 5.5, 23).filter((spot) => spot.x < FENCE_LINE.west - 2.5), girth(LITTER, 1.4), ROAD_CLEARANCE.low, "west");
   const of = (part: "ring" | "wild") =>
-    join(sorted(trees[part], WOOD_TREES, 1.6, 2.5, 2), sorted(ferns[part], ["Plant_1", "Plant_3"], 0.8, 1.4, 3), sorted(mushrooms[part], ["Mushroom_4"], 0.9, 1.6, 4), sorted(litter[part], ["TreeStump_Moss", "Rock_Moss_1", "Rock_Moss_2", "WoodLog_Moss"], 0.9, 1.4, 5));
+    join(sorted(trees[part], WOOD_TREES, 1.6, 2.5, 2), sorted(ferns[part], ["Plant_1", "Plant_3"], 0.8, 1.4, 3), sorted(mushrooms[part], ["Mushroom_4"], 0.9, 1.6, 4), sorted(litter[part], LITTER, 0.9, 1.4, 5));
   return { ring: of("ring"), wild: of("wild") };
 }
 
@@ -212,7 +216,8 @@ function hedge(land: LandId): Plan {
   const line = spread({ minX: HOME.minX - 2.6, maxX: HOME.maxX + 2.6, minZ: HOME.minZ - 2.6, maxZ: HOME.maxZ + 2.6 }, 1.5, 51).filter(
     (spot) => !inside(HOME, spot, 1.4) && !(spot.z > HOME.maxZ) && sideOf(spot) === land,
   );
-  return sorted(settle(line, 0.8, ROAD_CLEARANCE.low, land).wild, ["Bush_1", "Bush_2", "Bush_2", "Rock_2"], 0.75, 1.15, 11);
+  const models = ["Bush_1", "Bush_2", "Bush_2", "Rock_2"];
+  return sorted(settle(line, girth(models, 1.15), ROAD_CLEARANCE.low, land).wild, models, 0.75, 1.15, 11);
 }
 
 /** The trees all around, beyond every fence. Tall, so kept off the near (south) side. */
@@ -223,8 +228,9 @@ function trees(): Plan {
   const around = spread(ALL, 3.3, 11).filter((spot) => isBeyond(spot) && !(isDeep(spot) && hash(spot.x, spot.z + 5) < 0.5));
   const northEdge = spread({ ...GROUNDS.north, minX: WORLD_BOUNDS.minX, maxX: WORLD_BOUNDS.maxX, minZ: WORLD_BOUNDS.minZ, maxZ: WORLD_BOUNDS.minZ + 3 }, 3, 13);
   const eastEdge = spread({ ...GROUNDS.east, minX: WORLD_BOUNDS.maxX - 3.5, maxX: WORLD_BOUNDS.maxX }, 3, 14);
-  const standing = [...around, ...northEdge, ...eastEdge].filter((spot) => !blocksTheWay(spot, 1, EVERY_LAND) && distanceToRoad(spot) > ROAD_CLEARANCE.tall + 1 && !inSomething(spot, 1) && !nearBuilding(spot, 1.2));
-  return sorted(standing, TREES, 1.5, 2.3, 1);
+  const standing = [...around, ...northEdge, ...eastEdge].filter((spot) => distanceToRoad(spot) > ROAD_CLEARANCE.tall + 1 && !inSomething(spot, 1) && !nearBuilding(spot, 1.2));
+  // Kept off every piece of land by the girth each tree has once it is picked and sized.
+  return Object.fromEntries(Object.entries(sorted(standing, TREES, 1.5, 2.3, 1)).map(([model, spots]) => [model, spots.filter((spot) => !blocksTheWay(spot, (SOLID_RADIUS[model] ?? 1) * (spot.scale ?? 1), EVERY_LAND))]));
 }
 
 /** Low plants everywhere that is not trodden: tufts in the farm, more and taller outside it, and the odd flower beyond the fence. */

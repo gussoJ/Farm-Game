@@ -6,21 +6,20 @@ import { noise } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { EARTH } from "./ground";
 
-/** Where the van stops: alongside the gateway in the east fence, outside it, with the crate just inside. */
-const STOP = { x: FENCE_LINE.east + 1.75, z: KITCHEN.crate.z } as const;
-/** Out of the woods, past the gateway, and back into the woods, so the van never has to reverse. */
+/**
+ * Where the van stops: nose up to the gateway in the east fence, the crate just inside. Once the east field is bought this is
+ * inside it, so the van keeps to the lane its road way in leaves between the fence and the field's first plot.
+ */
+const STOP = { x: FENCE_LINE.east + 2, z: KITCHEN.crate.z } as const;
+/** Out of the woods to the north-east and along the lane to the gateway. The van backs out the way it came. */
 const CURVE = new CatmullRomCurve3(
   (
     [
-      [58, -33],
-      [37, -23],
-      [26.5, -16.5],
-      [21.6, -13],
+      [58, -16],
+      [41, -11.6],
+      [33, -9.7],
+      [27, -9.6],
       [STOP.x, STOP.z],
-      [21.8, -5.8],
-      [27, -0.5],
-      [36, 4],
-      [58, 9],
     ] as const
   ).map(([x, z]) => new Vector3(x, 0, z)),
 );
@@ -38,22 +37,27 @@ export function distanceToRoad({ x, z }: Point): number {
   return Math.min(...spots.map((spot) => Math.hypot(x - spot.x, z - spot.z)));
 }
 
-const toStop = spots.map(({ x, z }) => Math.hypot(x - STOP.x, z - STOP.z));
-/** The share of the road, from 0 to 1, at which the van is parked. */
-export const PARKED_AT = toStop.indexOf(Math.min(...toStop)) / SAMPLES;
+/** The share of the van's trip, from 0 to 1, at which it is parked: halfway, as it goes back out along the same road. */
+export const PARKED_AT = 0.5;
 
-/** A place on the road and which way the road runs there. 0 is +z, a quarter turn is +x. */
-export function roadAt(share: number): Point & { readonly heading: number } {
+/** A place along the road and which way it runs there, from the woods to the gateway. 0 is +z, a quarter turn is +x. */
+function along(share: number): Point & { readonly heading: number } {
   const { x, z } = CURVE.getPointAt(share);
   const ahead = CURVE.getTangentAt(share);
   return { x, z, heading: Math.atan2(ahead.x, ahead.z) };
+}
+
+/** Where the van is at a share of its trip, and which way it faces: in to the gateway, then backing out facing the same way. */
+export function roadAt(share: number): Point & { readonly heading: number } {
+  const clamped = Math.min(1, Math.max(0, share));
+  return along(clamped <= PARKED_AT ? clamped / PARKED_AT : (1 - clamped) / (1 - PARKED_AT));
 }
 
 /** A strip along the road with a rough, hand-drawn edge on both sides. */
 function strip(halfWidth: number, height: number, hex: number): { positions: number[]; colors: number[]; indices: number[] } {
   const color = new Color(hex);
   const rim = spots.flatMap((_, index) => {
-    const { x, z, heading } = roadAt(index / SAMPLES);
+    const { x, z, heading } = along(index / SAMPLES);
     return [-1, 1].flatMap((side) => {
       const rough = (noise(index * 0.45, side * 9) - 0.5) * 0.5 + (noise(index * 1.7, side * 5) - 0.5) * 0.2;
       const out = (halfWidth + rough) * side;

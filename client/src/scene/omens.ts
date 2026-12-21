@@ -1,11 +1,13 @@
 import { Box3, type BufferGeometry, Group, InstancedMesh, Matrix4, type MeshToonMaterial, Quaternion, Vector3 } from "three";
 import type { GameEvent, Phase } from "../../../shared/state";
-import { ENTRANCES, type EntranceId } from "../../../shared/world";
+import { ALL_ENTRANCES, type EntranceId } from "../../../shared/world";
 import { merge, type Models, skinnedIn } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 import { baked } from "./chunks";
-import type { Plan } from "./land";
+import { type Plan, RUSTLES_WITH, wayNear } from "./land";
+import type { Placement } from "./layout";
+import { withNight, withSeeThrough } from "./seeThrough";
 
 /** How hard the trees shake when pests gather behind them, and how fast that dies down, per second. */
 const RUSTLE = { lean: 0.09, rate: 21, fade: 1.3 } as const;
@@ -39,10 +41,14 @@ function birdShape(models: Models): BufferGeometry {
 
 /** Leans each copy with its height, in waves, while `rustle` is above zero. */
 function rustling(): { readonly material: MeshToonMaterial; readonly strength: { value: number }; readonly clock: { value: number } } {
-  const material = toonMaterial();
+  const material = withNight(withSeeThrough(toonMaterial()));
   const strength = { value: 0 };
   const clock = { value: 0 };
-  material.onBeforeCompile = (shader) => {
+  const before = material.onBeforeCompile.bind(material);
+  const inner = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${inner}|rustle`;
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
     Object.assign(shader.uniforms, { rustle: strength, rustleClock: clock });
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float rustle;\nuniform float rustleClock;\nattribute float lift;").replace(
       "#include <begin_vertex>",
@@ -55,16 +61,25 @@ function rustling(): { readonly material: MeshToonMaterial; readonly strength: {
   return { material, strength, clock };
 }
 
+/** The plants of a plan that stand around where pests gather, by way in, and the rest. */
+export function shakingApart(plan: Plan): { readonly still: Plan; readonly byWay: readonly Plan[] } {
+  const still: Record<string, Placement[]> = {};
+  const byWay: Record<string, Placement[]>[] = ALL_ENTRANCES.map(() => ({}));
+  for (const [model, spots] of Object.entries(plan)) {
+    for (const spot of spots) {
+      const into = byWay[wayNear(model, spot)] ?? still;
+      (into[model] ??= []).push(spot);
+    }
+  }
+  return { still, byWay };
+}
+
 /** Signs of where tonight's pests will come in: trees that shake, birds that fly up, and a red glow on the land there. */
-export function createOmens(models: Models, byWay: readonly Plan[], danger: Float32Array) {
+export function createOmens(models: Models, danger: Float32Array) {
   const group = new Group();
-  const ways: Way[] = ENTRANCES.map(() => ({ warned: false, rustle: 0, since: 0, glow: 0, flight: -1 }));
-  const shakers = byWay.map((plan) => {
-    const shaker = rustling();
-    group.add(baked(Object.entries(plan).map(([model, spots]) => ({ geometry: models.prop(model), spots })), shaker.material, { chunked: false }));
-    return shaker;
-  });
-  const birds = new InstancedMesh(birdShape(models), toonMaterial(), FLOCK * ENTRANCES.length);
+  const ways: Way[] = ALL_ENTRANCES.map(() => ({ warned: false, rustle: 0, since: 0, glow: 0, flight: -1 }));
+  const shakers = ALL_ENTRANCES.map(rustling);
+  const birds = new InstancedMesh(birdShape(models), toonMaterial(), FLOCK * ALL_ENTRANCES.length);
   birds.frustumCulled = false;
   group.add(birds);
   const matrix = new Matrix4();
@@ -74,7 +89,7 @@ export function createOmens(models: Models, byWay: readonly Plan[], danger: Floa
 
   function warn(from: readonly EntranceId[], isWarned: boolean): void {
     for (const id of from) {
-      const way = ways[ENTRANCES.findIndex((each) => each.id === id)];
+      const way = ways[ALL_ENTRANCES.findIndex((each) => each.id === id)];
       if (!way) continue;
       if (isWarned && !way.warned) Object.assign(way, { rustle: 1, since: 0, flight: 0 });
       way.warned = isWarned;
@@ -82,7 +97,7 @@ export function createOmens(models: Models, byWay: readonly Plan[], danger: Floa
   }
 
   function flyBirds(index: number, way: Way): void {
-    const entrance = ENTRANCES[index];
+    const entrance = ALL_ENTRANCES[index];
     if (!entrance) return;
     const { spawn, x, z } = entrance;
     const out = at.set(spawn.x - x, 0, spawn.z - z).normalize().clone();
@@ -99,6 +114,16 @@ export function createOmens(models: Models, byWay: readonly Plan[], danger: Floa
 
   return {
     group,
+    /** The plants around where pests gather, by way in, baked to shake when their way is warned of. */
+    plant(byWay: readonly Plan[]): Group {
+      const planted = new Group();
+      byWay.forEach((plan, index) => {
+        const parts = Object.entries(plan).map(([model, spots]) => ({ geometry: models.prop(model), spots }));
+        const shaker = shakers[index];
+        if (shaker && parts.length > 0) planted.add(baked(parts, shaker.material, { chunked: false }));
+      });
+      return planted;
+    },
     react(event: GameEvent): void {
       if (event.type === "nightKind" || event.type === "waveComing") warn(event.from, true);
       if (event.type === "waveCame") warn(event.from, false);
@@ -112,12 +137,13 @@ export function createOmens(models: Models, byWay: readonly Plan[], danger: Floa
         way.glow += ((way.warned ? 1 : 0) - way.glow) * (1 - Math.exp(-(way.warned ? GLOW_RATE.in : GLOW_RATE.out) * seconds));
         way.flight = way.flight < 0 || way.flight > FLIGHT.seconds + 1 ? -1 : way.flight + seconds;
         danger[index] = way.glow;
-        const shaker = shakers[index];
-        if (shaker) {
-          shaker.strength.value = way.rustle * way.rustle;
-          shaker.clock.value += seconds;
-        }
         flyBirds(index, way);
+      });
+      // A plant shakes for its own way in and for others of other land that gather at the same trees.
+      shakers.forEach((shaker, index) => {
+        const rustle = Math.max(...(RUSTLES_WITH[index] ?? []).map((other) => ways[other]?.rustle ?? 0));
+        shaker.strength.value = rustle * rustle;
+        shaker.clock.value += seconds;
       });
       birds.instanceMatrix.needsUpdate = true;
     },

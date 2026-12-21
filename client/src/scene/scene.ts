@@ -3,6 +3,7 @@ import { tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { spread } from "../../../shared/weapons";
+import { HOME_ONLY, landKey, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
 import type { Impact } from "../net/ownShots";
@@ -97,6 +98,8 @@ export interface Frame {
   readonly thorns?: readonly Thorn[];
   readonly finds?: readonly Find[];
   readonly compost?: number;
+  /** The land the farm owns. Missing means only the home farm. */
+  readonly land?: Owned;
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -137,7 +140,9 @@ const TITLE_WORK = {
 
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
-  const scenery = createScenery(models);
+  const ground = createGround();
+  const omens = createOmens(models, ground.danger);
+  const scenery = createScenery(models, (byWay) => omens.plant(byWay));
   const field = createField(models, (at) => {
     effects.glint(at);
   });
@@ -166,8 +171,6 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const kitchen = createKitchen(models);
   const van = createVan(models);
   const gates = createGates(models);
-  const ground = createGround();
-  const omens = createOmens(models, scenery.rustlers, ground.danger);
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
@@ -197,6 +200,19 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const pests: (Point & { readonly eating: boolean })[] = [];
   let self: Slot | null = null;
   let walkersHaveShadows = false;
+  let landDrawn = "";
+
+  /** The farm as it is with this land: at once on coming to a farm, and as an event one sees when land is bought. */
+  function showLand(land: Owned, instant: boolean): void {
+    const key = landKey(land);
+    if (key === landDrawn) return;
+    landDrawn = key;
+    scenery.setLand(land, instant);
+    ground.setLand(land, instant);
+    stage.setLand(land);
+    for (const spot of gates.setLand(land, instant)) effects.scuff(spot, "dust");
+  }
+  showLand(HOME_ONLY, true);
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
@@ -423,6 +439,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     groundAt: stage.groundAt,
     leaveTitle(): void {
       kitchen.reset();
+      // The next farm's land is drawn at once on its first frame, not bought before one's eyes.
+      landDrawn = "";
       stage.leaveTitle();
     },
     screenAt: stage.screenAt,
@@ -449,6 +467,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       effects.wipe();
       for (const part of [structures, preview, pings, workbench, aimMark, ownMark]) part.reset();
       shadows.clear();
+      showLand(HOME_ONLY, true);
       stage.enterTitle();
     },
 
@@ -474,6 +493,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
+      const land = frame.land ?? HOME_ONLY;
+      showLand(land, landDrawn === "");
       const actors: Actor[] = [];
       ({ self } = frame);
       for (const impact of frame.impacts) {
@@ -516,7 +537,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
-      field.update(frame.tiles, frame.highlight, seconds);
+      field.update(frame.tiles, frame.highlight, seconds, land);
       stoves.forEach((pot, index) => {
         const stove = KITCHEN.stoves[index];
         if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
