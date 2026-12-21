@@ -96,9 +96,12 @@ function spendAmmo(weapon: Weapon, byproducts: CropCounts): CropCounts {
   return { ...byproducts, [AMMO[weapon]]: byproducts[AMMO[weapon]] - 1 };
 }
 
+/** Meters a tomato flies: to where the player aims, as far as the mortar reaches. */
+export const lobDistance = (aimDistance: number): number => Math.min(MORTAR.range, aimDistance);
+
 /** Meters a shot flies if nothing stops it. The mortar lands where the player aims. */
 export function flightDistance(weapon: Weapon, aimDistance: number, farm: Fittings): number {
-  if (weapon === "mortar") return Math.min(MORTAR.range, aimDistance);
+  if (weapon === "mortar") return lobDistance(aimDistance);
   const fitted = fittedTo(farm, weapon);
   if (fitted === "slugShot") return CROSSBOW.range;
   return STRAIGHT[weapon].range * (fitted === "rapid" ? BLUEPRINT_EFFECTS.rapid.range : 1);

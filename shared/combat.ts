@@ -1,15 +1,17 @@
 import { bleedOut, settleHits } from "./hits";
 import { flyShots } from "./shots";
-import { distance, type Farm, type GameEvent, mapChanged, type Player, type Slot, type World } from "./state";
+import { distance, type Farm, type GameEvent, mapChanged, type Player, seatFarm, type Slot, type World } from "./state";
 import { stepRepairs } from "./structures";
 import { GEAR_EFFECTS, PLAYER_MAX_HP, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP } from "./tuning";
 import { fireTurrets } from "./turrets";
 import { pullTriggers } from "./weapons";
 import { wears } from "./workshop";
 
+const isMedic = (farm: Farm, helper: Slot): boolean => wears(seatFarm(farm, helper), "medic");
+
 /** Seconds `helper` must hold E to get a partner up: fewer with the medic belt. */
-export function reviveSeconds(farm: Pick<Farm, "worn">, helper: Slot): number {
-  return wears(farm, helper, "medic") ? GEAR_EFFECTS.medic.seconds : REVIVE_SECONDS;
+export function reviveSeconds(farm: Farm, helper: Slot): number {
+  return isMedic(farm, helper) ? GEAR_EFFECTS.medic.seconds : REVIVE_SECONDS;
 }
 
 function revive(world: World, seconds: number): World {
@@ -21,7 +23,7 @@ function revive(world: World, seconds: number): World {
     const progress = player.revive + seconds;
     if (progress < reviveSeconds(world.farm, helper.slot)) return { ...player, revive: progress };
     events.push({ type: "revived", slot: player.slot });
-    const extra = wears(world.farm, helper.slot, "medic") ? GEAR_EFFECTS.medic.extraHp : 0;
+    const extra = isMedic(world.farm, helper.slot) ? GEAR_EFFECTS.medic.extraHp : 0;
     return { ...player, revive: 0, hp: Math.min(REVIVED_HP + extra, PLAYER_MAX_HP) };
   });
   return players === world.players ? world : { ...world, players, events: [...world.events, ...events] };

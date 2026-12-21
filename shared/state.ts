@@ -208,14 +208,20 @@ export interface Hazard extends Point {
   readonly aside?: boolean;
 }
 
-/** What a barbed bolt, a marker seed or a watchman turret leaves on an enemy. Ends are fixed, so each is sent once. */
+/** A wound left on an enemy by `by` (null: a turret). It lasts while `farm.secondsLeft` is above `until`: a fixed end, so it is sent once. */
+export interface Wound {
+  readonly by: Slot | null;
+  readonly until: number;
+}
+
+/** What a barbed bolt, a marker seed, a watchman turret or a sticky shell leaves on an enemy. Left out: never. */
 export interface Afflicted {
-  /** While `farm.secondsLeft` is above this it bleeds, and `bledBy` is who shot the barb. Left out: never. */
-  readonly bleedsUntil?: number;
-  readonly bledBy?: Slot | null;
-  /** While `farm.secondsLeft` is above this it is marked: hits by anyone but `markedBy` do more. A turret marks as null. */
-  readonly markedUntil?: number;
-  readonly markedBy?: Slot | null;
+  /** It loses health once a second; what it loses is a hit by `by`. */
+  readonly bleeding?: Wound;
+  /** Hits by anyone but `by` do more. */
+  readonly marked?: Wound;
+  /** A sticky shell by `by` clings to it and bursts at `until`. */
+  readonly sticky?: Wound;
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -676,7 +682,7 @@ export type GameEvent =
   | { readonly type: "boughtGear"; readonly slot: Slot; readonly gear: GearId }
   | { readonly type: "madeGadget"; readonly slot: Slot; readonly gadget: Gadget }
   | { readonly type: "wore"; readonly slot: Slot; readonly gearSlot: GearSlot; readonly gear: GearId | null }
-  | ({ readonly type: "gained"; readonly material: Material } & Point)
+  | ({ readonly type: "gained"; readonly material: Material; readonly slot: Slot | null } & Point)
   | { readonly type: "chosenOrder"; readonly slot: Slot; readonly special: boolean }
   /** A special order met: `paid` is the half again on top, and the gift. */
   | { readonly type: "gifted"; readonly gift: Gift; readonly paid: number }

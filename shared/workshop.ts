@@ -24,12 +24,12 @@ import { PLOTS } from "./world";
 /** What each enemy leaves: slugs and spitters slime, crows feathers, beetles shell. */
 export const MATERIAL_OF: Readonly<Record<EnemyKind, Material>> = { slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell" };
 
-/** One piece of an enemy's material, for a finishing blow or a kill by a weak-point hit. */
-export function gainMaterial(farm: Farm, enemy: EnemyKind, at: Point): { readonly farm: Farm; readonly event: GameEvent } {
+/** One piece of an enemy's material, for a finishing blow or a kill by a weak-point hit. Shared, but it flies to `slot`, who earned it. */
+export function gainMaterial(farm: Farm, enemy: EnemyKind, at: Point, slot: Slot | null): { readonly farm: Farm; readonly event: GameEvent } {
   const material = MATERIAL_OF[enemy];
   return {
     farm: { ...farm, materials: { ...farm.materials, [material]: farm.materials[material] + 1 } },
-    event: { type: "gained", material, x: at.x, z: at.z },
+    event: { type: "gained", material, slot, x: at.x, z: at.z },
   };
 }
 

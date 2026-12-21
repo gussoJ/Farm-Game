@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
-import { type BlueprintId, type Farm, type GameEvent, NOTHING_FITTED, type Player, type World } from "./state";
+import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, TURRET } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
@@ -11,10 +11,16 @@ const TICK = 1 / TICK_HZ;
 const origin = { x: 0, z: -2.5, angle: 0 };
 const away = { x: -11, z: 11 };
 const ammo = { carrot: 10, tomato: 10, pumpkin: 10, mushroom: 0 };
-const fitted = (...ids: BlueprintId[]): Farm["fitted"] => ids.reduce((all, id) => ({ ...all, [BLUEPRINTS[id].holder]: id }), NOTHING_FITTED);
+/** The farm with these blueprints fitted: a weapon's to the first seat's own, the rest to the farm's. */
+const fittings = (...ids: BlueprintId[]): Pick<Farm, "fitted" | "outfit"> =>
+  ids.reduce(({ fitted, outfit }, id) => {
+    const { holder } = BLUEPRINTS[id];
+    if (!isWeaponHolder(holder)) return { fitted: { ...fitted, [holder]: id }, outfit };
+    return { fitted, outfit: { ...outfit, blueprints: [...outfit.blueprints, id], fitted: { ...outfit.fitted, [holder]: id } } };
+  }, { fitted: NOTHING_FITTED, outfit: NO_OUTFIT });
 /** Player one ready to shoot to the right, every weapon at level 1, with these blueprints fitted. */
 const armed = (one: Partial<Player>, farm: Partial<Farm> = {}, ...ids: BlueprintId[]) =>
-  testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: ammo, fitted: fitted(...ids), ...farm }, one: { ...origin, ...one }, two: away });
+  testWorld({ farm: { ...QUIET_NIGHT, weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: ammo, ...fittings(...ids), ...farm }, one: { ...origin, ...one }, two: away });
 const tap = (world: World, slot: 0 | 1 = 0) => applyAction(applyAction(world, slot, { type: "shoot", down: true }), slot, { type: "shoot", down: false });
 const ofType = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is Extract<GameEvent, { type: T }> => event.type === type);
 
@@ -99,7 +105,7 @@ describe("the mortar's blueprints", () => {
     const after = fight(clinging, seconds);
     expect(ofType(after, "burst")).toEqual([expect.objectContaining({ x: facing.x, z: facing.z })]);
     expect(after.farm.beetles[0]?.hp).toBe(facing.hp - MORTAR.levels[0].damage);
-    expect(ofType(after, "hit").at(-1)).toMatchObject({ enemy: "beetle", armored: false, weak: false });
+    expect(ofType(after, "hit").slice(-1)).toEqual([expect.objectContaining({ enemy: "beetle", armored: false, weak: false })]);
   });
 
   test("sticky: the burst catches what stands around the one carrying it, and armor stops that as ever", () => {
@@ -138,7 +144,10 @@ describe("the mortar's blueprints", () => {
     const after = fight(tap(aimed(armed({ tool: "mortar" }, { slugs: [slug] }, "triple"), 6)), MORTAR.flightSeconds + 0.1);
 
     expect(ofType(after, "shot").map(({ distance }) => distance)).toEqual([6 - gap, 6, 6 + gap]);
-    expect(ofType(after, "burst").map(({ x }) => x)).toEqual([6 - gap, 6, 6 + gap].map((x) => expect.closeTo(x)));
+    ofType(after, "burst").forEach(({ x }, index) => {
+      expect(x).toBeCloseTo(6 + (index - 1) * gap);
+    });
+    expect(ofType(after, "burst")).toHaveLength(3);
     expect(after.farm.byproducts.tomato).toBe(ammo.tomato - 1);
     expect(after.farm.slugs[0]?.hp).toBeCloseTo(100 - small * (2 + POISE.staggeredDamage));
   });
@@ -208,7 +217,7 @@ describe("the Seed Shooter's blueprints", () => {
     expect(ofType(byPartner, "hit")).toEqual([expect.objectContaining({ slot: 1, damage: SHOOTER.damage * BLUEPRINT_EFFECTS.markerShare })]);
 
     const later = fight(tap(fight({ ...marked, events: [] }, BLUEPRINT_EFFECTS.markerSeconds), 1), 0.5);
-    expect(ofType(later, "hit").at(-1)).toMatchObject({ slot: 1, damage: SHOOTER.damage });
+    expect(ofType(later, "hit").slice(-1)).toEqual([expect.objectContaining({ slot: 1, damage: SHOOTER.damage })]);
   });
 });
 
@@ -228,12 +237,13 @@ describe("the turret's blueprints", () => {
     expect(ofType(after, "turretShot")).toEqual([]);
     expect(after.farm.slugs[0]?.hp).toBe(slug.hp);
     expect(ofType(after, "tagged")).toEqual([expect.objectContaining({ enemy: "crow", id: crow.id, by: null, seconds: BLUEPRINT_EFFECTS.watchmanSeconds })]);
-    expect(after.farm.crows[0]).toMatchObject({ markedBy: null, markedUntil: expect.closeTo(after.farm.secondsLeft + 2 - BLUEPRINT_EFFECTS.watchmanSeconds) });
+    expect(after.farm.crows[0]?.marked?.by).toBeNull();
+    expect(after.farm.crows[0]?.marked?.until).toBeCloseTo(after.farm.secondsLeft + 2 - BLUEPRINT_EFFECTS.watchmanSeconds);
   });
 
   test("watchman: a crow it marked takes half again as much from either player", () => {
     const crow = aCrow({ x: 3, z: origin.z, height: CROW.markHeight, act: "mark", hp: 100 });
-    const start = armed({ tool: "shooter" }, { crows: [{ ...crow, markedBy: null, markedUntil: 0 }] });
+    const start = armed({ tool: "shooter" }, { crows: [{ ...crow, marked: { by: null, until: 0 } }] });
 
     const after = fight(tap(start), 0.5);
 

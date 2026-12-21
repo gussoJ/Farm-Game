@@ -4,7 +4,8 @@ import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "..
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
-import { isWeapon, shotReach } from "../../shared/weapons";
+import { isSprung, isWeapon, shotEvents } from "../../shared/weapons";
+import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
@@ -246,9 +247,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
 
   /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
   function show(event: GameEvent, source: EventSource): void {
-    if (event.type === "shot" && event.weapon === "blunderbuss") {
-      const view = client.view();
-      const kit = view && (event.slot === client.self()?.slot ? view : seatFarm(view, 1));
+    const view = client.view();
+    const kit = view && (event.type === "shot" && event.slot !== client.self()?.slot ? seatFarm(view, 1) : view);
+    // A slug shot is one heavy ball, drawn like any other shot.
+    if (event.type === "shot" && event.weapon === "blunderbuss" && (!kit || fittedTo(kit, "blunderbuss") !== "slugShot")) {
       if (source !== "confirmed") scene.blunderbuss(event.slot, event, kit?.weapons.blunderbuss ?? 1);
       return;
     }
@@ -257,16 +259,20 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pictured) scene.reactPhase2(pictured);
   }
 
-  /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
+  /** The player's own shot, shown at once: the server fires the same, and its copies are not shown again. Twin bolts and triple shells are several. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
-    if (!isWeapon(tool)) return;
+    const own = client.view();
+    if (!isWeapon(tool) || !own) return;
     const aimDistance = aim ? Math.hypot(aim.x - x, aim.z - z) : self.aimDistance;
-    const event = { type: "shot", slot: self.slot, weapon: tool, x, z, angle, distance: shotReach({ x, z, angle, aimDistance }, tool) } as const;
-    early.fired(event, now);
-    ownShots.add(event, now);
-    if (tool === "blunderbuss") walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
-    show(event, "early");
-    audio.react(event, self.slot, client.view()?.players ?? []);
+    const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
+    for (const event of events) {
+      early.fired(event, now);
+      ownShots.add(event, now);
+      show(event, "early");
+    }
+    if (tool === "blunderbuss" && !isSprung(own, tool)) walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    const [first] = events;
+    if (first) audio.react(first, self.slot, own.players);
   }
 
   let last = 0;

@@ -1,4 +1,5 @@
-import { strikeEnemy } from "./hits";
+import { strikeEnemy, withEnemy } from "./hits";
+import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
@@ -139,7 +140,9 @@ function land(tick: Tick, flown: Flown, shot: Shot, targets: readonly Target[]):
   if (!host) return burst(tick, flown, shot, targets);
   const { enemy, id, x, z } = host;
   const clinging: Shot = { ...shot, x, z, speed: 0, seconds, stuckTo: id };
-  return { ...flown, shots: [...flown.shots, clinging], events: [...flown.events, { type: "stuck", slot: shot.slot, enemy, id, seconds, x, z }] };
+  // The shell does the work; the enemy carries it so clients can show it.
+  const farm = withEnemy(flown.farm, id, (each) => ({ ...each, sticky: woundFor(flown.farm, shot.slot, seconds) }));
+  return { farm, shots: [...flown.shots, clinging], events: [...flown.events, { type: "stuck", slot: shot.slot, enemy, id, seconds, x, z }] };
 }
 
 /** A shell that clings goes where its enemy goes, and bursts when its time is up, or where it was if the enemy is gone. */

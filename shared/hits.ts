@@ -203,11 +203,11 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
   const struck = wounded(strikeOne(farm, id, blow), id, blow);
-  return struck.weak ? withMaterial(farm, struck, id) : struck;
+  return struck.weak ? withMaterial(farm, struck, id, blow.slot) : struck;
 }
 
 /** The farm with the enemy `id` changed, whatever kind it is. */
-function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(enemy: T, kind: EnemyKind) => T): Farm {
+export function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(enemy: T, kind: EnemyKind) => T): Farm {
   const each = (kind: EnemyKind) => <T extends Wounded>(enemy: T): T => (enemy.id === id ? change(enemy, kind) : enemy);
   const { slugs, crows, beetles, spitters } = farm;
   return { ...farm, slugs: mapChanged(slugs, each("slug")), crows: mapChanged(crows, each("crow")), beetles: mapChanged(beetles, each("beetle")), spitters: mapChanged(spitters, each("spitter")) };
@@ -234,7 +234,7 @@ const BEAT_SLACK = 1e-6;
 function bleed({ farm, events }: Bled, kind: EnemyKind, enemy: Wounded): Bled {
   const { id, x, z, angle } = enemy;
   const { perSecond } = BLUEPRINT_EFFECTS.barbedBleed;
-  const slot = enemy.bledBy ?? null;
+  const slot = enemy.bleeding?.by ?? null;
   const dies = enemy.hp <= perSecond;
   const next = dies ? strikeOne(farm, id, { gun: FATAL, angle, slot }) : { farm: withEnemy(farm, id, (each) => ({ ...each, hp: each.hp - perSecond })), events: [] };
   const said: GameEvent = { type: dies ? "killed" : "hit", enemy: kind, id, slot, damage: Math.min(enemy.hp, perSecond), angle, ...NO_MARKS, x, z };
@@ -256,7 +256,7 @@ export function bleedOut(farm: Farm, seconds: number): Bled {
 }
 
 /** A kill by a weak-point hit leaves a piece of the enemy's material. */
-function withMaterial(before: Farm, struck: Struck, id: number): Struck {
+function withMaterial(before: Farm, struck: Struck, id: number, slot: Slot | null): Struck {
   const kinds = [
     ["slug", before.slugs, struck.farm.slugs],
     ["crow", before.crows, struck.farm.crows],
@@ -266,7 +266,7 @@ function withMaterial(before: Farm, struck: Struck, id: number): Struck {
   for (const [kind, was, now] of kinds) {
     const enemy = was.find((each) => each.id === id);
     if (enemy && !now.some((each) => each.id === id)) {
-      const gained = gainMaterial(struck.farm, kind, enemy);
+      const gained = gainMaterial(struck.farm, kind, enemy, slot);
       return { ...struck, farm: gained.farm, events: [...struck.events, gained.event] };
     }
   }

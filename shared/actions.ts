@@ -142,7 +142,7 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
     stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
-  const gained = gainMaterial({ ...farm, byproducts }, enemy, at);
+  const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
   return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
 }
 

@@ -116,7 +116,7 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
   const target = [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
   if (!target) return null;
   const weapon = weaponFor(view, target, all, me);
-  const range = flightDistance(weapon, distance(me, target)) * 0.85;
+  const range = flightDistance(weapon, distance(me, target), view) * 0.85;
   // A beetle slams whoever stands close for long, so it is fought from further off.
   const keep = target.kind === "beetle" ? BEETLE.slamReach + 1 : 0;
   return {
