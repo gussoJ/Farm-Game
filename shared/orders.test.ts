@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { orderFor, sendVanOff } from "./economy";
-import { specialFor, streakReward } from "./orders";
+import { isWishMet, specialFor, streakReward } from "./orders";
 import { type Farm, NO_DISHES, NO_LAND, type Special } from "./state";
 import { testWorld } from "./testWorld";
-import { DISHES, MAX_ORDER, MAX_ORDER_WITH_LAND, SPECIAL } from "./tuning";
+import { DAY_SECONDS, DISHES, MAX_ORDER, MAX_ORDER_WITH_LAND, SPECIAL, VAN_ARRIVES } from "./tuning";
 
 const total = (order: Farm["order"]) => Object.values(order).reduce((sum, count) => sum + count, 0);
 const EVERY = { south: true, east: true, west: true, north: true } as const;
@@ -48,6 +48,14 @@ describe("a special order", () => {
     expect(after.money).toBe(Math.round(2 * DISHES.pie.price * (SPECIAL.pay - 1)));
     expect(after.blueprints).toEqual(["rapid"]);
     expect(after.report.orderMet).toBe(true);
+  });
+
+  test("a wish for it by noon needs the van to come early, before the middle of the day", () => {
+    const early = { ...special, wish: "early" } as const;
+    const vanAt = (vanComes: number | null) => isWishMet(day({ special: early, report: { ...testWorld().farm.report, vanComes } }).farm);
+    expect(vanAt(null)).toBe(false);
+    expect(vanAt(VAN_ARRIVES)).toBe(false);
+    expect(vanAt(DAY_SECONDS / 2)).toBe(true);
   });
 
   test("a dish of plain crops spoils the wish: no pay, no gift, and the streak ends", () => {

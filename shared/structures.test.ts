@@ -34,6 +34,12 @@ describe("building", () => {
     expect(after.events).toEqual([{ type: "placed", slot: 0, item, square: SQUARE }]);
   });
 
+  test.each(["wall", "turret"] as const)("a %s never goes on a thornbush, just as a thornbush never goes under one", (item) => {
+    const thorns = [{ id: 50, square: SQUARE, grown: 2, uses: 5 }];
+
+    expect(applyAction(builder({ thorns }), 0, place(item)).farm.structures).toEqual([]);
+  });
+
   test("a sprinkler goes on soil, and everything else next to it", () => {
     const soil = squareOn(tileCenter(12).x, tileCenter(12).z);
 
@@ -142,6 +148,18 @@ describe("repairing a wall", () => {
 
     const released = applyAction(run(applyAction(damaged(10, 5), 0, hold), 0.3), 0, { ...hold, down: false });
     expect(run(released, 1).farm.structures[0]?.hp).toBe(10);
+  });
+
+  test("the second seat mends with its own pumpkin seeds", () => {
+    const base = damaged(50, 0);
+    const second = { ...base.farm.second, byproducts: { carrot: 0, tomato: 0, pumpkin: 3, mushroom: 0 } };
+    const world = { ...base, farm: { ...base.farm, second }, players: base.players.map((each) => ({ ...each, ...beside })) };
+
+    const after = run(applyAction(world, 1, hold), WALL.repairSeconds + 0.1);
+
+    expect(after.farm.structures[0]?.hp).toBe(50 + WALL.repairHp);
+    expect(after.farm.second.byproducts.pumpkin).toBe(2);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
   });
 
   test("pressing again does not start the count over", () => {

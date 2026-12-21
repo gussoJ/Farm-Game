@@ -5,7 +5,7 @@ import { stepClearing, stopClearing } from "./land";
 import { store } from "./quality";
 import { wears } from "./workshop";
 import { cleared, qualityOf } from "./soil";
-import { distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
+import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
 import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL, TILE_REACH } from "./tuning";
 import { tileCenter } from "./world";
 
@@ -64,7 +64,7 @@ function pickOne(world: World, slot: Slot, tile: number, note: number): World {
 }
 
 // Saves are JSON, so "long ago" is a number past any streak rather than Infinity.
-const NEW_PICKER = { holding: false, wait: 0, streak: 0, since: PICK.streakSeconds + 1 } as const;
+const NEW_PICKER = { holding: false, wait: 0, streak: 0, since: PICK.streakSeconds + 1, queued: null } as const;
 
 function pickerOf(world: World, slot: Slot): Picker {
   return world.farm.pickers.find((each) => each.slot === slot) ?? { ...NEW_PICKER, slot };
@@ -84,10 +84,18 @@ export function harvestAt(world: World, slot: Slot, tile: number): World {
   return withPicker(picked, { ...picker, streak: first + row.length, since: 0, wait: PICK.seconds });
 }
 
-/** E pressed on a ripe crop: picks it, and keeps picking while E is held. */
+/** E pressed on a ripe crop: picks it, and keeps picking while E is held. A press during the wait picks when it is over. */
 export function startPicking(world: World, player: Player, tile: number): World {
+  const picker = pickerOf(world, player.slot);
+  if (picker.wait > 0) return withPicker(world, { ...picker, holding: true, queued: tile });
   const picked = harvestAt(world, player.slot, tile);
   return withPicker(picked, { ...pickerOf(picked, player.slot), holding: true });
+}
+
+/** A player who left: no grip, no waiting pick and no streak. */
+export function forgetPicker(world: World, slot: Slot): World {
+  const pickers = world.farm.pickers.filter((each) => each.slot !== slot);
+  return pickers.length === world.farm.pickers.length ? world : { ...world, farm: { ...world.farm, pickers } };
 }
 
 /** E let go. The streak stays for a moment, for a quick press on the next crop. */
@@ -97,16 +105,21 @@ export function stopPicking(world: World, slot: Slot): World {
   return picker?.holding ? withPicker(released, { ...picker, holding: false }) : released;
 }
 
-/** Each tick: whoever holds E picks the next ripe crop in reach when it is time; old streaks run out. */
+/** Each tick: a waiting press, or whoever holds E, picks the next ripe crop in reach when it is time; old streaks run out. */
 export function stepPickers(world: World, seconds: number): World {
   return world.farm.pickers.reduce((now, old) => {
     const player = now.players.find((each) => each.slot === old.slot);
     const picker = { ...old, wait: old.wait - seconds, since: old.since + seconds };
-    if (!player || player.hp === 0 || !picker.holding) {
-      const pickers = now.farm.pickers.filter((each) => each.slot !== old.slot);
-      return picker.since > PICK.streakSeconds ? { ...now, farm: { ...now.farm, pickers } } : withPicker(now, { ...picker, holding: false });
+    // The server hears only presses and releases, so hands taken by food must end the hold as well.
+    const isFree = player !== undefined && player.hp > 0 && !player.carrying && !player.chopping;
+    if (!isFree || (!picker.holding && picker.queued === null)) {
+      if (picker.since > PICK.streakSeconds) return forgetPicker(now, old.slot);
+      return withPicker(now, { ...picker, holding: false, queued: null });
     }
-    const next = picker.wait <= 0 ? ripeInReach(now, player, null) : null;
-    return next === null ? withPicker(now, picker) : harvestAt(withPicker(now, picker), player.slot, next);
+    if (picker.wait > 0) return withPicker(now, picker);
+    const next = ripeInReach(now, player, picker.queued);
+    const done = { ...picker, queued: null };
+    // The tops go to the picker's own ammunition.
+    return next === null ? withPicker(now, done) : asSeat(withPicker(now, done), player.slot, (seated) => harvestAt(seated, player.slot, next));
   }, stepClearing(world, seconds));
 }

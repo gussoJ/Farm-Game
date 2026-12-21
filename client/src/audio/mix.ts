@@ -37,6 +37,21 @@ export function makeRoom(gains: readonly number[], gain: number, limit: number):
   return gain < quietest ? { play: false, stop: null } : { play: true, stop: gains.indexOf(quietest) };
 }
 
+/** Sounds this close together, in milliseconds, came from one moment of play, such as one snapshot. */
+const ONE_MOMENT_MS = 10;
+
+export interface Turn {
+  /** When the run began, in milliseconds. */
+  readonly at: number;
+  /** This sound's place in the run, from 0. */
+  readonly turn: number;
+}
+
+/** The place of a sound heard at `now` among others heard at the same moment, so they can be played one after another. */
+export function inTurn(last: Turn | null, now: number): Turn {
+  return last && now - last.at < ONE_MOMENT_MS ? { at: last.at, turn: last.turn + 1 } : { at: now, turn: 0 };
+}
+
 /** Two copies this close together, in seconds, are heard as one. */
 const SAME_MOMENT = 0.03;
 

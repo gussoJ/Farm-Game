@@ -11,15 +11,17 @@ class FakeGain {
 function setUp() {
   const started: Track[] = [];
   const outputs = new Map<Track, FakeGain>();
+  const playing = new Map<Track, boolean>();
   const music = createMusic(createSettings({ getItem: () => null, setItem: vi.fn() }), (_, track, output) => {
     outputs.set(track, output as unknown as FakeGain);
-    return { startOver: () => started.push(track) };
+    return { startOver: () => started.push(track), setPlaying: (isPlaying) => playing.set(track, isPlaying) };
   });
   const heard = (track: Track) => outputs.get(track)?.gain.setTargetAtTime.mock.lastCall?.[0] as number;
-  return { music, started, heard, context: { currentTime: 0, destination: {} } as AudioContext };
+  return { music, started, heard, playing, context: { currentTime: 0, destination: {} } as AudioContext };
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
   vi.stubGlobal("GainNode", FakeGain);
 });
@@ -65,4 +67,40 @@ test("nothing is heard once the farm is left, or while the tab is hidden", () =>
 
   music.setPhase(null);
   expect([heard("calm"), heard("tense")]).toEqual([0, 0]);
+});
+
+test("a track nobody hears stops once it has faded out, and goes on where it was when it is heard again", () => {
+  const { music, started, playing, context } = setUp();
+  music.open(context);
+  music.setPhase("night");
+
+  music.setPhase("morning");
+  vi.advanceTimersByTime(1000);
+  expect(playing.get("tense")).toBe(true);
+  vi.advanceTimersByTime(60_000);
+  expect(playing.get("tense")).toBe(false);
+
+  music.setPhase("night");
+  Object.assign(document, { hidden: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+  vi.advanceTimersByTime(60_000);
+  expect(playing.get("tense")).toBe(false);
+  Object.assign(document, { hidden: false });
+  document.dispatchEvent(new Event("visibilitychange"));
+
+  expect(playing.get("tense")).toBe(true);
+  expect(started.filter((track) => track === "tense")).toHaveLength(2);
+});
+
+test("a track that is heard again before it has faded out is never stopped", () => {
+  const { music, playing, context } = setUp();
+  music.open(context);
+  music.setPhase("night");
+
+  music.setPhase(null);
+  vi.advanceTimersByTime(1000);
+  music.setPhase("night");
+  vi.advanceTimersByTime(60_000);
+
+  expect(playing.get("tense")).toBe(true);
 });

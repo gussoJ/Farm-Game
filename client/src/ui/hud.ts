@@ -8,6 +8,7 @@ import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createBoard } from "./board";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -16,6 +17,7 @@ import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
+import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
@@ -23,8 +25,9 @@ import { createPromptSign } from "./promptSign";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
+import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
-import { isOrderOpen, partnerVoice } from "./showing";
+import { partnerVoice } from "./showing";
 import { createStoveDials } from "./stoveDials";
 import { isLow } from "./health";
 import { createStall } from "./stall";
@@ -52,7 +55,7 @@ export interface HudState {
   readonly tool: Tool;
   readonly prompt: Prompt | null;
   readonly crop: Sowable;
-  /** The tile the seeds or compost in hand would go on. */
+  /** The tile under the pointer, whatever is in hand. */
   readonly tile: number | null;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
@@ -253,6 +256,7 @@ export function createHud(options: Options) {
   const lookout = createLookout();
   const drawPartner = createPartnerSign(options.code);
   const drawSky = createSky();
+  const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
   const drawOrder = createOrderCard();
   const drawBottom = createBottom(options);
@@ -266,9 +270,12 @@ export function createHud(options: Options) {
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
+  const drawBoard = createBoard(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
+  // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
+  let notices: readonly Notice[] = [];
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -285,9 +292,10 @@ export function createHud(options: Options) {
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
       pickCount.react(event, self);
-      const item = newsFor(event, view);
+      const item = newsFor(event, view, self);
       if (!item) return;
       news.show(item);
+      notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
       if (item.party) purse.shower(news.sign);
     },
 
@@ -301,21 +309,26 @@ export function createHud(options: Options) {
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));
       drawSky(view.day, view.phase, secondsLeft);
+      drawVote(view.phase, self, partner);
       drawNight(view, self, partner, pointAt, screenAt);
       stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
-      drawOrder(view, secondsLeft, isOrderOpen(self, isTabbed));
+      // The order stays as icons and counts. Its words are under the pointer, on Tab, and on the notice board.
+      drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
       const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
       const { tile } = state;
-      const isSowing = state.tool === "seeds" && tile !== null && self.hp > 0;
+      // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.
+      const isSowing = state.tool === "seeds";
+      const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
       pickCount.update(screenAt);
-      drawTileLine(isSowing ? tileLine(view.tiles, tile, state.crop) : null, isSowing ? screenAt(tileCenter(tile)) : null);
+      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
+      drawBoard(view, self, secondsLeft, notices);
     },
   };
 }

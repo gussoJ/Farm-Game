@@ -51,6 +51,8 @@ export const TIMING = {
   most: 3,
   /** Moves that may wait at once. More start as they arrive. */
   waiting: 8,
+  /** Moves in line at once, waiting for a moment or not. Past these the newest takes the last place, so a flood cannot grow the line. */
+  line: 16,
 } as const;
 /** Where each slot appears on joining, in meters left or right of the farm center. */
 export const SPAWN_X = [-1.5, 1.5] as const;
@@ -181,8 +183,8 @@ export const WELL_REACH = 2.2;
 export const BELL_SECONDS = 1;
 
 // --- Day structure, in seconds. Morning has no timer. ---
-/** Farming and cooking. */
-export const DAY_SECONDS = 300;
+/** Farming and cooking. Four minutes: with finds and compost a new pair is busy for about three, and the vote ends it sooner. */
+export const DAY_SECONDS = 240;
 /** Getting ready for the night. */
 export const DUSK_SECONDS = 45;
 /** Defending the farm. */
@@ -201,6 +203,8 @@ export const CROPS = {
 export const CAN_USES = 10;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
+/** Tomato seeds on a new farm, so carrots can be planted beside the neighbor they like from day 1. */
+export const START_TOMATO_SEEDS = 4;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
 /** Carrots on a new farm. Enough for the first day's order, and to try again if the first soup burns. */
@@ -228,6 +232,8 @@ export const SOIL = {
 } as const;
 /** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
 export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
+/** The notice board's signpost, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
+export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 export const COMPOST = {
   /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
   byproducts: 4,
@@ -244,15 +250,17 @@ export const QUALITY = {
   /** A liked neighbor on one of the four sides. */
   neighborPoint: 1,
   /**
-   * Points from which a crop is good, and from which it may be golden. All four: rich soil, never dry, a liked neighbor.
-   * Measured with simulated pairs over 12 days: one that rotates, pairs neighbors and composts earns about 30% more than
-   * one that plants carrots everywhere (25 to 40% wanted); at three points carrot fields were good half the time.
+   * Points from which a crop is good, and from which it may be golden. Good is within reach of a new farm's dark soil, with
+   * water and a liked neighbor; golden needs rich soil too. Weighed by the simulated pairs in shared/pairs.test.ts.
    */
-  good: 4,
+  good: 3,
   golden: 4,
   goldenChance: 0.25,
-  /** Extra share of a dish's price, averaged over the crops in it. Good pays half again; a dish of golden crops pays double. */
-  bonus: { normal: 0, good: 0.5, golden: 1 },
+  /**
+   * Extra share of a dish's price, averaged over the crops in it. A dish of golden crops pays double. Good at 0.4, so good
+   * crops raise an average pair's ten days by about 13% (half again made it 16%) and a careful pair's by about 46%.
+   */
+  bonus: { normal: 0, good: 0.4, golden: 1 },
 } as const;
 /** Which neighbor each crop likes. A marigold is a defensive plant. */
 export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot", mushroom: "pumpkin" } as const;
@@ -334,8 +342,8 @@ export const WARNING_SECONDS = 4;
 export const KITCHEN_REACH = 1.6;
 
 // --- The order and the van ---
-/** Seconds into the day when the van arrives. It stays until the day ends. */
-export const VAN_ARRIVES = 210;
+/** Seconds into the day when the van arrives, PAY_FALL_SECONDS before the day ends. It stays until the day ends. */
+export const VAN_ARRIVES = 150;
 /** Seconds after the whole order is in the crate until the van comes for it, if that is before its usual time. */
 export const VAN_EARLY_SECONDS = 6;
 /** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
@@ -370,8 +378,8 @@ export const SPECIAL = {
   pay: 1.5,
   /** The wish: every crop in it good or better, all of it in the crate by noon, or a feast in it. */
   wishes: ["fine", "early", "feast"],
-  /** "By noon": seconds into the day. */
-  earlySeconds: 150,
+  /** "By noon": seconds into the day, half of it, so before the van's usual time. */
+  earlySeconds: DAY_SECONDS / 2,
   customers: ["Mrs Pennywhistle", "the Miller", "Old Tom", "the Vicar", "Granny Oak", "the Schoolteacher"],
   /** Defensive seeds in a seed gift. */
   giftSeeds: 4,
@@ -900,7 +908,7 @@ export const QUEEN = {
 
 /** The Magpie Queen steals like this many crows: three marks on each of her two passes, and two crows she calls. */
 export const QUEEN_WORTH = QUEEN.marks * 2 + QUEEN.calls;
-/** What an elite is worth when it dies. The golden seed waits for phase 3. */
+/** What an elite is worth when it dies. The golden seed waits for phase 4. */
 export const ELITE_REWARD = { money: 60 } as const;
 /** Every this many nights ends with an elite, Old Ironback first. */
 export const ELITE_EVERY = 5;
@@ -999,8 +1007,12 @@ export const RAID_CROWS = 2;
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
-/** A pincer night: slugs through its second way in start this many seconds of crawling further out. */
+/** From this day, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
+export const FINAL_BOLD = { fromDay: 5, perDay: 1 } as const;
+/** A pincer night: slugs through its second way in start this many seconds of crawling further out, and go for the crops. */
 export const PINCER_LATE = 6;
+/** A pincer night brings this many times the usual slugs, since a pair must split or turn to meet them. */
+export const PINCER_COUNT = 0.8;
 /** A siege night: its slugs have this much of the usual health. */
 export const SIEGE_HP = 1.1;
 /** Meters between slugs that come in through the same way together. */
@@ -1033,7 +1045,7 @@ export const JOIN_LIMIT_MS = 10_000;
 export const SAVE_EVERY_MS = 30_000;
 /** Longest display name, in characters. */
 export const MAX_NAME_LENGTH = 16;
-/** Messages per second before a connection is cut off. Normal play stays well under this. */
-export const MAX_MESSAGES_PER_SECOND = 40;
+/** Messages per second before a connection is cut off. The fastest clicking while turning sends 30; walking, dodging and a connection that bunches messages up need the rest. */
+export const MAX_MESSAGES_PER_SECOND = 60;
 /** Longest client message the server will parse, in characters. */
 export const MAX_MESSAGE_LENGTH = 256;

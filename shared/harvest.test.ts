@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { harvestAt, ripeInReach, rowOf, startPicking, stepPickers, stopPicking } from "./harvest";
 import { qualities } from "./quality";
 import { EMPTY_TILE, type GameEvent, type Tile, type World } from "./state";
@@ -53,6 +54,29 @@ describe("picking", () => {
     expect(picks.map(({ extra }) => extra)).toEqual([0, 0, 1, 0]);
   });
 
+  test("hands taken by a dish or a pot stop the picking, as if E were let go", () => {
+    const world = field([5, ripe("carrot")], [6, ripe("tomato")], [1, ripe("tomato")]);
+    const picking = startPicking(world, playerIn(world, 0), 5);
+    const dish = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, carrying: { dish: "soup", cooked: true } as const } : each)) };
+    const pot = { ...picking, players: picking.players.map((each) => (each.slot === 0 ? { ...each, chopping: { dish: "soup", seconds: 0 } as const } : each)) };
+    for (const busy of [dish, pot]) {
+      let later: World = busy;
+      for (let tick = 0; tick < 20; tick += 1) later = stepPickers(later, 0.05);
+      expect(harvested(later).map(({ tile }) => tile)).toEqual([5]);
+      expect(later.farm.pickers.every(({ holding }) => !holding)).toBe(true);
+    }
+  });
+
+  test("presses during the moment between picks pick nothing at once, then the crop pressed on, even after E was let go", () => {
+    const world = field([5, ripe("carrot")], [6, ripe("tomato")], [1, ripe("tomato")], [4, ripe("tomato")]);
+    let tapped = startPicking(world, playerIn(world, 0), 5);
+    for (let press = 0; press < 20; press += 1) tapped = stopPicking(startPicking(tapped, playerIn(world, 0), 6), 0);
+    expect(harvested(tapped)).toHaveLength(1);
+    let later = tapped;
+    for (let tick = 0; tick < 20; tick += 1) later = stepPickers(later, 0.05);
+    expect(harvested(later).map(({ tile }) => tile)).toEqual([5, 6]);
+  });
+
   test("a quick press on the next crop keeps the streak; a slow one starts over", () => {
     const world = field([5, ripe("carrot")], [6, ripe("tomato")], [9, ripe("tomato")]);
     const once = stopPicking(startPicking(world, playerIn(world, 0), 5), 0);
@@ -62,5 +86,29 @@ describe("picking", () => {
     for (let tick = 0; tick < 3; tick += 1) slow = stepPickers(slow, PICK.streakSeconds);
     expect(slow.farm.pickers).toEqual([]);
     expect(harvested(startPicking(slow, playerIn(world, 0), 6)).at(-1)?.note).toBe(0);
+  });
+});
+
+describe("picking with own ammunition", () => {
+  test("a crop picked by the second seat gives its tops to the second seat only", () => {
+    const tiles = field([5, ripe("carrot")]).farm.tiles;
+    const world = testWorld({ farm: { tiles }, two: { x: near.x, z: near.z } });
+
+    const after = applyAction(world, 1, { type: "interact", down: true, tile: 5, dish: null });
+
+    expect(after.farm.second.byproducts.carrot - world.farm.second.byproducts.carrot).toBe(CROPS.carrot.byproduct);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
+  });
+
+  test("held E by the second seat puts the tops into the second seat's own ammunition only", () => {
+    const tiles = field([5, ripe("carrot")]).farm.tiles;
+    const kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0 };
+    const picker = { slot: 1, holding: true, wait: 0, streak: 0, since: 0, queued: null } as const;
+    const world = testWorld({ farm: { tiles, pickers: [picker], second: kit }, two: { x: near.x, z: near.z } });
+
+    const after = stepPickers(world, 0.05);
+
+    expect(after.farm.second.byproducts.carrot).toBe(CROPS.carrot.byproduct);
+    expect(after.farm.byproducts).toBe(world.farm.byproducts);
   });
 });

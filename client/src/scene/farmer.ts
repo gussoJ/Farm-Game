@@ -11,7 +11,7 @@ import { createGestures } from "./gestures";
 import { createHands, type HandsState } from "./hands";
 import { type HeldWeapon, isCrafted } from "./held";
 import { createOverlay } from "./overlay";
-import { createTumble } from "./tumble";
+import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
 const STRIDE_SPEED: Readonly<Record<Gait, number>> = { Run: 3, Run_Back: 2.5 };
@@ -185,6 +185,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   /** 1 just after a blow, below 0 while springing up, fading to 0. */
   let squash = 0;
   const tumble = createTumble((ROLL.ticks / TICK_HZ));
+  const isTrailDue = createTrail();
   let tool: Tool = "seeds";
   /** How far down on the ground, from 0 to 1, how much of a crawl, and where in its stroke. */
   let prone = 0;
@@ -308,7 +309,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       if (started || ended) scuff(state, "scuff");
       const stage = tumble.stage();
       const rolling = stage !== null;
-      if (stage && stage.share < SAFE_SHARE) scuff(state, "trail");
+      if (isTrailDue(stage !== null && stage.share < SAFE_SHARE, seconds)) scuff(state, "trail");
       kickDust(state, gap, seconds);
       // Whoever works looks at their work.
       const work = chopping ? KITCHEN.board : helping;

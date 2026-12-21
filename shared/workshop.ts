@@ -1,4 +1,4 @@
-// Materials, blueprints, gear and the kit built from materials: what enemies leave, and what it buys.
+// Materials, blueprints, gear and the gadgets built from materials: what enemies leave, and what it buys.
 import { isShopOpen } from "./economy";
 import { isAtWorkbench } from "./crafting";
 import {
@@ -10,7 +10,7 @@ import {
   type GearId,
   type GearSlot,
   type Holder,
-  type Kit,
+  type Gadget,
   type Material,
   type Player,
   type Point,
@@ -111,21 +111,21 @@ export function wears(farm: Pick<Farm, "worn">, slot: Slot, id: GearId): boolean
   return worn.boots === id || worn.belt === id;
 }
 
-const KIT_COST: Readonly<Record<Kit, Partial<Record<Material, number>>>> = { glueTrap: GLUE_TRAP.cost, shellWall: SHELL_WALL.cost };
+const GADGET_COST: Readonly<Record<Gadget, Partial<Record<Material, number>>>> = { glueTrap: GLUE_TRAP.cost, shellWall: SHELL_WALL.cost };
 
-export function canMakeKit(farm: Pick<Farm, "materials">, kit: Kit): boolean {
-  return (Object.entries(KIT_COST[kit]) as [Material, number][]).every(([material, count]) => farm.materials[material] >= count);
+export function canMakeGadget(farm: Pick<Farm, "materials">, gadget: Gadget): boolean {
+  return (Object.entries(GADGET_COST[gadget]) as [Material, number][]).every(([material, count]) => farm.materials[material] >= count);
 }
 
 /** A glue trap or a shell wall, made from materials at the workbench and kept in stock until placed. */
-export function makeKit(world: World, player: Player, kit: Kit): World {
+export function makeGadget(world: World, player: Player, gadget: Gadget): World {
   const { farm } = world;
-  if (!isAtWorkbench(player) || !canMakeKit(farm, kit)) return world;
-  const spent = (Object.entries(KIT_COST[kit]) as [Material, number][]).reduce((left, [material, count]) => ({ ...left, [material]: left[material] - count }), farm.materials);
+  if (!isAtWorkbench(player) || !canMakeGadget(farm, gadget)) return world;
+  const spent = (Object.entries(GADGET_COST[gadget]) as [Material, number][]).reduce((left, [material, count]) => ({ ...left, [material]: left[material] - count }), farm.materials);
   return {
     ...world,
-    farm: { ...farm, materials: spent, kit: { ...farm.kit, [kit]: farm.kit[kit] + 1 } },
-    events: [...world.events, { type: "madeKit", slot: player.slot, kit }],
+    farm: { ...farm, materials: spent, gadgets: { ...farm.gadgets, [gadget]: farm.gadgets[gadget] + 1 } },
+    events: [...world.events, { type: "madeGadget", slot: player.slot, gadget }],
   };
 }
 

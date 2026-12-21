@@ -49,14 +49,22 @@ describe("the van", () => {
 
 describe("the bell at the well", () => {
   const left = () => run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone }, one: atWell }), 0.1);
+  const ready = { type: "ready", ready: true } as const;
 
-  test("held for a second by either player once the van has left, it starts dusk", () => {
+  test("held for a second, it says its ringer is ready for night, and does not end the day alone", () => {
     const ringing = applyAction(left(), 0, press);
 
     const almost = run(ringing, BELL_SECONDS - 0.1);
-    expect(almost.farm.phase).toBe("day");
+    expect(playerIn(almost, 0).ready).toBe(false);
     const rung = run(almost, 0.2);
-    expect(rung.farm.phase).toBe("dusk");
+    expect(playerIn(rung, 0).ready).toBe(true);
+    expect(rung.farm).toMatchObject({ phase: "day", bell: null });
+  });
+
+  test("rung while the partner is ready, it starts dusk", () => {
+    const ringing = applyAction(applyAction(left(), 1, ready), 0, press);
+
+    expect(run(ringing, BELL_SECONDS + 0.1).farm.phase).toBe("dusk");
   });
 
   test("letting go too early stops it", () => {
@@ -65,12 +73,15 @@ describe("the bell at the well", () => {
     const later = run(applyAction(ringing, 0, letGo), BELL_SECONDS);
 
     expect(later.farm).toMatchObject({ phase: "day", bell: null });
+    expect(playerIn(later, 0).ready).toBe(false);
   });
 
-  test("does nothing while the van is still to come or still waiting", () => {
-    const early = testWorld({ farm: { secondsLeft: DAY_SECONDS - 10, ...orderDone }, one: atWell });
+  test("works at any time of day, also before the van has come", () => {
+    const early = testWorld({ farm: { secondsLeft: DAY_SECONDS - 10 }, one: atWell });
 
-    expect(run(applyAction(early, 0, press), BELL_SECONDS + 0.2).farm.phase).toBe("day");
+    const rung = run(applyAction(applyAction(early, 1, ready), 0, press), BELL_SECONDS + 0.2);
+
+    expect(rung.farm.phase).toBe("dusk");
   });
 
   test("does nothing from far away", () => {

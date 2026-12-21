@@ -70,6 +70,8 @@ function worth(farm: Farm, dishes: DishCounts): number {
 /** The van pulls up: everything already in the crate is paid in full, and a complete order earns a tip. */
 export function welcomeVan(world: World): World {
   const { farm } = world;
+  // A van that has settled the order is gone for the day, even if a farm saved under a longer day winds its clock back.
+  if (farm.report.orderMet !== null) return world;
   const paid = Math.round(worth(farm, farm.crate) + farm.crateBonus);
   const tip = isOrderMet(farm) ? Math.round(worth(farm, farm.order) * TIP_SHARE) : 0;
   const { report } = farm;

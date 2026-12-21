@@ -189,7 +189,7 @@ test("settings work by keyboard alone, stay inside the screen, and are remembere
   await page.keyboard.press("ArrowLeft");
 
   const saved = { music: 0.65, effects: 0, shake: false, quality: "medium" };
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("farm-settings") ?? "{}") as unknown)).toEqual(saved);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("farm-choices") ?? "{}") as unknown)).toEqual(saved);
   for (let press = 0; press < 8; press += 1) {
     await page.keyboard.press("Tab");
     // Past the last control, focus may rest on the page itself before it comes round again.

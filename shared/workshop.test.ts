@@ -96,20 +96,20 @@ describe("gear", () => {
   });
 });
 
-describe("the kit", () => {
+describe("the gadgets", () => {
   test("a glue trap and a shell wall are made from materials at the workbench", () => {
     const world = testWorld({ farm: rich, one: { x: WORKBENCH.x, z: WORKBENCH.z + 1 } });
-    const made = applyAction(applyAction(world, 0, { type: "makeKit", kit: "glueTrap" }), 0, { type: "makeKit", kit: "shellWall" });
-    expect(made.farm.kit).toEqual({ glueTrap: 1, shellWall: 1 });
+    const made = applyAction(applyAction(world, 0, { type: "makeGadget", gadget: "glueTrap" }), 0, { type: "makeGadget", gadget: "shellWall" });
+    expect(made.farm.gadgets).toEqual({ glueTrap: 1, shellWall: 1 });
     expect(made.farm.materials).toEqual({ slime: 9 - GLUE_TRAP.cost.slime, feathers: 9, shell: 9 - SHELL_WALL.cost.shell });
   });
 
   test("a shell wall stands as a wall with twice the health", () => {
     const square = squareAt({ x: 0, z: -3 }) ?? 0;
-    const world = testWorld({ farm: { kit: { glueTrap: 0, shellWall: 1 } }, one: { ...squareCenter(square), x: squareCenter(square).x + 1.4 }, two: { x: 11, z: 11 } });
+    const world = testWorld({ farm: { gadgets: { glueTrap: 0, shellWall: 1 } }, one: { ...squareCenter(square), x: squareCenter(square).x + 1.4 }, two: { x: 11, z: 11 } });
     const placed = applyAction(world, 0, { type: "place", item: "shellWall", square });
     expect(placed.farm.structures).toContainEqual(expect.objectContaining({ kind: "wall", shell: true, hp: SHELL_WALL.hp }));
-    expect(placed.farm.kit.shellWall).toBe(0);
+    expect(placed.farm.gadgets.shellWall).toBe(0);
   });
 
   test("a glue trap slows what crawls onto it, a use at a time", () => {
