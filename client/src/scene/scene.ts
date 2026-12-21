@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type DishCounts, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Tile, type Weapon } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, TURRET } from "../../../shared/tuning";
+import { COLD_STOVES, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon } from "../../../shared/state";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { spread } from "../../../shared/weapons";
 import type { Models } from "../art/models";
 import type { Pointing } from "../controls";
@@ -9,6 +9,7 @@ import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
 import { createBlobShadows } from "./blobShadows";
+import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
 import { createCrows, type CrowState } from "./crows";
 import { createDecals, puddle } from "./decals";
@@ -18,6 +19,7 @@ import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
 import { createStep, spotAtBoard, spotBeside } from "./gait";
+import { createGarden } from "./garden";
 import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
@@ -40,7 +42,7 @@ import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "bigCan" | "weapons" | "helping"> {
+export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
@@ -91,6 +93,10 @@ export interface Frame {
   readonly impacts: readonly Impact[];
   /** Beetles, spitters, what they throw and the puddles. */
   readonly phase2?: Phase2State;
+  /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
+  readonly thorns?: readonly Thorn[];
+  readonly finds?: readonly Find[];
+  readonly compost?: number;
 }
 
 /** Long enough for every shot to land, every slug to finish dying and every stain to fade, in seconds. */
@@ -111,6 +117,7 @@ const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
+  ...EMPTY_TILE,
   crop: (["pumpkin", "tomato", "carrot", "carrot"] as const)[Math.floor(index / FIELD_COLUMNS)] ?? "carrot",
   grown: [4, 3, 2, 1][Math.floor(index / FIELD_COLUMNS)] ?? 1,
   watered: index % 3 !== 0,
@@ -131,7 +138,24 @@ const TITLE_WORK = {
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
   const scenery = createScenery(models);
-  const field = createField(models);
+  const field = createField(models, (at) => {
+    effects.glint(at);
+  });
+  const garden = createGarden(models, {
+    steam: (at) => {
+      effects.steam(at);
+    },
+    glint: (at) => {
+      effects.shine(at);
+    },
+    scent: (from, to) => {
+      effects.scent(from, to);
+    },
+  });
+  let grown: { tiles: readonly Tile[]; thorns: readonly Thorn[] } = { tiles: [], thorns: [] };
+  const bonds = createBonds((from, to) => {
+    effects.bond(tileCenter(from), tileCenter(to));
+  });
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
   const crows = createCrows(models);
@@ -174,7 +198,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let self: Slot | null = null;
   let walkersHaveShadows = false;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
@@ -230,6 +254,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "eaten":
         slugs.burp(tileCenter(event.tile));
         break;
+      case "pricked":
+        garden.pricked(event, grown);
+        break;
       case "stole":
         effects.snatch(event.tile);
         break;
@@ -240,6 +267,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmers[event.slot].cheer();
         break;
       case "planted":
+        bonds.planted(event.tile);
+        farmers[event.slot].hands.work();
+        break;
       case "watered":
         farmers[event.slot].hands.work();
         break;
@@ -463,8 +493,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
         const actor = { ...known, ...step.update(known, spot, seconds) };
         actors.push(actor);
-        farmer.update({ ...actor, helping, bigCan: frame.tech.bigCan > 0, weapons: frame.weapons }, (cooked) => sourceOf(actor, cooked), seconds);
+        farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
+        const fine = known.carrying?.bonus ?? 0;
+        if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
         if (!feels(actor.hp, seconds)) continue;
         farmer.hurt();
         effects.hurt(slot, slot === self);
@@ -476,7 +508,19 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
       }
+      for (const slug of frame.slugs) {
+        const tile = slug.act === "eat" ? tileAt(slug) : null;
+        // The meal only reaches here when the slug changes act, so the time spent eating since counts too.
+        if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
+      }
+      bonds.update(frame.tiles, seconds);
+      grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
+      garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
       field.update(frame.tiles, frame.highlight, seconds);
+      stoves.forEach((pot, index) => {
+        const stove = KITCHEN.stoves[index];
+        if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
+      });
       const passed = effects.update({ seconds, actors, pests });
       slugs.update(frame.slugs, passed);
       crows.update(frame.crows, passed);
@@ -522,6 +566,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       // Nothing has put a shadow patch yet on the first title, and an empty patch list draws them all at the farm's middle.
       shadows.clear();
       field.update(SHOW_TILES, null, seconds);
+      garden.update({ tiles: SHOW_TILES, thorns: [], finds: [], compost: 1, enemies: [] }, seconds);
       scenery.update(false, seconds);
       kitchen.begin(seconds);
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);

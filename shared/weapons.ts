@@ -10,6 +10,7 @@ import {
   mapChanged,
   nearest,
   type Player,
+  seatFarm,
   type Shot,
   type Tool,
   type Weapon,
@@ -44,6 +45,11 @@ export function gunOf(weapon: Weapon, { weapons }: Pick<Farm, "weapons">): Gun |
 /** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */
 export function ammoFor(weapon: Weapon, byproducts: CropCounts): number {
   return weapon === "shooter" ? Number.POSITIVE_INFINITY : byproducts[AMMO[weapon]];
+}
+
+/** What is held once this weapon has nothing left to shoot: the Seed Shooter, so a click in a fight always shoots something. */
+export function handOver(weapon: Weapon, byproducts: CropCounts): Weapon {
+  return ammoFor(weapon, byproducts) > 0 ? weapon : "shooter";
 }
 
 /** Uses up the weapon's own ammo. The Seed Shooter spends nothing, so what the farm grew is kept for the others. */
@@ -101,16 +107,24 @@ export function pullTriggers(world: World, seconds: number): World {
     // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
     const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
     const empowered = Math.max(0, player.empowered - seconds);
-    const { slot, x, z, angle, tool: weapon } = player;
-    const gun = isWeapon(weapon) ? gunOf(weapon, farm) : null;
+    const { slot, x, z, angle } = player;
+    const own = seatFarm(farm, slot);
+    const weapon = isWeapon(player.tool) ? handOver(player.tool, own.byproducts) : player.tool;
+    // The dry click tells the player why the Seed Shooter is suddenly in their hands.
+    if (weapon !== player.tool) events.push({ type: "empty", slot });
+    const gun = isWeapon(weapon) ? gunOf(weapon, own) : null;
     const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0;
-    if (!isShooting || !isWeapon(weapon) || !gun || ammoFor(weapon, farm.byproducts) === 0) {
-      return cooldown === player.cooldown && empowered === player.empowered ? player : { ...player, cooldown, empowered };
+    if (!isShooting || !isWeapon(weapon) || !gun) {
+      const isSame = cooldown === player.cooldown && empowered === player.empowered && weapon === player.tool;
+      return isSame ? player : { ...player, tool: weapon, cooldown, empowered };
     }
-    farm = { ...farm, byproducts: spendAmmo(weapon, farm.byproducts) };
-    shots.push(...shotsFrom(player, weapon, empower(gun, player), seedsOf(weapon, farm)));
+    const spent = { ...own, byproducts: spendAmmo(weapon, own.byproducts) };
+    if (spent.byproducts !== own.byproducts) farm = seatFarm(spent, slot);
+    shots.push(...shotsFrom(player, weapon, empower(gun, player), seedsOf(weapon, own)));
     events.push({ type: "shot", slot, weapon, x, z, angle, distance: shotReach(player, weapon) });
-    return fired(player, weapon, gun);
+    const next = handOver(weapon, spent.byproducts);
+    if (next !== weapon) events.push({ type: "empty", slot });
+    return fired({ ...player, tool: next }, weapon, gun);
   });
   if (players === world.players) return world;
   return { farm, players, shots: [...world.shots, ...shots], events: [...world.events, ...events] };

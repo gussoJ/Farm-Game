@@ -1,4 +1,5 @@
-import { along, angleTo, twistOf, loseCrop, type Moved, moveToward, plantedTiles, pushed, wayOut } from "./enemies";
+import { along, angleTo, twistOf, loseCrop, type Moved, moveToward, pushed, wayOut } from "./enemies";
+import { edibleTiles } from "./soil";
 import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
 import { distance, type Farm, nearest, type Player, type Point, type Slug, type SlugAct } from "./state";
@@ -41,7 +42,7 @@ export function preyOf(farm: Farm, slug: Slug, { standing, rivals }: Scene): Pla
   if (slug.full || twistOf(farm) === "siege") return undefined;
   const row = TARGETS[slug.temper];
   const seen = standing.filter((each) => distance(each, slug) <= SLUG.boldSight);
-  const crop = nearest(slug, plantedTiles(farm));
+  const crop = nearest(slug, edibleTiles(farm));
   const options = [...playerOptions(farm, row, slug, seen), ...(crop ? [{ at: crop, weight: row.crop, what: undefined }] : [])];
   return choose(slug, options, rivals.filter(({ id }) => id !== slug.id));
 }
@@ -65,7 +66,7 @@ function siegeWall(farm: Farm, slug: Slug): Point | undefined {
 
 /** The crop it heads for: the nearest one it likes, or else the nearest of any. On a siege, the one nearest the kitchen. */
 function mealOf(farm: Farm, slug: Slug) {
-  const planted = plantedTiles(farm);
+  const planted = edibleTiles(farm);
   if (twistOf(farm) === "siege") {
     const byKitchen = [...planted].sort((a, b) => distance(a, KITCHEN.board) - distance(b, KITCHEN.board))[0];
     return byKitchen ? nearestByRoute(slug, [byKitchen]) : null;

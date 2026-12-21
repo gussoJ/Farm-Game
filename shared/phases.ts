@@ -1,10 +1,12 @@
 import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { countOf, planNight, waysOf } from "./nights";
 import { nextRandom } from "./random";
-import { COLD_STOVES, EMPTY_REPORT, EMPTY_TILE, type Farm, NO_DISHES, type Tile, type World } from "./state";
+import { placeFinds } from "./finds";
+import { growThorns } from "./plants";
+import { cleared, dawnTiles } from "./soil";
+import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
-  CROPS,
   CROWS_FROM_DAY,
   DAWN_AFTER_LAST,
   DAY_SECONDS,
@@ -25,17 +27,17 @@ import {
 } from "./tuning";
 
 /** Better tools attract tougher nights: having tech counts as a few more days. */
-function nightLevel(farm: Pick<Farm, "day" | "tech">): number {
+function nightLevel(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return farm.day + techTier(farm) * NIGHT_DAYS_PER_TIER;
 }
 
 /** Health of the slugs that come tonight. */
-export function slugHp(farm: Pick<Farm, "day" | "tech">): number {
+export function slugHp(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return Math.min(SLUG.maxHp, SLUG.hp + SLUG.hpPerDay * (nightLevel(farm) - 1));
 }
 
 /** Meters per second of the slugs that come tonight. */
-export function slugSpeed(farm: Pick<Farm, "day" | "tech">): number {
+export function slugSpeed(farm: Pick<Farm, "day" | "tech" | "second">): number {
   return Math.min(SLUG.maxSpeed, SLUG.speed + SLUG.speedPerDay * (nightLevel(farm) - 1));
 }
 
@@ -45,7 +47,7 @@ export interface Enemies {
 }
 
 /** Who comes tonight, given how many crops are planted. A farm that is struggling gets a night it can handle. */
-export function enemiesTonight(farm: Pick<Farm, "day" | "tech">, planted: number): Enemies {
+export function enemiesTonight(farm: Pick<Farm, "day" | "tech" | "second">, planted: number): Enemies {
   const level = nightLevel(farm);
   const hungry = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_ENEMIES_PER_CROP));
   const mostCrows = farm.day < CROWS_FROM_DAY ? 0 : 1 + Math.floor((level - CROWS_FROM_DAY) / DAYS_PER_EXTRA_CROW);
@@ -59,16 +61,10 @@ export function startDayIfReady(world: World): World {
   const { farm, events } = sprinkle(world.farm);
   return {
     ...world,
-    farm: { ...farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES },
+    farm: { ...farm, phase: "day", secondsLeft: DAY_SECONDS, report: EMPTY_REPORT, crate: NO_DISHES, crateBonus: 0 },
     players: world.players.map((player) => ({ ...player, ready: false })),
     events: [...world.events, ...events],
   };
-}
-
-function overnight(tile: Tile): Tile {
-  if (!tile.watered) return tile;
-  if (!tile.crop) return EMPTY_TILE;
-  return { ...tile, grown: Math.min(tile.grown + 1, CROPS[tile.crop].days), watered: false };
 }
 
 /** Empties up to `count` random planted tiles. */
@@ -77,7 +73,7 @@ function trample(farm: Farm, count: number): Farm {
   if (count === 0 || planted.length === 0) return farm;
   const [value, random] = nextRandom(farm.random);
   const unlucky = planted[Math.floor(value * planted.length)];
-  const tiles = farm.tiles.map((tile, index) => (index === unlucky ? EMPTY_TILE : tile));
+  const tiles = farm.tiles.map((tile, index) => (index === unlucky ? cleared(tile) : tile));
   const report = { ...farm.report, trampled: farm.report.trampled + 1 };
   return trample({ ...farm, random, tiles, report }, count - 1);
 }
@@ -86,7 +82,9 @@ function trample(farm: Farm, count: number): Farm {
 export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
-  const [order, random] = orderFor(farm.day + 1, farm.random);
+  const [order, ordered] = orderFor(farm.day + 1, farm.random);
+  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered });
+  const { finds, random, nextId } = placeFinds({ ...farm, ...dawn });
   return {
     ...world,
     farm: {
@@ -94,7 +92,10 @@ export function endNight(world: World, cropsTrampled: number): World {
       day: farm.day + 1,
       phase: "morning",
       secondsLeft: 0,
-      tiles: farm.tiles.map(overnight),
+      tiles: dawn.tiles,
+      thorns: growThorns(farm.thorns),
+      finds,
+      nextId,
       slugs: [],
       slugsToCome: 0,
       crows: [],
@@ -130,7 +131,7 @@ function endDay(world: World): World {
   const announced = { type: "nightKind", kind: tonight.kind, from: waysOf(tonight), ...(tonight.elite && { elite: tonight.elite }) } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, tonight, random },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null, ready: false })),
     events: [...settled.events, announced],
   };

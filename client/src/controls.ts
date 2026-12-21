@@ -4,25 +4,25 @@ import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import {
   type Buildable,
-  type CropId,
   type DishId,
   distance,
   nearest,
   type Player,
   type Point,
   type Recipe,
+  type Sowable,
   type Tool,
   type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
 import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
-import { ammoFor, gunOf, isWeapon } from "../../shared/weapons";
+import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
 import { createTrigger } from "./net/trigger";
 import { isAtBoard, type Prompt, promptFor, TOO_FAR } from "./prompts";
 import { aimAt, type PointedAt, standingAt } from "./pointing";
-import { nextCrop, nextDish, nextRecipe, suggestDish, suggestRecipe } from "./recipe";
+import { nextCrop, nextDish, nextRecipe, stockOf, suggestDish, suggestRecipe } from "./recipe";
 import { isBuildable, nextTool, slotOf, TOOL_SLOTS, type ToolSlot } from "./toolbelt";
 
 /** Smallest turn worth sending, in radians. */
@@ -49,7 +49,8 @@ interface Options {
 
 /** Where something would be built, and what a click there does. */
 export interface BuildSpot {
-  readonly item: Buildable;
+  /** A thornbush goes on open ground like something built. */
+  readonly item: Buildable | "thornbush";
   readonly square: number;
   readonly click: "place" | "pickUp" | "nothing";
 }
@@ -60,8 +61,10 @@ export interface Pointing {
   readonly tool: Tool;
   /** The tile a click would affect. */
   readonly highlight: number | null;
-  /** Which seeds a click plants. */
-  readonly crop: CropId;
+  /** The tile under the pointer, whatever is in hand. */
+  readonly hovered: number | null;
+  /** Which seeds, or compost, a click puts down. */
+  readonly crop: Sowable;
   /** The recipe on offer, while standing at the cutting board. */
   readonly recipe: DishId | null;
   readonly prompt: Prompt | null;
@@ -103,7 +106,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Pressed and not answered yet. Outlives the key itself, so a tap shorter than a frame still counts. */
   let interactWanted = false;
   let tool: Tool = "seeds";
-  let crop: CropId = "carrot";
+  let crop: Sowable = "carrot";
   /** The tool last held from each key, to come back to. */
   const remembered = new Map<ToolSlot, Tool>();
   /** The farm as of the last frame. */
@@ -165,7 +168,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   };
   /** Pressing the key of what is already in hand moves on to the next thing behind that key. */
   const pickSlot = (slot: ToolSlot) => {
-    if (slot === "seeds" && tool === "seeds" && known) crop = nextCrop(crop, known.seeds);
+    if (slot === "seeds" && tool === "seeds" && known) crop = nextCrop(crop, known);
     const next = slot === "seeds" || slot === "can" ? slot : known && nextTool(slot, tool, remembered.get(slot) ?? null, known);
     if (next) pick(next);
   };
@@ -200,6 +203,12 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     event.preventDefault();
     releaseAll();
   }, { signal });
+  // With seeds in hand, the wheel goes through them.
+  canvas.addEventListener("wheel", (event) => {
+    if (paused || tool !== "seeds" || !known || event.deltaY === 0) return;
+    event.preventDefault();
+    crop = nextCrop(crop, known, event.deltaY > 0 ? 1 : -1);
+  }, { signal, passive: false });
   window.addEventListener("keydown", (event) => {
     if (paused || event.repeat || event.metaKey || event.ctrlKey || isTyping(event)) return;
     const picked = /^Digit[1-4]$/.test(event.code) ? TOOL_SLOTS[Number(event.code.slice(-1)) - 1] : undefined;
@@ -247,7 +256,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   }
 
   /** What a click would do with the thing in hand, at the square under the pointer. */
-  function buildSpot(view: View, self: Player, pointed: PointedAt): BuildSpot | null {
+  function buildSpot(view: View, self: Player, pointed: PointedAt): (BuildSpot & { readonly item: Buildable }) | null {
     const ground = pointed(0);
     const square = ground && squareAt(ground);
     if (square === null || !isBuildable(tool) || self.hp === 0 || self.carrying) return null;
@@ -258,8 +267,16 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     return canPickUp(world, self, standing) ? { item: tool, square: standing, click: "pickUp" } : { item: tool, square, click: "nothing" };
   }
 
+  /** Where a thornbush in hand would go on open ground, off the field. */
+  function thornSpot(view: View, self: Player, pointed: PointedAt): BuildSpot | null {
+    const ground = pointed(0);
+    const square = ground && squareAt(ground);
+    if (tool !== "seeds" || crop !== "thornbush" || !ground || square === null || tileAt(ground) !== null || self.hp === 0 || self.carrying) return null;
+    return { item: "thornbush", square, click: wouldWork(view, self, { type: "sowThorn", square }) ? "place" : "nothing" };
+  }
+
   /** `pressed` is true only on the frame the button went down. */
-  function useBuildSpot({ item, square, click }: BuildSpot, pressed: boolean, now: number): void {
+  function useBuildSpot({ item, square, click }: BuildSpot & { readonly item: Buildable }, pressed: boolean, now: number): void {
     if (pressed) {
       const isDouble = square === lastBuild.square && now - lastBuild.at < DOUBLE_CLICK_MS;
       lastBuild = { square, at: now };
@@ -282,7 +299,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       paused = next;
       releaseAll();
     },
-    pickCrop: (next: CropId): void => {
+    pickCrop: (next: Sowable): void => {
       pick("seeds");
       crop = next;
     },
@@ -307,6 +324,11 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     /** Runs once a frame. Sends whatever the mouse and keys now mean. */
     update(view: View, self: Player, at: Point, now: number): Pointing {
       known = view;
+      // The server puts an empty weapon away by the same rule, so nothing is sent.
+      if (isWeapon(tool) && handOver(tool, view.byproducts) !== tool) {
+        tool = "shooter";
+        remembered.set(slotOf(tool), tool);
+      }
       if (toolDue && now - firedAt >= 1000 / TICK_HZ) {
         toolDue = false;
         send({ type: "tool", tool });
@@ -328,14 +350,18 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       pingWanted = false;
 
       // An empty packet plants nothing, so take the next one that has something in it.
-      if (view.seeds[crop] === 0) crop = nextCrop(crop, view.seeds);
+      if (stockOf(crop, view) === 0) crop = nextCrop(crop, view);
       const pressed = clicked;
       const working = mouseHeld || clicked;
       clicked = false;
       const hovered = ground ? tileAt(ground) : null;
       let highlight: number | null = null;
-      const build = buildSpot(view, self, pointed);
-      if (build && working) useBuildSpot(build, pressed, now);
+      const tileWorks = hovered !== null && tool === "seeds" && wouldWork(view, self, { type: "use", tool, tile: hovered, crop });
+      const thorn = tileWorks ? null : thornSpot(view, self, pointed);
+      const built = thorn ? null : buildSpot(view, self, pointed);
+      const build = thorn ?? built;
+      if (thorn && pressed && thorn.click === "place") send({ type: "sowThorn", square: thorn.square });
+      if (built && working) useBuildSpot(built, pressed, now);
       let fired = false;
       if (isWeapon(tool)) {
         // Pulled before the server knows the new weapon, the trigger would be let go by it: kept for the frame it is told.
@@ -388,7 +414,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
       const prompt = now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, target, craft, build, prompt, fired };
+      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, build, prompt, fired };
     },
   };
 }

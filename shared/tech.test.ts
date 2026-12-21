@@ -5,14 +5,14 @@ import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId } from "./state";
 import { heatPot, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, TECH, WARNING_SECONDS, WELL } from "./tuning";
+import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, WARNING_SECONDS, WELL } from "./tuning";
 
 const none = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
 const IDS = Object.keys(TECH) as TechId[];
 const morning = (money: number, tech = none) => testWorld({ farm: { phase: "morning", secondsLeft: 0, money, tech } });
 
 describe("buying tech", () => {
-  test.each(IDS)("%s costs its price, and no more can be bought than its limit", (tech) => {
+  test.each(IDS.filter((id) => id !== "bigCan"))("%s costs its price, and no more can be bought than its limit", (tech) => {
     let now = morning(10_000);
     for (let count = 1; count <= TECH[tech].limit; count += 1) {
       now = applyAction(now, 1, { type: "buyTech", tech });
@@ -42,9 +42,11 @@ describe("buying tech", () => {
     expect(placed.farm.structures.some(({ kind }) => kind === "turret")).toBe(true);
   });
 
-  test("the first one brings the farm to tier one", () => {
-    expect(techTier({ tech: none })).toBe(0);
-    for (const id of IDS) expect(techTier({ tech: { ...none, [id]: 1 } })).toBe(1);
+  test("the first one brings the farm to tier one, whichever seat bought it", () => {
+    const { second } = bareFarm();
+    expect(techTier({ tech: none, second })).toBe(0);
+    for (const id of IDS) expect(techTier({ tech: { ...none, [id]: 1 }, second })).toBe(1);
+    expect(techTier({ tech: none, second: { ...second, bigCan: 1 } })).toBe(1);
   });
 });
 
@@ -56,10 +58,22 @@ test("the Big Watering Can holds twice as much", () => {
   expect(playerIn(after, 0).water).toBe(CAN_USES * 2);
 });
 
-test("the Big Watering Can comes full, for both players", () => {
-  const after = applyAction(morning(10_000), 0, { type: "buyTech", tech: "bigCan" });
+test("the Big Watering Can goes to the player who buys it, comes full for them only, and each seat can buy one", () => {
+  const buy = { type: "buyTech", tech: "bigCan" } as const;
+  const bought = applyAction(morning(10_000), 1, buy);
 
-  expect(after.players.map(({ water }) => water)).toEqual([CAN_USES * 2, CAN_USES * 2]);
+  expect(bought.farm).toMatchObject({ money: 10_000 - TECH.bigCan.price, tech: { bigCan: 0 }, second: { bigCan: 1 } });
+  expect(bought.players.map(({ water }) => water)).toEqual([CAN_USES, CAN_USES * 2]);
+  expect(applyAction(bought, 1, buy)).toBe(bought);
+  expect(applyAction(bought, 0, buy).farm.tech.bigCan).toBe(1);
+});
+
+test("at the well only the owner of the Big Watering Can fills it twice as full", () => {
+  const second = { ...bareFarm().second, bigCan: 1 };
+  const atWell = testWorld({ farm: { tech: none, second }, one: { ...WELL, water: 0 }, two: { ...WELL, water: 0 } });
+  const fill = (slot: 0 | 1) => playerIn(applyAction(atWell, slot, { type: "interact", down: true, tile: null, dish: null }), slot).water;
+
+  expect([fill(0), fill(1)]).toEqual([CAN_USES, CAN_USES * 2]);
 });
 
 describe("the Quick Stove", () => {
@@ -92,7 +106,7 @@ describe("the Quick Stove", () => {
 
 describe("the sprinkler", () => {
   const squareOf = (tile: number) => squareAt(tileCenter(tile)) ?? -1;
-  const growing = { crop: "carrot", grown: 0, watered: false } as const;
+  const growing = { ...EMPTY_TILE, crop: "carrot", grown: 0, watered: false } as const;
 
   test("reaches nine tiles in the middle of a plot, and never past its edge", () => {
     const tiles = bareFarm().tiles.length;
@@ -121,7 +135,7 @@ describe("the sprinkler", () => {
 
     const next = run({ ...day, farm: { ...day.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
     expect(next.farm.tiles[7]).toEqual({ ...growing, grown: 1 });
-    expect(next.farm.tiles[8]).toEqual(growing);
+    expect(next.farm.tiles[8]).toEqual({ ...growing, dry: true });
   });
 
   test("also waters what is planted there later that day, but bare soil is dry again by morning", () => {
@@ -133,6 +147,6 @@ describe("the sprinkler", () => {
 
     const next = run({ ...planted, farm: { ...planted.farm, phase: "night", secondsLeft: 0.01 } }, 0.05);
     expect(next.farm.tiles[2]?.grown).toBe(1);
-    expect(next.farm.tiles[3]).toEqual(EMPTY_TILE);
+    expect(next.farm.tiles[3]).toEqual({ ...EMPTY_TILE, soil: SOIL.start + SOIL.rest });
   });
 });

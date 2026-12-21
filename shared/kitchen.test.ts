@@ -24,7 +24,7 @@ describe("chopping", () => {
     expect(almost.farm.crops).toEqual(stocked.crops);
 
     const done = run(chopping, CHOP_SECONDS + 0.1);
-    expect(playerIn(done, 0).carrying).toEqual({ dish: "pie", cooked: false });
+    expect(playerIn(done, 0).carrying).toEqual({ dish: "pie", cooked: false, bonus: 0 });
     expect(done.farm.crops).toEqual({ carrot: 3, tomato: 2, pumpkin: 0 });
   });
 
@@ -75,7 +75,7 @@ describe("the stoves", () => {
   test("a chopped dish goes on an empty stove, and hands are free again", () => {
     const after = applyAction(testWorld({ one: { ...atStove, carrying: chopped } }), 0, hold());
 
-    expect(after.farm.stoves).toEqual([{ dish: "soup", seconds: 0 }, null]);
+    expect(after.farm.stoves).toEqual([{ dish: "soup", seconds: 0, bonus: 0 }, null]);
     expect(playerIn(after, 0).carrying).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe("the stoves", () => {
     const between = { x: (KITCHEN.stoves[0].x + KITCHEN.stoves[1].x) / 2 - 0.2, z: KITCHEN.stoves[0].z + 0.9 };
     const busy = testWorld({ farm: { stoves: [{ dish: "pie", seconds: 1 }, null] }, one: { ...between, carrying: chopped } });
 
-    expect(applyAction(busy, 0, hold()).farm.stoves[1]).toEqual({ dish: "soup", seconds: 0 });
+    expect(applyAction(busy, 0, hold()).farm.stoves[1]).toEqual({ dish: "soup", seconds: 0, bonus: 0 });
   });
 
   test("goes from cooking to done to warning at the right times", () => {
@@ -99,7 +99,7 @@ describe("the stoves", () => {
 
     const taken = applyAction(applyAction(run(cooking, COOK_SECONDS + 0.1), 0, hold()), 1, hold());
     expect(taken.farm.stoves[0]).toBeNull();
-    expect(playerIn(taken, 0).carrying).toEqual({ dish: "soup", cooked: true });
+    expect(playerIn(taken, 0).carrying).toEqual({ dish: "soup", cooked: true, bonus: 0 });
     expect(playerIn(taken, 1).carrying).toBeNull();
   });
 

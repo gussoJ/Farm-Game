@@ -20,9 +20,10 @@ import {
 } from "../../shared/tuning";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
+import { SAVED_IN_P1 } from "../../shared/savedInP1";
 import { squareAt } from "../../shared/field";
 import { isInside } from "../../shared/movement";
-import { newPlayer, type Player, type Structure, type World } from "../../shared/state";
+import { newFarm, newPlayer, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -290,6 +291,15 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   expect(welcome.view.tiles[2]?.crop).toBe("carrot");
 });
 
+test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
+  const grip = { slot: 0, holding: true, wait: 0, streak: 2, since: 0.1, queued: 3 } as const;
+  saved.set("save", { farm: { ...newFarm(1), phase: "day", secondsLeft: 100, pickers: [grip] }, seats: {} });
+
+  farm = await boot();
+
+  expect((farm as unknown as { world: World }).world.farm.pickers).toEqual([]);
+});
+
 test("saves every thirty seconds during play, not every tick", () => {
   const players = [join("ann"), join("bob")];
   startDay(...players);
@@ -310,9 +320,9 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   // It was saved at night, so it wakes up the next morning.
   expect(welcome.view).toMatchObject({ day: 6, phase: "morning", crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 4, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 5, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-4")).toEqual(before);
+  expect(saved.get("save-before-version-5")).toEqual(before);
 });
 
 test("a farm saved in milestone 3 opens with everything it had, and the old save is kept", async () => {
@@ -326,8 +336,26 @@ test("a farm saved in milestone 3 opens with everything it had, and the old save
   const { day, money, raises, seeds, crops, weapons } = SAVED_IN_M3;
   expect(welcome.slot).toBe(1);
   expect(welcome.view).toMatchObject({ day: day + 1, money, raises, seeds, crops, weapons, slugs: [], crows: [] });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 4, money } });
-  expect(saved.get("save-before-version-4")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 5, money } });
+  expect(saved.get("save-before-version-5")).toEqual(before);
+});
+
+/** What the live game saves: version 4 with phase 2's blunderbuss and enemies, and one kit for the whole farm. */
+const LIVE_V4 = { ...SAVED_IN_P1, weapons: { crossbow: 2, mortar: 1, blunderbuss: 1 }, patches: [], beetles: [], spitters: [], lobs: [] };
+
+test.each([
+  ["by day", LIVE_V4],
+  ["at night", { ...LIVE_V4, phase: "night", secondsLeft: 30 }],
+])("a live version 4 farm saved %s opens as version 5 with both seats armed, and the old save is kept", async (_, live) => {
+  const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  saved.set("save", before);
+  farm = await boot();
+
+  const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
+
+  for (const view of views) expect(view).toMatchObject({ money: live.money, weapons: live.weapons });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 5, weapons: live.weapons, second: { weapons: live.weapons } } });
+  expect(saved.get("save-before-version-5")).toEqual(before);
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
@@ -341,6 +369,20 @@ test("a ping on the map reaches the partner, while a heartbeat is only answered"
 
   const events = snapshots(bob).flatMap((snapshot) => snapshot.events ?? []);
   expect(events).toEqual([{ type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 9 }]);
+});
+
+test("a player who drops out while holding E to pick comes back not picking, and the save holds no grip or waiting pick", () => {
+  const ann = join("ann");
+  const bob = join("bob");
+  const inside = farm as unknown as { world: World };
+  const grip = { slot: 0, holding: true, wait: 0.2, streak: 0, since: 0, queued: 7 } as const;
+  inside.world = { ...inside.world, farm: { ...inside.world.farm, pickers: [grip] } };
+
+  leave(ann);
+  leave(bob);
+
+  expect(inside.world.farm.pickers).toEqual([]);
+  expect((saved.get("save") as { farm: World["farm"] }).farm.pickers).toEqual([]);
 });
 
 test("a player who drops out in the middle of a roll comes back standing still", () => {

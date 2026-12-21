@@ -1,6 +1,6 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
-import type { GameEvent, Point, Slot, Weapon } from "../../../shared/state";
-import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import type { FindKind, GameEvent, Point, Slot, Surprise, Weapon } from "../../../shared/state";
+import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
 
@@ -39,6 +39,9 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "lunged":
     case "dived":
     case "dropped":
+    case "pricked":
+    case "puffed":
+    case "found":
     case "staggered":
     case "finish":
     case "ricochet":
@@ -52,6 +55,8 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return event;
     case "jammed":
       return null;
+    case "composted":
+      return COMPOST_HEAP;
     case "marked":
     case "stole":
       return tileCenter(event.tile);
@@ -70,6 +75,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "repaired":
     case "broken":
     case "sprinkled":
+    case "sown":
       return squareCenter(event.square);
     case "crafted":
       return WORKBENCH;
@@ -77,6 +83,8 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "watered":
     case "harvested":
     case "eaten":
+    case "fed":
+    case "uprooted":
       return tileCenter(event.tile);
     case "cooking":
     case "taken":
@@ -104,6 +112,21 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 }
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
+
+const FOUND: Readonly<Record<FindKind, SoundName>> = { branch: "foundBranch", mushrooms: "foundMushrooms", crate: "foundCrate" };
+const SURPRISES: Readonly<Record<Surprise, SoundName>> = { twin: "pickTwin", giant: "pickGiant", golden: "pickGolden" };
+/** Steps of a major pentatonic scale, in semitones: a streak of picks climbs it, and stays at the top after. */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+/** How much faster each pick in a streak is played. */
+const pickPitch = (note: number): number => 2 ** ((SCALE[Math.min(note, SCALE.length - 1)] ?? 0) / 12);
+
+/** What plays on top of a pick: its surprise, or a sparkle for a fine crop. */
+function pickExtras(event: GameEvent, cue: Cue): readonly Cue[] {
+  if (event.type !== "harvested") return [];
+  const name = event.surprise ? SURPRISES[event.surprise] : event.quality === "normal" ? null : "pickFine";
+  return name ? [{ ...cue, name }] : [];
+}
 
 const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
 
@@ -136,6 +159,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return "clink";
     case "pinged":
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
+    case "found":
+      return FOUND[event.kind];
     default:
       return event.type;
   }
@@ -160,10 +185,10 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const mine = "slot" in event && !others;
   const place = placeOf(event, ears);
   const { gain, pan } = place ? placeFrom(ears.self, place, !mine && !carries) : { gain: 1, pan: 0 };
-  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0 };
+  const cue: Cue = { name, gain: others && !carries ? gain * PARTNER_GAIN : gain, pan, wait: 0, ...(event.type === "harvested" && { pitch: pickPitch(event.note) }) };
 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   const follow = followOf(event);
-  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

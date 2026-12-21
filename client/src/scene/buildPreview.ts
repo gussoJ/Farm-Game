@@ -1,6 +1,5 @@
 import { type BufferGeometry, Color, Group, Matrix4, Mesh } from "three";
 import { squareCenter } from "../../../shared/field";
-import type { Buildable } from "../../../shared/state";
 import { SPRINKLER_REACH, TILE_SIZE, TURRET } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { PALETTE } from "../art/palette";
@@ -36,13 +35,14 @@ export function wholeTurret(models: Models): BufferGeometry {
   return merge([part("TurretBase", 0, 0, 0), part("TurretBody", 0, 0.74, 0), part("TurretGun", 0, 1.1, 0.1), part("TurretHead", 0, 1.42, 0)]);
 }
 
-function ghosts(models: Models): Readonly<Record<Buildable, BufferGeometry>> {
+function ghosts(models: Models): Readonly<Record<BuildSpot["item"], BufferGeometry>> {
   const part = partsOf(models);
   const corner = -TILE_SIZE * 0.41;
   return {
     wall: models.prop("WallWhole"),
     turret: wholeTurret(models),
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
+    thornbush: models.prop("Thornbush_3"),
   };
 }
 
@@ -67,12 +67,13 @@ export function createBuildPreview(models: Models) {
       const center = spot && squareCenter(spot.square);
       const ease = 1 - Math.exp(-14 * seconds);
       const click = spot?.click ?? "nothing";
-      material.opacity += ((spot ? GHOST[click] : 0) - material.opacity) * ease;
+      const shape = spot ? shapes[spot.item] : null;
+      material.opacity += ((shape ? GHOST[click] : 0) - material.opacity) * ease;
       material.color.lerp(GHOST_TINT[click], ease);
       const isNew = !ghost.visible;
       ghost.visible = material.opacity > 0.02;
       if (spot && center) {
-        if (ghost.geometry !== shapes[spot.item]) ghost.geometry = shapes[spot.item];
+        if (shape && ghost.geometry !== shape) ghost.geometry = shape;
         const glide = isNew ? 1 : 1 - Math.exp(-FOLLOW_RATE * seconds);
         const { position } = ghost;
         position.set(position.x + (center.x - position.x) * glide, HOVER.height + Math.sin(clock * HOVER.rate) * HOVER.sway, position.z + (center.z - position.z) * glide);

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { planNight, waysOf } from "./nights";
-import type { Farm, Night, Tile, Wave } from "./state";
+import { EMPTY_TILE, type Farm, type Night, type Tile, type Wave } from "./state";
 import { stepWorld } from "./simulation";
 import { bareFarm, testWorld } from "./testWorld";
 import { MOST_BEETLES, MOST_SPITTERS, TICK_HZ } from "./tuning";
 import { ENTRANCES } from "./world";
 
-const growing: Tile = { crop: "carrot", grown: 1, watered: false };
+const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const farmOn = (day: number, random: number, crops = 24): Farm => ({ ...bareFarm(), day, random, tiles: bareFarm().tiles.map((tile, index) => (index < crops ? growing : tile)) });
 const nights = (day: number): readonly Night[] => Array.from({ length: 40 }, (_, seed) => planNight(farmOn(day, seed * 7919 + 1))[0]);
 const squadsOf = (wave: Wave) => wave.squads ?? [];

@@ -3,7 +3,7 @@ import { type Action, applyAction } from "./actions";
 import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, nearest, newFarm, newPlayer, type World } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, seatFarm, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
@@ -146,6 +146,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       day: 12,
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
+      second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1 },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
@@ -288,3 +289,24 @@ test("tonight's view names the beetles and spitters its squads bring, and Old Ir
 
   expect(viewOf(world, 0).night?.brings).toEqual(["beetles", "spitters"]);
 });
+
+test("a Big Watering Can the second seat buys reaches the client, and is that seat's only", () => {
+  const before: World = { ...start, farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000 } };
+
+  const after = applyAction(before, 1, { type: "buyTech", tech: "bigCan" });
+  const view = applySnapshot(viewOf(before, 0), diff(before, after, 1) ?? { tick: 1 });
+
+  expect([view.tech.bigCan, seatFarm(view, 1).tech.bigCan]).toEqual([0, 1]);
+});
+
+test("watering by the second seat sends no header while only the first seat has the Big Watering Can", () => {
+  const tiles = start.farm.tiles.map((_, index) => (index === 5 ? { ...EMPTY_TILE, crop: "carrot" as const } : EMPTY_TILE));
+  const tech = { ...start.farm.tech, bigCan: 1 };
+  const before = testWorld({ farm: { tiles, tech, second: { ...start.farm.second, bigCan: 0 } }, two: tileCenter(5) });
+
+  const after = applyAction(before, 1, { type: "use", tool: "can", tile: 5 });
+
+  expect(after.farm.tiles[5]?.watered).toBe(true);
+  expect(diff(before, after, 1)?.header).toBeUndefined();
+});
+

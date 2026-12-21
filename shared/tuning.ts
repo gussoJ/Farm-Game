@@ -169,8 +169,8 @@ export const WELL_REACH = 2.2;
 export const BELL_SECONDS = 1;
 
 // --- Day structure, in seconds. Morning has no timer. ---
-/** Farming and cooking. */
-export const DAY_SECONDS = 300;
+/** Farming and cooking. Four minutes: with finds and compost a new pair is busy for about three, and the vote ends it sooner. */
+export const DAY_SECONDS = 240;
 /** Getting ready for the night. */
 export const DUSK_SECONDS = 45;
 /** Defending the farm. */
@@ -187,6 +187,8 @@ export const CROPS = {
 export const CAN_USES = 10;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
+/** Tomato seeds on a new farm, so carrots can be planted beside the neighbor they like from day 1. */
+export const START_TOMATO_SEEDS = 4;
 /** Each morning tops carrot seeds up to this for free, so a farm with no money can always recover. */
 export const FREE_SEEDS = 4;
 /** Carrots on a new farm. Enough for the first day's order, and to try again if the first soup burns. */
@@ -199,6 +201,108 @@ export const MAX_SEEDS_PER_PURCHASE = 24;
 export const START_MONEY = 30;
 /** Carrot tops on a new farm, for the crossbow once it is crafted. */
 export const START_AMMO = 50;
+
+// --- Soil, quality and plants (phase 3) ---
+/** Soil of a tile, from 0 (tired) to 3 (rich). New farms and old saves start at `start`. */
+export const SOIL = {
+  start: 2,
+  most: 3,
+  /** Taken by a harvest when the same crop grew there before. */
+  tired: 1,
+  /** Given back by a night with nothing on the tile. */
+  rest: 1,
+  /** Given by compost. */
+  compost: 2,
+} as const;
+/** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
+export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
+/** The notice board's signpost, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
+export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
+export const COMPOST = {
+  /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
+  byproducts: 4,
+  /** Days of growth compost adds to whatever grows on the tile. One compost per tile and day. */
+  growth: 0.5,
+  /** How close to the heap E works, in meters. */
+  reach: 1.6,
+} as const;
+/** Quality points of a crop as it ripens. Soil 3 gives 2, soil 2 gives 1. */
+export const QUALITY = {
+  soilPoints: [0, 0, 1, 2],
+  /** Watered every day of its life. */
+  wateredPoint: 1,
+  /** A liked neighbor on one of the four sides. */
+  neighborPoint: 1,
+  /**
+   * Points from which a crop is good, and from which it may be golden. Good is within reach of a new farm's dark soil, with
+   * water and a liked neighbor; golden needs rich soil too. Weighed by the simulated pairs in shared/pairs.test.ts.
+   */
+  good: 3,
+  golden: 4,
+  goldenChance: 0.25,
+  /**
+   * Extra share of a dish's price, averaged over the crops in it. A dish of golden crops pays double. Good at 0.4, so good
+   * crops raise an average pair's ten days by about 13% (half again made it 16%) and a careful pair's by about 46%.
+   */
+  bonus: { normal: 0, good: 0.4, golden: 1 },
+} as const;
+/** Which neighbor each crop likes. A marigold is a defensive plant. */
+export const LIKES = { carrot: "tomato", tomato: "marigold", pumpkin: "carrot" } as const;
+/** Ripe crops of one kind side by side in a plot row, at least this many, are harvested together. */
+export const ROW_LENGTH = 3;
+/** One ripening crop in this many is a surprise: a twin, a giant or a golden one. */
+export const SURPRISE_ODDS = 40;
+/** A giant gives this many times the usual tops, vines or seeds. */
+export const GIANT_BYPRODUCTS = 4;
+/** Holding E picks ripe crops in reach one after another. */
+export const PICK = {
+  /** Seconds between picks while E is held. */
+  seconds: 0.3,
+  /** Picks closer together than this climb the scale of notes, in seconds. */
+  streakSeconds: 1.5,
+  /** Every this many picks in a streak give one extra top, vine or seed. */
+  extraEvery: 3,
+} as const;
+/** Plants that defend. They grow like crops, need water until grown, and stand until used up. */
+export const DEFENSES = {
+  /** Slugs do not eat crops next to it while others are left. Picked with E to free the tile. */
+  marigold: { days: 2, seedPrice: 6, uses: 1 },
+  /** Pricks slugs that crawl through. Also grows on open ground, without water. */
+  thornbush: { days: 2, seedPrice: 5, uses: 5 },
+  /** Bursts when an enemy comes near or it is shot. */
+  puffball: { days: 3, seedPrice: 8, uses: 1 },
+} as const;
+export const THORN = {
+  damage: 12,
+  /** Seconds a pricked slug crawls at SLOWED_SPEED. It is not pricked again while slowed. */
+  slowSeconds: 3,
+  /** Meters from the bush's middle within which a slug is pricked. */
+  reach: 0.7,
+} as const;
+export const PUFFBALL = {
+  /** Meters within which an enemy on the ground, or a low crow, sets it off. */
+  trigger: 1,
+  radius: 2,
+  damage: 25,
+  slowSeconds: 3,
+  /** Meters from its middle within which a passing shot hits it. */
+  shotReach: 0.6,
+  /** A crow lower than this, in meters, sets it off and is caught in it. */
+  lowCrow: 1.5,
+} as const;
+/** Things that lie on the farm in the morning and are gone by dusk. */
+export const FINDS = {
+  least: 2,
+  most: 3,
+  /** Health a player gets back from eating mushrooms. */
+  heal: 25,
+  /** Seeds in a lost crate, of one kind of crop. */
+  crateSeeds: 4,
+  /** How close a player must be to take one, in meters. */
+  reach: 1.4,
+  /** Mushrooms grow this close inside the fence, in meters. */
+  fenceGap: 1.2,
+} as const;
 
 // --- Cooking ---
 /** `needs`: crops per dish. `price`: what the van pays at the full rate. */
@@ -219,8 +323,8 @@ export const WARNING_SECONDS = 4;
 export const KITCHEN_REACH = 1.6;
 
 // --- The order and the van ---
-/** Seconds into the day when the van arrives. It stays until the day ends. */
-export const VAN_ARRIVES = 210;
+/** Seconds into the day when the van arrives, PAY_FALL_SECONDS before the day ends. It stays until the day ends. */
+export const VAN_ARRIVES = 150;
 /** Seconds after the whole order is in the crate until the van comes for it, if that is before its usual time. */
 export const VAN_EARLY_SECONDS = 6;
 /** Pay falls evenly from full to the floor over this many seconds after the van arrives. */
@@ -655,7 +759,7 @@ export const QUEEN = {
 
 /** The Magpie Queen steals like this many crows: three marks on each of her two passes, and two crows she calls. */
 export const QUEEN_WORTH = QUEEN.marks * 2 + QUEEN.calls;
-/** What an elite is worth when it dies. The golden seed waits for phase 3. */
+/** What an elite is worth when it dies. The golden seed waits for phase 4. */
 export const ELITE_REWARD = { money: 60 } as const;
 /** Every this many nights ends with an elite, Old Ironback first. */
 export const ELITE_EVERY = 5;

@@ -22,7 +22,7 @@ export interface Note {
 }
 
 /** Why nothing can be built or picked up here. Asks the real rule what would work from closer by. */
-function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
+function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot): string {
   const world = worldOf(view);
   const closer = { ...self, ...squareCenter(square) };
   const standing = view.structures.find((each) => each.square === square);
@@ -41,13 +41,13 @@ function whyNot(view: View, self: Player, { item, square }: BuildSpot): string {
 
 const placeWords = (item: Buildable): string => `Place the ${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
 
-function buildNote(view: View, self: Player, item: Tool & BuildSpot["item"], spot: BuildSpot | null): Note {
+function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | null): Note {
   const left = inStock(view, item);
   if (view.players.length < PLAYER_SLOTS.length) return { kind: "hint", text: "Building waits for your partner", left };
   if (!spot) return { kind: "hint", text: "Point at a square close to you", left };
   const standing = view.structures.find((each) => each.square === spot.square);
   if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
-  if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, spot), left };
+  if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, item, spot), left };
   const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
   return { kind: "click", text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
 }
@@ -69,6 +69,10 @@ export function noteFor(view: View, self: Player, tool: Tool, spot: BuildSpot | 
   if (view.phase === "morning" || self.hp === 0 || self.carrying || self.chopping) return null;
   const warning = craft && orderWarning(view, craft);
   if (warning) return warning;
+  if (spot?.item === "thornbush") {
+    const isFree = spot.click === "place";
+    return { kind: isFree ? "click" : "hint", text: isFree ? "Plant a thornbush here" : "A thornbush needs a free square close by", left: view.seeds.thornbush };
+  }
   if (isBuildable(tool)) return buildNote(view, self, tool, spot);
   if (!isWeapon(tool) || ammoFor(tool, view.byproducts) > 0) return null;
   return { kind: "hint", text: `Out of ${ammoName(tool)}. Press 3 for another weapon`, left: null };

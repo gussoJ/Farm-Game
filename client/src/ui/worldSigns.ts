@@ -5,7 +5,7 @@ import { onChange } from "./draw";
 import { frameNow } from "./frame";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
-import { type LessonLine, lessonFor, lessonIn, type Meeting, meetingFor, sightedEnemies } from "./lessons";
+import { type LessonLine, lessonFor, TELLING, lessonIn, type Meeting, meetingFor, sightedEnemies } from "./lessons";
 
 /** How far a sign stays from the window's sides, in pixels. */
 const MARGIN = 16;
@@ -130,7 +130,8 @@ export function createTeacher() {
   const pick = (lesson: LessonLine | null, view: View): LessonLine | null => {
     const now = performance.now();
     if (shown && (shown.phase !== view.phase || shown.ms > LESSON_MS)) {
-      memory.skip(shown.lesson, view.day);
+      if (TELLING.some((each) => each === shown?.lesson)) memory.add(shown.lesson);
+      else memory.skip(shown.lesson, view.day);
       shown = null;
       return null;
     }

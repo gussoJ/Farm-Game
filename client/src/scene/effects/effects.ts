@@ -77,8 +77,8 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const flashes = createMuzzleFlashes(muzzle);
   const rings = createReviveRings();
   const stains = createDecals(splat(), STAINS);
-  const flights = createFlights(models, hands, (at) => {
-    glowing.emit(GLOWING.twinkle, at);
+  const flights = createFlights(models, hands, (at, quality) => {
+    glowing.emit(quality === "normal" ? GLOWING.twinkle : GLOWING.ready, at);
   });
   const shake = createShake(canShake);
   const hitStop = createHitStop(canFreeze);

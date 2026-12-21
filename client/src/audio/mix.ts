@@ -19,6 +19,8 @@ export interface Placement {
   readonly gain: number;
   /** -1 is left, 1 is right. */
   readonly pan: number;
+  /** How much faster to play it, for notes on a scale. Missing means a little random. */
+  readonly pitch?: number;
 }
 
 /** How something at `source` sounds to a player at `listener`. The camera never turns, so +x is always right. */
@@ -33,6 +35,21 @@ export function makeRoom(gains: readonly number[], gain: number, limit: number):
   if (gains.length < limit) return { play: true, stop: null };
   const quietest = Math.min(...gains);
   return gain < quietest ? { play: false, stop: null } : { play: true, stop: gains.indexOf(quietest) };
+}
+
+/** Sounds this close together, in milliseconds, came from one moment of play, such as one snapshot. */
+const ONE_MOMENT_MS = 10;
+
+export interface Turn {
+  /** When the run began, in milliseconds. */
+  readonly at: number;
+  /** This sound's place in the run, from 0. */
+  readonly turn: number;
+}
+
+/** The place of a sound heard at `now` among others heard at the same moment, so they can be played one after another. */
+export function inTurn(last: Turn | null, now: number): Turn {
+  return last && now - last.at < ONE_MOMENT_MS ? { at: last.at, turn: last.turn + 1 } : { at: now, turn: 0 };
 }
 
 /** Two copies this close together, in seconds, are heard as one. */

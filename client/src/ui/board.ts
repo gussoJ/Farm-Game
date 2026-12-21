@@ -1,10 +1,11 @@
 import { vanHasLeft } from "../../../shared/bell";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
-import { distance, type Phase, type Player, type Point } from "../../../shared/state";
-import { CROPS, KITCHEN_REACH, TECH } from "../../../shared/tuning";
+import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
+import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { CROP_NAMES, TECH_NAMES } from "../names";
+import { plural } from "./tileLine";
 import { CROP_IDS } from "../recipe";
 import { icon, onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -17,7 +18,7 @@ import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
 /** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
-export const BOARD_AT: Point = { x: 2.9, z: -11 };
+export const BOARD_AT: Point = NOTICE_BOARD;
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */
 export function canReadBoard(view: View, self: Player): boolean {
@@ -48,6 +49,25 @@ export function vanWords(view: View, secondsLeft: number): string {
   return "The van has gone. A new order comes in the morning";
 }
 
+const capital = (words: string): string => `${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`;
+
+/** The field's notes, kept here rather than on the screen: compost ready, branches in hand, and which plants like which. */
+export function fieldWords({ compost, branches }: Pick<View, "compost" | "branches">): readonly string[] {
+  const heap = `The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into`;
+  const likes = (Object.entries(LIKES) as [CropId, CropId | DefenseId][]).map(([crop, liked]) => `${plural(crop)} like ${plural(liked)}`);
+  return [
+    compost === 0 ? `No compost yet. ${heap} a basket` : `${compost} ${compost === 1 ? "basket" : "baskets"} of compost ready. ${heap} one`,
+    ...(branches > 0 ? [`${branches} ${branches === 1 ? "branch" : "branches"} to mend a wall with`] : []),
+    capital(likes.join(", ")),
+  ];
+}
+
+/** Every seed the shop sells, the plants that guard the field after the crops. */
+export const SEED_SHELVES: readonly { readonly name: string; readonly label: string; readonly price: number }[] = [
+  ...CROP_IDS.map((crop) => ({ name: `seeds-${crop}`, label: `${CROP_NAMES[crop].one} seeds`, price: CROPS[crop].seedPrice })),
+  ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => ({ name: `seeds-${guard}`, label: `${guard} seeds`, price: DEFENSES[guard].seedPrice })),
+];
+
 function shelf(name: string, label: string, price: number): HTMLElement {
   const line = document.createElement("li");
   const cost = document.createElement("strong");
@@ -61,7 +81,7 @@ function createShelves(list: HTMLElement) {
   const draw = onChange<string>((json) => {
     const sold = JSON.parse(json) as readonly (keyof typeof TECH)[];
     list.replaceChildren(
-      ...CROP_IDS.map((crop) => shelf(`seeds-${crop}`, `${CROP_NAMES[crop].one} seeds`, CROPS[crop].seedPrice)),
+      ...SEED_SHELVES.map(({ name, label, price }) => shelf(name, label, price)),
       ...sold.map((tech) => shelf(tech, TECH_NAMES[tech], TECH[tech].price)),
     );
   });
@@ -93,6 +113,10 @@ function createPanel() {
   const drawLines = createOrderLines(part("lines"));
   const drawShelves = createShelves(part("shop"));
   const drawNotices = createNoticeList(part("notices"));
+  const drawFields = onChange<string>((json) => {
+    const lines = (JSON.parse(json) as readonly string[]).map((words) => Object.assign(document.createElement("li"), { textContent: words }));
+    part("fields").replaceChildren(...lines);
+  });
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
     const forecast = forecastWords(view.night);
     part("lines").hidden = view.phase !== "day";
@@ -101,6 +125,7 @@ function createPanel() {
     setText(part("night"), forecast.text);
     setText(part("from"), forecast.from);
     setText(part("open"), shopWords(view.phase));
+    drawFields(JSON.stringify(fieldWords(view)));
     drawShelves(view);
     drawNotices(JSON.stringify(notices));
     part("none").hidden = notices.length > 0;

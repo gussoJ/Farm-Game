@@ -12,6 +12,7 @@ import {
   type Point,
   type Structure,
   type World,
+  seatFarm,
 } from "./state";
 import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, OBSTACLES, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
 import { isBuildableGround, SQUARE_COUNT, squareBox } from "./world";
@@ -87,6 +88,8 @@ export function canPlace({ farm, players }: World, player: Player, item: Buildab
   if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
   if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
+  // A thornbush holds its square, as a wall would hold it against the thornbush.
+  if (farm.thorns.some((each) => each.square === square)) return false;
   const space = squareBox(square);
   return item === "sprinkler" || !players.some((each) => isInside(each, space, PLAYER_RADIUS));
 }
@@ -147,15 +150,14 @@ export function stepRepairs(world: World, seconds: number): World {
     if (!player.repairing) return player;
     const { wall: id, seconds: before } = player.repairing;
     const wall = farm.structures.find((each) => each.id === id);
-    if (!wall || player.hp === 0 || farm.byproducts.pumpkin === 0 || !canRepair(wall, player)) return { ...player, repairing: null };
+    // The seed that mends is the mender's own.
+    const own = seatFarm(farm, player.slot);
+    if (!wall || player.hp === 0 || own.byproducts.pumpkin === 0 || !canRepair(wall, player)) return { ...player, repairing: null };
     const progress = before + seconds;
     if (progress < WALL.repairSeconds) return { ...player, repairing: { wall: id, seconds: progress } };
     const mended = { ...wall, hp: Math.min(WALL.hp, wall.hp + WALL.repairHp) };
-    farm = {
-      ...farm,
-      byproducts: { ...farm.byproducts, pumpkin: farm.byproducts.pumpkin - 1 },
-      structures: farm.structures.map((each) => (each === wall ? mended : each)),
-    };
+    const spent = { ...own, byproducts: { ...own.byproducts, pumpkin: own.byproducts.pumpkin - 1 } };
+    farm = { ...seatFarm(spent, player.slot), structures: farm.structures.map((each) => (each === wall ? mended : each)) };
     events.push({ type: "repaired", slot: player.slot, square: wall.square });
     return { ...player, repairing: { wall: id, seconds: 0 } };
   });

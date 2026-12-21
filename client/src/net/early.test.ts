@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import type { Action } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_CROPS, type Player } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_CROPS, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
 
-const RIPE = { crop: "carrot", grown: 9, watered: false } as const;
+const RIPE = { ...EMPTY_TILE, crop: "carrot", grown: 9 } as const;
 const plant = (tile: number): Action => ({ type: "use", tool: "seeds", tile, crop: "carrot" });
 const harvest = (tile: number): Action => ({ type: "interact", down: true, tile, dish: null });
 
@@ -21,7 +21,7 @@ const tilesWith = (index: number, tile: Farm["tiles"][number]) =>
 
 describe("a player's own action", () => {
   test("is shown at once, with everything it changes", () => {
-    const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 5 } });
+    const { view, self, early } = start({ seeds: { ...NO_SEEDS, carrot: 5 } });
 
     const event = early.foresee(view, self, plant(0), 0);
     const shown = early.apply(view, self, 10);
@@ -34,7 +34,7 @@ describe("a player's own action", () => {
   describe("that goes on while the key is held", () => {
     const board = { ...KITCHEN.board, tool: "shooter" } as const;
     const chop = { type: "interact", down: true, tile: null, dish: "soup" } as const;
-    const crops = { ...NO_CROPS, carrot: 9 };
+    const crops = { ...NO_SEEDS, carrot: 9 };
 
     test("starts at once, and stops at once when the key is let go", () => {
       const { view, self, early } = start({ crops }, board);
@@ -146,6 +146,17 @@ describe("a player's own action", () => {
   });
 });
 
+test("a row that comes up together is shown whole at once, and none of it again when the server says so", () => {
+  const row = testWorld().farm.tiles.map((each, at) => (at < 3 ? RIPE : each));
+  const { view, self, early } = start({ tiles: row });
+
+  const shown = early.foreseeAll(view, self, harvest(0), 0);
+
+  expect(shown.map((event) => event.type === "harvested" && event.tile)).toEqual([0, 1, 2]);
+  expect(shown.map((event) => early.confirm(event, 50))).toEqual([true, true, true]);
+  expect(early.confirm(shown[0] ?? { type: "empty", slot: 0 }, 60)).toBe(false);
+});
+
 test("taking a dish is confirmed only by the stove it was taken from", () => {
   const world = testWorld({
     farm: { stoves: [{ dish: "soup", seconds: COOK_SECONDS + 1 }, { dish: "soup", seconds: COOK_SECONDS + 1 }] },
@@ -159,7 +170,7 @@ test("taking a dish is confirmed only by the stove it was taken from", () => {
 });
 
 test("the last seed cannot be planted twice while waiting for the server", () => {
-  const { view, self, early } = start({ seeds: { ...NO_CROPS, carrot: 1 } });
+  const { view, self, early } = start({ seeds: { ...NO_SEEDS, carrot: 1 } });
 
   early.foresee(view, self, plant(0), 0);
 
@@ -197,5 +208,30 @@ describe("shooting", () => {
     const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } }, { tool: "crossbow" });
 
     expect(out.early.foresee(out.view, out.self, pull, 0)?.type).toBe("empty");
+  });
+});
+
+describe("as the second seat", () => {
+  const kit = (carrot: number) => ({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot }, bigCan: 0 });
+  /** The second player's view as its client holds it: their own kit where the first seat's is. The partner's crossbow is dry. */
+  function second(farm: Partial<Farm> = {}) {
+    const world = testWorld({ farm: { ...kit(0), second: kit(5), ...farm }, two: { ...tileCenter(0), tool: "crossbow" } });
+    return { view: seatFarm(viewOf(world, 0), 1), self: playerIn(world, 1), early: createEarly() };
+  }
+
+  test("a loaded crossbow is not called empty because the partner's is", () => {
+    const { view, self, early } = second();
+
+    expect(early.foresee(view, self, { type: "shoot", down: true }, 0)).toBeNull();
+  });
+
+  test("a harvest raises the player's own ammunition, not the partner's", () => {
+    const { view, self, early } = second({ tiles: tilesWith(0, RIPE) });
+
+    early.foresee(view, self, harvest(0), 0);
+    const shown = early.apply(view, self, 10);
+
+    expect(shown.byproducts.carrot).toBeGreaterThan(5);
+    expect(shown.second.byproducts.carrot).toBe(0);
   });
 });

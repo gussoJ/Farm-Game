@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { eatersOf, planNight, spawnSlugs, split } from "./nights";
 import { enemiesTonight, slugSpeed } from "./phases";
 import { stepWorld } from "./simulation";
-import type { Farm, GameEvent, Night, Tile, World } from "./state";
+import { EMPTY_TILE, type Farm, type GameEvent, type Night, type Tile, type World } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROWS_FROM_DAY, FINAL_BOLD, PINCER_LATE, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
 const away = { x: 11, z: -11 };
-const growing: Tile = { crop: "carrot", grown: 1, watered: false };
+const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? growing : tile));
 const farmOn = (day: number, crops = 24, changes: Partial<Farm> = {}): Farm => ({ ...bareFarm(), day, tiles: planted(crops), ...changes });
 const enemiesOf = (night: Night) => eatersOf(night);
@@ -93,7 +93,7 @@ describe("a night's plan", () => {
       for (const crops of [3, 6, 12, 24]) {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
         expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
-        const usual = enemiesTonight({ day, tech: turrets }, crops);
+        const usual = enemiesTonight({ day, tech: turrets, second: bareFarm().second }, crops);
         if (day > 1 && tonight.kind !== "swarm" && tonight.kind !== "hunt" && tonight.kind !== "pincer") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
         if (tonight.kind === "hunt" || tonight.kind === "pincer") expect(enemiesOf(tonight)).toBeLessThanOrEqual(usual.slugs + usual.crows);
       }

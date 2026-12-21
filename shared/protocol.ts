@@ -3,12 +3,13 @@ import type { Snapshot, View } from "./snapshot";
 import {
   type Axis,
   type Buildable,
-  type CropId,
   type DishId,
-  NO_CROPS,
   NO_DISHES,
+  NO_SEEDS,
   type Recipe,
+  type SeedId,
   type Slot,
+  type Sowable,
   type TechId,
   type Tool,
 } from "./state";
@@ -69,7 +70,8 @@ const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: 
 const isBuildable = isOneOf(BUILDABLES);
 const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
-const isCrop = isOneOf<CropId>(NO_CROPS);
+const isSeed = isOneOf<SeedId>(NO_SEEDS);
+const isSowable = (value: unknown): value is Sowable => value === "compost" || isSeed(value);
 const isDish = isOneOf<DishId>(NO_DISHES);
 /** A number like 1e999 arrives as Infinity, which would poison every sum it touches. */
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -114,7 +116,7 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isTool(tool) ? { type, tool } : null;
     case "use":
       if (!isWhole(tile)) return null;
-      if (tool === "seeds") return isCrop(crop) ? { type, tool, tile, crop } : null;
+      if (tool === "seeds") return isSowable(crop) ? { type, tool, tile, crop } : null;
       return tool === "can" ? { type, tool, tile } : null;
     case "shoot":
       return isFlag(down) ? { type, down, ...extra } : null;
@@ -126,6 +128,7 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isRecipe(recipe) ? { type, recipe } : null;
     case "place":
       return isBuildable(item) && isWhole(square) ? { type, item, square } : null;
+    case "sowThorn":
     case "pickUp":
       return isWhole(square) ? { type, square } : null;
     case "ping":
@@ -133,7 +136,7 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "ready":
       return isFlag(ready) ? { type, ready } : null;
     case "buy":
-      return isCrop(crop) && isWhole(count) ? { type, crop, count } : null;
+      return isSeed(crop) && isWhole(count) ? { type, crop, count } : null;
     case "buyTech":
       return isTech(tech) ? { type, tech } : null;
     default:

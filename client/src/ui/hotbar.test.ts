@@ -8,7 +8,7 @@ const tech = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("what a key shows", () => {
-  const armed = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 } });
+  const armed = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 3, pumpkin: 0 } });
 
   test("is the thing in hand, with the one that comes next first among the others", () => {
     expect(slotView("weapon", "crossbow", "crossbow", armed)).toEqual({ shown: "crossbow", others: ["mortar", "shooter"] });
@@ -21,6 +21,12 @@ describe("what a key shows", () => {
 
   test("leaves out weapons nobody has crafted", () => {
     expect(slotView("weapon", "shooter", null, viewWith())).toEqual({ shown: "shooter", others: [] });
+  });
+
+  test("leaves out a crafted weapon that has run dry", () => {
+    const dry = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 0, pumpkin: 0 } });
+
+    expect(slotView("weapon", "shooter", null, dry)).toEqual({ shown: "shooter", others: ["crossbow"] });
   });
 
   test("is nothing while there is nothing to build", () => {

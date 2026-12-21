@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm, Player, Tile, Tool } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
-import { KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
 
-const young: Tile = { crop: "carrot", grown: 1, watered: false };
-const ripe: Tile = { crop: "carrot", grown: 9, watered: false };
+const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
+const ripe: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 9, watered: false };
 const everything = (but: readonly Lesson[] = []) => new Set<string>(LESSONS.filter((lesson) => !but.includes(lesson)));
 
 interface Case {
@@ -30,7 +30,7 @@ describe("the first day", () => {
   test("then runs through the farm work in the order of the story", () => {
     const order: Lesson[] = [];
     let learned = new Set<string>();
-    const tiles = [ripe, young, ...Array.from({ length: 10 }, () => ({ crop: null, grown: 0, watered: false }))];
+    const tiles = [ripe, young, ...Array.from({ length: 10 }, () => EMPTY_TILE)];
     for (let step = 0; step < 6; step += 1) {
       const next = lesson({ learned, farm: { tiles } });
       if (!next) break;
@@ -118,10 +118,12 @@ describe("learning", () => {
     expect(lesson({ learned: everything() })).toBeNull();
   });
 
-  test("counts only what the player did, but the farm's crafting and building for both", () => {
+  test("counts only what the player did, but the farm's walls and building for both", () => {
     expect(lessonIn({ type: "planted", slot: 0, tile: 1 }, 0)).toBe("plant");
     expect(lessonIn({ type: "planted", slot: 1, tile: 1 }, 0)).toBeNull();
     expect(lessonIn({ type: "crafted", slot: 1, recipe: "wall", level: 1 }, 0)).toBe("craft");
+    expect(lessonIn({ type: "crafted", slot: 1, recipe: "crossbow", level: 1 }, 0)).toBeNull();
+    expect(lessonIn({ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }, 0)).toBe("craft");
     expect(lessonIn({ type: "rolled", slot: 0 }, 0)).toBe("dodge");
     expect(lessonIn({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 0)).toBe("cook");
   });
@@ -159,6 +161,12 @@ describe("the bell", () => {
     expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
   });
 
+  test("waits while there is still something to pick up or compost today", () => {
+    const find = { id: 1, kind: "branch", crop: "carrot", x: 2, z: 2 } as const;
+    expect(lesson({ farm: { ...gone, finds: [find] }, learned: everything(["bell", "finds"]) })).toMatchObject({ lesson: "finds" });
+    expect(lesson({ farm: gone, learned: everything(["bell", "compost"]) })).toMatchObject({ lesson: "compost" });
+  });
+
   test("is not taught to a player who has already voted", () => {
     expect(lesson({ farm: gone, self: { ready: true }, learned: everything(["bell"]) })).toBeNull();
   });
@@ -180,5 +188,39 @@ describe("lessons keep out of the way", () => {
     const tiles = testWorld().farm.tiles.map(() => ripe);
     const slugs = [aSlug({ x: 4, z: 0 })];
     expect(lesson({ farm: { phase: "day", secondsLeft: 100, tiles, slugs }, learned: everything(["harvest", "dodge"]) })).toBeNull();
+  });
+});
+
+describe("the new farm work, after day 1", () => {
+  const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0 }, order: { soup: 0, sauce: 0, pie: 0 } };
+  const later = (day: number, farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day, ...farm } });
+  const tired: Tile = { ...EMPTY_TILE, soil: 0 };
+
+  test("each waits for its day, and then for the moment it matters", () => {
+    const find = { id: 1, kind: "mushrooms", crop: "carrot", x: 2, z: 2 } as const;
+    expect(later(1, { finds: [find] }, "finds")).toMatchObject({ key: "E", at: { x: 2, z: 2 } });
+    expect(later(1, {}, "finds")).toBeNull();
+
+    const tops = { byproducts: { carrot: 4, tomato: 0, pumpkin: 0 } };
+    expect(later(1, { byproducts: { carrot: 3, tomato: 0, pumpkin: 0 } }, "compost")).toBeNull();
+    expect(later(1, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
+
+    expect(later(5, { tiles: [EMPTY_TILE] }, "soil")).toBeNull();
+    expect(later(5, { tiles: [tired] }, "soil")).toMatchObject({ lesson: "soil", at: tileCenter(0), text: "Tired soil. Compost it, or leave it empty a night" });
+
+    const bothSeeds = { seeds: { ...NO_SEEDS, carrot: 2, tomato: 2 } };
+    expect(later(3, bothSeeds, "neighbors")).toBeNull();
+    expect(later(4, { seeds: { ...NO_SEEDS, carrot: 2 } }, "neighbors")).toBeNull();
+    expect(later(4, bothSeeds, "neighbors")).toMatchObject({ text: "Carrots grow better beside tomatoes" });
+  });
+
+  test("defensive seeds are pointed out once the farm has some", () => {
+    expect(later(4, { seeds: { ...NO_SEEDS, marigold: 1 } }, "guards")).toMatchObject({ key: "1", text: "Marigold seeds are behind key 1 too" });
+  });
+
+  test("compost and finds are learned by doing them", () => {
+    expect(lessonIn({ type: "composted", slot: 0 }, 0)).toBe("compost");
+    expect(lessonIn({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 }, 0)).toBe("finds");
+    expect(lessonIn({ type: "fed", slot: 0, tile: 1 }, 0)).toBe("soil");
   });
 });

@@ -4,13 +4,14 @@ import { payNow, vanIsHere } from "../../shared/economy";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
-import { type DishId, distance, type Player, type Point, type Recipe } from "../../shared/state";
+import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
-import { isInAFight } from "./ui/lessons";
+import { CROP_IDS } from "./recipe";
+import { isInAFight, sightedEnemies } from "./ui/lessons";
 import { BOARD_AT, canReadBoard } from "./ui/board";
 import { canShopAt } from "./ui/stall";
 
@@ -69,6 +70,18 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "repair":
       return describeRepair(view, player, use.wall);
+    case "compost":
+      return tap(`Compost ${COMPOST.byproducts} ${BYPRODUCT_NAMES[mostPlentiful(view)]}`);
+    case "uproot": {
+      const guard = view.tiles[use.tile]?.guard?.kind;
+      return tap(`Pull up the ${guard ?? "plant"}`);
+    }
+    case "find": {
+      const find = view.finds.find((each) => each.id === use.id);
+      return tap(find ? findWords(find) : "Pick it up");
+    }
+    case "mend":
+      return { ...tap("Mend the wall with a branch"), left: view.branches };
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -86,6 +99,15 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
   }
 }
 
+/** The kind the heap takes: the one there is most of, as the rule picks it. */
+const mostPlentiful = ({ byproducts }: View): CropId => CROP_IDS.reduce((most, each) => (byproducts[each] > byproducts[most] ? each : most));
+
+/** What lies there, and what it gives: "Mushrooms, 25 health". */
+function findWords({ kind, crop }: Find): string {
+  if (kind === "mushrooms") return `Mushrooms, ${FINDS.heal} health`;
+  return kind === "crate" ? `Lost crate, ${FINDS.crateSeeds} ${CROP_NAMES[crop].one} seeds` : "Branch, mends a wall";
+}
+
 /** Where the thing being used stands. */
 function placeOf(view: View, player: Player, use: Interaction): Point | undefined {
   switch (use.kind) {
@@ -97,11 +119,18 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "harvest":
       return tileCenter(use.tile);
     case "finish":
-      return [...view.slugs, ...view.crows].find((each) => each.id === use.id);
-    case "repair": {
+      return sightedEnemies(view).find((each) => each.id === use.id);
+    case "repair":
+    case "mend": {
       const wall = view.structures.find((each) => each.id === use.wall);
       return wall && squareCenter(wall.square);
     }
+    case "compost":
+      return COMPOST_HEAP;
+    case "uproot":
+      return tileCenter(use.tile);
+    case "find":
+      return view.finds.find((each) => each.id === use.id);
     case "chop":
       return KITCHEN.board;
     case "cook":
@@ -142,8 +171,13 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   return { ...tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`), at: WORKBENCH };
 }
 
-/** Farm work that can wait. In a fight its sign would only be in the way. */
-const isChore = ({ kind }: Interaction): boolean => kind === "harvest" || kind === "refill";
+const CHORES: ReadonlySet<Interaction["kind"]> = new Set(["harvest", "refill", "compost", "uproot", "find"]);
+
+/** Farm work that can wait. In a fight its sign would only be in the way; mushrooms heal, so they are no chore. */
+function isChore(view: View, use: Interaction): boolean {
+  if (use.kind === "find") return view.finds.find((each) => each.id === use.id)?.kind !== "mushrooms";
+  return CHORES.has(use.kind);
+}
 
 /** What to show above the hotbar, given where the player stands. */
 export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {
@@ -154,7 +188,7 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
-  if (use && isChore(use) && isInAFight(view, player)) return null;
+  if (use && isChore(view, use) && isInAFight(view, player)) return null;
   if (use) {
     const at = placeOf(view, player, use);
     return { ...describe(view, player, use), ...(at && { at: { x: at.x, z: at.z } }) };

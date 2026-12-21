@@ -1,4 +1,5 @@
 import { type CropCounts, type CropId, distance, type Farm, NO_CROPS, type Player, type Recipe, type World } from "./state";
+import { spend, type Store } from "./quality";
 import { BLUNDERBUSS, CROSSBOW, MORTAR, WALL, WORKBENCH, WORKBENCH_REACH } from "./tuning";
 
 type Crafter = Pick<Farm, "weapons" | "crops">;
@@ -23,13 +24,13 @@ export function craft(world: World, player: Player, recipe: Recipe): World {
   const { farm } = world;
   const cost = craftCost(farm, recipe);
   if (!cost || !isAtWorkbench(player) || !canAfford(farm, recipe)) return world;
-  const { carrot, tomato, pumpkin } = farm.crops;
-  const crops = { carrot: carrot - cost.carrot, tomato: tomato - cost.tomato, pumpkin: pumpkin - cost.pumpkin };
+  // Weapons and walls take the plainest crops, leaving the fine ones for the kitchen.
+  const { crops, fine } = (Object.keys(cost) as CropId[]).reduce<Store>((left, crop) => spend(left, crop, cost[crop], false), farm);
   const level = recipe === "wall" ? 1 : farm.weapons[recipe] + 1;
   const made = recipe === "wall" ? { walls: farm.walls + 1 } : { weapons: { ...farm.weapons, [recipe]: level } };
   return {
     ...world,
-    farm: { ...farm, ...made, crops },
+    farm: { ...farm, ...made, crops, fine },
     events: [...world.events, { type: "crafted", slot: player.slot, recipe, level }],
   };
 }
