@@ -3,17 +3,21 @@ import { type Interaction, interactionFor } from "../../shared/actions";
 import { crateWorth, vanIsHere } from "../../shared/economy";
 import { reviveTime } from "../../shared/combat";
 import { canAfford, craftCost } from "../../shared/crafting";
-import { hasCropsFor } from "../../shared/kitchen";
+import { boardsOf, hasCropsFor } from "../../shared/kitchen";
+import { canBuyLand } from "../../shared/land";
 import type { View } from "../../shared/snapshot";
-import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
+import { type CropId, type DishId, distance, type Find, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, WALL, WELL, WORKBENCH } from "../../shared/tuning";
-import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
+import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, SIGN_REACH, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { LAND_IDS } from "../../shared/world";
+import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, LAND_NAMES, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 import { CROP_IDS } from "./recipe";
 import { isInAFight, sightedEnemies } from "./ui/lessons";
 import { BOARD_AT, canReadBoard } from "./ui/board";
+import { LAND_BRINGS } from "./ui/does";
+import { stovesOf } from "./ui/showing";
 import { canShopAt } from "./ui/stall";
 
 export interface Prompt {
@@ -30,6 +34,10 @@ export interface Prompt {
   readonly at?: Point;
   /** Worth doing this very moment, before the chance is gone. */
   readonly urgent?: boolean;
+  /** A second, smaller line: what it brings. */
+  readonly detail?: string;
+  /** Land that holding E buys. The rules have no hold for it, so the HUD counts the hold itself. */
+  readonly land?: LandId;
 }
 
 const hint = (text: string): Prompt => ({ text, hold: false, usable: false, progress: 0 });
@@ -37,8 +45,13 @@ const tap = (text: string): Prompt => ({ text, hold: false, usable: true, progre
 
 export const TOO_FAR = hint("Too far away. Walk closer");
 
+/** The cutting board in reach: the kitchen's, or the barn's once the north grounds are bought. */
+function boardAt(view: View, player: Player): Point | undefined {
+  return boardsOf(view).find((board) => distance(player, board) <= KITCHEN_REACH);
+}
+
 export function isAtBoard(view: View, player: Player): boolean {
-  return view.phase === "day" && distance(player, KITCHEN.board) <= KITCHEN_REACH;
+  return view.phase === "day" && boardAt(view, player) !== undefined;
 }
 
 /** What it still takes to make the wall whole again. Each seed mends a bit of it. */
@@ -83,8 +96,10 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "mend":
       return { ...tap("Mend the wall with a branch"), left: view.branches };
-    case "clear":
-      return { text: "Clear the weeds", hold: true, usable: true, progress: 0 };
+    case "clear": {
+      const held = view.clearing.find((each) => each.slot === player.slot && each.tile === use.tile);
+      return { text: "Clear the weeds", hold: true, usable: true, progress: (held?.seconds ?? 0) / CLEARING.seconds };
+    }
     case "chop":
       return { text: `Chop for ${DISH_NAMES[use.dish]}`, hold: true, usable: true, progress: 0 };
     case "cook":
@@ -136,10 +151,10 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "find":
       return view.finds.find((each) => each.id === use.id);
     case "chop":
-      return KITCHEN.board;
+      return nearest(player, boardsOf(view));
     case "cook":
     case "take":
-      return KITCHEN.stoves[use.stove];
+      return stovesOf(view.land)[use.stove];
     case "deliver":
       return KITCHEN.crate;
   }
@@ -151,16 +166,27 @@ function explainWall(view: View, player: Player): Prompt | null {
   return view.byproducts.pumpkin === 0 && wallToRepair(withSeed, player) ? hint("Mending the wall takes pumpkin seeds, and there are none left") : null;
 }
 
+/** Land not yet bought, by day, whose sign is in reach: its price and what it brings. Quiet while the money is short. */
+function landSign(view: View, player: Player): Prompt | null {
+  const land = LAND_IDS.find((id) => !view.land[id] && distance(player, LAND[id].sign) <= SIGN_REACH);
+  if (!land || view.phase !== "day") return null;
+  const { price, sign } = LAND[land];
+  const about = { detail: LAND_BRINGS[land], at: sign };
+  if (!canBuyLand(view, player, land)) return { ...hint(`${LAND_NAMES[land]} for sale: ${price}`), ...about };
+  return { text: `Buy the ${LAND_NAMES[land]} for ${price}`, hold: true, usable: true, progress: 0, land, ...about };
+}
+
 /** Why nothing can be done here, when that is worth saying. */
 function explain(view: View, player: Player, dish: DishId): Prompt | null {
   if (player.carrying && !player.carrying.cooked) {
-    const atStoves = KITCHEN.stoves.some((stove) => distance(player, stove) <= KITCHEN_REACH);
-    return atStoves && view.phase === "day" ? hint("Both stoves are busy") : null;
+    const inReach = stovesOf(view.land).filter((stove) => distance(player, stove) <= KITCHEN_REACH);
+    if (inReach.length === 0 || view.phase !== "day") return null;
+    return hint(inReach.length > 1 ? "Both stoves are busy" : "The stove is busy");
   }
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
   if (canReadBoard(view, player)) return { ...tap("Read the notice board"), at: BOARD_AT };
-  if (!isAtBoard(view, player)) return explainWall(view, player);
+  if (!isAtBoard(view, player)) return landSign(view, player) ?? explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);
 }

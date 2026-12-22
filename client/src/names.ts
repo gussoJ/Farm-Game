@@ -1,4 +1,4 @@
-import type { Buildable, CropCounts, CropId, DishId, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -64,6 +64,45 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   quickStove: "Quick Stove",
   sprinkler: BUILD_NAMES.sprinkler,
   turret: BUILD_NAMES.turret,
+};
+
+export const LAND_NAMES: Readonly<Record<LandId, string>> = {
+  south: "South Paddock",
+  east: "East Field",
+  west: "West Woodland",
+  north: "North Grounds",
+};
+
+export const MATERIAL_NAMES: Readonly<Record<Material, string>> = { slime: "slime", feathers: "feathers", shell: "shell" };
+
+/** What can hold a blueprint, as its row in the shop is headed. */
+export const HOLDER_NAMES: Readonly<Record<Holder, string>> = { ...WEAPON_NAMES, turret: BUILD_NAMES.turret, kitchen: "Kitchen", field: "Fields" };
+
+export const BLUEPRINT_NAMES: Readonly<Record<BlueprintId, string>> = {
+  twinBolts: "Twin Bolts",
+  barbed: "Barbed Bolts",
+  sticky: "Sticky Shell",
+  triple: "Triple Shot",
+  slugShot: "Slug Shot",
+  springStock: "Spring Stock",
+  rapid: "Rapid Fire",
+  marker: "Marker Seeds",
+  watchman: "Watchman",
+  grumpy: "Grumpy",
+  bigPot: "Big Pot",
+  slowCooker: "Slow Cooker",
+  rainBarrel: "Rain Barrel",
+  beehives: "Beehives",
+};
+
+export const GEAR_NAMES: Readonly<Record<GearId, string>> = {
+  light: "Light Boots",
+  grippy: "Grippy Boots",
+  muddy: "Mud Boots",
+  medic: "Medic Belt",
+  ammo: "Ammo Belt",
+  chef: "Chef's Belt",
+  builder: "Builder's Belt",
 };
 
 /** For example "1 pumpkin and 1 carrot". */

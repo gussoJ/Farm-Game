@@ -65,7 +65,7 @@ const isFeastOn = (farm: Pick<Farm, "land">, day: number) => farm.land.west && d
 export function chooseOrder(world: World, slot: Slot, special: boolean): World {
   const { farm } = world;
   const crateIsEmpty = DISH_IDS.every((dish) => farm.crate[dish] === 0);
-  if (!farm.special || special === farm.takingSpecial || !crateIsEmpty || farm.phase === "night" || farm.report.orderMet !== null) return world;
+  if (!farm.special || special === farm.takingSpecial || !crateIsEmpty || farm.phase === "night" || (farm.phase !== "morning" && farm.report.orderMet !== null)) return world;
   return {
     ...world,
     farm: { ...farm, order: farm.special.order, special: { ...farm.special, order: farm.order }, takingSpecial: special },

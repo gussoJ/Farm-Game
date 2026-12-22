@@ -1,9 +1,11 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
-import type { CraftedWeapon, CropId, Recipe } from "../../../shared/state";
-import { BLUNDERBUSS, CROSSBOW, MORTAR } from "../../../shared/tuning";
-import { listCrops, RECIPE_NAMES } from "../names";
-import { RECIPES, takenFromOrder } from "../recipe";
+import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
+import { BLUNDERBUSS, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL } from "../../../shared/tuning";
+import { canMakeGadget } from "../../../shared/workshop";
+import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
+import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
+import { GADGET_DOES } from "./does";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { ammoName, onGameClick } from "./hotbar";
@@ -111,16 +113,72 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
 }
 
 /** What the workbench can make, while standing at it. Works like the recipes at the cutting board. */
-export function createBench(onPick: (recipe: Recipe) => void) {
+export function createBench(onPick: (recipe: Recipe) => void, onMake: (gadget: Gadget) => void) {
   const list = element("#bench-list", HTMLElement);
   const gain = element("#bench-gain", HTMLElement);
   const cards = RECIPES.map((recipe) => createCard(list, recipe, onPick));
+  const gadgets = GADGETS.map((gadget) => ({ gadget, draw: createGadgetCard(list, gadget, onMake) }));
   return (view: View, chosen: Recipe): void => {
+    const offered = gadgetCards(view);
+    for (const { gadget, draw } of gadgets) draw(JSON.stringify(offered.find((card) => card.gadget === gadget) ?? null));
     benchCards(view).forEach((card, index) => {
       cards[index]?.(card, card.recipe === chosen);
       if (card.recipe === chosen) setText(gain, `${card.gain} Crops spent here cannot be cooked.`);
     });
   };
+}
+
+export interface GadgetCard {
+  readonly gadget: Gadget;
+  readonly have: string;
+  readonly needs: readonly { readonly material: Material; readonly count: number; readonly have: number }[];
+  readonly possible: boolean;
+}
+
+const GADGET_COSTS: Readonly<Record<Gadget, Partial<Record<Material, number>>>> = { glueTrap: GLUE_TRAP.cost, shellWall: SHELL_WALL.cost };
+
+/** What enemies left makes glue traps and shell walls. Each is on the bench once the farm has its material, or one in stock. */
+export function gadgetCards({ materials, gadgets }: Pick<View, "materials" | "gadgets">): readonly GadgetCard[] {
+  return GADGETS.flatMap((gadget) => {
+    const needs = (Object.entries(GADGET_COSTS[gadget]) as [Material, number][]).map(([material, count]) => ({ material, count, have: materials[material] }));
+    if (gadgets[gadget] === 0 && needs.every(({ have }) => have === 0)) return [];
+    return [{ gadget, have: `${gadgets[gadget]} to place`, needs, possible: canMakeGadget({ materials }, gadget) }];
+  });
+}
+
+/** A glue trap or shell wall: a click makes one at once, from the farm's materials. */
+function createGadgetCard(list: HTMLElement, gadget: Gadget, onMake: (gadget: Gadget) => void) {
+  const card = copyOf("#recipe");
+  const button = element("button", HTMLButtonElement, card);
+  const needsRow = element(".needs", HTMLElement, card);
+  const tag = element(".tag", HTMLElement, card);
+  element(".worth", HTMLElement, card).remove();
+  element("img", HTMLImageElement, card).src = iconOf(gadget);
+  setText(element(".dish-name", HTMLElement, card), BUILD_NAMES[gadget]);
+  card.classList.add("gadget");
+  onGameClick(button, () => {
+    onMake(gadget);
+  });
+  list.append(card);
+  return onChange<string>((json) => {
+    const now = JSON.parse(json) as GadgetCard | null;
+    card.hidden = now === null;
+    if (!now) return;
+    button.classList.toggle("impossible", !now.possible);
+    setText(tag, now.have);
+    const cost = now.needs.map(({ material, count, have }) => `${count} ${MATERIAL_NAMES[material]}, the farm has ${have}`).join(", ");
+    button.ariaLabel = `Make a ${BUILD_NAMES[gadget]}: ${GADGET_DOES[gadget]} Takes ${cost}. ${now.have}.`;
+    needsRow.replaceChildren(
+      ...now.needs.map(({ material, count, have }) => {
+        const need = document.createElement("span");
+        const stock = document.createElement("small");
+        need.className = have < count ? "need short" : "need";
+        stock.textContent = have < count ? `only ${have}` : `of ${have}`;
+        need.append(icon(material), String(count), stock);
+        return need;
+      }),
+    );
+  });
 }
 
 /** At night the hotbar stays up for whoever is fighting next to the bench, because their ammo matters more. */

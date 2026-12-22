@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { KITCHEN, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
-import { partnerVoice, showsCrops } from "./showing";
+import { NO_CROPS, NO_LAND } from "../../../shared/state";
+import { BARN, KITCHEN, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
+import { partnerVoice, showsCrops, showsStore, stovesOf } from "./showing";
 
 const field = { x: 1, z: 6 };
 
@@ -27,4 +28,25 @@ describe("the partner", () => {
     expect(partnerVoice({ hp: PLAYER_MAX_HP * 0.3 })).toBe("hurt");
     expect(partnerVoice({ hp: 0 })).toBe("down");
   });
+});
+
+describe("the barn's kitchen corner", () => {
+  const north = { ...NO_LAND, north: true };
+
+  test("counts as kitchen once the north grounds are bought", () => {
+    expect(showsCrops({ phase: "day", at: BARN.stove, sinceChange: 99 })).toBe(false);
+    expect(showsCrops({ phase: "day", at: BARN.stove, sinceChange: 99, land: north })).toBe(true);
+  });
+
+  test("adds its stove to the kitchen's two", () => {
+    expect(stovesOf(NO_LAND)).toEqual(KITCHEN.stoves);
+    expect(stovesOf(north)).toEqual([...KITCHEN.stoves, BARN.stove]);
+  });
+});
+
+test("mushrooms are counted only once the farm has some, or the woodland", () => {
+  expect(showsStore({ crops: NO_CROPS, land: NO_LAND }, "carrot")).toBe(true);
+  expect(showsStore({ crops: NO_CROPS, land: NO_LAND }, "mushroom")).toBe(false);
+  expect(showsStore({ crops: { ...NO_CROPS, mushroom: 1 }, land: NO_LAND }, "mushroom")).toBe(true);
+  expect(showsStore({ crops: NO_CROPS, land: { ...NO_LAND, west: true } }, "mushroom")).toBe(true);
 });

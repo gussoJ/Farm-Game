@@ -14,6 +14,7 @@ import { waveLine } from "./night";
 import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
 import { createOrderLines } from "./orderCard";
+import { customerOrder } from "./orderChoice";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
@@ -121,6 +122,9 @@ function createPanel() {
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
     const forecast = forecastWords(view.night);
     part("lines").hidden = view.phase !== "day";
+    const customer = view.phase === "day" ? customerOrder(view) : null;
+    part("whose").hidden = customer === null;
+    setText(part("whose"), customer ? `${customer.title}. ${customer.wish}.${customer.spoiled ? "" : ` ${customer.gift}.`}` : "");
     if (view.phase === "day") drawLines(view);
     setText(part("van"), vanWords(view, secondsLeft));
     setText(part("night"), forecast.text);
