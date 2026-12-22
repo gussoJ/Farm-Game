@@ -119,6 +119,16 @@ describe("the mortar's blueprints", () => {
     expect(after.farm.beetles[1]?.hp).toBeCloseTo(beside.hp - MORTAR.levels[0].damage * MORTAR.armored);
   });
 
+  test("sticky: the burst pushes its host away from the shooter, on whichever side it stands", () => {
+    const west = aSlug({ x: -6, z: origin.z, hp: 100, maxHp: 100 });
+    const start = tap(applyAction(armed({ tool: "mortar" }, { slugs: [west] }, "sticky"), 0, { type: "aim", angle: Math.PI, distance: 6 }));
+
+    const after = fight(start, MORTAR.flightSeconds + BLUEPRINT_EFFECTS.sticky.seconds + 0.1);
+
+    const burst = after.events.filter((event) => event.type === "hit" || event.type === "killed").slice(-1)[0];
+    expect(burst && "angle" in burst ? Math.cos(burst.angle) : 1).toBeLessThan(0);
+  });
+
   test("sticky: a shell that lands on nobody bursts at once", () => {
     const start = tap(aimed(armed({ tool: "mortar" }, { beetles: [facing] }, "sticky"), 6 - BLUEPRINT_EFFECTS.sticky.reach - 0.2));
 

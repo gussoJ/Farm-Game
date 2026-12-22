@@ -111,7 +111,9 @@ interface Flown {
 function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow: readonly number[]): Flown {
   const { gun, slot } = shot;
   const { enemy, id, x, z } = target;
-  const angle = gun.splash > 0 ? Math.atan2(z - shot.z, x - shot.x) : shot.angle;
+  // The clinging shell sits on its host, so the push comes from the shooter instead.
+  const centre = id === shot.stuckTo ? shot.from : shot;
+  const angle = gun.splash > 0 ? Math.atan2(z - centre.z, x - centre.x) : shot.angle;
   const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, ...(id === shot.stuckTo && { inside: true }) });
   const { farm, damage, poise, weak, armored } = struck;
   const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
