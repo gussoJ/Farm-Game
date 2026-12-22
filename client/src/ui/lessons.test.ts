@@ -4,7 +4,7 @@ import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
 import { COMPOST_HEAP, DAY_SECONDS, GLUE_TRAP, KITCHEN, LAND, WELL, WORKBENCH } from "../../../shared/tuning";
-import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
+import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor, TELLING } from "./lessons";
 
 const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const ripe: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 9, watered: false };
@@ -231,6 +231,10 @@ describe("phase 4's new things, one at a time, each when it first matters", () =
   const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: NO_DISHES };
   const now = (farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day: 6, ...farm } });
   const noMaterials = { slime: 0, feathers: 0, shell: 0 };
+
+  test("land and gadgets are only told once, so they can never keep the night vote from showing", () => {
+    expect(TELLING).toEqual(expect.arrayContaining(["land", "gadget"]));
+  });
 
   test("land waits until the money is there, then points at its sign", () => {
     expect(now({ money: LAND.south.price - 1 }, "land")).toBeNull();

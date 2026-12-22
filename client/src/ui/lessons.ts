@@ -35,7 +35,7 @@ export interface LessonContext {
 /** Phase 3's lessons: finds and compost fill day 1 once the order is done, the rest come later, each only once it matters. */
 const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4, neighbors: 4, soil: 5 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
-export const TELLING: readonly Lesson[] = ["guards", "neighbors", "materials"];
+export const TELLING: readonly Lesson[] = ["guards", "neighbors", "materials", "land", "gadget"];
 
 const cropsName = (crop: CropId): string => CROP_NAMES[crop].many.replace(/^./, (first) => first.toUpperCase());
 
