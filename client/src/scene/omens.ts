@@ -96,20 +96,23 @@ export function createOmens(models: Models, danger: Float32Array) {
     }
   }
 
-  function flyBirds(index: number, way: Way): void {
+  /** Writes the birds of a way in that are still flying off from `first` on, and says how many. */
+  function flyBirds(index: number, way: Way, first: number): number {
     const entrance = ALL_ENTRANCES[index];
-    if (!entrance) return;
+    if (!entrance || way.flight < 0) return 0;
     const { spawn, x, z } = entrance;
     const out = at.set(spawn.x - x, 0, spawn.z - z).normalize().clone();
+    let flying = 0;
     for (let bird = 0; bird < FLOCK; bird += 1) {
-      const slot = index * FLOCK + bird;
-      const t = way.flight < 0 ? 1 : Math.max(0, way.flight - hash(bird, index) * 0.5) / FLIGHT.seconds;
-      const gone = t >= 1 || way.flight < 0;
+      const t = Math.max(0, way.flight - hash(bird, index) * 0.5) / FLIGHT.seconds;
+      if (t >= 1) continue;
       const spread = (hash(bird, index + 9) - 0.5) * 5;
       at.set(x + out.z * spread + out.x * (FLIGHT.from + t * FLIGHT.away), 1.5 + t * FLIGHT.rise + Math.sin(t * 40 + bird) * 0.15, z - out.x * spread + out.z * (FLIGHT.from + t * FLIGHT.away));
       turn.setFromAxisAngle(UP, Math.atan2(out.x, out.z));
-      birds.setMatrixAt(slot, matrix.compose(at, turn, scale.setScalar(gone ? 0 : 1 - t * 0.4)));
+      birds.setMatrixAt(first + flying, matrix.compose(at, turn, scale.setScalar(1 - t * 0.4)));
+      flying += 1;
     }
+    return flying;
   }
 
   return {
@@ -129,6 +132,8 @@ export function createOmens(models: Models, danger: Float32Array) {
       if (event.type === "waveCame") warn(event.from, false);
     },
     update(phase: Phase, seconds: number): void {
+      // Only birds in the air are drawn: fifteen sitting flocks of crow bodies cost a third of a million triangles a frame.
+      let flying = 0;
       ways.forEach((way, index) => {
         if (phase !== "night" && phase !== "dusk") way.warned = false;
         way.since += seconds;
@@ -137,8 +142,9 @@ export function createOmens(models: Models, danger: Float32Array) {
         way.glow += ((way.warned ? 1 : 0) - way.glow) * (1 - Math.exp(-(way.warned ? GLOW_RATE.in : GLOW_RATE.out) * seconds));
         way.flight = way.flight < 0 || way.flight > FLIGHT.seconds + 1 ? -1 : way.flight + seconds;
         danger[index] = way.glow;
-        flyBirds(index, way);
+        flying += flyBirds(index, way, flying);
       });
+      birds.count = flying;
       // A plant shakes for its own way in and for others of other land that gather at the same trees.
       shakers.forEach((shaker, index) => {
         const rustle = Math.max(...(RUSTLES_WITH[index] ?? []).map((other) => ways[other]?.rustle ?? 0));
