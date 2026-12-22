@@ -4,6 +4,8 @@ All phases on one page: what each adds, where every part of the owner's long-ter
 
 The guide is blended into phase 5 onward instead of being built after it, because five things would otherwise be built twice: the farm book (now the guide's journal, with counters), daily challenges (now one goal rule shared with contracts), automation as shop rows (now building stages), modifiers and events in the header (now cards in a slow part of the snapshot), and a farmhand that is fed (now it is not). So the fifth phase of `docs/DIRECTION.md` is built as phases 5 to 12 here.
 
+**Being changed (2026-12-21):** the owner played to round 13 and gave a new goal for the long run: skills, uncapped defenses, and a portal to other places with one home base. It reverses several "Left out" rows below. `docs/handoff/playtest-2026-12-21.md` has the words and the list; step 5c2 of `docs/HANDOFF.md` brings them in.
+
 ## Phases
 
 | Phase | What it adds | Needs | State |

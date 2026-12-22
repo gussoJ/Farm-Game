@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 5** (repair the roadmap, documents only). Step 4 is finished: phase 4 is live since 2026-12-21. Change this line every time a step is finished.
+**Now at: step 4f** (the vanishing thornbushes and compost heap: fix and release), then step 5. Phase 4 is live since 2026-12-21. The owner played again that evening: read `docs/handoff/playtest-2026-12-21.md` before anything else; it changes where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -261,6 +261,8 @@ For the next play runs: use `PLAY_DAY_SPEED=1` for anything about money (a day t
 
 Question 1 of section 8 was put to the owner on 2026-12-20 and not answered, so its default holds: phase 4's save has no counters.
 
+- [ ] **4f. The glitches the owner saw at round 11.** The compost heap and thornbushes stop being drawn past about 53 grown bushes. Cause, fix and "Done when" are in section 1 of `docs/handoff/playtest-2026-12-21.md`. Branch `p4-garden` from `phase-4` in a new worktree, test first, then merge into `phase-4` and release like step 2.
+
 ### Step 5. Repair the roadmap (documents only, in the main folder)
 
 The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. The last sprint began the repairs: `docs/handoff/sprint/roadmap.md` says which of the 24 are applied, and `git log --oneline f5b2758..roadmap -- docs/ROADMAP.md docs/PHASE5.md` shows its commits. Do the rest, and treat what it applied as unchecked until 5d. Do not build phase 5 before this step is finished.
@@ -271,13 +273,14 @@ The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two 
   * Several fixes change phase 5's list of counters before it is frozen. Do those first.
 - [ ] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
 - [ ] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
+- [ ] **5c2. Bring in the owner's newest words** (`docs/handoff/playtest-2026-12-21.md`, sections 2 to 4), after the 24 fixes. Change every row of the roadmap they reverse, write `docs/PHASE16.md` to `docs/PHASE20.md` in the form of the other phase files, settle the order of all phases and their save versions, and say what moved or merged. Bring the plans in line with what phase 4 really became (`docs/PROGRESS.md`).
 - [ ] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
 - [ ] **5e. Tell the owner the questions** (section 8), in plain words, each with its default.
   * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
 
-### Step 6. Phases 5 to 15
+### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 
-In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built only after the owner says yes. Every phase goes through the same recipe:
+In the order the roadmap gives after 5c2 (before it: 5, 8, 11, 6, 7, 9, 10, 12, 13, 15). Phase 14 (seasons) is built only after the owner says yes. Every phase goes through the same recipe:
 
 - [ ] Read `docs/PHASEn.md` whole, and the rows about it in `docs/ROADMAP.md`. Both are in the main folder. A new code branch does not have them, so give agents their full paths.
 - [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
@@ -331,7 +334,7 @@ Each has a default, so none of them stops the work.
 1. May phase 5's counters go into phase 4's save before phase 4 goes live? Days that were not counted never come back. **Default:** no; counting starts with phase 5.
 2. Is it right that automation is built in stages on fixed spots and the farmhand is never fed? **Default:** yes, as the roadmap has it.
 3. Seasons (phase 14): build them after phase 13 has been played, or rule them out now? The greenhouse goes with them. **Default:** not built until the owner says yes.
-4. The world stays its size and exploring stays inside the fence, which gives about 15 good hours of new things, not the guide's 30. Accept, keep room for a second area, or take the middle answer of one discovery on each piece of land? **Default:** accept.
+4. Answered on 2026-12-21: the game gets other places through a portal. What is still open about them is in section 4 of `docs/handoff/playtest-2026-12-21.md`, each with a default. Ask before building phase 18.
 5. Keep two equipment slots, or add a third later? **Default:** two.
 6. `CLAUDE.md` was given three lines on 2026-12-18 that name this file, the guide and the roadmap. The owner may reword or remove them.
 7. The four older pull requests are still unmerged.
