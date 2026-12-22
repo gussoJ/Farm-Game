@@ -44,6 +44,11 @@ describe("a special order", () => {
     expect(applyAction(day({ crate: { ...NO_DISHES, soup: 1 } }), 0, { type: "chooseOrder", special: true }).farm.takingSpecial).toBe(false);
   });
 
+  test("can be chosen in the morning although yesterday's verdict is still in the report", () => {
+    const morning = day({ phase: "morning", report: { ...testWorld().farm.report, orderMet: true } });
+    expect(applyAction(morning, 0, { type: "chooseOrder", special: true }).farm.takingSpecial).toBe(true);
+  });
+
   test("met with its wish, pays half its worth again and brings its gift", () => {
     const met = day({ takingSpecial: true, order: special.order, crate: special.order, money: 0 });
     const after = sendVanOff(met).farm;
