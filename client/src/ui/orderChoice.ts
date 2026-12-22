@@ -114,7 +114,10 @@ export function createOrderChoice(onChoose: (special: boolean) => void) {
   const draw = onChange<string>((json) => {
     const choices = JSON.parse(json) as readonly OrderChoice[];
     setText(title, choices.length > 1 ? "Choose today's order" : "Today's order");
+    // The cards are rebuilt, so the focused one is found again by its place (the order of the two never changes).
+    const focused = Array.from(list.children).findIndex((item) => item.contains(document.activeElement));
     list.replaceChildren(...choices.map((choice) => card(choice, choices.length === 1, onChoose)));
+    if (focused >= 0) list.children[focused]?.querySelector("button")?.focus();
   });
   return (view: View): void => {
     draw(JSON.stringify(orderChoices(view)));
