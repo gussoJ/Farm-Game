@@ -27,13 +27,13 @@ interface Graph {
   readonly onward: Map<string, Float64Array>;
 }
 
-/** True if a straight line runs through a box, or closer to it than a slug fits. Clips the line to the box on each axis. */
-function crosses(from: Point, to: Point, box: Box): boolean {
+/** True if a straight line comes closer to a box than `clearance`. Clips the line to the box on each axis. */
+function crosses(from: Point, to: Point, box: Box, clearance: number): boolean {
   let enter = 0;
   let leave = 1;
   for (const [start, move, half] of [
-    [from.x - box.x, to.x - from.x, box.halfWidth + SLUG.clearance],
-    [from.z - box.z, to.z - from.z, box.halfDepth + SLUG.clearance],
+    [from.x - box.x, to.x - from.x, box.halfWidth + clearance],
+    [from.z - box.z, to.z - from.z, box.halfDepth + clearance],
   ] as const) {
     if (move === 0) {
       if (Math.abs(start) >= half) return false;
@@ -48,10 +48,17 @@ function crosses(from: Point, to: Point, box: Box): boolean {
   return enter < leave;
 }
 
-/** A box someone is already inside of does not count, so a slug can always crawl out. */
+/**
+ * Whether a slug can walk straight from one spot to the other. Against a box, or going to someone who is, only the box itself is
+ * in the way, so a slug never takes a fence it is pressed against for open ground. A box one of them is inside of does not count,
+ * so a slug can always crawl out.
+ */
 function isClear(solids: readonly Box[], from: Point, to: Point): boolean {
   for (const box of solids) {
-    if (crosses(from, to, box) && !isInside(from, box, SLUG.clearance) && !isInside(to, box, SLUG.clearance)) return false;
+    // First what rules out nearly every box: this runs many times a tick.
+    if (!crosses(from, to, box, SLUG.clearance)) continue;
+    const isAt = (margin: number) => isInside(from, box, margin) || isInside(to, box, margin);
+    if (!isAt(SLUG.clearance) || (crosses(from, to, box, 0) && !isAt(0))) return false;
   }
   return true;
 }
