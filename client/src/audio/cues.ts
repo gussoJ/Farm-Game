@@ -120,6 +120,10 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return tileCenter(event.tile);
     case "gained":
     case "glued":
+    case "bleeding":
+    case "tagged":
+    case "stuck":
+    case "thrown":
       return event;
   }
 }
@@ -190,7 +194,15 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     case "clearedTile":
       return "harvested";
     case "glued":
+    case "stuck":
       return "hit";
+    // A barb's squelch; a mark's clear ping, like a player's.
+    case "bleeding":
+      return "interrupted";
+    case "tagged":
+      return "pinged";
+    case "thrown":
+      return "rolled";
     default:
       return event.type;
   }

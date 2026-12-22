@@ -1,13 +1,14 @@
 import { vanHasLeft } from "../../shared/bell";
 import { type Interaction, interactionFor } from "../../shared/actions";
 import { crateWorth, vanIsHere } from "../../shared/economy";
+import { reviveTime } from "../../shared/combat";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, type Find, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
 import { CROP_IDS } from "./recipe";
@@ -57,7 +58,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
   const partner = view.players.find((each) => each.slot !== player.slot);
   switch (use.kind) {
     case "revive":
-      return { text: `Help ${partner?.name ?? "your partner"} up`, hold: true, usable: true, progress: (partner?.revive ?? 0) / REVIVE_SECONDS };
+      return { text: `Help ${partner?.name ?? "your partner"} up`, hold: true, usable: true, progress: (partner?.revive ?? 0) / reviveTime(view) };
     case "refill":
       return tap("Refill the can");
     case "bell":

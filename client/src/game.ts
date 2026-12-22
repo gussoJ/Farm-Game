@@ -1,10 +1,12 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
+import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
-import { isWeapon, shotReach } from "../../shared/weapons";
+import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
+import { flightDistance, isSprung, isWeapon, shotEvents } from "../../shared/weapons";
+import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
@@ -39,13 +41,15 @@ const looks = (player: Player, farm: View) => {
     weapons: farm.weapons,
     bigCan: farm.tech.bigCan > 0,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
-    rolling: roll > 0,
+    // A spring stock's throw flings the farmer back without a tumble.
+    rolling: roll > 0 && !player.thrown,
     dodge: rollStage(player),
     sprinting: isSprinting(player),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
     downed: hp === 0,
-    revive: revive / REVIVE_SECONDS,
+    // The helper is the partner, whose own things are the other seat's.
+    revive: revive / reviveTime(seatFarm(farm, 1)),
   };
 };
 
@@ -246,9 +250,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
 
   /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
   function show(event: GameEvent, source: EventSource): void {
-    if (event.type === "shot" && event.weapon === "blunderbuss") {
-      const view = client.view();
-      const kit = view && (event.slot === client.self()?.slot ? view : seatFarm(view, 1));
+    const view = client.view();
+    const kit = view && (event.type === "shot" && event.slot !== client.self()?.slot ? seatFarm(view, 1) : view);
+    // A slug shot is one heavy ball, drawn like any other shot.
+    if (event.type === "shot" && event.weapon === "blunderbuss" && (!kit || fittedTo(kit, "blunderbuss") !== "slugShot")) {
       if (source !== "confirmed") scene.blunderbuss(event.slot, event, kit?.weapons.blunderbuss ?? 1);
       return;
     }
@@ -257,16 +262,22 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pictured) scene.reactPhase2(pictured);
   }
 
-  /** The player's own shot, shown at once: the server fires the same one, and its copy is not shown again. */
+  /** The player's own shot, shown at once: the server fires the same, and its copies are not shown again. Twin bolts and triple shells are several. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
-    if (!isWeapon(tool)) return;
+    const own = client.view();
+    if (!isWeapon(tool) || !own) return;
+    // A spring stock's shot goes as a move, so its throw is shown at once; none can start mid-dodge.
+    if (isSprung(own, tool) && walker?.spring(angle, now) !== true) return;
     const aimDistance = aim ? Math.hypot(aim.x - x, aim.z - z) : self.aimDistance;
-    const event = { type: "shot", slot: self.slot, weapon: tool, x, z, angle, distance: shotReach({ x, z, angle, aimDistance }, tool) } as const;
-    early.fired(event, now);
-    ownShots.add(event, now);
-    if (tool === "blunderbuss") walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
-    show(event, "early");
-    audio.react(event, self.slot, client.view()?.players ?? []);
+    const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
+    for (const event of events) {
+      early.fired(event, now);
+      ownShots.add(event, now, flightDistance(tool, aimDistance, own));
+      show(event, "early");
+    }
+    if (tool === "blunderbuss" && !isSprung(own, tool)) walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    const [first] = events;
+    if (first) audio.react(first, self.slot, own.players);
   }
 
   let last = 0;
@@ -283,6 +294,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
     walker.calm(isCalm(view));
+    walker.boots(view.outfit.worn.boots);
     const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge.

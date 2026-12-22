@@ -1,9 +1,10 @@
-import { strikeEnemy } from "./hits";
+import { strikeEnemy, withEnemy } from "./hits";
+import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
-import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Point, type Shot, type World } from "./state";
-import { CROW, SLUG, SPITTER } from "./tuning";
+import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Player, type Point, type Shot, type World } from "./state";
+import { BLUEPRINT_EFFECTS, CROW, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
@@ -64,12 +65,10 @@ function distanceToPath(point: Point, from: Point, to: Point): number {
   return distance(point, { x: from.x + dx * t, z: from.z + dz * t });
 }
 
-/** What a shot hits on its way from `from` to `to`. A lobbed one only hits where it lands. */
+/** What a straight shot hits on its way from `from` to `to`. */
 function hitsOf(from: Shot, to: Shot, targets: readonly Target[]): readonly Target[] {
-  const { splash, pierces } = from.gun;
-  if (splash > 0) return to.seconds > LANDED ? [] : targets.filter((target) => distance(target, to) <= splash);
   const touched = targets.filter((target) => distanceToPath(target, from, to) <= target.radius);
-  if (pierces) return touched;
+  if (from.gun.pierces) return touched;
   const first = nearest(from, touched);
   return first ? [first] : [];
 }
@@ -93,48 +92,95 @@ function splatter(farm: Farm, { gun }: Shot, at: Point): Farm {
   return { ...farm, patches: [...farm.patches, patch], nextId: farm.nextId + 1 };
 }
 
+/** What stays the same for every shot of one tick. */
+interface Tick {
+  readonly players: readonly Player[];
+  readonly seconds: number;
+  /** Where the shooter of a shot sees each enemy. */
+  readonly sight: (slot: Shot["slot"]) => ReadonlyMap<number, Point>;
+}
+
+/** What the shots flown so far in this tick have left: the farm, what to say, and the shots still under way. */
+interface Flown {
+  readonly farm: Farm;
+  readonly events: readonly GameEvent[];
+  readonly shots: readonly Shot[];
+}
+
+/** One shot landing on one enemy. `struckNow` is everything this shot has gone through by now, so a bounce skips them. */
+function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow: readonly number[]): Flown {
+  const { gun, slot } = shot;
+  const { enemy, id, x, z } = target;
+  // The clinging shell sits on its host, so the push comes from the shooter instead.
+  const centre = id === shot.stuckTo ? shot.from : shot;
+  const angle = gun.splash > 0 ? Math.atan2(z - centre.z, x - centre.x) : shot.angle;
+  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, ...(id === shot.stuckTo && { inside: true }) });
+  const { farm, damage, poise, weak, armored } = struck;
+  const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
+  const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle, x, z };
+  const next = survived ? null : bounce(farm, { ...shot, struck: struckNow }, target, tick.sight(slot));
+  const flying: readonly GameEvent[] = next ? [{ type: "ricochet", from: next.shot.from, to: next.to, ...next.shot.from }] : [];
+  return { farm, events: [...flown.events, said, ...struck.events, ...flying], shots: next ? [...flown.shots, next.shot] : flown.shots };
+}
+
+function strikeAll(tick: Tick, flown: Flown, shot: Shot, hits: readonly Target[]): Flown {
+  const struckNow = [...shot.struck, ...hits.map(({ id }) => id)];
+  return hits.reduce((now, target) => strike(tick, now, shot, target, struckNow), flown);
+}
+
+/** A shell bursts where it is: on everything within its splash, and on the enemy it clings to wherever that has got to. */
+function burst(tick: Tick, flown: Flown, shot: Shot, targets: readonly Target[]): Flown {
+  const { gun, slot, x, z } = shot;
+  const wet: Flown = { ...flown, farm: splatter(flown.farm, shot, shot), events: [...flown.events, { type: "burst", slot, x, z, radius: gun.splash }] };
+  return strikeAll(tick, wet, shot, targets.filter((target) => target.id === shot.stuckTo || distance(target, shot) <= gun.splash));
+}
+
+/** A lobbed shell comes down. A sticky one clings to the nearest enemy within reach and waits; any other bursts. */
+function land(tick: Tick, flown: Flown, shot: Shot, targets: readonly Target[]): Flown {
+  const { reach, seconds } = BLUEPRINT_EFFECTS.sticky;
+  const host = shot.gun.sticks ? nearest(shot, targets.filter((target) => distance(target, shot) <= reach)) : undefined;
+  if (!host) return burst(tick, flown, shot, targets);
+  const { enemy, id, x, z } = host;
+  const clinging: Shot = { ...shot, x, z, speed: 0, seconds, stuckTo: id };
+  // The shell does the work; the enemy carries it so clients can show it.
+  const farm = withEnemy(flown.farm, id, (each) => ({ ...each, sticky: woundFor(flown.farm, shot.slot, seconds) }));
+  return { farm, shots: [...flown.shots, clinging], events: [...flown.events, { type: "stuck", slot: shot.slot, enemy, id, seconds, x, z }] };
+}
+
+/** A shell that clings goes where its enemy goes, and bursts when its time is up, or where it was if the enemy is gone. */
+function ride(tick: Tick, flown: Flown, shot: Shot): Flown {
+  const targets = targetsOf(flown.farm, shot, tick.sight(shot.slot));
+  const host = targets.find(({ id }) => id === shot.stuckTo);
+  const riding: Shot = { ...shot, ...(host && { x: host.x, z: host.z }), seconds: shot.seconds - tick.seconds };
+  return riding.seconds > LANDED ? { ...flown, shots: [...flown.shots, riding] } : burst(tick, flown, riding, targets);
+}
+
+/** Moves one shot along, and does what it does to whatever it meets. */
+function fly(tick: Tick, flown: Flown, shot: Shot): Flown {
+  if (shot.stuckTo !== undefined) return ride(tick, flown, shot);
+  const { slot, gun, angle, speed } = shot;
+  const time = Math.min(shot.seconds, tick.seconds);
+  const wanted = { x: shot.x + Math.cos(angle) * speed * time, z: shot.z + Math.sin(angle) * speed * time };
+  // Lobbed shots fly over everything.
+  const blocked = gun.splash > 0 ? null : blockedAlong(shot, wanted);
+  const share = blocked ?? 1;
+  const moved: Shot = { ...shot, x: shot.x + (wanted.x - shot.x) * share, z: shot.z + (wanted.z - shot.z) * share, seconds: blocked === null ? shot.seconds - time : 0 };
+  const targets = targetsOf(flown.farm, shot, tick.sight(slot));
+  const hasLanded = moved.seconds <= LANDED;
+  if (gun.splash > 0) return hasLanded ? land(tick, flown, moved, targets) : { ...flown, shots: [...flown.shots, moved] };
+  const hits = hitsOf(shot, moved, targets);
+  const stopped: readonly GameEvent[] = blocked !== null && hits.length === 0 ? [{ type: "blocked", slot, x: moved.x, z: moved.z }] : [];
+  const struck = strikeAll(tick, { ...flown, events: [...flown.events, ...stopped] }, moved, hits);
+  if (hasLanded || (hits.length > 0 && !gun.pierces)) return struck;
+  return { ...struck, shots: [...struck.shots, { ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }] };
+}
+
 /** Moves every shot along, whoever or whatever fired it. */
 export function flyShots(world: World, seconds: number): World {
   if (world.shots.length === 0) return world;
-  let { farm } = world;
-  const events: GameEvent[] = [];
-  const bounces: Shot[] = [];
   const seenBy = new Map<Shot["slot"], ReadonlyMap<number, Point>>();
-  const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map();
-  const shots = world.shots.flatMap((shot) => {
-    const { slot, gun, angle, speed } = shot;
-    const time = Math.min(shot.seconds, seconds);
-    const wanted = { x: shot.x + Math.cos(angle) * speed * time, z: shot.z + Math.sin(angle) * speed * time };
-    // Lobbed shots fly over everything.
-    const blocked = gun.splash > 0 ? null : blockedAlong(shot, wanted);
-    const share = blocked ?? 1;
-    const x = shot.x + (wanted.x - shot.x) * share;
-    const z = shot.z + (wanted.z - shot.z) * share;
-    const moved = { ...shot, x, z, seconds: blocked === null ? shot.seconds - time : 0 };
-    const hits = hitsOf(shot, moved, targetsOf(farm, shot, sight(slot)));
-    const hasLanded = moved.seconds <= LANDED;
-    if (blocked !== null && hits.length === 0) events.push({ type: "blocked", slot, x, z });
-    if (hasLanded && gun.splash > 0) {
-      events.push({ type: "burst", slot, x, z, radius: gun.splash });
-      farm = splatter(farm, shot, moved);
-    }
-    const struckNow = [...shot.struck, ...hits.map(({ id }) => id)];
-    for (const target of hits) {
-      const knocked = gun.splash > 0 ? Math.atan2(target.z - z, target.x - x) : angle;
-      const struck = strikeEnemy(farm, world.players, target.id, { gun, angle: knocked, slot, from: shot.from });
-      farm = struck.farm;
-      const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some(({ id }) => id === target.id);
-      const { enemy, id } = target;
-      const { damage, poise, weak, armored } = struck;
-      events.push({ type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle: knocked, x: target.x, z: target.z }, ...struck.events);
-      const next = survived ? null : bounce(farm, { ...moved, struck: struckNow }, target, sight(slot));
-      if (next) {
-        bounces.push(next.shot);
-        events.push({ type: "ricochet", from: next.shot.from, to: next.to, ...next.shot.from });
-      }
-    }
-    if (hasLanded || (hits.length > 0 && !gun.pierces)) return [];
-    return [{ ...moved, struck: struckNow }];
-  });
-  return { ...world, farm, shots: [...shots, ...bounces], events: [...world.events, ...events] };
+  const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map<number, Point>();
+  const tick: Tick = { players: world.players, seconds, sight };
+  const { farm, events, shots } = world.shots.reduce<Flown>((flown, shot) => fly(tick, flown, shot), { farm: world.farm, events: world.events, shots: [] });
+  return { ...world, farm, shots, events };
 }

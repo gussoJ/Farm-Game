@@ -131,6 +131,15 @@ describe("the dodge", () => {
     expect(after).toMatchObject({ roll: 0, moveSeq: 5, input: { x: 0, z: 0 } });
   });
 
+  test("is a whole dodge even when a throw cut off by leaving was still marked", () => {
+    const back = applyAction(testWorld({ one: { ...OPEN, thrown: true } }), 0, roll);
+
+    const after = ticks(playerIn(back, 0), ROLL.ticks + 3);
+
+    expect(back.events).toEqual([{ type: "rolled", slot: 0 }]);
+    expect(after.x - OPEN.x).toBeCloseTo(meters);
+  });
+
   test("costs stamina, and with too little nothing happens but the number counts", () => {
     const tired = applyAction(testWorld({ one: { ...OPEN, stamina: ROLL.cost - ROLL.leniency - 1 } }), 0, roll);
 

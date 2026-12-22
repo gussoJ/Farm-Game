@@ -14,9 +14,9 @@ const rich = { money: 1000, materials: { slime: 9, feathers: 9, shell: 9 } } as 
 describe("materials", () => {
   test("come from each kind of enemy", () => {
     expect(MATERIAL_OF).toEqual({ slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell" });
-    const { farm, event } = gainMaterial(testWorld().farm, "beetle", { x: 1, z: 2 });
+    const { farm, event } = gainMaterial(testWorld().farm, "beetle", { x: 1, z: 2 }, 1);
     expect(farm.materials).toEqual({ ...NO_MATERIALS, shell: 1 });
-    expect(event).toEqual({ type: "gained", material: "shell", x: 1, z: 2 });
+    expect(event).toEqual({ type: "gained", material: "shell", slot: 1, x: 1, z: 2 });
   });
 
   test("a kill by a weak-point hit leaves one; a plain kill does not", () => {
@@ -24,6 +24,15 @@ describe("materials", () => {
     const farm = (act: "recover" | "crawl") => testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 9, act, hp: 5 })] } }).farm;
     expect(strikeEnemy(farm("recover"), [], 9, { gun, angle: 0, slot: 0 }).farm.materials.slime).toBe(1);
     expect(strikeEnemy(farm("crawl"), [], 9, { gun, angle: 0, slot: 0 }).farm.materials.slime).toBe(0);
+  });
+
+  test("fly to the player whose hit earned them", () => {
+    const gun = { damage: 100, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0 };
+    const farm = testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 9, act: "recover", hp: 5 })] } }).farm;
+
+    const { events } = strikeEnemy(farm, [], 9, { gun, angle: 0, slot: 1 });
+
+    expect(events).toContainEqual(expect.objectContaining({ type: "gained", material: "slime", slot: 1 }));
   });
 });
 

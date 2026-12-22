@@ -8,7 +8,7 @@ const seed = (distance: number = SHOOTER.range): Extract<GameEvent, { type: "sho
 
 test("a seed stops on the first enemy it reaches on screen, right at its edge, and only once", () => {
   const shots = createOwnShots();
-  shots.add(seed(), 0);
+  shots.add(seed(), 0, SHOOTER.range);
   const enemies = [{ id: 1, x: 4, z: 0.2, radius: SLUG.radius }, { id: 2, x: 6, z: 0, radius: SLUG.radius }];
 
   const impacts = [];
@@ -22,7 +22,7 @@ test("a seed stops on the first enemy it reaches on screen, right at its edge, a
 
 test("a fast seed does not skip through a small enemy between two frames", () => {
   const shots = createOwnShots();
-  shots.add(seed(), 0);
+  shots.add(seed(), 0, SHOOTER.range);
 
   const impacts = [...shots.frame(0, []), ...shots.frame(400, [{ id: 1, x: 3, z: 0, radius: 0.2 }])];
 
@@ -31,15 +31,26 @@ test("a fast seed does not skip through a small enemy between two frames", () =>
 
 test("crossbow bolts and tomatoes are left to fly on", () => {
   const shots = createOwnShots();
-  shots.add({ ...seed(), weapon: "crossbow" }, 0);
+  shots.add({ ...seed(), weapon: "crossbow" }, 0, SHOOTER.range);
 
   expect(shots.frame(300, [{ id: 1, x: 3, z: 0, radius: 1 }])).toEqual([]);
 });
 
 test("a seed that reached the end of its flight is forgotten", () => {
   const shots = createOwnShots();
-  shots.add(seed(2), 0);
+  shots.add(seed(2), 0, 2);
   shots.frame(500, []);
 
   expect(shots.frame(600, [{ id: 1, x: 1, z: 0, radius: 1 }])).toEqual([]);
+});
+
+test("a seed that something in the way stopped short shows where it stopped, and one that flew its whole way does not", () => {
+  const shots = createOwnShots();
+  shots.add(seed(3), 0, SHOOTER.range);
+  shots.add({ ...seed(), z: 5 }, 0, SHOOTER.range);
+
+  const impacts = [];
+  for (let now = 0; now < 1000; now += FRAME_MS) impacts.push(...shots.frame(now, []));
+
+  expect(impacts).toEqual([{ id: null, angle: 0, x: 3, z: 0 }]);
 });

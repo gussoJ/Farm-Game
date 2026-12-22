@@ -7,7 +7,7 @@ import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
-import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
+import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
@@ -74,8 +74,17 @@ function randomTile(dice: Dice): Tile {
   return { ...EMPTY_TILE, crop, grown, watered, soil };
 }
 
-/** A farm somewhere between poor and rich, early and late, in the middle of nowhere special. */
-function randomWorld(dice: Dice): World {
+/** A seat that bought one blueprint for each weapon, or none, and fitted it, and some boots. */
+function randomOutfit(dice: Dice): Outfit {
+  const each = (one: BlueprintId, other: BlueprintId) => dice.pick<BlueprintId | null>([null, one, other]);
+  const fitted = { crossbow: each("twinBolts", "barbed"), mortar: each("sticky", "triple"), blunderbuss: each("slugShot", "springStock"), shooter: each("rapid", "marker") };
+  const boots = dice.pick<GearId | null>([null, "light", "grippy", "muddy"]);
+  const blueprints = Object.values(fitted).filter((id): id is BlueprintId => id !== null);
+  return { ...NO_OUTFIT, blueprints, fitted, gear: boots ? [boots] : [], worn: { boots, belt: null } };
+}
+
+/** A farm somewhere between poor and rich, early and late, in the middle of nowhere special. `kits` picks the seats' outfits. */
+function randomWorld(dice: Dice, kits: Dice): World {
   const some = (most: number) => ({ carrot: dice.below(most), tomato: dice.below(most), pumpkin: dice.below(most), mushroom: 0 });
   const day = 1 + dice.below(15);
   const crops = some(16);
@@ -92,7 +101,9 @@ function randomWorld(dice: Dice): World {
     compost: dice.below(4),
     branches: dice.below(2),
     weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) },
-    second: { weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) }, byproducts: some(60), bigCan: dice.below(2), outfit: NO_OUTFIT },
+    second: { weapons: { crossbow: dice.below(4), mortar: dice.below(4), blunderbuss: dice.below(4) }, byproducts: some(60), bigCan: dice.below(2), outfit: randomOutfit(kits) },
+    outfit: randomOutfit(kits),
+    ...kits.pick<Partial<Farm>>([{}, { blueprints: ["watchman"], fitted: { ...NOTHING_FITTED, turret: "watchman" } }, { blueprints: ["grumpy"], fitted: { ...NOTHING_FITTED, turret: "grumpy" } }]),
     walls: dice.below(6),
     // Some land, some materials, and today's special, so phase 4 is in play from the start.
     land: { south: dice.chance(0.5), east: dice.chance(0.5), west: dice.chance(0.5), north: dice.chance(0.5) },
@@ -122,11 +133,14 @@ function urgent({ players }: World, { slot, carrying }: Player): Point | undefin
   return players.find((each) => each.slot !== slot && each.hp === 0);
 }
 
+const NONSENSE = ["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "sowThorn", "win"] as const;
+
 /** Nonsense a broken or hostile client might send. */
-function nonsense(dice: Dice): unknown {
+function nonsense(dice: Dice, types: readonly [string, ...string[]] = NONSENSE): unknown {
   const junk = () => dice.pick<unknown>([-1, 0, 0.5, 1e9, 1e300, NaN, null, "wall", "__proto__", [], {}, true]);
-  const type = dice.pick(["move", "roll", "aim", "tool", "use", "shoot", "interact", "craft", "place", "pickUp", "ping", "ready", "buy", "buyTech", "sowThorn", "win"]);
-  return { type, x: junk(), z: junk(), seq: junk(), angle: junk(), distance: junk(), tool: junk(), tile: junk(), crop: junk(), count: junk(), down: junk(), dish: junk(), recipe: junk(), item: junk(), square: junk(), tech: junk(), ready: junk() };
+  const type = dice.pick(types);
+  const odd = { after: junk(), sprint: junk() };
+  return { type, x: junk(), z: junk(), seq: junk(), angle: junk(), distance: junk(), tool: junk(), tile: junk(), crop: junk(), count: junk(), down: junk(), dish: junk(), recipe: junk(), item: junk(), square: junk(), tech: junk(), ready: junk(), ...(type === "spring" && odd) };
 }
 
 /** Something a player could plausibly do here, whether or not the rules allow it right now. */
@@ -260,7 +274,9 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
 /** Plays several days of two players doing random things, checking everything on the way. */
 function play(seed: number): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
-  let world = randomWorld(dice);
+  // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
+  const kits = createDice(seed * 104_729);
+  let world = randomWorld(dice, kits);
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -280,6 +296,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
       if (tick % 5 === slot) said.push({ type: "move", x: toward(goal.x - player.x), z: toward(goal.z - player.z), seq: tick });
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
       if (dice.chance(0.05)) said.push(nonsense(dice));
+      if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -324,6 +341,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
+    bleeding: true, tagged: true, stuck: true, thrown: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.

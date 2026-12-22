@@ -477,7 +477,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       const actors: Actor[] = [];
       ({ self } = frame);
       for (const impact of frame.impacts) {
-        shots.stop(self, impact);
+        // A seed stopped by something in its way ends there by itself; stopping another would take the wrong one.
+        if (impact.id !== null) shots.stop(self, impact);
         effects.scuff(impact, "scuff");
       }
       kitchen.begin(seconds);

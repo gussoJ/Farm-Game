@@ -7,7 +7,7 @@ import { isThirsty, tileCenter } from "./field";
 import { stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
-import { arrive } from "./movement";
+import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
@@ -39,8 +39,8 @@ import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
 import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeGadget, wear } from "./workshop";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH } from "./tuning";
-import { AMMO, ammoFor, gunOf, handOver, isWeapon } from "./weapons";
+import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
+import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
 const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -64,6 +64,8 @@ export type Action =
   | { readonly type: "sowThorn"; readonly square: number }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
   | ({ readonly type: "shoot"; readonly down: boolean } & Seen)
+  /** A spring stock's shot along `angle`, which throws the shooter back: a move numbered like a dodge, and timed like one. */
+  | { readonly type: "spring"; readonly seq: number; readonly angle: number; readonly sprint?: boolean; readonly after?: number }
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
@@ -84,7 +86,7 @@ export type Action =
   | { readonly type: "makeGadget"; readonly gadget: Gadget };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
@@ -142,7 +144,7 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
     stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
-  const gained = gainMaterial({ ...farm, byproducts }, enemy, at);
+  const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
   return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
 }
 
@@ -199,6 +201,8 @@ function work(world: World, player: Player, action: Work): World {
       return sowThorn(world, player, action.square);
     case "shoot":
       return shoot(world, player);
+    case "spring":
+      return spring(world, player, action);
     case "craft":
       return craft(world, player, action.recipe);
     case "makeGadget":
@@ -217,6 +221,21 @@ function move(world: World, player: Player, { type, seq, x, z, sprint, after }: 
   const moved = arrived.players.find(({ slot }) => slot === player.slot);
   const rolled = moved !== undefined && moved.roll > 0 && moved.moveSeq !== player.moveSeq;
   return rolled ? { ...arrived, events: [...arrived.events, { type: "rolled", slot: player.slot }] } : arrived;
+}
+
+/**
+ * The spring stock fires as its move arrives, and the move throws the shooter back the other way, along the nearest of
+ * the eight ways a dodge goes. Refused, neither happens.
+ */
+function spring(world: World, player: Player, { seq, angle, sprint, after }: Extract<Action, { type: "spring" }>): World {
+  // A full line gives its last place away, and a paid throw must never be the one that goes.
+  if (player.queued.length >= TIMING.line - 1) return world;
+  const fired = fireSprung(world, player.slot, angle);
+  const shooter = fired?.players.find(({ slot }) => slot === player.slot);
+  if (!fired || !shooter) return world;
+  const way = rollDirection({ x: 0, z: 0 }, angle + Math.PI);
+  const back = { seq, ...way, roll: true, thrown: true, ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+  return arrive(fired, shooter, back, solidsOf(world.farm));
 }
 
 /** Stops whatever interact was held for. */
