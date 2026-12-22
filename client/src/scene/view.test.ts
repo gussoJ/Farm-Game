@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { FENCE_LINE } from "../../../shared/world";
+import { FENCE_LINE, HOME_ONLY } from "../../../shared/world";
 import { cameraGoal, zoomFor } from "./view";
 
 const HERE = { x: 2, z: 1 };
@@ -35,5 +35,14 @@ describe("the camera", () => {
     const { focus } = cameraGoal("night", { x: 18, z: 15 }, { x: 60, z: 60 }, null);
     expect(focus.x).toBeLessThanOrEqual(FENCE_LINE.east + 4);
     expect(focus.z).toBeLessThanOrEqual(FENCE_LINE.south + 5);
+  });
+
+  test("follows the fence out over land that was bought, and only that land", () => {
+    const eastOwned = { ...HOME_ONLY, east: true };
+    const far = { x: 30, z: 0 };
+    expect(cameraGoal("day", far, null, null, eastOwned).focus.x).toBeGreaterThan(FENCE_LINE.east + 4);
+    expect(cameraGoal("day", far, null, null, eastOwned).focus.x).toBeLessThanOrEqual(28.7 + 4);
+    expect(cameraGoal("day", { x: -30, z: 0 }, null, null, eastOwned).focus.x).toBe(FENCE_LINE.west - 4);
+    expect(cameraGoal("day", { x: 0, z: -30 }, null, null, { ...HOME_ONLY, north: true }).focus.z).toBe(-24.7 - 3);
   });
 });

@@ -377,6 +377,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       build: pointing.build?.click === "nothing" && (pointing.build.item === "thornbush" ? view.seeds.thornbush : inStock(view, pointing.build.item)) === 0 ? null : pointing.build,
       aimDistance: self.aimDistance,
       tiles: view.tiles,
+      land: view.land,
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,

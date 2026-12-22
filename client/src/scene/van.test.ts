@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DUSK_SECONDS, FARM_HALF_SIZE, NIGHT_SECONDS, PLAYER_RADIUS, VAN_ARRIVES, DAY_SECONDS } from "../../../shared/tuning";
+import { fenceFor, landKey, type Owned } from "../../../shared/world";
 import { distanceToRoad, PARKED_AT, roadAt } from "./road";
 import { FENCE_LINE, isGateway, woods } from "./scenery";
 import { DRIVE_SECONDS, LOAD_SECONDS, timeOfDay, VAN_SIZE, vanAt } from "./van";
@@ -82,6 +83,17 @@ describe("the van's road", () => {
   test("keeps clear of the fence", () => {
     for (const { x, z } of everywhere.flatMap(corners)) {
       if (Math.abs(z) < FENCE_LINE && !isGateway(z)) expect(x).toBeGreaterThan(FENCE_LINE + 0.2);
+    }
+  });
+
+  test("goes through the fence only at a way in, whatever land is owned", () => {
+    const lands: readonly Owned[] = Array.from({ length: 16 }, (_, bits) => ({ south: (bits & 1) > 0, east: (bits & 2) > 0, west: (bits & 4) > 0, north: (bits & 8) > 0 }));
+    const outline = everywhere.flatMap((share) => [...corners(share), roadAt(share)]);
+    for (const land of lands) {
+      for (const box of fenceFor(land)) {
+        const touching = outline.filter(({ x, z }) => Math.abs(x - box.x) < box.halfWidth + 0.25 && Math.abs(z - box.z) < box.halfDepth + 0.25);
+        expect(touching, `${landKey(land)} fence at ${box.x.toFixed(1)}, ${box.z.toFixed(1)}`).toHaveLength(0);
+      }
     }
   });
 
