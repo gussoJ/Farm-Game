@@ -81,7 +81,7 @@ export const HOLDER_NAMES: Readonly<Record<Holder, string>> = { ...WEAPON_NAMES,
 export const BLUEPRINT_NAMES: Readonly<Record<BlueprintId, string>> = {
   twinBolts: "Twin Bolts",
   barbed: "Barbed Bolts",
-  sticky: "Sticky Pulp",
+  sticky: "Sticky Shell",
   triple: "Triple Shot",
   slugShot: "Slug Shot",
   springStock: "Spring Stock",

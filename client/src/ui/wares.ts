@@ -107,7 +107,8 @@ function createWare(list: HTMLElement, ware: Ware) {
     const [choose, chosen] = ware.words;
     setText(words, next ? `${offer.short} more` : offer.state === "choose" ? choose : offer.state === "chosen" ? chosen : WORDS[offer.state]);
     button.disabled = offer.state === "owned" || (offer.state === "buy" && !offer.canBuy);
-    button.ariaLabel = offer.label;
+    // The words on the card are seen only on hover, so a screen reader hears them with the button.
+    button.ariaLabel = `${offer.label}. ${ware.does}`;
     if (offer.state !== "buy") button.ariaPressed = String(offer.state === "chosen");
   });
   return (offer: Offer, next: boolean): void => {

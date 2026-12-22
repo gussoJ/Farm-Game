@@ -302,12 +302,16 @@
   padding: 4px 0;
   border-top: 2px solid var(--enamel-lit);
 }
-/* The words behind a ware open over its own row, where the scrolling shelf cannot cut them off. */
+/* The words behind a ware open over its own name, where the scrolling shelf cannot cut them off and its button stays in sight. */
 .wares li[data-card]::after {
   top: 4px;
   right: auto;
   left: 48px;
-  max-width: calc(100% - 56px);
+  max-width: calc(100% - 56px - 5.75rem - 8px);
+}
+.wares li[data-card]:focus-within::after {
+  opacity: 1;
+  translate: none;
 }
 .wares li > img {
   width: 40px;
