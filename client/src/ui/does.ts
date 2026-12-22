@@ -3,7 +3,7 @@ import { BLUEPRINT_EFFECTS, CHOP_SECONDS, GEAR_EFFECTS, GLUE_TRAP, PADDOCK_FASTE
 import { BLUEPRINT_NAMES, GUARD_NAMES } from "../names";
 
 const percent = (share: number): number => Math.round(Math.abs(share - 1) * 100);
-const { barbedBleed, grumpy, markerShare, slowCooker, springStockMeters, stickySeconds, watchmanSeconds } = BLUEPRINT_EFFECTS;
+const { barbedBleed, grumpy, markerShare, slowCooker, springStockMeters, watchmanSeconds } = BLUEPRINT_EFFECTS;
 
 /** What each piece of land brings, in the one line its sign has room for. */
 export const LAND_BRINGS: Readonly<Record<LandId, string>> = {
@@ -21,17 +21,17 @@ export const LAND_SIGN_AT: Readonly<Record<LandId, string>> = {
   north: "at the north fence",
 };
 
-/** How each blueprint changes the thing that holds it, with the numbers the rules use. */
+/** How each blueprint changes the thing that holds it, as the combat rules play it, with the numbers both sides keep. */
 export const BLUEPRINT_DOES: Readonly<Record<BlueprintId, string>> = {
   twinBolts: "Two bolts in a narrow fan.",
   barbed: `Hit enemies bleed ${barbedBleed.perSecond} a second for ${barbedBleed.seconds} s.`,
-  sticky: `Every burst leaves pulp that slows for ${stickySeconds} s.`,
+  sticky: "Clings to the enemy it lands on and bursts inside its armor.",
   triple: "Three smaller bursts in a row.",
   slugShot: "One heavy ball with a bolt's reach, straight through armor.",
   springStock: `Each shot throws you back ${springStockMeters} m: a dodge for free.`,
-  rapid: "Twice as fast, half the aim.",
+  rapid: "Twice as fast, half the reach.",
   marker: `Enemies you hit take ${percent(markerShare)}% more from your partner.`,
-  watchman: `Marks crows for ${watchmanSeconds} s, not shooting: they take ${percent(markerShare)}% more.`,
+  watchman: `Marks crows for ${watchmanSeconds} s, not shooting: every hit on them does more.`,
   grumpy: `Short range, but shoves enemies back ${grumpy.push} m.`,
   bigPot: "A stove cooks two dishes of a kind at once.",
   slowCooker: `Nothing ever burns. Cooking takes ${percent(slowCooker)}% longer.`,
