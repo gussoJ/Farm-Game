@@ -4,7 +4,7 @@ import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "..
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
-import { isSprung, isWeapon, shotEvents } from "../../shared/weapons";
+import { flightDistance, isSprung, isWeapon, shotEvents } from "../../shared/weapons";
 import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -270,7 +270,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
     for (const event of events) {
       early.fired(event, now);
-      ownShots.add(event, now);
+      ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
     if (tool === "blunderbuss" && !isSprung(own, tool)) walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
