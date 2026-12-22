@@ -139,7 +139,8 @@ const ARMORED_JOLT = 0.2;
 const RICOCHET_HEIGHT = 0.6;
 /** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
-const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "pumpkin" };
+/** The blunderbuss's fan of seeds is drawn by `blunderbuss`; one of its shots that comes here is a slug shot's ball. */
+const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({

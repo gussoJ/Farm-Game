@@ -38,10 +38,12 @@ const TRAIL: Readonly<Record<ShotLook, { readonly length: number; readonly width
   tomato: { length: 0, width: 0, color: glow(PALETTE.red, 1) },
   pellet: { length: 1.1, width: 0.9, color: glow(PALETTE.blue, 5) },
   pumpkin: { length: 0.7, width: 0.8, color: glow(PALETTE.cream, 2.2) },
+  slug: { length: 1.3, width: 1.8, color: glow(PALETTE.cream, 1.6) },
 };
 const SEED_SHAPE = new Vector3(2.6, 0.8, 0.8);
 const BOLT_SCALE = 1.15;
 const TOMATO_SCALE = 0.95;
+const BALL_SCALE = 1.1;
 /** A tomato grows out of the barrel over this many seconds, and shrinks a little as it rises toward the camera, so it does not pop. */
 const TOMATO_GROW = 0.12;
 const TOMATO_RISE_SHRINK = 0.07;
@@ -94,6 +96,8 @@ export function createShots(models: Models) {
     trails: many(trail(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })),
     bolts: many(models.prop("CarrotBolt"), toon),
     tomatoes: many(models.prop("TomatoShot"), toon),
+    // The ball the slug shot fitting carries, turned about its own middle.
+    balls: many(models.prop("FitSlugShot").clone().center(), toon),
   };
   const all = Object.values(meshes);
   meshes.tomatoes.castShadow = true;
@@ -132,8 +136,13 @@ export function createShots(models: Models) {
       draw(meshes.bolts, shot, plain);
       if (shot.stuck > 0) return;
     }
+    if (look === "slug") {
+      turn.setFromEuler(euler.set(age * TUMBLE * Math.PI * 2, -angle, 0, "YXZ"));
+      stretch.setScalar(BALL_SCALE);
+      draw(meshes.balls, shot, plain);
+    }
     turn.setFromEuler(euler.set(0, -angle, pitch, "YZX"));
-    if (look !== "bolt") {
+    if (look !== "bolt" && look !== "slug") {
       stretch.copy(SEED_SHAPE);
       draw(meshes.seeds, shot, color);
     }

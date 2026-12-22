@@ -1,10 +1,10 @@
 import type { Point, Slot } from "../../../shared/state";
 import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, TICK_HZ, TURRET } from "../../../shared/tuning";
 
-/** What flies: the Seed Shooter's seeds, the crossbow's bolts, the mortar's tomatoes, the turret's pellets and the blunderbuss's pumpkin seeds. */
-export type ShotLook = "seed" | "bolt" | "tomato" | "pellet" | "pumpkin";
+/** What flies: the Seed Shooter's seeds, the crossbow's bolts, the mortar's tomatoes, the turret's pellets, the blunderbuss's pumpkin seeds and a slug shot's ball. */
+export type ShotLook = "seed" | "bolt" | "tomato" | "pellet" | "pumpkin" | "slug";
 
-const SPEED = { seed: SHOOTER.speed, bolt: CROSSBOW.speed, pellet: TURRET.speed, pumpkin: BLUNDERBUSS.speed } as const;
+const SPEED = { seed: SHOOTER.speed, bolt: CROSSBOW.speed, pellet: TURRET.speed, pumpkin: BLUNDERBUSS.speed, slug: BLUNDERBUSS.speed } as const;
 /** The server has already moved a shot by one step when it tells about it. */
 const HEAD_START = 1 / TICK_HZ;
 /** Shots at something on the ground settle to this height, in the middle of a slug, in meters. */
