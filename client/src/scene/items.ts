@@ -4,7 +4,7 @@ import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
 import { wholeTurret } from "./buildPreview";
-import { batchable } from "./garden";
+import { batchable, instancesOf } from "./garden";
 
 /** Small things that move between hands, stoves, board, crate, workbench and van. */
 const KINDS = [
@@ -23,8 +23,8 @@ const BATCHED = [
   ...(["Stove", "CuttingBoard", "Counter"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number] | (typeof BATCHED)[number];
-/** Most batched things on screen at once. */
-const BATCH_ROOM = 400;
+/** Room for this many batched things at first. */
+const START_ROOM = 400;
 
 export const DISH_ITEMS: Readonly<Record<DishId, { readonly chopped: ItemKind; readonly cooked: ItemKind }>> = {
   soup: { chopped: "ChoppedSoup", cooked: "DishSoup" },
@@ -49,25 +49,25 @@ function createBatch(models: Models) {
   const geometries = BATCHED.map((kind) => batchable(geometryOf(models, kind)));
   const vertices = geometries.reduce((sum, each) => sum + each.getAttribute("position").count, 0);
   const indices = geometries.reduce((sum, each) => sum + (each.index?.count ?? 0), 0);
-  const mesh = new BatchedMesh(BATCH_ROOM, vertices, indices, toonMaterial());
+  const mesh = new BatchedMesh(START_ROOM, vertices, indices, toonMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // Its bounds would be measured once, before anything stands anywhere; each instance is still culled on its own.
   mesh.frustumCulled = false;
   const ids = new Map<ItemKind, number>(geometries.map((geometry, index) => [BATCHED[index] ?? "Pot", mesh.addGeometry(geometry)]));
-  const pool = Array.from({ length: BATCH_ROOM }, () => mesh.addInstance(0));
+  const instances = instancesOf(mesh);
   let used = 0;
   return {
     mesh,
     has: (kind: ItemKind): boolean => ids.has(kind),
     clear(): void {
-      for (let index = 0; index < used; index += 1) mesh.setVisibleAt(pool[index] ?? 0, false);
+      instances.hideFrom(0);
       used = 0;
     },
     draw(kind: ItemKind, matrix: Matrix4, tint: Color): void {
-      const instance = pool[used];
       const geometry = ids.get(kind);
-      if (instance === undefined || geometry === undefined) return;
+      if (geometry === undefined) return;
+      const instance = instances.at(used);
       used += 1;
       mesh.setGeometryIdAt(instance, geometry);
       mesh.setMatrixAt(instance, matrix);

@@ -6,8 +6,8 @@ import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
 
-/** Most things the garden draws at once: plants on every tile, thorn pricks, baskets and finds. */
-const CAPACITY = 320;
+/** Room for this many things at first: plants on every tile, thorn pricks, baskets and finds. */
+const START_ROOM = 320;
 const KINDS: readonly DefenseId[] = ["marigold", "thornbush", "puffball"];
 const MODEL: Readonly<Record<DefenseId, string>> = { marigold: "Marigold", thornbush: "Thornbush", puffball: "Puffball" };
 const FIND_MODEL: Readonly<Record<FindKind, string>> = { branch: "Branch", mushrooms: "Mushrooms", crate: "LostCrate" };
@@ -54,20 +54,38 @@ export function batchable(geometry: BufferGeometry): BufferGeometry {
   return copy;
 }
 
+/** Hands out the instances of a batch by number. A full batch doubles its room, so nothing is ever left out. */
+export function instancesOf(mesh: BatchedMesh) {
+  const pool: number[] = [];
+  return {
+    at(index: number): number {
+      const known = pool[index];
+      if (known !== undefined) return known;
+      if (pool.length === mesh.maxInstanceCount) mesh.setInstanceCount(pool.length * 2);
+      const added = mesh.addInstance(0);
+      pool.push(added);
+      return added;
+    },
+    hideFrom(first: number): void {
+      for (const instance of pool.slice(first)) mesh.setVisibleAt(instance, false);
+    },
+  };
+}
+
 /** Defensive plants, open-ground thorns, the compost heap and its baskets, and the finds: all in one draw. */
 export function createGarden(models: Models, air: GardenAir) {
   const names = [...KINDS.flatMap((kind) => [1, 2, 3].map((stage) => `${MODEL[kind]}_${stage}`)), "ThornSpike", "CompostHeap", "CompostBasket", ...Object.values(FIND_MODEL)];
   const geometries = names.map((name) => batchable(models.prop(name)));
   const vertices = geometries.reduce((sum, each) => sum + each.getAttribute("position").count, 0);
   const indices = geometries.reduce((sum, each) => sum + (each.index?.count ?? 0), 0);
-  const mesh = new BatchedMesh(CAPACITY, vertices, indices, toonMaterial());
+  const mesh = new BatchedMesh(START_ROOM, vertices, indices, toonMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // Its bounds are worked out once, before anything stands anywhere; each instance is still culled on its own.
   mesh.frustumCulled = false;
   const ids = new Map(geometries.map((geometry, index) => [names[index] ?? "", mesh.addGeometry(geometry)] as const));
   const geometryOf = (name: string): number => ids.get(name) ?? 0;
-  const pool = Array.from({ length: CAPACITY }, () => mesh.addInstance(0));
+  const instances = instancesOf(mesh);
   const shaking = new Map<string, number>();
   const matrix = new Matrix4();
   const turn = new Quaternion();
@@ -78,8 +96,7 @@ export function createGarden(models: Models, air: GardenAir) {
   let time = 0;
 
   function put(name: string, spot: Point, angle: number, scale = 1, lift = 0, lean = 0): void {
-    const instance = pool[used];
-    if (instance === undefined) return;
+    const instance = instances.at(used);
     used += 1;
     mesh.setGeometryIdAt(instance, geometryOf(name));
     matrix.compose(at.set(spot.x, lift, spot.z), turn.setFromEuler(tilt.set(lean, angle, 0, "YXZ")), size.setScalar(scale));
@@ -153,17 +170,14 @@ export function createGarden(models: Models, air: GardenAir) {
         else shaking.set(key, left - seconds);
       }
       used = 0;
+      heap(state.compost);
+      for (const find of state.finds) put(FIND_MODEL[find.kind], find, hash(find.id, 24) * Math.PI * 2, FIND_SIZE);
       state.tiles.forEach((tile, index) => {
         plant(index, tile, state.enemies);
       });
       for (const thorn of state.thorns) bush(`thorn${thorn.id}`, squareCenter(thorn.square), stageOf("thornbush", thorn.grown), thorn.uses, hash(thorn.id, 23));
-      heap(state.compost);
-      for (const find of state.finds) put(FIND_MODEL[find.kind], find, hash(find.id, 24) * Math.PI * 2, FIND_SIZE);
       breathe(state, seconds);
-      for (let rest = used; rest < CAPACITY; rest += 1) {
-        const instance = pool[rest];
-        if (instance !== undefined) mesh.setVisibleAt(instance, false);
-      }
+      instances.hideFrom(used);
     },
   };
 }
