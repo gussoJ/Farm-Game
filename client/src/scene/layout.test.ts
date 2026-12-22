@@ -35,14 +35,15 @@ describe("the art of the farm, for every combination of land owned", () => {
     }
   });
 
-  test("covers the barn's counter with bales while the north grounds are wild, and leaves the spot to the counter once they are bought", () => {
+  test("covers the barn's counter with bales, owned north or not, until the counter has art of its own", () => {
     const counter = WORLD_OBSTACLES.find(({ kind }) => kind === "barn");
     if (!counter) throw new Error("The rules have no barn counter");
     const bales = (land: Owned) => (landPlan(land)["HayBales"] ?? []).map(boxOf).filter((box) => gapBetween(box, counter) < 0);
-    const wild = bales(HOME_ONLY);
-    expect(Math.min(...wild.map((box) => box.x - box.halfWidth))).toBeCloseTo(counter.x - counter.halfWidth, 0);
-    expect(Math.max(...wild.map((box) => box.x + box.halfWidth))).toBeCloseTo(counter.x + counter.halfWidth, 0);
-    expect(bales({ ...HOME_ONLY, north: true })).toHaveLength(0);
+    for (const land of [HOME_ONLY, { ...HOME_ONLY, north: true }]) {
+      const covered = bales(land);
+      expect(Math.min(...covered.map((box) => box.x - box.halfWidth))).toBeCloseTo(counter.x - counter.halfWidth, 0);
+      expect(Math.max(...covered.map((box) => box.x + box.halfWidth))).toBeCloseTo(counter.x + counter.halfWidth, 0);
+    }
   });
 
   test("draws the fence exactly over the rules' fence, except where the barn's front wall is the fence, and nothing across a way in", () => {

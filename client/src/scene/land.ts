@@ -204,12 +204,15 @@ function south(): { readonly ring: Plan; readonly wild: Plan } {
   return { ring: of("ring"), wild: of("wild") };
 }
 
-/** The north grounds left to themselves: long grass in the yard, haystacks, and bales where the barn's counter will stand. */
+/** The north grounds left to themselves: long grass in the yard and haystacks. */
 function north(): Plan {
   const grass = sprout(spread(GROUNDS.north, 1.5, 61).filter((spot) => clump(spot) > 0.45 && distanceToPath(spot) > 0.4 && !blocksTheWay(spot, 0.4, without("north"))), "north").wild;
   const stacks = settle([{ x: -17.6, z: -18.6, turn: 0.4 }, { x: 18.6, z: -19.4, turn: 2.1, scale: 0.85 }, { x: 3.6, z: -18.6, turn: 1.2, scale: 0.8 }], 1.25, ROAD_CLEARANCE.low, "north").wild;
-  return join(sorted(grass, ["Grass", "Grass", "Wheat_4"], 0.9, 1.4, 13), { Haystack: stacks, HayBales: [BARN_CORNER.board, BARN_CORNER.stove].map(({ x, z }, index) => ({ x, z, turn: index * 0.12 - 0.05, size: [1.9, 1.5, 0.94] })) });
+  return join(sorted(grass, ["Grass", "Grass", "Wheat_4"], 0.9, 1.4, 13), { Haystack: stacks });
 }
+
+/** Bales over the rules' barn counter, owned or not, until the counter's own models stand there. */
+const COUNTER_BALES: Plan = { HayBales: [BARN_CORNER.board, BARN_CORNER.stove].map(({ x, z }, index) => ({ x, z, turn: index * 0.12 - 0.05, size: [1.9, 1.5, 0.94] })) };
 
 /** A hedge and the odd rock outside the home fence, with gaps at the ways in. Each stretch goes when the land it stands on is bought. */
 function hedge(land: LandId): Plan {
@@ -271,7 +274,7 @@ function grown(): Wilds {
   if (wilds) return wilds;
   const [woods, paddock] = [west(), south()];
   wilds = {
-    ring: join(trees(), woods.ring, paddock.ring, BUILDINGS, lawn()),
+    ring: join(trees(), woods.ring, paddock.ring, BUILDINGS, COUNTER_BALES, lawn()),
     wild: { west: join(woods.wild, hedge("west")), east: join(east(), hedge("east")), south: paddock.wild, north: join(north(), hedge("north")) },
   };
   return wilds;
