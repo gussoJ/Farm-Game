@@ -69,8 +69,8 @@ export const customerPicture = (customer: string): string => `customer-${custome
 
 const VAN_PICTURE = "/assets/icons/van.svg";
 
-/** Pictures by path. "By noon" has no clock of its own yet, so it shows the van it must be ready for. */
-export const WISH_PICTURES: Readonly<Record<Wish, string>> = { fine: iconOf("quality-good"), early: VAN_PICTURE, feast: iconOf("feast") };
+/** Pictures by path. */
+export const WISH_PICTURES: Readonly<Record<Wish, string>> = { fine: iconOf("quality-good"), early: iconOf("clock"), feast: iconOf("feast") };
 
 export const giftPicture = (gift: Gift): string => iconOf(gift.kind === "blueprint" ? "gift-blueprint" : `seeds-${gift.seed}`);
 

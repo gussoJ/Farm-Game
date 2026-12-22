@@ -135,7 +135,7 @@ export interface WareOptions {
 }
 
 /** Icons of the things that hold blueprints. The kitchen and the fields have no model of their own. */
-const HOLDER_PICTURES: Readonly<Record<Holder, string>> = { shooter: "shooter", crossbow: "crossbow", mortar: "mortar", blunderbuss: "blunderbuss", turret: "turret", kitchen: "quickStove", field: "compost" };
+const HOLDER_PICTURES: Readonly<Record<Holder, string>> = { shooter: "shooter", crossbow: "crossbow", mortar: "mortar", blunderbuss: "blunderbuss", turret: "turret", kitchen: "stove", field: "field" };
 
 function createHolder(shelf: HTMLElement, holder: Holder, { onBuyBlueprint, onFit }: WareOptions) {
   const { group, list } = createGroup(shelf, HOLDER_NAMES[holder], HOLDER_PICTURES[holder]);

@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_DISHES, type Special } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { DISHES, SPECIAL } from "../../../shared/tuning";
-import { choiceLabel, customerOrder, customerPicture, orderChoices } from "./orderChoice";
+import { choiceLabel, customerOrder, customerPicture, orderChoices, WISH_PICTURES } from "./orderChoice";
 
 const regular = { ...NO_DISHES, soup: 2 };
 const wanted = { ...NO_DISHES, soup: 1, sauce: 1 };
@@ -64,4 +64,11 @@ describe("the customer's order being cooked", () => {
 
     expect(customerOrder(spoiled)).toMatchObject({ title: "The Miller's order", wish: "Every crop good or better: missed, so the usual pay", spoiled: true });
   });
+});
+
+test("each wish has a picture of its own, none the regular order's van", () => {
+  const pictures = Object.values(WISH_PICTURES);
+
+  expect(new Set(pictures).size).toBe(pictures.length);
+  expect(pictures).not.toContain("/assets/icons/van.svg");
 });

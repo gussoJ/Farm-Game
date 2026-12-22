@@ -173,6 +173,46 @@ function blueprint(picture) {
 }
 
 /** A rolled blueprint with a gold ribbon: what a customer leaves. */
+/** A pocket watch a few minutes before noon, for a customer who wants the order by then. */
+function clock() {
+  return canvas2d((context) => {
+    const disc = (radius, color, y = 0) => {
+      context.fillStyle = css(color);
+      context.beginPath();
+      context.ellipse(0, y, radius, radius, 0, 0, Math.PI * 2);
+      context.fill();
+    };
+    const hand = (angle, length, width) => {
+      context.save();
+      context.rotate(angle);
+      context.fillRect(-width / 2, -length, width, length + width / 2);
+      context.restore();
+    };
+    context.translate(SIZE / 2, SIZE / 2 + 8);
+    context.fillStyle = css(PALETTE.gold);
+    context.fillRect(-9, -72, 18, 14);
+    context.fillRect(-4, -62, 8, 8);
+    disc(58, PALETTE.soil, 6);
+    disc(58, PALETTE.gold);
+    context.fillStyle = CREAM;
+    context.beginPath();
+    context.ellipse(0, 0, 47, 47, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = css(PALETTE.soil);
+    for (let step = 0; step < 12; step += 1) {
+      const long = step % 3 === 0;
+      context.save();
+      context.rotate((step / 12) * Math.PI * 2);
+      context.fillRect(long ? -3 : -1.5, -43, long ? 6 : 3, long ? 10 : 6);
+      context.restore();
+    }
+    context.fillStyle = css(PALETTE.wood);
+    hand(-Math.PI / 6, 24, 8);
+    hand(-0.12, 38, 5);
+    disc(6, PALETTE.red);
+  });
+}
+
 function scroll() {
   return canvas2d((context) => {
     context.translate(SIZE / 2, SIZE / 2);
@@ -277,6 +317,9 @@ window.drawIcons = async (folder) => {
     bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
     // Brass parts for a plain stove, so it needs one underneath.
     quickStove: [merge([models.prop("Stove"), models.prop("QuickStove")]), { tilt: 0.4, turn: 0.35, roll: 0 }],
+    // The kitchen and the field, for the blueprints each can hold.
+    stove: [models.prop("Stove"), { tilt: 0.4, turn: 0.35, roll: 0 }],
+    field: [models.prop("Pumpkin_3"), { tilt: 0.3, turn: 0.4, roll: 0 }],
     marigold: [models.prop("Marigold_3"), { tilt: 0.6, turn: 0.3, roll: 0 }],
     thornbush: [models.prop("Thornbush_3"), { tilt: 0.4, turn: 0.3, roll: 0 }],
     puffball: [models.prop("Puffball_3"), { tilt: 0.35, turn: 0.3, roll: 0 }],
@@ -284,7 +327,8 @@ window.drawIcons = async (folder) => {
     branch: [models.prop("Branch"), { tilt: 0.7, turn: 0.4, roll: 0.2 }],
     mushrooms: [models.prop("Mushrooms"), { tilt: 0.35, turn: 0.3, roll: 0 }],
     crate: [models.prop("LostCrate"), { tilt: 0.5, turn: 0.5, roll: 0 }],
-    mushroom: [models.prop("MushroomPicked"), { tilt: 0.9, turn: 0.3, roll: 0 }],
+    // One as it grows, so its cap and stem show; the picked one reads as a sack this small.
+    mushroom: [models.prop("Mushroom_3"), { tilt: 0.25, turn: 0.3, roll: 0 }],
     stew: [models.prop("DishStew"), { tilt: 0.75, turn: 0, roll: 0 }],
     skillet: [models.prop("DishSkillet"), { tilt: 0.75, turn: -0.4, roll: 0 }],
     feast: [models.prop("DishFeast"), { tilt: 0.6, turn: 0, roll: 0 }],
@@ -314,6 +358,7 @@ window.drawIcons = async (folder) => {
     "quality-golden": star(true),
     coin: coin(),
     "gift-blueprint": scroll(),
+    clock: clock(),
     ...Object.fromEntries(FITTINGS.map(([name]) => [`blueprint-${name}`, blueprint(drawn[`fit-${name}`])])),
   };
   for (const [name] of FITTINGS) delete drawn[`fit-${name}`];
