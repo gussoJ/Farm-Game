@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 4, running** as the workflow `phase-4-release` (started 2026-12-20 after the polish went live; see "Step 4 as it is being run"). Change this line every time a step is finished.
+**Now at: step 5** (repair the roadmap, documents only). Step 4 is finished: phase 4 is live since 2026-12-21. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -56,16 +56,16 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 | `p2-fixes` | `phase-2` plus the fixes of all 30 review findings; the branch the first release is built on | aac11c7 plus whatever the sprint's spitter work added; at aac11c7 types and lint were clean and 1146 unit tests passed; never run in a browser |
 | `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
-| `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | **live now**, 83610ea plus the documents; 1320 unit tests |
-| `phase-4` | phase 4 rules joined with an early phase 3 | 56c6db5; step 4 joins the live `phase-3` into it first |
-| `p4-combat`, `p4-interface`, `p4-land` | the three unfinished parts of phase 4 | see `docs/handoff/phase-4-parts.md` |
-| `p4-models` | pictures, sounds and icons of phase 4 | 47116b7; finished; 1195 tests pass there |
+| `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | was live until 2026-12-21; 83610ea plus the documents |
+| `phase-4` | phases 1 to 4 | **live now**, 3f1725c plus the documents; 1562 unit tests |
+| `p4-combat`, `p4-interface`, `p4-land` | the three parts of phase 4 | finished and merged into `phase-4`; leave them |
+| `p4-models` | pictures, sounds and icons of phase 4 | merged into `phase-4`; leave it |
 | `roadmap` | every document | this branch |
 | everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
 
-**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 3 with its polish (`phase-3` at 83610ea, since 2026-12-20).
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 4 (`phase-4` at 3f1725c, since 2026-12-21).
 
-**Saves:** live farms are version 5. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+**Saves:** live farms are version 6. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
 
 **Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
 
@@ -245,13 +245,21 @@ The second critic said "not yet": (1) money is capped at the order: the van come
 
 **Step 4 as it is being run (2026-12-20, Opus).** One workflow, `phase-4-release`, in this order: (1) join the live `phase-3` into `phase-4`; (2) on `phase-4`: the six problems of the rules review, weapon blueprints, boots and belts per player (the turret's, kitchen's and field's blueprints stay the farm's; shared money and materials pay, the buyer owns it), the version 6 upgrade from version 5 as the live game writes it, and the critic's small fixes; (3) on `phase-4`: the money cap (critic point 1): choose the rule, make the simulated pairs sell by the game's own rule and within what two players can cook in a day, and weigh the prices of quality, upgrades, land, blueprints and gear again; (4) the three parts, each in its own worktree after merging the new `phase-4`, each then read by a fresh reader and repaired once (the combat reader also reads the per-player blueprints and gear); (5) join the parts and `p4-models` on `phase-4` with the wiring; (6) every check of step 1f, the draw-call bench with all land bought, play runs from day 6 (two days) and one farm from day 1 to day 10 (critic point 2); (7) a critic. So 4a, 4b, 4b2 and 4c run inside it, in a different order from the boxes below (the base comes first, as `docs/handoff/phase-4-parts.md` asks). Going live (4e) is by hand after it, like step 2. If it was cut off: `.handoff/LOCAL.md` says how to resume it; otherwise look at `git log` of `phase-4` and the `p4-` branches and carry on by hand from the first part with no commits.
 
-- [ ] **4a. Finish the three parts** (own things is now live: the parts build on `phase-3` as it is, with weapon blueprints, boots and belts per player) (track B; may run beside steps 1 to 3). `docs/handoff/phase-4-parts.md` has each part's state and brief. One agent per part, in the part's own worktree. Tell each: the last commit on the branch is unfinished, unreviewed work that was saved when its builder was cut off; read `git log phase-4..HEAD` and `git diff phase-4...HEAD` first, keep what is sound, and finish the job.
+*Changed 2026-12-21, at the owner's word, to stretch the weekly limit:* the three part readers, the three repairs and the critic run on Sonnet; one Opus agent, a new step between (4) and (5), checks the Sonnet reads and repairs and fixes what they missed itself. The builders, the join and the checks stay on Opus. Steps (1) to (3) were finished by then (the money rule: the crate pays for every dish until the day ends, commit 0aad869; prices weighed again, 8edd75d and fbe8892).
+
+- [x] **4a. Finish the three parts** (own things is now live: the parts build on `phase-3` as it is, with weapon blueprints, boots and belts per player) (track B; may run beside steps 1 to 3). `docs/handoff/phase-4-parts.md` has each part's state and brief. One agent per part, in the part's own worktree. Tell each: the last commit on the branch is unfinished, unreviewed work that was saved when its builder was cut off; read `git log phase-4..HEAD` and `git diff phase-4...HEAD` first, keep what is sound, and finish the job.
   * **Done when**, for each part: types, lint and all unit tests pass on its branch, the tree is clean, and you have looked at its pictures.
-- [ ] **4b. Read and repair each part:** one fresh reader per part, then one repair, as in section 3.
-- [ ] **4b2. Work through `docs/handoff/phase-4-review-rules.md`** on `phase-4`, as step 1e does, before the parts are joined. Its last section lists every place that keeps weapons, ammunition, water, blueprints or gear on the farm as a whole: that is the worklist for bringing own things into phase 4 (see the note at the top of `docs/handoff/phase-4-parts.md`).
-- [ ] **4c. Join** on `phase-4`, as the last section of `docs/handoff/phase-4-parts.md` says. Then `git merge --no-ff phase-3` to bring in what went live. Then types, lint, all unit tests, and two days of the play script from day 6: `PLAY_START_DAY=6 PLAY_DAYS=2 PLAY_SERVER_PORT=8864 PLAY_CLIENT_PORT=5264 npm run play` through `withbrowser.sh`. Read the log and look at five of its pictures.
-- [ ] **4d. Ask the owner question 1 of section 8 before going live,** if it is not answered yet. Without an answer, go on with the default.
-- [ ] **4e. Every check as in step 1f, a critic as in step 3d, then go live like step 2** (2a to 2g, in the worktree of `phase-4`): the old farm of 2a is made while phase 3 is the live version; push only `phase-4`; open one draft pull request, `phase-4` onto `phase-3`.
+- [x] **4b. Read and repair each part:** one fresh reader per part, then one repair, as in section 3.
+- [x] **4b2. Work through `docs/handoff/phase-4-review-rules.md`** on `phase-4`, as step 1e does, before the parts are joined. Its last section lists every place that keeps weapons, ammunition, water, blueprints or gear on the farm as a whole: that is the worklist for bringing own things into phase 4 (see the note at the top of `docs/handoff/phase-4-parts.md`).
+- [x] **4c. Join** on `phase-4`, as the last section of `docs/handoff/phase-4-parts.md` says. Then `git merge --no-ff phase-3` to bring in what went live. Then types, lint, all unit tests, and two days of the play script from day 6: `PLAY_START_DAY=6 PLAY_DAYS=2 PLAY_SERVER_PORT=8864 PLAY_CLIENT_PORT=5264 npm run play` through `withbrowser.sh`. Read the log and look at five of its pictures.
+- [x] **4d. Ask the owner question 1 of section 8 before going live,** if it is not answered yet. Without an answer, go on with the default.
+- [x] **4e. Every check as in step 1f, a critic as in step 3d, then go live like step 2** (2a to 2g, in the worktree of `phase-4`): the old farm of 2a is made while phase 3 is the live version; push only `phase-4`; open one draft pull request, `phase-4` onto `phase-3`.
+
+**How step 4 went (2026-12-21).** The workflow finished with every agent's result. On `phase-4`: the join (2665eaf), the six rules problems and per-player outfits (5b64932), the money rule and prices (fbe8892), the parts and pictures (5cff947), the checks with four fixes (1ec762a). The one Opus reader over the Sonnet reads and repairs fixed six more things, among them a held E that bought land by accident. The critic said "not yet"; `docs/PROGRESS.md` says why, what was played to answer it, and what is still weak. Then by hand: the play script's players now sell extra dishes, plant only on their own land and buy land, blueprints and gear (56de087), and an enemy pressed against the fence finds a way in (3f1725c).
+
+For the next play runs: use `PLAY_DAY_SPEED=1` for anything about money (a day takes about five and a half minutes; `PLAY_LIMIT` is in seconds and must be raised). At the default six times speed the bots have no time to cook, and the money means nothing. `PLAY_SERVER_CONFIG` names another server config, for a farm set up its own way. Only one play run at a time per worktree: Vite refuses a second.
+
+Question 1 of section 8 was put to the owner on 2026-12-20 and not answered, so its default holds: phase 4's save has no counters.
 
 ### Step 5. Repair the roadmap (documents only, in the main folder)
 
