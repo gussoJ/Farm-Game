@@ -56,6 +56,7 @@ type Header = Pick<
   | "byproducts"
   | "order"
   | "crate"
+  | "crateBonus"
   | "stoves"
   | "report"
   | "weapons"
@@ -127,10 +128,10 @@ export interface Snapshot {
 }
 
 function header(farm: Farm): Header {
-  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
+  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
   const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, finds, thorns } = farm;
   return {
-    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
     ...{ fine, compost, branches, finds, thorns },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
@@ -154,7 +155,7 @@ export function viewOf(world: World, tick: number): View {
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
-    ...(["byproducts", "order", "crate", "report", "weapons", "walls"] as const),
+    ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
     ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "finds", "thorns"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];

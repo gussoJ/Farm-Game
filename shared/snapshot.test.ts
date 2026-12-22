@@ -332,3 +332,12 @@ test("work by the second seat sends no header while its blueprints and gear stay
   expect(after.farm.tiles[5]?.watered).toBe(true);
   expect(diff(before, after, 1)?.header).toBeUndefined();
 });
+
+test("money still owed for the fine dishes in the crate reaches the client", () => {
+  const owed: World = { ...start, farm: { ...start.farm, crateBonus: 6 } };
+
+  const snapshot = diff(start, owed, 1);
+
+  expect(snapshot?.header?.crateBonus).toBe(6);
+  expect(applySnapshot(viewOf(start, 0), snapshot ?? { tick: 1 }).crateBonus).toBe(6);
+});
