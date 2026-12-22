@@ -394,6 +394,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       if (kind === "trail") glowing.emit(GLOWING.dodge, above(spot, DODGE_HEIGHT));
       else puffs.emit(kind === "dust" ? SPRINT_DUST : PUFFS.scuff, above(spot, SOIL));
     },
+    /** Straw and wood chips where a shot hit a tree, a rock, the hay or the workbench. */
+    stopped(spot: Point): void {
+      solid.emit(SOLID.straw, above(spot, SLUG_MIDDLE));
+      puffs.emit(PUFFS.scuff, above(spot, SOIL));
+    },
     /** Something arrived in someone's hands. */
     twinkle: (spot: Vector3): void => {
       glowing.emit(GLOWING.twinkle, spot);

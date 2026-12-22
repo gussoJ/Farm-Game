@@ -282,7 +282,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   function act(event: GameEvent): void {
     switch (event.type) {
       case "blocked":
-        effects.scuff(event, "scuff");
+        effects.stopped(event);
         break;
       case "shot":
         effects.combat.fired(event.slot);

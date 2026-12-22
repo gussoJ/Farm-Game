@@ -39,6 +39,7 @@ export const SOLID = {
   chunks: { colors: RIND, count: 26, from: 0.5, out: 2.6, up: 4, size: 0.17, life: 0.95, gravity: 10, kind: "lump" },
   splinters: { colors: tint(PALETTE.wood, PALETTE.soil, PALETTE.mud), count: 12, from: 0.4, out: 2.4, up: 3.6, size: 0.1, life: 0.8, gravity: 9, kind: "streak" },
   rind: { colors: RIND, count: 3, from: 0.55, out: 1.1, up: 1.8, size: 0.08, life: 0.5, gravity: 9, kind: "lump" },
+  straw: { colors: tint(PALETTE.gold, PALETTE.soil, PALETTE.wood), count: 5, from: 0.12, out: 1.3, up: 1.9, size: 0.06, life: 0.45, gravity: 8, kind: "leaf" },
   sawdust: { colors: tint(PALETTE.soil, PALETTE.gold), count: 18, from: 0.5, out: 1.6, up: 2.6, size: 0.06, life: 0.7, gravity: 7, kind: "leaf" },
   twang: { colors: LEAVES, count: 5, from: 0.06, out: 0.8, up: 0.9, size: 0.08, life: 0.4, gravity: 4, kind: "leaf" },
   mist: { colors: [between(PALETTE.blue, PALETTE.cream, 0.45), between(PALETTE.blue, PALETTE.cream, 0.7)], count: 2, from: 0.03, out: 0.35, up: 1.9, size: 0.04, life: 0.8, gravity: 7, kind: "streak" },
