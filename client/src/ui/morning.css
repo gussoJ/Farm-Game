@@ -302,6 +302,13 @@
   padding: 4px 0;
   border-top: 2px solid var(--enamel-lit);
 }
+/* The words behind a ware open over its own row, where the scrolling shelf cannot cut them off. */
+.wares li[data-card]::after {
+  top: 4px;
+  right: auto;
+  left: 48px;
+  max-width: calc(100% - 56px);
+}
 .wares li > img {
   width: 40px;
   height: 40px;

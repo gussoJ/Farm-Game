@@ -90,7 +90,7 @@ function createWare(list: HTMLElement, ware: Ware) {
   let state: Offer["state"] = "buy";
   element("img", HTMLImageElement, row).src = iconOf(ware.picture);
   setText(element(".ware-name", HTMLElement, row), ware.name);
-  setText(element(".does", HTMLElement, row), ware.does);
+  row.dataset["card"] = ware.does;
   setText(element(".cost", HTMLElement, row), String(ware.cost.price));
   setText(element(".count", HTMLElement, row), String(ware.cost.count));
   Object.assign(element(".material", HTMLImageElement, row), { src: iconOf(ware.cost.material), alt: MATERIAL_NAMES[ware.cost.material] });
