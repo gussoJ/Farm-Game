@@ -7,7 +7,7 @@ import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
 import { aSlug, playerIn, testWorld } from "./testWorld";
 import { FENCE_LINE } from "./world";
-import { HIT, LAG, PERFECT, PLAYER_MAX_HP, SHOOTER, TICK_HZ } from "./tuning";
+import { HIT, LAG, PERFECT, PLAYER_MAX_HP, ROLL, SHOOTER, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const SPOT = { x: 3, z: -5 } as const;
@@ -108,6 +108,18 @@ describe("a dodge in time on the player's screen", () => {
       expect(plain.events.map(({ type }) => type)).not.toContain("perfectDodge");
     });
   }
+});
+
+describe("a spring stock's throw", () => {
+  test("keeps a player from the hit but pays no perfect-dodge bonus", () => {
+    const start = night({ roll: ROLL.safe.from + 1, thrown: true, safe: 0, stamina: 10 });
+
+    const after = playerIn(hurtPlayers(start, [{ ...HAZARD, ...SPOT }]), 0);
+
+    expect(after.hp).toBe(PLAYER_MAX_HP);
+    expect(after.empowered).toBe(0);
+    expect(after.stamina).toBe(10);
+  });
 });
 
 describe("measuring lag", () => {
