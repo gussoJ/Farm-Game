@@ -5,6 +5,7 @@ import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
 import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
+import { ALL_ENTRANCES } from "../../../shared/world";
 import { lastEnemies, nightNews, toPointAt, waveLine } from "./night";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "night", secondsLeft: 20, ...farm } }), 0);
@@ -122,4 +123,16 @@ describe("the wave line", () => {
   test("says nothing by day", () => {
     expect(waveLine("day", tonight())).toBeNull();
   });
+});
+
+test("every way in on every piece of land is named in plain words, with an arrow roughly toward its side", () => {
+  const toward = { east: 0, south: 90, west: 180, north: -90 } as const;
+  for (const { id, side } of ALL_ENTRANCES) {
+    const tonight: NightView = { kind: "swarm", elite: null, waves: 2, next: 0, from: [id], ways: [id], warning: true, brings: [] };
+
+    const line = waveLine("night", tonight);
+
+    expect(line?.from, id).toMatch(/^From the [a-z' ]+$/);
+    expect(Math.abs((line?.angle ?? Infinity) - toward[side]), id).toBeLessThanOrEqual(45);
+  }
 });
