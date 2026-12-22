@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ClientMessage } from "../../shared/protocol";
 import { viewOf } from "../../shared/snapshot";
-import type { Player } from "../../shared/state";
+import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
 import { testWorld } from "../../shared/testWorld";
 import { FARM_HALF_SIZE, QUIET_LIMIT_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
@@ -30,7 +30,7 @@ function quiet<T extends object>(given: Partial<T> = {}): T {
 }
 
 /** A game that has joined a farm, with the test as its server, its keyboard and its screen. */
-function play(one: Partial<Player> = {}) {
+function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
   const keys = fakeWindow();
   let draw: FrameRequestCallback = () => undefined;
   vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => {
@@ -44,7 +44,7 @@ function play(one: Partial<Player> = {}) {
   const canvas = new EventTarget() as HTMLCanvasElement;
   const scene = quiet<GameScene>({ render, react });
   startGame({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, scene, audio: quiet<GameAudio>(), canvas, withBot: false, onStatus: () => undefined });
-  const view = viewOf(testWorld({ one }), 0);
+  const view = viewOf(testWorld({ one, farm }), 0);
   const join = () => {
     sockets.at(-1)?.accept();
     sockets.at(-1)?.hear({ type: "welcome", slot: 0, view });
@@ -68,6 +68,26 @@ function play(one: Partial<Player> = {}) {
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();
   expect(frame()?.land).toEqual(viewOf(testWorld(), 0).land);
+});
+
+describe("what a player owns and wears", () => {
+  const outfit = { ...NO_OUTFIT, blueprints: ["springStock" as const], fitted: { ...NO_OUTFIT.fitted, blunderbuss: "springStock" as const }, gear: ["light" as const], worn: { boots: "light" as const, belt: null } };
+  const armed = { outfit, weapons: { crossbow: 0, mortar: 0, blunderbuss: 1 }, byproducts: { ...NO_CROPS, pumpkin: 5 } };
+
+  test("the scene is given the boots, belt and weapon blueprints of the player", () => {
+    const { frame } = play({}, armed);
+
+    expect(frame()?.actors[0]).toMatchObject({ worn: outfit.worn, fits: outfit.fitted });
+  });
+
+  test("a spring stock's throw is drawn at once as a throw, not a tumble", () => {
+    const { press, frames, frame } = play({ ...IN_THE_OPEN, tool: "blunderbuss" }, armed);
+
+    press();
+    frames(2 * FRAME_MS);
+
+    expect(frame()?.actors[0]).toMatchObject({ thrown: true, rolling: false });
+  });
 });
 
 test("a key pressed long after one that moved nothing starts the walk from where the player stands", () => {

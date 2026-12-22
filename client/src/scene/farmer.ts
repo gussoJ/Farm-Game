@@ -49,6 +49,8 @@ const SPRINT = { lean: 0.28, rate: 8, dustMeters: 1.1 } as const;
 const SAFE_SHARE = (ROLL.safe.to + 1) / ROLL.ticks;
 /** A blow throws the upper body back, in radians, and it comes forward again at this rate, per second. */
 const STAGGER = { lean: 0.45, rate: 6 } as const;
+/** A spring stock's throw rocks the body back on its heels, in radians, at this rate, per second. */
+const THROWN = { lean: 0.55, rate: 14 } as const;
 /** Seconds to blend into a roll, and out of it again. */
 const ROLL_FADE = { in: 0.09, out: 0.18 } as const;
 /** The moment of the Roll clip at which the farmer rests on one knee, in seconds. */
@@ -81,6 +83,8 @@ export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
   readonly rolling: boolean;
   /** Running flat out. Optional until the game passes it. */
   readonly sprinting?: boolean;
+  /** Flung back by a spring stock: slides upright, rocked back on the heels. */
+  readonly thrown?: boolean;
 }
 
 function half(clip: AnimationClip, layer: Layer): AnimationClip {
@@ -201,6 +205,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   let tool: Tool = "seeds";
   /** How far down on the ground, from 0 to 1, how much of a crawl, and where in its stroke. */
   let prone = 0;
+  /** How far rocked back by a throw, from 0 to 1. */
+  let reel = 0;
   let crawl = 0;
   let stroke = 0;
 
@@ -215,7 +221,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean;
     for (const half of [bones.waist, bones.back]) {
       half.turn(UP, legs / 2);
       half.turn(side, lean / 2);
@@ -342,6 +348,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
 
       bend += ((chopping ? BEND.chop : helping ? BEND.help : 0) - bend) * (1 - Math.exp(-BEND.rate * seconds));
       stagger *= Math.exp(-STAGGER.rate * seconds);
+      reel += (Number(state.thrown === true && !downed) - reel) * (1 - Math.exp(-THROWN.rate * seconds));
       prone += (Number(downed) - prone) * (1 - Math.exp(-PRONE.rate * seconds));
       if (moving && downed) stroke += (speed * seconds * Math.PI * 2) / STROKE_METERS;
       const back = PRONE.middle * BODY_SCALE * prone;
@@ -364,6 +371,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       bend = 0;
       sprint = 0;
       stagger = 0;
+      reel = 0;
       tumble.reset();
     },
     dispose(): void {

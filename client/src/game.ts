@@ -45,6 +45,7 @@ const looks = (player: Player, farm: View) => {
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     // A spring stock's throw flings the farmer back without a tumble.
     rolling: roll > 0 && !player.thrown,
+    thrown: roll > 0 && player.thrown,
     dodge: rollStage(player),
     sprinting: isSprinting(player),
     safe: isSafe(player),
@@ -319,9 +320,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     walker.calm(isCalm(view));
     walker.boots(view.outfit.worn.boots);
     const predicted = walker.frame(now, solidsOf(view));
-    const { stamina, sprinting, roll, safe, rest, velocity } = predicted.state;
-    // The predicted body: where it is, how out of breath, how far into a dodge.
-    const self: Player = { ...told, stamina, sprinting, roll, safe, rest, velocity };
+    const { stamina, sprinting, roll, thrown, safe, rest, velocity } = predicted.state;
+    // The predicted body: where it is, how out of breath, how far into a dodge, and whether a spring stock threw it.
+    const self: Player = { ...told, stamina, sprinting, roll, thrown, safe, rest, velocity };
 
     const partner = client.partner();
     const at = predicted.drawn;
