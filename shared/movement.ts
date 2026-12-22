@@ -148,7 +148,8 @@ function begin(player: Player, { seq, x, z, roll, sprint, thrown }: Move): Playe
   // Refused for want of breath: the number still counts, so the client sees where it really went.
   if (!canRoll(player)) return { ...player, sprinting, moveSeq: seq, moveTicks: 0 };
   const stamina = Math.max(0, player.stamina - ROLL.cost);
-  return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, stamina, rest: STAMINA.rest };
+  // A throw cut off by leaving is still marked; this dodge is a whole one.
+  return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, thrown: false, stamina, rest: STAMINA.rest };
 }
 
 /** The latest moment a waiting move may name: TIMING.most ticks past the earliest it could start behind the move before it. */
