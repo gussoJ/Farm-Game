@@ -19,6 +19,8 @@ const KITCHEN_NEAR = 0.5;
 const FEW_SEEDS = 6;
 /** The bigger bundle the shop sells. */
 const BUY_COUNT = 5;
+/** How long a shop tab may take to answer a click, in milliseconds. */
+const TAB_MS = 5000;
 
 export interface Job {
   /** Same key, same job: no new reaction needed. */
@@ -106,15 +108,18 @@ export function seedToBuy(view: View): SeedId | null {
 export async function shop(page: Page, view: View): Promise<string | null> {
   const crop = seedToBuy(view);
   const shopPanel = page.locator("#shop");
+  // A tab that was renamed fails the run at once, instead of waiting for it forever.
+  const openTab = (name: string) => shopPanel.getByRole("tab", { name, exact: true }).click({ timeout: TAB_MS });
   if (crop) {
-    await shopPanel.getByRole("tab", { name: crop in CROPS ? "Crop seeds" : "Plants that guard" }).click();
+    await openTab("Seeds");
     const button = shopPanel.getByRole("button", { name: new RegExp(`^Buy ${BUY_COUNT} ${crop} seeds for`, "i") });
     if ((await button.count()) === 0 || !(await button.first().isEnabled())) return null;
     await button.first().click();
     return `${BUY_COUNT} ${crop} seeds`;
   }
   if (view.tech.bigCan >= TECH.bigCan.limit || view.money < TECH.bigCan.price) return null;
-  const can = shopPanel.getByRole("button", { name: /^Buy .*for 80$/ });
+  await openTab("Farm");
+  const can = shopPanel.getByRole("button", { name: new RegExp(`^Buy the Big Watering Can for ${TECH.bigCan.price}$`) });
   if ((await can.count()) === 0) return null;
   await can.first().click();
   return "the Big Watering Can";
