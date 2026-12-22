@@ -1,9 +1,10 @@
 import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
+import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, REVIVE_SECONDS, SLUG, SPITTER } from "../../shared/tuning";
+import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
 import { flightDistance, isSprung, isWeapon, shotEvents } from "../../shared/weapons";
 import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
@@ -47,7 +48,8 @@ const looks = (player: Player, farm: View) => {
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
     downed: hp === 0,
-    revive: revive / REVIVE_SECONDS,
+    // The helper is the partner, whose own things are the other seat's.
+    revive: revive / reviveTime(seatFarm(farm, 1)),
   };
 };
 

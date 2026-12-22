@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
-import { type Farm, NO_CROPS } from "../../shared/state";
+import { type Farm, NO_CROPS, NO_OUTFIT, type Outfit } from "../../shared/state";
 import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
-import { COMPOST, COMPOST_HEAP, FINDS, WALL, WELL } from "../../shared/tuning";
+import { COMPOST, COMPOST_HEAP, FINDS, GEAR_EFFECTS, REVIVE_SECONDS, WALL, WELL } from "../../shared/tuning";
 import { promptFor } from "./prompts";
 
 const square = squareAt({ x: -5.5, z: 8 }) ?? -1;
@@ -78,4 +78,17 @@ test("a find says what it is and what it gives", () => {
   expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
   expect(near("crate")).toBe(`Lost crate, ${FINDS.crateSeeds} tomato seeds`);
   expect(near("branch")).toBe("Branch, mends a wall");
+});
+
+describe("next to a downed partner", () => {
+  const medic = { ...NO_OUTFIT, gear: ["medic" as const], worn: { boots: null, belt: "medic" as const } };
+  const helping = (outfit: Outfit) => {
+    const world = testWorld({ farm: { phase: "night", outfit }, one: { x: 0, z: -3 }, two: { x: 0.5, z: -3, hp: 0, revive: 0.4 } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
+  };
+
+  test("fills the ring over the time it really takes, quicker with the medic belt", () => {
+    expect(helping(NO_OUTFIT)?.progress).toBeCloseTo(0.4 / REVIVE_SECONDS);
+    expect(helping(medic)?.progress).toBeCloseTo(0.4 / GEAR_EFFECTS.medic.seconds);
+  });
 });
