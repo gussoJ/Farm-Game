@@ -185,15 +185,6 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return GAINED[event.material];
     case "clearedTile":
       return event.seeds ? "clearedSeeds" : "clearedTile";
-    // shortcut: these combat events borrow near sounds until they get their own.
-    case "stuck":
-      return "hit";
-    case "bleeding":
-      return "interrupted";
-    case "tagged":
-      return "pinged";
-    case "thrown":
-      return "rolled";
     default:
       return event.type;
   }

@@ -18,7 +18,7 @@ const rustle = (at: number, gain: number, over = 0.18): Layer => ({ wave: "noise
 
 const named = <Name extends string>(table: Readonly<Record<Name, Sound>>) => table;
 
-/** The sounds of land, gear, blueprints, special orders and what enemies leave. */
+/** The sounds of land, gear, blueprints and what they do in a fight, special orders and what enemies leave. */
 export const LAND_SOUNDS = named({
   boughtLand: {
     note: "Land bought: a gate swings wide and a rising fanfare of three bright notes.",
@@ -88,6 +88,26 @@ export const LAND_SOUNDS = named({
     level: -26,
     carries: true,
     source: [{ wave: "noise", attack: 0.02, fall: 0.06, gain: 0.5, filter: { type: "band", at: 2200, q: 1.5 }, scatter: { count: 5, over: 0.3, spread: 0.3 } }, ...bell(1976, 0.5, 0.4, 0.5)],
+  },
+  bleeding: {
+    note: "A barbed bolt bites and holds: a short tearing rasp, then two drips.",
+    level: -28,
+    source: [{ wave: "noise", attack: 0.01, fall: 0.1, gain: 0.7, filter: { type: "band", at: [2600, 900], q: 2 } }, ...[0.14, 0.26].map((at): Layer => ({ wave: "sine", pitch: [1400, 600], at, fall: 0.06, gain: 0.45 }))],
+  },
+  tagged: {
+    note: "An enemy marked for the partner: a quick rising whistle and a clear ding, like a target lit.",
+    level: -28,
+    source: [{ wave: "sine", pitch: [900, 1600], fall: 0.08, gain: 0.5 }, ...bell(1976, 0.07, 0.35, 0.7)],
+  },
+  stuck: {
+    note: "A sticky shell clings on: a wet slap, then a fuse fizzing until it bursts.",
+    level: -27,
+    source: [{ wave: "sine", pitch: [420, 140], fall: 0.12, gain: 0.8, vibrato: { hertz: 22, depth: 0.08 } }, { wave: "noise", at: 0.08, attack: 0.05, hold: 0.35, fall: 0.2, gain: 0.25, filter: { type: "high", at: 4200 } }],
+  },
+  thrown: {
+    note: "A spring stock kicks its farmer back: the boing of a big coiled spring and a scuff of boots.",
+    level: -27,
+    source: [{ wave: "sine", pitch: [160, 480, 240], fall: 0.3, gain: 0.7, vibrato: { hertz: 14, depth: 0.18 } }, { wave: "noise", at: 0.05, fall: 0.15, gain: 0.4, filter: { type: "low", at: 700 } }],
   },
   gainedShell: {
     note: "Shell earned: a hollow clack like a nutshell, and a shine.",
