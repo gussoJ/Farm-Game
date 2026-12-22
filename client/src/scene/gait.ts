@@ -1,5 +1,5 @@
 import type { Point } from "../../../shared/state";
-import { KITCHEN } from "../../../shared/tuning";
+import { BARN, KITCHEN } from "../../../shared/tuning";
 
 /** The two ways to run. Every other direction is one of them with the legs turned. */
 export type Gait = "Run" | "Run_Back";
@@ -27,7 +27,7 @@ const STEP_SPEED = 3.2;
 
 /** Where to draw someone who is chopping. */
 export function spotAtBoard(at: Point): Point {
-  const { board } = KITCHEN;
+  const board = Math.hypot(at.x - BARN.board.x, at.z - BARN.board.z) < Math.hypot(at.x - KITCHEN.board.x, at.z - KITCHEN.board.z) ? BARN.board : KITCHEN.board;
   if (Math.abs(at.z - board.z) < AT_BOARD.level) return at;
   const side = at.x < board.x ? -1 : 1;
   if (at.z < board.z) return { x: board.x + side * AT_BOARD.behind, z: board.z - AT_BOARD.ahead };

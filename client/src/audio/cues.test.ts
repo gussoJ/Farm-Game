@@ -154,3 +154,15 @@ test("each find sounds like what it is", () => {
   expect(names({ type: "found", slot: 0, kind: "mushrooms", x: 0, z: 0 })).toEqual(["foundMushrooms"]);
   expect(names({ type: "found", slot: 0, kind: "crate", x: 0, z: 0 })).toEqual(["foundCrate"]);
 });
+
+test("what an enemy leaves sounds like what it is, and is heard from anywhere", () => {
+  const far = { ...ears, self: { x: 20, z: 20 } };
+  for (const [material, name] of [["slime", "gainedSlime"], ["feathers", "gainedFeathers"], ["shell", "gainedShell"]] as const) {
+    expect(first({ type: "gained", material, slot: null, x: -20, z: -20 }, far)).toMatchObject({ name, gain: 1 });
+  }
+});
+
+test("a cleared tile chimes only when seeds turn up", () => {
+  expect(names({ type: "clearedTile", slot: 0, tile: 80, seeds: null })).toEqual(["clearedTile"]);
+  expect(names({ type: "clearedTile", slot: 0, tile: 80, seeds: "tomato" })).toEqual(["clearedSeeds"]);
+});

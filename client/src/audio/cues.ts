@@ -1,5 +1,5 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
-import type { FindKind, GameEvent, Point, Slot, Surprise, Weapon } from "../../../shared/state";
+import type { FindKind, GameEvent, Material, Point, Slot, Surprise, Weapon } from "../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
@@ -130,6 +130,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
 
 const centered = (name: SoundName, wait: number): Cue => ({ name, wait, gain: 1, pan: 0 });
 
+const GAINED: Readonly<Record<Material, SoundName>> = { slime: "gainedSlime", feathers: "gainedFeathers", shell: "gainedShell" };
 const FOUND: Readonly<Record<FindKind, SoundName>> = { branch: "foundBranch", mushrooms: "foundMushrooms", crate: "foundCrate" };
 const SURPRISES: Readonly<Record<Surprise, SoundName>> = { twin: "pickTwin", giant: "pickGiant", golden: "pickGolden" };
 /** Steps of a major pentatonic scale, in semitones: a streak of picks climbs it, and stays at the top after. */
@@ -178,25 +179,15 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     case "found":
       return FOUND[event.kind];
-    // shortcut: phase 4 events borrow near sounds until they get their own.
-    case "boughtLand":
-    case "boughtBlueprint":
-    case "boughtGear":
-      return "bought";
     case "madeGadget":
-      return "crafted";
-    case "fitted":
-    case "wore":
-    case "chosenOrder":
-    case "gifted":
+      return "madeKit";
     case "gained":
-      return "pickedUp";
+      return GAINED[event.material];
     case "clearedTile":
-      return "harvested";
-    case "glued":
+      return event.seeds ? "clearedSeeds" : "clearedTile";
+    // shortcut: these combat events borrow near sounds until they get their own.
     case "stuck":
       return "hit";
-    // A barb's squelch; a mark's clear ping, like a player's.
     case "bleeding":
       return "interrupted";
     case "tagged":

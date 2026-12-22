@@ -1,7 +1,7 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { Point, Slot, Tool } from "../../../shared/state";
-import { KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
+import { distance, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
+import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
 import { farmerColor } from "../art/palette";
@@ -10,6 +10,7 @@ import { type Gait, gaitFor, legTurn, wrap } from "./gait";
 import { createGestures } from "./gestures";
 import { createHands, type HandsState } from "./hands";
 import { type HeldWeapon, isCrafted } from "./held";
+import type { ItemKind, Items } from "./items";
 import { createOverlay } from "./overlay";
 import { createTrail, createTumble } from "./tumble";
 
@@ -103,6 +104,14 @@ function assemble(root: Object3D, slot: Slot, wanted: (material: string) => bool
   return mesh;
 }
 
+/** What each piece of gear looks like on the farmer. */
+const GEAR_ITEMS: Readonly<Record<GearId, ItemKind>> = {
+  ...{ light: "BootLight", grippy: "BootGrippy", muddy: "BootMuddy" },
+  ...{ medic: "BeltMedic", ammo: "BeltAmmo", chef: "BeltChef", builder: "BeltBuilder" },
+};
+/** Boots sit a little below the ankle bone, and the belt a little below the hips, in meters. */
+const WORN = { boots: -0.06, belt: -0.02 } as const;
+
 const UP = new Vector3(0, 1, 0);
 const side = new Vector3();
 const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from.x);
@@ -127,6 +136,9 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     ...{ head: createOverlay(root, "Head"), arm: createOverlay(root, "LowerArmR") },
   };
   const moved = Object.values(bones);
+  const feet = ["FootL", "FootR"].flatMap((name) => root.getObjectByName(name) ?? []);
+  const hips = root.getObjectByName("Hips") ?? root;
+  const worn = { at: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
   bones.head.bone.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);
   root.rotation.order = "YXZ";
@@ -290,6 +302,17 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     },
     /** A short upper-body movement on top of whatever the legs are doing. */
     gesture: gestures.start,
+    /** Boots on both feet and a belt round the middle, if any are worn. Call after `update`. */
+    dress(items: Items, gear: Worn | undefined): void {
+      if (!gear || !root.visible) return;
+      root.getWorldQuaternion(worn.turn);
+      const put = (item: ItemKind, bone: Object3D, drop: number) => {
+        bone.getWorldPosition(worn.at).y += drop;
+        items.draw(item, worn.matrix.compose(worn.at, worn.turn, worn.size));
+      };
+      if (gear.boots) for (const foot of feet) put(GEAR_ITEMS[gear.boots], foot, WORN.boots);
+      if (gear.belt) put(GEAR_ITEMS[gear.belt], hips, WORN.belt);
+    },
     /** `source` is where food that appears in the hands came from. */
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
       const { x, z, angle, downed, chopping, helping } = state;
@@ -312,7 +335,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       if (isTrailDue(stage !== null && stage.share < SAFE_SHARE, seconds)) scuff(state, "trail");
       kickDust(state, gap, seconds);
       // Whoever works looks at their work.
-      const work = chopping ? KITCHEN.board : helping;
+      const work = chopping ? (distance(state, BARN.board) < distance(state, KITCHEN.board) ? BARN.board : KITCHEN.board) : helping;
       const aiming = isWeapon(tool) && !downed && !rolling && !state.carrying && !work;
       const wanted = work ? toward(state, work) : rolling || (moving && !aiming) ? heading : downed ? facing : angle;
       facing += wrap(wanted - facing) * (1 - Math.exp(-(rolling ? ROLL_TURN_RATE : downed ? CRAWL_TURN_RATE : TURN_RATE) * seconds));

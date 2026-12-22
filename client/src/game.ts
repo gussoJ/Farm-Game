@@ -40,6 +40,8 @@ const looks = (player: Player, farm: View) => {
   return {
     weapons: farm.weapons,
     bigCan: farm.tech.bigCan > 0,
+    fits: farm.outfit.fitted,
+    worn: farm.outfit.worn,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     // A spring stock's throw flings the farmer back without a tumble.
     rolling: roll > 0 && !player.thrown,
@@ -378,6 +380,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       aimDistance: self.aimDistance,
       tiles: view.tiles,
       land: view.land,
+      fitted: view.fitted,
+      clearing: view.clearing,
       highlight: pointing.highlight,
       target: pointing.target,
       secondsLeft: view.secondsLeft,

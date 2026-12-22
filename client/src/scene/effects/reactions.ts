@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import type { CropId, DishId, GameEvent, Point, Slot, Weapon } from "../../../../shared/state";
+import type { CropId, DishId, GameEvent, Material, Point, Slot, Weapon } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
@@ -29,6 +29,10 @@ const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 
 const BITES = 7;
 /** Drops a second off a flying tomato. */
 const DRIPS = 26;
+/** Bursts of weeds a second off a tile being cleared. */
+const WEEDS_PER_SECOND = 9;
+/** How fast a grumpy turret's shove of air goes, in meters per second. */
+const SHOVE_SPEED = 3.5;
 /** Waist height of a rolling farmer, where the safe trail is drawn, in meters. */
 const DODGE_HEIGHT = 0.6;
 /** A sprint's puff is a smaller scuff. */
@@ -219,6 +223,13 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "harvested":
         pick(event, own);
         break;
+      case "clearedTile":
+        solid.emit(SOLID.cleared, at);
+        puffs.emit(PUFFS.dust, at);
+        if (!event.seeds) break;
+        solid.emit(SOLID.seeds, at.setY(SLUG_MIDDLE));
+        glowing.emit(GLOWING.ready, at);
+        break;
       case "fed":
         solid.emit(SOLID.mulch, at);
         puffs.emit(PUFFS.dust, at);
@@ -326,6 +337,26 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "found":
         found(event);
         break;
+      case "gained":
+        glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
+        break;
+      case "glued":
+        solid.emit(SOLID.glue, above(event, SOIL));
+        break;
+      // The customer's gift is left in the crate.
+      case "gifted":
+        solid.emit(SOLID.confetti, above(KITCHEN.crate, COUNTER_TOP));
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "boughtBlueprint":
+      case "boughtGear":
+        glowing.emit(GLOWING.ready, hands(event.slot, at));
+        solid.emit(SOLID.confetti, at);
+        break;
+      case "fitted":
+      case "wore":
+        glowing.emit(GLOWING.twinkle, hands(event.slot, at));
+        break;
       case "boughtTech":
         glowing.emit(GLOWING.ready, hands(event.slot, at));
         break;
@@ -387,6 +418,24 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Pulp drips off a tomato in flight, so its arc can be followed. */
     drip: (spot: Vector3, seconds: number): void => {
       if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
+    },
+    /** Something an enemy left reached the hands. */
+    caught(spot: Vector3, material: Material): void {
+      glowing.emit(GLOWING.ready, spot);
+      if (material === "slime") solid.emit(SOLID.goo, spot);
+    },
+    /** A burst of air pushed out along `angle`, from a grumpy turret. */
+    shove(spot: Point, angle: number): void {
+      push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(SHOVE_SPEED);
+      puffs.emit(PUFFS.blast, above(spot, WALL_MIDDLE * 2), push);
+    },
+    /** Weeds fly off a tile being cleared. */
+    weeding(spot: Point, seconds: number): void {
+      if (Math.random() < WEEDS_PER_SECOND * seconds) solid.emit(SOLID.weeds, above(spot, SOIL));
+    },
+    /** Juice drips off an enemy hit by a barbed bolt. */
+    bleed(spot: Point, seconds: number): void {
+      if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, above(spot, SLUG_MIDDLE));
     },
     /** Something lying on the farm catches the light. */
     shine(spot: Point): void {

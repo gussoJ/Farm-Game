@@ -304,7 +304,7 @@ const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: num
   carrot: { model: "Carrot_Crop", size: 0.75 },
   tomato: { model: "Tomato_Crop", size: 2.2 },
   pumpkin: { model: "Pumpkin_Crop", size: 0.9 },
-  mushroom: { model: "Pumpkin_Crop", size: 0.4 },
+  mushroom: { model: "MushroomPicked", size: 1.1 },
 };
 
 /** Every crow in the air, on a crop, falling or on its way out. */

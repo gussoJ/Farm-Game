@@ -47,7 +47,7 @@ export interface GardenState {
 const stageOf = (kind: DefenseId, grown: number): Stage => (grown >= DEFENSES[kind].days ? 3 : grown <= 0 ? 1 : 2);
 
 /** The same attributes for every model, as a batch needs. */
-function batchable(geometry: BufferGeometry): BufferGeometry {
+export function batchable(geometry: BufferGeometry): BufferGeometry {
   const copy = geometry.clone();
   for (const name of Object.keys(copy.attributes)) if (!["position", "normal", "color"].includes(name)) copy.deleteAttribute(name);
   if (!copy.index) copy.setIndex(new BufferAttribute(Uint32Array.from({ length: copy.getAttribute("position").count }, (_, index) => index), 1));
