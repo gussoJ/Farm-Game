@@ -62,8 +62,13 @@ function play(one: Partial<Player> = {}) {
   const press = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
   /** How many shots the player has been shown so far. */
   const shots = () => react.mock.calls.filter(([event]) => event.type === "shot").length;
-  return { keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus };
+  return { keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
 }
+
+test("the scene is given the land the farm owns", () => {
+  const { frame } = play();
+  expect(frame()?.land).toEqual(viewOf(testWorld(), 0).land);
+});
 
 test("a key pressed long after one that moved nothing starts the walk from where the player stands", () => {
   const { keys, frames, drawn } = play(AT_FENCE);
