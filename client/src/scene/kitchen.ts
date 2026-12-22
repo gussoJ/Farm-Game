@@ -1,6 +1,6 @@
 import { Euler, Group, Matrix4, Quaternion, Vector3 } from "three";
 import { type BlueprintId, type DishCounts, distance, type Point, type Pot, STOVES } from "../../../shared/state";
-import { BARN, CHOP_SECONDS, KITCHEN, WINDMILL } from "../../../shared/tuning";
+import { BARN, CHOP_SECONDS, KITCHEN } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { createCrate } from "./crate";
 import { popScale } from "./effects/feel";
@@ -8,6 +8,7 @@ import { createFlames } from "./flames";
 import { hopMatrix, LANDED } from "./hop";
 import { createItems, DISH_ITEMS } from "./items";
 import { createKitchenSet, TORCHES } from "./kitchenSet";
+import { MILL_BIN } from "./layout";
 import { createRing } from "./ring";
 import { createStove } from "./stove";
 
@@ -18,8 +19,6 @@ const TORCH_FIRE = { y: 1.5, height: 0.9, width: 1.25 } as const;
 const DAY_FIRE = 0.8;
 /** Each cut makes the food jump a little. */
 const CHOPS_PER_SECOND = 3.2;
-/** The windmill's compost bin stands on the farm side of it, under its chute. */
-const MILL_BIN = { x: WINDMILL.x, z: WINDMILL.z + 1.9 } as const;
 /** Where the screen's prompts and rings hang over the barn's corner and the windmill's bin, in meters. */
 export const ANCHORS = {
   barnStove: { ...BARN.stove, y: 2.2 },

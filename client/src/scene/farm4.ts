@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { tileCenter } from "../../../shared/field";
 import type { Afflicted, Clearing, Farm, Material, Point, Slot, Tile } from "../../../shared/state";
 import { CLEARING, PLOT_COLUMNS, PLOT_ROWS, TILE_SIZE } from "../../../shared/tuning";
-import { PLOTS } from "../../../shared/world";
+import { HOME_ONLY, isTileOpen, PLOTS } from "../../../shared/world";
 import { isBleeding, isMarked, lasts } from "../../../shared/wounds";
 import { hash } from "../art/noise";
 import { createDrops } from "./drops";
@@ -55,9 +55,10 @@ export function createFarm4(items: Items, air: Air) {
     items.draw(kind, matrix.compose(at.set(spot.x, y, spot.z), turn.setFromEuler(euler.set(tip, yaw, 0)), size.setScalar(scale)));
   };
 
-  function weeds({ tiles, clearing }: Farm4State, seconds: number): void {
+  function weeds({ tiles, clearing, land }: Farm4State, seconds: number): void {
     tiles.forEach((tile, index) => {
-      if (!tile.overgrown) return;
+      // Land not owned is wild as a whole; weeds stand on the tiles of land that is.
+      if (!tile.overgrown || !isTileOpen(index, land ?? HOME_ONLY)) return;
       const spot = tileCenter(index);
       const pulled = clearing.find((each) => each.tile === index);
       const share = pulled ? Math.min(1, pulled.seconds / CLEARING.seconds) : 0;

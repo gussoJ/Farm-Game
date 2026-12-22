@@ -211,7 +211,7 @@ function north(): Plan {
   return join(sorted(grass, ["Grass", "Grass", "Wheat_4"], 0.9, 1.4, 13), { Haystack: stacks });
 }
 
-/** Bales over the rules' barn counter, owned or not, until the counter's own models stand there. */
+/** Bales over the rules' barn counter while the north is wild; once it is bought the kitchen draws the counter itself. */
 const COUNTER_BALES: Plan = { HayBales: [BARN_CORNER.board, BARN_CORNER.stove].map(({ x, z }, index) => ({ x, z, turn: index * 0.12 - 0.05, size: [1.9, 1.5, 0.94] })) };
 
 /** A hedge and the odd rock outside the home fence, with gaps at the ways in. Each stretch goes when the land it stands on is bought. */
@@ -274,8 +274,8 @@ function grown(): Wilds {
   if (wilds) return wilds;
   const [woods, paddock] = [west(), south()];
   wilds = {
-    ring: join(trees(), woods.ring, paddock.ring, BUILDINGS, COUNTER_BALES, lawn()),
-    wild: { west: join(woods.wild, hedge("west")), east: join(east(), hedge("east")), south: paddock.wild, north: join(north(), hedge("north")) },
+    ring: join(trees(), woods.ring, paddock.ring, BUILDINGS, lawn()),
+    wild: { west: join(woods.wild, hedge("west")), east: join(east(), hedge("east")), south: paddock.wild, north: join(north(), hedge("north"), COUNTER_BALES) },
   };
   return wilds;
 }

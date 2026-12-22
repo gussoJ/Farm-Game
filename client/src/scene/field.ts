@@ -25,7 +25,6 @@ import { QUALITY_SIZE } from "./cropLook";
 import { createCrops, LOOK } from "./crops";
 import { popScale } from "./effects/feel";
 import { soilColor, soilMaterial } from "./soilLook";
-import { createWilds } from "./wilds";
 
 const TILE_COUNT = FIELD_COLUMNS * FIELD_ROWS;
 /** How quickly soil darkens, per second. */
@@ -108,8 +107,7 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
   soil.receiveShadow = true;
   const crops = createCrops(models, soilTime);
   const highlight = frame();
-  const wilds = createWilds(models, TILE_COUNT);
-  group.add(soil, crops.group, highlight, wilds.mesh);
+  group.add(soil, crops.group, highlight);
 
   const color = new Color();
   const matrix = new Matrix4();
@@ -181,7 +179,6 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
       current.forEach((tile, index) => {
         const drawn = tiles[index];
         if (!drawn) return;
-        wilds.set(index, isTileOpen(index, land) && tile.overgrown, seconds);
         drawn.wetness += (Number(tile.watered) - drawn.wetness) * ease;
         drawn.level += (tile.soil - drawn.level) * settle;
         drawn.compost += (Number(tile.composted) - drawn.compost) * settle;
@@ -202,7 +199,6 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
       if (moved) soil.instanceMatrix.needsUpdate = true;
-      wilds.update();
       ground.needsUpdate = true;
       highlight.visible = highlighted !== null;
       if (highlighted !== null) {
