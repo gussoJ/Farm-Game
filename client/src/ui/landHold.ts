@@ -7,19 +7,20 @@ const HOLD_SECONDS = 1;
 
 /**
  * Counts a hold of E at a land's sign: the prompt's ring fills, and when it is full the land is bought, once per hold.
- * `seconds` is the time now; `isDown` whether E is held.
+ * Only a press made while the sign is up counts. `seconds` is the time now; `isDown` whether E is held.
  */
 export function createLandHold(onBuy: (land: LandId) => void) {
   let since: number | null = null;
-  let bought = false;
+  // E held over from mending or clearing beside a sign must not go on to spend the money.
+  let pressable = false;
   return (prompt: Prompt | null, isDown: boolean, seconds: number): Prompt | null => {
     const land = prompt?.land;
-    if (!isDown || !land) [since, bought] = [null, isDown && bought];
-    if (!prompt || !land || !isDown || bought) return prompt;
+    if (!prompt || !land || !isDown) [since, pressable] = [null, land !== undefined && !isDown];
+    if (!prompt || !land || !isDown || !pressable) return prompt;
     since ??= seconds;
     const progress = (seconds - since) / HOLD_SECONDS;
     if (progress < 1) return { ...prompt, progress };
-    bought = true;
+    [since, pressable] = [null, false];
     onBuy(land);
     return { ...prompt, progress: 1 };
   };
