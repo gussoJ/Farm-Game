@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
 import { EMPTY_TILE, newFarm, newPlayer, NO_CROPS, NO_DISHES, NO_SEEDS, type World } from "../../shared/state";
-import { DAY_SECONDS, KITCHEN, KITCHEN_REACH, VAN_ARRIVES } from "../../shared/tuning";
+import { DAY_SECONDS, KITCHEN, KITCHEN_REACH, LAND, VAN_ARRIVES } from "../../shared/tuning";
+import { isTileOpen } from "../../shared/world";
 import { dayJob, seedToBuy } from "./day";
 
 const world = (farm: Partial<World["farm"]> = {}): World => ({
@@ -47,5 +48,24 @@ describe("what the play script's player does by day", () => {
     const at = (secondsLeft: number) => dayJob(viewOf(world({ ...idle, secondsLeft }), 1), newPlayer(0, "Ann"))?.key;
     expect(at(DAY_SECONDS - VAN_ARRIVES - 1)).toBe("bell");
     expect(at(DAY_SECONDS - 10)).toBeUndefined();
+  });
+
+  it("plants only on land the farm owns", () => {
+    const farm = world();
+    const planted = farm.farm.tiles.map((tile, index) => (isTileOpen(index, farm.farm.land) ? { ...tile, crop: "carrot" as const, watered: true } : EMPTY_TILE));
+    const beyond = world({ tiles: planted, crops: NO_CROPS, seeds: { ...NO_SEEDS, carrot: 5 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } });
+    expect(dayJob(viewOf(beyond, 1), newPlayer(0, "Ann"))?.key ?? "nothing").not.toMatch(/^plant/);
+  });
+
+  it("goes on cooking to sell once the order is taken care of", () => {
+    const farm = world({ order: { ...NO_DISHES, soup: 1 }, crate: { ...NO_DISHES, soup: 1 }, crops: { ...NO_CROPS, carrot: 9 } });
+    expect(dayJob(viewOf(farm, 1), newPlayer(0, "Ann"))?.key).toBe("chop");
+  });
+
+  it("buys the cheapest land it has the money for, at its sign", () => {
+    const at = (money: number) => dayJob(viewOf(world({ money, crops: NO_CROPS }), 1), newPlayer(0, "Ann"));
+    expect(at(LAND.south.price)?.key).toBe("land south");
+    expect(at(LAND.south.price)?.to).toEqual(LAND.south.sign);
+    expect(at(LAND.south.price - 1)?.key).not.toMatch(/^land/);
   });
 });
