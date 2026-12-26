@@ -289,16 +289,26 @@ Question 1 of section 8 was put to the owner on 2026-12-20 and not answered, so 
 
 The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. The last sprint began the repairs: `docs/handoff/sprint/roadmap.md` says which of the 24 are applied, and `git log --oneline f5b2758..roadmap -- docs/ROADMAP.md docs/PHASE5.md` shows its commits. Do the rest, and treat what it applied as unchecked until 5d. Do not build phase 5 before this step is finished.
 
-- [ ] **5a. Apply the 24 fixes under `completeness` and `buildable` in `docs/handoff/roadmap-review.json`, each as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. The other two lists in that file are not work: `leftOutByTheWriter` is background (the line it proposes for `CLAUDE.md` is already in; do not touch `CLAUDE.md`), and `questionsForTheOwner` is replaced by 5b. Do not redesign; where a fix gives a number, use that number. Three things to know:
+- [x] **5a. Apply the 24 fixes under `completeness` and `buildable` in `docs/handoff/roadmap-review.json`, each as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. The other two lists in that file are not work: `leftOutByTheWriter` is background (the line it proposes for `CLAUDE.md` is already in; do not touch `CLAUDE.md`), and `questionsForTheOwner` is replaced by 5b. Do not redesign; where a fix gives a number, use that number. Three things to know:
   * Two of them are about timing and belong together (first of `completeness`, ninth of `buildable`): spread the first days of new things over days 6 to 60, about one new thing every three days, seasons after the first building, the long nights not before about day 60, and make the unlock test also fail when too much arrives at once.
   * The second of `completeness` changes the order phases are built in to **5, 8, 11, 6, 7, 9, 10, 12, 13, 14, 15**. The files keep their numbers; only the table and the "Needs" column change.
   * Several fixes change phase 5's list of counters before it is frozen. Do those first.
-- [ ] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
-- [ ] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
+- [x] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
+- [x] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
 - [ ] **5c2. Bring in the owner's newest words** (`docs/handoff/playtest-2026-12-21.md`, sections 2 to 4), after the 24 fixes. Change every row of the roadmap they reverse, write `docs/PHASE16.md` to `docs/PHASE20.md` in the form of the other phase files, settle the order of all phases and their save versions, and say what moved or merged. Bring the plans in line with what phase 4 really became (`docs/PROGRESS.md`).
 - [ ] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
-- [ ] **5e. Tell the owner the questions** (section 8), in plain words, each with its default.
+- [x] **5e. Tell the owner the questions** (section 8), in plain words, each with its default. Done on 2026-12-26, with the new order and the five questions about the portal.
   * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
+
+**How far step 5 is (2026-12-26, 16:05).** 5a to 5c: all 24 fixes were found in the plans; the one departure (two ribbons from day 40) has its reason in `docs/handoff/sprint/roadmap.md`; phase 6's section "5a" got a number of its own and phase 9's second vice a rule. 5c2: the order is settled and in `docs/ROADMAP.md` with its reasons, the older phase files carry their new save versions and the rules the owner reversed, and a frame was written for the five new plans (kept on this machine as `.handoff/frame-phases-16-20.md`). One author each wrote `docs/PHASE17.md`, `docs/PHASE18.md` and `docs/PHASE19.md`; they are committed as written, unread. `docs/PHASE16.md` and `docs/PHASE20.md` were still being written when the 5-hour limit came near (81%).
+
+What is left of step 5, in order:
+
+1. If `docs/PHASE16.md` or `docs/PHASE20.md` is missing, write it: the author's brief is in the saved workflow `write-phases-16-20` (see `.handoff/LOCAL.md` for where saved workflows lie), or give one agent the frame, the playtest file, the roadmap's top and the plans it stands on, and ask for the form of the other phase files.
+2. The roadmap's rows 3.1, 5.5, 8.4, 8.6 and 9.5 still say "Left out" for things phases 16, 19 and 20 now plan (a crop that tech is built from, electric things, the fence, skills in place of jackets and goggles). Bring them in line with what the five plans say, and the appendix's statuses with them.
+3. 5d: the readers. `.handoff/workflows/read-the-plans.js` has four (the 24 fixes; the owner's words; the code; whether the documents agree), at most three at a time. Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done.
+4. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
+5. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it.
 
 ### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 
