@@ -25,16 +25,18 @@ function byTheFence(along: number, side: number): Point {
   return [{ x, z: north + gap }, { x, z: south - gap }, { x: west + gap, z }, { x: east - gap, z }][side] ?? { x, z: north + gap };
 }
 
-function isFree(farm: Pick<Farm, "structures">, taken: readonly Point[], point: Point): boolean {
+function isFree(farm: Pick<Farm, "structures" | "thorns">, taken: readonly Point[], point: Point): boolean {
   const square = squareAt(point);
   if (square === null || !isBuildableGround(square, false, BUILD_CLEARANCE)) return false;
   // E reads the board, so a find there would be picked up by the same press.
   if (distance(point, NOTICE_BOARD) <= KITCHEN_REACH + FINDS.reach) return false;
-  return !farm.structures.some((each) => each.square === square) && !taken.some((each) => squareAt(each) === square);
+  // A grown thornbush is wider and taller than any find, and would hide it.
+  const built = [...farm.structures, ...farm.thorns].some((each) => each.square === square);
+  return !built && !taken.some((each) => squareAt(each) === square);
 }
 
 /** A spot for a find of this kind, or null if none turned up. */
-function spotFor(farm: Pick<Farm, "structures">, kind: FindKind, taken: readonly Point[], dice: Dice): readonly [Point | null, Dice] {
+function spotFor(farm: Pick<Farm, "structures" | "thorns">, kind: FindKind, taken: readonly Point[], dice: Dice): readonly [Point | null, Dice] {
   let now = dice;
   for (let tries = 0; tries < TRIES; tries += 1) {
     const [first, afterFirst] = roll(now);

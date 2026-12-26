@@ -6,7 +6,7 @@ import { parseClientMessage } from "./protocol";
 import { distance, EMPTY_TILE, type Farm, type Tile, type World } from "./state";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
 import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, KITCHEN_REACH, NOTICE_BOARD, SOIL, TILE_COUNT, WALL } from "./tuning";
-import { isBuildableGround, squareAt, squareCenter, tileCenter } from "./world";
+import { isBuildableGround, SQUARE_COUNT, squareAt, squareCenter, tileCenter } from "./world";
 
 const at = tileCenter(5);
 function field(farm: Partial<Farm> = {}, ...placed: readonly [number, Partial<Tile>][]): World {
@@ -99,6 +99,16 @@ test("each morning two or three things lie on free open ground, mushrooms by the
     expect(finds.length).toBeLessThanOrEqual(FINDS.most);
     expect(nextId).toBe(bareFarm().nextId + finds.length);
     for (const find of finds) expect(isBuildableGround(squareAt(find) ?? -1, false, BUILD_CLEARANCE)).toBe(true);
+  }
+});
+
+test("nothing lies on a thornbush, where the bush would hide it", () => {
+  const open = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE));
+  const thorns = open.filter((_, index) => index % 2 === 0).map((square, index) => ({ id: 1000 + index, square, grown: 2, uses: 5 }));
+  const hedged = new Set(thorns.map(({ square }) => square));
+  for (let seed = 1; seed < 200; seed += 1) {
+    const { finds } = placeFinds({ ...bareFarm(), thorns, random: seed * 7907 });
+    for (const find of finds) expect(hedged.has(squareAt(find) ?? -1)).toBe(false);
   }
 });
 
