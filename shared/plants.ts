@@ -3,8 +3,8 @@ import { stepGlue } from "./structures";
 import { strikeEnemy } from "./hits";
 import { cleared, isGuardGrown } from "./soil";
 import { distance, type Farm, type GameEvent, type Gun, type Player, type Point, type Thorn, type World } from "./state";
-import { BUILD_REACH, DEFENSES, PUFFBALL, THORN } from "./tuning";
-import { isBuildableGround, squareCenter, tileCenter } from "./world";
+import { BUILD_REACH, DEFENSES, PADDOCK_FASTER_DAYS, PUFFBALL, THORN } from "./tuning";
+import { isBuildableGround, squareCenter, tileCenter, ZONES } from "./world";
 
 const PRICK: Gun = { damage: THORN.damage, cooldown: 0, pierces: false, splash: 0, slowSeconds: THORN.slowSeconds };
 const PUFF: Gun = { damage: PUFFBALL.damage, cooldown: 0, pierces: false, splash: PUFFBALL.radius, slowSeconds: PUFFBALL.slowSeconds };
@@ -128,7 +128,17 @@ export function sowThorn(world: World, player: Player, square: number): World {
   };
 }
 
-/** Thornbushes on open ground grow a day each night, without water. */
+function inPaddock(square: number): boolean {
+  const { x, z } = squareCenter(square);
+  return ZONES.some((zone) => zone.id === "south" && x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ);
+}
+
+/** Thornbushes on open ground grow a day each night, without water. On the paddock the first night counts for more, as on its plots. */
 export function growThorns(thorns: readonly Thorn[]): readonly Thorn[] {
-  return thorns.map((each) => (each.grown < DEFENSES.thornbush.days ? { ...each, grown: each.grown + 1 } : each));
+  const { days } = DEFENSES.thornbush;
+  return thorns.map((each) => {
+    if (each.grown >= days) return each;
+    const fast = each.grown === 0 && inPaddock(each.square) ? PADDOCK_FASTER_DAYS : 0;
+    return { ...each, grown: Math.min(days, each.grown + 1 + fast) };
+  });
 }
