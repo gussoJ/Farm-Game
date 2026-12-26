@@ -1,4 +1,4 @@
-import { type BatchedMesh, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from "three";
+import { type BatchedMesh, BufferGeometry, Color, Float32BufferAttribute, type InstancedMesh, Matrix4, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { squareCenter, tileCenter } from "../../../shared/field";
 import { EMPTY_TILE, type Find, type Point, type Thorn, type Tile } from "../../../shared/state";
@@ -75,4 +75,11 @@ test("a farm with 300 glue traps shows each tray and its glue in the right color
   expect(batch.getColorAt(599, new Color())).toEqual(tint);
   items.clear();
   expect(shownIn(batch)).toHaveLength(0);
+});
+
+test("forty pies at once are all drawn: a full crate, the stoves and both pairs of hands", () => {
+  const items = createItems(models);
+  for (let pie = 0; pie < 40; pie += 1) items.draw("DishPie", new Matrix4().setPosition(pie, 0, 0));
+  const drawn = items.group.children.reduce((sum, each) => sum + ("isBatchedMesh" in each ? shownIn(each as BatchedMesh).length : "isInstancedMesh" in each ? (each as InstancedMesh).count : 0), 0);
+  expect(drawn).toBe(40);
 });

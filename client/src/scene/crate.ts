@@ -13,23 +13,20 @@ const LAYER = [
   [-0.23, 0.16],
   [0.23, 0.16],
 ] as const;
-const LAYERS = 3;
 const LAYER_HEIGHT = 0.2;
 const FLOOR = 0.1;
 const DISH_SCALE = 0.62;
-/** shortcut: more dishes than this are not drawn, revisit when an order can be bigger than twelve. */
-export const CRATE_ROOM = LAYER.length * LAYERS;
 /** Seconds between one dish and the next going into the van. */
 const LOAD_STEP = 0.09;
 /** The middle of the van's load, beyond the gateway. */
 const VAN_DOOR = new Vector3(13.9, 1.1, KITCHEN.crate.z);
 
-/** The dishes lying in the crate, oldest first, so the ones already there never move when another arrives. */
+/** The dishes lying in the crate, oldest first, so the ones already there never move when another arrives. Every dish is paid for, so every one shows: past three layers the pile rises out of the crate. */
 export function restock(lying: readonly DishId[], crate: DishCounts): readonly DishId[] {
   const inside = (dish: DishId, dishes: readonly DishId[]) => dishes.filter((each) => each === dish).length;
   const kept = lying.filter((dish, index) => inside(dish, lying.slice(0, index)) < crate[dish]);
   const added = DISH_IDS.flatMap((dish) => Array.from({ length: Math.max(0, crate[dish] - inside(dish, kept)) }, () => dish));
-  return added.length === 0 && kept.length === lying.length ? lying : [...kept, ...added].slice(0, CRATE_ROOM);
+  return added.length === 0 && kept.length === lying.length ? lying : [...kept, ...added];
 }
 
 function slot(index: number): Vector3 {

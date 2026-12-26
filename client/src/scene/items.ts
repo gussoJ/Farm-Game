@@ -8,14 +8,14 @@ import { batchable, instancesOf } from "./garden";
 
 /** Small things that move between hands, stoves, board, crate, workbench and van. */
 const KINDS = [
-  ...(["DishSoup", "DishSauce", "DishPie", "ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
+  ...(["ChoppedSoup", "ChoppedSauce", "ChoppedPie"] as const),
   ...(["Pot", "WateringCan", "BigWateringCan", "Knife", "SeedBag", "SoupTop", "SauceTop"] as const),
   ...(["Crossbow", "CrossbowII", "CrossbowIII", "CarrotBolt", "Mortar", "MortarII", "MortarIII", "TomatoShot", "WallWhole", "Turret", "SprinklerHead"] as const),
   ...(["Blunderbuss", "BlunderbussII", "BlunderbussIII", "SeedLoad"] as const),
 ] as const;
 /** Newer things, all drawn together in one batch: each kind costs no draw of its own. */
 const BATCHED = [
-  ...(["DishStew", "DishSkillet", "DishFeast", "ChoppedStew", "ChoppedSkillet", "ChoppedFeast", "StewTop", "FeastTop"] as const),
+  ...(["DishSoup", "DishSauce", "DishPie", "DishStew", "DishSkillet", "DishFeast", "ChoppedStew", "ChoppedSkillet", "ChoppedFeast", "StewTop", "FeastTop"] as const),
   ...(["DropSlime", "DropFeathers", "DropShell", "GlueTray", "GlueGoo", "ShellWall", "ShellWallCracked", "ShellWallBroken"] as const),
   ...(["FitTwinBolts", "FitBarbed", "FitSticky", "FitTriple", "FitSlugShot", "FitSpringStock", "FitRapid", "FitMarker"] as const),
   ...(["FitWatchman", "FitGrumpy", "FitSlowCooker", "RainBarrel", "Beehives"] as const),
@@ -77,7 +77,7 @@ function createBatch(models: Models) {
   };
 }
 
-/** Most of one kind at once: a full crate, both stoves and both pairs of hands. */
+/** Most of one kind at once that is not in the batch: every stove, every board and both pairs of hands. Dishes pile up in the crate without end, so they are batched. */
 const ROOM = 16;
 const PLAIN = new Color(1, 1, 1);
 

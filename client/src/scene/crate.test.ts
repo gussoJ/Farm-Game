@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { NO_DISHES } from "../../../shared/state";
-import { CRATE_ROOM, restock } from "./crate";
+import { restock } from "./crate";
 
 describe("what lies in the crate", () => {
   test("shows every dish handed over before joining", () => {
@@ -20,7 +20,9 @@ describe("what lies in the crate", () => {
     expect(restock(["pie", "soup"], NO_DISHES)).toEqual([]);
   });
 
-  test("never shows more than fit", () => {
-    expect(restock([], { soup: 40, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 })).toHaveLength(CRATE_ROOM);
+  test("shows every dish, however many were handed over, since every one is paid for", () => {
+    expect(restock([], { soup: 40, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 })).toHaveLength(40);
+    const twelve = restock([], { soup: 12, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 });
+    expect(restock(twelve, { soup: 12, sauce: 0, pie: 1, stew: 0, skillet: 0, feast: 0 })).toEqual([...twelve, "pie"]);
   });
 });
