@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 
-const HOP_SECONDS = 0.34;
+export const HOP_SECONDS = 0.34;
 const UP = new Vector3(0, 1, 0);
 const place = new Vector3();
 const turning = new Quaternion();
