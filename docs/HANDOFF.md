@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 5c2** (the plans for phases 16 to 20 and one order for all phases), then 5d and 5e, then step 6 with phase 5. Phase 4 is live since 2026-12-21, and the fix for the vanishing thornbushes since 2026-12-26 (step 4f). The owner's words of 2026-12-21 are in `docs/handoff/playtest-2026-12-21.md`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 5d** (three fresh readers over the plans for phases 16 to 20, then one repair; the list under step 5 says exactly what is left), then step 6 with phase 5. Phase 4 is live since 2026-12-21, and the fix for the vanishing thornbushes since 2026-12-26 (step 4f). The owner's words of 2026-12-21 are in `docs/handoff/playtest-2026-12-21.md`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -300,15 +300,13 @@ The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two 
 - [x] **5e. Tell the owner the questions** (section 8), in plain words, each with its default. Done on 2026-12-26, with the new order and the five questions about the portal.
   * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
 
-**How far step 5 is (2026-12-26, 16:05).** 5a to 5c: all 24 fixes were found in the plans; the one departure (two ribbons later than the fix said, now from day 54) has its reason in `docs/handoff/sprint/roadmap.md`; phase 6's section "5a" got a number of its own and phase 9's second vice a rule. 5c2: the order is settled and in `docs/ROADMAP.md` with its reasons, the older phase files carry their new save versions and the rules the owner reversed, and a frame was written for the five new plans (kept on this machine as `.handoff/frame-phases-16-20.md`). One author each wrote `docs/PHASE17.md`, `docs/PHASE18.md` and `docs/PHASE19.md`; they are committed as written, unread. `docs/PHASE16.md` and `docs/PHASE20.md` were still being written when the 5-hour limit came near (81%).
+**How far step 5 is (2026-12-26, 16:25).** 5a to 5c are done. 5c2: the order is settled and in `docs/ROADMAP.md` with its reasons; the older phase files carry their new save versions and the rules the owner reversed; one author each wrote `docs/PHASE16.md` to `docs/PHASE20.md` to one frame (kept on this machine as `.handoff/frame-phases-16-20.md`), and the roadmap's rows say what each now covers. 5d is a third done: the reader of the 24 fixes found 16 holding and 8 with something open, and all thirteen points it raised are repaired (commit 779564d). The five new plans themselves are committed as their authors wrote them: **no fresh reader has read them yet.** The 5-hour limit stood at 90% then, so the other three readers wait for its reset at 19:30.
 
 What is left of step 5, in order:
 
-1. If `docs/PHASE16.md` or `docs/PHASE20.md` is missing, write it: the author's brief is in the saved workflow `write-phases-16-20` (see `.handoff/LOCAL.md` for where saved workflows lie), or give one agent the frame, the playtest file, the roadmap's top and the plans it stands on, and ask for the form of the other phase files.
-2. The roadmap's rows 3.1, 5.5, 8.4, 8.6 and 9.5 still say "Left out" for things phases 16, 19 and 20 now plan (a crop that tech is built from, electric things, the fence, skills in place of jackets and goggles). Bring them in line with what the five plans say, and the appendix's statuses with them.
-3. 5d: the readers. `.handoff/workflows/read-the-plans.js` has four (the 24 fixes; the owner's words; the code; whether the documents agree), at most three at a time. Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done.
-4. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
-5. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it.
+1. The three readers that have not run: `.handoff/workflows/read-the-plans.js` with `args` `["owner", "code", "agree"]` (the owner's words; the code; whether the documents agree). Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done. `docs/PHASE19.md` is 170 lines where the form asks for at most 130.
+2. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
+3. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it. Phase 5's build is saved as `.handoff/workflows/build-phase-5.js`. Tell its first builder one thing the plan now says: a night on which the players killed no pest earns no Craft star.
 
 ### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 

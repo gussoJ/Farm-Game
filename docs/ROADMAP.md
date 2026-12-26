@@ -87,13 +87,13 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 |---|---|---|
 | 1.1 | exploring and gathering among the day's jobs | 12: better finds on far land, the old chest. 9: sites compete with the van for crops |
 | 1.2 | rewards by how the night went | 5: three stars. 13: trophies. Money from fighting stays small |
-| 2.3 | land unlocked by more than money | 18, 19: a new place is opened by a held night, not by money (the owner, 2026-12-21). Phase 4 still sells the home farm's four pieces. Sites (9, 10, 14) are paid in crops and work too |
+| 2.3 | land unlocked by more than money | 18: a new place is opened by a held night (the defenses win a night alone, from round 15, on a full field), not by money (the owner, 2026-12-21). 19: the moon. Phase 4 still sells the home farm's four pieces. Sites (9, 10, 14) are paid in crops and work too |
 | 2.4 | greenhouse district, orchard, research garden, livestock | 14: a greenhouse over one plot. **Left out:** the other three (whole new systems, look-alike crops, upkeep) |
 | 2.5 | an industrial area | 9: workshop. 10: machine shed. **Left out:** laboratory and storage |
-| 2.6 | places to explore | 11: nests on the farm. 12: the old chest on far land. 18, 19, 20: other places through the portal (the owner, 2026-12-21; it had been left out) |
+| 2.6 | places to explore | 11: nests on the farm. 12: the old chest on far land. 18: the portal in the north-west corner of the home farm, and travelling in the morning, both players together. 19: the moon. 20: under water, and every later place as one definition (the owner, 2026-12-21; it had been left out) |
 | 2.7 | freedom of layout | 13: decor. 14: which plot goes under glass. 10: where carts stand. Plots and stations stay fixed |
 | 2.8 | personal touches, trophies, lighting | 13 |
-| 3.1 | industrial crops | **Left out:** there is no fuel or power to grow them for |
+| 3.1 | industrial crops | 19: spark corn, the moon crop that fence posts, domes and drones are built from; nothing burns it (the owner, 2026-12-21; it had been left out for want of fuel or power) |
 | 3.4 | five quality levels | **Left out:** three stay, each readable on the plant (the direction, section 8) |
 | 3.5 | quality improves crafting and defense | 9: a golden crop at the grindstone. 12: the hard pumpkin |
 | 3.6 | mutations that change a crop | 12: three sports |
@@ -103,9 +103,9 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 4.2 | delivery contracts over days | 7 |
 | 4.3 | a kitchen that visibly develops | 9: the kitchen project |
 | 4.5 | different customers | 7: four regulars, a bulk buyer among them |
-| 4.6 | special merchants | 12: the trader, money only |
-| 5.4 | rifle | 20: a precision weapon, as the direction's section 16 also names one (the owner asked for new guns on 2026-12-21; it had been left out) |
-| 5.5 | freeze, poison, electric, ground effects | 12: frost bolt, stink shell. **Left out:** electric (no power) |
+| 4.6 | special merchants | 12: the trader, money only. 16: looks are free at the title screen and the mirror, never sold |
+| 5.4 | rifle | 20: the Mushroom Musket, a precision weapon with a windup, crafted from mushrooms and opened by home base level 4, as the direction's section 16 also names one (the owner asked for new guns on 2026-12-21; it had been left out) |
+| 5.5 | freeze, poison, electric, ground effects | 12: frost bolt, stink shell. 20: the Spark Coil, an electric weapon built from the moon's spark corn with a battery that fills by itself, and the Kelp Harpoon, which pulls (the owner, 2026-12-21; electric had been left out for want of power). **Left out:** a freeze gun, which would be a second stagger |
 | 5.8 | magazines and reloads | **Left out:** phase 2 took ammo off the screen, and a reload key adds counted messages |
 | 6.3 | resource carrier | 8: the loaded harvester |
 | 6.4 | explosive pest | 8: the bloated slug |
@@ -116,18 +116,18 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 7.6 | more enemy resistance | **Left out:** health stays modest, and the guide's own section 25 says so |
 | 7.7 | a threat budget that reads performance | 8: a worth per new kind. 6: 15% fewer after a bad night |
 | 7.9 | a director that adapts | 8: a worth per kind. 6: the easing after a bad night. **Left out:** the lean, which rounded to nothing and was never announced |
-| 8.1 | turret damage upgrades | 17: more kinds of turret, each with one job, and no cap (the owner, 2026-12-21). The scarecrow turret itself keeps its numbers and phase 4's two blueprints |
-| 8.2 | mortar turret | 17 (the owner, 2026-12-21; it had been left out). 6: the barrel, set off by a player |
-| 8.4 | a scarecrow that draws pests | 6: the guarded plot. 12: the giant pumpkin draws harvesters. **Left out:** a decoy to build, because it would draw pests with no player involved |
-| 8.6 | electric fence, sprinkler turret | 9: the valve, pests eat half as fast on wet tiles. **Left out:** the fence (power) |
-| 8.7 | drones, artillery, anti-air | 17: a defense against crows, arriving late. 20: the helicopter (the owner, 2026-12-21; they had been left out) |
+| 8.1 | turret damage upgrades | 17: three more kinds of turret, each with one job (mortar turret, bolt thrower, crow rattle), and no cap: the next of a kind costs 15% more (the owner, 2026-12-21). The scarecrow turret keeps its numbers and phase 4's two blueprints, and no kind staggers |
+| 8.2 | mortar turret | 17: the mortar turret, sold from round 11, fires only at three or more together (the owner, 2026-12-21; it had been left out). 6: the barrel, set off by a player |
+| 8.4 | a scarecrow that draws pests | 6: the guarded plot. 12: the giant pumpkin draws harvesters. 19: the star melon, which thieves mark first by the crow's own rule and which is lost if they get it. **Left out:** a decoy to build, because it would draw pests with no player involved |
+| 8.6 | electric fence, sprinkler turret | 9: the valve, pests eat half as fast on wet tiles. 19: the fence post and its wire, built from spark corn and never fed (the owner, 2026-12-21; the fence had been left out for want of power) |
+| 8.7 | drones, artillery, anti-air | 17: the crow rattle, sold from round 18, scares crows off and hurts nothing. 19: the drone, which bumps pests off their meal, and the dome, which stops what is lobbed; both come home from the moon. 20: the helicopter, built in three stages at a hangar, the first defense that hurts a crow (the owner, 2026-12-21; they had been left out) |
 | 8.8 | healing and repair stations | **Left out:** the lantern's revive (6), mushrooms and the builder belt do it with a player |
-| 8.9 | paths for every structure | 9: sprinklers get the valve. 12: hard pumpkin walls. 17: kinds of turret in place of paths; the scarecrow turret has its two blueprints |
+| 8.9 | paths for every structure | 9: sprinklers get the valve. 12: hard pumpkin walls. 17: four kinds of turret in place of paths, the new ones without blueprints; the scarecrow turret has its two blueprints |
 | 8.10 | structures that need fuel or ammo | **Left out:** no upkeep (the guide's own section 20) |
 | 9.3 | six equipment slots | **Left out:** phase 4 chose two; the direction asks only for a small number. Question 5 |
-| 9.5 | jacket and goggles | **Left out:** plain number bonuses, and no slot for them |
+| 9.5 | jacket and goggles | 16: the goggles' weak-point damage is the rank Keen eye, and a little health is the rank Grit. **Left out:** the jacket's less damage taken and knockback resistance (health stays modest), and a slot for either |
 | 9.6 | equipment sets | **Left out** while phase 4's two slots stand: a set of two is a pair bonus, which decides nothing. 7 adds two belts. Question 5 |
-| 10.1 | projects over several days | 9: the project rule |
+| 10.1 | projects over several days | 9: the project rule. 20: the hangar is a project by the same rule |
 | 10.2 | greenhouse | 14 |
 | 10.3 | orchard | **Left out:** new fruit, dishes and tree art, and upkeep |
 | 10.4 | water tower | 9 |
@@ -135,19 +135,19 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 10.6 | research laboratory | **Left out** as a building. 5: a first opens the thing, and phase 4's shop sells it |
 | 10.8 | reinforced perimeter, gates | **Left out:** the farm must not be sealable; the shell wall exists |
 | 10.9 | storage facility | **Left out:** there is no cap to raise |
-| 10.10 | buildings that grow in stages | 9, 10, 14 |
-| 11.1 | research that turns finds into unlocks | 5: firsts. 7: lifetime goals. 16: a skill tree for the farmer (the owner, 2026-12-21). 18: the home base level opens a row at a time. Still no research tree |
+| 10.10 | buildings that grow in stages | 9, 10, 14. 20: the hangar's three stages |
+| 11.1 | research that turns finds into unlocks | 5: firsts. 7: lifetime goals. 16: a skill tree for the farmer, four branches of ranks and knacks, paid in points the book counts from nights, three-star nights and firsts (the owner, 2026-12-21). 18: the home base level, counted from firsts (places held, building stages); seven of its levels open a thing. Still no research tree |
 | 11.2 | research materials | **Left out:** three materials and golden seeds |
 | 11.3 | unlocks gated by a find | 5: firsts. They open the lantern, the barrel and the long nights, and about eight more rows of the unlock table (the book shows "opened by") |
 | 12.2 | contracts over days | 7 |
 | 12.3 | major achievements | 7: lifetime goals |
-| 12.4 | achievements that unlock content | 7: belts, blueprints. 13: statues, paint |
-| 13.1 | five 20-day progression seasons | 18, 19, 20: each place is about twenty rounds, and a held place opens the next (the owner, 2026-12-21). 5: the unlock table paces what arrives at home, about one new thing every three days from day 6 to day 60 |
+| 12.4 | achievements that unlock content | 7: belts, blueprints. 13: statues, paint. 18: home base levels open a look, recipes and the hangar's sign |
+| 13.1 | five 20-day progression seasons | 18: a place is finished by its first held night, from its round 15; each place counts its own rounds and the home calendar stands still while the pair is away. 19, 20: each place is about twenty rounds, and a held place opens the next: the moon, then under water (the owner, 2026-12-21). 5: the unlock table paces what arrives at home, about one new thing every three days from day 6 to day 60 |
 | 13.2 | spring to winter | 14 |
 | 13.3 | preparing for the next season | 14: told three mornings ahead; the greenhouse |
 | 14.1 | optional endless mode | 15 |
 | 14.3 | pay by performance, records | 5: stars and bests. 15: the best rung |
-| 14.4 | endless rewards | 15: trophies, banners, sport seeds. 18: "levelling up" is a new place and a higher home base level; the home farm is never reset (the owner, 2026-12-21). **Left out:** titles, because they decide nothing |
+| 14.4 | endless rewards | 15: trophies, banners, sport seeds. 18: "levelling up" is a new place and a higher home base level; each level pays skill points through its first (16) and seven open a thing; the home farm is never reset (the owner, 2026-12-21). **Left out:** titles, because they decide nothing |
 | 15.1 | traveling merchant | 12 |
 | 15.2 | day troubles | **Left out:** chores and upkeep |
 | 15.3 | fertile soil | 12 |
@@ -156,26 +156,26 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 15.8 | stolen equipment, outbreak | 11: a nest is the outbreak. **Left out:** theft of what was built |
 | 15.9 | resource carrier | 8 |
 | 15.10 | emergency objective | 6: the night's task |
-| 16.1 | areas beyond the farm | 18, 19, 20: other places through the portal, each the size of the home farm (the owner, 2026-12-21; it had been left out). 12: far land is worth the walk |
-| 16.2 | finds only exploring gives | 12: the old chest. 10: the broken cart becomes a machine |
+| 16.1 | areas beyond the farm | 18: the portal; each place is a farm state of its own in the save, the size of the home farm, and only the place the pair is in is simulated. 19: the moon. 20: under water (the owner, 2026-12-21; it had been left out). 12: far land is worth the walk |
+| 16.2 | finds only exploring gives | 12: the old chest. 10: the broken cart becomes a machine. 18: a crop first picked in another place is sold as seed in every shop, and what is learned there is built anywhere |
 | 16.3 | minerals and components | **Left out:** three materials, in every place |
-| 16.4 | elites in exploration areas | 19, 20: each place has an elite of its own, at night. 11: the wandering elite. **Left out:** fights by day |
+| 16.4 | elites in exploration areas | 19, 20: each place has an elite of its own, at night: Old Longshot on the moon, the Big Wobble under water. 11: the wandering elite. **Left out:** fights by day |
 | 17.1 | journal with blanks | 5 |
 | 17.2 | pages for crops, recipes, gear | 5 |
 | 17.3 | pest pages with totals | 5 |
 | 17.4 | rare discoveries | 12: sports, the chest. 9: the golden roast. 8: the gold sack |
-| 18.1 | swappable specializations | 16: skills, taken back and spent again any morning. 7: hunter and botanist belts. 9: a second blueprint on one weapon |
+| 18.1 | swappable specializations | 16: each seat's own build of skills, taken back and spent again for free any morning. 7: hunter and botanist belts. 9: a second blueprint on one weapon |
 | 18.3 | stated co-op goals | 7: standing nights. 6: guard |
 | 18.4 | shared farm record | 5 |
 | 18.5 | trophy display | 13: the board's shelf |
-| 19.1 | lifetime statistics and bests | 5, with structures built and wrecked and the dearest crop or dish |
+| 19.1 | lifetime statistics and bests | 5, with structures built and wrecked and the dearest crop or dish. 18: held nights and nights lived through, each by place |
 | 19.2 | a board on the farm | 5: the book is a page of the notice board by the kitchen |
 | 20.1 | three tiers of resources | **Left out:** money and three materials (the direction, section 44; the guide, section 25) |
-| 20.3 | lasting sinks | 9, 10, 14: buildings. 12: the trader, and sport seeds on sale at every visit. 13: decor |
+| 20.3 | lasting sinks | 9, 10, 14: buildings. 12: the trader, and sport seeds on sale at every visit. 13: decor. 17: the next turret, sprinkler or wall always costs more |
 | 20.4 | no upkeep | 10: the farmhand's feed is gone. This overrules the direction's section 10 |
 | 21.1 | rewards on three time scales | 5, 7, 9 |
 | 21.2 | several goals open at once | 7: the morning's three |
-| 22.1 | new things through 30 hours | At home: new rules to day 60, the trader's last new thing on day 82, the first winter on day 64; after that 14 and 15 recombine them. 18 to 20: each place adds about twenty rounds of its own |
+| 22.1 | new things through 30 hours | At home: new rules to day 60, the trader's last new thing on day 82, the first winter on day 64; after that 14 and 15 recombine them. 18: the home calendar goes on by home rounds only, so rounds spent away push the later rows back. 18 to 20: each place adds about twenty rounds of its own |
 | 23.2 | goals and farm state within reach | 7: one goal line. 5: stars |
 | 23.3 | overview, building and quest screens | 7: the book's goal list. 9: signs. **Left out:** an overview map and a building menu, because the signs, the notice board and the book are the interface |
 | 23.4 | pest, craft and statistics screens | 5: one book, three tabs |
@@ -230,7 +230,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 2.6: Exploration areas: forests, abandoned structures, caves, enemy nests, resource-gathering spots. *Partly built; planned (see the table)*
 * 2.7: Extensive layout freedom, so farms look and work differently: crop layouts, defensive arrangements. *Partly built; planned (see the table)*
 * 2.8: Personalization: decorative buildings, fences, gates, paths, garden decorations, statues, trophies, lighting, building looks; farm .... *Partly built; planned (see the table)*
-* 3.1: Crop categories with different purposes: cooking, crafting, defensive, medicinal, industrial, rare. *Partly built; left out (see the table)*
+* 3.1: Crop categories with different purposes: cooking, crafting, defensive, medicinal, industrial, rare. *Partly built; planned (see the table)*
 * 3.2: Carrot, tomato and pumpkin differ beyond price: basic ammo, explosive ammo, walls. *Built*
 * 3.3: Mushrooms: grown in a special environment, medicinal, with poisonous or explosive varieties. *Built*
 * 3.4: Five quality levels (normal, high, exceptional, rare, mutated) driven by soil, water, fertilizer, neighbors, .... *Partly built; left out (see the table)*
@@ -278,7 +278,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 8.3: Pumpkin Wall that can be reinforced; structures take damage and need occasional repairs. *Built*
 * 8.4: Scarecrow that distracts or redirects certain enemies, especially crop raiders. *Partly built; planned in part, the rest left out (see the table)*
 * 8.5: Spike Trap placed along attack routes. *Built*
-* 8.6: Electric Fence (damages, stuns, needs energy) and Sprinkler Turret (area slow or weaken). *Planned in part, the rest left out (see the table)*
+* 8.6: Electric Fence (damages, stuns, needs energy) and Sprinkler Turret (area slow or weaken). *Planned (see the table)*
 * 8.7: Automated defensive drones, heavy artillery, specialized anti-air defenses. *Planned (see the table)*
 * 8.8: Healing stations and repair stations. *Partly built; left out (see the table)*
 * 8.9: Upgrade specializations per structure that change behavior: explosive, chemical, cluster. *Partly built; planned (see the table)*
@@ -287,7 +287,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 9.2: Mod lists: shotgun spread, knockback, crits, explosive; crossbow ricochet, bolts; mortar radius, cluster, poison, .... *Built*
 * 9.3: Six equipment slots: boots, gloves, armor, goggles, backpack, accessories. *Left out (see the table)*
 * 9.4: Farmer's Boots, Engineer's Belt and Forager's Backpack. *Built*
-* 9.5: Combat Jacket (less damage, knockback resistance) and Precision Goggles (weak-point damage, better aiming). *Left out (see the table)*
+* 9.5: Combat Jacket (less damage, knockback resistance) and Precision Goggles (weak-point damage, better aiming). *Planned in part, the rest left out (see the table)*
 * 9.6: Equipment sets with bonuses: Engineer, Hunter, Botanist. *Left out (see the table)*
 * 10.1: Permanent farm projects that take several days of investment, as main long-term goals. *Partly built; planned (see the table)*
 * 10.2: Greenhouse: special crops in controlled conditions, unusual varieties, less seasonal impact. *Planned (see the table)*
