@@ -67,7 +67,7 @@ export function instancesOf(mesh: BatchedMesh) {
       return added;
     },
     hideFrom(first: number): void {
-      for (const instance of pool.slice(first)) mesh.setVisibleAt(instance, false);
+      for (let index = first; index < pool.length; index += 1) mesh.setVisibleAt(pool[index] ?? 0, false);
     },
   };
 }

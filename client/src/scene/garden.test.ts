@@ -70,6 +70,8 @@ test("a farm with 300 glue traps shows each tray and its glue in the right color
   }
 
   expect(shownIn(batch)).toHaveLength(600);
+  // Glue drawn before the batch grew keeps its tint, as glue drawn after it has.
+  expect(batch.getColorAt(1, new Color())).toEqual(tint);
   expect(batch.getColorAt(599, new Color())).toEqual(tint);
   items.clear();
   expect(shownIn(batch)).toHaveLength(0);
