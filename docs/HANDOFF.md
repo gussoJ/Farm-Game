@@ -312,7 +312,7 @@ What is left of step 5, in order:
 
 ### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 
-In the order `docs/ROADMAP.md` gives: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15. Phase 14 (seasons) is built only after the owner says yes. Before phase 18 is built, look whether the owner has answered its five questions (section 8); without answers, build to the defaults. Every phase goes through the same recipe:
+In the order `docs/ROADMAP.md` gives: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15. Phase 14 (seasons) is built only after the owner says yes. Phase 18 is built to the five defaults, which the owner kept on 2026-12-26 (section 8). Every phase goes through the same recipe:
 
 - [ ] Read `docs/PHASEn.md` whole, and the rows about it in `docs/ROADMAP.md`. Both are in the main folder. A new code branch does not have them, so give agents their full paths.
 - [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
@@ -368,7 +368,7 @@ Each has a default, so none of them stops the work.
 1. Settled by its default: phase 4 went live without phase 5's counters, so counting starts with phase 5.
 2. Is it right that automation is built in stages on fixed spots and the farmhand is never fed? **Default:** yes, as the roadmap has it.
 3. Seasons (phase 14): build them after phase 13 has been played, or rule them out now? The greenhouse goes with them. **Default:** not built until the owner says yes.
-4. Answered on 2026-12-21: the game gets other places through a portal. Five things are still open about them, each with a default (they are questions 6 to 10 in `docs/ROADMAP.md`, put to the owner on 2026-12-26). They only need an answer before phase 18 is built:
+4. Answered on 2026-12-21: the game gets other places through a portal. Five things were open about them (questions 6 to 10 in `docs/ROADMAP.md`). **The owner answered on 2026-12-26: keep the defaults.** So these are decided:
    * The first other place: underwater or the moon? **Default:** the moon.
    * What goes through the portal? **Default:** skills, looks, weapons and boots go with the player; money, land, buildings and crops stay.
    * The home base while the pair is away: safe and still, or also attacked? **Default:** safe and still.

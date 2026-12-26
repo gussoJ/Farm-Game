@@ -1,6 +1,6 @@
 # Phase 18: the home base and the portal
 
-Built on phases 5, 17 and 8, and built fifth in the order, right before phase 19 (the order is in `docs/ROADMAP.md`). Its parts come from the owner's words of 2026-12-21 (`docs/handoff/playtest-2026-12-21.md`): the night the defenses win alone, the portal, and one home base that keeps levelling up. The five questions in section 4 of that file are not answered yet, so every rule here is built to a default and names it. This phase is two days of agent work, and it is the most expensive phase to undo (section 10). Numbers are starting values in `shared/tuning.ts`.
+Built on phases 5, 17 and 8, and built fifth in the order, right before phase 19 (the order is in `docs/ROADMAP.md`). Its parts come from the owner's words of 2026-12-21 (`docs/handoff/playtest-2026-12-21.md`): the night the defenses win alone, the portal, and one home base that keeps levelling up. The owner answered the five questions in section 4 of that file on 2026-12-26: keep the defaults. Every rule here names the default it rests on. This phase is two days of agent work, and it is the most expensive phase to undo (section 10). Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** the morning after its defenses first win a night alone, a pair can say why the stones woke; it goes through within two rounds; and when it comes home the farm is as it left it, to the last seed.
 
@@ -107,7 +107,7 @@ This is the real cost of a second place. Today the world is module constants. Co
 
 ## 10. Hard to undo, and what is measured first
 
-* **Which list a thing is on.** Moving money, materials or ammunition to the other list later rewrites every save and takes something from somebody. The owner's answer to question 2 is wanted before step 2.
+* **Which list a thing is on.** Moving money, materials or ammunition to the other list later rewrites every save and takes something from somebody. The owner kept the default of question 2 on 2026-12-26.
 * **The held rule and its full field:** a portal that opened cannot close again. **The spot:** things are moved off it once. **The level's count and its rows,** once a farm has them, and the names of the keys and of the firsts.
 * **Before step 1:** section 2's simulation. **Before step 2:** the split and join test on real saves of every version, and the two storage limits. **Before step 3:** the server's time for one journey against the 50 ms of a tick, the size of the welcome, the client's time to build a scene again, and its memory after ten journeys.
 

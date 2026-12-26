@@ -18,7 +18,7 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 16 | The farmer: a skill tree with points for each player, and looks | 5 | planned |
 | 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
-| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 17, 8 | planned; five questions for the owner, each with a default |
+| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
 | 19 | The first other place: the moon | 18 | planned |
 | 11 | Nests and kings: nest builder, Mole King, Nest Mother, wandering elite | 8 | planned |
 | 6 | Nights that differ: rain, fog, wind, lantern, barrel, night tasks, easing after a bad night | 5 | planned |
@@ -211,7 +211,7 @@ Ids marked planned that pointed at the earlier phase 5 plan have moved: 3.9 to 9
 9. Can a pair go back and forth freely, or must it stay until the new place is finished? **Default:** freely, in the morning.
 10. Does the first portal open at a fixed round, or when the defenses hold a night alone? **Default:** when they hold one night with neither player hurting an enemy, from round 15 on.
 
-Questions 6 to 10 only need an answer before phase 18 is built. Until then the plans rest on the defaults.
+**Answered by the owner on 2026-12-26: keep all five defaults.** So the moon is first; skills, looks, weapons and boots travel while money, land, buildings and crops stay; the home base is safe and still while the pair is away; the pair goes back and forth freely in the morning; and the portal opens with the first held night, from round 15 on.
 
 Not checked: except for the draw calls and triangles above, no number in this roadmap was simulated or measured. The prices in the plans of phases 7, 9, 10, 12 and 13 were written before phase 4's money rule (the crate pays for every dish, land costs 600 to 2400), so each of those phases weighs its prices against the simulated pairs when it is built. Phases 3 and 4 were read from their documents and from the rules of phase 4 (land, prices, save version), not played.
 
