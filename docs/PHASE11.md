@@ -1,6 +1,6 @@
 # Phase 11: nests and kings
 
-Built on phase 8, third in the order (`docs/ROADMAP.md`) and before phase 6. Nothing here uses phase 10. The nest builder and the two elites come from the earlier phase 5 plan; the nesting night and the wandering elite come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
+Built on phase 8, after phases 18 and 19 in the order (`docs/ROADMAP.md`) and before phase 6. Nothing here uses phase 10. The nest builder and the two elites come from the earlier phase 5 plan; the nesting night and the wandering elite come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** on day 50 no two nights of a week read alike, and each elite asks for a plan the pair had to talk about.
 
@@ -30,7 +30,7 @@ On one ordinary night in ten, an elite the farm has already beaten walks in with
 
 * From day 30 two of the new kinds can share a night (phase 8 says the same day). From day 40 two night cards can (phase 6).
 * Nights grow by combinations up to day 60, then stay. Health stops growing at day 20.
-* After that the only way up is the long nights of phase 15, and a pair has to ask for those.
+* After that the ways up are the other places (phases 18 to 20) and the long nights of phase 15, and a pair has to ask for those.
 
 ## 5. What the player sees
 
@@ -42,7 +42,7 @@ On one ordinary night in ten, an elite the farm has already beaten walks in with
 
 * A nest is an enemy that does not move: it is sent once and then only when its health changes.
 * Small slugs and nests get the blob shadow (`client/src/scene/blobShadows.ts`), not a cast one. Whatever does cast a shadow counts as two draws in the budget.
-* Version 9. The new lists start empty.
+* Version 13. The new lists start empty.
 * Four new bodies: the builder, the nest, and the two elites, which are a bigger mole and a bigger builder with one added piece each (a crown, a shield).
 
 ## 7. Order, each step can go live alone
@@ -55,6 +55,6 @@ On one ordinary night in ten, an elite the farm has already beaten walks in with
 ## 8. Not in phase 11
 
 * Elites or any fight by day. No enemy exists by day, and cooking stays calm.
-* Elites met outside the fence. Players never leave the farm.
+* Elites met outside the fence at home. Other places have an elite of their own, at night (phase 19).
 * Stronger copies of old pests, or a night where every pest resists more.
 * Giant bosses. An elite is a new pattern on a body the pair already knows.

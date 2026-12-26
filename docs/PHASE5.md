@@ -75,7 +75,7 @@ One screen with three tabs. It opens from the morning screen, or with E at the *
 
 Version 7. Steps add only fields with empty defaults, filled in on opening the way `withPhase2` does in `shared/migrate.ts`. The old save is kept as before.
 
-If the owner agrees (question 1 in `docs/ROADMAP.md`), the counters of section 1 go into phase 4's save, version 6, before phase 4 goes live, so no day played on phase 4 goes uncounted. They add fields and change no rule. Without a yes, counting starts here.
+Counting starts here. The owner was asked on 2026-12-20 whether the counters might ride in phase 4's save and did not answer, and phase 4 went live without them. So rounds played on phase 4 before this goes live are not counted; an old farm gets what section 1 says it can prove.
 
 ## 6. Order, each step can go live alone
 
@@ -86,7 +86,7 @@ If the owner agrees (question 1 in `docs/ROADMAP.md`), the counters of section 1
 ## 7. Not in phase 5
 
 * Goals and contracts (phase 7), trophies on the notice board (phase 13).
-* A research tree or a laboratory. A first opens the thing, and the shop of phase 4 still sells it.
+* A research tree or a laboratory. A first opens the thing, and the shop of phase 4 still sells it. The farmer's own skill tree is phase 16, which reads this phase's counters for its points.
 * Kill counts or totals in the HUD.
 * More counters "in case". A feature that needs one adds it when it ships.
 

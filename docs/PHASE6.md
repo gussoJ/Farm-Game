@@ -21,8 +21,8 @@ From day 12, one night in two has one card, named at dusk with the night's kind.
 
 Placed like walls, with key 4, during the day or at dusk.
 
-* **Lantern** (20 money, or 1 slime at the bench). In the shop from the farm's first night card. Lights 6 m: it clears fog there, and reviving in its light takes 1 s instead of 2. Nothing else. Light does not touch crows: four lanterns would light every home tile and take the thief out of the game. At most 6.
-* **Explosive barrel** (3 pumpkin seeds and 1 shell at the bench). Its recipe appears with the farm's first shell. Only a player's shot sets it off, or a beetle that charges into it, which turns the beetle over. 3 m, 60 damage to enemies, 40 to walls, 20 to players. Placing it is the whole decision. At most 4.
+* **Lantern** (20 money, or 1 slime at the bench). In the shop from the farm's first night card. Lights 6 m: it clears fog there, and reviving in its light takes 1 s instead of 2. Nothing else. Light does not touch crows: four lanterns would light every home tile and take the thief out of the game. No cap (the owner, 2026-12-21): each next lantern costs half again as much as the last (20, 30, 45, ...).
+* **Explosive barrel** (3 pumpkin seeds and 1 shell at the bench). Its recipe appears with the farm's first shell. Only a player's shot sets it off, or a beetle that charges into it, which turns the beetle over. 3 m, 60 damage to enemies, 40 to walls, 20 to players. Placing it is the whole decision. No cap; each one costs its shell.
 
 ## 3. A task for the night
 
@@ -42,24 +42,24 @@ After a night of one star or none, the next night is planned with 15% fewer enem
 
 From day 53, one more ordinary kind of night, made from built parts: heavy in spitters (the Crossfire and Screen squads), and its puddles last as long as on a rain night. No new body and no damage over time. It is the guide's infestation night for a pair that never asks for a long night.
 
-## 5a. What the player sees
+## 6. What the player sees
 
 * The forecast stays one line: kind, cards, first way in, then the task. "A swarm tonight, in fog, from the east gate. Guard plot C." With two cards: "in rain and wind". Nothing else is ever added to it.
 * Rain: drops, darker ground, shining puddles. Fog: shapes. Wind: grass and smoke lean, and a small flag on the clock shows the side.
 * A lantern's pool of light on the ground shows its 6 m.
 
-## 6. Over the network
+## 7. Over the network
 
 * Tonight's cards and task are made at dusk with the night and saved with it: two fields on the saved night. They travel in the `cards` part of the slow part (phase 5), because they change once a day. The night view in the header does not grow.
 * Wind drift lives in `shared/`, so a player's own mortar shot is predicted with it.
 * Fog is drawn by the client.
 * Lanterns and barrels are structures and travel like walls.
 
-## 7. Saves
+## 8. Saves
 
-Version 10. Old nights have no cards and no task. One more counter in the book: `tasksKept`.
+Version 14. Old nights have no cards and no task. One more counter in the book: `tasksKept`.
 
-## 8. Order, each step can go live alone
+## 9. Order, each step can go live alone
 
 1. **Rain and wind.**
 2. **Fog and the lantern.**
@@ -67,13 +67,12 @@ Version 10. Old nights have no cards and no task. One more counter in the book: 
 4. **The tasks, and the easing after a bad night.**
 5. **The infestation night.**
 
-## 9. Not in phase 6
+## 10. Not in phase 6
 
 * Nights where every pest is faster or tougher. Those are numbers, not rules.
 * Poison ground that hurts (it comes as a twist in phase 15). The infestation night only makes puddles last.
 * **Thorn fence and slime trap:** phase 3's thornbush and phase 4's glue trap already do them.
-* **Electric fence:** it needs a power system, which is a lot of rules for one wall.
-* **A mortar turret, a seed cannon, drones:** structures that fight alone.
+* **Electric fence, a mortar turret, a seed cannon, drones:** not here. More kinds of turret are phase 17, and what the other places bring home is phases 19 and 20.
 * **Healing or repair stations:** the lantern's quick revive, phase 3's mushrooms and phase 4's builder belt already do it, and a station would do it without a player.
 
 It costs about 3 draw calls: lanterns and barrels as one batch each, rain as one.

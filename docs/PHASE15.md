@@ -2,6 +2,8 @@
 
 Built on phases 6 and 11; its pay uses phases 12 and 13. It is the guide's endless mode (`docs/LONGTERM.md`, section 14), on the farm the pair already has. Numbers are starting values in `shared/tuning.ts`.
 
+**To be looked at again before it is built,** once phase 19 has been played. Since the owner's words of 2026-12-21 a farm's defenses may win a night alone (phases 17 and 18), and a rung climbed by turrets proves nothing. The likely change is small: on a long night only what the players themselves do counts toward its two stars, or the place's defenses stand down for it. Until that look, the plan below stands as written.
+
 **The test for this phase:** a pair that has finished everything still loses rungs and tries again, and a pair that never asks for a long night never meets one.
 
 ## 1. Asking for one
@@ -43,7 +45,7 @@ A rung carries up to three of the twists it has reached, always the newest, the 
 
 ## 5. Over the network and in the save
 
-* `rung` on the farm, the best rung in the book. Version 17. The ticks are not saved.
+* `rung` on the farm, the best rung in the book. Version 21. The ticks are not saved.
 * No more bodies than today's nights, so snapshots and frame rate stay inside what was measured for them.
 
 ## 6. Order, each step can go live alone

@@ -2,7 +2,7 @@
 
 Built on phases 8 and 9. The saboteur, the harvest cart and the robot farmhand come from the earlier phase 5 plan, where the machines were rows in the shop; the lean that stood here is cut (section 3). Numbers are starting values in `shared/tuning.ts`.
 
-**The test for this phase:** machines take a chore off every morning, no night is won by building alone, and no morning is only chores.
+**The test for this phase:** machines take a chore off every morning, a night with a saboteur is never won by building alone, and no morning is only chores.
 
 ## 1. The saboteur (from day 34)
 
@@ -41,7 +41,7 @@ What a saboteur night does get is a task, by phase 6's rule: no machine stays st
 ## 5. Over the network and in the save
 
 * Carts and the farmhand are structures with a plot. The farmhand is one more moving body, by day only, when no enemies are about.
-* Version 13. The shed is in `projects`, at stage 0 on old farms.
+* Version 17. The shed is in `projects`, at stage 0 on old farms. Each finished stage raises the home base level by one (phase 18).
 * Three new bodies to model: the weasel, the cart, the farmhand. The shed's lean-to is the only new building piece.
 
 ## 6. Order, each step can go live alone
@@ -54,7 +54,7 @@ What a saboteur night does get is a task, by phase 6's rule: no machine stays st
 
 * Feeding, fuel, ammo or materials to keep anything running.
 * Pests that carry off what was built. The saboteur stops things; it does not steal them.
-* **Drones, artillery, anti-air, a mortar turret:** turrets never win alone, and crows stay the thing turrets cannot hit.
-* Damage upgrades for the turret. Its poise stays 0 on purpose; phase 4's blueprints give it its choice.
+* **Drones, artillery, anti-air, a mortar turret:** not here. Phase 17 has the kinds of turret, phase 20 the helicopter.
+* Damage upgrades for the scarecrow turret. Its poise stays 0 on purpose; phase 4's blueprints give it its choice, and phase 17 adds other kinds beside it.
 * Fertilizer dispensers, planters apart from the farmhand, processing machines.
 * A lean of any kind (section 3).

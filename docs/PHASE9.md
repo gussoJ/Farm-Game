@@ -13,7 +13,7 @@ Built on phases 5 and 7. The buildings come from `docs/LONGTERM.md`; the sprinkl
   * **days of work.** Once money and crops are paid, the building grows by one day each time the van leaves with a full order. A missed order delays a stage and costs nothing.
 * Nothing is paid in dishes, so a site never adds cooking. Nothing is owed after a stage is done: no upkeep, ever.
 * One stage is in work at a time on the whole farm, the first that was paid up.
-* Each stage adds to the building, with scaffolding while it is in work, and each finished stage adds one rule.
+* Each stage adds to the building, with scaffolding while it is in work, and each finished stage adds one rule. Each finished stage also raises the home base level by one (phase 18).
 
 | Stage | Money | Crops | Days of work | Also |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ The three buildings cost 4,200 money. Phase 4's shop holds about 4,000, bought o
 
 1. **The rack.** Blueprints can be changed at dusk as well as in the morning, once the forecast is known.
 2. **The grindstone.** At dusk a golden crop can be ground into one weapon's ammo, with E at the bench and the weapon in hand: a carrot for the crossbow, a tomato for the mortar, a pumpkin for the blunderbuss. Until dawn that weapon works one level higher. A weapon at level 3 takes double poise with its shots instead. One weapon a night.
-3. **The second vice.** Each player fits their own blueprint to the weapons they carry, instead of one for the farm. The turret, the kitchen and the field still hold one each. Open: since the owner's decision on own things (`docs/ROADMAP.md`), a weapon blueprint already belongs to the player who bought or earned it, so this stage needs another rule before it is built.
+3. **The second vice.** Each player picks one weapon they carry to hold both of its blueprints at once: twin bolts that are barbed, three small sticky shells, a heavy ball with the spring stock's kick, or a rapid marker. The pick is changed like any blueprint (in the morning, or at dusk once the rack stands). Every other weapon, the turret, the kitchen and the field still hold one. (The stage's first rule, a blueprint each, came true earlier with the owner's decision on own things, so it was replaced on 2026-12-26.)
 
 ## 4. Kitchen, where it stands (sign from day 40, opened by the first contract kept)
 
@@ -54,7 +54,7 @@ Leftovers still vanish at the end of the day. No stage keeps a dish overnight, a
 ## 6. Over the network and in the save
 
 * `projects`: for each site the stage reached and what has been paid. It is the `projects` part of the slow part (phase 5), sent alone when a payment or a day of work changes it. A building stage belongs to the farm, so both players have it.
-* Version 12. Old farms have every site at stage 0, and keep their sprinklers as they are.
+* Version 16. Old farms have every site at stage 0, and keep their sprinklers as they are.
 * Art: one merged model per building, so three draw calls in all. Each stage is one more kit piece on the stage before, nine pieces from the CC0 packs. That is the biggest art job since the kitchen, which is why each building is its own step and why the roadmap counts this phase as two days.
 
 ## 7. Order, each step can go live alone

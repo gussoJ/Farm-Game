@@ -65,7 +65,7 @@ A golden seed can be grown as a giant pumpkin instead of as its crop. It takes o
 ## 6. Over the network and in the save
 
 * Today's card is in the `cards` part and the trader's stock is the `stock` part of the slow part (phase 5). A sport is one flag on a tile.
-* Version 14. Old tiles have no flag.
+* Version 18. Old tiles have no flag.
 * Art: the van's second paint, three plant variants, the chest. About 2 draw calls.
 
 ## 7. Order, each step can go live alone
@@ -81,5 +81,5 @@ A golden seed can be grown as a giant pumpkin instead of as its crop. It takes o
 * A wandering animal, livestock.
 * A currency of the trader's own. Money stays the main currency.
 * Five quality levels, soil types, industrial crops, more crops that behave like the ones there are.
-* Electric weapons: there is no power on the farm.
-* Land beyond the fence, caves, minerals. The world stays 64 by 56 m, and there are three materials.
+* Electric weapons: not here. What the other places bring home is phases 19 and 20.
+* More land at home, caves, minerals. Other places are phases 18 to 20, and there are three materials everywhere.
