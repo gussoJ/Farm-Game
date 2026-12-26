@@ -109,6 +109,8 @@ test("nothing lies on a thornbush, where the bush would hide it", () => {
   for (let seed = 1; seed < 200; seed += 1) {
     const { finds } = placeFinds({ ...bareFarm(), thorns, random: seed * 7907 });
     for (const find of finds) expect(hedged.has(squareAt(find) ?? -1)).toBe(false);
+    // Half the open ground is hedged, and still the morning brings what it promises.
+    expect(finds.length).toBeGreaterThanOrEqual(FINDS.least);
   }
 });
 

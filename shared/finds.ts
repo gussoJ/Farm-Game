@@ -6,7 +6,7 @@ import { FENCE_LINE, isBuildableGround, SQUARE_COUNT, squareAt, squareCenter } f
 
 const KINDS: readonly FindKind[] = ["branch", "mushrooms", "crate"];
 const CROP_IDS: readonly CropId[] = ["carrot", "tomato", "pumpkin"];
-/** Tries per find before giving up on it. Nearly every square of open ground is free, so this is plenty. */
+/** Random tries per find. On a bare farm about one find in a few hundred misses them all; then the squares are gone through in order. */
 const TRIES = 20;
 
 type Dice = Pick<Farm, "random">;
@@ -45,7 +45,14 @@ function spotFor(farm: Pick<Farm, "structures" | "thorns">, kind: FindKind, take
     const point = kind === "mushrooms" ? byTheFence(first, Math.floor(second * 4)) : squareCenter(Math.floor(first * SQUARE_COUNT));
     if (isFree(farm, taken, point)) return [point, now];
   }
-  return [null, now];
+  // A farm hedged with thornbushes can miss every try. Then the next free square after one last roll takes it.
+  const [start, after] = roll(now);
+  const from = Math.floor(start * SQUARE_COUNT);
+  for (let step = 0; step < SQUARE_COUNT; step += 1) {
+    const point = squareCenter((from + step) % SQUARE_COUNT);
+    if (isFree(farm, taken, point)) return [point, after];
+  }
+  return [null, after];
 }
 
 /** This morning's finds. Takes random numbers and ids. */
