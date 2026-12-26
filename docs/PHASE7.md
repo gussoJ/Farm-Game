@@ -1,6 +1,6 @@
 # Phase 7: something to aim for
 
-Built on phase 5's counters. Daily challenges come from the earlier phase 5 plan; contracts, regulars and lifetime goals come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
+Built on phase 5's counters and phase 6's tasks. Daily challenges come from the earlier phase 5 plan; contracts, regulars and lifetime goals come from `docs/LONGTERM.md`. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** every morning shows three open goals of different lengths, and at least once a week a pair plants or fights differently for one of them.
 

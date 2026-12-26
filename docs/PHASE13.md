@@ -1,6 +1,6 @@
 # Phase 13: a farm of your own
 
-Built on phases 5, 7 and 12. All of it comes from `docs/LONGTERM.md`, except the weathervane, flags and barn paint, which the earlier phase 5 plan gave for every tenth page of the farm book. Numbers are starting values in `shared/tuning.ts`.
+Built on phases 5, 7, 9, 10 and 12. All of it comes from `docs/LONGTERM.md`, except the weathervane, flags and barn paint, which the earlier phase 5 plan gave for every tenth page of the farm book. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** two farms on day 60 can be told apart in one screenshot, at 60 frames a second on integrated graphics.
 
@@ -40,6 +40,7 @@ The notice board by the kitchen gets a shelf. One small trophy for each elite fi
 
 * One batch per kind of decor: at most 7 draw calls for everything placed, 1 for the trophies, 3 for the fixed earned pieces.
 * Decor gets the blob shadow (`client/src/scene/blobShadows.ts`), not a cast one. Whatever does cast a shadow (buildings, carts, the farmhand) is counted at two draws in the budget.
+* The blob shadow pool is fixed at 58 today (`CAPACITY` in `client/src/scene/blobShadows.ts`) and `put` returns without drawing when it is full. In step 1 it grows by doubling, as the garden's batch does, and decor's shadows are put in last, after everything that moves, so a crow's or a shell's shadow is never the one dropped. A test places 120 pieces on a raid night and counts every shadow.
 * About 170 draw calls are in use today. With every phase in, the game should stay under 220 on its busiest night. No figure in this roadmap was measured, so this step ends with a count on integrated graphics, with 40 and with 120 pieces placed.
 
 ## 5. Over the network and in the save

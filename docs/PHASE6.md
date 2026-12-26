@@ -26,10 +26,10 @@ Placed like walls, with key 4, during the day or at dusk.
 
 ## 3. A task for the night
 
-From day 20, one night in four has a task, named at dusk. Phase 6 has four tasks; phases 10 and 11 add one each. There is never more than one a night, and it is always paid the same way: a kept task is the night's third star, in place of Craft (phase 5).
+From day 20, one night in four has a task, named at dusk. Phase 6 has four tasks; phases 10 and 11 add one each. There is never more than one a night, and it is always paid the same way: a kept task is the night's third star, in place of Craft (phase 5). A task kept on a night in which neither player damaged an enemy gives no star, so a held night (phase 18) keeps its two.
 
 * **Guard.** At dusk a ribbon goes up on the plot with the most worth ripening in it. That night crows mark there first and greedy slugs count its crops double. The task is kept if no crop of that plot is lost.
-* **Two ribbons** (after day 40). Ribbons go up on two opposite plots. Kept if neither loses a crop.
+* **Two ribbons** (from day 54). Ribbons go up on two opposite plots. Kept if neither loses a crop.
 * **Turn a beetle over,** only on a night whose plan holds a beetle, and **shoot a crow down while it carries,** only on a night with crows. Both were daily challenges in phase 7; the night is planned at dusk, so only a dusk task can know they can be met.
 * From phase 10, on a night with a saboteur: no machine stays stopped longer than 10 s. From phase 11, on a nesting night: no nest lets out more than three. Phase 11 is built before this phase, so the nesting night's task line arrives with this step.
 * Not on an elite night. Guard and the ribbons not when no plot holds at least 4 crops.

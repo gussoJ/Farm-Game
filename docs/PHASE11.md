@@ -11,7 +11,7 @@ It walks to the quietest spot at least 10 m from both players and builds a nest 
 * Worth 6: the builder, the nest and its four, so a night holds no more bodies than it was counted for. Small slugs count as eaters.
 * New squad, *Brood:* a builder behind a battering ram. Worth 11.
 * **Nesting night** (from day 42, opened by the first nest broken), a new kind of night: two builders come with the opening wave, on opposite sides. Its task (phase 6's rule, so the third star): no nest lets out more than three. The task line arrives when phase 6 is built; until then a nesting night has no task.
-* One more daily challenge (once phase 7 is live): break a nest before it lets anything out.
+* No daily challenge about nests: the night is planned at dusk, after the morning's offer (phase 7). The nesting night's task covers it.
 
 ## 2. Two more elites
 

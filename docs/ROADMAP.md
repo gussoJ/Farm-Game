@@ -18,24 +18,24 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 16 | The farmer: a skill tree with points for each player, and looks | 5 | planned |
 | 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
-| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
+| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 16, 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
 | 19 | The first other place: the moon | 18 | planned |
 | 11 | Nests and kings: nest builder, Mole King, Nest Mother, wandering elite | 8 | planned |
 | 6 | Nights that differ: rain, fog, wind, lantern, barrel, night tasks, easing after a bad night | 5 | planned |
 | 7 | Something to aim for: daily challenges, contracts from four regulars, lifetime goals | 5, 6 | planned |
 | 9 | Built over days: the project rule, water tower, workshop, kitchen | 5, 7 | planned |
 | 10 | Machines with a catch: saboteur, harvest carts, farmhand | 8, 9 | planned |
-| 12 | Visitors and rare things: day cards, the trader, sports, giant pumpkin | 5, 7 | planned |
-| 13 | A farm of your own: decor to place, earned pieces, trophies | 12 | planned |
+| 12 | Visitors and rare things: day cards, the trader, sports, giant pumpkin | 5, 7, 11 | planned |
+| 13 | A farm of your own: decor to place, earned pieces, trophies | 9, 10, 12 | planned |
 | 20 | Later places, new guns and flying defenses: underwater, a precision weapon, the helicopter | 19, 9 | planned |
-| 15 | The long nights: rungs with twists, never more health | 6, 11, 13 | planned; to be looked at again once phase 19 has been played |
+| 15 | The long nights: rungs with twists, never more health | 6, 10, 11, 13 | planned; to be looked at again once phase 19 has been played |
 | 14 | The year: four seasons, the greenhouse | 6, 7, 8, 9 | planned, waits for the owner's yes |
 
 **The rows are in the order they are built: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after a yes.** The files keep their numbers. Save versions follow the build order: phase 5 is version 7, then 16 is 8, 17 is 9, 8 is 10, 18 is 11, 19 is 12, 11 is 13, 6 is 14, 7 is 15, 9 is 16, 10 is 17, 12 is 18, 13 is 19, 20 is 20, 15 is 21, and 14 would be 22. If the order changes again, a phase takes the next free number when it is built.
 
 Why this order. The owner asked for looks, skills and uncapped building by name, so 16 and 17 come right after the counters they read. Phase 8 comes next because its mole (round 9) and harvester pest (round 18) arrive before round 20, so the tuning of "held" counts them. Then 18 and 19 together: phase 17 alone would leave a farm past round 20 with nights that ask nothing of the players and nowhere to go. The rest of the home farm's long life follows in the order it had (11, 6, 7, 9, 10, 12, 13; pests and elites still before weather), then 20, then 15.
 
-What moved or merged on 2026-12-26. Phases 8 and 11 are no longer second and third. Phase 9's and phase 10's building stages now also raise the home base level (phase 18). Phase 17 builds what rows 8.1, 8.2 and 8.7 had left out, phase 16 what row 11.1 had, phases 18 to 20 what rows 2.6, 13.1 and 16.1 had, and phase 20 the rifle of row 5.4. Lanterns, barrels (phase 6) and decor (phase 13) lost their caps to a rising price, as the owner asked for everything that is built. Phase 15 keeps its plan but is looked at again before it is built, because defenses that can win alone change what a rung proves. "Cosmetic hats" left `docs/IDEAS.md` for phase 16. Nothing was dropped.
+What moved or merged on 2026-12-26. Phases 8 and 11 are no longer second and third. Phase 9's and phase 10's building stages now also raise the home base level (phase 18). Phase 17 builds what rows 8.1, 8.2 and 8.7 had left out, phase 16 what row 11.1 had, phases 18 to 20 what rows 2.6, 13.1 and 16.1 had, and phase 20 the rifle of row 5.4. Lanterns (phase 6) and decor (phase 13) lost their caps to a rising price, and barrels to their flat price in shell, as the owner asked for everything that is built. Phase 15 keeps its plan but is looked at again before it is built, because defenses that can win alone change what a rung proves. "Cosmetic hats" left `docs/IDEAS.md` for phase 16. Nothing was dropped.
 
 Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9, 12, 18 and 19 are two days each.
 
@@ -43,7 +43,7 @@ Each phase is about a day of agent work in three or four steps, and each step ca
 
 **What every phase keeps.**
 
-* New state goes in a named part of the slow part of the snapshot (`book`, `goals`, `projects`, `cards`, `decor`, `stock`) and in the welcome view, never in the header. Each part is sent alone when it changed; the book only at dawn and dusk.
+* New state goes in a named part of the slow part of the snapshot (`book`, `skills`, `goals`, `projects`, `cards`, `decor`, `stock`) and in the welcome view, never in the header. Each part is sent alone when it changed; the book only at dawn and dusk.
 * The dusk forecast stays one line; nights do not grow in bodies; health stops at day 20.
 * Nothing is paid in dishes, nothing built needs upkeep, no star is about walls.
 * No player sends a new kind of message more than a few times a day.
@@ -51,11 +51,11 @@ Each phase is about a day of agent work in three or four steps, and each step ca
 * **Own things** (the owner's decision). Money, seeds, crops and materials in the stores, buildings and farm upgrades are shared by both players. Weapons, weapon levels, ammunition, the water in a can, and anything a player buys or crafts to carry belong to that player only. So whatever a later phase lets a player buy or earn to carry (a belt, a blueprint for a weapon) goes to that player, and things for the farm (a building stage, a turret or field blueprint) are shared.
 * **Ready for night** (the owner's decision). Either player can say "ready for night" from anywhere; when both are ready the day ends at once. Sprinting costs no stamina by day.
 * **Turrets and the night** (the owner, 2026-12-21). Up to about round 20 every night still holds a threat that needs a player, as the direction asks. From then on a farm's defenses may win an ordinary night alone. That is a **held** night: no elite, neither player damaged an enemy, nobody went down, and at most one crop in ten was lost. The first one at home opens the portal (phase 18). Each new pest that arrives at home later is again something the defenses cannot answer alone at first.
-* **Nothing built is refused for its number** (the owner, 2026-12-21). The next one of a kind costs more instead. What limits a farm is money, room on the ground, and what was measured to run at 60 frames a second (phase 17 measures before it sets prices).
+* **Nothing built is refused for its number** (the owner, 2026-12-21). The next one of a kind costs more instead. Things paid in materials (the barrel, the shell wall, the glue trap, a lantern made at the bench) keep a flat price, because materials only come from skill. What limits a farm is money, room on the ground, and what was measured to run at 60 frames a second (phase 17 measures before it sets prices).
 * **Places.** Each place is a farm of its own inside the same save, with its own ground, stores, money and rounds. Only the place both players are in is simulated. The book, each seat's weapons, skills, boots, belts and blueprints, and the tech the pair has learned go everywhere. The home farm is never reset.
 * Draw calls: at most 173 measured on phase 4 with all land bought (2026-12-21), and under 220 with every phase in, which is a budget. Triangles are what a farm full of things spends: 1.10 million with no thornbushes and 1.51 million with 150 of them, on the same night.
 
-**Three checks.**
+**Four checks.**
 
 1. The unlock table (phase 5) fails if six farm days in a row bring nothing new, and also if any three days in a row bring more than two new things (shop stock not counted).
 2. The play script's average and clumsy pairs stay inside the three bands of `docs/PHASE1.md` section 5 (crops lost, health lost, someone down). It is run for every new pest, card and rung (phase 8 onward).
@@ -73,7 +73,7 @@ Each phase is about a day of agent work in three or four steps, and each step ca
 | 10 (60) | the first long night, and winter in four days | which plot goes under glass | the farm they laid out |
 | 15 and on | beating their best rung, the trader's next crate | a golden crop: the oven or the grindstone | the farm itself |
 
-**The calendar.** First days are spread over days 6 to 60, about one new thing every three days, so that nothing arrives on top of phases 3 and 4: 6 daily challenges; 9 mole; 12 night cards; 15 contracts; 18 harvester pest; 20 night tasks; 22 dig night; 24 water tower; 26 gold sack; 28 bloated slug; 30 day cards and the Mole King; 32 workshop; 34 saboteur; 36 old chest; 38 nest builder; 40 kitchen and decor; 42 nesting night; 43 the first spring, after the first building; 45 the Nest Mother; 46 the trader, then every sixth day to day 82; 50 wandering elite; 53 infestation night; 57 the first autumn and the greenhouse; 60 the long nights, not before. Several are also opened by a first (phase 5). Each phase file carries its own days; `shared/unlocks.ts` is where they live.
+**The calendar.** First days are spread over days 6 to 60, about one new thing every three days, so that nothing arrives on top of phases 3 and 4: 6 daily challenges; 9 mole; 12 night cards; 15 contracts; 16 day cards; 18 harvester pest; 20 night tasks; 22 dig night; 24 water tower; 26 gold sack; 28 bloated slug; 30 the Mole King; 32 workshop; 34 saboteur; 36 old chest; 38 nest builder; 40 kitchen and decor; 42 nesting night; 43 the first spring, after the first building; 45 the Nest Mother; 46 the trader, then every sixth day to day 82; 50 wandering elite; 53 infestation night; 54 two ribbons; 57 the first autumn and the greenhouse; 60 the long nights, not before. Several are also opened by a first (phase 5). Each phase file carries its own days; `shared/unlocks.ts` is where they live.
 
 About round 20 is where the home farm's defenses first hold a night alone and the portal opens (phases 17 and 18). The calendar above goes on by home rounds whether or not the pair travels; nothing at home moves while they are away. Each place has a short calendar of its own, about twenty rounds.
 
@@ -147,7 +147,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 13.3 | preparing for the next season | 14: told three mornings ahead; the greenhouse |
 | 14.1 | optional endless mode | 15 |
 | 14.3 | pay by performance, records | 5: stars and bests. 15: the best rung |
-| 14.4 | endless rewards | 15: trophies, banners, sport seeds. 18: "levelling up" is a new place and a higher home base level; the home farm is never reset (the owner, 2026-12-21). **Left out:** titles |
+| 14.4 | endless rewards | 15: trophies, banners, sport seeds. 18: "levelling up" is a new place and a higher home base level; the home farm is never reset (the owner, 2026-12-21). **Left out:** titles, because they decide nothing |
 | 15.1 | traveling merchant | 12 |
 | 15.2 | day troubles | **Left out:** chores and upkeep |
 | 15.3 | fertile soil | 12 |
@@ -223,7 +223,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 1.2: After each night, rewards by performance: enemy materials, seeds, money, equipment, research materials, trophies. *Partly built; planned (see the table)*
 * 1.3: Damaged structures and lost crops shape the next day, while a bad night stays .... *Built*
 * 2.1: A considerably larger, fixed, coherent world with distinct areas, not generated map pieces. *Built*
-* 2.2: Buy or unlock more usable land over time; each area offers something of its .... *Planned*
+* 2.2: Buy or unlock more usable land over time; each area offers something of its .... *Built*
 * 2.3: Unlock land through materials, contracts, clearing an infestation or beating an elite, not money .... *Partly built; planned (see the table)*
 * 2.4: Dedicated zones: greenhouse district, orchard, research garden, livestock area. *Planned in part, the rest left out (see the table)*
 * 2.5: Industrial area: workshops, crafting stations, laboratories, storage buildings, advanced machinery. *Partly built; planned in part, the rest left out (see the table)*
@@ -232,7 +232,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 2.8: Personalization: decorative buildings, fences, gates, paths, garden decorations, statues, trophies, lighting, building looks; farm .... *Partly built; planned (see the table)*
 * 3.1: Crop categories with different purposes: cooking, crafting, defensive, medicinal, industrial, rare. *Partly built; left out (see the table)*
 * 3.2: Carrot, tomato and pumpkin differ beyond price: basic ammo, explosive ammo, walls. *Built*
-* 3.3: Mushrooms: grown in a special environment, medicinal, with poisonous or explosive varieties. *Planned*
+* 3.3: Mushrooms: grown in a special environment, medicinal, with poisonous or explosive varieties. *Built*
 * 3.4: Five quality levels (normal, high, exceptional, rare, mutated) driven by soil, water, fertilizer, neighbors, .... *Partly built; left out (see the table)*
 * 3.5: Higher quality improves crafting results and defensive items, not only cooking rewards. *Partly built; planned (see the table)*
 * 3.6: Rare mutations with unusual properties: explosive tomatoes, frost-resistant pumpkins, fast carrots, charged plants. *Partly built; planned (see the table)*
@@ -241,10 +241,10 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 3.9: Automation unlocks: sprinklers, irrigation systems, automatic harvesters, seed planters. *Planned*
 * 3.10: More machines: fertilizer dispensers, storage systems, greenhouse temperature controls, advanced processing machinery. *Left out (see the table)*
 * 3.11: Farming events: fertile soil, rare seed finds, mutations, weather, seed merchants, crop disease, valuable .... *Partly built; planned in part, the rest left out (see the table)*
-* 4.1: Daily orders varying in ingredients, quantity, difficulty, deadline, payment, conditions; some customers pay more .... *Planned*
+* 4.1: Daily orders varying in ingredients, quantity, difficulty, deadline, payment, conditions; some customers pay more .... *Built*
 * 4.2: Multi-day delivery contracts paying substantial rewards, blueprints, seeds and progression items. *Planned (see the table)*
 * 4.3: Cooking equipment tiers (stove, advanced station, industrial kitchen, processing) unlocking complex recipes; kitchen visibly .... *Partly built; planned (see the table)*
-* 4.4: Advanced recipes combining several crop types and rare ingredients. *Planned*
+* 4.4: Advanced recipes combining several crop types and rare ingredients. *Built*
 * 4.5: Different customers: cheap bulk buyers, and ones paying very well for rare or high-quality .... *Partly built; planned (see the table)*
 * 4.6: Occasional special merchants selling rare seeds, crafting components, exclusive recipes, equipment modifications, cosmetics. *Partly built; planned (see the table)*
 * 5.1: Responsive movement: immediate direction changes, smooth acceleration, reliable collision, responsive aiming, minimal input delay. *Built*
@@ -283,10 +283,10 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 8.8: Healing stations and repair stations. *Partly built; left out (see the table)*
 * 8.9: Upgrade specializations per structure that change behavior: explosive, chemical, cluster. *Partly built; planned (see the table)*
 * 8.10: Structures that need ammunition, fuel or specialized materials to keep running. *Left out (see the table)*
-* 9.1: Several modification paths per weapon, free to experiment with. *Planned*
-* 9.2: Mod lists: shotgun spread, knockback, crits, explosive; crossbow ricochet, bolts; mortar radius, cluster, poison, .... *Planned*
+* 9.1: Several modification paths per weapon, free to experiment with. *Built*
+* 9.2: Mod lists: shotgun spread, knockback, crits, explosive; crossbow ricochet, bolts; mortar radius, cluster, poison, .... *Built*
 * 9.3: Six equipment slots: boots, gloves, armor, goggles, backpack, accessories. *Left out (see the table)*
-* 9.4: Farmer's Boots, Engineer's Belt and Forager's Backpack. *Planned*
+* 9.4: Farmer's Boots, Engineer's Belt and Forager's Backpack. *Built*
 * 9.5: Combat Jacket (less damage, knockback resistance) and Precision Goggles (weak-point damage, better aiming). *Left out (see the table)*
 * 9.6: Equipment sets with bonuses: Engineer, Hunter, Botanist. *Left out (see the table)*
 * 10.1: Permanent farm projects that take several days of investment, as main long-term goals. *Partly built; planned (see the table)*
@@ -295,7 +295,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 10.4: Water tower: better irrigation, more watering capacity, supports farm machinery. *Partly built; planned (see the table)*
 * 10.5: Workshop: advanced crafting, weapon modifications, specialized ammunition. *Partly built; planned (see the table)*
 * 10.6: Research laboratory: spends rare enemy materials to unlock technology, crop properties and equipment. *Planned in part, the rest left out (see the table)*
-* 10.7: Advanced kitchen: complex recipes, more cooking capacity, more valuable contracts. *Planned*
+* 10.7: Advanced kitchen: complex recipes, more cooking capacity, more valuable contracts. *Partly built; phase 9's kitchen adds to it*
 * 10.8: Reinforced perimeter: advanced defensive structures, tougher walls and gates, richer layouts. *Partly built; left out (see the table)*
 * 10.9: Storage facility: more resource capacity, better organization, maybe automated processing. *Left out (see the table)*
 * 10.10: Every building shows physical construction stages; a finished project visibly changes the farm. *Partly built; planned (see the table)*
@@ -354,7 +354,7 @@ Every item the guide (`docs/LONGTERM.md`) was read as, one line per id, so the i
 * 24.3: Important resources obtainable through more than one method. *Partly built; planned (see the table)*
 * 25.1: No daily-login pressure, no loss while away, no routine wipes of the farm. *Built*
 * 25.2: Few clearly different crops; automation gradually removes routine farming work. *Planned*
-* 26.1: Priorities 1 to 3 in order: core feel, combat variety, farming and economy. *Planned*
+* 26.1: Priorities 1 to 3 in order: core feel, combat variety, farming and economy. *Built*
 * 26.2: Priority 4: land, major buildings, permanent projects, research, equipment sets, deeper crafting. *Partly built; left out (see the table)*
 * 26.3: Priority 5: invasion director, modifiers, events, rare discoveries, journal, history, co-op achievements. *Partly built; planned (see the table)*
 * 26.4: Priority 6: seasonal progression, advanced combinations, optional endless invasions, prestige cosmetics, advanced co-op challenges. *Partly built; planned (see the table)*

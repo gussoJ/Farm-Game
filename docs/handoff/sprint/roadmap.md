@@ -28,7 +28,7 @@ Build order 5, 8, 11, 6, 7, 9, 10, 12, 13, 14, 15. Save versions: 5 is 7, 8 is 8
 * buildable 4 puts the golden seed's use in phase 7's first step; phase 8 is now built first and pays one, so it is in PHASE8 section 3.
 * Barn paint: completeness 6 (buildings of phases 9 and 10) over buildable 11 (every building the farm can build), because lists are fixed (buildable 5).
 * buildable 11 adds 6 to phase 13's needs for the path rule; buildable 10 removes that rule, so 13 needs only 12.
-* completeness 10's two ribbons "after day 20" became after day 40, because tasks now start on day 20.
+* completeness 10's two ribbons "after day 20" became after day 40, because tasks now start on day 20. (Moved again on 2026-12-26, to day 54, so that no three days in a row hold more than two new things.)
 * The crow clause of the lantern was dropped outright (buildable 3's first choice), not replaced by the slower mark.
 
 ## Guesses the owner or the next writer may want to change

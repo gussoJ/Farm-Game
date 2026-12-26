@@ -1,12 +1,12 @@
 # Phase 12: visitors and rare things
 
-Built on phases 5 and 7. Market day, the seed swap, the trader and the giant pumpkin come from the earlier phase 5 plan; the fertile plot, the old chest, the trader's own stock and the sports come from `docs/LONGTERM.md`. The roadmap counts this phase as two days. Numbers are starting values in `shared/tuning.ts`.
+Built on phases 5, 7 and 11. Market day, the seed swap, the trader and the giant pumpkin come from the earlier phase 5 plan; the fertile plot, the old chest, the trader's own stock and the sports come from `docs/LONGTERM.md`. The roadmap counts this phase as two days. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** twice a week a morning brings something nobody planned for, and once an evening one player says "come and look".
 
 ## 1. Day cards
 
-From day 30, at most one every three days, told on the morning screen in one line. Never two on a day, and none on the trader's day.
+From day 16, at most one every three days, told on the morning screen in one line. Never two on a day, and none on the trader's day.
 
 | Card | Rule |
 |---|---|
@@ -24,7 +24,7 @@ Every sixth day from day 46. He has a spot of his own beside the van's lane and 
 
 He takes money only. Three things each visit:
 
-* **One thing sold nowhere else:** the first thing on this list that the farm lacks, so a visit missed costs six days and not forty-two. The days are the earliest. Until step 3 (the sports) is live he sells only the blueprints. A weapon blueprint bought here belongs to the player who bought it (own things, `docs/ROADMAP.md`); seeds and materials go to the shared stores.
+* **One thing sold nowhere else:** the first thing on this list that he has not yet sold to either player, so a visit missed costs six days and not forty-two. A blueprint he has sold once stays on his table at every later visit, as the sport seeds do, so the partner can buy their own. The days are the earliest. Until step 3 (the sports) is live he sells only the blueprints. A weapon blueprint bought here belongs to the player who bought it (own things, `docs/ROADMAP.md`); seeds and materials go to the shared stores.
 
 | Day | Thing | Price |
 |---|---|---|
@@ -40,7 +40,7 @@ He takes money only. Three things each visit:
 * **A crate of rare seeds** (from phase 13, in turn with a piece of decor only he sells).
 * **Sport seeds, at every visit** once he has shown the kind. That is the use for money that does not run out: used up in the field, no upkeep, no new rule.
 
-A weapon still holds one blueprint at a time. A visit every sixth day also means that no six days up to day 82 pass without something new (the unlock table of phase 5).
+A weapon still holds one blueprint at a time, except the one a player put in the second vice (phase 9). The vice joins only phase 4's two blueprints of that weapon; a trader's blueprint is fitted alone. A visit every sixth day also means that no six days up to day 82 pass without something new (the unlock table of phase 5).
 
 ## 3. Sports
 

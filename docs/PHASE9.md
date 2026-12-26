@@ -33,7 +33,7 @@ The three buildings cost 4,200 money. Phase 4's shop holds about 4,000, bought o
 
 1. **The rack.** Blueprints can be changed at dusk as well as in the morning, once the forecast is known.
 2. **The grindstone.** At dusk a golden crop can be ground into one weapon's ammo, with E at the bench and the weapon in hand: a carrot for the crossbow, a tomato for the mortar, a pumpkin for the blunderbuss. Until dawn that weapon works one level higher. A weapon at level 3 takes double poise with its shots instead. One weapon a night.
-3. **The second vice.** Each player picks one weapon they carry to hold both of its blueprints at once: twin bolts that are barbed, three small sticky shells, a heavy ball with the spring stock's kick, or a rapid marker. The pick is changed like any blueprint (in the morning, or at dusk once the rack stands). Every other weapon, the turret, the kitchen and the field still hold one. (The stage's first rule, a blueprint each, came true earlier with the owner's decision on own things, so it was replaced on 2026-12-26.)
+3. **The second vice.** Each player picks one weapon they carry to hold both of phase 4's blueprints for it at once: twin bolts that are barbed, three small sticky shells, a heavy ball with the spring stock's kick, or a rapid marker. The pick is changed like any blueprint (in the morning, or at dusk once the rack stands). Every other weapon, the turret, the kitchen and the field still hold one. (The stage's first rule, a blueprint each, came true earlier with the owner's decision on own things, so it was replaced on 2026-12-26.)
 
 ## 4. Kitchen, where it stands (sign from day 40, opened by the first contract kept)
 
@@ -49,7 +49,7 @@ Leftovers still vanish at the end of the day. No stage keeps a dish overnight, a
 * Scaffolding grows a little each morning after a full order. Nobody has to be drawn building it.
 * An open valve: the tower drips, and wet tiles shine.
 * A ground weapon glows gold until dawn.
-* The morning's three (phase 7) names the stage nearest to done. The three buildings of this phase finished is a thirteenth lifetime goal: a fixed list, as phase 7 wants. A later building adds a goal of its own.
+* The morning's three (phase 7) names the stage nearest to done. The three buildings of this phase finished is one more lifetime goal: a fixed list, as phase 7 wants. A later building adds a goal of its own.
 
 ## 6. Over the network and in the save
 

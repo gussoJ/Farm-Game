@@ -41,7 +41,7 @@ A flag on the slug, not a new body: swollen, with a glow that pulses faster as i
 
 * First meetings, 4 s each: "Mole. Hit it when it blinks." "Harvester. Stop it before the fence." "Gold sack. Do not let it leave." "Bloated slug. Pop it far away."
 * Each kind gets its page in the book (phase 5).
-* Looks: two new bodies, the mole and the harvester pest, chosen from the CC0 packs and recolored like the slug and the crow. All nine new bodies of phases 8, 10 and 11 (mole, harvester pest, weasel, cart, farmhand, nest builder, nest, Mole King, Nest Mother) are rendered in one batch for the owner before phase 8 starts, so no later step waits for a pick. The packs had no slug and no crow, so this may again mean stretching something else.
+* Looks: two new bodies, the mole and the harvester pest, chosen from the CC0 packs and recolored like the slug and the crow. All nine new bodies of phases 8, 10 and 11 (mole, harvester pest, weasel, cart, farmhand, nest builder, nest, Mole King, Nest Mother) are rendered in one batch for the owner before phase 17 starts, together with phase 17's three makes and phase 18's stones, so no later step waits for a pick. The packs had no slug and no crow, so this may again mean stretching something else.
 
 ## 7. Over the network
 
