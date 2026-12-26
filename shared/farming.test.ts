@@ -6,7 +6,7 @@ import { parseClientMessage } from "./protocol";
 import { distance, EMPTY_TILE, type Farm, type Tile, type World } from "./state";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
 import { BUILD_CLEARANCE, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, KITCHEN_REACH, NOTICE_BOARD, SOIL, TILE_COUNT, WALL } from "./tuning";
-import { isBuildableGround, squareAt, squareCenter, tileCenter } from "./world";
+import { isBuildableGround, SQUARE_COUNT, squareAt, squareCenter, tileCenter } from "./world";
 
 const at = tileCenter(5);
 function field(farm: Partial<Farm> = {}, ...placed: readonly [number, Partial<Tile>][]): World {
@@ -28,6 +28,11 @@ describe("sowing", () => {
     expect(sow(world, one(world), 6, "carrot")).toBe(world);
   });
 
+  test("mushrooms are never sown, even with seeds in store", () => {
+    const world = field({ seeds: { ...bareFarm().seeds, mushroom: 3 } });
+    expect(sow(world, one(world), 5, "mushroom")).toBe(world);
+  });
+
   test("compost makes the soil richer and the plant half a day older, once a day", () => {
     const world = field({ compost: 2 }, [5, { crop: "pumpkin", soil: 1 }]);
     const fed = sow(world, one(world), 5, "compost");
@@ -44,7 +49,7 @@ describe("sowing", () => {
 
 describe("pressing E in the field", () => {
   test("at the heap puts four of the most plentiful tops, vines or seeds in, for one compost", () => {
-    const world = { ...field({ byproducts: { carrot: 3, tomato: 9, pumpkin: 0 } }), players: field().players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
+    const world = { ...field({ byproducts: { carrot: 3, tomato: 9, pumpkin: 0, mushroom: 0 } }), players: field().players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
     const after = act(world);
     expect(after.farm.byproducts.tomato).toBe(9 - COMPOST.byproducts);
     expect(after.farm.compost).toBe(1);
@@ -52,8 +57,8 @@ describe("pressing E in the field", () => {
   });
 
   test("at the heap the second seat composts its own tops, vines or seeds", () => {
-    const second = { ...bareFarm().second, byproducts: { carrot: 0, tomato: 9, pumpkin: 0 } };
-    const base = field({ byproducts: { carrot: 0, tomato: 0, pumpkin: 0 }, second });
+    const second = { ...bareFarm().second, byproducts: { carrot: 0, tomato: 9, pumpkin: 0, mushroom: 0 } };
+    const base = field({ byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, second });
     const world = { ...base, players: base.players.map((each) => ({ ...each, ...COMPOST_HEAP })) };
 
     const after = applyAction(world, 1, { type: "interact", down: true, tile: null, dish: null });
@@ -94,6 +99,18 @@ test("each morning two or three things lie on free open ground, mushrooms by the
     expect(finds.length).toBeLessThanOrEqual(FINDS.most);
     expect(nextId).toBe(bareFarm().nextId + finds.length);
     for (const find of finds) expect(isBuildableGround(squareAt(find) ?? -1, false, BUILD_CLEARANCE)).toBe(true);
+  }
+});
+
+test("nothing lies on a thornbush, where the bush would hide it", () => {
+  const open = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE));
+  const thorns = open.filter((_, index) => index % 2 === 0).map((square, index) => ({ id: 1000 + index, square, grown: 2, uses: 5 }));
+  const hedged = new Set(thorns.map(({ square }) => square));
+  for (let seed = 1; seed < 200; seed += 1) {
+    const { finds } = placeFinds({ ...bareFarm(), thorns, random: seed * 7907 });
+    for (const find of finds) expect(hedged.has(squareAt(find) ?? -1)).toBe(false);
+    // Half the open ground is hedged, and still the morning brings what it promises.
+    expect(finds.length).toBeGreaterThanOrEqual(FINDS.least);
   }
 });
 

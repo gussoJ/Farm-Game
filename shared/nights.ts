@@ -4,7 +4,7 @@ import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
 import { nextRandom } from "./random";
 import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
-import { ENTRANCES, entranceById } from "./world";
+import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
   CROW,
   DAY_ONE_SLUGS,
@@ -34,14 +34,6 @@ const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"]
 /** The first three nights teach one thing each. */
 const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
 export const ENTRANCE_IDS: readonly EntranceId[] = ENTRANCES.map(({ id }) => id);
-const OPPOSITE: Readonly<Record<EntranceId, EntranceId>> = {
-  west: "east",
-  east: "west",
-  north: "south",
-  south: "north",
-  southWest: "gate",
-  gate: "southWest",
-};
 
 /** A random pick, and the random state after it. */
 function pick<T>(options: readonly T[], random: number): readonly [T, number] {
@@ -58,13 +50,15 @@ function kindOf(day: number, last: NightKind | undefined, random: number): reado
 
 /**
  * The night's ways in, at most two and all told at dusk: a swarm has one, a pincer and a hunt two facing each other,
- * a raid and a siege two side by side.
+ * a raid and a siege two side by side. Only ways in on the fence of the land owned are used.
  */
-function waysIn(kind: NightKind, random: number): readonly [readonly EntranceId[], number] {
-  const [first, afterFirst] = pick(ENTRANCE_IDS, random);
+function waysIn(kind: NightKind, random: number, land: Owned): readonly [readonly EntranceId[], number] {
+  const open = entrancesFor(land).map(({ id }) => id);
+  const [first, afterFirst] = pick(open, random);
+  const facing = farthestWay(first, land);
   if (kind === "swarm") return [[first], afterFirst];
-  if (kind === "pincer" || kind === "hunt") return [[first, OPPOSITE[first]], afterFirst];
-  const [second, next] = pick(ENTRANCE_IDS.filter((id) => id !== first && id !== OPPOSITE[first]), afterFirst);
+  if (kind === "pincer" || kind === "hunt") return [[first, facing], afterFirst];
+  const [second, next] = pick(open.filter((id) => id !== first && id !== facing), afterFirst);
   return [[first, second], next];
 }
 
@@ -149,7 +143,7 @@ export function planNight(farm: Farm): readonly [Night, number] {
   const crows = crowsOf(kind, usual);
   const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
   const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : kind === "hunt" ? HUNT_COUNT : kind === "pincer" ? PINCER_COUNT : 1)));
-  const [ways, afterWays] = waysIn(kind, afterKind);
+  const [ways, afterWays] = waysIn(kind, afterKind, farm.land);
   const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
   // A farm too small to feed the queen and her crows gets no queen; otherwise she takes her share from the last waves first.

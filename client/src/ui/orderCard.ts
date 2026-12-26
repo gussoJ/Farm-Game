@@ -6,6 +6,7 @@ import { DISH_NAMES } from "../names";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { orderLines, showsResult, tipFor, type VanStatus, vanStatus } from "./order";
+import { type CustomerOrder, customerOrder } from "./orderChoice";
 import { clockText } from "./sky";
 import { createStreak } from "./streak";
 
@@ -94,6 +95,32 @@ function createBrief() {
   };
 }
 
+/** Whose order it is, and a customer's wish and gift: as icons in the one row, in words on the whole card. */
+function createCustomer() {
+  const face = element("#order-face", HTMLImageElement);
+  const whose = element("#order-whose", HTMLElement);
+  const lines = element("#order-customer", HTMLElement);
+  const wishIcon = element("#brief-wish", HTMLImageElement);
+  const [wish, gift] = [element(".wish", HTMLElement, lines), element(".gift", HTMLElement, lines)];
+  const fill = (line: HTMLElement, picture: string, words: string) => {
+    element("img", HTMLImageElement, line).src = picture;
+    setText(element("span", HTMLElement, line), words);
+  };
+  return onChange<string>((json) => {
+    const customer = JSON.parse(json) as CustomerOrder | null;
+    face.hidden = lines.hidden = wishIcon.hidden = customer === null;
+    setText(whose, customer?.title ?? "Today's order");
+    if (!customer) return;
+    face.src = customer.face;
+    Object.assign(wishIcon, { src: customer.wishPicture, alt: customer.wish });
+    wishIcon.classList.toggle("spoiled", customer.spoiled);
+    wish.classList.toggle("spoiled", customer.spoiled);
+    fill(wish, customer.wishPicture, customer.wish);
+    fill(gift, customer.giftPicture, customer.gift);
+    gift.hidden = customer.spoiled;
+  });
+}
+
 /** The one cream sign: what the van wants, how long is left, and what it pays. Once the day is over, a small note takes its place. */
 export function createOrderCard() {
   const card = element("#order", HTMLElement);
@@ -103,6 +130,7 @@ export function createOrderCard() {
   const drawLines = createOrderLines(element("#order-lines", HTMLElement));
   const drawVan = createVan(card);
   const drawBrief = createBrief();
+  const drawCustomer = createCustomer();
   const drawStreak = createStreak(element("#order-whole", HTMLElement));
   const drawSettledStreak = createStreak(settled);
   // Resting the pointer on the icons, or giving them the focus, opens the card for as long as that lasts.
@@ -126,6 +154,7 @@ export function createOrderCard() {
     if (card.hidden) return;
     drawLines(view);
     drawBrief(view, van);
+    drawCustomer(JSON.stringify(customerOrder(view)));
     card.classList.toggle("brief", !isOpen && !isPointedAt);
     drawVan(view, van);
     drawStreak(view);

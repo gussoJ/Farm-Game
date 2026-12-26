@@ -1,11 +1,18 @@
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
-import type { EntranceId } from "./world";
+import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
   CROPS,
+  BARN,
+  GLUE_TRAP,
+  SHELL_WALL,
+  WALL,
+  type BLUEPRINTS,
   type DEFENSES,
   type DISHES,
+  type GEAR,
+  type LAND,
   PLAYER_MAX_HP,
   type PLAYER_SLOTS,
   KITCHEN,
@@ -53,7 +60,53 @@ export type Weapon = "shooter" | CraftedWeapon;
 export type Recipe = CraftedWeapon | "wall";
 export type TechId = keyof typeof TECH;
 /** Things that stand on a square of the farm. */
-export type Buildable = "wall" | "turret" | "sprinkler";
+export type Buildable = "wall" | "turret" | "sprinkler" | "glueTrap" | "shellWall";
+/** Built from materials at the workbench and kept in stock until placed. */
+export type Gadget = "glueTrap" | "shellWall";
+
+// --- Phase 4 ---
+export type LandId = keyof typeof LAND;
+/** What enemies leave when finished with the boot or hit at a weak point. */
+export type Material = "slime" | "feathers" | "shell";
+export type BlueprintId = keyof typeof BLUEPRINTS;
+/** What can hold one blueprint. */
+export type Holder = (typeof BLUEPRINTS)[BlueprintId]["holder"];
+/** The weapons, whose blueprints each seat buys and fits for itself. */
+export type WeaponHolder = Extract<Holder, CraftedWeapon | "shooter">;
+/** What stands on the farm, whose blueprints are shared. */
+export type FarmHolder = Exclude<Holder, WeaponHolder>;
+export type GearId = keyof typeof GEAR;
+export type GearSlot = (typeof GEAR)[GearId]["slot"];
+export type Wish = "fine" | "early" | "feast";
+export type Gift = { readonly kind: "blueprint"; readonly blueprint: BlueprintId } | { readonly kind: "seeds"; readonly seed: DefenseId; readonly count: number };
+/** Offered each morning beside the regular order. */
+export interface Special {
+  readonly customer: string;
+  readonly wish: Wish;
+  /** The order not being taken: the special's own until the players take it, then the regular one, so they can switch back. */
+  readonly order: DishCounts;
+  readonly gift: Gift;
+  /** The wish cannot come true any more: a dish of plain crops went in the crate, or noon passed before the order was full. */
+  readonly spoiled: boolean;
+}
+/** A player holding E over an overgrown tile. */
+export interface Clearing {
+  readonly slot: Slot;
+  readonly tile: number;
+  readonly seconds: number;
+}
+/** What one player wears. */
+export interface Worn {
+  readonly boots: GearId | null;
+  readonly belt: GearId | null;
+}
+/** What one seat bought for itself: blueprints for its weapons, the one each weapon holds, and gear bought and worn. */
+export interface Outfit {
+  readonly blueprints: readonly BlueprintId[];
+  readonly fitted: Readonly<Record<WeaponHolder, BlueprintId | null>>;
+  readonly gear: readonly GearId[];
+  readonly worn: Worn;
+}
 /** What a player holds. A buildable means they are choosing where to put it. */
 export type Tool = "seeds" | "can" | Weapon | Buildable;
 
@@ -75,6 +128,8 @@ export interface QueuedMove extends MoveInput {
   readonly sprint: boolean;
   /** Ticks into the move before it at which this one began on the client, so both sides start it at the same moment. */
   readonly after?: number;
+  /** A spring stock's throw, back along `x` and `z`, instead of a dodge. */
+  readonly thrown?: boolean;
 }
 
 export interface Tile {
@@ -96,6 +151,8 @@ export interface Tile {
   readonly composted: boolean;
   /** A defensive plant. A tile has a crop or a defensive plant, never both. */
   readonly guard: Guard | null;
+  /** East field ground that must be cleared with E before anything grows there. */
+  readonly overgrown: boolean;
 }
 
 /** A defensive plant on a tile, or a thornbush on open ground. */
@@ -151,12 +208,28 @@ export interface Hazard extends Point {
   readonly aside?: boolean;
 }
 
+/** A wound left on an enemy by `by` (null: a turret). It lasts while `farm.secondsLeft` is above `until`: a fixed end, so it is sent once. */
+export interface Wound {
+  readonly by: Slot | null;
+  readonly until: number;
+}
+
+/** What a barbed bolt, a marker seed, a watchman turret or a sticky shell leaves on an enemy. Left out: never. */
+export interface Afflicted {
+  /** It loses health once a second; what it loses is a hit by `by`. */
+  readonly bleeding?: Wound;
+  /** Hits by anyone but `by` do more. */
+  readonly marked?: Wound;
+  /** A sticky shell by `by` clings to it and bursts at `until`. */
+  readonly sticky?: Wound;
+}
+
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
 export type SlugAct = "crawl" | "eat" | "windup" | "lunge" | "recover" | "hurt" | "retreat" | "leave";
 /** Greedy slugs go for crops, bold ones for players, shy ones back off when hurt. */
 export type Temper = "greedy" | "bold" | "shy";
 
-export interface Slug extends Point {
+export interface Slug extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -193,7 +266,7 @@ export interface Slug extends Point {
 /** What a crow is doing. */
 export type CrowAct = "arrive" | "circle" | "mark" | "dive" | "peck" | "carry" | "flee" | "leave" | "call";
 
-export interface Crow extends Point {
+export interface Crow extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   /** Meters above the ground. */
@@ -233,7 +306,7 @@ export interface Crow extends Point {
 export type BeetleAct = "march" | "scrape" | "charge" | "flipped" | "raise" | "slam" | "open" | "hurt" | "dig";
 
 /** The heavy one. Armored but in the back, charges, and slams whoever crowds it. */
-export interface Beetle extends Point {
+export interface Beetle extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -260,7 +333,7 @@ export interface Beetle extends Point {
 export type SpitterAct = "creep" | "back" | "swell" | "spit" | "hurt";
 
 /** The one that keeps you moving: stays away and spits where you will be. */
-export interface Spitter extends Point {
+export interface Spitter extends Point, Afflicted {
   readonly id: number;
   readonly hp: number;
   readonly maxHp: number;
@@ -366,6 +439,14 @@ export interface Structure {
   readonly hp: number;
   /** Seconds until a turret can shoot again. */
   readonly cooldown: number;
+  /** A shell wall: a wall in every way, with more health. Left out means an ordinary one. */
+  readonly shell?: boolean;
+}
+
+/** Most health of a wall: a shell wall has more. A glue trap counts its uses as health. */
+export function fullHp({ kind, shell }: Pick<Structure, "kind" | "shell">): number {
+  if (kind === "glueTrap") return GLUE_TRAP.uses;
+  return kind === "wall" ? (shell ? SHELL_WALL.hp : WALL.hp) : 0;
 }
 
 /** A dish in a player's hands, either chopped or cooked. */
@@ -381,6 +462,10 @@ export interface Pot {
   readonly dish: DishId;
   readonly seconds: number;
   readonly bonus?: number;
+  /** Dishes in it: two in a big pot. Left out means one. */
+  readonly servings?: number;
+  /** A big pot's second dish's bonus, from its own crops. `bonus` is the first's. */
+  readonly nextBonus?: number;
 }
 
 /** What happened since the day began. Shown in the morning. */
@@ -397,7 +482,7 @@ export interface Report {
   readonly orderMet: boolean | null;
   /** The streak ended in a raise. */
   readonly raised: boolean;
-  /** Seconds into the day when the van comes early for a full order. Null: it comes at its usual time. */
+  /** Seconds into the day when the van came early for a full order, in farms saved before it stopped doing so. Null: its usual time. */
   readonly vanComes: number | null;
   /** Seconds into the day when the van took the order and drove off. Null until then. */
   readonly vanLeaves: number | null;
@@ -405,7 +490,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 5;
+  readonly version: 6;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -461,6 +546,22 @@ export interface Farm {
   readonly report: Report;
   /** Who is ringing the well's bell to start dusk early, and for how many seconds so far. */
   readonly bell: { readonly slot: Slot; readonly seconds: number } | null;
+  /** Land bought beyond the home farm. */
+  readonly land: Readonly<Record<LandId, boolean>>;
+  readonly clearing: readonly Clearing[];
+  readonly materials: Readonly<Record<Material, number>>;
+  /** The farm's blueprints, for the turret, the kitchen and the field, and the one each holds. Weapon blueprints are each seat's own. */
+  readonly blueprints: readonly BlueprintId[];
+  readonly fitted: Readonly<Record<FarmHolder, BlueprintId | null>>;
+  /** The first seat's own weapon blueprints and gear. The second seat's are in `second`. */
+  readonly outfit: Outfit;
+  /** Glue traps and shell walls built and not yet placed. */
+  readonly gadgets: Readonly<Record<Gadget, number>>;
+  /** Today's special order, and whether the players took it instead of the regular one. */
+  readonly special: Special | null;
+  readonly takingSpecial: boolean;
+  /** Streak rewards given so far, so the next one is the next in turn. */
+  readonly rewards: number;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -487,6 +588,8 @@ export interface Player extends Point {
   readonly rest: number;
   /** How many ticks into a dodge, from 1 to ROLL.ticks, in the direction of `input`. 0 means not dodging. */
   readonly roll: number;
+  /** The dodge under way is a spring stock's throw: shorter, free, and no tumble. */
+  readonly thrown: boolean;
   /** Moves and dodges that arrived early or during a dodge, started in order as soon as each may. */
   readonly queued: readonly QueuedMove[];
   /** Part of a tick this player's moves are behind the server's clock, from starting a move between ticks. Below 1. */
@@ -542,6 +645,12 @@ export interface Gun {
   readonly pulp?: number;
   /** Meters from the shooter within which a hit staggers at once. Left out means never. */
   readonly staggersWithin?: number;
+  /** Meters it pushes back what it hits. Left out: by its kind, see KNOCKBACK. */
+  readonly push?: number;
+  /** Barbed: what it hits bleeds. Marker: what it hits is marked. Sticky: it clings to an enemy where it lands and bursts there. */
+  readonly bleeds?: boolean;
+  readonly marks?: boolean;
+  readonly sticks?: boolean;
 }
 
 export interface Shot extends Point {
@@ -557,6 +666,8 @@ export interface Shot extends Point {
   readonly from: Point;
   /** Ids of enemies it already went through. */
   readonly struck: readonly number[];
+  /** The enemy a sticky shell clings to; `seconds` is then its fuse. */
+  readonly stuckTo?: number;
 }
 
 /** What a ping turned out to point at. */
@@ -565,6 +676,20 @@ export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
   | { readonly type: "planted" | "watered"; readonly slot: Slot; readonly tile: number }
+  | { readonly type: "boughtLand"; readonly slot: Slot; readonly land: LandId }
+  /** An overgrown tile is clear. `seeds`: what turned up, if anything. */
+  | { readonly type: "clearedTile"; readonly slot: Slot; readonly tile: number; readonly seeds: CropId | null }
+  | { readonly type: "boughtBlueprint"; readonly slot: Slot; readonly blueprint: BlueprintId }
+  | { readonly type: "fitted"; readonly slot: Slot; readonly holder: Holder; readonly blueprint: BlueprintId | null }
+  | { readonly type: "boughtGear"; readonly slot: Slot; readonly gear: GearId }
+  | { readonly type: "madeGadget"; readonly slot: Slot; readonly gadget: Gadget }
+  | { readonly type: "wore"; readonly slot: Slot; readonly gearSlot: GearSlot; readonly gear: GearId | null }
+  | ({ readonly type: "gained"; readonly material: Material; readonly slot: Slot | null } & Point)
+  | { readonly type: "chosenOrder"; readonly slot: Slot; readonly special: boolean }
+  /** A special order met: `paid` is the half again on top, and the gift. */
+  | { readonly type: "gifted"; readonly gift: Gift; readonly paid: number }
+  /** A glue trap caught an enemy. */
+  | ({ readonly type: "glued"; readonly id: number } & Point)
   /**
    * `count`: crops gained (2 for a twin). `extra`: tops, vines or seeds earned by the streak on top of the usual.
    * `note`: the pick's place in its streak, from 0, for the rising scale.
@@ -645,6 +770,14 @@ export type GameEvent =
   | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)
   /** A finishing blow by `slot` on a staggered enemy. */
   | ({ readonly type: "finish"; readonly slot: Slot; readonly enemy: EnemyKind; readonly id: number } & Point)
+  /** A barbed bolt made an enemy bleed for `seconds`. The health it loses comes as hits by whoever shot the barb. */
+  | ({ readonly type: "bleeding"; readonly enemy: EnemyKind; readonly id: number; readonly seconds: number } & Point)
+  /** A marker seed `by` a player, or a watchman turret (null), marked an enemy for `seconds`. Not said again while the mark lasts. */
+  | ({ readonly type: "tagged"; readonly enemy: EnemyKind; readonly id: number; readonly by: Slot | null; readonly seconds: number } & Point)
+  /** A sticky mortar shell clings to an enemy and bursts on it after `seconds`. */
+  | ({ readonly type: "stuck"; readonly slot: Slot | null; readonly enemy: EnemyKind; readonly id: number; readonly seconds: number } & Point)
+  /** A spring stock threw its shooter `meters` back from here, away from `angle`. */
+  | ({ readonly type: "thrown"; readonly slot: Slot; readonly angle: number; readonly meters: number } & Point)
   /** A dodge that began just before something would have hit. Shown on that player's screen only. */
   | { readonly type: "perfectDodge"; readonly slot: Slot }
   /** A crossbow bolt killed and flies on from `from` to `to`. */
@@ -722,6 +855,7 @@ export const EMPTY_TILE: Tile = {
   surprise: null,
   composted: false,
   guard: null,
+  overgrown: false,
 };
 export const EMPTY_REPORT: Report = {
   harvested: 0,
@@ -735,12 +869,45 @@ export const EMPTY_REPORT: Report = {
   vanComes: null,
   vanLeaves: null,
 };
-export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0 };
+export const NO_CROPS: CropCounts = { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 };
 export const NO_SEEDS: SeedCounts = { ...NO_CROPS, marigold: 0, thornbush: 0, puffball: 0 };
 const PLAIN: Fine = { good: 0, golden: 0 };
-export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAIN };
-export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0 };
-export const COLD_STOVES: readonly null[] = KITCHEN.stoves.map(() => null);
+export const NO_FINE: FineCounts = { carrot: PLAIN, tomato: PLAIN, pumpkin: PLAIN, mushroom: PLAIN };
+export const NO_DISHES: DishCounts = { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+export const NO_LAND: Farm["land"] = { south: false, east: false, west: false, north: false };
+export const NO_MATERIALS: Farm["materials"] = { slime: 0, feathers: 0, shell: 0 };
+export const NOTHING_FITTED: Farm["fitted"] = { turret: null, kitchen: null, field: null };
+export const NO_OUTFIT: Outfit = {
+  blueprints: [],
+  fitted: { crossbow: null, mortar: null, blunderbuss: null, shooter: null },
+  gear: [],
+  worn: { boots: null, belt: null },
+};
+export function isWeaponHolder(holder: Holder): holder is WeaponHolder {
+  return holder in NO_OUTFIT.fitted;
+}
+export const NO_GADGETS: Farm["gadgets"] = { glueTrap: 0, shellWall: 0 };
+/** What a farm starts phase 4 with, and what an older save is given. */
+export const PHASE_4_START = {
+  land: NO_LAND,
+  clearing: [],
+  materials: NO_MATERIALS,
+  blueprints: [],
+  fitted: NOTHING_FITTED,
+  outfit: NO_OUTFIT,
+  gadgets: NO_GADGETS,
+  special: null,
+  takingSpecial: false,
+  rewards: 0,
+} as const satisfies Partial<Farm>;
+/** The kitchen's stoves, then the barn's. */
+export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
+export const COLD_STOVES: readonly null[] = STOVES.map(() => null);
+
+/** A tile as it is before anyone has farmed it: the east field is overgrown. */
+export function startTile(index: number): Tile {
+  return zoneOfTile(index) === "east" ? { ...EMPTY_TILE, overgrown: true } : EMPTY_TILE;
+}
 
 /** A new farm, with the same finds lying about as on any later morning. */
 export function newFarm(seed: number): Farm {
@@ -751,7 +918,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 5,
+    version: 6,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -769,10 +936,10 @@ function unfoundFarm(seed: number): Farm {
     crateBonus: 0,
     stoves: COLD_STOVES,
     tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
-      index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : EMPTY_TILE,
+      index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0 },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -790,6 +957,7 @@ function unfoundFarm(seed: number): Farm {
     tonight: null,
     report: EMPTY_REPORT,
     bell: null,
+    ...PHASE_4_START,
     nextId: 1,
     random,
   };
@@ -811,6 +979,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     stamina: STAMINA.max,
     rest: 0,
     roll: 0,
+    thrown: false,
     queued: [],
     safe: 0,
     knock: { x: 0, z: 0 },
@@ -855,26 +1024,28 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
   );
 }
 
-/** What one seat owns and does not share: its weapons, their ammunition and its watering can. */
+/** What one seat owns and does not share: its weapons, their ammunition, its watering can, and its weapon blueprints and gear. */
 export interface Kit {
   readonly weapons: Readonly<Record<CraftedWeapon, number>>;
   readonly byproducts: CropCounts;
   /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
   readonly bigCan: number;
+  readonly outfit: Outfit;
 }
 
 type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit };
 
 /**
- * The farm as one seat owns it: `weapons`, `byproducts` and `tech.bigCan` are that seat's. For the second seat the two kits
+ * The farm as one seat owns it: `weapons`, `byproducts`, `outfit` and `tech.bigCan` are that seat's. For the second seat the two kits
  * change places, so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, tech, second } = farm;
+  const { weapons, byproducts, outfit, tech, second } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, tech: swapped, second: { weapons, byproducts, bigCan: tech.bigCan } };
+  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit };
 }
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */

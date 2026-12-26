@@ -1,7 +1,7 @@
 import { Color } from "three";
 import type { Phase, Player, Point, Slot } from "../../../shared/state";
 import { MORTAR } from "../../../shared/tuning";
-import { flightDistance } from "../../../shared/weapons";
+import { lobDistance } from "../../../shared/weapons";
 import { PALETTE } from "../art/palette";
 import { createGroundMark } from "./groundMark";
 
@@ -23,7 +23,7 @@ export function landingSpot({ self, phase, focus, aim, aimDistance, actors, weap
   const level = MORTAR.levels[weapons.mortar - 1];
   if (!level || me?.tool !== "mortar" || me.downed || me.carrying || phase === "morning") return null;
   // The pointer is ahead of what the server has heard.
-  const far = flightDistance("mortar", aim ? Math.hypot(aim.x - focus.x, aim.z - focus.z) : aimDistance);
+  const far = lobDistance(aim ? Math.hypot(aim.x - focus.x, aim.z - focus.z) : aimDistance);
   return { x: focus.x + Math.cos(me.angle) * far, z: focus.z + Math.sin(me.angle) * far, size: level.splash };
 }
 

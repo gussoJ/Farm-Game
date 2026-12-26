@@ -2,9 +2,10 @@
 // pulling up defensive plants, and the things that lie about by day.
 import { isReady } from "./field";
 import { ripeInReach, startPicking } from "./harvest";
+import { isSowable, overgrownInReach, startClearing } from "./land";
 import { cleared, ripen } from "./soil";
-import { type CropId, distance, type Farm, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
-import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH, WALL } from "./tuning";
+import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
+import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH } from "./tuning";
 import { squareCenter, tileCenter } from "./world";
 
 /** What E does in the field, after helping a partner, the kitchen, the well and the bell. */
@@ -13,7 +14,8 @@ export type FarmInteraction =
   | { readonly kind: "compost" }
   | { readonly kind: "uproot"; readonly tile: number }
   | { readonly kind: "find"; readonly id: number }
-  | { readonly kind: "mend"; readonly wall: number };
+  | { readonly kind: "mend"; readonly wall: number }
+  | { readonly kind: "clear"; readonly tile: number };
 
 const isCrop = (seed: SeedId): seed is CropId => seed in CROPS;
 
@@ -31,7 +33,8 @@ export function sow(world: World, player: Player, index: number, what: Sowable):
   if (!tile || !tileInReach(player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
-  if (tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0) return world;
+  // Mushrooms grow only in the woodland's beds, which tend themselves.
+  if (what === "mushroom" || tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0 || !isSowable(farm, tile, index)) return world;
   const planted: Tile = isCrop(what)
     ? { ...cleared(tile), crop: what }
     : { ...cleared(tile), guard: { kind: what, uses: DEFENSES[what].uses } };
@@ -55,7 +58,7 @@ function feed(world: World, player: Player, index: number, tile: Tile): World {
   };
   const ripened = !isReady(tile) && isReady(fed);
   const tiles = farm.tiles.map((each, at) => (at === index ? fed : each));
-  const [judged, random] = ripened ? ripen(tiles, index, farm.random) : [fed, farm.random];
+  const [judged, random] = ripened ? ripen(tiles, index, farm.random, farm.fitted.field === "beehives") : [fed, farm.random];
   return {
     ...world,
     farm: { ...changeTile(farm, index, judged), compost: farm.compost - 1, random },
@@ -115,7 +118,7 @@ function mend(world: World, player: Player, id: number): World {
   const { farm } = world;
   const wall = farm.structures.find((each) => each.id === id);
   if (!wall || farm.branches === 0) return world;
-  const structures = farm.structures.map((each) => (each === wall ? { ...each, hp: WALL.hp } : each));
+  const structures = farm.structures.map((each) => (each === wall ? { ...each, hp: fullHp(each) } : each));
   return {
     ...world,
     farm: { ...farm, structures, branches: farm.branches - 1 },
@@ -124,7 +127,7 @@ function mend(world: World, player: Player, id: number): World {
 }
 
 function damagedWallInReach({ structures }: Farm, player: Player): Structure | null {
-  const damaged = structures.filter((each) => each.kind === "wall" && each.hp < WALL.hp && distance(player, squareCenter(each.square)) <= BUILD_REACH);
+  const damaged = structures.filter((each) => each.kind === "wall" && each.hp < fullHp(each) && distance(player, squareCenter(each.square)) <= BUILD_REACH);
   return nearest(player, damaged.map((wall) => ({ ...squareCenter(wall.square), wall })))?.wall ?? null;
 }
 
@@ -138,6 +141,8 @@ export function farmInteraction(world: World, player: Player, pointed: number | 
   if (ripe !== null) return { kind: "harvest", tile: ripe };
   const guarded = pointed === null ? undefined : farm.tiles[pointed];
   if (pointed !== null && guarded?.guard && tileInReach(player, pointed)) return { kind: "uproot", tile: pointed };
+  const overgrown = overgrownInReach(world, player, pointed);
+  if (overgrown !== null) return { kind: "clear", tile: overgrown };
   const wall = farm.branches > 0 && farm.phase !== "morning" ? damagedWallInReach(farm, player) : null;
   return wall && { kind: "mend", wall: wall.id };
 }
@@ -154,5 +159,7 @@ export function doFarm(world: World, player: Player, interaction: FarmInteractio
       return take(world, player, interaction.id);
     case "mend":
       return mend(world, player, interaction.wall);
+    case "clear":
+      return startClearing(world, player, interaction.tile);
   }
 }

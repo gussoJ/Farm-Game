@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
-import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
-import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor } from "./lessons";
+import { COMPOST_HEAP, DAY_SECONDS, GLUE_TRAP, KITCHEN, LAND, WELL, WORKBENCH } from "../../../shared/tuning";
+import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor, TELLING } from "./lessons";
 
 const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const ripe: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 9, watered: false };
@@ -18,7 +18,7 @@ interface Case {
   readonly learned?: ReadonlySet<string>;
 }
 function lesson({ farm = {}, self = {}, partner = {}, tool = "seeds", learned = new Set() }: Case) {
-  const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0 }, crops: { carrot: 2, tomato: 0, pumpkin: 0 }, ...farm }, one: self, two: partner });
+  const world = testWorld({ farm: { order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crops: { carrot: 2, tomato: 0, pumpkin: 0, mushroom: 0 }, ...farm }, one: self, two: partner });
   return lessonFor(viewOf(world, 0), playerIn(world, 0), { tool, learned });
 }
 
@@ -75,12 +75,12 @@ describe("the first day", () => {
   });
 
   test("does not ask for chopping once the order is cooked", () => {
-    expect(lesson({ learned: everything(["chop"]), farm: { crate: { soup: 1, sauce: 0, pie: 0 } } })).toBeNull();
+    expect(lesson({ learned: everything(["chop"]), farm: { crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } } })).toBeNull();
   });
 });
 
 describe("dusk and night", () => {
-  const dusk = { phase: "dusk", secondsLeft: 40, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+  const dusk = { phase: "dusk", secondsLeft: 40, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
 
   test("shows the workbench at dusk when a weapon can be made", () => {
     expect(lesson({ learned: everything(["craft"]), farm: dusk })).toMatchObject({ lesson: "craft", key: "E", at: WORKBENCH });
@@ -154,11 +154,13 @@ describe("meeting an enemy", () => {
 });
 
 describe("the bell", () => {
-  const gone = { phase: "day", secondsLeft: 30, report: { ...testWorld().farm.report, orderMet: true } } as const;
+  const full = { ...NO_DISHES, soup: 1 };
+  const gone = { phase: "day", secondsLeft: 30, order: full, crate: full } as const;
 
-  test("teaches the vote for night with the N key once the van has left, and not before", () => {
+  test("teaches the vote for night with the N key once the van has paid for the whole order, and not before", () => {
     expect(lesson({ farm: gone, learned: everything(["bell"]) })).toMatchObject({ lesson: "bell", key: "N", text: "Ready for night. Or ring the bell", at: WELL });
-    expect(lesson({ farm: { phase: "day", secondsLeft: 30 }, learned: everything(["bell"]) })).toBeNull();
+    expect(lesson({ farm: { phase: "day", secondsLeft: 30, order: full }, learned: everything(["bell"]) })).toBeNull();
+    expect(lesson({ farm: { ...gone, secondsLeft: DAY_SECONDS - 30 }, learned: everything(["bell"]) })).toBeNull();
   });
 
   test("waits while there is still something to pick up or compost today", () => {
@@ -192,7 +194,7 @@ describe("lessons keep out of the way", () => {
 });
 
 describe("the new farm work, after day 1", () => {
-  const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0 }, order: { soup: 0, sauce: 0, pie: 0 } };
+  const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
   const later = (day: number, farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day, ...farm } });
   const tired: Tile = { ...EMPTY_TILE, soil: 0 };
 
@@ -201,8 +203,8 @@ describe("the new farm work, after day 1", () => {
     expect(later(1, { finds: [find] }, "finds")).toMatchObject({ key: "E", at: { x: 2, z: 2 } });
     expect(later(1, {}, "finds")).toBeNull();
 
-    const tops = { byproducts: { carrot: 4, tomato: 0, pumpkin: 0 } };
-    expect(later(1, { byproducts: { carrot: 3, tomato: 0, pumpkin: 0 } }, "compost")).toBeNull();
+    const tops = { byproducts: { carrot: 4, tomato: 0, pumpkin: 0, mushroom: 0 } };
+    expect(later(1, { byproducts: { carrot: 3, tomato: 0, pumpkin: 0, mushroom: 0 } }, "compost")).toBeNull();
     expect(later(1, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
 
     expect(later(5, { tiles: [EMPTY_TILE] }, "soil")).toBeNull();
@@ -222,5 +224,41 @@ describe("the new farm work, after day 1", () => {
     expect(lessonIn({ type: "composted", slot: 0 }, 0)).toBe("compost");
     expect(lessonIn({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 }, 0)).toBe("finds");
     expect(lessonIn({ type: "fed", slot: 0, tile: 1 }, 0)).toBe("soil");
+  });
+});
+
+describe("phase 4's new things, one at a time, each when it first matters", () => {
+  const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: NO_DISHES };
+  const now = (farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day: 6, ...farm } });
+  const noMaterials = { slime: 0, feathers: 0, shell: 0 };
+
+  test("land and gadgets are only told once, so they can never keep the night vote from showing", () => {
+    expect(TELLING).toEqual(expect.arrayContaining(["land", "gadget"]));
+  });
+
+  test("land waits until the money is there, then points at its sign", () => {
+    expect(now({ money: LAND.south.price - 1 }, "land")).toBeNull();
+    expect(now({ money: LAND.south.price }, "land")).toMatchObject({ key: "E", text: "Buy the South Paddock at its sign", at: LAND.south.sign });
+    expect(now({ money: LAND.south.price, phase: "dusk" }, "land")).toBeNull();
+  });
+
+  test("weeds are pointed out once the east field is the farm's", () => {
+    const tiles = Array.from({ length: 80 }, (_, index) => (index === 72 ? { ...EMPTY_TILE, overgrown: true } : EMPTY_TILE));
+    expect(now({ tiles }, "clear")).toBeNull();
+    expect(now({ tiles, land: { ...NO_LAND, east: true } }, "clear")).toMatchObject({ key: "E", text: "Hold to clear the weeds", at: tileCenter(72) });
+  });
+
+  test("what enemies leave is told once there is some, and a glue trap once there is enough for one", () => {
+    expect(now({ materials: noMaterials }, "materials")).toBeNull();
+    expect(now({ materials: { ...noMaterials, slime: 1 } }, "materials")).toMatchObject({ text: "The shop takes slime, feathers and shell", at: KITCHEN.crate });
+    expect(now({ materials: { ...noMaterials, slime: GLUE_TRAP.cost.slime - 1 } }, "gadget")).toBeNull();
+    expect(now({ materials: { ...noMaterials, slime: GLUE_TRAP.cost.slime } }, "gadget")).toMatchObject({ key: "Click", text: "Make a Glue Trap here", at: WORKBENCH });
+  });
+
+  test("are learned by doing them; land and what the shop takes count for both players", () => {
+    expect(lessonIn({ type: "boughtLand", slot: 1, land: "south" }, 0)).toBe("land");
+    expect(lessonIn({ type: "clearedTile", slot: 0, tile: 72, seeds: null }, 0)).toBe("clear");
+    expect(lessonIn({ type: "boughtGear", slot: 1, gear: "light" }, 0)).toBe("materials");
+    expect(lessonIn({ type: "madeGadget", slot: 0, gadget: "glueTrap" }, 0)).toBe("gadget");
   });
 });

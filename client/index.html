@@ -73,6 +73,7 @@
             <svg class="smoke" aria-hidden="true"><use href="#i-smoke" /></svg>
           </div>
           <span class="label"></span>
+          <span class="where"></span>
         </li>
       </template>
       <template id="recipe">
@@ -115,6 +116,35 @@
           <div class="buy">
             <button><span class="words"></span><span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span></span></button>
           </div>
+        </li>
+      </template>
+      <template id="order-choice">
+        <li>
+          <button role="radio">
+            <img class="face" alt="" />
+            <span class="whose"></span>
+            <span class="pays"><img src="/assets/icons/coin.png" alt="" /><output></output></span>
+            <span class="dishes"></span>
+            <span class="extras"></span>
+          </button>
+        </li>
+      </template>
+      <template id="ware-group">
+        <section class="ware-group">
+          <h4><img alt="" /><span class="group-name"></span></h4>
+          <ul class="wares"></ul>
+        </section>
+      </template>
+      <template id="ware">
+        <li>
+          <img alt="" />
+          <div class="about">
+            <h5 class="ware-name"></h5>
+          </div>
+          <button>
+            <span class="words"></span>
+            <span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span><img class="material" alt="" /><span class="count"></span></span>
+          </button>
         </li>
       </template>
       <template id="packet">
@@ -165,8 +195,6 @@
               <span id="news-detail"></span>
             </div>
           </section>
-          <ul id="stoves" aria-label="Stoves"></ul>
-          <p id="alarm" class="unseen" role="alert"></p>
           <p id="ping-said" class="unseen" role="alert"></p>
           <p id="night-said" class="unseen" role="status"></p>
         </div>
@@ -179,8 +207,12 @@
           <section id="order" aria-labelledby="order-title" hidden>
             <div class="fold whole">
               <div id="order-whole">
-                <h2 id="order-title">Today's order</h2>
+                <h2 id="order-title"><img id="order-face" alt="" hidden /><span id="order-whose">Today's order</span></h2>
                 <ul id="order-lines" class="order-lines"></ul>
+                <div id="order-customer" hidden>
+                  <p class="wish"><img alt="" /><span></span></p>
+                  <p class="gift"><img alt="" /><span></span></p>
+                </div>
                 <p id="order-stamp" class="stamp" hidden>Full order</p>
                 <div id="van">
                   <div id="van-road" aria-hidden="true">
@@ -195,6 +227,7 @@
             </div>
             <div class="fold short" aria-hidden="true">
               <div id="order-brief">
+                <img id="brief-wish" alt="" hidden />
                 <ul id="brief-lines"></ul>
                 <p><img src="/assets/icons/van.svg" alt="" /><strong id="brief-when"></strong></p>
               </div>
@@ -203,6 +236,8 @@
           <section id="settled" class="sign" aria-label="Today's order" hidden>
             <p id="settled-result"></p>
           </section>
+          <ul id="stoves" aria-label="Stoves"></ul>
+          <p id="alarm" class="unseen" role="alert"></p>
         </div>
       </div>
 
@@ -221,6 +256,10 @@
                 <li><img src="/assets/icons/shooter.png" alt="" />Guard it at night</li>
               </ol>
             </section>
+            <section id="today">
+              <h3 id="today-title">Today's order</h3>
+              <ul id="order-choices" role="radiogroup" aria-labelledby="today-title"></ul>
+            </section>
             <section id="yesterday" hidden>
               <header>
                 <h3>Yesterday</h3>
@@ -233,32 +272,33 @@
                 <div><dt>Burnt</dt><dd id="dishes-burnt"></dd></div>
               </dl>
             </section>
-            <section id="today">
-              <h3>Today's order</h3>
-              <ul id="today-lines" class="order-lines"></ul>
-            </section>
           </div>
           <section id="shop" aria-labelledby="shop-title">
             <header>
               <h3 id="shop-title">Shop</h3>
+              <ul id="materials" aria-label="What enemies left" hidden></ul>
               <p>Shared purse <img src="/assets/icons/coin.png" alt="" /><strong id="shop-money"></strong></p>
             </header>
-            <div class="shelves">
-              <section aria-label="Seeds">
-                <div class="seed-tabs" role="tablist" aria-label="Seeds">
-                  <button role="tab" id="crops-tab" aria-controls="packets" aria-selected="true">Crop seeds</button>
-                  <button role="tab" id="guards-tab" aria-controls="guards" aria-selected="false" tabindex="-1">Plants that guard</button>
-                </div>
-                <ul id="packets" class="packets" role="tabpanel" aria-labelledby="crops-tab"></ul>
-                <ul id="guards" class="packets" role="tabpanel" aria-labelledby="guards-tab" hidden></ul>
-              </section>
-              <section aria-labelledby="upgrades-title">
-                <h4 id="upgrades-title">Farm upgrades</h4>
-                <ul id="upgrades"></ul>
-              </section>
-              <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
+            <div class="shop-tabs" role="tablist" aria-label="Shelves">
+              <button role="tab" id="seeds-tab" aria-controls="seeds-shelf" aria-selected="true">Seeds</button>
+              <button role="tab" id="farm-tab" aria-controls="farm-shelf" aria-selected="false" tabindex="-1">Farm</button>
+              <button role="tab" id="gear-tab" aria-controls="gear-shelf" aria-selected="false" tabindex="-1">Gear</button>
             </div>
+            <div id="seeds-shelf" class="shelf" role="tabpanel" aria-labelledby="seeds-tab">
+              <ul id="packets" class="packets" aria-label="Crop seeds"></ul>
+              <ul id="guards" class="packets" aria-label="Plants that guard"></ul>
+            </div>
+            <div id="farm-shelf" class="shelf" role="tabpanel" aria-labelledby="farm-tab" hidden>
+              <ul id="upgrades" aria-label="Machines"></ul>
+              <div id="farm-prints" class="ware-groups"></div>
+            </div>
+            <div id="gear-shelf" class="shelf" role="tabpanel" aria-labelledby="gear-tab" hidden>
+              <div id="weapon-prints" class="ware-groups"></div>
+              <div id="wear" class="ware-groups"></div>
+            </div>
+            <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
             <div id="notices">
+              <p id="reach"><img src="/assets/icons/coin.png" alt="" /><span></span></p>
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
               <p id="fields-now"><img src="/assets/icons/compost.png" alt="" /><span></span></p>
@@ -284,6 +324,7 @@
         </header>
         <section class="pinned">
           <h3>Today's order</h3>
+          <p id="board-whose" hidden></p>
           <ul id="board-lines" class="order-lines"></ul>
           <p id="board-van"></p>
         </section>
@@ -329,7 +370,7 @@
               <circle class="rail" cx="24" cy="24" r="21" />
               <circle class="level" cx="24" cy="24" r="21" pathLength="1" stroke-dasharray="0 1" /></svg
             ><kbd></kbd></span
-          ><span id="prompt-how"></span><span id="prompt-text"></span><span id="prompt-left" class="left" hidden><img src="/assets/icons/ammo-pumpkin.png" alt="" /><span></span></span>
+          ><span id="prompt-how"></span><span class="words"><span id="prompt-text"></span><span id="prompt-detail" hidden></span></span><span id="prompt-left" class="left" hidden><img src="/assets/icons/ammo-pumpkin.png" alt="" /><span></span></span>
         </p>
       </div>
       <p id="lesson" class="world-sign" role="status">

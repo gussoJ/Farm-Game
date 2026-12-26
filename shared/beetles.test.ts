@@ -5,7 +5,8 @@ import { aBeetle, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./te
 import { BEETLE, IRONBACK, PLAYER_MAX_HP, SHOOTER, TICK_HZ, WALL, WEAK_DAMAGE } from "./tuning";
 import { ENTRANCES, squareAt, squareCenter } from "./world";
 
-const away = { x: 30, z: 26 };
+// In the far corner of the farm: players are kept on it, so one placed outside would be pushed in on the first tick.
+const away = { x: 18, z: 15 };
 const SEED: Gun = { damage: 4, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0, poise: 2, armored: SHOOTER.armored };
 
 function night(beetles: readonly Beetle[], one: Partial<Player> = away, farm: Partial<World["farm"]> = {}): World {

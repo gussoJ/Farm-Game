@@ -3,7 +3,16 @@ import type { Snapshot, View } from "./snapshot";
 import {
   type Axis,
   type Buildable,
+  type BlueprintId,
   type DishId,
+  type GearId,
+  type GearSlot,
+  type Holder,
+  type Gadget,
+  type LandId,
+  NO_GADGETS,
+  NOTHING_FITTED,
+  NO_OUTFIT,
   NO_DISHES,
   NO_SEEDS,
   type Recipe,
@@ -13,7 +22,7 @@ import {
   type TechId,
   type Tool,
 } from "./state";
-import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
+import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
 
 export type ClientMessage =
   /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
@@ -64,12 +73,18 @@ const isOneOf =
   <T extends string>(names: Readonly<Record<T, unknown>>) =>
   (value: unknown): value is T =>
     typeof value === "string" && Object.hasOwn(names, value);
-const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true };
+const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true };
 const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, blunderbuss: true, wall: true };
 const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, ...BUILDABLES });
 const isBuildable = isOneOf(BUILDABLES);
 const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
+const isLand = isOneOf<LandId>(LAND);
+const isBlueprint = isOneOf<BlueprintId>(BLUEPRINTS);
+const isHolder = isOneOf<Holder>({ ...NOTHING_FITTED, ...NO_OUTFIT.fitted });
+const isGear = isOneOf<GearId>(GEAR);
+const isGearSlot = isOneOf<GearSlot>({ boots: true, belt: true });
+const isGadget = isOneOf<Gadget>(NO_GADGETS);
 const isSeed = isOneOf<SeedId>(NO_SEEDS);
 const isSowable = (value: unknown): value is Sowable => value === "compost" || isSeed(value);
 const isDish = isOneOf<DishId>(NO_DISHES);
@@ -98,10 +113,19 @@ function parseMove(type: "move" | "roll", fields: Record<string, unknown>): Acti
   return { type, x, z, seq, ...extra };
 }
 
+/** A spring stock's shot: an aim, and a number and timing like any move. */
+function parseSpring(fields: Record<string, unknown>): Action | null {
+  const { angle, seq } = fields;
+  const extra = optional(fields);
+  if (!extra || !isNumber(angle) || Math.abs(angle) > Math.PI || !isWhole(seq)) return null;
+  const { sprint, after } = extra;
+  return { type: "spring", angle, seq, ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+}
+
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech } = fields;
+  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -109,6 +133,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "move":
     case "roll":
       return parseMove(type, fields);
+    case "spring":
+      return parseSpring(fields);
     case "aim":
       if (!isNumber(angle) || Math.abs(angle) > Math.PI) return null;
       return isNumber(distance) && distance >= 0 ? { type, angle, distance, ...extra } : null;
@@ -139,6 +165,20 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isSeed(crop) && isWhole(count) ? { type, crop, count } : null;
     case "buyTech":
       return isTech(tech) ? { type, tech } : null;
+    case "buyLand":
+      return isLand(land) ? { type, land } : null;
+    case "chooseOrder":
+      return isFlag(special) ? { type, special } : null;
+    case "buyBlueprint":
+      return isBlueprint(blueprint) ? { type, blueprint } : null;
+    case "fit":
+      return isHolder(holder) && (blueprint === null || isBlueprint(blueprint)) ? { type, holder, blueprint } : null;
+    case "buyGear":
+      return isGear(gear) ? { type, gear } : null;
+    case "wear":
+      return isGearSlot(gearSlot) && (gear === null || isGear(gear)) ? { type, gearSlot, gear } : null;
+    case "makeGadget":
+      return isGadget(gadget) ? { type, gadget } : null;
     default:
       return null;
   }

@@ -1,9 +1,11 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
-import { WEAPON_NAMES } from "../names";
+import { BUILD_NAMES, LAND_NAMES, WEAPON_NAMES } from "../names";
+import { giftWords, LAND_BRINGS } from "./does";
 import { element, setText } from "./elements";
 import { completesOrder, streakText, tipFor } from "./order";
+import { named } from "./orderChoice";
 import { vanIsHere } from "../../../shared/economy";
 
 /** How long news stays up, and how long it takes to fade. */
@@ -43,6 +45,12 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: "Better right away.", party: false };
       return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
+    case "boughtLand":
+      return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
+    case "gifted":
+      return { title: `${named(view.special?.customer ?? "the customer")} is delighted`, detail: `${event.paid} more, and ${giftWords(event.gift)}.`, party: true };
+    case "madeGadget":
+      return event.slot === self ? { title: `A ${BUILD_NAMES[event.gadget]} is ready`, detail: "Press 4 to place it.", party: false } : null;
     default:
       return null;
   }

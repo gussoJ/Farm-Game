@@ -1,15 +1,24 @@
-import type { Structure } from "../../../shared/state";
+import { fullHp, type Structure } from "../../../shared/state";
 import { GRID, WALL } from "../../../shared/tuning";
 
 /** How a wall looks: untouched, bitten into, or nearly gone. */
 export type WallLook = "WallWhole" | "WallCracked" | "WallBroken";
 
-export function wallLook(hp: number): WallLook {
-  const share = hp / WALL.hp;
+export function wallLook(hp: number, most: number = WALL.hp): WallLook {
+  const share = hp / most;
   return share > 2 / 3 ? "WallWhole" : share > 1 / 3 ? "WallCracked" : "WallBroken";
 }
 
-type Wall = Pick<Structure, "kind" | "square">;
+const SHELL_LOOKS = { WallWhole: "ShellWall", WallCracked: "ShellWallCracked", WallBroken: "ShellWallBroken" } as const;
+export type ShellLook = (typeof SHELL_LOOKS)[WallLook];
+
+/** A shell wall's own three looks, measured against its own health. */
+export const shellLook = (wall: Pick<Structure, "kind" | "shell" | "hp">): ShellLook => SHELL_LOOKS[wallLook(wall.hp, fullHp(wall))];
+
+/** How any wall looks. */
+export const lookOf = (wall: Pick<Structure, "kind" | "shell" | "hp">): WallLook | ShellLook => (wall.shell ? shellLook(wall) : wallLook(wall.hp));
+
+type Wall = Pick<Structure, "kind" | "square" | "shell">;
 
 /** Two walls side by side. `along` is the way from the first to the second. */
 export interface Join {
@@ -20,7 +29,8 @@ export interface Join {
 
 /** Every pair of neighboring walls once, so they can be drawn as one. Squares at the right edge have no right neighbor. */
 export function wallJoins(structures: readonly Wall[]): readonly Join[] {
-  const walls = new Set(structures.filter(({ kind }) => kind === "wall").map(({ square }) => square));
+  // Shell walls stand alone: the rails and pumpkin between walls are a pumpkin wall's own.
+  const walls = new Set(structures.filter(({ kind, shell }) => kind === "wall" && !shell).map(({ square }) => square));
   return [...walls].flatMap((from) => {
     const beside = (from + 1) % GRID.columns !== 0 && walls.has(from + 1);
     return [

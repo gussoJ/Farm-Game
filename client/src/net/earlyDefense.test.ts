@@ -12,7 +12,7 @@ const free = squareAt({ x: bench.x, z: bench.z + 2 }) ?? 0;
 const taken = squareAt({ x: bench.x + 1.4, z: bench.z + 2 }) ?? 0;
 const rich: Partial<Farm> = {
   money: 1000,
-  crops: { carrot: 9, tomato: 9, pumpkin: 9 },
+  crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 },
   walls: 1,
   structures: [aStructure({ square: taken })],
 };

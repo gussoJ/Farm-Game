@@ -1,6 +1,6 @@
-import { Group, Vector3 } from "three";
-import type { DishCounts, Point, Pot } from "../../../shared/state";
-import { CHOP_SECONDS, KITCHEN } from "../../../shared/tuning";
+import { Euler, Group, Matrix4, Quaternion, Vector3 } from "three";
+import { type BlueprintId, type DishCounts, distance, type Point, type Pot, STOVES } from "../../../shared/state";
+import { BARN, CHOP_SECONDS, KITCHEN } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { createCrate } from "./crate";
 import { popScale } from "./effects/feel";
@@ -8,6 +8,7 @@ import { createFlames } from "./flames";
 import { hopMatrix, LANDED } from "./hop";
 import { createItems, DISH_ITEMS } from "./items";
 import { createKitchenSet, TORCHES } from "./kitchenSet";
+import { MILL_BIN } from "./layout";
 import { createRing } from "./ring";
 import { createStove } from "./stove";
 
@@ -18,6 +19,12 @@ const TORCH_FIRE = { y: 1.5, height: 0.9, width: 1.25 } as const;
 const DAY_FIRE = 0.8;
 /** Each cut makes the food jump a little. */
 const CHOPS_PER_SECOND = 3.2;
+/** Where the screen's prompts and rings hang over the barn's corner and the windmill's bin, in meters. */
+export const ANCHORS = {
+  barnStove: { ...BARN.stove, y: 2.2 },
+  barnBoard: { ...BARN.board, y: CHOP_RING_HEIGHT },
+  millBin: { ...MILL_BIN, y: 1.5 },
+} as const;
 
 export interface KitchenState {
   readonly stoves: readonly (Pot | null)[];
@@ -30,17 +37,35 @@ export interface KitchenState {
   readonly lamps: number;
   /** The hands closest to a place, if anyone is near. */
   readonly handsNear: (place: Point) => Vector3 | null;
+  /** The north grounds are bought: the barn's corner and the windmill's bin stand. Missing means not. */
+  readonly north?: boolean;
+  /** The kitchen's blueprint. */
+  readonly fit?: BlueprintId | null;
+  /** Where whoever chops stands, so the food is drawn on the nearer board. */
+  readonly chopper?: Point | null;
 }
+
+const placed = (x: number, y: number, z: number, turn = 0, scale = 1): Matrix4 =>
+  new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(scale, scale, scale));
+/** The barn's corner and the windmill's bin never move, so they are placed once. */
+const NORTH = [
+  { item: "Counter", matrix: placed(BARN.board.x, 0, BARN.board.z) },
+  { item: "CuttingBoard", matrix: placed(BARN.board.x, BOARD_TOP - 0.01, BARN.board.z) },
+  { item: "Stove", matrix: placed(BARN.stove.x, 0, BARN.stove.z) },
+  { item: "MillBin", matrix: placed(MILL_BIN.x, 0, MILL_BIN.z) },
+  { item: "CompostBasket", matrix: placed(MILL_BIN.x, 0.05, MILL_BIN.z, 0, 1.8) },
+] as const;
 
 export function createKitchen(models: Models) {
   const group = new Group();
   const set = createKitchenSet(models);
   const items = createItems(models);
   const flames = createFlames();
-  const stoves = KITCHEN.stoves.map(createStove);
+  const stoves = STOVES.map(createStove);
   const chopRing = createRing();
   const crate = createCrate();
   const board = new Vector3(KITCHEN.board.x, BOARD_TOP, KITCHEN.board.z);
+  const boards = [KITCHEN.board, BARN.board];
   group.add(set.mesh, set.upgrade, items.group, flames.mesh, chopRing.mesh, ...stoves.map(({ ring }) => ring));
   let onBoard: Pot | null = null;
   let boardSize = 0;
@@ -75,16 +100,19 @@ export function createKitchen(models: Models) {
       items.clear();
       flames.clear(seconds);
     },
-    update({ stoves: pots, crate: dishes, chopping, vanIsThere, isQuick, lamps, handsNear }: KitchenState, seconds: number): void {
+    update({ stoves: pots, crate: dishes, chopping, vanIsThere, isQuick, lamps, handsNear, north = false, fit = null, chopper = null }: KitchenState, seconds: number): void {
+      if (north) for (const { item, matrix } of NORTH) items.draw(item, matrix);
       showUpgrade(isQuick, seconds);
       for (const { x, z } of TORCHES) flames.draw(x, TORCH_FIRE.y, z, TORCH_FIRE.height * (DAY_FIRE + (1 - DAY_FIRE) * lamps), TORCH_FIRE.width);
       stoves.forEach((stove, index) => {
-        const spot = KITCHEN.stoves[index];
-        stove.update(pots[index] ?? null, () => (spot ? handsNear(spot) : null), items, flames, index, seconds);
+        const spot = STOVES[index];
+        stove.update(pots[index] ?? null, () => (spot ? handsNear(spot) : null), items, flames, index, seconds, fit);
       });
       crate.update(dishes, vanIsThere, () => handsNear(KITCHEN.crate), items, seconds);
 
       if (chopping) onBoard = chopping;
+      const near = chopper ? boards.reduce((best, each) => (distance(each, chopper) < distance(best, chopper) ? each : best)) : KITCHEN.board;
+      board.set(near.x, BOARD_TOP, near.z);
       // Gone at once when finished, because it is in someone's hands now. Given up halfway, it shrinks away.
       const finished = !chopping && onBoard !== null && onBoard.seconds > CHOP_SECONDS - 0.2;
       boardSize = finished ? 0 : boardSize + (Number(chopping !== null) - boardSize) * (1 - Math.exp(-12 * seconds));

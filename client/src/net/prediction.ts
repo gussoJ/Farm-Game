@@ -1,4 +1,4 @@
-import { advance, type Box, type Move, type Puddle, stepTick } from "../../../shared/movement";
+import { advance, type Boots, type Box, type Move, type Puddle, stepTick } from "../../../shared/movement";
 import type { Player, Point, QueuedMove } from "../../../shared/state";
 import { TICK_HZ, TIMING } from "../../../shared/tuning";
 
@@ -20,9 +20,10 @@ export interface Predicted {
 
 const lerp = (from: Point, to: Point, t: number): Point => ({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });
 
-const waiting = ({ seq, x, z, roll, sprint, after }: Move, sprinting: boolean): QueuedMove => ({
+const waiting = ({ seq, x, z, roll, sprint, after, thrown }: Move, sprinting: boolean): QueuedMove => ({
   ...{ seq, x, z, roll, sprint: sprint ?? sprinting },
   ...(after !== undefined && { after }),
+  ...(thrown && { thrown }),
 });
 
 /** The server's word is from past the moment our next move began, which it will go back to when that move arrives. */
@@ -32,10 +33,19 @@ function isOvertaken(server: Player, plans: readonly Move[]): boolean {
   return server.roll === 0 && server.queued.length === 0 && late > 0 && late <= TIMING.most;
 }
 
+/** What the ground and the feet do to every step: puddles, whether running is free, and the boots. */
+interface Footing {
+  readonly puddles: readonly Puddle[];
+  readonly calm: boolean;
+  readonly boots: Boots;
+}
+
+const advanceOn = (player: Player, ticks: number, solids: readonly Box[], { puddles, calm, boots }: Footing) => advance(player, ticks, solids, puddles, calm, boots);
+
 /** Goes on from `first` with a push added, for `more` ticks. */
-function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number, puddles: readonly Puddle[], calm: boolean) {
+function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number, footing: Footing) {
   const knock = { x: first.state.knock.x + by.x, z: first.state.knock.z + by.z };
-  const rest = advance({ ...first.state, knock }, first.left + more, solids, puddles, calm);
+  const rest = advanceOn({ ...first.state, knock }, first.left + more, solids, footing);
   return { ...rest, began: [...first.began, ...rest.began.map((each) => ({ ...each, at: each.at + split }))] };
 }
 
@@ -57,8 +67,7 @@ export function createPrediction(start: Player, startedAt: number) {
   let largest = 0;
   /** Our own shot's push, until the server's word carries it. */
   let kicked: { readonly by: Point; readonly at: number } | null = null;
-  let puddles: readonly Puddle[] = [];
-  let calm = false;
+  let footing: Footing = { puddles: [], calm: false, boots: null };
 
   /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
   function replay(now: number, solids: readonly Box[]) {
@@ -68,14 +77,15 @@ export function createPrediction(start: Player, startedAt: number) {
     // The kick starts on the first whole tick after the shot, or at once if the server's word is from after it.
     const split = kicked ? Math.max(0, Math.ceil((kicked.at - baseAt) / TICK_MS)) : ticks;
     // The trigger stays as the server last said: our own would stop or start a sprint in ticks already drawn.
-    const played = split < ticks && kicked ? kickedAt(advance({ ...base, phase: 0, queued }, split, solids, puddles, calm), kicked.by, ticks - split, solids, split, puddles, calm) : advance({ ...base, phase: 0, queued }, ticks, solids, puddles, calm);
+    const start = { ...base, phase: 0, queued };
+    const played = split < ticks && kicked ? kickedAt(advanceOn(start, split, solids, footing), kicked.by, ticks - split, solids, split, footing) : advanceOn(start, ticks, solids, footing);
     for (const { seq, at } of played.began) starts.set(seq, baseAt + at * TICK_MS);
     return played;
   }
 
   function draw(now: number, solids: readonly Box[]): Predicted {
     const { state, left } = replay(now, solids);
-    return { state, drawn: lerp(state, stepTick(state, solids, puddles, calm), left) };
+    return { state, drawn: lerp(state, stepTick(state, solids, footing.puddles, footing.calm, footing.boots), left) };
   }
 
   return {
@@ -98,12 +108,17 @@ export function createPrediction(start: Player, startedAt: number) {
 
     /** The spitters' puddles on the farm now, which slow walking as they do on the server. */
     wet(now: readonly Puddle[]): void {
-      puddles = now;
+      footing = { ...footing, puddles: now };
     },
 
     /** Whether it is day, when running is free on the server too. */
     calm(now: boolean): void {
-      calm = now;
+      footing = { ...footing, calm: now };
+    },
+
+    /** The boots this seat wears, which the server walks and dodges with too. */
+    boots(now: Boots): void {
+      footing = { ...footing, boots: now };
     },
 
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */

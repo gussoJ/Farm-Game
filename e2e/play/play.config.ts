@@ -4,6 +4,8 @@ import { readOptions } from "./options";
 // Ports of their own, so a play run never meets a dev server or the e2e tests.
 const SERVER = Number(process.env["PLAY_SERVER_PORT"] ?? 8790);
 const CLIENT = Number(process.env["PLAY_CLIENT_PORT"] ?? 5180);
+/** Another server config, for a test that needs a farm set up its own way. */
+const SERVER_CONFIG = process.env["PLAY_SERVER_CONFIG"] ?? "server/wrangler.jsonc";
 const options = readOptions();
 const vars = [
   `DEV_DAY_SPEED:${options.daySpeed}`,
@@ -27,7 +29,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `npx wrangler dev --config server/wrangler.jsonc --port ${SERVER} --inspector-port ${SERVER + 1000} ${vars.join(" ")}`,
+      command: `npx wrangler dev --config ${SERVER_CONFIG} --port ${SERVER} --inspector-port ${SERVER + 1000} ${vars.join(" ")}`,
       cwd: "../..",
       port: SERVER,
       reuseExistingServer: false,

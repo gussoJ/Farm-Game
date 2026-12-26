@@ -36,8 +36,8 @@ test("seeds and upgrades share one log", () => {
 });
 
 test("each seed says how long it grows and which dishes it is for", () => {
-  expect(seedFacts("carrot")).toEqual({ grows: "Ripe in 2 days", dishes: ["soup", "pie"] });
-  expect(seedFacts("tomato")).toEqual({ grows: "Ripe in 3 days", dishes: ["sauce"] });
+  expect(seedFacts("carrot")).toEqual({ grows: "Ripe in 2 days", dishes: ["soup", "pie", "stew", "feast"] });
+  expect(seedFacts("tomato")).toEqual({ grows: "Ripe in 3 days", dishes: ["sauce", "stew", "feast"] });
 });
 
 test("a plant that guards says how long it grows and what it does, with the numbers the rules use", () => {
@@ -60,7 +60,7 @@ describe("a farm upgrade", () => {
   });
 
   test("says out loud why it cannot be bought", () => {
-    expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe("Buy the Big Watering Can for 80. Not enough money");
+    expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe(`Buy the Big Watering Can for ${TECH.bigCan.price}. Not enough money`);
     expect(upgradeFor(viewWith({ money: 999, tech: { ...none, sprinkler: 2 } }), "sprinkler").label).toBe("Sprinkler: you have 2, and that is the most a farm can have");
   });
 

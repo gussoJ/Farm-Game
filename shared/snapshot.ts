@@ -1,4 +1,5 @@
 import type { Beetle, Crow, EliteId, EntranceId, Farm, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Tile, World } from "./state";
+import { PHASE_4_START } from "./state";
 import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
 /** What a client needs of tonight's plan: what kind it is, which wave comes next and where, and whether it is about to. */
@@ -55,6 +56,7 @@ type Header = Pick<
   | "byproducts"
   | "order"
   | "crate"
+  | "crateBonus"
   | "stoves"
   | "report"
   | "weapons"
@@ -69,6 +71,7 @@ type Header = Pick<
   | "branches"
   | "finds"
   | "thorns"
+  | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
   readonly night: NightView | null;
@@ -125,12 +128,14 @@ export interface Snapshot {
 }
 
 function header(farm: Farm): Header {
-  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report } = farm;
+  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
   const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, finds, thorns } = farm;
   return {
-    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, report },
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
     ...{ fine, compost, branches, finds, thorns },
+    ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
+    ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
 }
 
@@ -150,13 +155,16 @@ export function viewOf(world: World, tick: number): View {
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
-    ...(["byproducts", "order", "crate", "report", "weapons", "walls"] as const),
+    ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
     ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "finds", "thorns"] as const),
+    ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
   const changed = stovesChanged(before.stoves, after.stoves) || nightChanged(before.tonight, after.tonight);
   // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
-  const kit = before.second.weapons !== after.second.weapons || before.second.byproducts !== after.second.byproducts || before.second.bigCan !== after.second.bigCan;
+  const { second: was } = before;
+  const { second: now } = after;
+  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit;
   const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }

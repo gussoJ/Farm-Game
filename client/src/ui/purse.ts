@@ -3,7 +3,7 @@ import type { CropId, Fine, Point } from "../../../shared/state";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { icon, play, prefersCalm } from "./draw";
-import { showsCrops } from "./showing";
+import { showsCrops, showsStore } from "./showing";
 import { element, setText } from "./elements";
 
 /** How quickly the number catches up. Higher is faster. */
@@ -33,7 +33,7 @@ export function storeCard(crop: CropId, { good, golden }: Fine): string {
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
-    const coin = element("#purse .coin", HTMLImageElement);
+  const coin = element("#purse .coin", HTMLImageElement);
   const money = element("#money", HTMLElement);
   const gain = element("#gain", HTMLElement);
   const stores = CROP_IDS.map((crop) => {
@@ -64,7 +64,7 @@ export function createPurse() {
       const counts = JSON.stringify([view.crops, view.fine]);
       if (crops && counts !== crops) changedAt = now;
       crops = counts;
-      storeList.hidden = !showsCrops({ phase: view.phase, at, sinceChange: (now - changedAt) / 1000 });
+      storeList.hidden = !showsCrops({ phase: view.phase, at, sinceChange: (now - changedAt) / 1000, land: view.land });
       if (amount === null) shown = view.money;
       else if (view.money > amount) earn(view.money - amount);
       amount = view.money;
@@ -72,6 +72,7 @@ export function createPurse() {
       setText(money, String(Math.round(shown)));
       for (const { crop, item, count, good, golden } of stores) {
         const fine = view.fine[crop];
+        if (item.hidden === showsStore(view, crop)) item.hidden = !item.hidden;
         setText(count, String(view.crops[crop]));
         // How many of them are good or golden, as a small star and a gold star after the count.
         setText(good, fine.good > 0 ? String(fine.good) : "");

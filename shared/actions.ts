@@ -7,7 +7,7 @@ import { isThirsty, tileCenter } from "./field";
 import { stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
-import { arrive } from "./movement";
+import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
@@ -24,14 +24,23 @@ import {
   type SeedId,
   type Slot,
   type Sowable,
+  type BlueprintId,
+  type GearId,
+  type GearSlot,
+  type Holder,
+  type Gadget,
+  type LandId,
   type TechId,
   type Tool,
   type World,
 } from "./state";
 import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, WELL, WELL_REACH } from "./tuning";
-import { AMMO, ammoFor, gunOf, handOver, isWeapon } from "./weapons";
+import { buyLand } from "./land";
+import { chooseOrder } from "./orders";
+import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeGadget, wear } from "./workshop";
+import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
+import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
 const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -55,6 +64,8 @@ export type Action =
   | { readonly type: "sowThorn"; readonly square: number }
   | { readonly type: "use"; readonly tool: "can"; readonly tile: number }
   | ({ readonly type: "shoot"; readonly down: boolean } & Seen)
+  /** A spring stock's shot along `angle`, which throws the shooter back: a move numbered like a dodge, and timed like one. */
+  | { readonly type: "spring"; readonly seq: number; readonly angle: number; readonly sprint?: boolean; readonly after?: number }
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
@@ -63,10 +74,19 @@ export type Action =
   | ({ readonly type: "ping" } & Point)
   | { readonly type: "ready"; readonly ready: boolean }
   | { readonly type: "buy"; readonly crop: SeedId; readonly count: number }
-  | { readonly type: "buyTech"; readonly tech: TechId };
+  | { readonly type: "buyTech"; readonly tech: TechId }
+  | { readonly type: "buyLand"; readonly land: LandId }
+  /** Takes today's special order, or goes back to the regular one. */
+  | { readonly type: "chooseOrder"; readonly special: boolean }
+  | { readonly type: "buyBlueprint"; readonly blueprint: BlueprintId }
+  /** Changes what a thing holds, in the morning. Null takes its blueprint out. */
+  | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
+  | { readonly type: "buyGear"; readonly gear: GearId }
+  | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
+  | { readonly type: "makeGadget"; readonly gadget: Gadget };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "interact" | "craft" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
@@ -102,7 +122,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
-  if (player.water < canSize(world.farm) && distance(player, WELL) <= WELL_REACH) return { kind: "refill" };
+  if (player.water < canSize(world.farm) && canRefillHere(world.farm, player)) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
   const farming = farmInteraction(world, player, tile);
   if (farming) return farming;
@@ -124,7 +144,8 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
     stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
-  return changePlayer({ ...world, farm: { ...farm, byproducts } }, player, change, ...said);
+  const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
+  return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
@@ -142,6 +163,7 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "uproot":
     case "find":
     case "mend":
+    case "clear":
       return doFarm(world, player, interaction);
     case "finish":
       return finish(world, player, interaction.enemy, interaction.id);
@@ -179,8 +201,12 @@ function work(world: World, player: Player, action: Work): World {
       return sowThorn(world, player, action.square);
     case "shoot":
       return shoot(world, player);
+    case "spring":
+      return spring(world, player, action);
     case "craft":
       return craft(world, player, action.recipe);
+    case "makeGadget":
+      return makeGadget(world, player, action.gadget);
     case "place":
       return place(world, player, action.item, action.square);
     case "pickUp":
@@ -195,6 +221,21 @@ function move(world: World, player: Player, { type, seq, x, z, sprint, after }: 
   const moved = arrived.players.find(({ slot }) => slot === player.slot);
   const rolled = moved !== undefined && moved.roll > 0 && moved.moveSeq !== player.moveSeq;
   return rolled ? { ...arrived, events: [...arrived.events, { type: "rolled", slot: player.slot }] } : arrived;
+}
+
+/**
+ * The spring stock fires as its move arrives, and the move throws the shooter back the other way, along the nearest of
+ * the eight ways a dodge goes. Refused, neither happens.
+ */
+function spring(world: World, player: Player, { seq, angle, sprint, after }: Extract<Action, { type: "spring" }>): World {
+  // A full line gives its last place away, and a paid throw must never be the one that goes.
+  if (player.queued.length >= TIMING.line - 1) return world;
+  const fired = fireSprung(world, player.slot, angle);
+  const shooter = fired?.players.find(({ slot }) => slot === player.slot);
+  if (!fired || !shooter) return world;
+  const way = rollDirection({ x: 0, z: 0 }, angle + Math.PI);
+  const back = { seq, ...way, roll: true, thrown: true, ...(sprint !== undefined && { sprint }), ...(after !== undefined && { after }) };
+  return arrive(fired, shooter, back, solidsOf(world.farm));
 }
 
 /** Stops whatever interact was held for. */
@@ -232,6 +273,18 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return buySeeds(world, slot, action.crop, action.count);
     case "buyTech":
       return buyTech(world, slot, action.tech);
+    case "buyLand":
+      return buyLand(world, slot, action.land);
+    case "chooseOrder":
+      return chooseOrder(world, slot, action.special);
+    case "buyBlueprint":
+      return buyBlueprint(world, slot, action.blueprint);
+    case "fit":
+      return fit(world, slot, action.holder, action.blueprint);
+    case "buyGear":
+      return buyGear(world, slot, action.gear);
+    case "wear":
+      return wear(world, slot, action.gearSlot, action.gear);
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

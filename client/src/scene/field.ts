@@ -16,6 +16,7 @@ import {
 import { growthStage, type GrowthStage, tileCenter } from "../../../shared/field";
 import { type CropId, EMPTY_TILE, type Point, type Quality, type Tile } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, TILE_SIZE } from "../../../shared/tuning";
+import { HOME_ONLY, isTileOpen, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { PALETTE } from "../art/palette";
@@ -36,6 +37,8 @@ const GROWN_HEAD_START = 0.09;
 const SHIVER = { turn: 0.12, rate: 38, seconds: 0.15 } as const;
 /** Sparks a second off a golden crop. */
 const GOLDEN_SPARKS = 2.2;
+/** How quickly a plot's soil comes up once its land is bought or its weeds are cleared, per second. */
+const RISE_RATE = 3;
 /** Seconds a crop takes to look whole again once nothing eats it, as the meal stays with the slug. */
 const BITE_FADE_SECONDS = 1;
 
@@ -122,7 +125,8 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
     ground.setXYZW(index, EMPTY_TILE.soil, 0, 0, hash(index, 11));
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0, eaten: null as number | null };
+    // `shown`: how far the soil is up, from 0 (not drawn: land not owned, or still overgrown) to 1; below 0 until first drawn.
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0, eaten: null as number | null, shown: -1 };
   });
 
   function placeCrop(drawn: (typeof tiles)[number], { crop, quality }: { readonly crop: CropId; readonly quality: Quality | null }, stage: GrowthStage, tile: number): void {
@@ -133,6 +137,21 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
     matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall, size * wide));
     crops.draw(tile, crop, stage, matrix, quality, drawn.bitten);
     if (quality === "golden" && Math.random() < GOLDEN_SPARKS * frameSeconds) sparkle(at);
+  }
+
+  /** Soil only on land that is owned and cleared. It rises out of the ground when it comes. */
+  function raise(index: number, tile: Tile, land: Owned, seconds: number): boolean {
+    const drawn = tiles[index];
+    if (!drawn) return false;
+    const goal = Number(isTileOpen(index, land) && !tile.overgrown);
+    const before = drawn.shown;
+    drawn.shown = before < 0 ? goal : before + (goal - before) * (1 - Math.exp(-RISE_RATE * seconds));
+    if (Math.abs(drawn.shown - goal) < 0.002) drawn.shown = goal;
+    if (drawn.shown === before) return false;
+    const { x, z } = tileCenter(index);
+    const wide = drawn.shown > 0 ? 0.85 + 0.15 * drawn.shown : 0;
+    soil.setMatrixAt(index, matrix.compose(at.set(x, 0, z), lean.identity(), scale.set(wide, drawn.shown, wide)));
+    return true;
   }
 
   return {
@@ -148,13 +167,15 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
       const drawn = tiles[tile];
       if (drawn) drawn.eaten = share;
     },
-    update(current: readonly Tile[], highlighted: number | null, seconds: number): void {
+    /** `land`: only its tiles are drawn. */
+    update(current: readonly Tile[], highlighted: number | null, seconds: number, land: Owned = HOME_ONLY): void {
       const ease = 1 - Math.exp(-SOAK_RATE * seconds);
       const settle = 1 - Math.exp(-SOIL_RATE * seconds);
       time += seconds;
       frameSeconds = seconds;
       soilTime.value = time;
       crops.clear();
+      const moved = current.map((tile, index) => raise(index, tile, land, seconds)).includes(true);
       current.forEach((tile, index) => {
         const drawn = tiles[index];
         if (!drawn) return;
@@ -177,6 +198,7 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
         placeCrop(drawn, { crop: tile.crop, quality: tile.quality }, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
+      if (moved) soil.instanceMatrix.needsUpdate = true;
       ground.needsUpdate = true;
       highlight.visible = highlighted !== null;
       if (highlighted !== null) {

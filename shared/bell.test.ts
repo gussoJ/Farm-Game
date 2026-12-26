@@ -3,47 +3,47 @@ import { applyAction } from "./actions";
 import { vanHasLeft } from "./bell";
 import { tileBehind } from "./world";
 import { tileCenter } from "./field";
-import type { Farm } from "./state";
+import { type Farm, NO_DISHES } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
-import { BELL_SECONDS, CAN_USES, DAY_SECONDS, DISHES, KITCHEN, VAN_ARRIVES, VAN_EARLY_SECONDS, WELL } from "./tuning";
+import { BELL_SECONDS, CAN_USES, DAY_SECONDS, DISHES, KITCHEN, VAN_ARRIVES, WELL } from "./tuning";
 
 const AFTER_VAN = DAY_SECONDS - VAN_ARRIVES - 5;
 const press = { type: "interact", down: true, tile: null, dish: null } as const;
 const letGo = { type: "interact", down: false, tile: null, dish: null } as const;
 const atWell = { x: WELL.x + 1.5, z: WELL.z };
-const orderDone: Partial<Farm> = { order: { soup: 1, sauce: 0, pie: 0 }, crate: { soup: 1, sauce: 0, pie: 0 } };
+const orderDone: Partial<Farm> = { order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
 
 describe("the van", () => {
-  test("leaves as soon as the whole order is in the crate, and settles it once", () => {
-    const here = run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone, streak: 1 } }), 0.1);
+  const soupInHand = { x: KITCHEN.crate.x, z: KITCHEN.crate.z + 0.9, carrying: { dish: "soup", cooked: true } } as const;
 
-    expect(vanHasLeft(here.farm)).toBe(true);
-    expect(here.farm.report.orderMet).toBe(true);
-    expect(here.farm.streak).toBe(2);
-    expect(here.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
+  test("is not called early by a full order: it comes at its usual time and pays for every dish in the crate, extras too", () => {
+    const extra = { ...orderDone, crate: { ...NO_DISHES, soup: 2 }, money: 0 };
+    const early = run(testWorld({ farm: { secondsLeft: DAY_SECONDS - 30, ...extra } }), 10);
+    expect(early.farm.money).toBe(0);
+    expect(early.farm.report.vanComes).toBeNull();
+
+    const arrived = run(early, VAN_ARRIVES - 40 + 0.1);
+    expect(arrived.events.find((event) => event.type === "vanArrived")).toMatchObject({ paid: 2 * DISHES.soup.price });
+    expect(arrived.farm.money).toBeGreaterThan(2 * DISHES.soup.price);
+  });
+
+  test("stays until the day ends, paying for dishes handed over after the order is full", () => {
+    const here = run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone, money: 0 }, one: soupInHand }), 0.1);
+    expect(vanHasLeft(here.farm)).toBe(false);
+
+    const handed = applyAction(here, 0, press);
+
+    expect(handed.farm.money).toBeGreaterThan(0);
+  });
+
+  test("settles the order and the streak once, as the day ends", () => {
+    const here = run(testWorld({ farm: { secondsLeft: AFTER_VAN, ...orderDone, streak: 1 } }), 0.1);
+    expect(here.farm.report.orderMet).toBeNull();
+
     const dusk = run({ ...here, farm: { ...here.farm, secondsLeft: 0.01 } }, 0.1);
     expect(dusk.farm.streak).toBe(2);
-  });
-
-  test("comes early for an order that is full before its time: pays in full, tips, takes it and leaves", () => {
-    const early = testWorld({ farm: { secondsLeft: DAY_SECONDS - 30, ...orderDone } });
-    const called = run(early, 0.1);
-    expect(called.farm.report.vanComes).toBe(30 + VAN_EARLY_SECONDS);
-    expect(vanHasLeft(called.farm)).toBe(false);
-
-    const gone = run(called, VAN_EARLY_SECONDS);
-    const tip = gone.events.find((event) => event.type === "vanArrived");
-    expect(tip).toMatchObject({ type: "vanArrived", paid: DISHES.soup.price });
-    expect(tip?.type === "vanArrived" && tip.tip).toBeGreaterThan(0);
-    expect(gone.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
-    expect(vanHasLeft(gone.farm)).toBe(true);
-    expect(Math.abs((gone.farm.report.vanLeaves ?? 0) - (called.farm.report.vanComes ?? 0))).toBeLessThanOrEqual(1);
-  });
-
-  test("waits until the day ends while the order is not complete", () => {
-    const waiting = run(testWorld({ farm: { secondsLeft: AFTER_VAN, order: { soup: 2, sauce: 0, pie: 0 }, crate: orderDone.crate } }), 0.1);
-
-    expect(vanHasLeft(waiting.farm)).toBe(false);
+    expect(dusk.events).toContainEqual({ type: "vanLeft", orderMet: true, raised: false });
+    expect(run(dusk, 1).farm.streak).toBe(2);
   });
 });
 

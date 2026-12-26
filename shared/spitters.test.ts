@@ -3,7 +3,7 @@ import { strikeEnemy } from "./hits";
 import { distance, type Gun, type Player, type Spitter, type World } from "./state";
 import { aSpitter, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { PLAYER_MAX_HP, PLAYER_SPEED, SPITTER, TICK_HZ, WEAK_DAMAGE } from "./tuning";
-import { squareAt, squareCenter } from "./world";
+import { HOME_ONLY, squareAt, squareCenter } from "./world";
 
 const away = { x: 30, z: 26 };
 const SEED: Gun = { damage: 4, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0, poise: 2 };
@@ -51,6 +51,15 @@ describe("the spitter", () => {
 
     expect(frames.some((frame) => frame.events.some((event) => event.type === "swelled"))).toBe(false);
     expect(spitterIn(frames.at(-1) ?? start).x).toBeLessThan(25 - 0.5);
+  });
+
+  test("on land that was bought it is inside the fence, and spits from there", () => {
+    const land = { ...HOME_ONLY, east: true };
+    const start = night([aSpitter({ x: 26, z: -9.6, since: SPITTER.spitRest })], { x: 19, z: -9.6 }, { land });
+
+    const frames = film(start, 1);
+
+    expect(frames.some((frame) => frame.events.some((event) => event.type === "swelled"))).toBe(true);
   });
 
   test("swells, then spits a glob that lands where a walking player will be", () => {

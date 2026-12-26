@@ -4,8 +4,8 @@ import { routeTo } from "./route";
 import { type Beetle, type BeetleAct, distance, type Farm, type Lob, type Player, type Point, type Structure } from "./state";
 import { boxOf } from "./structures";
 import { choose, type Option, playerOptions } from "./targets";
-import { BEETLE, IRONBACK, OBSTACLES, SLOWED_SPEED, SPITTER, TARGETS } from "./tuning";
-import { FENCE, squareCenter } from "./world";
+import { BEETLE, IRONBACK, SLOWED_SPEED, SPITTER, TARGETS } from "./tuning";
+import { fenceFor, squareCenter, WORLD_OBSTACLES } from "./world";
 
 /** What a beetle sees this tick. */
 interface Scene {
@@ -82,7 +82,7 @@ const march: ActStep = (moved, beetle, scene, seconds) => {
   const isRested = beetle.since >= BEETLE.chargeRest;
   if (isRested && gap <= BEETLE.chargeTo && (gap >= BEETLE.chargeFrom || goal.structure)) return startScrape(moved, beetle, angleTo(beetle, goal.at));
   const speed = BEETLE.speed * (beetle.slowed > 0 ? SLOWED_SPEED : 1);
-  const next = routeTo(beetle, goal.at).next;
+  const next = routeTo(beetle, goal.at, moved.farm.land).next;
   const ahead = along(beetle, angleTo(beetle, next), Math.min(speed * seconds, distance(beetle, next)));
   // It walks the slugs' routes and moves as they do; its full size counts only when charging.
   const spot = pushed(moved.farm, beetle, ahead);
@@ -105,7 +105,7 @@ interface Solid {
 
 function solidAt(farm: Farm, spot: Point, radius: number): Solid | undefined {
   const built = farm.structures.flatMap((structure): Solid[] => (structure.kind === "sprinkler" ? [] : [{ box: boxOf(structure), structure }]));
-  const fixed = [...OBSTACLES, ...FENCE].map((box): Solid => ({ box }));
+  const fixed = [...WORLD_OBSTACLES, ...fenceFor(farm.land)].map((box): Solid => ({ box }));
   const clamped = clampToWorld(spot);
   if (clamped.x !== spot.x || clamped.z !== spot.z) return { box: { x: spot.x, z: spot.z, halfWidth: 0, halfDepth: 0 } };
   return [...built, ...fixed].find(({ box }) => isInside(spot, box, radius));

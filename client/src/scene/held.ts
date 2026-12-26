@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import type { Buildable, CraftedWeapon, Tool } from "../../../shared/state";
+import type { BlueprintId, Buildable, CraftedWeapon, Tool } from "../../../shared/state";
 import type { ItemKind, Items } from "./items";
 
 /** In meters, as in hands.ts: to the farmer's left, up, and ahead. */
@@ -71,6 +71,15 @@ export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; read
   wall: { item: "WallWhole", scale: 0.4 },
   turret: { item: "Turret", scale: 0.24 },
   sprinkler: { item: "SprinklerHead", scale: 0.9 },
+  glueTrap: { item: "GlueTray", scale: 0.4 },
+  shellWall: { item: "ShellWall", scale: 0.4 },
+};
+
+/** What each blueprint adds to the thing that holds it. The field's stand beside the plots instead. */
+export const FIT_ITEMS: Readonly<Record<BlueprintId, ItemKind | null>> = {
+  ...{ twinBolts: "FitTwinBolts", barbed: "FitBarbed", sticky: "FitSticky", triple: "FitTriple", slugShot: "FitSlugShot", springStock: "FitSpringStock" },
+  ...{ rapid: "FitRapid", marker: "FitMarker", watchman: "FitWatchman", grumpy: "FitGrumpy", bigPot: null, slowCooker: "FitSlowCooker" },
+  ...{ rainBarrel: "RainBarrel", beehives: "Beehives" },
 };
 
 export const isCrafted = (tool: Tool | "blunderbuss"): tool is HeldWeapon => tool === "crossbow" || tool === "mortar" || tool === "blunderbuss";
@@ -116,12 +125,13 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
       along(left, hands.left);
     },
     muzzle: (into: Vector3): Vector3 => along(GRIPS[weapon].muzzle, into),
-    /** `shown` can still be the weapon before this one, shrinking away. */
-    draw(items: Items, shown: ItemKind, grown: number): void {
+    /** `shown` can still be the weapon before this one, shrinking away. `fit` is what its blueprint adds. */
+    draw(items: Items, shown: ItemKind, grown: number, fit: ItemKind | null = null): void {
       const { item, better, load, scale } = GRIPS[weapon];
       items.draw(shown, matrix.compose(grip, turn, size.setScalar(scale * grown)));
       if (shown !== item) return;
       for (const part of better.slice(0, Math.max(0, level - 1))) items.draw(part, matrix);
+      if (fit) items.draw(fit, matrix);
       const loaded = Math.min(1, Math.max(0, rest / load.seconds - 1) * 5);
       if (loaded > 0) items.draw(load.item, matrix.compose(along(load.at, part), turn, size.setScalar(scale * load.scale * loaded * grown)));
     },

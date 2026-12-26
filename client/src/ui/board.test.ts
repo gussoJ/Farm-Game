@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { COMPOST, KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
+import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
 import { SCENES } from "../scene/dressing";
-import { BOARD_AT, canReadBoard, fieldWords, forecastWords, SEED_SHELVES, shopWords, staysOpen } from "./board";
+import { BOARD_AT, canReadBoard, fieldWords, forecastWords, SEED_SHELVES, shopWords, staysOpen, vanWords } from "./board";
+import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
 const selfOf = (world: ReturnType<typeof testWorld>): Player => world.players[0] as Player;
@@ -38,6 +39,14 @@ describe("the notice board", () => {
     expect(staysOpen(view, selfOf(world), 80)).toBe(false);
   });
 
+  test("says what a dish put in the crate now earns: full pay when the van comes, then its share as it falls", () => {
+    const coming = viewOf(worldWith({ secondsLeft: DAY_SECONDS - 60 }), 0);
+    const here = viewOf(worldWith({ secondsLeft: 45 }), 0);
+
+    expect(vanWords(coming, DAY_SECONDS - 60)).toBe(`The van comes in 1:30 and pays in full for every dish in the crate. A full order by then earns a tip of ${tipFor(coming)}`);
+    expect(vanWords(here, 45)).toBe("Every dish handed over now earns 75% of its price, until the van leaves in 0:45");
+  });
+
   test("says when the shop is open", () => {
     expect(shopWords("day")).toBe("Open now, at the crate by the gate. Closed at night");
     expect(shopWords("night")).toBe("Closed for the night. It opens again in the morning");
@@ -53,12 +62,12 @@ describe("the notice board", () => {
     expect(fieldWords({ compost: 2, branches: 1 })).toEqual([
       `2 baskets of compost ready. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into one`,
       "1 branch to mend a wall with",
-      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots",
+      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots, mushrooms like pumpkins",
     ]);
     expect(fieldWords({ compost: 1, branches: 0 })[0]).toMatch(/^1 basket of compost ready/);
     expect(fieldWords({ compost: 0, branches: 0 })).toEqual([
       `No compost yet. The heap turns ${COMPOST.byproducts} tops, vines or seeds of one kind into a basket`,
-      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots",
+      "Carrots like tomatoes, tomatoes like marigolds, pumpkins like carrots, mushrooms like pumpkins",
     ]);
   });
 

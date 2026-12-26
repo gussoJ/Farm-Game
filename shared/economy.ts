@@ -1,14 +1,18 @@
+import { isWishMet, paySpecial, streakReward } from "./orders";
 import { nextRandom } from "./random";
 import type { CropId, DefenseId, DishCounts, DishId, Farm, SeedId, World } from "./state";
+
+const NO_LAND: Farm["land"] = { south: false, east: false, west: false, north: false };
 import {
   CROPS,
   DAY_SECONDS,
   DEFENSES,
   DAYS_PER_EXTRA_DISH,
   DISH_FROM_DAY,
+  DISH_NEEDS_LAND,
   DISHES,
   MAX_ORDER,
-  MAX_RAISES,
+  MAX_ORDER_WITH_LAND,
   MAX_SEEDS_PER_PURCHASE,
   PAY_FALL_SECONDS,
   PAY_FLOOR,
@@ -55,6 +59,11 @@ export function payNow(farm: Farm, dish: DishId, bonus = 0): number {
   return isOpen ? Math.round(fullPrice(farm, dish) * (1 + bonus) * payRate(farm.secondsLeft, vanArrives(farm))) : 0;
 }
 
+/** What a dish put in the crate now earns: in full when the van comes, or what it pays at once once it is here. */
+export function crateWorth(farm: Farm, dish: DishId, bonus = 0): number {
+  return vanIsHere(farm) ? payNow(farm, dish, bonus) : Math.round(fullPrice(farm, dish) * (1 + bonus));
+}
+
 export function isOrderMet({ order, crate }: Pick<Farm, "order" | "crate">): boolean {
   return DISH_IDS.every((dish) => crate[dish] >= order[dish]);
 }
@@ -87,32 +96,41 @@ export function welcomeVan(world: World): World {
 export function sendVanOff(world: World): World {
   const { farm } = world;
   if (farm.report.orderMet !== null) return world;
-  const orderMet = isOrderMet(farm);
+  // A special order counts as met only if the customer's wish came true too.
+  const orderMet = isOrderMet(farm) && (!farm.takingSpecial || isWishMet(farm));
   const streak = orderMet ? farm.streak + 1 : 0;
   const complete = streak >= STREAK_DAYS;
-  const raises = complete ? Math.min(MAX_RAISES, farm.raises + 1) : farm.raises;
-  const raised = raises > farm.raises;
+  const special = orderMet ? paySpecial(farm) : { farm, events: [] };
+  const rewarded = complete ? streakReward(special.farm) : { farm: special.farm, raised: false };
+  const { raised } = rewarded;
   return {
     ...world,
     farm: {
-      ...farm,
-      raises,
+      ...rewarded.farm,
       streak: complete ? 0 : streak,
-      report: { ...farm.report, orderMet, raised, vanLeaves: Math.min(DAY_SECONDS, Math.round(DAY_SECONDS - farm.secondsLeft)) },
+      report: { ...rewarded.farm.report, orderMet, raised, vanLeaves: Math.min(DAY_SECONDS, Math.round(DAY_SECONDS - farm.secondsLeft)) },
     },
-    events: [...world.events, { type: "vanLeft", orderMet, raised }],
+    events: [...world.events, ...special.events, { type: "vanLeft", orderMet, raised }],
   };
 }
 
+/** Dishes that need a crop of some land are ordered only once it is bought. */
+function isGrowable(dish: DishId, land: Farm["land"]): boolean {
+  const needs: Partial<Record<DishId, keyof Farm["land"]>> = DISH_NEEDS_LAND;
+  const piece = needs[dish];
+  return piece === undefined || land[piece];
+}
+
 /** The order for a day: a fair mix of every dish that could have been grown for by then. */
-export function orderFor(day: number, random: number): readonly [order: DishCounts, random: number] {
-  const size = Math.min(MAX_ORDER, Math.floor((day + DAYS_PER_EXTRA_DISH - 1) / DAYS_PER_EXTRA_DISH));
-  const menu = DISH_IDS.filter((dish) => day >= DISH_FROM_DAY[dish]);
+export function orderFor(day: number, random: number, land: Farm["land"] = NO_LAND): readonly [order: DishCounts, random: number] {
+  const owned = Object.values(land).filter(Boolean).length;
+  const size = Math.min(MAX_ORDER + owned, MAX_ORDER_WITH_LAND, Math.floor((day + DAYS_PER_EXTRA_DISH - 1) / DAYS_PER_EXTRA_DISH));
+  const menu = DISH_IDS.filter((dish) => day >= DISH_FROM_DAY[dish] && isGrowable(dish, land));
   const [value, next] = nextRandom(random);
   const first = Math.floor(value * menu.length);
   const picks = Array.from({ length: size }, (_, index) => menu[(first + index) % menu.length]);
   const count = (dish: DishId) => picks.filter((pick) => pick === dish).length;
-  return [{ soup: count("soup"), sauce: count("sauce"), pie: count("pie") }, next];
+  return [Object.fromEntries(DISH_IDS.map((dish) => [dish, count(dish)])) as Record<DishId, number>, next];
 }
 
 /** What one seed costs in the shop, crop or defensive plant. */
@@ -129,7 +147,8 @@ export function buySeeds(world: World, slot: World["players"][number]["slot"], c
   const { farm } = world;
   const price = seedPrice(crop) * count;
   const isFairCount = Number.isInteger(count) && count >= 1 && count <= MAX_SEEDS_PER_PURCHASE;
-  if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money) return world;
+  // A seed priced 0 is one the shop does not sell: mushrooms come only from the woodland's beds.
+  if (!isShopOpen(farm.phase) || !isFairCount || price > farm.money || seedPrice(crop) === 0) return world;
   return {
     ...world,
     farm: { ...farm, money: farm.money - price, seeds: { ...farm.seeds, [crop]: farm.seeds[crop] + count } },

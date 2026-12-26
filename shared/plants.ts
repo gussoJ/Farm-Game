@@ -1,9 +1,10 @@
 // Defensive plants at work: marigolds keep slugs off their neighbors, thornbushes prick, puffballs burst.
+import { stepGlue } from "./structures";
 import { strikeEnemy } from "./hits";
 import { cleared, isGuardGrown } from "./soil";
 import { distance, type Farm, type GameEvent, type Gun, type Player, type Point, type Thorn, type World } from "./state";
-import { BUILD_REACH, DEFENSES, PUFFBALL, THORN } from "./tuning";
-import { isBuildableGround, squareCenter, tileCenter } from "./world";
+import { BUILD_REACH, DEFENSES, PADDOCK_FASTER_DAYS, PUFFBALL, THORN } from "./tuning";
+import { isBuildableGround, squareCenter, tileCenter, ZONES } from "./world";
 
 const PRICK: Gun = { damage: THORN.damage, cooldown: 0, pierces: false, splash: 0, slowSeconds: THORN.slowSeconds };
 const PUFF: Gun = { damage: PUFFBALL.damage, cooldown: 0, pierces: false, splash: PUFFBALL.radius, slowSeconds: PUFFBALL.slowSeconds };
@@ -51,7 +52,7 @@ function strike(step: Step, players: readonly Player[], id: number, gun: Gun, fr
   const struck = strikeEnemy(step.farm, players, id, { gun, angle, slot: null });
   const survived = [...struck.farm.slugs, ...struck.farm.crows].some((each) => each.id === id);
   const kind = step.farm.slugs.some((each) => each.id === id) ? "slug" : "crow";
-  const hit: GameEvent = { type: survived ? "hit" : "killed", enemy: kind, id, slot: null, damage: struck.damage, angle, poise: struck.poise, weak: struck.weak, armored: struck.armored, x: enemy.x, z: enemy.z };
+  const hit: GameEvent = { type: survived ? "hit" : "killed", enemy: kind, id, slot: null, damage: struck.damage, angle, poise: 0, weak: false, armored: false, x: enemy.x, z: enemy.z };
   return { farm: struck.farm, events: [...step.events, hit, ...struck.events] };
 }
 
@@ -104,7 +105,8 @@ function puff(step: Step, world: World, seconds: number): Step {
 }
 
 /** Each tick: thornbushes prick and puffballs burst. Call after shots have flown. */
-export function stepPlants(world: World, seconds: number): World {
+export function stepPlants(start: World, seconds: number): World {
+  const world = stepGlue(start);
   const { farm } = world;
   const isQuiet = farm.slugs.length === 0 && farm.crows.length === 0 && world.shots.length === 0 && !world.events.some((event) => event.type === "burst");
   if (isQuiet) return world;
@@ -117,7 +119,7 @@ export function sowThorn(world: World, player: Player, square: number): World {
   const { farm } = world;
   const taken = farm.structures.some((each) => each.square === square) || farm.thorns.some((each) => each.square === square);
   const isFar = distance(player, squareCenter(square)) > BUILD_REACH;
-  if (farm.seeds.thornbush === 0 || taken || isFar || !isBuildableGround(square, false, 0)) return world;
+  if (farm.seeds.thornbush === 0 || taken || isFar || !isBuildableGround(square, false, 0, farm.land)) return world;
   const thorn: Thorn = { id: farm.nextId, square, grown: 0, uses: DEFENSES.thornbush.uses };
   return {
     ...world,
@@ -126,7 +128,17 @@ export function sowThorn(world: World, player: Player, square: number): World {
   };
 }
 
-/** Thornbushes on open ground grow a day each night, without water. */
+function inPaddock(square: number): boolean {
+  const { x, z } = squareCenter(square);
+  return ZONES.some((zone) => zone.id === "south" && x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ);
+}
+
+/** Thornbushes on open ground grow a day each night, without water. On the paddock the first night counts for more, as on its plots. */
 export function growThorns(thorns: readonly Thorn[]): readonly Thorn[] {
-  return thorns.map((each) => (each.grown < DEFENSES.thornbush.days ? { ...each, grown: each.grown + 1 } : each));
+  const { days } = DEFENSES.thornbush;
+  return thorns.map((each) => {
+    if (each.grown >= days) return each;
+    const fast = each.grown === 0 && inPaddock(each.square) ? PADDOCK_FASTER_DAYS : 0;
+    return { ...each, grown: Math.min(days, each.grown + 1 + fast) };
+  });
 }

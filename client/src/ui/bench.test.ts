@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_CROPS } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { CROSSBOW } from "../../../shared/tuning";
-import { benchCards, showsBench } from "./bench";
+import { CROSSBOW, GLUE_TRAP, SHELL_WALL } from "../../../shared/tuning";
+import { benchCards, gadgetCards, showsBench } from "./bench";
 
 const cards = (farm: Partial<Farm> = {}) => benchCards(viewOf(testWorld({ farm }), 0));
 
@@ -33,8 +33,8 @@ describe("the workbench", () => {
   });
 
   test("marks a recipe that takes what the order still needs", () => {
-    const order = { soup: 1, sauce: 0, pie: 0 };
-    const [crossbow, mortar] = cards({ order, crops: { carrot: 4, tomato: 4, pumpkin: 0 } });
+    const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+    const [crossbow, mortar] = cards({ order, crops: { carrot: 4, tomato: 4, pumpkin: 0, mushroom: 0 } });
 
     expect(crossbow).toMatchObject({ possible: true, warning: "Order needs 2" });
     expect(mortar).toMatchObject({ possible: true, warning: null });
@@ -51,4 +51,21 @@ test("the bench takes the hotbar's place by day and at dusk, but never hides the
   expect(showsBench("dusk", "wall")).toBe(true);
   expect(showsBench("day", null)).toBe(false);
   expect(showsBench("night", "wall")).toBe(false);
+});
+
+describe("glue traps and shell walls at the workbench", () => {
+  const gadgets = (farm: Partial<Farm> = {}) => gadgetCards(viewOf(testWorld({ farm }), 0));
+  const none = { slime: 0, feathers: 0, shell: 0 };
+
+  test("stay off the bench until the farm has the material for them, or some in stock", () => {
+    expect(gadgets({ materials: none })).toEqual([]);
+    expect(gadgets({ materials: none, gadgets: { glueTrap: 1, shellWall: 0 } }).map(({ gadget }) => gadget)).toEqual(["glueTrap"]);
+  });
+
+  test("say what they take of what enemies left, what is in stock, and whether one can be made now", () => {
+    const [glue, shell] = gadgets({ materials: { slime: GLUE_TRAP.cost.slime, feathers: 0, shell: 1 } });
+
+    expect(glue).toEqual({ gadget: "glueTrap", have: "0 to place", needs: [{ material: "slime", count: GLUE_TRAP.cost.slime, have: GLUE_TRAP.cost.slime }], possible: true });
+    expect(shell).toMatchObject({ gadget: "shellWall", possible: false, needs: [{ material: "shell", count: SHELL_WALL.cost.shell, have: 1 }] });
+  });
 });

@@ -1,10 +1,11 @@
-import type { Buildable, CropCounts, CropId, DishId, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
   carrot: { one: "carrot", many: "carrots" },
   tomato: { one: "tomato", many: "tomatoes" },
   pumpkin: { one: "pumpkin", many: "pumpkins" },
+  mushroom: { one: "mushroom", many: "mushrooms" },
 };
 
 /** Names of what the shop sells seeds of, as on a packet. */
@@ -12,6 +13,7 @@ export const SEED_NAMES: Readonly<Record<SeedId, string>> = {
   carrot: "Carrot",
   tomato: "Tomato",
   pumpkin: "Pumpkin",
+  mushroom: "Mushroom",
   marigold: "Marigold",
   thornbush: "Thornbush",
   puffball: "Puffball",
@@ -23,6 +25,9 @@ export const DISH_NAMES: Readonly<Record<DishId, string>> = {
   soup: "Carrot Soup",
   sauce: "Tomato Sauce",
   pie: "Pumpkin Pie",
+  stew: "Garden Stew",
+  skillet: "Mushroom Skillet",
+  feast: "Harvest Feast",
 };
 
 export function countCrops(crop: CropId, count: number): string {
@@ -34,6 +39,7 @@ export const BYPRODUCT_NAMES: Readonly<Record<CropId, string>> = {
   carrot: "carrot tops",
   tomato: "tomato vines",
   pumpkin: "pumpkin seeds",
+  mushroom: "spores",
 };
 
 export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
@@ -47,6 +53,8 @@ export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   wall: "Pumpkin Wall",
   turret: "Scarecrow Turret",
   sprinkler: "Sprinkler",
+  glueTrap: "Glue Trap",
+  shellWall: "Shell Wall",
 };
 
 export const RECIPE_NAMES: Readonly<Record<Recipe, string>> = { ...WEAPON_NAMES, wall: BUILD_NAMES.wall };
@@ -56,6 +64,45 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   quickStove: "Quick Stove",
   sprinkler: BUILD_NAMES.sprinkler,
   turret: BUILD_NAMES.turret,
+};
+
+export const LAND_NAMES: Readonly<Record<LandId, string>> = {
+  south: "South Paddock",
+  east: "East Field",
+  west: "West Woodland",
+  north: "North Grounds",
+};
+
+export const MATERIAL_NAMES: Readonly<Record<Material, string>> = { slime: "slime", feathers: "feathers", shell: "shell" };
+
+/** What can hold a blueprint, as its row in the shop is headed. */
+export const HOLDER_NAMES: Readonly<Record<Holder, string>> = { ...WEAPON_NAMES, turret: BUILD_NAMES.turret, kitchen: "Kitchen", field: "Fields" };
+
+export const BLUEPRINT_NAMES: Readonly<Record<BlueprintId, string>> = {
+  twinBolts: "Twin Bolts",
+  barbed: "Barbed Bolts",
+  sticky: "Sticky Shell",
+  triple: "Triple Shot",
+  slugShot: "Slug Shot",
+  springStock: "Spring Stock",
+  rapid: "Rapid Fire",
+  marker: "Marker Seeds",
+  watchman: "Watchman",
+  grumpy: "Grumpy",
+  bigPot: "Big Pot",
+  slowCooker: "Slow Cooker",
+  rainBarrel: "Rain Barrel",
+  beehives: "Beehives",
+};
+
+export const GEAR_NAMES: Readonly<Record<GearId, string>> = {
+  light: "Light Boots",
+  grippy: "Grippy Boots",
+  muddy: "Mud Boots",
+  medic: "Medic Belt",
+  ammo: "Ammo Belt",
+  chef: "Chef's Belt",
+  builder: "Builder's Belt",
 };
 
 /** For example "1 pumpkin and 1 carrot". */

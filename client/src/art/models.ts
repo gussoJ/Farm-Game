@@ -56,12 +56,13 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
   const [farmer, slug, crow, ...props] = await Promise.all(
-    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb"].map((file) => loader.loadAsync(file)),
+    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb"].map((file) => loader.loadAsync(file)),
   );
   if (!farmer || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
+  const land = await loader.loadAsync("land.glb");
 
   const painted = new Map(
-    props
+    [...props, land]
       .flatMap(({ scene }) => scene.children)
       .map((group) => {
         const parts = meshesIn(group).map((mesh) => paint(unpackNormals(mesh.geometry), propColor(group.name, materialName(mesh))));

@@ -24,7 +24,7 @@ import {
 } from "./tuning";
 
 const AT_ARRIVAL = DAY_SECONDS - VAN_ARRIVES;
-const none: DishCounts = { soup: 0, sauce: 0, pie: 0 };
+const none: DishCounts = { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
 const deliver = { type: "interact", down: true, tile: null, dish: null } as const;
 const soupInHand = { x: KITCHEN.crate.x, z: KITCHEN.crate.z + 0.9, carrying: { dish: "soup", cooked: true } } as const;
 
@@ -45,8 +45,8 @@ describe("what the van pays", () => {
   });
 
   test("arrives with full pay for the crate, plus a fifth of the order as a tip when all of it is there", () => {
-    const order = { soup: 2, sauce: 1, pie: 0 };
-    const crate = { soup: 3, sauce: 1, pie: 0 };
+    const order = { soup: 2, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 };
+    const crate = { soup: 3, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 };
 
     const { farm, events } = run(vanSoon({ order, crate }), 0.1);
 
@@ -58,20 +58,20 @@ describe("what the van pays", () => {
   });
 
   test("gives no tip when a single dish is missing", () => {
-    const { farm } = run(vanSoon({ order: { soup: 2, sauce: 0, pie: 0 }, crate: { soup: 1, sauce: 0, pie: 0 } }), 0.1);
+    const { farm } = run(vanSoon({ order: { soup: 2, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } }), 0.1);
 
     expect(farm.money).toBe(DISHES.soup.price);
     expect(farm.report.tips).toBe(0);
   });
 
   test("pays only once for what was in the crate", () => {
-    const paid = run(vanSoon({ order: none, crate: { soup: 2, sauce: 0, pie: 0 } }), 0.1);
+    const paid = run(vanSoon({ order: none, crate: { soup: 2, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } }), 0.1);
 
     expect(run(paid, 20).farm.money).toBe(paid.farm.money);
   });
 
   test("never comes back to pay again once it has left, even if a saved clock puts it on the road again", () => {
-    const crate = { soup: 1, sauce: 0, pie: 0 };
+    const crate = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
     const report = { ...testWorld().farm.report, vanComes: 40, orderMet: true };
     const beforeIt = testWorld({ farm: { order: crate, crate, report, money: 0, secondsLeft: DAY_SECONDS - 39.5 } });
     const twiceRung = { ...beforeIt, players: beforeIt.players.map((each) => ({ ...each, ready: true })) };
@@ -98,15 +98,15 @@ describe("what the van pays", () => {
   });
 
   test("every raise adds a tenth to the base price", () => {
-    const { farm } = run(vanSoon({ order: none, crate: { soup: 1, sauce: 0, pie: 0 }, raises: 3 }), 0.1);
+    const { farm } = run(vanSoon({ order: none, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, raises: 3 }), 0.1);
 
     expect(farm.report.earned).toBe(26);
   });
 });
 
 describe("the streak", () => {
-  const order = { soup: 1, sauce: 0, pie: 0 };
-  const met = { order, crate: { soup: 1, sauce: 0, pie: 0 } };
+  const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+  const met = { order, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
   const missed = { order, crate: none };
 
   test("grows with each full order, even when it was finished late", () => {
@@ -135,7 +135,7 @@ test("when the day ends, everything left in the kitchen is gone and pays nothing
 
   const after = run(before, 0.1);
 
-  expect(after.farm).toMatchObject({ phase: "dusk", money: 7, stoves: [null, null], crate: none });
+  expect(after.farm).toMatchObject({ phase: "dusk", money: 7, stoves: [null, null, null], crate: none });
   expect(after.players.map(({ carrying, chopping }) => ({ carrying, chopping }))).toEqual([
     { carrying: null, chopping: null },
     { carrying: null, chopping: null },
@@ -143,10 +143,10 @@ test("when the day ends, everything left in the kitchen is gone and pays nothing
 });
 
 describe("orders", () => {
-  const size = (order: DishCounts) => order.soup + order.sauce + order.pie;
+  const size = (order: DishCounts) => Object.values(order).reduce((sum, count) => sum + count, 0);
 
   test("start with one soup, grow gently, and never pass the cap", () => {
-    expect(orderFor(1, 5)[0]).toEqual({ soup: 1, sauce: 0, pie: 0 });
+    expect(orderFor(1, 5)[0]).toEqual({ soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 });
     let previous = 0;
     for (let day = 1; day <= 40; day += 1) {
       const total = size(orderFor(day, day * 17)[0]);
@@ -205,7 +205,7 @@ describe("orders", () => {
         }
       }
     }
-    expect([...seen].sort()).toEqual(["pie", "sauce", "soup"]);
+    expect([...seen].sort()).toEqual(["pie", "sauce", "soup", "stew"]);
   });
 
   test("never ask for a dish sooner than its crop can ripen when bought on the second morning", () => {
@@ -249,6 +249,11 @@ describe("the shop", () => {
     expect(applyAction(before, 0, { type: "buy", crop: "carrot", count })).toBe(before);
   });
 
+  test("never sells mushroom seeds, which cost nothing and grow only in the woodland", () => {
+    const before = morning(0);
+    expect(applyAction(before, 0, { type: "buy", crop: "mushroom", count: 10 })).toBe(before);
+  });
+
   test("stays open by day and at dusk, and is closed at night", () => {
     const buy = { type: "buy", crop: "carrot", count: 1 } as const;
     for (const phase of ["day", "dusk"] as const) {
@@ -261,6 +266,6 @@ describe("the shop", () => {
   test("a farm with no money and no seeds still gets a few carrot seeds", () => {
     const broke = testWorld({ farm: { phase: "night", secondsLeft: 0.01, money: 0, seeds: NO_SEEDS } });
 
-    expect(run(broke, 0.1).farm.seeds).toMatchObject({ carrot: FREE_SEEDS, tomato: 0, pumpkin: 0 });
+    expect(run(broke, 0.1).farm.seeds).toMatchObject({ carrot: FREE_SEEDS, tomato: 0, pumpkin: 0, mushroom: 0 });
   });
 });

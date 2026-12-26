@@ -7,7 +7,7 @@ import { nextTool, slotOf } from "./toolbelt";
 const view = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("the weapon key", () => {
-  const armed = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 5, pumpkin: 0 } });
+  const armed = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 5, pumpkin: 0, mushroom: 0 } });
 
   test("goes through every weapon the farm has made, and around again", () => {
     expect(nextTool("weapon", "shooter", "shooter", armed)).toBe("crossbow");
@@ -16,12 +16,12 @@ describe("the weapon key", () => {
   });
 
   test("leaves out the ones nobody has made", () => {
-    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 1, pumpkin: 0 } }))).toBe("mortar");
+    expect(nextTool("weapon", "shooter", "shooter", view({ weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 1, pumpkin: 0, mushroom: 0 } }))).toBe("mortar");
     expect(nextTool("weapon", "shooter", "shooter", view())).toBe("shooter");
   });
 
   test("leaves out a crafted weapon with no ammunition left, since it cannot be held", () => {
-    const dry = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0 } });
+    const dry = view({ weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 }, byproducts: { carrot: 5, tomato: 0, pumpkin: 0, mushroom: 0 } });
 
     expect(nextTool("weapon", "crossbow", "crossbow", dry)).toBe("shooter");
     expect(nextTool("weapon", "seeds", "mortar", dry)).toBe("shooter");
@@ -45,6 +45,14 @@ describe("the build key", () => {
     const standing = { id: 1, kind: "wall", square: 3, hp: 100, cooldown: 0 } as const;
 
     expect(nextTool("build", "can", null, view({ structures: [standing] }))).toBe("wall");
+  });
+
+  test("holds glue traps and shell walls made at the workbench", () => {
+    const kitted = view({ walls: 1, gadgets: { glueTrap: 1, shellWall: 2 } });
+
+    expect(nextTool("build", "wall", "wall", kitted)).toBe("glueTrap");
+    expect(nextTool("build", "glueTrap", "glueTrap", kitted)).toBe("shellWall");
+    expect(slotOf("shellWall")).toBe("build");
   });
 
   test("does nothing on a farm with nothing to build", () => {

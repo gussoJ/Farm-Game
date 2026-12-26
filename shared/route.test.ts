@@ -144,3 +144,23 @@ describe("slugs never get stuck", () => {
     }
   });
 });
+
+describe("at the fence", () => {
+  const south = Math.max(...FENCE.map(({ z }) => z));
+  const pressed = (side: 1 | -1): Point => ({ x: 0, z: south + side * (0.1 + SLUG.clearance - 0.01) });
+  const crossesFence = (path: readonly Point[]) => path.some((at) => FENCE.some((box) => isInside(at, box, 0)));
+
+  test("an enemy pressed against the outside goes round by a way in, not straight at the farm", () => {
+    const goal = { x: 0, z: 9 };
+    const path = follow(pressed(1), goal);
+    expect(crossesFence(path)).toBe(false);
+    expect(distance(path.at(-1) ?? away, goal)).toBeLessThan(0.01);
+  });
+
+  test("an enemy outside finds the way in to a player who leans on the inside", () => {
+    const goal = pressed(-1);
+    const path = follow({ x: 0, z: south + 3 }, goal);
+    expect(crossesFence(path)).toBe(false);
+    expect(distance(path.at(-1) ?? away, goal)).toBeLessThan(0.01);
+  });
+});

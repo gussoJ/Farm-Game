@@ -3,8 +3,8 @@ import { growThorns, sowThorn, stepPlants } from "./plants";
 import { edibleTiles } from "./soil";
 import { EMPTY_TILE, type Farm, type Guard, type Tile, type World } from "./state";
 import { aCrow, aSlug, bareFarm, playerIn, testWorld } from "./testWorld";
-import { DEFENSES, PUFFBALL, SHOOTER, SLUG, THORN, TILE_COUNT } from "./tuning";
-import { isBuildableGround, SQUARE_COUNT, squareCenter, tileCenter } from "./world";
+import { DEFENSES, PADDOCK_FASTER_DAYS, PUFFBALL, SHOOTER, SLUG, THORN, TILE_COUNT } from "./tuning";
+import { HOME_ONLY, isBuildableGround, SQUARE_COUNT, squareCenter, tileCenter } from "./world";
 
 const grown = (kind: Guard["kind"]): Partial<Tile> => ({ guard: { kind, uses: DEFENSES[kind].uses }, grown: DEFENSES[kind].days });
 function farmWith(change: Partial<Farm>, ...placed: readonly [number, Partial<Tile>][]): Partial<Farm> {
@@ -50,6 +50,27 @@ describe("thornbushes", () => {
     const thorns = growThorns(growThorns(sown.farm.thorns));
     const pricked = stepPlants(night({ thorns, slugs: [aSlug({ ...at })] }), 0.05);
     expect(pricked.farm.slugs[0]?.hp).toBe(SLUG.hp - THORN.damage);
+  });
+
+  test("can be sown on land the farm has bought, and not on land it has not", () => {
+    const bought = { ...HOME_ONLY, south: true };
+    const square = Array.from({ length: SQUARE_COUNT }, (_, each) => each).find((each) => isBuildableGround(each, false, 0, bought) && !isBuildableGround(each, false, 0)) ?? 0;
+    const at = squareCenter(square);
+    const sowing = (land: typeof bought) => {
+      const world = testWorld({ farm: { land, seeds: { ...bareFarm().seeds, thornbush: 1 } }, one: { x: at.x + 1, z: at.z } });
+      return sowThorn(world, playerIn(world, 0), square).farm;
+    };
+    expect(sowing(bought)).toMatchObject({ thorns: [{ square }], seeds: { thornbush: 0 } });
+    expect(sowing(HOME_ONLY)).toMatchObject({ thorns: [], seeds: { thornbush: 1 } });
+  });
+
+  test("grow a day faster on the paddock's open ground, as its sign promises", () => {
+    const squares = Array.from({ length: SQUARE_COUNT }, (_, each) => each);
+    const paddock = squares.find((each) => isBuildableGround(each, false, 0, { ...HOME_ONLY, south: true }) && !isBuildableGround(each, false, 0)) ?? 0;
+    const home = squares.find((each) => isBuildableGround(each, false, 0)) ?? 0;
+    const sown = [paddock, home].map((square, id) => ({ id, square, grown: 0, uses: DEFENSES.thornbush.uses }));
+    expect(growThorns(sown).map(({ grown }) => grown)).toEqual([1 + PADDOCK_FASTER_DAYS, 1]);
+    expect(growThorns(growThorns(sown)).map(({ grown }) => grown)).toEqual([DEFENSES.thornbush.days, DEFENSES.thornbush.days]);
   });
 });
 
