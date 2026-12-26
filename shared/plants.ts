@@ -119,7 +119,7 @@ export function sowThorn(world: World, player: Player, square: number): World {
   const { farm } = world;
   const taken = farm.structures.some((each) => each.square === square) || farm.thorns.some((each) => each.square === square);
   const isFar = distance(player, squareCenter(square)) > BUILD_REACH;
-  if (farm.seeds.thornbush === 0 || taken || isFar || !isBuildableGround(square, false, 0)) return world;
+  if (farm.seeds.thornbush === 0 || taken || isFar || !isBuildableGround(square, false, 0, farm.land)) return world;
   const thorn: Thorn = { id: farm.nextId, square, grown: 0, uses: DEFENSES.thornbush.uses };
   return {
     ...world,
