@@ -304,7 +304,7 @@ The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two 
 
 What is left of step 5, in order:
 
-1. The three readers that have not run: `.handoff/workflows/read-the-plans.js` with `args` `["owner", "code", "agree"]` (the owner's words; the code; whether the documents agree). Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done. `docs/PHASE19.md` is 170 lines where the form asks for at most 130.
+1. The three readers that have not run: `.handoff/workflows/read-the-plans.js` with `args` `["owner", "code", "agree"]` (the owner's words; the code; whether the documents agree). Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done.
 2. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
 3. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it. Phase 5's build is saved as `.handoff/workflows/build-phase-5.js`. Tell its first builder one thing the plan now says: a night on which the players killed no pest earns no Craft star.
 
