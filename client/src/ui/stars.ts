@@ -17,7 +17,7 @@ const TITLES: Readonly<Record<StarName, string>> = { field: "Field", standing: "
 const crops = (count: number): string => (count === 1 ? "1 crop" : `${count} crops`);
 
 function fieldWhy({ crops: stood, lost }: NightTally, allowed: number): string {
-  if (stood === 0 && lost === 0) return "No crop stood in the field.";
+  if (stood === 0) return "No crop stood in the field.";
   if (lost === 0) return "No crop lost.";
   if (lost <= allowed) return `Only ${lost} of ${crops(stood)} lost.`;
   // A field under ten crops may lose nothing, which "0 at most" would say badly.

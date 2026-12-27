@@ -28,6 +28,11 @@ describe("how many stars a night earns", () => {
     expect(starsOf({ ...fine, crops: 1, lost: 1 }).field.earned).toBe(false);
   });
 
+  test("a night with no crop in the field has two stars at most, and so no material", () => {
+    expect(earned({ ...fine, crops: 0 })).toBe(2);
+    expect(payOf({ ...fine, crops: 0 })).toEqual({ find: true, material: null });
+  });
+
   test("both players down costs the Standing star once, however often they fell", () => {
     expect(earned({ ...fine, downs: 2 })).toBe(2);
     expect(earned({ ...fine, downs: 5 })).toBe(2);

@@ -260,6 +260,15 @@ describe("a night", () => {
     expect(book).toMatchObject({ nights: 1, cleanNights: 0, standingNights: 0, threeStarNights: 0, runs: { clean: 0, threeStar: 0 } });
   });
 
+  test("a night with no crop standing is not a clean night, and ends the runs of Field stars and of three stars", () => {
+    const good = { ...NEW_BOOK, runs: { orders: 0, clean: 3, threeStar: 2 }, night: { ...NEW_NIGHT, beaten: { slug: 3 }, byPlayers: 3, skilled: 3 } };
+
+    const book = counted([], fallen, dawn, good);
+
+    expect(book).toMatchObject({ nights: 1, cleanNights: 0, standingNights: 1, threeStarNights: 0, runs: { clean: 0, threeStar: 0 } });
+    expect(book.bests).toEqual({ pests: { value: 3, day: 4, was: 0 } });
+  });
+
   test("crops trampled as both go down still count against the night they ended", () => {
     const trampled = { ...dawn, report: { ...dawn.report, trampled: 3 } };
 

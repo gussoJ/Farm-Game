@@ -132,7 +132,8 @@ export function starsOf({ crops, lost, downs, byPlayers, skilled }: NightTally):
   // A hair off, so that 3 of 9 is a third whatever the division makes of it. Never below 0, which the hair makes of no kills.
   const needed = Math.max(0, Math.ceil(byPlayers * STARS.craftShare - 1e-9));
   return {
-    field: { earned: lost <= allowed, lost, allowed },
+    // An empty field loses nothing, and that is no night kept: it would be a star for planting nothing.
+    field: { earned: crops > 0 && lost <= allowed, lost, allowed },
     standing: { earned: downs === 0, downs },
     craft: { earned: byPlayers > 0 && skilled >= needed, skilled, needed },
   };

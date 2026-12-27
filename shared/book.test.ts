@@ -15,6 +15,11 @@ test("the Field star allows one crop in ten lost, rounded down", () => {
   expect(starsOf({ ...NEW_NIGHT, crops: 9, lost: 1 }).field).toEqual({ earned: false, lost: 1, allowed: 0 });
 });
 
+test("an empty field earns no Field star: with no crop standing there was nothing to keep", () => {
+  expect(starsOf(NEW_NIGHT).field).toEqual({ earned: false, lost: 0, allowed: 0 });
+  expect(starsOf({ ...NEW_NIGHT, crops: 1 }).field.earned).toBe(true);
+});
+
 test("the Standing star is for a night nobody went down", () => {
   expect(starsOf(NEW_NIGHT).standing).toEqual({ earned: true, downs: 0 });
   expect(starsOf({ ...NEW_NIGHT, downs: 1 }).standing.earned).toBe(false);

@@ -36,6 +36,8 @@ describe("each star's line", () => {
 
   test("an empty field and a night without a kill of the players' own each get plain words", () => {
     expect(why(NEW_NIGHT)).toEqual(["No crop stood in the field.", "Nobody went down.", "You beat no pest yourselves."]);
+    expect(starLines(NEW_NIGHT).map(({ earned }) => earned)).toEqual([false, true, false]);
+    expect(why({ ...NEW_NIGHT, lost: 1 })[0]).toBe("No crop stood in the field.");
   });
 });
 
