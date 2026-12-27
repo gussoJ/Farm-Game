@@ -4,7 +4,7 @@ import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_LAND, NO_OUTFIT, type Outfit } from "../../shared/state";
 import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
-import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL } from "../../shared/tuning";
+import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_BRINGS } from "./ui/does";
 import { isAtBoard, promptFor } from "./prompts";
 
@@ -29,6 +29,14 @@ describe("next to a damaged wall", () => {
   test("says nothing about a whole wall, or one out of reach", () => {
     expect(atWall(WALL.hp, 0)).toBeNull();
     expect(atWall(WALL.hp - 1, 0, { x: 8, z: -2 })).toBeNull();
+  });
+});
+
+describe("at the workbench", () => {
+  test("says that one pumpkin makes three walls", () => {
+    const world = testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: 2 } }, one: { x: WORKBENCH.x, z: WORKBENCH.z + 1 } });
+
+    expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup", "wall")).toMatchObject({ text: "Make 3 Pumpkin Walls for 1 pumpkin", usable: true });
   });
 });
 
