@@ -30,6 +30,8 @@ const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 
 const BITES = 7;
 /** Drops a second off a flying tomato. */
 const DRIPS = 26;
+/** Wisps of smoke per second out of a mortar that has just fired. */
+const WISPS = 22;
 /** Bursts of weeds a second off a tile being cleared. */
 const WEEDS_PER_SECOND = 9;
 /** How fast a grumpy turret's shove of air goes, in meters per second. */
@@ -434,6 +436,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Pulp drips off a tomato in flight, so its arc can be followed. */
     drip: (spot: Vector3, seconds: number): void => {
       if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
+    },
+    /** Smoke curls out of a weapon that has just fired, less of it as `amount` falls from 1 to 0. */
+    smoulder(spot: Vector3, amount: number, seconds: number): void {
+      if (Math.random() < WISPS * amount * seconds) puffs.emit(PUFFS.wisp, spot);
     },
     /** Something an enemy left reached the hands. */
     caught(spot: Vector3, material: Material): void {

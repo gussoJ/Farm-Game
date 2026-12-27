@@ -12,7 +12,8 @@ const straw = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "Yell
 
 const moved = (piece, [x, y, z]) => ({ ...piece, at: [(piece.at?.[0] ?? 0) + x, (piece.at?.[1] ?? 0) + y, (piece.at?.[2] ?? 0) + z] });
 
-const crossbow = [
+/** Everything of the crossbow but its string, which is drawn by itself so a shot can snap it flat. */
+const crossbowFrame = [
   beam("Wood", 0.1, 0.12, 0.98, [0, -0.02, -0.24]),
   post("DarkWood", [0.08, 0.2, 0.09], [0, -0.16, 0.02], [14, 0, 0]),
   post("DarkWood", [0.08, 0.16, 0.09], [0, -0.14, 0.4], [-8, 0, 0]),
@@ -22,10 +23,10 @@ const crossbow = [
     plank("LightWood", [0.4, 0.09, 0.1], [side * 0.2, 0.02, 0.6], [0, side * 12, 0]),
     plank("LightWood", [0.36, 0.08, 0.08], [side * 0.5, 0.025, 0.49], [0, side * 34, 0]),
     disc("Yellow", 0.11, 0.1, [side * 0.65, 0.01, 0.38]),
-    plank("White", [0.72, 0.03, 0.03], [side * 0.34, 0.07, 0.24], [0, side * -25, 0]),
   ]),
   disc("Yellow", 0.15, 0.13, [0, -0.02, 0.6]),
 ];
+const crossbow = [...crossbowFrame, ...[-1, 1].map((side) => plank("White", [0.72, 0.03, 0.03], [side * 0.34, 0.07, 0.24], [0, side * -25, 0]))];
 
 const mortar = [
   tomato([0.46, 0.42, 0.46], [0, 0.04, -0.3], [90, 0, 0]),
@@ -37,16 +38,16 @@ const mortar = [
   leaves([0.42, 0.3, 0.1], [0, 0.14, -0.28], [-40, 0, 0]),
 ];
 
-/** A wooden stock and a stout barrel that opens into half a pumpkin, its seeds packed in the mouth. */
-const blunderbuss = [
-  beam("Wood", 0.13, 0.16, 0.62, [0, -0.07, -0.42]),
-  post("DarkWood", [0.09, 0.22, 0.1], [0, -0.2, -0.04], [16, 0, 0]),
+/** A wooden stock and a stout barrel that opens into half a pumpkin. The two are also drawn apart, so the gun can break open. */
+const blunderbussStock = [beam("Wood", 0.13, 0.16, 0.62, [0, -0.07, -0.42]), post("DarkWood", [0.09, 0.22, 0.1], [0, -0.2, -0.04], [16, 0, 0])];
+const blunderbussBarrel = [
   post("DarkWood", [0.09, 0.2, 0.1], [0, -0.17, 0.3], [-10, 0, 0]),
   pipe("DarkWood", "Yellow", 0.22, 0.56, [0, 0.02, 0.02]),
   bowl("Orange", "Yellow", [0.7, 0.34, 0.7], [0, 0.02, 0.62], [90, 0, 0]),
-  disc("White", 0.42, 0.05, [0, 0.02, 0.66], [90, 0, 0]),
   leaves([0.3, 0.26, 0.1], [0, 0.16, 0.08], [-50, 0, 0]),
 ];
+/** Whole, with its seeds packed in the mouth, as it lies on the workbench. */
+const blunderbuss = [...blunderbussStock, ...blunderbussBarrel, disc("White", 0.42, 0.05, [0, 0.02, 0.66], [90, 0, 0])];
 
 /** A short log, driven into the ground to hold a pumpkin in place. */
 const stake = (x, z, height, lean) => tub("Wood", "DarkWood", [0.17, height, 0.17], [x, -0.04, z], lean);
@@ -103,9 +104,14 @@ const fittings = {
 export const defense = {
   ...fittings,
   Crossbow: crossbow,
+  CrossbowFrame: crossbowFrame,
+  // One half of the string, a meter long around its middle: it is stretched from a bow tip to wherever the nock is.
+  CrossbowString: [plank("White", [1, 0.04, 0.04], [0, -0.02, 0])],
   CarrotBolt: [carrot([0.15, 0.62, 0.15], [0, 0, 0.36], [-90, 0, 0])],
   Mortar: mortar,
   Blunderbuss: blunderbuss,
+  BlunderbussStock: blunderbussStock,
+  BlunderbussBarrel: blunderbussBarrel,
   // A handful of seeds pressed into the mouth, ready to go.
   SeedLoad: [disc("White", 0.34, 0.06, [0, 0, 0], [90, 0, 0]), disc("Yellow", 0.2, 0.08, [0, 0, 0.02], [90, 0, 0])],
   TomatoShot: [tomato([0.4, 0.34, 0.4], [0, -0.17, 0])],

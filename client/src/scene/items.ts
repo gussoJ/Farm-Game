@@ -21,6 +21,8 @@ const BATCHED = [
   ...(["FitWatchman", "FitGrumpy", "FitSlowCooker", "RainBarrel", "Beehives"] as const),
   ...(["BootLight", "BootGrippy", "BootMuddy", "BeltMedic", "BeltAmmo", "BeltChef", "BeltBuilder", "Weeds", "MillBin", "CompostHeap", "CompostBasket"] as const),
   ...(["Stove", "CuttingBoard", "Counter"] as const),
+  // The held weapons in the pieces that move when they are fired and loaded.
+  ...(["CrossbowFrame", "CrossbowString", "BlunderbussStock", "BlunderbussBarrel"] as const),
 ] as const;
 export type ItemKind = (typeof KINDS)[number] | (typeof BATCHED)[number];
 /** Room for this many batched things at first. */

@@ -1,6 +1,6 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { distance, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
+import { distance, type GearId, type Point, type Slot, type Tool, type Weapon, type Worn } from "../../../shared/state";
 import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -12,6 +12,7 @@ import { createHands, type HandsState } from "./hands";
 import { type HeldWeapon, isCrafted } from "./held";
 import type { ItemKind, Items } from "./items";
 import { createOverlay } from "./overlay";
+import { createReload, type Kit, type Pose, READY, waitOf } from "./reload";
 import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
@@ -31,9 +32,12 @@ const BODY_SCALE = 1.18;
 const SHOOTER_SCALE = 1.7;
 /** Where the weapon ends while aiming: ahead, up and to the right, in meters. */
 const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
-/** How far each shot throws the weapon arm back, and for how long. */
+/** How far each shot snaps the weapon arm back. */
 const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
-const RECOIL_SECONDS = 0.12;
+/** The Seed Shooter's slide: the part of the gun above this height in the model, and how far back it runs, both in meters at the model's own size. */
+const SLIDE = { above: 0.148, back: 0.1 } as const;
+/** How far a shot rocks the body back while its weapon is thrown, in radians. */
+const ROCKED: Readonly<Record<Weapon, number>> = { shooter: 0, crossbow: 0.06, mortar: 0.12, blunderbuss: 0.34 };
 /** How far each weapon sinks the whole body, as a share of a hard blow. The mortar is heavy. */
 const WEIGHT: Readonly<Record<HeldWeapon | "shooter", number>> = { shooter: 0, crossbow: 0.22, mortar: 0.75, blunderbuss: 1.1 };
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
@@ -108,6 +112,14 @@ function assemble(root: Object3D, slot: Slot, wanted: (material: string) => bool
   return mesh;
 }
 
+/** The same gun with its slide all the way back, as a shape to blend toward. The barrel lies along x there, pointing away from the hand. */
+function slideOf(gun: BufferGeometry): BufferAttribute {
+  const position = gun.getAttribute("position");
+  const moved = new Float32Array(position.count * 3);
+  for (let index = 0; index < position.count; index += 1) if (position.getZ(index) > SLIDE.above) moved[index * 3] = SLIDE.back * SHOOTER_SCALE;
+  return new BufferAttribute(moved, 3);
+}
+
 /** What each piece of gear looks like on the farmer. */
 const GEAR_ITEMS: Readonly<Record<GearId, ItemKind>> = {
   ...{ light: "BootLight", grippy: "BootGrippy", muddy: "BootMuddy" },
@@ -133,7 +145,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   // Grows around the grip, so it stays in the hand.
   shooter.geometry.computeBoundingBox();
   const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
+  const slide = slideOf(shooter.geometry);
   shooter.geometry.translate(-grip.x, -grip.y, -grip.z).scale(SHOOTER_SCALE, SHOOTER_SCALE, SHOOTER_SCALE).translate(grip.x, grip.y, grip.z);
+  shooter.geometry.morphAttributes.position = [slide];
+  shooter.geometry.morphTargetsRelative = true;
+  shooter.updateMorphTargets();
   /** Whatever is moved on top of the animation, parents first. */
   const bones = {
     ...{ legs: createOverlay(root, "Root"), waist: createOverlay(root, "Abdomen"), back: createOverlay(root, "Torso") },
@@ -185,6 +201,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   }
 
   const hands = createHands(root);
+  const reload = createReload();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  /** How far the weapon in hand is through its shot and reload, and what decides how long that takes. */
+  let pose: Pose = READY;
+  let kit: Kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } };
   let facing = Math.PI / 2;
   let last: { x: number; z: number } | null = null;
   let speed = 0;
@@ -196,7 +217,6 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   let sprint = 0;
   let stagger = 0;
   let dusted = 0;
-  let recoil = 0;
   let flash = 0;
   /** 1 just after a blow, below 0 while springing up, fading to 0. */
   let squash = 0;
@@ -221,14 +241,16 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean;
+    const rocked = isWeapon(tool) ? pose.thrown * ROCKED[tool] : 0;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - rocked;
     for (const half of [bones.waist, bones.back]) {
       half.turn(UP, legs / 2);
       half.turn(side, lean / 2);
     }
     bones.head.add(PRONE.look, prone);
-    recoil = Math.max(0, recoil - seconds / RECOIL_SECONDS);
-    bones.arm.add(RECOIL, recoil * recoil);
+    const isShooter = tool === "shooter";
+    bones.arm.add(RECOIL, isShooter ? pose.thrown : 0);
+    if (shooter.morphTargetInfluences) shooter.morphTargetInfluences[0] = isShooter ? 1 - pose.shut : 0;
     flash = Math.max(0, flash - seconds / FLASH_SECONDS);
     body.material.emissive.setScalar(flash * 0.7);
     squash *= Math.exp(-SQUASH_RATE * seconds);
@@ -273,14 +295,16 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   return {
     root,
     hands,
-    /** Throws the weapon back. */
+    /** A shot just left: the weapon is thrown, and then loaded again for as long as it waits before the next. */
     kick(weapon: HeldWeapon | "shooter"): void {
-      if (weapon === "shooter") recoil = 1;
-      else hands.kick();
+      reload.start(weapon, waitOf(weapon, kit));
       squash = Math.max(squash, WEIGHT[weapon]);
     },
-    /** Flashes and flinches. */
+    /** Smoke still coming out of the weapon in hand, from 0 to 1. */
+    smoke: (): number => (root.visible ? pose.smoke : 0),
+    /** Flashes and flinches, and drops whatever the hands were loading. */
     hurt(): void {
+      reload.cut();
       flash = 1;
       squash = 1;
       stagger = 1;
@@ -323,6 +347,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
       const { x, z, angle, downed, chopping, helping } = state;
       ({ tool } = state);
+      kit = state;
       const dx = last ? x - last.x : 0;
       const dz = last ? z - last.z : 0;
       const gap = Math.hypot(dx, dz);
@@ -356,14 +381,18 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       // The model looks along +z. The rules measure angles from +x.
       root.rotation.set(PRONE.lean * prone, Math.PI / 2 - facing, 0);
       shooter.visible = aiming && tool === "shooter";
+      // A roll or a fall takes the hands off the weapon, and what they were doing ends there.
+      if (!aiming) reload.cut();
+      pose = reload.step(seconds, tool, calm.matches);
       choose({ aiming, moving, kneeling: helping !== null }, seconds);
       hands.release();
       animate(seconds);
       // Both hands are on the ground in a roll.
-      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool }, source, seconds);
+      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool }, source, seconds, pose);
     },
     reset(): void {
       hands.reset();
+      reload.cut();
       last = null;
       speed = 0;
       prone = 0;
