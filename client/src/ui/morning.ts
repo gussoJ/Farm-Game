@@ -1,12 +1,13 @@
 import { type Best, type BestName, fallen } from "../../../shared/book";
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
 import { countCrops, CROP_NAMES, DISH_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
 import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
+import { createMorningTip } from "./morningTip";
 import { createOrderChoice } from "./orderChoice";
 import { reachLine } from "./reach";
 import { createShop, type Purchase } from "./shop";
@@ -151,6 +152,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
   const drawStars = createStars();
+  const tip = createMorningTip();
   const drawOrder = createOrderChoice(onChooseOrder);
   const drawWho = createWho();
   const shop = createShop(shopping);
@@ -165,12 +167,17 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     bought: (event: Purchase, players: View["players"]): void => {
       shop.bought(event, players);
     },
+    /** Notes what tomorrow's tip may be about. */
+    react: (event: GameEvent, self: Slot): void => {
+      tip.react(event, self);
+    },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";
       if (sign.hidden) return;
       isReady = self.ready;
       setText(title, `Day ${view.day}`);
       drawStars(view);
+      tip.update(view);
       drawYesterday(view);
       drawBest(bestFell(view));
       drawOrder(view);
