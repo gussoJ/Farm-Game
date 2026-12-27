@@ -1,5 +1,5 @@
 // What the player does by day: new land when there is money for it, the order, dishes to sell on top, the field, then the bell.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { DISH_IDS, isOrderMet, vanIsHere } from "../../shared/economy";
 import { isReady, isThirsty, tileCenter } from "../../shared/field";
 import { hasCropsFor } from "../../shared/kitchen";
@@ -22,7 +22,7 @@ const FEW_SEEDS = 6;
 const BUY_COUNT = 5;
 /** A little over the second a land's sign asks for, in ms. */
 const LAND_HOLD_MS = 1400;
-/** How long a shop tab may take to answer a click, in milliseconds. */
+/** How long a shop tab or a Buy button may take to answer a click, in milliseconds. */
 const TAB_MS = 5000;
 
 export interface Job {
@@ -116,6 +116,9 @@ export function seedToBuy(view: View): SeedId | null {
   return crop ?? (wantsGuards ? "marigold" : null);
 }
 
+/** Clicks a Buy button. False when it went grey first: the partner spends the same purse, and a click would wait for it forever. */
+const buys = (button: Locator): Promise<boolean> => button.click({ timeout: TAB_MS }).then(() => true, () => false);
+
 /** Buys one sensible thing in the morning shop: seeds that are running low, or else the Big Watering Can. Returns what it bought. */
 export async function shop(page: Page, view: View): Promise<string | null> {
   const crop = seedToBuy(view);
@@ -126,15 +129,13 @@ export async function shop(page: Page, view: View): Promise<string | null> {
     await openTab("Seeds");
     const button = shopPanel.getByRole("button", { name: new RegExp(`^Buy ${BUY_COUNT} ${crop} seeds for`, "i") });
     if ((await button.count()) === 0 || !(await button.first().isEnabled())) return null;
-    await button.first().click();
-    return `${BUY_COUNT} ${crop} seeds`;
+    return (await buys(button.first())) ? `${BUY_COUNT} ${crop} seeds` : null;
   }
   if (view.tech.bigCan >= TECH.bigCan.limit || view.money < TECH.bigCan.price) return null;
   await openTab("Farm");
   const can = shopPanel.getByRole("button", { name: new RegExp(`^Buy the Big Watering Can for ${TECH.bigCan.price}$`) });
   if ((await can.count()) === 0) return null;
-  await can.first().click();
-  return "the Big Watering Can";
+  return (await buys(can.first())) ? "the Big Watering Can" : null;
 }
 
 /** Buys this player one thing of their own from the Gear tab: something to wear, or a weapon's blueprint. Returns what it bought. */
@@ -146,7 +147,8 @@ export async function shopForSelf(page: Page, first: "blueprint" | "wear"): Prom
     const button = shopPanel.locator(`${shelf} button:enabled[aria-label^="Buy the"]`).first();
     if ((await button.count()) === 0) continue;
     const label = (await button.getAttribute("aria-label")) ?? "";
-    await button.click();
+    // By its own label, so the click cannot slide to another thing once this one is out of reach.
+    if (!(await buys(shopPanel.locator(`${shelf} button[aria-label="${label}"]`)))) continue;
     return label.replace(/^Buy the (.+?) for .*$/, "the $1");
   }
   return null;
