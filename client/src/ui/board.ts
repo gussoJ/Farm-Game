@@ -20,7 +20,7 @@ import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 import { createTabs } from "./tabs";
 
-/** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
+/** The board west of the counter (see SOLIDS in scene/layout.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
 export const BOARD_AT: Point = NOTICE_BOARD;
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */

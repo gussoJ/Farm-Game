@@ -3,7 +3,7 @@
  * along its top edge. What was met is written in; what was not is a grey shape.
  */
 #board-pages {
-  margin: 0 auto 0 12px;
+  justify-self: start;
 }
 #board-pages button {
   min-height: 32px;
