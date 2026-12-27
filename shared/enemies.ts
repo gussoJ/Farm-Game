@@ -85,6 +85,6 @@ export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved
 }
 
 /** Tonight's kind, whose twist changes how enemies behave. Day one has none: it is for learning the lunge. */
-export function twistOf(farm: Farm): NightKind | undefined {
+export function twistOf(farm: Pick<Farm, "day" | "tonight">): NightKind | undefined {
   return farm.day > 1 ? farm.tonight?.kind : undefined;
 }

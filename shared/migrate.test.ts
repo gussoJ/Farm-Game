@@ -152,6 +152,12 @@ describe("a farm saved in the middle of a night by the live game, phase 4", () =
   });
 });
 
+test("a farm saved in the middle of a swarm night says so in its night, so the morning can say its slugs did not count", () => {
+  const cut = { ...SAVED_IN_P4_AT_NIGHT, tonight: { ...SAVED_IN_P4_AT_NIGHT.tonight, kind: "swarm" } };
+
+  expect(upgradeFarm(cut).book.night).toEqual({ ...NEW_NIGHT, crops: 3, swarm: true });
+});
+
 test("an older farm gets its book too: a night for every day before this one", () => {
   expect(upgradeFarm(SAVED_IN_P3).book).toMatchObject({ nights: SAVED_IN_P3.day - 1, firsts: { "weapon.crossbow": SAVED_IN_P3.day, "built.turret": SAVED_IN_P3.day } });
   // Saved at night in milestone 3, it wakes up the next morning: that night is over.
