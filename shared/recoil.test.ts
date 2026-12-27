@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { squareAt, squareCenter } from "./field";
 import { NO_OUTFIT, type Player, type Weapon, type World } from "./state";
 import { aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PLAYER_RADIUS, TILE_SIZE } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PLAYER_RADIUS, TICK_HZ, TILE_SIZE } from "./tuning";
 import { recoil, recoilOf } from "./weapons";
 import { isOpen, ZONES } from "./world";
 
@@ -15,6 +15,9 @@ const armed = (one: Partial<Player>, farm: Partial<World["farm"]> = {}) =>
 const tap = (world: World) => applyAction(applyAction(world, 0, { type: "shoot", down: true }), 0, { type: "shoot", down: false });
 /** One shot, and time enough for the step back to run out. */
 const shotWith = (tool: Weapon, one: Partial<Player> = {}, farm: Partial<World["farm"]> = {}) => playerIn(run(tap(armed({ tool, ...one }, farm)), 0.6), 0);
+const TICK = 1 / TICK_HZ;
+/** Time on, with the events of before dropped. */
+const step = (world: World, ticks: number) => run({ ...world, events: [] }, ticks * TICK);
 const sprung = { outfit: { ...NO_OUTFIT, blueprints: ["springStock"], fitted: { ...NO_OUTFIT.fitted, blunderbuss: "springStock" } } } as const;
 
 describe("a shot's recoil", () => {
@@ -70,5 +73,13 @@ describe("a shot's recoil", () => {
   test("a spring stock throws by its own move, so its shot kicks nothing on top", () => {
     expect(recoilOf({ ...armed({}).farm, ...sprung }, "blunderbuss")).toBe(0);
     expect(recoil({ ...armed({}).farm, ...sprung }, "blunderbuss", 0)).toEqual({ x: 0, z: 0 });
+  });
+
+  test("is not taken back by a key pressed just before the shot that reaches the server after it", () => {
+    const walking = step(applyAction(armed({ tool: "blunderbuss" }), 0, { type: "move", seq: 1, x: 0, z: -1 }), 4);
+    const fired = step(tap(walking), 1);
+    const late = applyAction(step(fired, 1), 0, { type: "move", seq: 2, x: 0, z: 1, after: playerIn(fired, 0).moveTicks - 0.5 });
+
+    expect(origin.x - playerIn(step(late, 20), 0).x).toBeCloseTo(BLUNDERBUSS.kick);
   });
 });

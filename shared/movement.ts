@@ -326,8 +326,8 @@ function startLate(world: World, player: Player, move: Move & { readonly after: 
     then.slot === player.slot && (then.moveSeq === player.moveSeq ? then.moveTicks <= back : then.queued.some(({ seq }) => seq === player.moveSeq));
   const index = trail.findIndex((players) => players.some(isBefore));
   const was = trail[index]?.find(isBefore);
-  // A hit since then is not played again.
-  if (!was || was.hp !== player.hp) return null;
+  // A hit since then is not played again, nor a shot's kick: the replay would take the step back away.
+  if (!was || was.hp !== player.hp || (player.cooldown > was.cooldown && !isUnpushed(player))) return null;
   const ways = [enqueue({ ...player, ...movementOf(was) }, move)];
   // Moves arrive through actions, where the farm is already this seat's.
   const step = (from: Player) => stepPlayer(from, solids, puddlesOf(world.farm.patches), isCalm(world.farm), world.farm.outfit.worn.boots);
@@ -360,6 +360,8 @@ function timed(world: World, player: Player, move: Move, solids: readonly Box[])
   if (late <= 0) return { player: enqueue(player, move), trail };
   return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move), trail };
 }
+
+const isUnpushed = ({ knock }: Player): boolean => knock.x === 0 && knock.z === 0;
 
 /** Not moving and not about to. */
 function isStill({ input, velocity, knock, roll, queued }: Player): boolean {
