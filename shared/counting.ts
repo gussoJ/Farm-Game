@@ -172,7 +172,7 @@ function endNight(book: Book, day: number): Book {
 }
 
 function turnNight(book: Book, { before, after }: Tick): Book {
-  if (before.phase !== "night" && after.phase === "night") return { ...book, night: { ...NEW_NIGHT, crops: planted(after) } };
+  if (before.phase !== "night" && after.phase === "night") return { ...book, night: { ...NEW_NIGHT, crops: planted(after), ...(twistOf(after) === "swarm" && { swarm: true }) } };
   return before.phase === "night" && after.phase !== "night" ? endNight(book, before.day) : book;
 }
 

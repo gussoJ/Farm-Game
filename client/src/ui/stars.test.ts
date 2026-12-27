@@ -33,6 +33,16 @@ describe("each star's line", () => {
   });
 });
 
+describe("a swarm night", () => {
+  test("says its slugs do not count, so nobody reads that they beat no pest", () => {
+    expect(why({ ...fine, swarm: true, byPlayers: 0, skilled: 0 })[2]).toBe("A swarm's slugs do not count.");
+  });
+
+  test("counts its other pests, and says the slugs are left out", () => {
+    expect(why({ ...fine, swarm: true, byPlayers: 1, skilled: 0 })[2]).toBe("Slugs aside, 0 of 1 pests by boot or weak point. 1 needed.");
+  });
+});
+
 describe("what the stars paid", () => {
   test("three stars: the find and the material, with the material's picture", () => {
     expect(payLine(fine)).toEqual({ text: "Three stars: a find and 1 slime.", icon: "slime" });

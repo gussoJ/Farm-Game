@@ -233,6 +233,13 @@ describe("a night", () => {
     expect(book.night).toMatchObject({ beaten: { slug: 1, crow: 1 }, byPlayers: 1, skilled: 0 });
   });
 
+  test("a swarm night's tally says so from day 2, for the morning's Craft line", () => {
+    const tonight = { kind: "swarm", waves: [], next: 0, countdown: 0 } as const;
+
+    expect(counted([], { ...dusk, tonight }, { ...fallen, tonight }).night).toEqual({ ...NEW_NIGHT, crops: 20, swarm: true });
+    expect(counted([], { ...dusk, tonight, day: 1 }, { ...fallen, tonight, day: 1 }).night).toEqual({ ...NEW_NIGHT, crops: 20 });
+  });
+
   test("dawn counts the night, its stars and its bests, and keeps the tally for the morning", () => {
     const tally = { crops: 20, lost: 2, downs: 0, beaten: { slug: 9 }, byPlayers: 9, skilled: 3 };
 

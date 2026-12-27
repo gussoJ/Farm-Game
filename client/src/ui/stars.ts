@@ -29,9 +29,10 @@ function standingWhy(downs: number): string {
   return downs === 1 ? "One of you went down." : `You went down ${downs} times.`;
 }
 
-function craftWhy({ byPlayers, skilled }: NightTally, earned: boolean, needed: number): string {
-  if (byPlayers === 0) return "You beat no pest yourselves.";
-  return `${skilled} of ${byPlayers} pests by boot or weak point.${earned ? "" : ` ${needed} needed.`}`;
+function craftWhy({ byPlayers, skilled, swarm }: NightTally, earned: boolean, needed: number): string {
+  // A pair that shot thirty of a swarm's slugs must not read that it beat no pest.
+  if (byPlayers === 0) return swarm ? "A swarm's slugs do not count." : "You beat no pest yourselves.";
+  return `${swarm ? "Slugs aside, " : ""}${skilled} of ${byPlayers} pests by boot or weak point.${earned ? "" : ` ${needed} needed.`}`;
 }
 
 /** The three stars in the order they are shown, each with its reason. */

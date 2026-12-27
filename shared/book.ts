@@ -87,6 +87,8 @@ export interface NightTally {
   readonly byPlayers: number;
   /** Of those, the ones that fell to the boot or a weak-point hit. */
   readonly skilled: number;
+  /** A swarm night: the morning says that its slugs were left out. Not there on any other night. */
+  readonly swarm?: true;
 }
 
 export interface Book extends Counters {
