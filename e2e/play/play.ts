@@ -204,7 +204,9 @@ async function signPicture({ page, name, eyes }: Player, out: string): Promise<v
 /** Buys one sensible thing for the farm and one for this player, then says it is ready. `out`: where its picture of the sign goes. */
 async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>, out: string | null): Promise<string | null> {
   const ready = who.page.locator("#ready");
-  if (who.eyes.me()?.ready || !(await ready.isVisible())) {
+  // Asked afresh: the day may have begun since the loop last looked, and a shop that has closed fails the run.
+  const isOver = who.eyes.view()?.phase !== "morning";
+  if (isOver || who.eyes.me()?.ready || !(await ready.isVisible())) {
     await sleep(LOOK_MS * 3);
     return null;
   }
