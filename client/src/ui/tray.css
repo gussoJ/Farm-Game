@@ -818,6 +818,10 @@
   rotate: -4deg;
   scale: 1.08;
 }
+/* Gold says "looked at" here, so the keyboard's own ring is cream. */
+#choice-cards button:focus-visible {
+  outline-color: var(--cream);
+}
 #special-choice.looking #choice-cards button[aria-pressed="false"]:not(:hover, :focus-visible) {
   opacity: 0.7;
 }
