@@ -171,8 +171,8 @@ export const OBSTACLES = [
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
   { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
-  // Two posts and a wall of planks between them, 2.6 meters wide: its papers face south, to the path.
-  { kind: "noticeBoard", ...NOTICE_BOARD, halfWidth: 1.3, halfDepth: 0.25, stopsShots: true },
+  // Two posts and a wall of planks between them, 2.6 meters wide: its papers face south, to the path. Its roof is above every head, so the box is the posts and planks.
+  { kind: "noticeBoard", ...NOTICE_BOARD, halfWidth: 1.3, halfDepth: 0.2, stopsShots: true },
 ] as const satisfies readonly Obstacle[];
 export interface Obstacle {
   readonly kind: ObstacleKind;
