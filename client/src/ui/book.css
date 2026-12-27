@@ -34,11 +34,19 @@
 #board:not([hidden]) ~ #signs #prompt {
   visibility: hidden;
 }
-/* Opened from the morning sign, it hangs in front of that sign's middle. */
+/* Opened from the morning sign, it hangs in front of that sign's middle, with nobody on the farm to keep in sight. */
 #board[data-over="morning"] {
+  top: 16px;
   left: max(16px, calc(50vw - 20rem));
   /* Nothing of the HUD is needed around it then, so a low window gives it all its height. */
   max-height: calc(100dvh - 32px);
+}
+/* The sign behind the open book steps back, so the two do not read as one screen cut into the other. */
+#morning {
+  transition: filter 200ms ease;
+}
+#morning:has(~ #board[data-over="morning"]:not([hidden])) {
+  filter: brightness(0.55);
 }
 
 #book-tabs {

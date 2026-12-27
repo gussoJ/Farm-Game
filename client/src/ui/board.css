@@ -1,7 +1,8 @@
 /* The notice board: one calm panel at the left edge, so the middle of the screen stays free. */
 #board {
   position: fixed;
-  top: 50%;
+  /* Hung from its top, so the pages' tabs stay where they are whatever a page's height. */
+  top: 88px;
   left: 16px;
   display: grid;
   gap: 12px;
@@ -9,7 +10,6 @@
   max-height: calc(100dvh - 176px);
   padding: 16px 18px 18px;
   overflow: auto;
-  translate: 0 -50%;
   pointer-events: auto;
   transition:
     opacity 200ms ease,
@@ -18,12 +18,12 @@
 }
 #board[hidden] {
   opacity: 0;
-  translate: -16px -50%;
+  translate: -16px 0;
 }
 @starting-style {
   #board {
     opacity: 0;
-    translate: -16px -50%;
+    translate: -16px 0;
   }
 }
 /* The title and the cross at the far end, and the pages under them: beside the title the third page lay over the cross. */
