@@ -1,12 +1,13 @@
 import { AnimationMixer, type BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, LoopOnce, Matrix4, type MeshToonMaterial, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point, SlugAct, Temper } from "../../../shared/state";
-import { NIGHT_MAX_SLUGS } from "../../../shared/tuning";
+import { NIGHT_MAX_SLUGS, POISE } from "../../../shared/tuning";
 import { type AnimatedModel, merge, type Models, skinnedIn } from "../art/models";
 import { PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Decals } from "./decals";
-import { slugPose, TEMPER_LOOKS } from "./slugPose";
+import { slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
+import { stunFlash } from "./stunned";
 
 /** Roughly 1.5 m long. */
 const SHAPE = new Vector3(...SLUG_SHAPE);
@@ -22,7 +23,11 @@ const DEATH = { seconds: 0.7, swell: 0.12, flat: 0.12, fade: 0.55 } as const;
 const HEAVY_HIT = 0.5;
 /** How quickly the drawn pose follows the act, per second. Fast, but never a jump. */
 const POSE_RATE = 22;
-const POSE_KEYS = ["long", "tall", "wide", "rear", "wobble", "shiver"] as const;
+const POSE_KEYS = ["long", "tall", "wide", "rear", "wobble", "shiver", "tip"] as const;
+/** Stunned, it lies this far over on its side, in radians, lifted this many meters so it does not sink into the soil. */
+const TIPPED = { roll: 1.2, lift: 0.2 } as const;
+/** The cream of the warnings, which a stunned slug flashes, and how strongly. */
+const STUN_FLASH = { color: new Color(PALETTE.cream), strength: 0.4 } as const;
 /** Meters it trembles before a lunge, and how far rearing lifts its middle. */
 const SHIVER = 0.07;
 const REAR_LIFT = 0.25;
@@ -68,6 +73,8 @@ export interface SlugState extends Point {
   readonly meal?: number;
   /** Held in a glue trap: it strains forward and stretches. */
   readonly stuck?: boolean;
+  /** Seconds left of being staggered, when the boot can finish it. Missing means none. */
+  readonly staggered?: number;
 }
 
 interface Crawl {
@@ -127,7 +134,11 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   let yaw = 0;
   let pace = 0;
   /** The pose as drawn, which follows the wanted one quickly but never jumps. */
-  const pose = { long: 1, tall: 1, wide: 1, rear: 0, wobble: 0, shiver: 0 };
+  const pose = { long: 1, tall: 1, wide: 1, rear: 0, wobble: 0, shiver: 0, tip: 0 };
+  /** Seconds into its stagger, or null. */
+  let stunned: number | null = null;
+  /** Thrown off a crop: where it ate, and seconds since the word of it. */
+  let thrown: { readonly from: Point; age: number } | null = null;
   let flash = 0;
   /** How hard the last hit was, from 0 to about 1, fading to 0. */
   let jolt = 0;
@@ -158,14 +169,15 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     // Stuck in glue it pulls itself long and thin, and sags back.
     const pull = strain * Math.sin(pulling * GLUE_PULL.rate) ** 2 * GLUE_PULL.stretch;
     holder.scale.set(SHAPE.x * wide * (1 - pull * 0.5), SHAPE.y * tall * (1 - pull * 0.3), SHAPE.z * pose.long * look.long * size * (1 + (1 - flat) * 0.4) * (1 + pull));
-    holder.rotation.set(-pose.rear + jolt * 0.25, yaw + pose.wobble * 0.5, pose.wobble * 0.4);
     if (!last) return;
+    const flight = thrown ? thrownArc(thrown.from, last, thrown.age) : { ...last, up: 0, flip: 0 };
+    holder.rotation.set(-pose.rear + jolt * 0.25 - flight.flip, yaw + pose.wobble * 0.5, pose.wobble * 0.4 + pose.tip * TIPPED.roll);
     const shove = jolt * KNOCKBACK;
     const shake = pose.shiver * SHIVER;
     holder.position.set(
-      last.x + Math.cos(joltAngle) * shove + (Math.random() - 0.5) * shake,
-      0.02 + Math.max(0, pose.rear) * REAR_LIFT,
-      last.z + Math.sin(joltAngle) * shove + (Math.random() - 0.5) * shake,
+      flight.x + Math.cos(joltAngle) * shove + (Math.random() - 0.5) * shake,
+      0.02 + Math.max(0, pose.rear) * REAR_LIFT + pose.tip * TIPPED.lift + flight.up,
+      flight.z + Math.sin(joltAngle) * shove + (Math.random() - 0.5) * shake,
     );
   }
 
@@ -212,6 +224,10 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     burp(): void {
       burp = BURP_SECONDS;
     },
+    /** A hit threw it off its crop: it flies to wherever the rules put it. */
+    toss(): void {
+      if (last) thrown = { from: last, age: -THROW.wait };
+    },
     die(): void {
       dying = DEATH.seconds;
       walk.stop();
@@ -232,15 +248,20 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       const ease = 1 - Math.exp(-10 * seconds);
       bite.weight += (Number(act === "eat") - bite.weight) * ease;
       walk.weight = 1 - bite.weight;
-      const wanted = slugPose(act, since, pace);
+      stunned = (state.staggered ?? 0) > 0 ? POISE.stagger - (state.staggered ?? 0) : null;
+      const wanted = stunned === null ? slugPose(act, since, pace) : stunnedPose(stunned);
       const follow = 1 - Math.exp(-POSE_RATE * seconds);
       for (const key of POSE_KEYS) pose[key] += (wanted[key] - pose[key]) * follow;
     },
     animate(seconds: number): void {
       flash = Math.max(0, flash - seconds);
-      material.emissive.setScalar((flash / FLASH_SECONDS) * FLASH_STRENGTH);
+      // A dying slug is no longer stunned, whatever it was.
+      const lit = stunned === null || dying !== null ? 0 : stunFlash(stunned) * STUN_FLASH.strength;
+      material.emissive.copy(STUN_FLASH.color).multiplyScalar(lit).addScalar((flash / FLASH_SECONDS) * FLASH_STRENGTH);
       jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-KNOCKBACK_RATE * seconds);
       burp = Math.max(0, burp - seconds);
+      if (thrown) thrown.age += seconds;
+      if (thrown && thrown.age >= THROW.seconds) thrown = null;
       if (dying !== null) dying = Math.max(0, dying - seconds);
       if (leaving !== null) leaving = Math.max(0, leaving - seconds);
       material.color.copy(skin).lerp(SAUCE.skin, sauce);
@@ -312,6 +333,8 @@ export function createSlugs(models: Models, slime: Decals) {
       }
     },
     at: (id: number): Point | null => alive.get(id)?.at() ?? null,
+    /** A slug thrown off its crop. One that died of the same hit is gone already and splats where it was. */
+    toss: (id: number) => alive.get(id)?.toss(),
     /** Plays the death before removing it. Slugs that go without this sink into the ground, as at dawn. */
     kill(id: number, angle: number): void {
       const slug = alive.get(id);

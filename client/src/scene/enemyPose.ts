@@ -15,20 +15,23 @@ export interface EnemyPose {
   readonly shiver: number;
   /** From 0 to 1: on its back. */
   readonly flip: number;
+  /** From 0 to 1: tipped over onto its side. */
+  readonly tip: number;
   /** Throat size, from 1, and its glow, from 0 to 1. */
   readonly swell: number;
   readonly glow: number;
 }
 
-const PLAIN: EnemyPose = { pitch: 0, lift: 0, wide: 1, tall: 1, long: 1, wobble: 0, shiver: 0, flip: 0, swell: 1, glow: 0 };
-/** Seconds to get into a pose from walking. */
+const PLAIN: EnemyPose = { pitch: 0, lift: 0, wide: 1, tall: 1, long: 1, wobble: 0, shiver: 0, flip: 0, tip: 0, swell: 1, glow: 0 };
+/** Seconds to get into a pose from walking, and to tip over when staggered. */
 const INTO = 0.12;
+const TIP_INTO = 0.18;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (t: number) => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
 const toward = (to: Partial<EnemyPose>, share: number): EnemyPose => {
   const mix = (key: keyof EnemyPose) => PLAIN[key] + ((to[key] ?? PLAIN[key]) - PLAIN[key]) * share;
-  return { pitch: mix("pitch"), lift: mix("lift"), wide: mix("wide"), tall: mix("tall"), long: mix("long"), wobble: mix("wobble"), shiver: mix("shiver"), flip: mix("flip"), swell: mix("swell"), glow: mix("glow") };
+  return { pitch: mix("pitch"), lift: mix("lift"), wide: mix("wide"), tall: mix("tall"), long: mix("long"), wobble: mix("wobble"), shiver: mix("shiver"), flip: mix("flip"), tip: mix("tip"), swell: mix("swell"), glow: mix("glow") };
 };
 /** A slow dazed sway, the same for every enemy. */
 const sway = (since: number) => Math.sin(since * Math.PI * 2 * 1.3) * 0.3;
@@ -53,7 +56,7 @@ export function beetlePose(act: BeetleAct, since: number): EnemyPose {
     case "open":
       return toward({ pitch: -0.32, wobble: Math.sin(since * 5) * 0.06 }, into * (1 - smooth((since - BEETLE_ATTACK.open + 0.2) / 0.2)));
     case "staggered":
-      return toward({ wobble: sway(since), tall: 0.9, pitch: -0.1 }, into);
+      return toward({ tip: 1, lift: 0.14, wobble: sway(since), tall: 0.9, pitch: -0.1 }, smooth(since / TIP_INTO));
     case "hurt":
       return toward({ pitch: 0.18, tall: 0.9 }, into * (1 - smooth(since / 0.35)));
     case "dig":
@@ -74,7 +77,7 @@ export function spitterPose(act: SpitterAct, since: number): EnemyPose {
       // Throws its head forward and the sac empties at once.
       return { ...toward({ pitch: -0.35, long: 1.18 }, 1 - smooth(since / 0.35)), swell: 0.8 + 0.2 * smooth(since / 0.4) };
     case "staggered":
-      return toward({ wobble: sway(since), tall: 0.88 }, into);
+      return toward({ tip: 1, lift: 0.1, wobble: sway(since), tall: 0.88 }, smooth(since / TIP_INTO));
     case "hurt":
       return toward({ pitch: 0.22, tall: 0.85 }, into * (1 - smooth(since / 0.35)));
     case "back":

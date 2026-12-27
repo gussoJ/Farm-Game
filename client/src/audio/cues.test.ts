@@ -173,3 +173,11 @@ test("a barb, a mark, a sticky shell and a spring stock's throw each have their 
   expect(names({ type: "stuck", slot: 0, enemy: "beetle", id: 3, seconds: 1, x: 0, z: 0 })).toEqual(["stuck"]);
   expect(names({ type: "thrown", slot: 0, angle: 0, meters: 2.5, x: 0, z: 0 })).toEqual(["thrown"]);
 });
+
+test("a thief knocked off its crop pops, from where the crop stands", () => {
+  const near = first({ type: "thrownOff", enemy: "slug", id: 1, tile: 0 }, { ...ears, self: { x: -3, z: 0 } });
+  const far = first({ type: "thrownOff", enemy: "crow", id: 2, tile: 0 }, { ...ears, self: { x: 11, z: -11 } });
+
+  expect(near.name).toBe("thrownOff");
+  expect(near.gain).toBeGreaterThan(far.gain);
+});

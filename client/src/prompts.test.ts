@@ -4,7 +4,7 @@ import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_LAND, NO_OUTFIT, type Outfit } from "../../shared/state";
 import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
-import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, FINISH, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_BRINGS } from "./ui/does";
 import { isAtBoard, promptFor } from "./prompts";
 
@@ -168,5 +168,20 @@ describe("at the sign of land for sale", () => {
     expect(atSign({ money: LAND.south.price - 1 })).not.toHaveProperty("land");
     expect(atSign({ money: LAND.south.price, phase: "dusk" })).toBeNull();
     expect(atSign({ money: LAND.south.price, land: { ...NO_LAND, south: true } })).toBeNull();
+  });
+});
+
+describe("next to a stunned pest", () => {
+  const slugAt = (x: number) => {
+    const world = testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 7, x, z: 0, staggered: 1 })] }, one: { x: 0, z: 0 } });
+    return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup");
+  };
+
+  test("the boot is offered on the pest itself, as something to do right now", () => {
+    expect(slugAt(1.2)).toMatchObject({ text: "Kick", usable: true, hold: false, urgent: true, at: { x: 1.2, z: 0 } });
+  });
+
+  test("out of the boot's reach nothing is offered", () => {
+    expect(slugAt(FINISH.reach + 0.5)).toBeNull();
   });
 });

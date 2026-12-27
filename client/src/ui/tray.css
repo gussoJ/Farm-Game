@@ -58,7 +58,7 @@
 #note {
   padding-left: 12px;
 }
-/* A finishing blow lasts as long as the stagger: gold, larger, and beating, so it reads as now. */
+/* The boot on a stunned pest lasts as long as the stagger: gold, larger, and beating, so it reads as now. */
 #prompt[data-kind="now"] {
   font-size: 1.25rem;
   color: #3a1d0c;

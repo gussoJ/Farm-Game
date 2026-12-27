@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SLUG_ATTACK } from "./attacks";
-import { slugPose, TEMPER_LOOKS } from "./slugPose";
+import { slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 
 describe("slugPose", () => {
   test("rears up higher and higher through the windup", () => {
@@ -44,6 +44,31 @@ describe("slugPose", () => {
       const start = slugPose(act, 0, 0);
       expect(Math.abs(start.long - 1) + Math.abs(start.tall - 1) + Math.abs(start.rear)).toBeLessThan(0.2);
     }
+  });
+
+  test("a stunned slug tips over onto its side and sways there, and no other act tips it", () => {
+    const early = stunnedPose(0.6);
+    const late = stunnedPose(0.9);
+
+    expect(early.tip).toBeCloseTo(1);
+    expect(early.wobble).not.toBeCloseTo(late.wobble);
+    expect(stunnedPose(0).tip).toBe(0);
+    for (const act of ["crawl", "eat", "windup", "lunge", "recover", "hurt", "retreat", "leave"] as const) expect(slugPose(act, 0.3, 0.5).tip).toBe(0);
+  });
+
+  test("a slug thrown off its crop flies there in an arc, turning over once, and lands where the rules put it", () => {
+    const from = { x: 0, z: 0 };
+    const to = { x: 1.5, z: 0 };
+    const waiting = thrownArc(from, to, -THROW.wait / 2);
+    const halfway = thrownArc(from, to, THROW.seconds / 2);
+    const landed = thrownArc(from, to, THROW.seconds);
+
+    expect(waiting).toEqual({ x: 0, z: 0, up: 0, flip: 0 });
+    expect(halfway.x).toBeCloseTo(0.75);
+    expect(halfway.up).toBeCloseTo(THROW.height);
+    expect(halfway.flip).toBeCloseTo(Math.PI);
+    expect(landed.x).toBeCloseTo(1.5);
+    expect(landed.up).toBeCloseTo(0);
   });
 
   test("tempers differ in size, so they can be told apart without color", () => {

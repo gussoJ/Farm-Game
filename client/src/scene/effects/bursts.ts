@@ -79,6 +79,8 @@ export const PUFFS = {
   spores: { colors: [between(PALETTE.gold, PALETTE.cream, 0.55), between(PALETTE.grass, PALETTE.cream, 0.5)], count: 28, from: 0.5, out: 3.4, up: 1.1, size: 0.32, life: 1.1, gravity: -0.2, kind: "puff" },
   /** A marigold's smell, drifting at a slug. */
   scent: { colors: [between(PALETTE.carrot, PALETTE.cream, 0.55)], count: 2, from: 0.1, out: 0.15, up: 0.35, size: 0.1, life: 0.9, gravity: -0.3, kind: "puff" },
+  /** The ring over a crop bursting: a small pale puff going outward. */
+  pop: { colors: [new Color(PALETTE.cream), between(PALETTE.red, PALETTE.cream, 0.65)], count: 7, from: 0.3, out: 1.7, up: 0.4, size: 0.16, life: 0.4, gravity: -0.4, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
