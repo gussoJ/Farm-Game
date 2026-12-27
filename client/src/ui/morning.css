@@ -128,6 +128,8 @@
 
 #yesterday header {
   display: flex;
+  /* With a very large browser font the stamp goes under the heading: side by side they pushed the whole section out of the column. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
 }
