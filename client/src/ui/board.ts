@@ -1,4 +1,5 @@
 import { vanHasLeft } from "../../../shared/bell";
+import { fallen } from "../../../shared/book";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
 import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
@@ -149,6 +150,11 @@ export function stillReading(reading: Reading, view: View, self: Player, hpBefor
   return reading === "post" && staysOpen(view, self, hpBefore) ? reading : null;
 }
 
+/** Whether the book holds something from yesterday: a best that fell, or something that happened for the first time. */
+export function bookHasNews({ book, day }: Pick<View, "book" | "day">): boolean {
+  return fallen(book, day).length > 0 || Object.values(book.firsts).includes(day - 1);
+}
+
 /** Which of `count` things Tab goes to next. A focus outside them (-1) comes in at the nearer end. */
 export function nextFocus(count: number, current: number, backwards: boolean): number {
   if (current < 0) return backwards ? count - 1 : 0;
@@ -197,6 +203,8 @@ export function createBoard(signal: AbortSignal) {
   let canRead = false;
   let reading: Reading = null;
   let hpBefore = 0;
+  // The day the book was last opened from the morning sign: its dot is gone for that morning.
+  let readOn = 0;
   window.addEventListener("keydown", (event) => {
     if (document.querySelector("dialog[open]")) return;
     if (event.code === "Tab" && reading) {
@@ -218,8 +226,14 @@ export function createBoard(signal: AbortSignal) {
     reading = null;
   }, { signal });
   // The morning sign's own button: the book alone, in front of that sign.
-  element("#open-book", HTMLButtonElement).addEventListener("click", () => {
+  const openBook = element("#open-book", HTMLButtonElement);
+  openBook.addEventListener("click", () => {
     reading = reading ? null : "morning";
+  }, { signal });
+  // The line for a fallen best opens the book where the bests are.
+  element("#best-fell", HTMLButtonElement).addEventListener("click", () => {
+    element("#book-farm-tab", HTMLButtonElement).click();
+    reading = "morning";
   }, { signal });
 
   /** Shows the panel as it was opened: at the post on today's page, in the morning as the book alone. */
@@ -237,6 +251,8 @@ export function createBoard(signal: AbortSignal) {
     canRead = canReadBoard(view, self);
     reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
+    if (reading === "morning") readOn = view.day;
+    openBook.classList.toggle("has-news", view.phase === "morning" && readOn !== view.day && bookHasNews(view));
     if (board.hidden && reading) open();
     if (!board.hidden && !reading) {
       board.hidden = true;

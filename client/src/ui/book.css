@@ -260,6 +260,7 @@
   grid-area: 1 / 1;
 }
 #open-book {
+  position: relative;
   grid-area: 1 / 1;
   place-self: center end;
   min-height: 36px;

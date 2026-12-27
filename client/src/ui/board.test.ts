@@ -4,7 +4,8 @@ import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
 import { SOLIDS } from "../scene/layout";
-import { BOARD_AT, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
+import { NEW_BOOK } from "../../../shared/book";
+import { BOARD_AT, bookHasNews, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -108,5 +109,22 @@ describe("the notice board", () => {
     const tonight = { kind: "swarm", elite: null, waves: 3, next: 0, from: [], ways: ["west"], warning: false, brings: [] } as const;
 
     expect(forecastWords(tonight)).toEqual({ text: "A swarm tonight", from: "From the west" });
+  });
+});
+
+describe("the morning's Book button", () => {
+  const news = (book: Partial<Farm["book"]>, day = 5) => bookHasNews({ day, book: { ...NEW_BOOK, ...book } });
+
+  test("has news on the morning after a best fell", () => {
+    expect(news({ bests: { van: { value: 300, day: 4, was: 250 } } })).toBe(true);
+  });
+
+  test("has news on the morning after something happened for the first time", () => {
+    expect(news({ firsts: { "beaten.slug": 1, "beaten.crow": 4 } })).toBe(true);
+  });
+
+  test("has none when the book only holds older days", () => {
+    expect(news({ bests: { van: { value: 300, day: 3, was: 250 } }, firsts: { "beaten.slug": 1 } })).toBe(false);
+    expect(news({})).toBe(false);
   });
 });
