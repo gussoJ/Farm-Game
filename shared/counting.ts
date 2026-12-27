@@ -47,7 +47,8 @@ function countKill(book: Book, { enemy, id, slot, weak }: Of<"killed">, tick: Ti
   const counted: Book = {
     ...book,
     beaten: bump(book.beaten, enemy),
-    weakHits: weak ? bump(book.weakHits, enemy) : book.weakHits,
+    // A turret that hits a weak point has no skill.
+    weakHits: weak && slot !== null ? bump(book.weakHits, enemy) : book.weakHits,
     elites: elite ? bump(book.elites, elite) : book.elites,
   };
   const named = first(elite ? first(counted, `elite.${elite}`, day) : counted, `beaten.${enemy}`, day);

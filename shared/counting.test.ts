@@ -66,6 +66,12 @@ describe("pests", () => {
     expect([book.beaten, book.finished]).toEqual([{}, {}]);
   });
 
+  test("a turret's kill through a weak point is beaten, and no weak hit of the players", () => {
+    const book = counted([kill({ slot: null, weak: true })], night);
+
+    expect([book.beaten, book.weakHits]).toEqual([{ slug: 1 }, {}]);
+  });
+
   test("an elite counts as itself and as its kind", () => {
     const before = { ...night, beetles: [aBeetle({ elite: true })], crows: [aCrow({ queen: true })] };
     const after = { ...night, beetles: [], crows: [] };

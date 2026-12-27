@@ -11,7 +11,7 @@ export interface Counters {
   readonly beaten: Counts<EnemyKind>;
   /** Of those, the ones finished with the boot. */
   readonly finished: Counts<EnemyKind>;
-  /** Of those, the ones killed through a weak point. */
+  /** Of those, the ones a player killed through a weak point. */
   readonly weakHits: Counts<EnemyKind>;
   readonly picked: Readonly<Partial<Record<CropId, Counts<Quality>>>>;
   /** Dishes the van took. */
