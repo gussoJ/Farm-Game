@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { upgradeFarm } from "./migrate";
 import { parseClientMessage } from "./protocol";
 import { type Farm, newFarm, NO_CROPS, NO_OUTFIT, type Outfit, seatFarm } from "./state";
 import { testWorld } from "./testWorld";
@@ -96,5 +97,34 @@ describe("the free pick at level 2", () => {
   test("travels as an action of its own, and only with a real blueprint", () => {
     expect(parseClientMessage(JSON.stringify({ type: "choose", blueprint: "triple" }))).toEqual({ type: "choose", blueprint: "triple" });
     expect(parseClientMessage(JSON.stringify({ type: "choose", blueprint: "gold" }))).toBeNull();
+  });
+});
+
+// The shape of a save has not changed since the live game began writing version 7, so a new farm read back from JSON is one.
+describe("a farm the live game saved as version 7, with a level-3 crossbow, a level-2 mortar and no special for either", () => {
+  const live = { ...newFarm(7), day: 12, phase: "day", weapons: levels(3, 2), outfit: owning("rapid"), second: { ...newFarm(7).second, weapons: levels(0, 2), outfit: owning("sticky") } } as const;
+  const saved: unknown = JSON.parse(JSON.stringify(live));
+  const farm = upgradeFarm(saved);
+
+  test("opens unchanged, still as version 7", () => {
+    expect(farm).toEqual(saved);
+    expect(farm.version).toBe(7);
+  });
+
+  test("is offered the pick for both weapons on the next visit to the workbench, and its partner for neither", () => {
+    expect(owedChoices(farm)).toEqual(["crossbow", "mortar"]);
+    expect(owedChoices(seatFarm(farm, 1))).toEqual([]);
+  });
+
+  test("takes one pick for each, and saves with the same fields as before", () => {
+    const world = testWorld({ farm, one: AT_BENCH });
+
+    const picked = applyAction(applyAction(world, 0, { type: "choose", blueprint: "twinBolts" }), 0, { type: "choose", blueprint: "triple" });
+
+    expect(picked.farm.outfit).toMatchObject({ blueprints: ["rapid", "twinBolts", "triple"], fitted: { crossbow: "twinBolts", mortar: "triple", shooter: null } });
+    const again = JSON.parse(JSON.stringify(picked.farm)) as Farm;
+    expect(Object.keys(again).sort()).toEqual(Object.keys(saved as Farm).sort());
+    expect(Object.keys(again.outfit).sort()).toEqual(Object.keys(live.outfit).sort());
+    expect(upgradeFarm(again)).toEqual(again);
   });
 });
