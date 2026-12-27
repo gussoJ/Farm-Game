@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { COUNTERS, fallen, isPageFinished, NEW_BOOK, NEW_NIGHT, starsOf, withSkill } from "./book";
+import { BEST_NEWS } from "./tuning";
 
 test("the book keeps the plan's nineteen counters under the plan's names", () => {
   const plan = ["beaten", "finished", "weakHits", "picked", "served", "elites", "built", "wrecked", "nights", "cleanNights"];
@@ -53,4 +54,19 @@ test("a best fell if it was set yesterday and beat an older one", () => {
   expect(fallen({ ...NEW_BOOK, bests }, 5)).toEqual(["van"]);
   expect(fallen({ ...NEW_BOOK, bests }, 4)).toEqual(["dish"]);
   expect(fallen(NEW_BOOK, 5)).toEqual([]);
+});
+
+test("a best that is a run is news only from a run of three, so the second night announces nothing", () => {
+  const run = (value: number) => ({ value, day: 4, was: value - 1 });
+  const runs = (value: number) => ({ ...NEW_BOOK, bests: { orderStreak: run(value), cleanRun: run(value), threeStarRun: run(value) } });
+
+  expect(BEST_NEWS.runFrom).toBe(3);
+  expect(fallen(runs(2), 5)).toEqual([]);
+  expect(fallen(runs(3), 5)).toEqual(["orderStreak", "cleanRun", "threeStarRun"]);
+});
+
+test("a best that is no run is news whatever its number", () => {
+  const bests = { pests: { value: 2, day: 4, was: 1 }, cleanRun: { value: 2, day: 4, was: 1 } };
+
+  expect(fallen({ ...NEW_BOOK, bests }, 5)).toEqual(["pests"]);
 });

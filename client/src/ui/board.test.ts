@@ -127,4 +127,8 @@ describe("the morning's Book button", () => {
     expect(news({ bests: { van: { value: 300, day: 3, was: 250 } }, firsts: { "beaten.slug": 1 } })).toBe(false);
     expect(news({})).toBe(false);
   });
+
+  test("has none for a run of two, which the morning does not announce either", () => {
+    expect(news({ bests: { cleanRun: { value: 2, day: 4, was: 1 } } })).toBe(false);
+  });
 });

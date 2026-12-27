@@ -94,6 +94,12 @@ describe("the book's bests", () => {
     expect(lines[3]?.now).toBe("now 1, your best");
   });
 
+  test("show a run of two as a best, though the morning did not announce it", () => {
+    const lines = bestLines(book({ bests: { cleanRun: { value: 2, day: 2, was: 1 } }, runs: { orders: 0, clean: 2, threeStar: 0 } }));
+
+    expect(lines[3]).toMatchObject({ value: "2", day: "Day 2", now: "now 2, your best" });
+  });
+
   test("say nothing of now for a run never begun", () => {
     expect(bestLines(book({}))[4]?.now).toBeNull();
   });

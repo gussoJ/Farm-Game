@@ -67,6 +67,11 @@ describe("a best that fell", () => {
     expect(after({})).toBeNull();
   });
 
+  test("is not named for a run of two, which the book still shows", () => {
+    expect(after({ cleanRun: { ...yesterday, value: 2 } })).toBeNull();
+    expect(after({ cleanRun: { ...yesterday, value: 3 } })).toBe("New best: 3 nights in a row with the Field star.");
+  });
+
   test("only the first is named when more than one fell", () => {
     expect(after({ pests: { ...yesterday, value: 31 }, van: { ...yesterday, value: 412 } })).toBe("New best: the van paid 412.");
   });

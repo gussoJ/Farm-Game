@@ -1,5 +1,5 @@
 // The words of the book's farm page: every counter as a plain sentence, the bests, and last night's stars.
-import { type BestName, BESTS, type Book, starsOf, sum, withSkill } from "../../../shared/book";
+import { type BestName, BESTS, type Book, RUN_OF, starsOf, sum, withSkill } from "../../../shared/book";
 import type { EliteId } from "../../../shared/state";
 import { CROP_NAMES, DISH_NAMES } from "../names";
 import { MEETINGS } from "./lessons";
@@ -82,9 +82,6 @@ function cropNamed(what = ""): string {
   return capital(quality === "normal" ? name : `${quality} ${name}`);
 }
 
-/** The bests that are runs, each with the run that is still going. */
-const RUNS: Readonly<Partial<Record<BestName, keyof Book["runs"]>>> = { orderStreak: "orders", cleanRun: "clean", threeStarRun: "threeStar" };
-
 const dishNamed = (what = ""): string => (DISH_NAMES as Readonly<Record<string, string>>)[what] ?? "Dish";
 
 /** All seven bests in the book's order, each with its number and day once it is set, and a run with where it stands now: the record to chase. */
@@ -96,7 +93,7 @@ export function bestLines({ bests, runs }: Pick<Book, "bests" | "runs">): readon
     const amount = String(Math.round(best.value));
     // A crop's worth is its seed's price, which says nothing to a player: its name does.
     const value = name === "crop" ? cropNamed(best.what) : name === "dish" ? `${dishNamed(best.what)}, ${amount}` : amount;
-    const run = RUNS[name];
+    const run = RUN_OF[name];
     const going = run ? runs[run] : null;
     const now = going === null ? null : `now ${going}${going > 0 && going === best.value ? ", your best" : ""}`;
     return { name, label, value, day: `Day ${best.day}`, now };

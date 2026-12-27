@@ -1,6 +1,6 @@
 // What the farm remembers: counters, firsts and bests. Every name in here stays in every save for good.
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "./state";
-import { BOOK_PAGE, STARS } from "./tuning";
+import { BEST_NEWS, BOOK_PAGE, STARS } from "./tuning";
 
 /** A count for each kind met so far. A kind not met yet has no key, so a new kind adds a key and never a save field. */
 export type Counts<Kind extends string> = Readonly<Partial<Record<Kind, number>>>;
@@ -63,6 +63,9 @@ export type Firsts = Readonly<Partial<Record<FirstName, number>>>;
 export type BestName = "van" | "orderStreak" | "pests" | "cleanRun" | "threeStarRun" | "crop" | "dish";
 /** In the order the morning names them when more than one fell. */
 export const BESTS: readonly BestName[] = ["van", "orderStreak", "pests", "cleanRun", "threeStarRun", "dish", "crop"];
+
+/** The bests that are runs, each with the run that is still going. */
+export const RUN_OF: Readonly<Partial<Record<BestName, keyof Book["runs"]>>> = { orderStreak: "orders", cleanRun: "clean", threeStarRun: "threeStar" };
 
 export interface Best {
   readonly value: number;
@@ -152,10 +155,14 @@ export function isPageFinished(book: Pick<Book, "beaten" | "finished" | "weakHit
   return (book.beaten[kind] ?? 0) >= BOOK_PAGE.beaten && withSkill(book, kind) >= BOOK_PAGE.skilled;
 }
 
-/** The bests that fell yesterday, for this morning's line. A best set for the first time beat nothing. */
+/**
+ * The bests that fell yesterday, for this morning's line. A best set for the first time beat nothing, and a short run is no
+ * news: it would fall every other morning. The book shows them all the same.
+ */
 export function fallen({ bests }: Pick<Book, "bests">, today: number): readonly BestName[] {
   return BESTS.filter((name) => {
     const best = bests[name];
-    return best !== undefined && best.day === today - 1 && best.was > 0;
+    if (best === undefined || best.day !== today - 1 || best.was <= 0) return false;
+    return !(name in RUN_OF) || best.value >= BEST_NEWS.runFrom;
   });
 }
