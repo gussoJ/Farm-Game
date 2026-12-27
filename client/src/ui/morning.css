@@ -51,7 +51,7 @@
   align-content: start;
   gap: 12px;
   overflow-y: auto;
-  /* A full morning is longer than a low window: today's order first, then the night, the tip and yesterday's numbers. */
+  /* A full morning is longer than a low window: today's order first, then the night and yesterday, and the tip last. */
   scrollbar-width: thin;
   scrollbar-color: var(--enamel-lit) transparent;
 }
@@ -94,12 +94,24 @@
 #verdict.met {
   color: var(--gold);
 }
+/* Yesterday's numbers in one row: the stars above them need the column's height. */
+#yesterday dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
 #yesterday dl div {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   font-weight: 600;
   line-height: 1.75rem;
+}
+/* What the night took has the longest name, and a row of its own on a morning without stars. */
+#yesterday dl div:first-child {
+  flex-basis: 100%;
+  justify-content: space-between;
 }
 #yesterday dd {
   display: flex;
@@ -118,11 +130,12 @@
   display: grid;
   gap: 6px;
 }
+/* Each star's name and its reason run on as one line where they fit, so three stars leave room for yesterday below. */
 #stars li {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 12px;
+  position: relative;
+  min-height: 30px;
+  /* One line of words sits level with the middle of its star. */
+  padding: 5px 0 1px 40px;
   /* After the sign has landed, one after the other, the gaps shrinking so it reads as one gesture. */
   animation: star-line 240ms ease-out both;
   animation-delay: var(--at);
@@ -137,9 +150,11 @@
   --at: 680ms;
 }
 #stars svg {
-  grid-row: 1 / span 2;
-  width: 34px;
-  height: 34px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
   fill: var(--enamel-deep);
   stroke: var(--enamel-lit);
   stroke-width: 2.5;
@@ -153,6 +168,7 @@
   animation-delay: var(--at);
 }
 #stars strong {
+  margin-right: 4px;
   font: 700 1.125rem/1.15 var(--lettering);
 }
 #stars [data-earned="false"] strong {
@@ -225,12 +241,11 @@
   object-fit: contain;
 }
 
-/* A best that fell: one line under yesterday's numbers, with the rosette a full order earns. */
+/* A best that fell: one line under the stars, with the rosette a full order earns. */
 #best-fell {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 6px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--gold);
@@ -253,6 +268,29 @@
   }
   #best-fell svg {
     scale: 0.9;
+  }
+}
+
+/* A low window, a laptop's included: the column draws together, and the two headings that only repeat what stands under them step back. */
+@media (max-height: 51em) {
+  #ledger,
+  #ledger section {
+    gap: 6px;
+  }
+  #stars {
+    gap: 4px;
+  }
+  #morning h2 {
+    font-size: 2rem;
+  }
+  #today-title,
+  #stars-title {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
