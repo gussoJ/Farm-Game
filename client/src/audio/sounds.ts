@@ -1,6 +1,7 @@
 import { COMBAT_SOUNDS } from "./combatSounds";
 import { GARDEN_SOUNDS } from "./gardenSounds";
 import { LAND_SOUNDS } from "./landSounds";
+import { RELOAD_SOUNDS } from "./reloadSounds";
 import type { Layer } from "./synth";
 
 // Every sound in the game. To replace one with a recording, such as a Kenney file, put the file in
@@ -95,6 +96,7 @@ export const SOUNDS = named({
   ...COMBAT_SOUNDS,
   ...GARDEN_SOUNDS,
   ...LAND_SOUNDS,
+  ...RELOAD_SOUNDS,
   // --- Farming ---
   planted: {
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",
