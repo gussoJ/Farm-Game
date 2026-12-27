@@ -6,7 +6,7 @@ import { type CropId, type DefenseId, distance, type Phase, type Player, type Po
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { createBook } from "./book";
-import { PAGE_FIRSTS } from "./bookPages";
+import { type BookTab, PAGE_FIRSTS } from "./bookPages";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
@@ -151,10 +151,16 @@ export function stillReading(reading: Reading, view: View, self: Player, hpBefor
   return reading === "post" && staysOpen(view, self, hpBefore) ? reading : null;
 }
 
-/** Whether the book holds something from yesterday: a best that fell, or a first that brought a page. */
-export function bookHasNews({ book, day }: Pick<View, "book" | "day">): boolean {
-  return fallen(book, day).length > 0 || Object.entries(book.firsts).some(([first, on]) => on === day - 1 && PAGE_FIRSTS.has(first));
+/** The book's tab that holds yesterday's news: the bests' own for a best that fell, else the one with the newest page a first brought. Null: no news. */
+export function bookNewsTab({ book, day }: Pick<View, "book" | "day">): BookTab | null {
+  if (fallen(book, day).length > 0) return "farm";
+  // A first is written after the ones before it, so yesterday's last is the newest.
+  const tabs = Object.entries(book.firsts).flatMap(([first, on]) => (on === day - 1 ? [PAGE_FIRSTS.get(first)] : []));
+  return tabs.findLast((tab) => tab !== undefined) ?? null;
 }
+
+/** Whether the book holds something from yesterday: a best that fell, or a first that brought a page. */
+export const bookHasNews = (view: Pick<View, "book" | "day">): boolean => bookNewsTab(view) !== null;
 
 /** The Book button's name: its dot is only seen, so the name says the same. */
 export const bookButtonName = (hasNews: boolean): string => `Open the farm's book${hasNews ? ", news inside" : ""}`;
@@ -241,8 +247,11 @@ export function createBoard(signal: AbortSignal) {
   element("#board-close", HTMLButtonElement).addEventListener("click", () => {
     reading = null;
   }, { signal });
-  // The morning sign's own button shows the book alone, in front of that sign; the line for a fallen best opens it where the bests are.
+  // The tab yesterday's news stands on, while the Book button's dot is lit.
+  let newsTab: BookTab | null = null;
+  // The morning sign's own button shows the book alone, in front of that sign, on its news if it has any; the line for a fallen best opens it where the bests are.
   const markNews = createWaysIn(signal, () => {
+    if (!reading && newsTab) element(`#book-${newsTab}-tab`, HTMLButtonElement).click();
     reading = reading ? null : "morning";
   }, () => {
     element("#book-farm-tab", HTMLButtonElement).click();
@@ -267,7 +276,8 @@ export function createBoard(signal: AbortSignal) {
     reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
     if (reading === "morning") readOn = view.day;
-    markNews(view.phase === "morning" && readOn !== view.day && bookHasNews(view));
+    newsTab = view.phase === "morning" && readOn !== view.day ? bookNewsTab(view) : null;
+    markNews(newsTab !== null);
     if (board.hidden && reading) open();
     if (!board.hidden && !reading) {
       board.hidden = true;

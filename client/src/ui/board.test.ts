@@ -5,7 +5,7 @@ import { testWorld } from "../../../shared/testWorld";
 import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
 import { SOLIDS } from "../scene/layout";
 import { NEW_BOOK } from "../../../shared/book";
-import { BOARD_AT, bookButtonName, bookHasNews, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
+import { BOARD_AT, bookButtonName, bookHasNews, bookNewsTab, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -143,5 +143,35 @@ describe("the morning's Book button", () => {
 
   test("has none for a run of two, which the morning does not announce either", () => {
     expect(news({ bests: { cleanRun: { value: 2, day: 4, was: 1 } } })).toBe(false);
+  });
+});
+
+describe("the tab the morning's Book button opens the book on", () => {
+  const tab = (book: Partial<Farm["book"]>, day = 5) => bookNewsTab({ day, book: { ...NEW_BOOK, ...book } });
+
+  test("is Pests on the morning after a pest was first beaten", () => {
+    expect(tab({ firsts: { "beaten.slug": 1, "beaten.beetle": 4 } })).toBe("pests");
+    expect(tab({ firsts: { "elite.ironback": 4 } })).toBe("pests");
+  });
+
+  test("is Field and kitchen on the morning after a dish, a crop, a blueprint or gear came for the first time", () => {
+    expect(tab({ firsts: { "served.stew": 4 } })).toBe("field");
+    expect(tab({ firsts: { "land.west": 4 } })).toBe("field");
+    expect(tab({ firsts: { "blueprint.twinBolts": 4 } })).toBe("field");
+    expect(tab({ firsts: { "gear.light": 4 } })).toBe("field");
+  });
+
+  test("is where the newest of yesterday's pages stands", () => {
+    expect(tab({ firsts: { "served.stew": 4, "beaten.beetle": 4 } })).toBe("pests");
+    expect(tab({ firsts: { "beaten.beetle": 4, "served.stew": 4, "tech.bigCan": 4 } })).toBe("field");
+  });
+
+  test("is Farm when a best fell, whatever else is new", () => {
+    expect(tab({ bests: { van: { value: 300, day: 4, was: 250 } }, firsts: { "beaten.beetle": 4 } })).toBe("farm");
+  });
+
+  test("is none without news: older days, or a first the book has no page for", () => {
+    expect(tab({ firsts: { "beaten.slug": 1, "weapon.crossbow": 4 } })).toBeNull();
+    expect(tab({})).toBeNull();
   });
 });

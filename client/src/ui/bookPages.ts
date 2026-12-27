@@ -101,8 +101,12 @@ const PAGES = {
 } as const satisfies Partial<Record<UnlockKind, unknown>>;
 export type PageKind = keyof typeof PAGES;
 
-/** The firsts that bring a page to the book. A first for anything else is no news in it. */
-export const PAGE_FIRSTS: ReadonlySet<string> = new Set(UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [first] : [])));
+/** The book's three tabs, by the middle of their buttons' ids. */
+export type BookTab = "farm" | "pests" | "field";
+const TAB_OF: Readonly<Record<PageKind, BookTab>> = { pest: "pests", elite: "pests", crop: "field", dish: "field", blueprint: "field", gear: "field" };
+
+/** The firsts that bring a page to the book, each with the tab its page stands on. A first for anything else is no news in it. */
+export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map(UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [[first, TAB_OF[kind as PageKind]] as const] : [])));
 
 /** What the pair did to open something, said to whoever has not done it yet. */
 const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.${string}` ? Kind : never]: (name: string) => string } = {
