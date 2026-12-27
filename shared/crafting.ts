@@ -4,7 +4,7 @@ import { BLUNDERBUSS, CROSSBOW, MORTAR, WALL, WORKBENCH, WORKBENCH_REACH } from 
 
 type Crafter = Pick<Farm, "weapons" | "crops">;
 
-/** Whole crops for a wall, or for the weapon's next level. Null once a weapon cannot get any better. */
+/** Whole crops for a go at walls, or for the weapon's next level. Null once a weapon cannot get any better. */
 export function craftCost({ weapons }: Pick<Farm, "weapons">, recipe: Recipe): CropCounts | null {
   if (recipe === "wall") return { ...NO_CROPS, ...WALL.cost };
   const next = { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[recipe].levels[weapons[recipe]];
@@ -27,7 +27,7 @@ export function craft(world: World, player: Player, recipe: Recipe): World {
   // Weapons and walls take the plainest crops, leaving the fine ones for the kitchen.
   const { crops, fine } = (Object.keys(cost) as CropId[]).reduce<Store>((left, crop) => spend(left, crop, cost[crop], false), farm);
   const level = recipe === "wall" ? 1 : farm.weapons[recipe] + 1;
-  const made = recipe === "wall" ? { walls: farm.walls + 1 } : { weapons: { ...farm.weapons, [recipe]: level } };
+  const made = recipe === "wall" ? { walls: farm.walls + WALL.perPumpkin } : { weapons: { ...farm.weapons, [recipe]: level } };
   return {
     ...world,
     farm: { ...farm, ...made, crops, fine },
