@@ -35,10 +35,35 @@ describe("pests", () => {
   });
 
   test("a beetle that got up again after the boot is not beaten", () => {
-    const standing = { ...night, beetles: [aBeetle()] };
+    const before = testWorld({ farm: { ...night, beetles: [aBeetle({ act: "flipped", x: 1, z: 0 })] }, one: { x: 0, z: 0 } });
+    const after = applyAction(before, 0, { type: "interact", down: true, tile: null, dish: null });
+
+    const book = counted(after.events, before.farm, after.farm);
+
+    // The rules say so themselves, so nothing that takes the beetle away later in the tick can make it a kill.
+    expect(after.events.map(({ type }) => type)).toEqual(expect.arrayContaining(["finish", "hit"]));
+    expect(after.events.map(({ type }) => type)).not.toContain("killed");
+    expect([book.beaten, book.finished, book.night]).toEqual([{}, {}, NEW_NIGHT]);
+  });
+
+  test("a beetle the boot left standing and a shot then killed is beaten once, and not by the boot", () => {
+    const before = { ...night, beetles: [aBeetle({ elite: true })] };
+    const boot: GameEvent = { type: "finish", slot: 0, enemy: "beetle", id: 4, ...AT };
+    const events = [boot, kill({ type: "hit", enemy: "beetle", id: 4 }), kill({ enemy: "beetle", id: 4, slot: 1 })];
+
+    const book = counted(events, before, { ...night, beetles: [] });
+
+    expect([book.beaten, book.finished, book.elites]).toEqual([{ beetle: 1 }, {}, { ironback: 1 }]);
+    expect(book.night).toMatchObject({ byPlayers: 1, skilled: 0 });
+  });
+
+  test("a beetle the boot left standing as the night ran out is not beaten", () => {
+    const before = { ...night, beetles: [aBeetle()] };
     const boot: GameEvent = { type: "finish", slot: 0, enemy: "beetle", id: 4, ...AT };
 
-    expect(counted([boot, kill({ enemy: "beetle", id: 4 })], standing, standing)).toBe(NEW_BOOK);
+    const book = counted([boot, kill({ type: "hit", enemy: "beetle", id: 4 })], before, { ...night, phase: "morning", beetles: [] });
+
+    expect([book.beaten, book.finished]).toEqual([{}, {}]);
   });
 
   test("an elite counts as itself and as its kind", () => {

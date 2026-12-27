@@ -28,8 +28,6 @@ function beat(book: Book, name: BestName, value: number, day: number, what?: str
   return { ...book, bests: { ...book.bests, [name]: { value, day, was, ...(what !== undefined && { what }) } } };
 }
 
-const isGone = ({ slugs, crows, beetles, spitters }: Farm, id: number): boolean => ![...slugs, ...crows, ...beetles, ...spitters].some((each) => each.id === id);
-
 function eliteAt({ beetles, crows }: Farm, id: number): EliteId | null {
   if (beetles.some((each) => each.id === id && each.elite)) return "ironback";
   return crows.some((each) => each.id === id && each.queen) ? "queen" : null;
@@ -44,8 +42,6 @@ function tonight(book: Book, { before }: Tick, change: (night: NightTally) => Ni
 const isSwarmSlug = ({ before }: Tick, enemy: Of<"killed">["enemy"]): boolean => enemy === "slug" && twistOf(before) === "swarm";
 
 function countKill(book: Book, { enemy, id, slot, weak }: Of<"killed">, tick: Tick): Book {
-  // The boot says "killed" even for a beetle that gets up again.
-  if (!isGone(tick.after, id)) return book;
   const { day } = tick.before;
   const elite = eliteAt(tick.before, id);
   const counted: Book = {
@@ -64,8 +60,9 @@ function countKill(book: Book, { enemy, id, slot, weak }: Of<"killed">, tick: Ti
   }));
 }
 
-function countFinish(book: Book, { enemy, id }: Of<"finish">, tick: Tick): Book {
-  if (!isGone(tick.after, id)) return book;
+/** `blow` is the event after the boot's, its own blow: "hit" when a beetle got up again. */
+function countFinish(book: Book, { enemy, id }: Of<"finish">, tick: Tick, blow: GameEvent | undefined): Book {
+  if (blow?.type !== "killed" || blow.id !== id) return book;
   const counted = { ...book, finished: bump(book.finished, enemy) };
   return isSwarmSlug(tick, enemy) ? counted : tonight(counted, tick, (night) => ({ ...night, skilled: night.skilled + 1 }));
 }
@@ -96,12 +93,12 @@ function countBroken(book: Book, { square }: Of<"broken">, { before }: Tick): Bo
   return { ...book, wrecked: bump(book.wrecked, kind) };
 }
 
-function countEvent(book: Book, event: GameEvent, tick: Tick): Book {
+function countEvent(book: Book, event: GameEvent, tick: Tick, next: GameEvent | undefined): Book {
   switch (event.type) {
     case "killed":
       return countKill(book, event, tick);
     case "finish":
-      return countFinish(book, event, tick);
+      return countFinish(book, event, tick, next);
     case "harvested":
       return countHarvest(book, event, tick);
     case "delivered":
@@ -184,7 +181,7 @@ function turnNight(book: Book, { before, after }: Tick): Book {
  */
 export function count(book: Book, events: readonly GameEvent[], before: Farm, after: Farm): Book {
   const tick = { before, after };
-  const counted = countLost(events.reduce((now, event) => countEvent(now, event, tick), book), tick);
+  const counted = countLost(events.reduce((now, event, index) => countEvent(now, event, tick, events[index + 1]), book), tick);
   // Whatever is bought, made or given says so in an event, so a quiet tick owns nothing new.
   const owned = events.length > 0 ? ownedFirsts(after).reduce((now, name) => first(now, name, before.day), counted) : counted;
   return turnNight(owned, tick);
