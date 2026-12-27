@@ -3,7 +3,8 @@ import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, NO_CROPS } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY } from "../../../shared/tuning";
-import { crowsSoon, dishSoon, fieldsNow } from "./morning";
+import { NEW_BOOK } from "../../../shared/book";
+import { bestFell, crowsSoon, dishSoon, fieldsNow } from "./morning";
 
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { phase: "morning", crops: NO_CROPS, ...farm } }), 0);
 const lastTomatoDay = DISH_FROM_DAY.sauce - CROPS.tomato.days;
@@ -39,4 +40,34 @@ test("the fields get one line, only when some soil is tired", () => {
   expect(fieldsNow(viewWith({ tiles: [tired, tired, tired, EMPTY_TILE] }))).toBe("3 tiles are tired");
   expect(fieldsNow(viewWith({ tiles: [tired, EMPTY_TILE] }))).toBe("1 tile is tired");
   expect(fieldsNow(viewWith({ tiles: [EMPTY_TILE] }))).toBeNull();
+});
+
+describe("a best that fell", () => {
+  const after = (bests: Farm["book"]["bests"], day = 5) => bestFell({ day, book: { ...NEW_BOOK, bests } });
+  const yesterday = { day: 4, was: 1 };
+
+  test("is named in the morning in one short line", () => {
+    expect(after({ van: { ...yesterday, value: 412 } })).toBe("New best: the van paid 412.");
+    expect(after({ orderStreak: { ...yesterday, value: 5 } })).toBe("New best: 5 full orders in a row.");
+    expect(after({ pests: { ...yesterday, value: 31 } })).toBe("New best: 31 pests in one night.");
+    expect(after({ cleanRun: { ...yesterday, value: 4 } })).toBe("New best: 4 nights in a row with hardly a crop lost.");
+    expect(after({ threeStarRun: { ...yesterday, value: 3 } })).toBe("New best: 3 perfect nights in a row.");
+    expect(after({ dish: { ...yesterday, value: 84, what: "pie" } })).toBe("New best: a Pumpkin Pie sold for 84.");
+  });
+
+  test("names the crop with its quality, and a plain one without", () => {
+    expect(after({ crop: { ...yesterday, value: 20, what: "pumpkin.golden" } })).toBe("New best: a golden pumpkin picked.");
+    expect(after({ crop: { ...yesterday, value: 14, what: "pumpkin.good" } })).toBe("New best: a good pumpkin picked.");
+    expect(after({ crop: { ...yesterday, value: 10, what: "pumpkin.normal" } })).toBe("New best: a pumpkin picked.");
+  });
+
+  test("is not named when it was the first of its kind, or fell on an earlier day", () => {
+    expect(after({ van: { value: 412, day: 4, was: 0 } })).toBeNull();
+    expect(after({ van: { ...yesterday, value: 412 } }, 6)).toBeNull();
+    expect(after({})).toBeNull();
+  });
+
+  test("only the first is named when more than one fell", () => {
+    expect(after({ pests: { ...yesterday, value: 31 }, van: { ...yesterday, value: 412 } })).toBe("New best: the van paid 412.");
+  });
 });
