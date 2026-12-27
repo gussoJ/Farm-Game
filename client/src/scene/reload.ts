@@ -1,4 +1,5 @@
-import type { Tool, Weapon } from "../../../shared/state";
+import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, type Tool, type Weapon } from "../../../shared/state";
+import { gunOf } from "../../../shared/weapons";
 
 /** What a weapon and the hands on it do between one shot and the next. Every number is a share, from 0 to 1. */
 export interface Pose {
@@ -6,7 +7,7 @@ export interface Pose {
   readonly thrown: number;
   /** The part that works: the slide forward, the string drawn, the barrel shut. 0 is all the way back, flat, or wide open. */
   readonly shut: number;
-  /** How far the left hand has gone from its grip to where the work is, and down to the belt. */
+  /** How far the left hand has gone from its grip to where the work is, and to the belt or quiver the next shot is kept in. */
   readonly atWork: number;
   readonly atBelt: number;
   /** The next shot: how much of it has come out of the belt, and how far it has gone from the hand into its place. */
@@ -48,15 +49,12 @@ export function firing(weapon: Weapon, t: number): number {
   return t <= 0 ? 0 : t < peak ? t / peak : 1 - ease(ramp(t, peak, back));
 }
 
-type Loading = Omit<Pose, "thrown">;
-const LOADED: Loading = READY;
-
 /** The slide runs back and forward. */
-const shooter = (t: number): Loading => ({ ...LOADED, shut: 1 - there(t, 0, 0.3, 0.45, 0.9) });
+const shooter = (t: number): Pose => ({ ...READY, shut: 1 - there(t, 0, 0.3, 0.45, 0.9) });
 
 /** The string snaps flat and hums, a hand draws it, fetches a bolt and lays it on. */
-const crossbow = (t: number): Loading => ({
-  ...LOADED,
+const crossbow = (t: number): Pose => ({
+  ...READY,
   shut: ease(ramp(t, 0.24, 0.5)),
   atWork: there(t, 0.1, 0.22, 0.52, 0.62) + there(t, 0.68, 0.86, 0.9, 1),
   atBelt: there(t, 0.52, 0.62, 0.68, 0.86),
@@ -66,8 +64,8 @@ const crossbow = (t: number): Loading => ({
 });
 
 /** The tube smokes, a hand fetches a tomato, drops it in the mouth and tamps it twice. */
-const mortar = (t: number): Loading => ({
-  ...LOADED,
+const mortar = (t: number): Pose => ({
+  ...READY,
   atBelt: there(t, 0.1, 0.24, 0.3, 0.5),
   atWork: there(t, 0.3, 0.5, 0.9, 1),
   round: ease(ramp(t, 0.2, 0.3)),
@@ -78,8 +76,8 @@ const mortar = (t: number): Loading => ({
 });
 
 /** It breaks open, a hand fetches seeds and tips them in, takes the barrel again and snaps it shut. */
-const blunderbuss = (t: number): Loading => ({
-  ...LOADED,
+const blunderbuss = (t: number): Pose => ({
+  ...READY,
   shut: 1 - ease(ramp(t, 0.2, 0.34)) * (1 - ramp(t, 0.8, 0.87) ** 2),
   atBelt: there(t, 0.2, 0.36, 0.42, 0.58),
   atWork: there(t, 0.42, 0.58, 0.72, 0.8),
@@ -88,18 +86,18 @@ const blunderbuss = (t: number): Loading => ({
   wobble: shake(t, 0.87, 1, 2, 0.6),
 });
 
-const LOADING: Readonly<Record<Weapon, (t: number) => Loading>> = { shooter, crossbow, mortar, blunderbuss };
+const LOADING: Readonly<Record<Weapon, (t: number) => Pose>> = { shooter, crossbow, mortar, blunderbuss };
 
-/** The reloading pose, `t` of the weapon's wait after its shot. With `calm`, what only shakes for show stays still. */
-export function reloading(weapon: Weapon, t: number, calm = false): Loading {
-  if (t >= 1) return LOADED;
+/** The reloading pose, `t` of the weapon's wait after its shot, without the throw. With `calm`, what only shakes for show stays still. */
+export function reloading(weapon: Weapon, t: number, calm = false): Pose {
+  if (t >= 1) return READY;
   const pose = LOADING[weapon](t);
   return calm ? { ...pose, wobble: 0 } : pose;
 }
 
 /** Everything a weapon shows `t` of its wait after a shot. */
 export function poseOf(weapon: Weapon, t: number, calm = false): Pose {
-  return t >= 1 ? READY : { thrown: firing(weapon, t), ...reloading(weapon, t, calm) };
+  return t >= 1 ? READY : { ...reloading(weapon, t, calm), thrown: firing(weapon, t) };
 }
 
 /** A pose on its way back to ready after being cut short. `left` is how much of it remains, from 1 to 0. */
@@ -107,6 +105,18 @@ export function cutShort(pose: Pose, left: number): Pose {
   if (left >= 1) return pose;
   const fields = Object.keys(READY) as (keyof Pose)[];
   return Object.fromEntries(fields.map((field) => [field, READY[field] + (pose[field] - READY[field]) * left])) as unknown as Pose;
+}
+
+/** What decides how fast a seat's weapons shoot: their levels and the blueprints fitted to them. */
+export interface Kit {
+  readonly weapons: Farm["weapons"];
+  readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
+}
+
+/** Seconds between two shots of a weapon, as the rules have it for this kit. Read here and never written down, so a quicker weapon is seen to be quicker. */
+export function waitOf(weapon: Weapon, { weapons, fits }: Kit): number {
+  const outfit = { ...NO_OUTFIT, fitted: { ...NO_OUTFIT.fitted, ...fits } };
+  return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit })?.cooldown ?? 0;
 }
 
 /** Keeps time for one farmer's reload: it lasts exactly the wait of the weapon that fired. */

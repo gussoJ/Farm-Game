@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Weapon } from "../../../shared/state";
-import { createReload, cutShort, firing, poseOf, READY, reloading, type Pose } from "./reload";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, SHOOTER } from "../../../shared/tuning";
+import { createReload, cutShort, firing, poseOf, READY, reloading, waitOf, type Pose } from "./reload";
 
 const WEAPONS: readonly Weapon[] = ["shooter", "crossbow", "mortar", "blunderbuss"];
 const CRAFTED: readonly Weapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -16,6 +17,11 @@ describe.each(WEAPONS)("the %s between two shots", (weapon) => {
     expect(Math.max(...thrown)).toBeCloseTo(1, 1);
     expect(moments()[thrown.indexOf(Math.max(...thrown))]).toBeLessThan(0.15);
     expect(firing(weapon, 0.6)).toBe(0);
+  });
+
+  test("shows the throw and the loading in one pose", () => {
+    for (const t of [0.03, 0.08, 0.2, 0.7]) expect(poseOf(weapon, t)).toEqual({ ...reloading(weapon, t), thrown: firing(weapon, t) });
+    expect(poseOf(weapon, 0.08).thrown).toBeGreaterThan(0.6);
   });
 
   test("is ready exactly when the wait is over, and not before", () => {
@@ -175,5 +181,26 @@ describe("the time a reload takes", () => {
 
     expect(reload.step(frame, "crossbow", false)).toEqual(READY);
     expect(reload.step(frame, "mortar", false)).toEqual(READY);
+  });
+});
+
+describe("the wait a reload is played over", () => {
+  const levels = (level: number) => ({ crossbow: level, mortar: level, blunderbuss: level });
+
+  test("is the rules' own wait between shots for the level in hand", () => {
+    for (const level of [1, 2, 3]) {
+      expect(waitOf("crossbow", { weapons: levels(level) })).toBe(CROSSBOW.levels[level - 1]?.cooldown);
+      expect(waitOf("mortar", { weapons: levels(level) })).toBe(MORTAR.levels[level - 1]?.cooldown);
+      expect(waitOf("blunderbuss", { weapons: levels(level) })).toBe(BLUNDERBUSS.levels[level - 1]?.cooldown);
+    }
+    expect(waitOf("shooter", { weapons: levels(0) })).toBe(SHOOTER.cooldown);
+  });
+
+  test("follows what is fitted, so a rapid Seed Shooter's slide runs twice as fast", () => {
+    expect(waitOf("shooter", { weapons: levels(0), fits: { shooter: "rapid" } })).toBe(SHOOTER.cooldown * BLUEPRINT_EFFECTS.rapid.cooldown);
+  });
+
+  test("is nothing for a weapon nobody has made", () => {
+    expect(waitOf("mortar", { weapons: levels(0) })).toBe(0);
   });
 });

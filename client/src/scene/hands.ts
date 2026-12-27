@@ -6,6 +6,7 @@ import { createArm } from "./arms";
 import { CARRIED, createHeld, FIT_ITEMS, isCrafted, isHeldItem } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
+import { type Pose, READY } from "./reload";
 
 /** Everything here is measured from the chest, in meters: to the farmer's left, up, and ahead. */
 type Offset = readonly [left: number, up: number, ahead: number];
@@ -139,9 +140,9 @@ export function createHands(root: Object3D) {
     into.set(x - Math.cos(facing) * before + Math.sin(facing) * left, height, z - Math.sin(facing) * before - Math.cos(facing) * left);
   }
 
-  function aimArms(grip: Grip, { tool, bigCan, weapons, stroke, facing, helping }: HandsState, seconds: number): void {
+  function aimArms(grip: Grip, { tool, bigCan, weapons, stroke, facing, helping }: HandsState, pose: Pose): void {
     const pour = swell(1 - work / WORK_SECONDS);
-    if (grip === "weapon" && isCrafted(tool)) held.aim(tool, weapons, yaw, wanted, seconds);
+    if (grip === "weapon" && isCrafted(tool)) held.aim(tool, weapons, yaw, wanted, pose);
     else if (grip === "crawl") {
       crawlArm(1, stroke, wanted.left);
       crawlArm(-1, stroke + Math.PI, wanted.right);
@@ -179,16 +180,14 @@ export function createHands(root: Object3D) {
       work = WORK_SECONDS;
     },
 
-    /** Throws a big weapon back. */
-    kick: held.kick,
     /** Puts the end of a big weapon into `target`. */
     muzzle: held.muzzle,
 
     /** Where the dish is, or would be. */
     at: (): Vector3 => locate(dishAt(), point),
 
-    /** Runs after the animation, so it has the last word on the arms. `source` is where a new dish comes from. */
-    update(state: HandsState, source: (cooked: boolean) => Vector3, seconds: number): void {
+    /** Runs after the animation, so it has the last word on the arms. `source` is where a new dish comes from, and `pose` how far a weapon is through its shot and reload. */
+    update(state: HandsState, source: (cooked: boolean) => Vector3, seconds: number, pose: Pose = READY): void {
       const next = gripFor(state);
       if (next !== grip && started) {
         from.left.copy(was.left);
@@ -209,7 +208,7 @@ export function createHands(root: Object3D) {
       weight.left += (Number(uses.left) - weight.left) * ease;
       weight.right += (Number(uses.right) - weight.right) * ease;
       flat += (Number(grip === "crawl") - flat) * ease;
-      aimArms(grip, state, seconds);
+      aimArms(grip, state, pose);
       const share = regrip * regrip * (3 - 2 * regrip);
       for (const side of ["left", "right"] as const) {
         if (share < 1) wanted[side].lerp(there.copy(from[side]).add(middle), 1 - share);

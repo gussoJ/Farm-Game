@@ -578,6 +578,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
         farmer.dress(kitchen.items, known.worn);
+        const smoke = farmer.smoke();
+        if (smoke > 0) {
+          muzzle(slot, barrel);
+          effects.smoulder(barrel, smoke, seconds);
+        }
         swing(slot, frame.clearing ?? [], seconds);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
