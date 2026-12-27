@@ -89,6 +89,17 @@ describe("without a connection", () => {
     expect(client.view()?.book).toMatchObject({ perfectDodges: 3, nights: 1 });
   });
 
+  test("a welcome from the game's version before the book gives an empty book, so the morning sign still draws", () => {
+    fakeWindow();
+    const { book: _, ...old } = view({});
+    const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+    sockets[0]?.accept();
+
+    sockets[0]?.hear({ type: "welcome", slot: 0, view: old as ReturnType<typeof view> });
+
+    expect(client.view()?.book).toEqual(NEW_BOOK);
+  });
+
   test("a thornbush sown and a find taken reach the view one at a time", () => {
     fakeWindow();
     const find = { id: 4, kind: "branch", crop: "carrot", x: 1, z: 1 } as const;

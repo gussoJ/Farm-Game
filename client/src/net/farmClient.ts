@@ -1,5 +1,6 @@
 import type { Action } from "../../../shared/actions";
 import { applyAction } from "../../../shared/actions";
+import { NEW_BOOK } from "../../../shared/book";
 import { applySnapshot, type View } from "../../../shared/snapshot";
 import { type GameEvent, newFarm, type Player, seatFarm, type Slot, type World } from "../../../shared/state";
 import { heatPot } from "../../../shared/tech";
@@ -60,7 +61,9 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
     onMessage: (message) => {
       if (message.type === "pong") return;
       if (message.type === "welcome") {
-        ({ slot, view } = message);
+        slot = message.slot;
+        // A server one release behind sends no book, and the morning sign must still draw.
+        view = { ...message.view, book: (message.view as Partial<View>).book ?? NEW_BOOK };
         timedAt = performance.now();
         lostAt = null;
         onView?.(seatFarm(view, slot), true);
