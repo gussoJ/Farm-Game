@@ -189,6 +189,7 @@ function createFocus(board: HTMLElement) {
  */
 export function createBoard(signal: AbortSignal) {
   const board = element("#board", HTMLElement);
+  const morning = element("#morning", HTMLElement);
   const pages = element("#board-pages", HTMLElement);
   const title = element("#board-title", HTMLElement);
   const drawPanel = createPanel();
@@ -245,6 +246,8 @@ export function createBoard(signal: AbortSignal) {
     element(bookOnly ? "#book-tab" : "#today-tab", HTMLButtonElement).click();
     board.hidden = false;
     focus.take();
+    // The dimmed sign behind the book takes no click and no focus. After the focus is taken, which remembers the sign's button.
+    morning.inert = bookOnly;
   };
 
   return (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
@@ -256,6 +259,7 @@ export function createBoard(signal: AbortSignal) {
     if (board.hidden && reading) open();
     if (!board.hidden && !reading) {
       board.hidden = true;
+      morning.inert = false;
       focus.giveBack();
     }
     if (!reading) return;
