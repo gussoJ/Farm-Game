@@ -23,7 +23,7 @@ import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { SAVED_IN_P1 } from "../../shared/savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "../../shared/savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "../../shared/savedInP4";
-import { squareAt } from "../../shared/field";
+import { squareAt, tileCenter } from "../../shared/field";
 import { isInside } from "../../shared/movement";
 import { newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
@@ -388,6 +388,41 @@ test.each([
   for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, land: live.land, materials: live.materials });
   expect(saved.get("save")).toMatchObject({ farm: { version: 7, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
   expect(saved.get("save-before-version-7")).toEqual(before);
+});
+
+test("counts what happens into the book it saves, and tells nobody until the phase changes", async () => {
+  saved.set("save", { farm: SAVED_IN_P4, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+  farm = await boot();
+  const players = [join("ann", false), join("bob", false)];
+  const [ann] = players;
+  const server = farm as unknown as { world: World };
+  // The first tile of the saved farm holds a ripe, good carrot.
+  server.world = { ...server.world, players: server.world.players.map((player) => (player.slot === 0 ? { ...player, ...tileCenter(0) } : player)) };
+
+  if (!ann) throw new Error("nobody joined");
+  say(ann, { type: "interact", down: true, tile: 0, dish: null });
+  vi.advanceTimersByTime(200);
+  say(ann, { type: "interact", down: false, tile: null, dish: null });
+
+  expect(server.world.farm.book.picked).toEqual({ carrot: { good: 1 } });
+  expect(snapshots(ann).some(({ events }) => events?.some(({ type }) => type === "harvested"))).toBe(true);
+  expect(snapshots(ann).filter(({ slow }) => slow)).toEqual([]);
+
+  wait((SAVED_IN_P4.secondsLeft + 1) * 1000, players);
+
+  const told = snapshots(ann).filter(({ slow }) => slow);
+  expect(told).toHaveLength(1);
+  expect(told[0]).toMatchObject({ header: { phase: "dusk" }, slow: { book: { picked: { carrot: { good: 1 } }, nights: SAVED_IN_P4.day - 1 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { phase: "dusk", book: { picked: { carrot: { good: 1 } } } } });
+});
+
+test("a player who joins gets the book in the welcome, whenever that is", async () => {
+  saved.set("save", { farm: SAVED_IN_P4, seats: { 0: tokenOf("ann") } });
+  farm = await boot();
+
+  const [welcome] = join("ann", false).received;
+
+  expect(welcome).toMatchObject({ type: "welcome", view: { book: { nights: SAVED_IN_P4.day - 1, firsts: { "gear.medic": SAVED_IN_P4.day } } } });
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {

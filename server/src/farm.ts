@@ -1,5 +1,6 @@
 import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
+import { count } from "../../shared/counting";
 import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
 import { noteSeen } from "../../shared/past";
@@ -208,12 +209,13 @@ export class FarmServer extends Server<Env> {
   private change(next: World): void {
     // What someone held or suffered belongs to the phase they left in.
     if (this.published?.farm.phase !== next.farm.phase) this.away.clear();
-    const snapshot = this.published && diff(this.published, next, this.tickCount);
+    const told = this.published ? counted(this.published, next) : next;
+    const snapshot = this.published && diff(this.published, told, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
       for (const [id, { slot }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(message);
     }
-    this.world = { ...next, events: [] };
+    this.world = { ...told, events: [] };
     this.published = this.world;
   }
 
@@ -270,6 +272,12 @@ export class FarmServer extends Server<Env> {
     this.loopAt = undefined;
     this.save();
   }
+}
+
+/** `next` with its book counting what happened since players were last told. */
+function counted(before: World, next: World): World {
+  const book = count(next.farm.book, next.events, before.farm, next.farm);
+  return book === next.farm.book ? next : { ...next, farm: { ...next.farm, book } };
 }
 
 function countMessage(session: Session, now: number): number {
