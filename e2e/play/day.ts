@@ -5,8 +5,9 @@ import { isReady, isThirsty, tileCenter } from "../../shared/field";
 import { hasCropsFor } from "../../shared/kitchen";
 import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, type LandId, nearest, type Player, type Point, type SeedId, type Sowable } from "../../shared/state";
-import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, DEFENSES, DISHES, KITCHEN, LAND, SIGN_REACH, TECH, WELL } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, DEFENSES, DISHES, KITCHEN, LAND, SIGN_REACH, TECH, WELL, WORKBENCH } from "../../shared/tuning";
 import { isTileOpen } from "../../shared/world";
+import { owedChoices } from "../../shared/workshop";
 import { suggestDish, underWay } from "../../client/src/recipe";
 import type { Hands } from "./hands";
 import { feedTarget, isCompostWanted, sowableFor } from "./sowing";
@@ -96,9 +97,20 @@ function bellJob(view: View): Job | null {
   return { key: "bell", to: { x: WELL.x + 1.6, z: WELL.z }, near: KITCHEN_NEAR, act: (hands) => hands.key("KeyE", (BELL_SECONDS + 0.4) * 1000) };
 }
 
+/** A free special still to pick for a weapon at level 2: at the workbench Q looks at the first of the two, then E takes it. */
+function specialJob(view: View): Job | null {
+  const [weapon] = owedChoices(view);
+  if (!weapon) return null;
+  const pick = async (hands: Hands) => {
+    await hands.key("KeyQ", 80);
+    await press(hands);
+  };
+  return { key: `special ${weapon}`, to: front(WORKBENCH), near: KITCHEN_NEAR, act: pick };
+}
+
 /** The one thing to do now by day, or null for nothing. */
 export function dayJob(view: View, me: Player): Job | null {
-  return (me.carrying ? null : landJob(view)) ?? kitchenJob(view, me) ?? fieldJob(view, me) ?? bellJob(view);
+  return (me.carrying ? null : (specialJob(view) ?? landJob(view))) ?? kitchenJob(view, me) ?? fieldJob(view, me) ?? bellJob(view);
 }
 
 /** Marigolds for a field that has none, first if there is money to spare; else the crop the order uses most that is running low. */
