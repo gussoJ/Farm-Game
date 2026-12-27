@@ -1,0 +1,140 @@
+// The book's entries: what the unlock table lists, as a page for each thing met and a shape for the next few that are not.
+import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../../../shared/book";
+import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
+import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES } from "../../../shared/tuning";
+import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
+import { MATERIAL_OF } from "../../../shared/workshop";
+import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
+import { capital, ELITE_ICONS, times } from "./bookWords";
+import { BLUEPRINT_DOES, GEAR_DOES } from "./does";
+import { MEETINGS } from "./lessons";
+
+/** How many things not met yet each list shows as shapes. */
+export const NEXT_SHOWN = 3;
+
+/** A row of the unlock table. Phase 8 adds the first rows that something the pair does opens. */
+export type Row = Unlock & { readonly openedBy?: FirstName };
+
+export interface Entry {
+  /** One of the game's icons, by its file's name. Drawn as a grey shape while `name` is null. */
+  readonly icon: string;
+  /** Null: not met yet. */
+  readonly name: string | null;
+  readonly lines: readonly string[];
+  readonly stamp: string | null;
+  readonly opened: string | null;
+}
+
+type Page = Pick<Entry, "icon" | "name" | "lines"> & { readonly stamp?: string };
+
+const WEAK_POINTS: Readonly<Record<EnemyKind | EliteId, string>> = {
+  slug: "flat on the ground after a lunge",
+  crow: "on the ground, pecking or carrying a crop",
+  beetle: "its back, and its belly once it is flipped",
+  spitter: "its throat while it swells",
+  ironback: "its back, and its belly once it is flipped",
+  queen: "when she comes down for a crop",
+};
+
+/** What a page still asks for, in its last line. */
+function toFinish(beaten: number, skilled: number): string {
+  const more = Math.max(0, BOOK_PAGE.beaten - beaten);
+  if (skilled >= BOOK_PAGE.skilled) return `${more} more ${more === 1 ? "finishes" : "finish"} the page`;
+  return more === 0 ? "One beaten with skill finishes the page" : `${more} more, one of them with skill, finish the page`;
+}
+
+function pestPage(pest: EnemyKind, book: Book): Page {
+  const beaten = book.beaten[pest] ?? 0;
+  const skilled = withSkill(book, pest);
+  const isFinished = isPageFinished(book, pest);
+  const lines = [
+    MEETINGS[pest].warning,
+    `Weak point: ${WEAK_POINTS[pest]}`,
+    `Leaves ${MATERIAL_NAMES[MATERIAL_OF[pest]]} when beaten with skill`,
+    `${beaten} beaten, ${skilled} of them with skill`,
+    ...(isFinished ? [] : [toFinish(beaten, skilled)]),
+  ];
+  return { icon: pest, name: MEETINGS[pest].name, lines, ...(isFinished && { stamp: "Finished" }) };
+}
+
+function elitePage(elite: EliteId, book: Book): Page {
+  const lines = [MEETINGS[elite].warning, `Weak point: ${WEAK_POINTS[elite]}`, `Pays ${ELITE_REWARD.money} when beaten`, `Beaten ${times(book.elites[elite] ?? 0)}`];
+  return { icon: ELITE_ICONS[elite], name: MEETINGS[elite].name, lines };
+}
+
+const likedName = (liked: CropId | DefenseId): string => (liked in GUARD_NAMES ? GUARD_NAMES[liked as DefenseId] : CROP_NAMES[liked as CropId].many);
+
+/** "14 picked, 4 good and 1 golden". */
+function pickedWords(picked: Readonly<Partial<Record<Quality, number>>> = {}): string {
+  const all = sum(picked);
+  if (all === 0) return "None picked yet";
+  const fine = (["good", "golden"] as const).flatMap((quality) => (picked[quality] ? [`${picked[quality]} ${quality}`] : []));
+  return fine.length > 0 ? `${all} picked, ${fine.join(" and ")}` : `${all} picked`;
+}
+
+function cropPage(crop: CropId, book: Book): Page {
+  return { icon: crop, name: capital(CROP_NAMES[crop].many), lines: [`Ripe in ${CROPS[crop].days} days`, `Like ${likedName(LIKES[crop])} beside them`, pickedWords(book.picked[crop])] };
+}
+
+function dishPage(dish: DishId, book: Book): Page {
+  return { icon: dish, name: DISH_NAMES[dish], lines: [`Takes ${ingredients(dish)}`, `Pays ${DISHES[dish].price}`, `${book.served[dish] ?? 0} sold`] };
+}
+
+const since = (book: Book, first: FirstName): string => `Yours since day ${book.firsts[first] ?? 1}`;
+
+function blueprintPage(id: BlueprintId, book: Book): Page {
+  return { icon: `blueprint-${id}`, name: BLUEPRINT_NAMES[id], lines: [`For the ${HOLDER_NAMES[BLUEPRINTS[id].holder]}`, BLUEPRINT_DOES[id], since(book, `blueprint.${id}`)] };
+}
+
+function gearPage(id: GearId, book: Book): Page {
+  return { icon: `${GEAR[id].slot}-${id}`, name: GEAR_NAMES[id], lines: [GEAR_DOES[id], since(book, `gear.${id}`)] };
+}
+
+/** The kinds of row the book has pages for. The table lists more, which other pages of later phases show. */
+const PAGES = {
+  pest: pestPage,
+  elite: elitePage,
+  crop: cropPage,
+  dish: dishPage,
+  blueprint: blueprintPage,
+  gear: gearPage,
+} as const satisfies Partial<Record<UnlockKind, unknown>>;
+export type PageKind = keyof typeof PAGES;
+
+/** What the pair did to open something, said to whoever has not done it yet. */
+const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.${string}` ? Kind : never]: (name: string) => string } = {
+  beaten: (pest) => `beating a ${MEETINGS[pest as EnemyKind].name.toLowerCase()}`,
+  // "The Magpie Queen" is written small inside a sentence, as her own page's lines do.
+  elite: (elite) => `beating ${MEETINGS[elite as EliteId].name.replace(/^The /, "the ")}`,
+  served: (dish) => `selling a ${DISH_NAMES[dish as DishId]}`,
+  picked: (quality) => `picking a ${quality} crop`,
+  land: (land) => `buying the ${LAND_NAMES[land as LandId]}`,
+  blueprint: (id) => `buying ${BLUEPRINT_NAMES[id as BlueprintId]}`,
+  built: (thing) => `building a ${BUILD_NAMES[thing as Buildable]}`,
+  weapon: (weapon) => `making a ${WEAPON_NAMES[weapon as CraftedWeapon]}`,
+  tech: (tech) => `buying a ${TECH_NAMES[tech as TechId]}`,
+  gear: (gear) => `buying ${GEAR_NAMES[gear as GearId]}`,
+};
+
+export function openedBy(first: FirstName): string {
+  const [kind = "", name = ""] = first.split(".");
+  return `Opened by ${OPENERS[kind as keyof typeof OPENERS](name)}`;
+}
+
+/** A row's own name in the rules: what follows its kind and the dot. */
+const nameOf = ({ id, kind }: Row): string => id.slice(kind.length + 1);
+
+function entryOf(row: Row, book: Book, met: boolean): Entry {
+  // The table's own tests hold each row's name to the rules, so it is taken at its word here.
+  const page = (PAGES[row.kind as PageKind] as (name: never, book: Book) => Page)(nameOf(row) as never, book);
+  const opened = row.openedBy ? openedBy(row.openedBy) : null;
+  return met ? { stamp: null, ...page, opened } : { icon: page.icon, name: null, lines: [], stamp: null, opened };
+}
+
+/** Everything of these kinds the pair has met, in the table's order, then the next few it has not, the soonest first. */
+export function entriesOf(kinds: readonly PageKind[], book: Book, day: number, rows: readonly Row[] = UNLOCKS, next = NEXT_SHOWN): readonly Entry[] {
+  const listed = rows.filter(({ kind }) => (kinds as readonly string[]).includes(kind));
+  const met = listed.filter((row) => isMet(row, book, day));
+  const coming = listed.filter((row) => !met.includes(row)).toSorted((a, b) => a.day - b.day).slice(0, next);
+  return [...met.map((row) => entryOf(row, book, true)), ...coming.map((row) => entryOf(row, book, false))];
+}
