@@ -220,6 +220,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     turretMuzzle: (turret, target) => structures.turret(turret)?.muzzle(target) ?? null,
     crowAt: crows.at,
     enemyAt: (kind, id) => brutes.at(kind, id),
+    ownSpot: () => (self === null ? null : farmers[self].root.position),
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,
   });

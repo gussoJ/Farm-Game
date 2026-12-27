@@ -66,7 +66,7 @@ function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: numbe
 }
 
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
-export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, canShake, canFreeze }: Options) {
+export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, ownSpot, canShake, canFreeze }: Options) {
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
@@ -86,7 +86,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const group = new Group();
   group.add(stains.mesh, solid.mesh, puffs.mesh, glowing.mesh, numbers.mesh, rings.group, ...flashes.meshes, ...flights.meshes);
   const reactions = createReactions({
-    ...{ solid, puffs, glowing, numbers, flashes, flights, stains, shake, hands, muzzle, turretMuzzle, crowAt },
+    ...{ solid, puffs, glowing, numbers, flashes, flights, stains, shake, hands, muzzle, turretMuzzle, crowAt, ownSpot },
     freeze: () => {
       hitStop.start();
     },
@@ -95,7 +95,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const hold = (seconds: number): void => {
     hitStop.start(seconds);
   };
-  const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, hold });
+  const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, ownSpot, hold });
 
   return {
     ...reactions,

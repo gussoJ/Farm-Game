@@ -136,16 +136,24 @@ function bindTips(): void {
   draw();
 }
 
+/** A device that asks for less motion gets no shake, whatever was chosen here; the choice is kept for when it stops asking. */
 function bindShake(settings: SettingsStore): void {
   const toggle = element("#shake", HTMLInputElement);
   const state = element("#shake-state", HTMLElement);
+  const hint = element("#shake-hint", HTMLElement);
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const draw = () => {
+    const shakes = settings.get().shake && !calm.matches;
+    toggle.checked = shakes;
+    toggle.disabled = calm.matches;
+    hint.hidden = !calm.matches;
+    setText(state, shakes ? "On" : "Off");
+  };
   toggle.addEventListener("change", () => {
     settings.change({ shake: toggle.checked });
   });
-  settings.watch(({ shake }) => {
-    toggle.checked = shake;
-    setText(state, shake ? "On" : "Off");
-  });
+  calm.addEventListener("change", draw);
+  settings.watch(draw);
 }
 
 function bindQuality(settings: SettingsStore): void {

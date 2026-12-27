@@ -525,7 +525,8 @@
           <div class="toggle">
             <label for="shake">Screen shake</label>
             <span id="shake-state" aria-hidden="true"></span>
-            <input id="shake" type="checkbox" role="switch" />
+            <input id="shake" type="checkbox" role="switch" aria-describedby="shake-hint" />
+            <p id="shake-hint" hidden>Off while your device asks for less motion.</p>
           </div>
           <fieldset aria-describedby="quality-hint">
             <legend>Graphics quality</legend>

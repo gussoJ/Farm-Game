@@ -1,5 +1,5 @@
 import { Color, Vector3 } from "three";
-import type { Point, Slot } from "../../../../shared/state";
+import { distance, type Point, type Slot } from "../../../../shared/state";
 import type { Decals } from "../decals";
 import type { Phase2Event } from "../phase2";
 import { GLOWING, PUFFS, SOLID } from "./bursts";
@@ -7,9 +7,10 @@ import type { createShake } from "./feel";
 import type { createMuzzleFlashes } from "./muzzle";
 import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
+import { felt, SHAKES } from "./shakes";
 
-/** How strongly each thing shakes this player's view, from 0 to 1. */
-const SHAKE = { blunderbuss: 0.85, slam: 0.7, finish: 0.9, crash: 0.5 } as const;
+/** How strongly each thing shakes this player's view, from 0 to 1. The blunderbuss and the slam have shakes of their own in shakes.ts. */
+const SHAKE = { finish: 0.9, crash: 0.5 } as const;
 /** Meters above the ground: the middle of each, and where numbers start. */
 const MIDDLE = { beetle: 0.6, spitter: 0.55 } as const;
 const ABOVE = 1.2;
@@ -34,13 +35,15 @@ interface Tools {
   readonly muzzle: (slot: Slot, target: Vector3) => number;
   /** Where a beetle or spitter is drawn. */
   readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
+  /** Where this player stands, or null before there is one. */
+  readonly ownSpot: () => Point | null;
 }
 
 type Struck = Extract<Phase2Event, { type: "struck" }>;
 type Felled = Extract<Phase2Event, { type: "felled" }>;
 
 /** What beetles, spitters, the blunderbuss and the new moves look like when they happen. */
-export function createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, hold, muzzle, enemyAt }: Tools) {
+export function createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, hold, muzzle, enemyAt, ownSpot }: Tools) {
   const at = new Vector3();
   const push = new Vector3();
   /** Seconds left of the glow in each player's barrel. */
@@ -96,7 +99,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
         case "slammed":
           puffs.emit(PUFFS.shockwave, ground(event));
           solid.emit(SOLID.dirt, at);
-          shake.add(SHAKE.slam);
+          shake.add(felt(SHAKES.slam, distance(ownSpot() ?? event, event)));
           return;
         case "crashed":
           solid.emit(SOLID.splinters, ground(event));
@@ -127,7 +130,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       charged.delete(slot);
       puffs.emit(PUFFS.seedSmoke, at, toward(angle, 3.2));
       solid.emit(SOLID.seeds, at, toward(angle, 5));
-      if (own) shake.add(SHAKE.blunderbuss);
+      if (own) shake.add(SHAKES.blunderbuss);
     },
     /** A pumpkin pulp patch lands. */
     pulp(spot: Point): void {
