@@ -36,7 +36,7 @@ import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStructures } from "./structures";
 import { FIT_ITEMS } from "./held";
-import { createTelegraphs, type Striking } from "./telegraph";
+import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
@@ -73,7 +73,7 @@ export interface Frame {
   readonly focus: Point;
   readonly aim: Point | null;
   readonly actors: readonly Actor[];
-  readonly slugs: readonly Striking[];
+  readonly slugs: readonly SlugState[];
   readonly crows: readonly CrowState[];
   readonly structures: readonly Structure[];
   /** Levels of the crafted weapons, 0 for none. */
@@ -516,7 +516,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       brutes.update([], [], CLEAR_SECONDS);
       lobs.update(NO_PHASE2);
       bars.update(NO_PHASE2, brutes.at, CLEAR_SECONDS);
-      telegraphs.update([], [], CLEAR_SECONDS);
+      telegraphs.update([], CLEAR_SECONDS);
       omens.update("day", CLEAR_SECONDS);
       ground.tick(0, 0);
       // The first lands every bolt, and the second takes the ones stuck in the ground.
@@ -612,7 +612,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       brutes.update(phase2.beetles, phase2.spitters, passed);
       lobs.update(phase2);
       bars.update(phase2, brutes.at, seconds);
-      telegraphs.update(frame.slugs, frame.crows, seconds, phase2);
+      telegraphs.update(frame.crows, seconds, phase2);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
