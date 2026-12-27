@@ -50,7 +50,7 @@ describe("the workbench", () => {
     const [crossbow, mortar, third] = cards({ weapons: { crossbow: 2, mortar: 2, blunderbuss: 2 } });
 
     expect(second?.gain).toBe("Level 2: a shot every 0.95 s instead of 1.1, 9 seeds instead of 7 and one of its two specials, free.");
-    expect(third?.gain).toBe("Level 3: a shot every 0.8 s instead of 0.95, 3.75 damage instead of 4 and a hit within 2 m staggers.");
+    expect(third?.gain).toBe("Level 3: a shot every 0.9 s instead of 0.95 and a hit within 2 m staggers.");
     expect(crossbow?.gain).toContain("and a killing bolt flies on.");
     expect(mortar?.gain).toContain("and slowing pulp where it bursts.");
   });

@@ -468,11 +468,14 @@ export const BLUNDERBUSS = {
   poise: 6,
   /** Share that gets through armor: big seeds, close up. */
   armored: 0.3,
-  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
+  /**
+   * One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once.
+   * Level 3 keeps level 2's pull, so it is never the slower one, and waits 0.9 s: at 0.8 s its slug shot killed over a fifth quicker than before phase 21.
+   */
   levels: [
     { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
     { cost: { pumpkin: 3 }, damage: 4, cooldown: 0.95, seeds: 9, staggersWithin: 0 },
-    { cost: { pumpkin: 4 }, damage: 3.75, cooldown: 0.8, seeds: 9, staggersWithin: 2 },
+    { cost: { pumpkin: 4 }, damage: 4, cooldown: 0.9, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
 /** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */

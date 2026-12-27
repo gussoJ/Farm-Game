@@ -160,6 +160,14 @@ describe.each([2, 3])("time to kill on day 8 at level %i, from 4 m (seconds; the
 
       expect(tooQuick).toEqual([]);
     });
+
+    // With a partner, whom the bolts meet depends on where the throws scatter four slugs, so only the times alone are held.
+    test(`${row.name}: crafting it up never makes it kill slower alone than level ${level - 1}`, () => {
+      const under = Object.values(rowOf(kit, level - 1).solo);
+      const slower = Object.values(row.solo).flatMap((now, index) => (now > (under[index] ?? Infinity) + TICK / 2 ? [`${MEASURES[index] ?? ""}: ${seconds(now)} s, was ${seconds(under[index] ?? 0)} s`] : []));
+
+      expect(slower).toEqual([]);
+    });
   }
 });
 
@@ -167,7 +175,7 @@ describe("the wait between shots, levels 1 to 3", () => {
   test.each([
     ["crossbow", CROSSBOW, [0.65, 0.55, 0.45]],
     ["mortar", MORTAR, [1.4, 1.2, 1]],
-    ["blunderbuss", BLUNDERBUSS, [1.1, 0.95, 0.8]],
+    ["blunderbuss", BLUNDERBUSS, [1.1, 0.95, 0.9]],
   ] as const)("the %s gets clearly quicker with each level", (_name, weapon, waits) => {
     expect(weapon.levels.map(({ cooldown }) => cooldown)).toEqual(waits);
   });
