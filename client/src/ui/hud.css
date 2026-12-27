@@ -1128,9 +1128,59 @@
   font: 600 0.875rem/1.2 var(--lettering);
   box-shadow: 0 3px 0 var(--enamel-deep);
 }
-#tile-line .words:empty,
-#tile-line:not(.rested) .words {
+#tile-line .words:empty {
   display: none;
+}
+/* An advice met often enough is only its picture, with a small badge: to add, already there, or not again. */
+#tile-line .mark {
+  position: relative;
+  display: none;
+  width: 22px;
+  height: 22px;
+}
+#tile-line[data-shows="mark"] .mark {
+  display: block;
+}
+#tile-line .mark img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+#tile-line[data-says="wants"] .mark img {
+  opacity: 0.6;
+}
+#tile-line .mark::after {
+  content: "+";
+  position: absolute;
+  right: -6px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font: 800 12px/1 "Figtree", sans-serif;
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--enamel);
+}
+#tile-line[data-says="tires"] .mark::after {
+  content: "\00d7";
+  background: var(--danger);
+}
+/* A tick drawn from two borders, so no font decides how it looks. */
+#tile-line[data-says="likes"] .mark::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid var(--done);
+  border-width: 0 3px 3px 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  rotate: 45deg;
+  right: -5px;
+  bottom: 0;
 }
 #tile-line .clods {
   display: flex;
@@ -1151,7 +1201,7 @@
   box-shadow: none;
   opacity: 0.6;
 }
-#tile-line[data-liked="true"] .words {
+#tile-line[data-says="likes"] .words {
   color: var(--done);
 }
 /* A growing crop set to ripen good or better wears the good star after its clods. */
