@@ -14,7 +14,7 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 2 | Combat depth: stagger, finishing, perfect dodge, four weapons, beetle, spitter, squads, two elites | 1 | live since 2026-12-19 |
 | 3 | Farming with decisions: soil, compost, quality, neighbors, defensive plants, morning finds, own things | 2 | live since 2026-12-19 |
 | 4 | The farm that grows: land, special orders, six dishes, blueprints, boots and belts, three materials | 3 | live since 2026-12-21 |
-| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot | 4 | planned, built next |
+| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; and a tip each morning in place of advice shown every time a seed is planted (the owner, 2026-12-26) | 4 | planned, built next |
 | 16 | The farmer: a skill tree with points for each player, and looks | 5 | planned |
 | 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |

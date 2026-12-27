@@ -82,6 +82,7 @@ Counting starts here. The owner was asked on 2026-12-20 whether the counters mig
 1. **Counting:** counters, firsts and bests in the save, the slow part, the unlock table and its test. On screen only the line for a fallen best.
 2. **Stars:** the three stars in the morning and their pay.
 3. **The book:** the three tabs and the grey shapes, as a page of the notice board.
+4. **A tip each morning, and a quieter field** (section 8).
 
 ## 7. Not in phase 5
 
@@ -91,3 +92,21 @@ Counting starts here. The owner was asked on 2026-12-20 whether the counters mig
 * More counters "in case". A feature that needs one adds it when it ships.
 
 It costs one screen. The notice board is already standing.
+
+## 8. A tip each morning, and a quieter field
+
+Added on 2026-12-26 from the owner's words (`docs/handoff/playtest-2026-12-26.md`): "there is a little too much information when planting things and hovering over some specific things so maybe have a tips system at the beginning of each day in the summary screen rather than showing everything every time you plant."
+
+**The test for this step:** a player planting a row reads nothing they have read before, and still knows by day 5 what soil, water and neighbors do, because a morning told them.
+
+* **What is said today, every time.** Pointing at a tile with seeds in hand shows a line (`client/src/ui/tileLine.ts`) with the soil's name and up to four sentences: "Wants tomatoes beside it", "Missed a watering", "Rich soil would make it good", "Same as last time, tires the soil". Hover cards on the shop's wares, the order, the purse and the stove dials carry a sentence or two each (`client/src/ui/does.ts` and the cards' own files). The first step of this work is a list of every such text with its words counted, so nothing is missed.
+* **While planting: one short line, and only what can still be acted on now.** The line keeps the soil's name. Advice (a neighbor it wants, richer soil, tired soil) is said in words the first three times a player meets that advice, then becomes a small mark on the line with the words on its hover card. A warning the player can still mend today ("Missed a watering") stays in words. Never more than one sentence at a time: the most pressing wins.
+* **Hover cards: one line each,** at most about eight words, saying what the thing does. What a card said beyond that moves to the notice board's page for it, or to a tip.
+* **One tip each morning,** on the summary screen under the stars, in one or two short sentences with the game's own icon beside it. It is chosen from what happened yesterday first (a crop missed its water, a tile was planted with the same crop twice, a crop stood beside nothing it likes, a wall was chewed through, someone went down, ammunition ran dry), and only if yesterday gave nothing, the next tip in a fixed order that the player has not seen. A tip is shown once; when all are seen, the line is gone. Never two.
+* **Read again on the notice board:** a page "Tips" lists every tip this player has seen, newest first, beside phase 5's book. Nothing is lost by closing the morning.
+* The first-days lessons (`client/src/ui/lessons.ts`) stay for what must be learned in the moment (the dodge, the bell, cooking). A lesson that only explains farming's finer points (soil, neighbors, compost, rows) becomes a tip.
+* **Each player's own, kept in the browser,** as the lessons are: which tips were seen and how often each advice was met. Nothing is saved on the server and nothing travels, so no save version and no message. Settings get one switch, "Tips in the morning", on by default.
+* About 20 tips to start, one sentence of plain words each, written for this step and listed in one file so the owner can read and change them all at once.
+* **Not in this step:** tips during a fight or over the field by day; a tutorial screen; pop-ups that must be clicked away; advice that depends on what the partner did wrong.
+* For the owner to check, because it is a matter of taste: before and after pictures of planting a row and of each hover card, and the list of tips.
+
