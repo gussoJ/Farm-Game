@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 5** (repair the roadmap, documents only). Step 4 is finished: phase 4 is live since 2026-12-21. Change this line every time a step is finished.
+**Now at: step 6, phase 5** (the farm remembers), being built by the saved workflow `build-phase-5` on the branches `phase-5`, `p5-stars`, `p5-book` and `p5-wishes`; then its release by hand like step 2, then phase 21. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -57,15 +57,16 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 | `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
 | `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | was live until 2026-12-21; 83610ea plus the documents |
-| `phase-4` | phases 1 to 4 | **live now**, 3f1725c plus the documents; 1562 unit tests |
+| `phase-4` | phases 1 to 4, and the fixes of step 4f | **live now**, 240b46e plus the documents; 1570 unit tests |
+| `p4-garden` | step 4f, the fix for the vanishing thornbushes and what its readers found | merged into `phase-4`; leave it |
 | `p4-combat`, `p4-interface`, `p4-land` | the three parts of phase 4 | finished and merged into `phase-4`; leave them |
 | `p4-models` | pictures, sounds and icons of phase 4 | merged into `phase-4`; leave it |
 | `roadmap` | every document | this branch |
 | everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
 
-**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 4 (`phase-4` at 3f1725c, since 2026-12-21).
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 4 with the fixes of step 4f (`phase-4` at 240b46e, since 2026-12-26).
 
-**Saves:** live farms are version 6. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+**Saves:** live farms are version 6. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. The versions of the later phases follow the order they are built in; `docs/ROADMAP.md` lists them. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
 
 **Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
 
@@ -77,7 +78,10 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 * `docs/handoff/sprint/`: the notes each piece of the last sprint kept. `docs/handoff/second-review-fixed.md` and `second-review-broken.md`: what two readers found in `p2-fixes`.
 * `docs/handoff/findings-phases-1-2.json`: the 30 review findings that `p2-fixes` fixes.
 * `docs/handoff/phase-4-parts.md`: the three unfinished parts of phase 4, each with its state and its brief.
-* `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap, not repaired yet, and the questions for the owner.
+* `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap. All are repaired (step 5).
+* `docs/SKILLS.md`: the whole skill tree of phase 16, planned on 2026-12-26 at the owner's wish: ranks, knacks, builds, hybrids, ceilings, the body that changes, and the types and order for whoever builds it. It wins over the tables in `docs/PHASE16.md`.
+* `docs/handoff/playtest-2026-12-26.md`: the owner's fifteen wishes of 2026-12-26 and the phase each is planned in (phase 5 sections 8 and 9, phase 16, phase 21). None is built, and none is built ahead of its phase.
+* `docs/handoff/playtest-2026-12-21.md`: the owner's words after playing to round 13, what they reverse, and the five questions about the portal. Phases 16 to 20 come from it.
 * `docs/handoff/guide-items.json`: every item of the owner's long-term guide with the id the roadmap uses.
 
 ## 3. How to give work to an agent
@@ -93,6 +97,8 @@ One agent, one job, one worktree. Write every brief with these seven parts, in t
 7. **Return:** the branch, the last commit, what was done, the numbers of the checks, what was not checked, and what still looks or feels cheap.
 
 Then check the return yourself: `git -C <worktree> log --oneline -5`, `git -C <worktree> status --short` (must be empty), and run the three checks once.
+
+**Which model.** On 2026-12-21 the owner moved readers and repairs to Sonnet to stretch the weekly limit. On 2026-12-26 the owner said the session is back on Fable and the weekly limits had been reset (21% for all models, 0% for Fable that day). So every agent runs on the session's model again. If a weekly limit comes close to its end before its reset, say so to the owner and go back to the split of 2026-12-21.
 
 **Who builds, who reads.** Whoever built a thing does not review it. After a builder: one fresh agent reads the diff and tries to break it (at most 10 problems, most harmful first, each with a concrete case). Then one agent repairs what holds. That is the whole loop: build, read, repair. Do not add rounds.
 
@@ -261,23 +267,48 @@ For the next play runs: use `PLAY_DAY_SPEED=1` for anything about money (a day t
 
 Question 1 of section 8 was put to the owner on 2026-12-20 and not answered, so its default holds: phase 4's save has no counters.
 
+- [x] **4f. The glitches the owner saw at round 11.** The compost heap and thornbushes stop being drawn past about 53 grown bushes. Cause, fix and "Done when" are in section 1 of `docs/handoff/playtest-2026-12-21.md`. Branch `p4-garden` from `phase-4` in a new worktree, test first, then merge into `phase-4` and release like step 2.
+
+**How step 4f went (2026-12-21 and 2026-12-26).** Reproduced first: a test with 150 grown bushes, a full field of guard plants, the heap, four baskets and three finds drew 320 things of 1028. Fixed on `p4-garden`, nine commits, fast-forwarded into `phase-4` (240b46e):
+
+* The garden's batch and the items batch grow when they are full (`instancesOf` in `client/src/scene/garden.ts`), and the heap and the finds are put in before the plants.
+* A first reader could not break that (two small points, applied). A second went through every other fixed size in the client and found more, repaired in the same release and read once more: a thornbush could not be sown on bought land at all (`sowThorn` did not pass the farm's land, so nothing happened); the crate drew only twelve dishes though every dish is paid for; a find could land inside a bush; the paddock's "a day faster" held on its plots only. The crate's pile now rises as high as it must, any pile is in the van before it drives off, and the dishes fly to where the van stands (since the world grew they had flown 1.9 m the wrong way).
+* Checked on the final code: types, lint, 1570 unit tests, the build, 15 end-to-end tests in one run, two days of the play script with no console errors, a saved farm with 80 grown bushes opened with every bush, the heap and the baskets drawn, and a crate with 30 dishes looked at in the real game. On the live site: a farm made before the deploy opened after it with its day, money, stores and seeds and no errors, and 15 live tests passed. Server version e9b01990.
+* Measured on 2026-12-21, high quality, at night, all land bought: at the heap at most 173 draw calls with 0, 53 and 150 grown bushes, and 1.10, 1.26 and 1.51 million triangles; 8.1 to 8.5 ms a frame on this Mac. Phase 4's "1.22 million triangles" had left the batched draws out.
+
+**Every fixed size in the client, as the second reader confirmed it.** Cannot be reached: walls and their joins (`MOST_WALLS`), crops, soil, enemy bars, lobs, throat lights, flames, lamps, and the ring buffers (decals, shots, numbers, flights, particles), which overwrite the oldest on purpose. Sized from `NIGHT_MAX_SLUGS` and `NIGHT_MAX_CROWS`, which a swarm (up to 38 slugs) and a raid (up to 22 crows) pass on paper, though no simulated night came near: blob shadows (58), the slugs' sauce (24), the crows' loot (5). Small things of one kind outside the batch stop at 16 (`ROOM` in `items.ts`); dishes were the only kind that could pass it and are in the batch now.
+
+**Left from step 4f, small and known:**
+
+* Thornbushes and finds ride in the snapshot's header, which goes out on every change of money, ammunition or a bush: 8.6 KB a header with 150 bushes, 23 KB with 473 (every free square at home). Nothing breaks; it is bandwidth. Phase 5's first step builds the slow part of the snapshot: move thorns and finds out of the header there.
+* `MAX_WALLS` counts shell walls but only stops plain ones. Phase 17 takes the limit away.
+* With land bought, walls and bushes can be put on the van's road in the east field and through the windmill's compost bin: the rules have no obstacle where those are drawn.
+* A pile of 30 dishes stands 1.5 m high, and the coins of a delivery appear inside it from the 21st dish on.
+* If saving a farm ever failed, the server only writes it to its log.
+* Browsers without the multi-draw extension draw each thing of a batch on its own, so a farm with hundreds of bushes could be slow there. Not measured.
+
 ### Step 5. Repair the roadmap (documents only, in the main folder)
 
 The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two readers, who found 24 problems. The last sprint began the repairs: `docs/handoff/sprint/roadmap.md` says which of the 24 are applied, and `git log --oneline f5b2758..roadmap -- docs/ROADMAP.md docs/PHASE5.md` shows its commits. Do the rest, and treat what it applied as unchecked until 5d. Do not build phase 5 before this step is finished.
 
-- [ ] **5a. Apply the 24 fixes under `completeness` and `buildable` in `docs/handoff/roadmap-review.json`, each as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. The other two lists in that file are not work: `leftOutByTheWriter` is background (the line it proposes for `CLAUDE.md` is already in; do not touch `CLAUDE.md`), and `questionsForTheOwner` is replaced by 5b. Do not redesign; where a fix gives a number, use that number. Three things to know:
+- [x] **5a. Apply the 24 fixes under `completeness` and `buildable` in `docs/handoff/roadmap-review.json`, each as it is written there.** All 24 were looked over when this handoff was written and each fix is accepted. The other two lists in that file are not work: `leftOutByTheWriter` is background (the line it proposes for `CLAUDE.md` is already in; do not touch `CLAUDE.md`), and `questionsForTheOwner` is replaced by 5b. Do not redesign; where a fix gives a number, use that number. Three things to know:
   * Two of them are about timing and belong together (first of `completeness`, ninth of `buildable`): spread the first days of new things over days 6 to 60, about one new thing every three days, seasons after the first building, the long nights not before about day 60, and make the unlock test also fail when too much arrives at once.
   * The second of `completeness` changes the order phases are built in to **5, 8, 11, 6, 7, 9, 10, 12, 13, 14, 15**. The files keep their numbers; only the table and the "Needs" column change.
   * Several fixes change phase 5's list of counters before it is frozen. Do those first.
-- [ ] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
-- [ ] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
-- [ ] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
-- [ ] **5e. Tell the owner the questions** (section 8), in plain words, each with its default.
+- [x] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
+- [x] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
+- [x] **5c2. Bring in the owner's newest words** (`docs/handoff/playtest-2026-12-21.md`, sections 2 to 4), after the 24 fixes. Change every row of the roadmap they reverse, write `docs/PHASE16.md` to `docs/PHASE20.md` in the form of the other phase files, settle the order of all phases and their save versions, and say what moved or merged. Bring the plans in line with what phase 4 really became (`docs/PROGRESS.md`).
+- [x] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
+- [x] **5e. Tell the owner the questions** (section 8), in plain words, each with its default. Done on 2026-12-26, with the new order and the five questions about the portal.
   * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
 
-### Step 6. Phases 5 to 15
+**How step 5 went (2026-12-26).** 5a to 5c: all 24 fixes were found in the plans. 5c2: one order for all phases (5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after a yes); five authors wrote `docs/PHASE16.md` to `docs/PHASE20.md` to one frame; the owner then gave fifteen more wishes, which went into phase 5 (sections 8 and 9), phase 16, a new phase 21 (fights that hit back) and `docs/SKILLS.md` (the whole skill tree). 5d: four fresh readers in all. The reader of the 24 fixes found 16 holding and 8 with something open, all repaired. The other three (the owner's words, the code, whether the documents agree) raised 39 points; one editor repaired all of them, and a fresh check found every one mended and six small things more, also mended. Nothing in any plan has been played or simulated; every new number is a starting value.
 
-In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built only after the owner says yes. Every phase goes through the same recipe:
+One thing waits for the owner (section 8, and question 11 of `docs/ROADMAP.md`): new guns, the helicopter and the place under water are phase 20, built fifteenth; until phase 9's buildings exist the home base stops at level 3. The default is the order as it stands.
+
+### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
+
+In the order `docs/ROADMAP.md` gives: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15. Phase 14 (seasons) is built only after the owner says yes. Phase 18 is built to the five defaults, which the owner kept on 2026-12-26 (section 8). Every phase goes through the same recipe:
 
 - [ ] Read `docs/PHASEn.md` whole, and the rows about it in `docs/ROADMAP.md`. Both are in the main folder. A new code branch does not have them, so give agents their full paths.
 - [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
@@ -291,13 +322,15 @@ In the order **5, 8, 11, 6, 7, 9, 10, 12, 13, 15**. Phase 14 (seasons) is built 
 ## 5. Decided already. Do not reopen.
 
 * Phases 1 and 2 ship together, because a play-test of phase 1 alone found fights too passive.
-* Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
+* (Changed by the owner on 2026-12-26: players take too little damage. Phase 21 tunes danger again; the two lines below hold only until it is built.) Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
 * Health lost does not have to climb from day 5 to day 10. Making enemies tougher by numbers is against the owner's guide; crops lost already climb.
 * The Seed Shooter never runs out. The other weapons use only what was harvested.
 * Own things (owner, 2026-12-18): what lies in the stores or stands on the farm is shared; weapons, weapon levels, ammunition, water and anything bought or crafted to carry belong to one player. It goes into save version 4.
 * The notice board by the kitchen holds what a player does not need to see all the time; the screen keeps icons, with words on hover cards. Later phases follow this, phase 4's interface and phase 5's book included.
 * "Ready for night" from both players ends the day at once. Sprinting is free by day. "Quiet now" is gone.
-* Money plus three materials (slime, feathers, shell). Two equipment slots. No upkeep on anything already earned. Turrets never win a night alone. The world stays 64 by 56 m.
+* Money plus three materials (slime, feathers, shell), in every place. Two equipment slots. No upkeep on anything already earned.
+* Changed by the owner on 2026-12-21, and decided now: turrets may win a night alone from about round 20, not before; nothing built is refused for its number, the next one costs more; the farmer has a skill tree and looks; there are other places through a portal, each the size of the home farm, and one home base that is never reset. `docs/ROADMAP.md` and `docs/PHASE16.md` to `docs/PHASE20.md` have it.
+* The order all phases are built in: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after the owner's yes. The reasons are in `docs/ROADMAP.md`.
 * Art is the Quaternius family. The owner chose the music.
 * The fixes for the six review areas are merged as they are; the readers of step 1c are the check on them.
 
@@ -328,14 +361,20 @@ Give the owner this list with every release, shortened to what the release touch
 
 Each has a default, so none of them stops the work.
 
-1. May phase 5's counters go into phase 4's save before phase 4 goes live? Days that were not counted never come back. **Default:** no; counting starts with phase 5.
+1. Settled by its default: phase 4 went live without phase 5's counters, so counting starts with phase 5.
 2. Is it right that automation is built in stages on fixed spots and the farmhand is never fed? **Default:** yes, as the roadmap has it.
 3. Seasons (phase 14): build them after phase 13 has been played, or rule them out now? The greenhouse goes with them. **Default:** not built until the owner says yes.
-4. The world stays its size and exploring stays inside the fence, which gives about 15 good hours of new things, not the guide's 30. Accept, keep room for a second area, or take the middle answer of one discovery on each piece of land? **Default:** accept.
+4. Answered on 2026-12-21: the game gets other places through a portal. Five things were open about them (questions 6 to 10 in `docs/ROADMAP.md`). **The owner answered on 2026-12-26: keep the defaults.** So these are decided:
+   * The first other place: underwater or the moon? **Default:** the moon.
+   * What goes through the portal? **Default:** skills, looks, weapons and boots go with the player; money, land, buildings and crops stay.
+   * The home base while the pair is away: safe and still, or also attacked? **Default:** safe and still.
+   * Back and forth freely, or stay until the new place is finished? **Default:** freely, in the morning.
+   * The first portal at a fixed round, or when the defenses hold a night alone? **Default:** when they hold one night with neither player hurting an enemy, from round 15 on.
 5. Keep two equipment slots, or add a third later? **Default:** two.
 6. `CLAUDE.md` was given three lines on 2026-12-18 that name this file, the guide and the roadmap. The owner may reword or remove them.
 7. The four older pull requests are still unmerged.
 8. Nights 1 and 2 are mostly waiting: in the play runs both players spent 53 to 55 of about 88 seconds with no enemy within 15 m, yet night 1 took a bot down to 10 health. Section 5 calls the night tuning finished. Retune the first two nights? **Default:** leave them until the owner has played them.
+9. The order: new guns, the helicopter and the place under water (phase 20) are built fifteenth, and the home base stops at level 3 until phase 9's building stages exist. Build 6, 7, 9, 10 and 20 right after 19 instead? It is question 11 of `docs/ROADMAP.md`. **Default:** the order as it stands.
 
 ## 9. On another machine, or if the session's folders are gone
 

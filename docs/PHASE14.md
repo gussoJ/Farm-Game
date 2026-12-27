@@ -49,7 +49,7 @@ In each season, one of the three contracts offered (phase 7) can be a long one: 
 ## 6. Over the network and in the save
 
 * Both sides work the season out from the day. Nothing is sent.
-* The greenhouse is in `projects`. Version 16.
+* The greenhouse is in `projects`. Version 22, or the next free number when it is built.
 
 ## 7. Order, each step can go live alone
 
