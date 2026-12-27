@@ -50,8 +50,8 @@ describe("a best that fell", () => {
     expect(after({ van: { ...yesterday, value: 412 } })).toBe("New best: the van paid 412.");
     expect(after({ orderStreak: { ...yesterday, value: 5 } })).toBe("New best: 5 full orders in a row.");
     expect(after({ pests: { ...yesterday, value: 31 } })).toBe("New best: 31 pests in one night.");
-    expect(after({ cleanRun: { ...yesterday, value: 4 } })).toBe("New best: 4 nights in a row with hardly a crop lost.");
-    expect(after({ threeStarRun: { ...yesterday, value: 3 } })).toBe("New best: 3 perfect nights in a row.");
+    expect(after({ cleanRun: { ...yesterday, value: 4 } })).toBe("New best: 4 nights in a row with the Field star.");
+    expect(after({ threeStarRun: { ...yesterday, value: 3 } })).toBe("New best: 3 three-star nights in a row.");
     expect(after({ dish: { ...yesterday, value: 84, what: "pie" } })).toBe("New best: a Pumpkin Pie sold for 84.");
   });
 

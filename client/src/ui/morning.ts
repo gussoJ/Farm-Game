@@ -10,6 +10,7 @@ import { element, setText } from "./elements";
 import { createOrderChoice } from "./orderChoice";
 import { reachLine } from "./reach";
 import { createShop, type Purchase } from "./shop";
+import { createStars } from "./stars";
 import { createStreak } from "./streak";
 
 type Options = Parameters<typeof createShop>[0] & {
@@ -59,13 +60,13 @@ function cropSaid(what = ""): string {
 
 const dishSaid = (what = ""): string => (DISH_NAMES as Readonly<Record<string, string>>)[what] ?? "dish";
 
-/** What each best says the morning after it fell. Stars are not on screen yet, so their runs are said in plain words. */
+/** What each best says the morning after it fell. */
 const BEST_LINES: Readonly<Record<BestName, (best: Best) => string>> = {
   van: ({ value }) => `the van paid ${value}`,
   orderStreak: ({ value }) => `${value} full orders in a row`,
   pests: ({ value }) => `${value} pests in one night`,
-  cleanRun: ({ value }) => `${value} nights in a row with hardly a crop lost`,
-  threeStarRun: ({ value }) => `${value} perfect nights in a row`,
+  cleanRun: ({ value }) => `${value} nights in a row with the Field star`,
+  threeStarRun: ({ value }) => `${value} three-star nights in a row`,
   dish: ({ value, what }) => `a ${dishSaid(what)} sold for ${Math.round(value)}`,
   crop: ({ what }) => `${cropSaid(what)} picked`,
 };
@@ -149,6 +150,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
+  const drawStars = createStars();
   const drawOrder = createOrderChoice(onChooseOrder);
   const drawWho = createWho();
   const shop = createShop(shopping);
@@ -168,6 +170,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
       if (sign.hidden) return;
       isReady = self.ready;
       setText(title, `Day ${view.day}`);
+      drawStars(view);
       drawYesterday(view);
       drawBest(bestFell(view));
       drawOrder(view);

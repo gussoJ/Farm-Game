@@ -1,0 +1,49 @@
+import { describe, expect, test } from "vitest";
+import { NEW_NIGHT, type NightTally } from "../../../shared/book";
+import { payLine, starLines } from "./stars";
+
+const fine: NightTally = { crops: 24, lost: 0, downs: 0, beaten: { slug: 10, crow: 4 }, byPlayers: 14, skilled: 5 };
+const why = (tally: NightTally) => starLines(tally).map((line) => line.why);
+
+describe("each star's line", () => {
+  test("names the three stars in the plan's order and says which were earned", () => {
+    const lines = starLines({ ...fine, downs: 1 });
+
+    expect(lines.map(({ title }) => title)).toEqual(["Field", "Standing", "Craft"]);
+    expect(lines.map(({ earned }) => earned)).toEqual([true, false, true]);
+  });
+
+  test("says why each star was earned", () => {
+    expect(why(fine)).toEqual(["No crop lost.", "Nobody went down.", "5 of 14 pests by boot or weak point."]);
+    expect(why({ ...fine, lost: 2 })[0]).toBe("Only 2 of 24 crops lost.");
+  });
+
+  test("says why each star was missed, with the number that would have earned it", () => {
+    expect(why({ ...fine, lost: 5, downs: 1, skilled: 2 })).toEqual(["5 of 24 crops lost. 2 at most.", "One of you went down.", "2 of 14 pests by boot or weak point. 5 needed."]);
+    expect(why({ ...fine, downs: 3 })[1]).toBe("You went down 3 times.");
+  });
+
+  test("a small field may lose nothing, and its line does not speak of an allowance", () => {
+    expect(why({ ...fine, crops: 1, lost: 1 })[0]).toBe("1 of 1 crop lost.");
+    expect(why({ ...fine, crops: 8, lost: 2 })[0]).toBe("2 of 8 crops lost.");
+  });
+
+  test("an empty field and a night without a kill of the players' own each get plain words", () => {
+    expect(why(NEW_NIGHT)).toEqual(["No crop stood in the field.", "Nobody went down.", "You beat no pest yourselves."]);
+  });
+});
+
+describe("what the stars paid", () => {
+  test("three stars: the find and the material, with the material's picture", () => {
+    expect(payLine(fine)).toEqual({ text: "Three stars: a find and 1 slime.", icon: "slime" });
+    expect(payLine({ ...fine, beaten: { beetle: 3 } })).toEqual({ text: "Three stars: a find and 1 shell.", icon: "shell" });
+  });
+
+  test("two stars: the find", () => {
+    expect(payLine({ ...fine, downs: 1 })).toEqual({ text: "Two stars: one more find today.", icon: "crate" });
+  });
+
+  test("fewer: what there is to earn", () => {
+    expect(payLine({ ...fine, downs: 1, lost: 9 })).toEqual({ text: "Two stars bring a find, three a material too.", icon: null });
+  });
+});
