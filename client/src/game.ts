@@ -4,8 +4,8 @@ import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "..
 import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
-import { flightDistance, isSprung, isWeapon, shotEvents } from "../../shared/weapons";
+import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
+import { flightDistance, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
 import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -299,7 +299,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
-    if (tool === "blunderbuss" && !isSprung(own, tool)) walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    // The server throws the shooter back by the same rule, so the step is shown now and its word takes over.
+    const back = recoil(own, tool, angle);
+    if (back.x !== 0 || back.z !== 0) walker?.kick(back, now);
     const [first] = events;
     if (first) audio.react(first, self.slot, own.players);
   }

@@ -429,6 +429,8 @@ export const CROSSBOW = {
   poise: 9,
   /** Share that gets through armor. */
   armored: 0.3,
+  /** Meters a bolt throws its shooter back: a nudge. */
+  kick: 0.15,
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
 export const MORTAR = {
@@ -446,6 +448,8 @@ export const MORTAR = {
   poise: 14,
   /** Share that gets through armor. */
   armored: 0.6,
+  /** Meters a shell throws its shooter back. */
+  kick: 0.3,
 } as const;
 /** Seven pumpkin seeds in a cone, for panic and beetles up close. Pumpkin seeds are ammo, one per shot. */
 export const BLUNDERBUSS = {
@@ -455,8 +459,8 @@ export const BLUNDERBUSS = {
   range: 4.5,
   /** Half the width of the cone, in radians. */
   cone: 0.38,
-  /** Meters the shot pushes its shooter back. */
-  kick: 0.5,
+  /** Meters the shot throws its shooter back: a real step, which buys room unless a wall is behind. The spring stock's is bigger and safe. */
+  kick: 1.5,
   /** Meters a pull throws whatever its seeds find within `blastReach` meters of the muzzle, once a pull. */
   blast: 1.5,
   blastReach: 3,
