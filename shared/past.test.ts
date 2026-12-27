@@ -7,7 +7,7 @@ import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
 import { aSlug, playerIn, testWorld } from "./testWorld";
 import { FENCE_LINE } from "./world";
-import { HIT, LAG, PERFECT, PLAYER_MAX_HP, ROLL, SHOOTER, TICK_HZ } from "./tuning";
+import { HIT, LAG, LEAP, PERFECT, PLAYER_MAX_HP, ROLL, SHOOTER, SLUG, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const SPOT = { x: 3, z: -5 } as const;
@@ -55,6 +55,16 @@ describe("being hit", () => {
 
     expect(playerIn(hit, 0).hp).toBe(0);
     expect(hit.events.map(({ type }) => type)).toEqual(["hurt", "downed"]);
+  });
+});
+
+describe("the safe time after a hit", () => {
+  // A slug stopped on a player, by a fence or the kitchen behind them, hurts for its whole leap. Phase 21's next danger step
+  // wants 6 ticks so a pack can hit twice: before that, a hit has to remember who made it, or one leap is two hits.
+  test("outlasts the longest attack, so one leap or lunge never hits the same player twice", () => {
+    const longest = Math.max(LEAP.seconds, SLUG.lungeSeconds) * TICK_HZ;
+
+    expect(HIT.safeTicks).toBeGreaterThanOrEqual(Math.round(longest));
   });
 });
 
