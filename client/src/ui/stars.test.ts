@@ -23,9 +23,15 @@ describe("each star's line", () => {
     expect(why({ ...fine, downs: 3 })[1]).toBe("You went down 3 times.");
   });
 
-  test("a small field may lose nothing, and its line does not speak of an allowance", () => {
-    expect(why({ ...fine, crops: 1, lost: 1 })[0]).toBe("1 of 1 crop lost.");
-    expect(why({ ...fine, crops: 8, lost: 2 })[0]).toBe("2 of 8 crops lost.");
+  test("a field under ten crops may lose none, and its line says so", () => {
+    expect(why({ ...fine, crops: 6, lost: 1 })[0]).toBe("1 of 6 crops lost. None may be lost.");
+    expect(why({ ...fine, crops: 1, lost: 1 })[0]).toBe("1 of 1 crop lost. None may be lost.");
+    expect(why({ ...fine, crops: 8, lost: 2 })[0]).toBe("2 of 8 crops lost. None may be lost.");
+  });
+
+  test("one pest is a pest, not pests", () => {
+    expect(why({ ...fine, byPlayers: 1, skilled: 1 })[2]).toBe("1 of 1 pest finished or hit on a weak point.");
+    expect(why({ ...fine, byPlayers: 1, skilled: 0 })[2]).toBe("0 of 1 pest finished or hit on a weak point. 1 needed.");
   });
 
   test("an empty field and a night without a kill of the players' own each get plain words", () => {
@@ -39,7 +45,7 @@ describe("a swarm night", () => {
   });
 
   test("counts its other pests, and says the slugs are left out", () => {
-    expect(why({ ...fine, swarm: true, byPlayers: 1, skilled: 0 })[2]).toBe("Slugs aside, 0 of 1 pests finished or hit on a weak point. 1 needed.");
+    expect(why({ ...fine, swarm: true, byPlayers: 1, skilled: 0 })[2]).toBe("Slugs aside, 0 of 1 pest finished or hit on a weak point. 1 needed.");
   });
 });
 

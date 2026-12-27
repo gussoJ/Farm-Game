@@ -20,8 +20,8 @@ function fieldWhy({ crops: stood, lost }: NightTally, allowed: number): string {
   if (stood === 0 && lost === 0) return "No crop stood in the field.";
   if (lost === 0) return "No crop lost.";
   if (lost <= allowed) return `Only ${lost} of ${crops(stood)} lost.`;
-  // A small field may lose nothing, and "0 at most" would only puzzle.
-  return `${lost} of ${crops(stood)} lost.${allowed > 0 ? ` ${allowed} at most.` : ""}`;
+  // A field under ten crops may lose nothing, which "0 at most" would say badly.
+  return `${lost} of ${crops(stood)} lost. ${allowed > 0 ? `${allowed} at most.` : "None may be lost."}`;
 }
 
 function standingWhy(downs: number): string {
@@ -33,7 +33,7 @@ function craftWhy({ byPlayers, skilled, swarm }: NightTally, earned: boolean, ne
   // A pair that shot thirty of a swarm's slugs must not read that it beat no pest.
   if (byPlayers === 0) return swarm ? "A swarm's slugs do not count." : "You beat no pest yourselves.";
   // "Finished" is the word of the prompt that offers the boot, "Finish it".
-  return `${swarm ? "Slugs aside, " : ""}${skilled} of ${byPlayers} pests finished or hit on a weak point.${earned ? "" : ` ${needed} needed.`}`;
+  return `${swarm ? "Slugs aside, " : ""}${skilled} of ${byPlayers} ${byPlayers === 1 ? "pest" : "pests"} finished or hit on a weak point.${earned ? "" : ` ${needed} needed.`}`;
 }
 
 /** The three stars in the order they are shown, each with its reason. */
