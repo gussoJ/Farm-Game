@@ -212,6 +212,8 @@ test("a reload goes straight back to the same farm and the same seat", async ({ 
   const one = await createFarm(browser);
   const two = await followInvite(browser, one, "Bob");
   await expect(one.locator("#status")).toHaveText("Bob is here");
+  // Only a page that is on the farm goes back to it; on the live site Ann hears of Bob before Bob's own page is in.
+  await expect(two.locator("#status")).toHaveText("Ann is here");
 
   await two.reload();
 
