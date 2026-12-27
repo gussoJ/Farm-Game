@@ -49,6 +49,8 @@
 #ledger {
   --gap: 12px;
   display: grid;
+  /* Never wider than the column, whatever stands in it: with a large browser font its words wrap where they were cut off. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--gap);
   /* Room at the sides for the focus ring of a slip or of the best line, which the scrolling column would cut. */
