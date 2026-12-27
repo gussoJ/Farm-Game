@@ -2,6 +2,7 @@ import type { NightView, View } from "../../../shared/snapshot";
 import { entranceById, type EntranceId } from "../../../shared/world";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
+import { CROW, SLUG } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -89,6 +90,8 @@ export function nightNews(view: View): NightNews | null {
 export interface Lost extends Point {
   readonly id: number;
   readonly enemy: "slug" | "crow";
+  /** At a crop right now, where its ring cannot be seen. */
+  readonly thief?: true;
 }
 
 /** The last few enemies, as far as the partner does not see them. Whoever has eaten leaves by itself and is not worth a walk. */
@@ -106,10 +109,17 @@ function closestCrow(view: View, self: Point, isInView: (spot: Point) => boolean
   return crow ? [{ id: crow.id, enemy: "crow", x: crow.x, z: crow.z }] : [];
 }
 
-/** Every enemy worth an arrow right now. */
+/** Every pest taking a crop that `isInView` does not see, the one nearest done first: its ring is off the screen, so an arrow stands in. */
+function thieves(view: View, isInView: (spot: Point) => boolean): readonly Lost[] {
+  const eating = view.slugs.filter(({ act }) => act === "eat").map(({ id, x, z, meal, since }) => ({ id, enemy: "slug" as const, x, z, share: Math.max(meal, since) / SLUG.eatSeconds }));
+  const pecking = view.crows.filter(({ act }) => act === "peck").map(({ id, x, z, since }) => ({ id, enemy: "crow" as const, x, z, share: since / CROW.peckSeconds }));
+  return [...eating, ...pecking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
+}
+
+/** Every enemy worth an arrow right now, thieves first, each once. */
 export function toPointAt(view: View, self: Point, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
-  const last = lastEnemies(view, partner).filter((each) => !isInView(each));
-  return [...last, ...closestCrow(view, self, isInView).filter(({ id }) => last.every((each) => each.id !== id))];
+  const others = [...lastEnemies(view, partner).filter((each) => !isInView(each)), ...closestCrow(view, self, isInView)];
+  return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), thieves(view, isInView));
 }
 
 /** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
@@ -152,9 +162,9 @@ export function createNight() {
     }
     say(line?.loud ? `${line.text}. ${line.from ?? ""}` : "");
     const marked = view.phase === "night" && self.hp > 0 ? toPointAt(view, self, partner, (spot) => pointAt(spot) === null) : [];
-    arrows(marked.flatMap(({ enemy, ...spot }) => {
+    arrows(marked.flatMap(({ enemy, thief, ...spot }) => {
       const pointer = pointAt(spot);
-      return pointer ? [{ pointer, icon: enemy }] : [];
+      return pointer ? [{ pointer, icon: enemy, danger: thief === true }] : [];
     }));
   };
 }
