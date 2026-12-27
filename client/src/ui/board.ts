@@ -6,6 +6,7 @@ import { type CropId, type DefenseId, distance, type Phase, type Player, type Po
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { createBook } from "./book";
+import { PAGE_FIRSTS } from "./bookPages";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
@@ -150,9 +151,9 @@ export function stillReading(reading: Reading, view: View, self: Player, hpBefor
   return reading === "post" && staysOpen(view, self, hpBefore) ? reading : null;
 }
 
-/** Whether the book holds something from yesterday: a best that fell, or something that happened for the first time. */
+/** Whether the book holds something from yesterday: a best that fell, or a first that brought a page. */
 export function bookHasNews({ book, day }: Pick<View, "book" | "day">): boolean {
-  return fallen(book, day).length > 0 || Object.values(book.firsts).includes(day - 1);
+  return fallen(book, day).length > 0 || Object.entries(book.firsts).some(([first, on]) => on === day - 1 && PAGE_FIRSTS.has(first));
 }
 
 /** Which of `count` things Tab goes to next. A focus outside them (-1) comes in at the nearer end. */

@@ -123,6 +123,14 @@ describe("the morning's Book button", () => {
     expect(news({ firsts: { "beaten.slug": 1, "beaten.crow": 4 } })).toBe(true);
   });
 
+  test("has none for a first the book has no page for: a tech bought, a weapon made, a wall built, a field bought", () => {
+    expect(news({ firsts: { "tech.bigCan": 4, "weapon.crossbow": 4, "built.wall": 4, "land.south": 4 } })).toBe(false);
+  });
+
+  test("has news for the land that brings the mushrooms' page", () => {
+    expect(news({ firsts: { "land.west": 4 } })).toBe(true);
+  });
+
   test("has none when the book only holds older days", () => {
     expect(news({ bests: { van: { value: 300, day: 3, was: 250 } }, firsts: { "beaten.slug": 1 } })).toBe(false);
     expect(news({})).toBe(false);

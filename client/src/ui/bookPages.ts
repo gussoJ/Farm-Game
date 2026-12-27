@@ -101,6 +101,9 @@ const PAGES = {
 } as const satisfies Partial<Record<UnlockKind, unknown>>;
 export type PageKind = keyof typeof PAGES;
 
+/** The firsts that bring a page to the book. A first for anything else is no news in it. */
+export const PAGE_FIRSTS: ReadonlySet<string> = new Set(UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [first] : [])));
+
 /** What the pair did to open something, said to whoever has not done it yet. */
 const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.${string}` ? Kind : never]: (name: string) => string } = {
   beaten: (pest) => `beating a ${MEETINGS[pest as EnemyKind].name.toLowerCase()}`,
