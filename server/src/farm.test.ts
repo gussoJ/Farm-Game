@@ -14,6 +14,7 @@ import {
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
   MAX_MESSAGES_PER_SECOND,
+  NOTICE_BOARD,
   PLAYER_RADIUS,
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
@@ -24,6 +25,7 @@ import { SAVED_IN_P1 } from "../../shared/savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "../../shared/savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "../../shared/savedInP4";
 import { squareAt, tileCenter } from "../../shared/field";
+import { upgradeFarm } from "../../shared/migrate";
 import { isInside } from "../../shared/movement";
 import { newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
@@ -387,6 +389,20 @@ test.each([
 
   for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, land: live.land, materials: live.materials });
   expect(saved.get("save")).toMatchObject({ farm: { version: 7, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
+  expect(saved.get("save-before-version-7")).toEqual(before);
+});
+
+test("a version 7 farm that opening changes leaves the kept version 6 save as it was", async () => {
+  const before = { farm: SAVED_IN_P4, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  const live = upgradeFarm(SAVED_IN_P4);
+  // What a later obstacle, or a board that moves, makes of a live version 7 farm: a wall where the notice board stands.
+  const covered = { ...live, structures: [{ id: 999, kind: "wall", square: squareAt(NOTICE_BOARD) ?? -1, hp: 100, cooldown: 0 }] };
+  saved.set("save", { ...before, farm: covered });
+  saved.set("save-before-version-7", before);
+
+  farm = await boot();
+
+  expect((farm as unknown as { world: World }).world.farm).toMatchObject({ structures: [], walls: live.walls + 1 });
   expect(saved.get("save-before-version-7")).toEqual(before);
 });
 
