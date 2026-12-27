@@ -1,3 +1,4 @@
+import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
 import { type EntranceId, zoneOfTile } from "./world";
@@ -490,7 +491,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 6;
+  readonly version: 7;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -562,6 +563,8 @@ export interface Farm {
   readonly takingSpecial: boolean;
   /** Streak rewards given so far, so the next one is the next in turn. */
   readonly rewards: number;
+  /** What the farm has counted, met and bettered. See book.ts. */
+  readonly book: Book;
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -918,7 +921,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 6,
+    version: 7,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -958,6 +961,7 @@ function unfoundFarm(seed: number): Farm {
     report: EMPTY_REPORT,
     bell: null,
     ...PHASE_4_START,
+    book: NEW_BOOK,
     nextId: 1,
     random,
   };

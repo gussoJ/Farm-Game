@@ -1,3 +1,5 @@
+import { type Book, NEW_BOOK, NEW_NIGHT } from "./book";
+import { ownedFirsts } from "./counting";
 import { orderFor } from "./economy";
 import { endNight } from "./phases";
 import {
@@ -181,7 +183,7 @@ type Phase4Field = keyof typeof PHASE_4_START;
  * Never change this, and when Farm changes again, write the old fields out here.
  */
 interface FarmV5
-  extends Omit<Farm, "version" | Phase4Field | "seeds" | "crops" | "byproducts" | "second" | "fine" | "order" | "crate" | "tiles"> {
+  extends Omit<FarmV6, "version" | Phase4Field | "seeds" | "crops" | "byproducts" | "second" | "fine" | "order" | "crate" | "tiles"> {
   readonly version: 5;
   readonly seeds: Readonly<Record<OldCrop | DefenseId, number>>;
   readonly crops: OldCounts;
@@ -193,8 +195,24 @@ interface FarmV5
   readonly tiles: readonly Omit<Tile, "overgrown">[];
 }
 
+/** What phase 4 saved: everything but the book. Never change this, and when Farm changes again, write the old fields out here. */
+type FarmV6 = Omit<Farm, "version" | "book"> & { readonly version: 6 };
+
+/** What a save proves: a night for every day before this one, and a first, dated today, for all the farm owns. Nothing else was counted. */
+function provenBook(old: FarmV6): Book {
+  const firsts = Object.fromEntries(ownedFirsts(old).map((name) => [name, old.day]));
+  // A farm saved at night counts the rest of that night from the crops still standing.
+  const crops = old.phase === "night" ? old.tiles.filter((tile) => tile.crop).length : 0;
+  return { ...NEW_BOOK, nights: old.day - 1, firsts, night: { ...NEW_NIGHT, crops } };
+}
+
+/** The book of phase 5. Counting starts here. */
+function fromV6(old: FarmV6): Farm {
+  return { ...old, version: 7, book: provenBook(old) };
+}
+
 /** Land, materials, blueprints, gear and the rest of phase 4 start empty; the new plots start as on a new farm. */
-function fromV5(old: FarmV5): Farm {
+function fromV5(old: FarmV5): FarmV6 {
   return {
     ...old,
     ...PHASE_4_START,
@@ -257,7 +275,7 @@ function fromV4(old: FarmV4): FarmV5 {
 }
 
 /** The bigger world: four plots, things built moved onto the new grid, and a farm saved at night wakes up the next morning. */
-function fromV3(old: FarmV3): Farm {
+function fromV3(old: FarmV3): FarmV6 {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report } = old;
   const farm: Farm = {
     ...newFarm(old.random),
@@ -274,8 +292,8 @@ function fromV3(old: FarmV3): Farm {
     nextId: old.nextId,
     random: old.random,
   };
-  if (phase !== "night") return farm;
-  return endNight({ farm, players: [], shots: [], events: [] }, 0).farm;
+  const woken = phase === "night" ? endNight({ farm, players: [], shots: [], events: [] }, 0).farm : farm;
+  return { ...woken, version: 6 };
 }
 
 function withPhase2(farm: Farm): Farm {
@@ -295,11 +313,12 @@ function withPhase2(farm: Farm): Farm {
 export function upgradeFarm(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
   // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs. Phase 3 and 4 saves may lack them too.
-  if (version === 6) return withPhase2(saved as Farm);
-  if (version === 5) return withPhase2(fromV5(saved as FarmV5));
-  if (version === 4) return withPhase2(fromV5(fromV4(saved as FarmV4)));
-  if (version === 3) return withPhase2(fromV3(saved as FarmV3));
-  if (version === 2) return withPhase2(fromV3(fromV2(saved as FarmV2)));
-  if (version === 1) return withPhase2(fromV3(fromV2(fromV1(saved as FarmV1))));
+  if (version === 7) return withPhase2(saved as Farm);
+  if (version === 6) return withPhase2(fromV6(saved as FarmV6));
+  if (version === 5) return withPhase2(fromV6(fromV5(saved as FarmV5)));
+  if (version === 4) return withPhase2(fromV6(fromV5(fromV4(saved as FarmV4))));
+  if (version === 3) return withPhase2(fromV6(fromV3(saved as FarmV3)));
+  if (version === 2) return withPhase2(fromV6(fromV3(fromV2(saved as FarmV2))));
+  if (version === 1) return withPhase2(fromV6(fromV3(fromV2(fromV1(saved as FarmV1)))));
   throw new Error(`Unknown save version ${String(version)}`);
 }
