@@ -143,13 +143,24 @@
 }
 #book-stars li {
   display: grid;
-  grid-template-columns: 1.375rem 1fr;
+  grid-template-columns: 1.625rem 1fr;
   align-items: center;
   gap: 0 10px;
   font-weight: 700;
 }
+/* The same brass star the morning sign sets into its sockets, and its outline for one missed. */
 #book-stars svg {
   grid-row: 1 / 3;
+  width: 1.625rem;
+  height: 1.625rem;
+  fill: var(--gold);
+  stroke: #b9791c;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+#book-stars .unset svg {
+  fill: none;
+  stroke: currentColor;
 }
 #book-stars small {
   grid-column: 2;

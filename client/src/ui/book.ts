@@ -16,26 +16,26 @@ function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, text = "", clas
   return made;
 }
 
-/** The rosette a full order earns, here for a best and for a star. */
-function rosette(): SVGElement {
+/** One of the page's own drawings: the rosette a full order earns for a best, the morning sign's star for a star. */
+function drawing(symbol: "rosette" | "star"): SVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("viewBox", "0 0 32 40");
+  svg.setAttribute("viewBox", symbol === "star" ? "0 0 32 32" : "0 0 32 40");
   const use = document.createElementNS(SVG, "use");
-  use.setAttribute("href", "#i-rosette");
+  use.setAttribute("href", `#i-${symbol}`);
   svg.append(use);
   return svg;
 }
 
 function bestItem({ label, value, day }: ReturnType<typeof bestLines>[number]): HTMLElement {
   const item = make("li", "", value === null ? "unset" : "");
-  item.append(rosette(), make("span", label), make("strong", value ?? "Not set yet"), make("small", day ?? ""));
+  item.append(drawing("rosette"), make("span", label), make("strong", value ?? "Not set yet"), make("small", day ?? ""));
   return item;
 }
 
 function starItem({ name, earned }: NonNullable<ReturnType<typeof starsLastNight>>[number]): HTMLElement {
   const item = make("li", "", earned ? "" : "unset");
-  item.append(rosette(), make("span", name), make("small", earned ? "Earned" : "Missed"));
+  item.append(drawing("star"), make("span", name), make("small", earned ? "Earned" : "Missed"));
   return item;
 }
 
