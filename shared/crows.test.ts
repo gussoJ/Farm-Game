@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import { mostValuable } from "./crows";
 import { tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
+import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
+import { queenAt } from "./squads";
 import { EMPTY_TILE, type Crow, type Gun, type Player, type Tile, type World } from "./state";
 import { aCrow, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROW, PLAYER_MAX_HP, TICK_HZ } from "./tuning";
@@ -27,25 +29,59 @@ const crowIn = (world: World): Crow => {
   if (!crow) throw new Error("no crow");
   return crow;
 };
-const hit = (world: World) => ({ ...world, farm: strikeEnemy(world.farm, world.players, crowIn(world).id, { gun: SEED, angle: 0, slot: 0 }).farm });
+const scared = (world: World, id: number) => ({ ...world, farm: strikeEnemy(world.farm, world.players, id, { gun: SEED, angle: 0, slot: 0 }).farm });
+const hit = (world: World) => scared(world, crowIn(world).id);
+/** Done circling: it chooses its crop on the next tick. */
+const ready = (changes: Partial<Crow> = {}) => aCrow({ x: CROW.circleRadius, z: 0, act: "circle", since: CROW.circleSeconds, hp: 100, ...changes });
+const raided = (crows: readonly Crow[], tiles: readonly Tile[], random: number) => testWorld({ farm: { ...QUIET_NIGHT, tiles, crows, random }, one: away, two: away });
+const tick = (world: World) => stepWorld({ ...world, events: [] }, 1 / TICK_HZ);
+/** Which crow marked which crop in this tick. */
+function marked(world: World): { readonly id: number; readonly tile: number } {
+  const [event] = world.events.flatMap((each) => (each.type === "marked" ? [each] : []));
+  if (!event) throw new Error("no crow marked a crop");
+  return event;
+}
+/** Plays on until a crow marks a crop. */
+function untilMarked(start: World): World {
+  let world = tick(start);
+  for (let ticks = 0; ticks < 20 * TICK_HZ && !world.events.some((event) => event.type === "marked"); ticks += 1) world = tick(world);
+  return world;
+}
+const cropsOn = (...planted: readonly number[]) => bareFarm().tiles.map((tile, index) => (planted.includes(index) ? carrot : tile));
+const SEEDS = Array.from({ length: 200 }, (_, seed) => seed * 7919 + 1);
+/** Two crows take turns: the one that marked is scared off, and the other is round again. Says who went for what, turn by turn. */
+function turns(tiles: readonly Tile[], seed: number, count: number): readonly { readonly id: number; readonly tile: number }[] {
+  const went: { readonly id: number; readonly tile: number }[] = [];
+  let world = raided([ready({ id: 2 }), ready({ id: 5, x: -CROW.circleRadius })], tiles, seed);
+  for (let turn = 0; turn < count; turn += 1) {
+    world = tick(world);
+    const { id } = marked(world);
+    went.push(marked(world));
+    const crows = scared(world, id).farm.crows.map((crow) => (crow.id === id ? crow : ready({ id: crow.id, x: crow.x, last: crow.last })));
+    world = { ...world, farm: { ...world.farm, crows } };
+  }
+  return went;
+}
 
 describe("a crow", () => {
-  test("picks the crop worth most: its price times how far it has grown", () => {
+  test("the crop worth most is the one whose price times how far it has grown is highest", () => {
     expect(mostValuable({ tiles: field })).toBe(9);
     expect(mostValuable(bareFarm())).toBeNull();
   });
 
-  test("arrives, circles, marks the best crop, dives, pecks, and carries it off the farm", () => {
+  test("arrives, circles, marks a crop, dives, pecks, and carries it off the farm", () => {
     const frames = film(haunted({}), 30);
     const events = frames.flatMap((frame) => frame.events);
     const acts = [...new Set(frames.flatMap((frame) => frame.farm.crows.map((crow) => crow.act)))];
 
     expect(acts).toEqual(["arrive", "circle", "mark", "dive", "peck", "carry"]);
     expect(events.map((event) => event.type).filter((type) => ["marked", "dived", "stole", "escaped"].includes(type))).toEqual(["marked", "dived", "stole", "escaped"]);
-    expect(events).toContainEqual({ type: "marked", id: 2, tile: 9 });
+    const { tile } = marked({ ...haunted({}), events });
+    expect([0, 9]).toContain(tile);
+    expect(events).toContainEqual(expect.objectContaining({ type: "stole", id: 2, tile }));
     const last = frames.at(-1) ?? frames[0];
     expect(last?.farm).toMatchObject({ crows: [], report: { eaten: 1 } });
-    expect(last?.farm.tiles[9]?.crop).toBeNull();
+    expect(last?.farm.tiles[tile]?.crop).toBeNull();
   });
 
   test("marks its crop well before it dives, so there is time to react", () => {
@@ -98,6 +134,83 @@ describe("a crow", () => {
     const after = run(haunted({}, away, bareFarm().tiles), 20);
 
     expect(after.farm.crows).toEqual([]);
+  });
+});
+
+describe("a crow choosing its crop", () => {
+  test("takes any crop of a small field, each about as often as the next, whatever it is worth", () => {
+    const tiles = field.map((tile, index) => (index === 3 || index === 6 ? carrot : tile));
+
+    const chosen = SEEDS.map((seed) => marked(tick(raided([ready()], tiles, seed))).tile);
+
+    for (const tile of [0, 3, 6, 9]) expect(chosen.filter((each) => each === tile).length).toBeGreaterThan(SEEDS.length / 8);
+  });
+
+  test("chooses the same crop for the same farm and seed, and moves the farm's random number on", () => {
+    const start = raided([ready()], cropsOn(0, 3, 6, 9), 42);
+
+    const [once, again] = [tick(start), tick(start)];
+
+    expect(marked(once).tile).toBe(marked(again).tile);
+    expect(once.farm.random).toBe(nextRandom(42)[1]);
+  });
+
+  test("scared off a crop, comes back for another one", () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const first = untilMarked(raided([aCrow({ x: -15, z: 0, hp: 100 })], field, seed));
+      const second = untilMarked(hit(first));
+
+      expect(crowIn(hit(first))).toMatchObject({ act: "flee", target: null });
+      expect(marked(second).tile).not.toBe(marked(first).tile);
+    }
+  });
+
+  test("whose crop was picked from under it, goes for another one", () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const first = untilMarked(raided([aCrow({ x: -15, z: 0 })], cropsOn(0, 4, 9), seed));
+      const { tile } = marked(first);
+      // Planted again at once, so only the crow's memory keeps it off this tile.
+      const picked = tick({ ...first, farm: { ...first.farm, tiles: first.farm.tiles.map((each, index) => (index === tile ? EMPTY_TILE : each)) } });
+      const second = untilMarked({ ...picked, farm: { ...picked.farm, tiles: cropsOn(0, 4, 9) } });
+
+      expect(crowIn(picked)).toMatchObject({ act: "circle", target: null });
+      expect(marked(second).tile).not.toBe(tile);
+    }
+  });
+
+  test("two crows never go for one crop while two crops stand", () => {
+    for (const seed of SEEDS) {
+      const went = new Map<number, number>();
+      for (const { id, tile } of turns(field, seed, 6)) {
+        went.set(id, tile);
+        expect(new Set(went.values()).size).toBe(went.size);
+      }
+      expect(went.size).toBe(2);
+    }
+  });
+
+  test("with three crops and two crows, each comes back for a crop neither went for last", () => {
+    for (const seed of SEEDS) {
+      const went = new Map<number, number>();
+      for (const { id, tile } of turns(cropsOn(0, 4, 9), seed, 6)) {
+        expect([...went.values()]).not.toContain(tile);
+        went.set(id, tile);
+      }
+    }
+  });
+
+  test("still takes the last crop left, though it went for it before and another crow did too", () => {
+    for (const seed of SEEDS.slice(0, 20)) {
+      const crows = [ready({ id: 2, last: 9 }), aCrow({ id: 5, act: "flee", last: 9 })];
+
+      expect(marked(tick(raided(crows, cropsOn(9), seed)))).toEqual(expect.objectContaining({ id: 2, tile: 9 }));
+    }
+  });
+
+  test("leaves the crops the Magpie Queen has marked to her, while another stands", () => {
+    const queen = { ...queenAt(7, { x: -CROW.circleRadius, z: 0 }, CROW.height), act: "call" as const, target: 0, marks: [0, 9] };
+
+    for (const seed of SEEDS) expect(marked(tick(raided([queen, ready()], cropsOn(0, 4, 9), seed))).tile).toBe(4);
   });
 });
 

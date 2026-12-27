@@ -2,7 +2,7 @@ import { tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type Axis, type MoveInput, type Point } from "../../../shared/state";
 
-/** How far a slug lunges, and how wide its lane is, in meters. Read from the telegraph, as a player would. */
+/** How far a slug lunges, and how wide, in meters. No lane is drawn for it: the bot reads the slug rearing up, as a player would. */
 const LUNGE_LENGTH = 3;
 const LUNGE_HALF_WIDTH = 0.6;
 /** How wide a crow's dive is, in meters. */

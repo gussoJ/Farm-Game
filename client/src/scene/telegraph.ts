@@ -1,15 +1,13 @@
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { tileCenter } from "../../../shared/field";
-import { strikeOf } from "../../../shared/slugs";
-import type { CrowAct, Point, Slug, SlugAct } from "../../../shared/state";
+import type { CrowAct, Point } from "../../../shared/state";
 import { QUEEN } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
-import { CROW_ATTACK, SLUG_ATTACK } from "./attacks";
+import { CROW_ATTACK } from "./attacks";
 import type { CrowState } from "./crows";
 import { BEETLE_ATTACK, type BeetleAct, type BeetleState, CLOD_RING, type Lob, NO_PHASE2, type Phase2State, SPITTER_ATTACK } from "./phase2";
-import type { SlugState } from "./slugs";
 
-/** Room for every lane and ring at once: one lane per slug, and a lane and a ring per crow. */
+/** Room for every lane and ring at once: a line and a ring per crow, and the beetles' and thrown things' own. */
 const CAPACITY = 40;
 /** Just above the furrows, in meters. */
 const HEIGHT = 0.2;
@@ -30,22 +28,6 @@ export interface Warning {
 
 const UP = new Vector3(0, 1, 0);
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-/** A slug as the rules send it: whether it leaps, and whether this is its second try. */
-export type Striking = SlugState & Partial<Pick<Slug, "again" | "lunges">>;
-
-/** Seconds of the windup and of the lunge or leap. */
-interface Timing {
-  readonly windup: number;
-  readonly seconds: number;
-}
-
-/** What a slug's lane looks like in this act, if it shows. */
-export function slugWarning(act: SlugAct, since: number, { windup, seconds }: Timing = { windup: SLUG_ATTACK.windup, seconds: SLUG_ATTACK.lunge }): Warning | null {
-  if (act === "windup") return { fill: clamp(since / windup), strength: 1 };
-  if (act === "lunge") return { fill: 1, strength: 1 - clamp(since / seconds) };
-  return null;
-}
 
 /** What a beetle shows: a long lane while it scrapes and charges, a wide ring around it while its shell is up. */
 export function beetleWarning(act: BeetleAct, since: number): (Warning & { readonly shape: "lane" | "ring" }) | null {
@@ -130,7 +112,7 @@ interface Mark {
   seen: boolean;
 }
 
-/** Warm red shapes on the ground that fill up until an enemy's attack lands: a lane for a slug's lunge, a line and a ring for a crow's dive. One draw for all. */
+/** Warm red shapes on the ground that fill up until an enemy's attack lands: a line and a ring for a crow's dive, a lane for a beetle's charge. A slug shows none: it rears up. One draw for all. */
 export function createTelegraphs() {
   const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0);
   const looks = new InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4).setUsage(DynamicDrawUsage);
@@ -162,7 +144,7 @@ export function createTelegraphs() {
     return since;
   }
 
-  /** The shape follows its attacker only until it is full, so a lunge or dive goes where it showed. */
+  /** The shape follows its attacker only until it is full, so a charge or dive goes where it showed. */
   function show(id: string, warning: Warning, from: Point, to: Point, shape: Mark["shape"], width: number): void {
     let mark = marks.get(id);
     if (!mark) {
@@ -184,13 +166,6 @@ export function createTelegraphs() {
     looks.setXYZW(mesh.count, fill, length, width, strength);
     kinds.setX(mesh.count, kind);
     mesh.count += 1;
-  }
-
-  /** The lane is as long as this slug's own strike: a short lunge, or a bold slug's leap. */
-  function slugLane(state: Striking, seconds: number): void {
-    const strike = strikeOf(state);
-    const warning = slugWarning(state.act, clockOf(`slug${state.id}${state.again ? "again" : ""}`, state.act, state.since, seconds), strike);
-    if (warning) lane(`slug${state.id}`, warning, state, strike.meters, SLUG_ATTACK.radius * 2);
   }
 
   /** A lane from just behind `state`, `reach` meters past its own width along its angle. */
@@ -237,9 +212,8 @@ export function createTelegraphs() {
 
   return {
     mesh,
-    update(slugs: readonly Striking[], crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2): void {
+    update(crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2): void {
       for (const mark of marks.values()) mark.seen = false;
-      for (const slug of slugs) slugLane(slug, seconds);
       for (const crow of crows) crowLine(crow, seconds);
       for (const beetle of more.beetles) beetleMark(beetle, seconds);
       for (const glob of more.globs) landing("glob", glob, SPITTER_ATTACK.ring);

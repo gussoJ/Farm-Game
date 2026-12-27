@@ -279,6 +279,8 @@ export interface Crow extends Point, Afflicted {
   readonly angle: number;
   /** The tile it has picked, from "mark" on. */
   readonly target: number | null;
+  /** The tile it went for last, kept when it is scared off or loses its crop, so it and the other crows choose another. Left out means none yet. */
+  readonly last?: number;
   /** What it stole. Shot down, it drops this and the players get it. */
   readonly loot: CropId | null;
   /** Times it was scared off before it could steal. */

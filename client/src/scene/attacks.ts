@@ -1,12 +1,10 @@
 import { CROW, SLUG } from "../../../shared/tuning";
 
-/** A slug's attack, read from the real rules so the drawn lane is exactly as long, wide and quick as the one that hurts. */
+/** A slug's attack, read from the real rules so its rearing up and its strike are drawn exactly as quick as the one that hurts. */
 export const SLUG_ATTACK = {
   windup: SLUG.windupSeconds,
   lock: SLUG.aimSeconds,
-  reach: SLUG.lungeMeters,
   lunge: SLUG.lungeSeconds,
-  radius: SLUG.lungeRadius,
   recover: SLUG.recoverSeconds,
   hurt: SLUG.hurtSeconds,
   retreat: SLUG.retreatSeconds,

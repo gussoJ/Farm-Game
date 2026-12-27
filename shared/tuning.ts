@@ -477,8 +477,10 @@ export const SLOWED_SPEED = 0.45;
 
 // --- Pumpkin Walls ---
 export const WALL = {
-  /** Whole crops per wall. */
+  /** Whole crops for one go at the workbench. */
   cost: { pumpkin: 1 },
+  /** Walls one go at the workbench makes. */
+  perPumpkin: 3,
   hp: 100,
   /** Health one slug chews off each second. */
   chewDamage: 8,

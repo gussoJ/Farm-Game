@@ -35,10 +35,11 @@ describe("the workbench", () => {
     expect(applyAction(now, 0, craft(weapon))).toBe(now);
   });
 
-  test("makes one wall from one pumpkin", () => {
-    const after = applyAction(testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: 1, mushroom: 0 } }, one: atBench }), 0, craft("wall"));
+  test("makes three walls from one pumpkin, on top of those that wait to be placed", () => {
+    const after = applyAction(testWorld({ farm: { walls: 2, crops: { ...NO_CROPS, pumpkin: 1, mushroom: 0 } }, one: atBench }), 0, craft("wall"));
 
-    expect(after.farm).toMatchObject({ walls: 1, crops: { pumpkin: 1 - WALL.cost.pumpkin, mushroom: 0 } });
+    expect(WALL.perPumpkin).toBe(3);
+    expect(after.farm).toMatchObject({ walls: 2 + 3, crops: { pumpkin: 1 - WALL.cost.pumpkin, mushroom: 0 } });
     expect(applyAction(after, 0, craft("wall"))).toBe(after);
   });
 
