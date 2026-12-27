@@ -59,19 +59,24 @@
   scrollbar-width: thin;
   scrollbar-color: var(--enamel-lit) transparent;
 }
-/* While more of the column lies below, its bottom edge fades out; at the end, and where all of it fits, nothing does. */
+/* While more of the column, or of a shelf, lies below, its bottom edge fades out; at the end, and where all of it fits, nothing does. */
 @media (min-width: 50.01em) {
-  #ledger::after {
+  #ledger::after,
+  #morning .shelf::after {
     content: "";
     position: sticky;
     bottom: 0;
     height: 0;
-    margin-top: calc(-1 * var(--gap));
+    margin-top: calc(-1 * var(--gap, 0px));
     box-shadow: 0 0 20px 22px var(--enamel);
     opacity: 0;
     pointer-events: none;
     animation: more-below linear both;
     animation-timeline: scroll(nearest block);
+  }
+  #morning .shelf::after {
+    grid-column: 1 / -1;
+    box-shadow: 0 0 20px 22px var(--enamel-deep);
   }
 }
 @keyframes more-below {
