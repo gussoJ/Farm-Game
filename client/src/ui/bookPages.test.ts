@@ -116,7 +116,7 @@ describe("the book's field and kitchen page", () => {
     const owned = entriesOf(["blueprint", "gear"], book({ firsts: { "blueprint.bigPot": 6, "gear.light": 8 } }), 9);
 
     expect(owned.slice(0, 2)).toEqual([
-      { icon: "blueprint-bigPot", name: "Big Pot", lines: ["For the Kitchen", "A stove cooks two dishes of a kind at once.", "Yours since day 6"], stamp: null, opened: null },
+      { icon: "blueprint-bigPot", name: "Big Pot", lines: ["For the Kitchen", "A stove cooks two of a dish together.", "Yours since day 6"], stamp: null, opened: null },
       { icon: "boots-light", name: "Light Boots", lines: ["Walk 8% faster.", "Yours since day 8"], stamp: null, opened: null },
     ]);
     expect(owned).toHaveLength(2 + NEXT_SHOWN);
