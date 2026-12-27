@@ -1,10 +1,12 @@
 // Picking: no aim needed, ripe crops in reach come one after another while E is held, a quick run climbs a scale,
 // and a row of three or more of the same crop comes up together.
 import { isReady } from "./field";
+import { stepClearing, stopClearing } from "./land";
 import { store } from "./quality";
+import { wears } from "./workshop";
 import { cleared, qualityOf } from "./soil";
 import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
-import { CROPS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL, TILE_REACH } from "./tuning";
+import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL, TILE_REACH } from "./tuning";
 import { tileCenter } from "./world";
 
 function canReach(player: Player, tile: number): boolean {
@@ -43,7 +45,9 @@ function pickOne(world: World, slot: Slot, tile: number, note: number): World {
   const quality = qualityOf(here);
   const count = surprise === "twin" ? 2 : 1;
   const extra = (note + 1) % PICK.extraEvery === 0 ? 1 : 0;
-  const byproduct = CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) + extra;
+  // The ammo belt gets half again from every harvest of whoever wears it.
+  const belt = wears(farm, "ammo") ? GEAR_EFFECTS.ammoShare : 1;
+  const byproduct = Math.round(CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) * belt) + extra;
   const soil = here.last === crop ? Math.max(0, here.soil - SOIL.tired) : here.soil;
   const event: GameEvent = { type: "harvested", slot, tile, crop, quality, count, extra, note, surprise };
   return {
@@ -96,8 +100,9 @@ export function forgetPicker(world: World, slot: Slot): World {
 
 /** E let go. The streak stays for a moment, for a quick press on the next crop. */
 export function stopPicking(world: World, slot: Slot): World {
-  const picker = world.farm.pickers.find((each) => each.slot === slot);
-  return picker?.holding ? withPicker(world, { ...picker, holding: false }) : world;
+  const released = stopClearing(world, slot);
+  const picker = released.farm.pickers.find((each) => each.slot === slot);
+  return picker?.holding ? withPicker(released, { ...picker, holding: false }) : released;
 }
 
 /** Each tick: a waiting press, or whoever holds E, picks the next ripe crop in reach when it is time; old streaks run out. */
@@ -116,5 +121,5 @@ export function stepPickers(world: World, seconds: number): World {
     const done = { ...picker, queued: null };
     // The tops go to the picker's own ammunition.
     return next === null ? withPicker(now, done) : asSeat(withPicker(now, done), player.slot, (seated) => harvestAt(seated, player.slot, next));
-  }, world);
+  }, stepClearing(world, seconds));
 }

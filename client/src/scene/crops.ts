@@ -8,7 +8,7 @@ import type { Outlined } from "./glow";
 
 const CROP_IDS = Object.keys(CROPS) as readonly CropId[];
 const STAGES: readonly GrowthStage[] = [1, 2, 3, 4];
-const MODEL: Readonly<Record<CropId, string>> = { carrot: "Carrot", tomato: "Tomato", pumpkin: "Pumpkin" };
+const MODEL: Readonly<Record<CropId, string>> = { carrot: "Carrot", tomato: "Tomato", pumpkin: "Pumpkin", mushroom: "Mushroom" };
 
 interface Look {
   readonly scale: number;
@@ -20,6 +20,7 @@ export const LOOK: Readonly<Record<CropId, Readonly<Record<GrowthStage, Look>>>>
   carrot: { 1: { scale: 1, lift: 0.04 }, 2: { scale: 3.1, lift: 0.05 }, 3: { scale: 2.3, lift: 0.06 }, 4: { scale: 1.5, lift: 0.26 } },
   tomato: { 1: { scale: 2.5, lift: 0.04 }, 2: { scale: 1.05, lift: 0.04 }, 3: { scale: 0.8, lift: 0.04 }, 4: { scale: 0.88, lift: 0.04 } },
   pumpkin: { 1: { scale: 1.1, lift: 0.04 }, 2: { scale: 1.35, lift: 0.06 }, 3: { scale: 1.15, lift: 0.08 }, 4: { scale: 1.05, lift: 0.09 } },
+  mushroom: { 1: { scale: 1.3, lift: 0.04 }, 2: { scale: 1.3, lift: 0.04 }, 3: { scale: 1.25, lift: 0.04 }, 4: { scale: 1.2, lift: 0.04 } },
 };
 
 /** Every plant on the field, one draw per kind and stage in use. Filled afresh each frame. */
@@ -32,7 +33,8 @@ export function createCrops(models: Models, time: { value: number }) {
         const shared = withLooks(models.prop(`${MODEL[crop]}_${stage}`), FIELD_COLUMNS * FIELD_ROWS);
         const mesh = new InstancedMesh(shared.geometry, cropMaterial(shared.geometry, time), FIELD_COLUMNS * FIELD_ROWS);
         looks.set(mesh, shared.looks);
-        mesh.castShadow = true;
+        // Mushrooms sit low in the shade of the trees, and their shadows would cost a draw for each stage.
+        mesh.castShadow = crop !== "mushroom";
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);

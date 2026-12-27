@@ -1,14 +1,15 @@
 import { expect, test } from "vitest";
+import { zoneOfTile } from "./world";
 import { type Action, applyAction } from "./actions";
 import { squareAt, tileCenter } from "./field";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, seatFarm, type World } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
-  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0 } },
+  farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
   players: [{ ...newPlayer(0, "One"), tool: "shooter" }, newPlayer(1, "Two")],
   shots: [],
   events: [],
@@ -38,11 +39,12 @@ test("a client that only gets the differences always matches the server, through
   let view = viewOf(start, 0);
   const seen = new Set<string>();
   const ticks = (DUSK_SECONDS + NIGHT_SECONDS + 5) * TICK_HZ;
+  const homeTiles = start.farm.tiles.filter((_, index) => zoneOfTile(index) === "home").length;
 
   for (let tick = 1; tick <= ticks; tick += 1) {
     const before = { ...world, events: [] };
     world = before;
-    const tile = Math.floor(tick / 2) % world.farm.tiles.length;
+    const tile = Math.floor(tick / 2) % homeTiles;
     // Player 1 hops between tiles planting and watering, and shoots at the nearest slug. Player 2 wanders.
     world = { ...world, players: world.players.map((each) => (each.slot === 0 ? { ...each, ...tileCenter(tile) } : each)) };
     world = applyAction(world, 0, tick % 2 ? { type: "use", tool: "seeds", tile, crop: "carrot" } : { type: "use", tool: "can", tile });
@@ -103,7 +105,7 @@ test("a whole day of cooking reaches the client too, with stoves never more than
   const kitchen = { x: (board.x + stoves[0].x) / 2, z: board.z + 0.9 };
   let world: World = {
     ...start,
-    farm: { ...start.farm, phase: "day", secondsLeft: DAY_SECONDS, crops: { carrot: 40, tomato: 0, pumpkin: 0 } },
+    farm: { ...start.farm, phase: "day", secondsLeft: DAY_SECONDS, crops: { carrot: 40, tomato: 0, pumpkin: 0, mushroom: 0 } },
     players: [
       { ...newPlayer(0, "Cook"), ...kitchen },
       { ...newPlayer(1, "Runner"), x: stoves[0].x, z: stoves[0].z + 0.9 },
@@ -144,9 +146,9 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
     farm: {
       ...start.farm,
       day: 12,
-      byproducts: { carrot: 500, tomato: 500, pumpkin: 500 },
+      byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
-      second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1 },
+      second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1, outfit: NO_OUTFIT },
       tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
@@ -191,7 +193,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
 test("buying, crafting and sprinkling reach the client as well", () => {
   const morning: World = {
     ...start,
-    farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, crops: { carrot: 9, tomato: 9, pumpkin: 9 } },
+    farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 } },
     players: start.players.map((player) => ({ ...player, x: WORKBENCH.x, z: WORKBENCH.z + 1 })),
   };
   const actions: readonly Action[] = [
@@ -310,3 +312,32 @@ test("watering by the second seat sends no header while only the first seat has 
   expect(diff(before, after, 1)?.header).toBeUndefined();
 });
 
+test("blueprints and gear the second seat buys reach the client, and are that seat's only", () => {
+  const before: World = { ...start, farm: { ...start.farm, phase: "morning", secondsLeft: 0, money: 1000, materials: { slime: 9, feathers: 9, shell: 9 } } };
+
+  const after = applyAction(applyAction(before, 1, { type: "buyBlueprint", blueprint: "rapid" }), 1, { type: "buyGear", gear: "light" });
+  const view = applySnapshot(viewOf(before, 0), diff(before, after, 1) ?? { tick: 1 });
+
+  expect(seatFarm(view, 1).outfit).toEqual({ ...NO_OUTFIT, blueprints: ["rapid"], fitted: { ...NO_OUTFIT.fitted, shooter: "rapid" }, gear: ["light"], worn: { boots: "light", belt: null } });
+  expect(view.outfit).toEqual(NO_OUTFIT);
+});
+
+test("work by the second seat sends no header while its blueprints and gear stay as they were", () => {
+  const tiles = start.farm.tiles.map((_, index) => (index === 5 ? { ...EMPTY_TILE, crop: "carrot" as const } : EMPTY_TILE));
+  const geared = { ...NO_OUTFIT, gear: ["muddy" as const], worn: { boots: "muddy" as const, belt: null } };
+  const before = testWorld({ farm: { tiles, second: { ...start.farm.second, outfit: geared } }, two: tileCenter(5) });
+
+  const after = applyAction(before, 1, { type: "use", tool: "can", tile: 5 });
+
+  expect(after.farm.tiles[5]?.watered).toBe(true);
+  expect(diff(before, after, 1)?.header).toBeUndefined();
+});
+
+test("money still owed for the fine dishes in the crate reaches the client", () => {
+  const owed: World = { ...start, farm: { ...start.farm, crateBonus: 6 } };
+
+  const snapshot = diff(start, owed, 1);
+
+  expect(snapshot?.header?.crateBonus).toBe(6);
+  expect(applySnapshot(viewOf(start, 0), snapshot ?? { tick: 1 }).crateBonus).toBe(6);
+});

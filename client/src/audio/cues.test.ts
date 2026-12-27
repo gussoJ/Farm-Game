@@ -154,3 +154,22 @@ test("each find sounds like what it is", () => {
   expect(names({ type: "found", slot: 0, kind: "mushrooms", x: 0, z: 0 })).toEqual(["foundMushrooms"]);
   expect(names({ type: "found", slot: 0, kind: "crate", x: 0, z: 0 })).toEqual(["foundCrate"]);
 });
+
+test("what an enemy leaves sounds like what it is, and is heard from anywhere", () => {
+  const far = { ...ears, self: { x: 20, z: 20 } };
+  for (const [material, name] of [["slime", "gainedSlime"], ["feathers", "gainedFeathers"], ["shell", "gainedShell"]] as const) {
+    expect(first({ type: "gained", material, slot: null, x: -20, z: -20 }, far)).toMatchObject({ name, gain: 1 });
+  }
+});
+
+test("a cleared tile chimes only when seeds turn up", () => {
+  expect(names({ type: "clearedTile", slot: 0, tile: 80, seeds: null })).toEqual(["clearedTile"]);
+  expect(names({ type: "clearedTile", slot: 0, tile: 80, seeds: "tomato" })).toEqual(["clearedSeeds"]);
+});
+
+test("a barb, a mark, a sticky shell and a spring stock's throw each have their own sound", () => {
+  expect(names({ type: "bleeding", enemy: "slug", id: 1, seconds: 3, x: 0, z: 0 })).toEqual(["bleeding"]);
+  expect(names({ type: "tagged", enemy: "crow", id: 2, by: 0, seconds: 4, x: 0, z: 0 })).toEqual(["tagged"]);
+  expect(names({ type: "stuck", slot: 0, enemy: "beetle", id: 3, seconds: 1, x: 0, z: 0 })).toEqual(["stuck"]);
+  expect(names({ type: "thrown", slot: 0, angle: 0, meters: 2.5, x: 0, z: 0 })).toEqual(["thrown"]);
+});

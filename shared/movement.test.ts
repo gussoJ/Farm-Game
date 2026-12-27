@@ -43,7 +43,7 @@ describe("walking", () => {
   });
 
   test("stops at the edge of the farm", () => {
-    expect(walk({ x: FARM_HALF_SIZE, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBe(FARM_HALF_SIZE);
+    expect(walk({ x: FARM_HALF_SIZE - 1, z: 0 }, { x: 1, z: 0 }, PLAYER_SPEED, 1).x).toBeCloseTo(FARM_HALF_SIZE, 2);
   });
 
   test("slides along an obstacle instead of walking through it or sticking", () => {
@@ -129,6 +129,15 @@ describe("the dodge", () => {
     expect(halfway.x - OPEN.x).toBeGreaterThan(meters * 0.6);
     expect(after.x - OPEN.x).toBeCloseTo(meters);
     expect(after).toMatchObject({ roll: 0, moveSeq: 5, input: { x: 0, z: 0 } });
+  });
+
+  test("is a whole dodge even when a throw cut off by leaving was still marked", () => {
+    const back = applyAction(testWorld({ one: { ...OPEN, thrown: true } }), 0, roll);
+
+    const after = ticks(playerIn(back, 0), ROLL.ticks + 3);
+
+    expect(back.events).toEqual([{ type: "rolled", slot: 0 }]);
+    expect(after.x - OPEN.x).toBeCloseTo(meters);
   });
 
   test("costs stamina, and with too little nothing happens but the number counts", () => {

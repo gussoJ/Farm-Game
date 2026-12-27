@@ -63,8 +63,8 @@ function act(bot: FarmClient, body: Body, intent: Intent, view: View, self: Play
     body.aimed = next;
     send({ type: "aim", ...next });
   };
-  // A press is let go of on the next thought, unless the bot is reviving.
-  if (body.holding && intent.kind !== "revive") {
+  // A press is let go of on the next thought, unless the bot is reviving or clearing.
+  if (body.holding && intent.kind !== "revive" && intent.kind !== "keep") {
     body.holding = false;
     send(RELEASE);
   }
@@ -108,6 +108,9 @@ function run(intent: Intent, { move, hold, fire, aim, press, self }: Limbs): voi
       return;
     case "dodge":
       move(intent.way, intent.roll ? "roll" : "move");
+      return;
+    case "keep":
+      move(STAND);
       return;
     case "revive":
       move(wayTo(self, intent.partner));

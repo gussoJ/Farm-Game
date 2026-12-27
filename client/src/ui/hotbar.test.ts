@@ -8,7 +8,7 @@ const tech = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("what a key shows", () => {
-  const armed = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 3, pumpkin: 0 } });
+  const armed = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 3, pumpkin: 0, mushroom: 0 } });
 
   test("is the thing in hand, with the one that comes next first among the others", () => {
     expect(slotView("weapon", "crossbow", "crossbow", armed)).toEqual({ shown: "crossbow", others: ["mortar", "shooter"] });
@@ -24,7 +24,7 @@ describe("what a key shows", () => {
   });
 
   test("leaves out a crafted weapon that has run dry", () => {
-    const dry = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 0, pumpkin: 0 } });
+    const dry = viewWith({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 }, byproducts: { carrot: 3, tomato: 0, pumpkin: 0, mushroom: 0 } });
 
     expect(slotView("weapon", "shooter", null, dry)).toEqual({ shown: "shooter", others: ["crossbow"] });
   });
@@ -43,7 +43,7 @@ test("each weapon names its own ammo, and the Seed Shooter needs none", () => {
 });
 
 test("each weapon shows its own stock, and the Seed Shooter none", () => {
-  const byproducts = { carrot: 7, tomato: 0, pumpkin: 2 };
+  const byproducts = { carrot: 7, tomato: 0, pumpkin: 2, mushroom: 0 };
 
   expect(ammoIn("shooter", byproducts)).toEqual([]);
   expect(ammoIn("crossbow", byproducts)).toEqual([{ crop: "carrot", count: 7 }]);
@@ -51,7 +51,7 @@ test("each weapon shows its own stock, and the Seed Shooter none", () => {
 });
 
 test("labels say the level, the ammo and how much is left", () => {
-  const view = viewWith({ weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2 }, walls: 1, structures: [aStructure()] });
+  const view = viewWith({ weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2, mushroom: 0 }, walls: 1, structures: [aStructure()] });
 
   expect(labelFor("crossbow", view)).toBe("Carrot Crossbow, level 2. Shoots carrot tops, 7 left");
   expect(labelFor("shooter", view)).toBe("Seed Shooter. Never runs out");

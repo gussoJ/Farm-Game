@@ -3,7 +3,7 @@ import type { View } from "../../shared/snapshot";
 import { distance, type EnemyKind, nearest, type Player, type Point, type Weapon } from "../../shared/state";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
 import { clampToOpen, entranceById, isBuildableGround, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH } from "../../shared/tuning";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH, REVIVE_SECONDS } from "../../shared/tuning";
 import type { Job } from "./day";
 
 /** How far inside a way in the player waits, and builds, in meters. */
@@ -13,6 +13,8 @@ const WALLS_PER_WAY = 3;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
+/** How far in from a wall's square the player stands to build it, in meters: in reach with half a meter to spare, and off the square it would block. */
+const BUILD_FROM = 2;
 
 /** What the player needs to know of any enemy to choose one. */
 interface Enemy extends Point {
@@ -48,10 +50,11 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
     const square = wallSquares(view, way)[0];
     if (square === undefined) return null;
     const spot = squareCenter(square);
+    const step = INWARD[entranceById(way).side] ?? { x: 0, z: 0 };
     return {
       key: `wall ${way} ${square}`,
-      to: insideOf(way, INSIDE + 0.8),
-      near: BUILD_REACH - 1,
+      to: { x: spot.x + step.x * BUILD_FROM, z: spot.z + step.z * BUILD_FROM },
+      near: BUILD_REACH - BUILD_FROM - 0.5,
       act: async (hands) => {
         if (await hands.take("wall", "build")) await hands.click(spot);
       },
@@ -104,16 +107,19 @@ function standFor(me: Player, enemy: Point, range: number): Point {
   return clampToOpen({ x: me.x + (enemy.x - me.x) * share, z: me.z + (enemy.z - me.z) * share });
 }
 
+/** E is held this much longer than a revive takes, in milliseconds, since letting go early starts it over. */
+const REVIVE_SPARE_MS = 300;
+
 /** The one thing to do now at night, after dodging. Null means go wait at the next way in. */
 export function nightJob(view: View, me: Player, partner: Player | undefined): Job | null {
-  if (partner?.hp === 0) return { key: "revive", to: partner, near: REVIVE_REACH - 0.4, act: (hands) => hands.key("KeyE", 1500) };
+  if (partner?.hp === 0) return { key: "revive", to: partner, near: REVIVE_REACH - 0.4, act: (hands) => hands.key("KeyE", REVIVE_SECONDS * 1000 + REVIVE_SPARE_MS) };
   const all = enemiesOf(view);
   const staggered = nearest(me, all.filter((each) => (each.staggered ?? 0) > 0.3 && distance(each, me) < 6));
   if (staggered) return { key: `finish ${staggered.id}`, to: staggered, near: FINISH.reach - 0.5, act: (hands) => hands.key("KeyE", 80) };
   const target = [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
   if (!target) return null;
   const weapon = weaponFor(view, target, all, me);
-  const range = flightDistance(weapon, distance(me, target)) * 0.85;
+  const range = flightDistance(weapon, distance(me, target), view) * 0.85;
   // A beetle slams whoever stands close for long, so it is fought from further off.
   const keep = target.kind === "beetle" ? BEETLE.slamReach + 1 : 0;
   return {

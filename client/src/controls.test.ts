@@ -77,7 +77,7 @@ test("tool keys work, but not while paused or after the game is left", () => {
 });
 
 describe("on the farm", () => {
-  const armed = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0 } } as const;
+  const armed = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, walls: 1, crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } } as const;
   function play(one: Partial<Player> = {}, farm: Partial<Farm> = armed) {
     const world = testWorld({ farm, one });
     const all = setUp();
@@ -133,7 +133,7 @@ describe("on the farm", () => {
   });
 
   test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
-    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9 }, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } });
+    const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 }, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } });
     expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });
 
     keys.press("KeyQ");
@@ -274,7 +274,7 @@ describe("on the farm", () => {
     const { controls, frame, click, send } = play();
     controls.pick("crossbow");
     send.mockClear();
-    const dry = { byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+    const dry = { byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
     click();
 
     const shown = frame(1000, dry);

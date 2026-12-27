@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
 import { escape } from "./danger";
-import { dayJob, type Job, shop } from "./day";
+import { dayJob, type Job, shop, shopForSelf } from "./day";
 import { type Eyes, watch } from "./eyes";
 import { createHands, type Hands, sleep } from "./hands";
 import { duskJob, nightJob, waitSpot } from "./night";
@@ -185,7 +185,7 @@ async function ping(who: Player, pinged: Set<number>): Promise<void> {
   await who.hands.key("KeyF");
 }
 
-/** Buys one sensible thing, then says it is ready. */
+/** Buys one sensible thing for the farm and one for this player, then says it is ready. */
 async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>): Promise<string | null> {
   const ready = who.page.locator("#ready");
   if (who.eyes.me()?.ready || !(await ready.isVisible())) {
@@ -193,16 +193,22 @@ async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>)
     return null;
   }
   await who.hands.reaction();
-  // One shopper is enough: two would spend the farm's shared money twice on the same thing.
-  const bought = who.name === "ann" ? await shop(who.page, view) : null;
+  // One shopper is enough for the farm: two would spend its shared money twice on the same thing. Gear is each player's own.
+  const forFarm = who.name === "ann" ? await shop(who.page, view) : null;
+  const forSelf = await shopForSelf(who.page, who.name === "ann" ? "blueprint" : "wear");
+  const bought = [forFarm, forSelf].filter((each) => each !== null).join(" and ") || null;
   if (bought) await sleep(400);
   await ready.click();
   await sleep(500);
   return bought;
 }
 
+/** Each run's own folder under the one asked for, named by when it started, so a new run never overwrites an old one. */
+const runFolder = (out: string): string => `${out}/${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}`;
+
 test("play", async ({ browser }) => {
-  const options = readOptions();
+  const asked = readOptions();
+  const options = { ...asked, out: runFolder(asked.out) };
   mkdirSync(options.out, { recursive: true });
   const first = await arrive(browser, "Ann", options.pages === 1 ? "/?bot=1" : "/", "Create a farm", options, 1);
   const players = [first];
@@ -214,5 +220,5 @@ test("play", async ({ browser }) => {
   await Promise.all(players.map((each) => play(each, options)));
   const log = players.map(({ name, notes }) => `${name}, ${options.skill}, from day ${options.startDay}, seed ${options.seed}:\n${notes.summary()}`).join("\n\n");
   writeFileSync(`${options.out}/play-log.txt`, `${log}\n`);
-  process.stdout.write(`\n${log}\n`);
+  process.stdout.write(`\n${log}\n\nPictures and log: ${options.out}\n`);
 });

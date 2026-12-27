@@ -1,3 +1,4 @@
+import { isSowable } from "../../../shared/land";
 import type { Action } from "../../../shared/actions";
 import { isReady, isThirsty, tileAt, tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
@@ -32,7 +33,9 @@ export type Intent =
   | { readonly kind: "go"; readonly to: Point; readonly tool?: Tool; readonly then?: Action }
   | { readonly kind: "shoot"; readonly at: Point }
   | { readonly kind: "dodge"; readonly way: MoveInput; readonly roll: boolean }
-  | { readonly kind: "revive"; readonly partner: Point };
+  | { readonly kind: "revive"; readonly partner: Point }
+  /** Keep holding E where it is: clearing an overgrown tile takes a moment. */
+  | { readonly kind: "keep" };
 
 const front = (spot: Point): Point => ({ x: spot.x, z: spot.z + IN_FRONT });
 
@@ -87,6 +90,7 @@ function isPartners(partner: Player | undefined, index: number): boolean {
 /** Harvests, waters and sows near the partner, nearest first. While the partner cooks, anywhere in the field. */
 function farm(view: View, self: Player, partner: Player | undefined, partnerSowed: boolean): Intent | null {
   if (view.phase !== "day" && view.phase !== "dusk") return null;
+  if (view.clearing.some(({ slot }) => slot === self.slot)) return { kind: "keep" };
   const isCooking = partner !== undefined && view.phase === "day" && distance(partner, KITCHEN.board) <= KITCHEN_AWAY;
   const tiles = view.tiles
     .map((tile, index) => ({ ...tileCenter(index), tile, index }))
@@ -98,9 +102,11 @@ function farm(view: View, self: Player, partner: Player | undefined, partnerSowe
   if (thirsty) return { kind: "go", to: thirsty, tool: "can", then: { type: "use", tool: "can", tile: thirsty.index } };
   const tired = view.compost > 0 && nearest(self, tiles.filter(({ tile }) => tile.crop && !tile.composted && tile.soil < SOIL.most));
   if (tired) return { kind: "go", to: tired, tool: "seeds", then: { type: "use", tool: "seeds", tile: tired.index, crop: "compost" } };
-  const bare = nearest(self, tiles.filter(({ tile }) => !tile.crop && !tile.guard && seedToSow(view, partnerSowed)));
+  const bare = nearest(self, tiles.filter(({ tile, index }) => !tile.crop && !tile.guard && isSowable(view, tile, index) && seedToSow(view, partnerSowed)));
   const crop = bare && seedToSow(view, partnerSowed, bare.tile.last);
   if (bare && crop) return { kind: "go", to: bare, tool: "seeds", then: { type: "use", tool: "seeds", tile: bare.index, crop } };
+  const wild = view.phase === "day" && view.land.east && nearest(self, tiles.filter(({ tile }) => tile.overgrown));
+  if (wild) return { kind: "go", to: wild, then: { type: "interact", down: true, tile: wild.index, dish: null } };
   return spare(view, self, partner ?? self);
 }
 

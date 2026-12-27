@@ -1,8 +1,9 @@
-import { isOrderMet, sendVanOff, vanArrives, vanIsHere, welcomeVan } from "./economy";
+import { sendVanOff, vanIsHere, welcomeVan } from "./economy";
+import { passNoon } from "./orders";
 import { distance, type Farm, type Player, type World } from "./state";
-import { BELL_SECONDS, DAY_SECONDS, VAN_EARLY_SECONDS, WELL, WELL_REACH } from "./tuning";
+import { BELL_SECONDS, WELL, WELL_REACH } from "./tuning";
 
-/** The van settles the order once. After that it is gone for the day. */
+/** The van settles the order once, as the day ends. Farms saved under the early van can have it gone sooner. */
 export function vanHasLeft({ phase, report }: Pick<Farm, "phase" | "report">): boolean {
   return phase === "day" && report.orderMet !== null;
 }
@@ -25,15 +26,6 @@ function ring(world: World, seconds: number): World {
   return { ...world, players, farm: { ...farm, bell: null }, events: [...world.events, { type: "bellRung", slot }] };
 }
 
-/** A full order before the van's usual time calls it: it comes a few seconds later, pays in full and tips as usual. */
-function callVan(world: World): World {
-  const { farm } = world;
-  // Whole seconds, like every other count in the report.
-  const comes = Math.ceil(DAY_SECONDS - farm.secondsLeft + VAN_EARLY_SECONDS);
-  if (farm.phase !== "day" || vanIsHere(farm) || comes >= vanArrives(farm) || !isOrderMet(farm)) return world;
-  return { ...world, farm: { ...farm, report: { ...farm.report, vanComes: comes } } };
-}
-
 /** Everyone is ready for night: the van takes what is in the crate, paying if it had not come yet, and the clock ends the day on this same tick. */
 function endIfAllReady(world: World): World {
   if (world.farm.phase !== "day" || !world.players.every((player) => player.ready)) return world;
@@ -41,9 +33,8 @@ function endIfAllReady(world: World): World {
   return { ...settled, farm: { ...settled.farm, secondsLeft: 0 } };
 }
 
-/** The van leaves as soon as the whole order is in the crate, and the bell may be rung. */
+/** The van stays until the day ends, paying for every dish handed over, and the bell may be rung at any time. */
 export function stepDay(world: World, seconds: number): World {
-  const { farm } = world;
-  const isDone = vanIsHere(farm) && !vanHasLeft(farm) && isOrderMet(farm);
-  return endIfAllReady(ring(isDone ? sendVanOff(world) : callVan(world), seconds));
+  const farm = passNoon(world.farm);
+  return endIfAllReady(ring(farm === world.farm ? world : { ...world, farm }, seconds));
 }

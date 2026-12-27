@@ -1,12 +1,15 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DefenseId, DishId, GameEvent, SeedId, Slot, TechId } from "../../../shared/state";
+import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Material, SeedId, Slot, TechId } from "../../../shared/state";
 import { canBuyTech } from "../../../shared/tech";
-import { BIG_CAN_FACTOR, CAN_USES, CROPS, DEFENSES, DISHES, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
-import { CROP_NAMES, DISH_NAMES, GUARD_NAMES, TECH_NAMES } from "../names";
-import { CROP_IDS } from "../recipe";
-import { copyOf, icon, iconOf, play } from "./draw";
+import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
+import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
+import { SOLD_CROPS } from "../recipe";
+import { copyOf, icon, iconOf, play, shirt } from "./draw";
 import { element, setText } from "./elements";
+import { nextInShop } from "./reach";
+import { createTabs } from "./tabs";
+import { createWares, FARM_HOLDERS, type WareOptions } from "./wares";
 
 const BUNDLES = [1, 5] as const;
 /** Lines of the purchase list that stay readable. */
@@ -14,13 +17,15 @@ const PURCHASES_SHOWN = 3;
 
 export interface Purchase {
   readonly slot: Slot;
-  readonly what: SeedId | TechId;
+  readonly what: SeedId | TechId | BlueprintId | GearId;
   readonly count: number;
 }
 
 /** What an event says was bought, if anything. */
 export function purchaseOf(event: GameEvent): Purchase | null {
   if (event.type === "bought") return { slot: event.slot, what: event.crop, count: event.count };
+  if (event.type === "boughtBlueprint") return { slot: event.slot, what: event.blueprint, count: 1 };
+  if (event.type === "boughtGear") return { slot: event.slot, what: event.gear, count: 1 };
   return event.type === "boughtTech" ? { slot: event.slot, what: event.tech, count: 1 } : null;
 }
 
@@ -35,6 +40,8 @@ export function addPurchase(list: readonly Purchase[], { slot, what, count }: Pu
 export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
   if (what in CROPS) return `${count} ${CROP_NAMES[what as CropId].one} ${count === 1 ? "seed" : "seeds"}`;
   if (what in DEFENSES) return `${count} ${what} ${count === 1 ? "seed" : "seeds"}`;
+  if (what in BLUEPRINTS) return `the ${BLUEPRINT_NAMES[what as BlueprintId]} blueprint`;
+  if (what in GEAR) return `the ${GEAR_NAMES[what as GearId]}`;
   const tech = what as TechId;
   if (count > 1) return `${count} ${TECH_NAMES[tech]}s`;
   return `${TECH[tech].limit === 1 ? "the" : "a"} ${TECH_NAMES[tech]}`;
@@ -132,56 +139,67 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
   });
   list.append(row);
 
-  return (view: View): void => {
+  /** `short`: coins missing, if this is the one thing the shop marks. */
+  return (view: View, short: number | null): void => {
     const now = upgradeFor(view, tech);
     setText(owned, now.owned);
-    setText(words, now.isFull ? "Owned" : "Buy");
+    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${short} more`);
     row.classList.toggle("full", now.isFull);
+    row.classList.toggle("next", short !== null);
     if (button.disabled === now.canBuy) button.disabled = !now.canBuy;
     if (button.ariaLabel !== now.label) button.ariaLabel = now.label;
   };
 }
 
-/** Crop seeds and plants that guard share one shelf, one list at a time, so the shop stays calm. */
-function createSeedTabs(): void {
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>("#shop .seed-tabs [role=tab]")];
-  const choose = (chosen: HTMLButtonElement) => {
-    for (const tab of tabs) {
-      const isChosen = tab === chosen;
-      tab.ariaSelected = String(isChosen);
-      tab.tabIndex = isChosen ? 0 : -1;
-      element(`#${tab.getAttribute("aria-controls") ?? ""}`, HTMLElement).hidden = !isChosen;
-    }
+const MATERIALS: readonly Material[] = ["slime", "feathers", "shell"];
+
+/** What enemies left, shown only on the shelves that take it in payment. */
+function createMaterials() {
+  const list = element("#materials", HTMLElement);
+  const counts = MATERIALS.map((material) => {
+    const item = document.createElement("li");
+    const count = document.createElement("strong");
+    item.append(icon(material, MATERIAL_NAMES[material]), count);
+    list.append(item);
+    return { material, item, count };
+  });
+  return {
+    list,
+    draw(materials: View["materials"]): void {
+      for (const { material, item, count } of counts) {
+        setText(count, String(materials[material]));
+        item.classList.toggle("none", materials[material] === 0);
+      }
+    },
   };
-  for (const [index, tab] of tabs.entries()) {
-    tab.addEventListener("click", () => {
-      choose(tab);
-    });
-    tab.addEventListener("keydown", (event) => {
-      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-      const next = tabs[(index + step + tabs.length) % tabs.length];
-      if (!step || !next) return;
-      choose(next);
-      next.focus();
-    });
-  }
 }
 
-interface Options {
+/** The tab that holds something for sale. */
+function tabOf(id: string): string {
+  if (id in TECH) return "farm-tab";
+  return id in BLUEPRINTS && FARM_HOLDERS.includes(BLUEPRINTS[id as BlueprintId].holder) ? "farm-tab" : "gear-tab";
+}
+
+interface Options extends WareOptions {
   readonly onBuy: (crop: SeedId, count: number) => void;
   readonly onBuyTech: (tech: TechId) => void;
 }
 
-/** Seeds and farm upgrades for sale, paid from the shared purse, and who just bought what. */
-export function createShop({ onBuy, onBuyTech }: Options) {
+/** One shop with three shelves: seeds, the farm's machines and blueprints, and what a farmer carries. Paid from the shared purse. */
+export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
   const money = element("#shop-money", HTMLElement);
   const log = element("#purchases", HTMLElement);
-  createSeedTabs();
+  const materials = createMaterials();
+  createTabs("#shop .shop-tabs", (id) => {
+    materials.list.hidden = id === "seeds-tab";
+  });
   const packets = [
-    ...CROP_IDS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
+    ...SOLD_CROPS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
     ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => createPacket(element("#guards", HTMLElement), guard, onBuy)),
   ];
-  const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech));
+  const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => ({ tech, draw: createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech) }));
+  const drawWares = createWares(wareOptions);
+  const tabs = [...document.querySelectorAll<HTMLElement>("#shop .shop-tabs [role=tab]")];
   let purchases: readonly Purchase[] = [];
   let day = 0;
 
@@ -191,6 +209,7 @@ export function createShop({ onBuy, onBuyTech }: Options) {
       log.replaceChildren(...purchases.map((purchase) => purchaseLine(purchase, players.find(({ slot }) => slot === purchase.slot)?.name ?? "Your partner")));
       if (log.firstElementChild) play(log.firstElementChild, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], 240);
     },
+    /** The view is the player's own, so their weapon blueprints and gear are on the Gear shelf. */
     update(view: View): void {
       if (view.day !== day) {
         day = view.day;
@@ -198,7 +217,12 @@ export function createShop({ onBuy, onBuyTech }: Options) {
         log.replaceChildren();
       }
       setText(money, String(view.money));
-      for (const draw of [...packets, ...upgrades]) draw(view);
+      const next = nextInShop(view);
+      for (const draw of packets) draw(view);
+      for (const { tech, draw } of upgrades) draw(view, next?.id === tech ? next.short : null);
+      drawWares(view, next?.id ?? null);
+      materials.draw(view.materials);
+      for (const tab of tabs) tab.classList.toggle("has-next", next !== null && tabOf(next.id) === tab.id);
     },
   };
 }
@@ -207,12 +231,4 @@ function purchaseLine({ slot, ...bought }: Purchase, name: string): HTMLElement 
   const line = document.createElement("li");
   line.append(shirt(slot), `${name} bought ${purchaseWords(bought)}`);
   return line;
-}
-
-/** A dot in the color of a player's shirt. */
-export function shirt(slot: Slot): HTMLElement {
-  const dot = document.createElement("span");
-  dot.className = "shirt";
-  dot.dataset["slot"] = String(slot);
-  return dot;
 }

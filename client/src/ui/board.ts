@@ -6,7 +6,7 @@ import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } fr
 import { isTyping } from "../input";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
-import { CROP_IDS } from "../recipe";
+import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { isInAFight } from "./lessons";
@@ -14,6 +14,7 @@ import { waveLine } from "./night";
 import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
 import { createOrderLines } from "./orderCard";
+import { customerOrder } from "./orderChoice";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 
@@ -44,8 +45,8 @@ export function forecastWords(tonight: NightView | null): { readonly text: strin
 export function vanWords(view: View, secondsLeft: number): string {
   const van = vanStatus(view.phase, secondsLeft, vanHasLeft(view), vanArrives(view));
   const tip = isOrderMet(view) ? `A tip of ${tipFor(view)} is on its way` : `A full order by then earns a tip of ${tipFor(view)}`;
-  if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)}. ${tip}`;
-  if (van.kind === "here") return `The van pays ${van.percent}% of the price now, and leaves in ${clockText(van.seconds)}`;
+  if (van.kind === "coming") return `The van comes in ${clockText(van.seconds)} and pays in full for every dish in the crate. ${tip}`;
+  if (van.kind === "here") return `Every dish handed over now earns ${van.percent}% of its price, until the van leaves in ${clockText(van.seconds)}`;
   return "The van has gone. A new order comes in the morning";
 }
 
@@ -64,7 +65,8 @@ export function fieldWords({ compost, branches }: Pick<View, "compost" | "branch
 
 /** Every seed the shop sells, the plants that guard the field after the crops. */
 export const SEED_SHELVES: readonly { readonly name: string; readonly label: string; readonly price: number }[] = [
-  ...CROP_IDS.map((crop) => ({ name: `seeds-${crop}`, label: `${CROP_NAMES[crop].one} seeds`, price: CROPS[crop].seedPrice })),
+  // Mushrooms have no price: they grow by themselves in the woodland.
+  ...SOLD_CROPS.map((crop) => ({ name: `seeds-${crop}`, label: `${CROP_NAMES[crop].one} seeds`, price: CROPS[crop].seedPrice })),
   ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => ({ name: `seeds-${guard}`, label: `${guard} seeds`, price: DEFENSES[guard].seedPrice })),
 ];
 
@@ -120,6 +122,9 @@ function createPanel() {
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
     const forecast = forecastWords(view.night);
     part("lines").hidden = view.phase !== "day";
+    const customer = view.phase === "day" ? customerOrder(view) : null;
+    part("whose").hidden = customer === null;
+    setText(part("whose"), customer ? `${customer.title}. ${customer.wish}.${customer.spoiled ? "" : ` ${customer.gift}.`}` : "");
     if (view.phase === "day") drawLines(view);
     setText(part("van"), vanWords(view, secondsLeft));
     setText(part("night"), forecast.text);

@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
-import type { DishId, GameEvent, Player, Point, Pot, Recipe, SeedId, Slot, Sowable, TechId, Tool } from "../../../shared/state";
+import { type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
-import { KITCHEN, PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
+import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
@@ -22,6 +22,7 @@ import { createOrderCard } from "./orderCard";
 import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
+import { createEKey, createLandHold } from "./landHold";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf } from "./shop";
@@ -68,21 +69,23 @@ export interface HudState {
   readonly screenAt: (spot: Point) => Pixel;
 }
 
-interface Options {
+/** With everything the morning sign and its shop can ask for. */
+type Options = Parameters<typeof createMorning>[0] & {
   readonly code: string;
-  readonly onReady: (ready: boolean) => void;
   readonly onPick: (tool: Tool) => void;
   readonly onPickCrop: (crop: Sowable) => void;
   readonly onPickDish: (dish: DishId) => void;
-  readonly onBuy: (crop: SeedId, count: number) => void;
   /** Presses one of the keys 1 to 4. */
   readonly onPickSlot: (slot: ToolSlot) => void;
   /** Picks what the workbench makes next. */
   readonly onPickRecipe: (recipe: Recipe) => void;
-  readonly onBuyTech: (tech: TechId) => void;
+  /** Makes a glue trap or shell wall at the workbench. */
+  readonly onMakeGadget: (gadget: Gadget) => void;
+  /** Buys land, once E has been held at its sign. */
+  readonly onBuyLand: (land: LandId) => void;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
-}
+};
 
 function statusText({ status, partner }: HudState): string {
   switch (status) {
@@ -160,12 +163,12 @@ function createPartnerSign(code: string) {
 }
 
 /** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, the recipes or the workbench. */
-function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe }: Options) {
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget }: Options) {
   const tray = element("#tray", HTMLElement);
   const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
-  const drawBench = createBench(onPickRecipe);
+  const drawBench = createBench(onPickRecipe, onMakeGadget);
   const drawFace = onChange<string>((face) => {
     for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
   });
@@ -247,7 +250,8 @@ function createLookout() {
     signs,
     /** Null for a place in plain view. */
     arrowTo: (at: Pixel) => arrowTo(at, signs()),
-    seesStoves: (screenAt: HudState["screenAt"]) => KITCHEN.stoves.every((stove) => arrowTo(screenAt(stove), signsBesideDials()) === null),
+    seesStoves: (stoves: readonly number[], screenAt: HudState["screenAt"]) =>
+      stoves.every((stove) => STOVES[stove] !== undefined && arrowTo(screenAt(STOVES[stove]), signsBesideDials()) === null),
   };
 }
 
@@ -271,6 +275,8 @@ export function createHud(options: Options) {
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
   const drawBoard = createBoard(options.signal);
+  const holdLand = createLandHold(options.onBuyLand);
+  const isEDown = createEKey(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
   hud.hidden = false;
   let isTabbed = false;
@@ -311,21 +317,23 @@ export function createHud(options: Options) {
       drawSky(view.day, view.phase, secondsLeft);
       drawVote(view.phase, self, partner);
       drawNight(view, self, partner, pointAt, screenAt);
-      stoves.update(state.stoves, lookout.seesStoves(screenAt), view.phase);
+      stoves.update(state.stoves, (which) => lookout.seesStoves(which, screenAt), view.phase);
       news.update();
       purse.update(view, state.seconds, self);
       // The order stays as icons and counts. Its words are under the pointer, on Tab, and on the notice board.
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const isBusy = drawSigns(isShopping && state.prompt ? { ...state, prompt: { ...state.prompt, text: "Close the shop" } } : state);
+      const prompt = isShopping && state.prompt ? { ...state.prompt, text: "Close the shop" } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
+      const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.
       const isSowing = state.tool === "seeds";
       const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
-      pickCount.update(screenAt);
+      const isPicking = pickCount.update(screenAt);
       drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
-      teacher.update({ view, self, tool: state.tool, screenAt, isBusy }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
+      // A lesson waits while the pick count floats over the player, or one covers the other.
+      teacher.update({ view, self, tool: state.tool, screenAt, isBusy: isBusy || isPicking }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
       drawBoard(view, self, secondsLeft, notices);

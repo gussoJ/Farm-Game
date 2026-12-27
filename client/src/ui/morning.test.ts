@@ -19,11 +19,11 @@ describe("the dish that joins the orders next", () => {
     const tomato = { ...EMPTY_TILE, crop: "tomato" } as const;
     expect(dishSoon(viewWith({ day: 2, tiles: [tomato, tomato] }))).toContain("Pumpkin Pie from day");
     expect(dishSoon(viewWith({ day: 2, tiles: [tomato], crops: { ...NO_CROPS, tomato: 1 } }))).toContain("Plant 1 pumpkin");
-    expect(dishSoon(viewWith({ day: 2, crops: { ...NO_CROPS, tomato: 2, pumpkin: 1 } }))).toBeNull();
+    expect(dishSoon(viewWith({ day: 2, crops: { ...NO_CROPS, tomato: 2, pumpkin: 1, mushroom: 0 } }))).toBeNull();
   });
 
   test("is silent once every dish is on the menu", () => {
-    expect(dishSoon(viewWith({ day: DISH_FROM_DAY.pie }))).toBeNull();
+    expect(dishSoon(viewWith({ day: DISH_FROM_DAY.feast }))).toBeNull();
   });
 });
 

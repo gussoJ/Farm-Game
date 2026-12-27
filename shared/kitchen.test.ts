@@ -10,7 +10,7 @@ const at = ({ x, z }: { x: number; z: number }) => ({ x, z: z + 0.9 });
 const atBoard = at(KITCHEN.board);
 const atStove = at(KITCHEN.stoves[0]);
 const atCrate = at(KITCHEN.crate);
-const stocked = { crops: { carrot: 4, tomato: 2, pumpkin: 1 } };
+const stocked = { crops: { carrot: 4, tomato: 2, pumpkin: 1, mushroom: 0 } };
 const hold = (dish: DishId | null = null) => ({ type: "interact", down: true, tile: null, dish }) as const;
 const letGo = { type: "interact", down: false, tile: null, dish: null } as const;
 const BURNS_AT = COOK_SECONDS + DONE_SECONDS + WARNING_SECONDS;
@@ -25,7 +25,7 @@ describe("chopping", () => {
 
     const done = run(chopping, CHOP_SECONDS + 0.1);
     expect(playerIn(done, 0).carrying).toEqual({ dish: "pie", cooked: false, bonus: 0 });
-    expect(done.farm.crops).toEqual({ carrot: 3, tomato: 2, pumpkin: 0 });
+    expect(done.farm.crops).toEqual({ carrot: 3, tomato: 2, pumpkin: 0, mushroom: 0 });
   });
 
   test("letting go or walking away early costs nothing", () => {
@@ -40,7 +40,7 @@ describe("chopping", () => {
   });
 
   test.each([
-    ["there are not enough crops", testWorld({ farm: { crops: { carrot: 1, tomato: 0, pumpkin: 0 } }, one: atBoard })],
+    ["there are not enough crops", testWorld({ farm: { crops: { carrot: 1, tomato: 0, pumpkin: 0, mushroom: 0 } }, one: atBoard })],
     ["no dish is picked", testWorld({ farm: stocked, one: atBoard }), null],
     ["the board is too far away", testWorld({ farm: stocked })],
     ["their hands are full", testWorld({ farm: stocked, one: { ...atBoard, carrying: { dish: "soup", cooked: true } } })],
@@ -58,9 +58,9 @@ describe("chopping", () => {
   });
 
   test("two dishes cannot be made from the same crops", () => {
-    const start = testWorld({ farm: { crops: { carrot: 2, tomato: 0, pumpkin: 0 } }, one: atBoard });
+    const start = testWorld({ farm: { crops: { carrot: 2, tomato: 0, pumpkin: 0, mushroom: 0 } }, one: atBoard });
     const used = applyAction(start, 0, hold("soup"));
-    const eaten = { ...used, farm: { ...used.farm, crops: { carrot: 1, tomato: 0, pumpkin: 0 } } };
+    const eaten = { ...used, farm: { ...used.farm, crops: { carrot: 1, tomato: 0, pumpkin: 0, mushroom: 0 } } };
 
     const after = run(eaten, CHOP_SECONDS + 0.1);
 
@@ -75,7 +75,7 @@ describe("the stoves", () => {
   test("a chopped dish goes on an empty stove, and hands are free again", () => {
     const after = applyAction(testWorld({ one: { ...atStove, carrying: chopped } }), 0, hold());
 
-    expect(after.farm.stoves).toEqual([{ dish: "soup", seconds: 0, bonus: 0 }, null]);
+    expect(after.farm.stoves).toEqual([{ dish: "soup", seconds: 0, bonus: 0 }, null, null]);
     expect(playerIn(after, 0).carrying).toBeNull();
   });
 

@@ -7,6 +7,7 @@ export function createPromptSign() {
   const sign = element("#prompt", HTMLElement);
   const how = element("#prompt-how", HTMLElement);
   const text = element("#prompt-text", HTMLElement);
+  const detail = element("#prompt-detail", HTMLElement);
   const stock = element("#prompt-left", HTMLElement);
   const left = element("#prompt-left span", HTMLElement);
   const level = element("#prompt .level", SVGElement);
@@ -23,6 +24,8 @@ export function createPromptSign() {
     drawKind(!usable ? "hint" : prompt.urgent ? "now" : hold ? "hold" : "tap");
     setText(how, usable ? (hold ? "Hold E: " : "E: ") : "");
     setText(text, prompt.text);
+    detail.hidden = prompt.detail === undefined;
+    setText(detail, prompt.detail ?? "");
     stock.hidden = prompt.left === undefined;
     setText(left, prompt.left === undefined ? "" : `${prompt.left} left`);
     drawProgress(Math.min(1, progress).toFixed(3));

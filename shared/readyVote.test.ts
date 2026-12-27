@@ -17,8 +17,8 @@ test("one player ready for night does not end the day", () => {
 });
 
 test("both ready ends the day at once, at any time of day: the van takes what is in the crate, pays, and dusk begins", () => {
-  const order = { soup: 2, sauce: 0, pie: 0 };
-  const crate = { soup: 1, sauce: 0, pie: 0 };
+  const order = { soup: 2, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
+  const crate = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
   const start = testWorld({ farm: { secondsLeft: EARLY, order, crate } });
 
   const dusk = run(both(start), 0.05);
@@ -31,7 +31,7 @@ test("both ready ends the day at once, at any time of day: the van takes what is
 });
 
 test("a van that already came is not paid twice when the day is voted over", () => {
-  const after = testWorld({ farm: { secondsLeft: 30, crate: { soup: 1, sauce: 0, pie: 0 }, order: { soup: 2, sauce: 0, pie: 0 } } });
+  const after = testWorld({ farm: { secondsLeft: 30, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, order: { soup: 2, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } } });
 
   const dusk = run(both(after), 0.05);
 

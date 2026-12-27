@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { harvestAt, ripeInReach, rowOf, startPicking, stepPickers, stopPicking } from "./harvest";
 import { qualities } from "./quality";
-import { EMPTY_TILE, type GameEvent, type Tile, type World } from "./state";
+import { EMPTY_TILE, type GameEvent, NO_OUTFIT, type Tile, type World } from "./state";
 import { playerIn, testWorld } from "./testWorld";
 import { CROPS, GIANT_BYPRODUCTS, PICK, SOIL, TILE_COUNT } from "./tuning";
 import { tileCenter } from "./world";
@@ -102,7 +102,7 @@ describe("picking with own ammunition", () => {
 
   test("held E by the second seat puts the tops into the second seat's own ammunition only", () => {
     const tiles = field([5, ripe("carrot")]).farm.tiles;
-    const kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 }, bigCan: 0 };
+    const kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, bigCan: 0, outfit: NO_OUTFIT };
     const picker = { slot: 1, holding: true, wait: 0, streak: 0, since: 0, queued: null } as const;
     const world = testWorld({ farm: { tiles, pickers: [picker], second: kit }, two: { x: near.x, z: near.z } });
 

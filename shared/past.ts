@@ -56,7 +56,8 @@ function hurt(player: Player, hazard: Hazard): Player {
  * stronger next shot. Once per dodge, since the stronger shot is still waiting.
  */
 function dodged(player: Player): Player | null {
-  const isPerfect = player.hp > 0 && player.safe === 0 && player.roll > 0 && rollStage(player) / TICK_HZ <= PERFECT.before;
+  // A throw is free and safe for as long as a dodge, so it earns no bonus.
+  const isPerfect = !player.thrown && player.hp > 0 && player.safe === 0 && player.roll > 0 && rollStage(player) / TICK_HZ <= PERFECT.before;
   if (!isPerfect || player.empowered > 0 || !isSafe(player)) return null;
   return { ...player, stamina: Math.min(STAMINA.max, player.stamina + PERFECT.stamina), empowered: PERFECT.seconds };
 }

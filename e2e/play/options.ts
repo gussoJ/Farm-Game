@@ -34,6 +34,7 @@ export interface Options {
   readonly skill: SkillLevel;
   /** 1: one page with the game's own bot as partner. 2: two pages, both played by this script. */
   readonly pages: 1 | 2;
+  /** Each run writes its pictures and log to a folder of its own under this one. */
   readonly out: string;
   /** Stops after this many seconds and writes the log, however far it got. */
   readonly limit: number;

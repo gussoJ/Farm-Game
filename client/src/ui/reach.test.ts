@@ -1,0 +1,41 @@
+import { describe, expect, test } from "vitest";
+import { viewOf } from "../../../shared/snapshot";
+import type { Farm } from "../../../shared/state";
+import { testWorld } from "../../../shared/testWorld";
+import { EVERY_LAND } from "../../../shared/world";
+import { GEAR, LAND, TECH } from "../../../shared/tuning";
+import { nextInShop, reachLine } from "./reach";
+
+const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { phase: "morning", ...farm } }), 0);
+
+describe("the morning's line about what is within reach", () => {
+  test("names the cheapest land not yet bought, and how much is missing", () => {
+    expect(reachLine(viewWith({ money: LAND.south.price - 120 }))).toBe("120 more and the South Paddock is yours.");
+    expect(reachLine(viewWith({ money: 0, land: { ...EVERY_LAND, north: false } }))).toBe(`${LAND.north.price} more and the North Grounds is yours.`);
+  });
+
+  test("says where to go once the money is there", () => {
+    expect(reachLine(viewWith({ money: LAND.south.price }))).toBe(`The South Paddock is yours for ${LAND.south.price}. Its sign stands at the south fence.`);
+  });
+
+  test("moves on to the shop once all the land is bought, and falls silent when nothing is left to save for", () => {
+    const tech = { bigCan: 1, quickStove: 1, sprinkler: 2, turret: 2 };
+
+    expect(reachLine(viewWith({ money: TECH.bigCan.price - 5, land: EVERY_LAND }))).toBe("5 more and the Big Watering Can is yours.");
+    expect(reachLine(viewWith({ money: 9999, land: EVERY_LAND, tech }))).toBeNull();
+  });
+});
+
+describe("the one thing the shop marks", () => {
+  test("is what the least more money would buy", () => {
+    expect(nextInShop(viewWith({ money: TECH.bigCan.price - 5 }))).toEqual({ id: "bigCan", short: 5 });
+  });
+
+  test("leaves out what money alone cannot buy, and what is already in reach", () => {
+    const boots = { money: GEAR.muddy.price - 1, materials: { slime: 1, feathers: 0, shell: 0 } };
+
+    expect(nextInShop(viewWith(boots))).toEqual({ id: "muddy", short: 1 });
+    expect(nextInShop(viewWith({ ...boots, materials: { slime: 0, feathers: 0, shell: 0 } }))).toEqual({ id: "bigCan", short: TECH.bigCan.price - boots.money });
+    expect(nextInShop(viewWith({ money: 9999 }))).toBeNull();
+  });
+});

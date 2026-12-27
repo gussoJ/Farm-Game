@@ -1,8 +1,8 @@
 # Phase 8: pests with a point
 
-Built on phase 5, and built second, straight after it (the order is in `docs/ROADMAP.md`). The mole, the harvester pest, crossfire and passing a mushroom come from the earlier phase 5 plan; the loaded harvester, the bloated slug and the dig night come from `docs/LONGTERM.md`. Same rules as ever: every attack can be seen coming, and health stays modest. Numbers are starting values in `shared/tuning.ts`.
+Built on phase 5, and built fifth in the order, after phases 21, 16 and 17 and before phase 18 (the order is in `docs/ROADMAP.md`). The mole, the harvester pest, crossfire and passing a mushroom come from the earlier phase 5 plan; the loaded harvester, the bloated slug and the dig night come from `docs/LONGTERM.md`. Same rules as ever: every attack can be seen coming, and health stays modest. Numbers are starting values in `shared/tuning.ts`.
 
-**The test for this phase:** each new pest makes the pair do something no earlier pest asked, and the play script's average and clumsy pairs stay inside all three bands of `docs/PHASE1.md` section 5 (crops lost, health lost, someone down) with it as without it. That check is run for every new pest, card and rung from here on.
+**The test for this phase:** each new pest makes the pair do something no earlier pest asked, and the play script's average and clumsy pairs stay inside the crops-lost band of `docs/PHASE1.md` section 5 and the health and someone-down band of `docs/PHASE21.md` section 1 with it as without it. That check is run for every new pest, card and rung from here on.
 
 ## 1. A worth for each new kind
 
@@ -13,14 +13,14 @@ A night is still counted in slugs, and squads keep their `SQUAD_WORTH`. A kind t
 
 ## 2. Mole (from day 9)
 
-It does not care about the fence. It travels underground as a mound of earth that moves at 1.5 m/s and can always be seen, in fog too. It comes up next to a crop or a structure inside the farm. For 1.2 s it sits there blinking, which is its weak point. Then it bites: a crop is gone, or a structure takes 30. It goes back under and picks the next target. After three bites it leaves, as every other pest leaves once it has eaten: three is its worth, and it counts as three in `eatersOf` (`shared/nights.ts`), so the cap of eaters per crop still holds. 50 health. A mortar burst on the mound, or E while standing on it, pushes it up staggered. It teaches the pair to look inward.
+It does not care about the fence. It travels underground as a mound of earth that moves at 1.5 m/s and can always be seen, in fog too. It comes up next to a crop or a structure inside the farm. For 1.2 s it sits there blinking, which is its weak point. Then it bites: a crop is gone, or a structure takes 30. It goes back under and picks the next target. After three bites it leaves, as every other pest leaves once it has eaten: three is its worth, and it counts as three in `eatersOf` (`shared/nights.ts`), so the cap of eaters per crop still holds. 50 health. A mortar burst on the mound, or E while standing on it, pushes it up staggered. It teaches the pair to look inward. A scarecrow turret aims at a mole that is up as it aims at a slug, and never at a mound (phase 17 counts on it).
 
 * New squad, *Tunnel:* a mole comes up inside while a battering ram is at the wall. Worth 8.
 * **Dig night** (from day 22, opened by the first mole beaten), a new kind of night: half of it is moles, the rest shy slugs from one side.
 
 ## 3. Harvester pest (from day 18)
 
-A fast beetle-mouse that ignores players. It goes for the crop worth most, ripe or not, by the crow's rule (`mostValuable` in `shared/crows.ts`: seed price times growth), because a well-run field holds no ripe crop at night. It takes it in 2 s and runs for the nearest way out at 5 m/s. 35 health. Killed before it leaves, it drops the crop and, one time in ten, a golden seed. It is the "drop everything" target.
+A fast beetle-mouse that ignores players. It goes for the crop worth most, ripe or not, by the crow's rule (`mostValuable` in `shared/crows.ts`: seed price times growth), because a well-run field holds no ripe crop at night. It takes it in 2 s and runs for the nearest way out at 5 m/s. 35 health. Killed before it leaves, it drops the crop and, one time in ten, a golden seed. It is the "drop everything" target. A scarecrow turret aims at it as at a slug (phase 17 counts on it).
 
 * **The golden seed gets its use in this step,** the first that pays one, so nothing is ever paid that does nothing: planted like its crop, it ripens golden whatever its points (phase 3's surprise already has that path). No branch has a golden seed yet; `SeedId` gains it here.
 * Until phase 12's sports exist, "rare seeds" anywhere in these plans means the seeds of phase 3's defensive plants.
@@ -41,7 +41,7 @@ A flag on the slug, not a new body: swollen, with a glow that pulses faster as i
 
 * First meetings, 4 s each: "Mole. Hit it when it blinks." "Harvester. Stop it before the fence." "Gold sack. Do not let it leave." "Bloated slug. Pop it far away."
 * Each kind gets its page in the book (phase 5).
-* Looks: two new bodies, the mole and the harvester pest, chosen from the CC0 packs and recolored like the slug and the crow. All nine new bodies of phases 8, 10 and 11 (mole, harvester pest, weasel, cart, farmhand, nest builder, nest, Mole King, Nest Mother) are rendered in one batch for the owner before phase 8 starts, so no later step waits for a pick. The packs had no slug and no crow, so this may again mean stretching something else.
+* Looks: two new bodies, the mole and the harvester pest, chosen from the CC0 packs and recolored like the slug and the crow. All nine new bodies of phases 8, 10 and 11 (mole, harvester pest, weasel, cart, farmhand, nest builder, nest, Mole King, Nest Mother) are rendered in one batch for the owner before phase 17 starts, together with phase 17's three makes and phase 18's stones, so no later step waits for a pick. The packs had no slug and no crow, so this may again mean stretching something else.
 
 ## 7. Over the network
 
@@ -50,7 +50,7 @@ A flag on the slug, not a new body: swollen, with a glow that pulses faster as i
 
 ## 8. Saves
 
-Version 8. The new lists start empty.
+Version 10. The new lists start empty.
 
 ## 9. Order, each step can go live alone
 
@@ -63,6 +63,6 @@ Version 8. The new lists start empty.
 
 * The saboteur (phase 10), the nest builder and the new elites (phase 11).
 * Pests that are an old pest with more health or resistance.
-* A rifle: the crossbow and phase 4's slug shot already reward a careful aim.
+* A rifle: the crossbow and phase 4's slug shot already reward a careful aim. Phase 20 brings a precision weapon.
 * Magazines and reloads: phase 2 took ammo off the screen on purpose, and a reload key means more messages on a plan that counts them.
 * A material of the mole's own. Three materials, no more.

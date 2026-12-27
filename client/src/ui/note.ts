@@ -78,6 +78,20 @@ export function noteFor(view: View, self: Player, tool: Tool, spot: BuildSpot | 
   return { kind: "hint", text: `Out of ${ammoName(tool)}. Press 3 for another weapon`, left: null };
 }
 
+/** How long a hint may say the same thing, in seconds. */
+const HINT_SECONDS = 4;
+
+/** A hint explains why a click does nothing. Once it has said the same for a while nobody is trying, so it goes until it has news. */
+export function createHintFade() {
+  let said = "";
+  let since = 0;
+  return (note: Note | null, seconds: number): Note | null => {
+    const words = note ? `${note.kind} ${note.text}` : "";
+    if (words !== said) [said, since] = [words, seconds];
+    return note?.kind === "hint" && seconds - since > HINT_SECONDS ? null : note;
+  };
+}
+
 /** Sits where the E prompt is, or right above it when both have something to say. */
 export function createNote() {
   const sign = element("#note", HTMLElement);
@@ -88,7 +102,9 @@ export function createNote() {
     sign.dataset["kind"] = kind;
     setText(how, kind === "click" ? "Click: " : "");
   });
-  return (note: Note | null, isPrompting: boolean): void => {
+  const fade = createHintFade();
+  return (said: Note | null, isPrompting: boolean): void => {
+    const note = fade(said, performance.now() / 1000);
     sign.classList.toggle("shown", note !== null);
     sign.classList.toggle("raised", isPrompting);
     // The last words stay while the sign fades away.

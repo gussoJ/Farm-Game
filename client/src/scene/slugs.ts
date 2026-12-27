@@ -10,6 +10,8 @@ import { slugPose, TEMPER_LOOKS } from "./slugPose";
 
 /** Roughly 1.5 m long. */
 const SHAPE = new Vector3(...SLUG_SHAPE);
+/** A slug in glue: how far it stretches, and how fast it pulls. */
+const GLUE_PULL = { stretch: 0.45, rate: 3.2 } as const;
 const TURN_RATE = 6;
 const FLASH_SECONDS = 0.12;
 /** White, but short of the brightness that glows. */
@@ -64,6 +66,8 @@ export interface SlugState extends Point {
   readonly slowed: boolean;
   /** Seconds of its meal eaten so far, if known. */
   readonly meal?: number;
+  /** Held in a glue trap: it strains forward and stretches. */
+  readonly stuck?: boolean;
 }
 
 interface Crawl {
@@ -135,6 +139,9 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   /** How much of it is covered in tomato, from 0 to 1. */
   let sauce = 0;
   let sinceSlime = 0;
+  /** How hard it pulls at the glue, from 0 to 1, and how long it has. */
+  let strain = 0;
+  let pulling = 0;
 
   /** Pressed flat by a hit, blown up by a meal, splatted at the end of a death, on top of what it is doing. */
   function shape(): void {
@@ -148,7 +155,9 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     const size = look.size * sunk * gone;
     const wide = (1 + jolt * 0.3 + full + swell + (1 - flat) * 0.7) * pose.wide * look.wide * size;
     const tall = (1 - jolt * 0.35 + full * 1.6 + swell) * pose.tall * flat * size;
-    holder.scale.set(SHAPE.x * wide, SHAPE.y * tall, SHAPE.z * pose.long * look.long * size * (1 + (1 - flat) * 0.4));
+    // Stuck in glue it pulls itself long and thin, and sags back.
+    const pull = strain * Math.sin(pulling * GLUE_PULL.rate) ** 2 * GLUE_PULL.stretch;
+    holder.scale.set(SHAPE.x * wide * (1 - pull * 0.5), SHAPE.y * tall * (1 - pull * 0.3), SHAPE.z * pose.long * look.long * size * (1 + (1 - flat) * 0.4) * (1 + pull));
     holder.rotation.set(-pose.rear + jolt * 0.25, yaw + pose.wobble * 0.5, pose.wobble * 0.4);
     if (!last) return;
     const shove = jolt * KNOCKBACK;
@@ -211,7 +220,9 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     },
     update(state: SlugState, seconds: number): void {
       const meters = last ? Math.hypot(state.x - last.x, state.z - last.z) : 0;
-      sauce += (Number(state.slowed) - sauce) * (1 - Math.exp(-SAUCE.rate * seconds));
+      sauce += (Number(state.slowed && !state.stuck) - sauce) * (1 - Math.exp(-SAUCE.rate * seconds));
+      strain += (Number(state.stuck === true) - strain) * (1 - Math.exp(-SAUCE.rate * seconds));
+      pulling += seconds;
       if (state.act !== act) [act, since] = [state.act, state.since];
       else since += seconds;
       face(state, meters, seconds);

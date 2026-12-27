@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CROSSBOW, MORTAR, SHOOTER, TICK_HZ } from "../../../shared/tuning";
+import { BLUNDERBUSS, CROSSBOW, MORTAR, SHOOTER, TICK_HZ } from "../../../shared/tuning";
 import { arcHeight, pathAt, wantedHeight } from "./flight";
 
 const step = 1 / TICK_HZ;
@@ -64,4 +64,10 @@ describe("wantedHeight", () => {
   test("a bolt that hits nothing sinks into the ground at the end", () => {
     expect(wantedHeight("bolt", start, 0, 0, [])).toBeLessThan(0.2);
   });
+});
+
+test("a slug shot's ball flies at the blunderbuss's speed, where the rules have it", () => {
+  const { along } = pathAt("slug", BLUNDERBUSS.range, 0.1);
+
+  expect(along).toBeCloseTo(BLUNDERBUSS.speed * (0.1 + 1 / TICK_HZ));
 });

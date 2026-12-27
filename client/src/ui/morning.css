@@ -6,7 +6,8 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   width: min(1080px, calc(100vw - 32px));
-  max-height: calc(100dvh - 156px);
+  /* One height for every tab, so the sign does not jump when a shelf is chosen. */
+  height: min(calc(100dvh - 156px), 48rem);
   margin-left: max(-540px, calc(16px - 50vw));
   padding: 8px;
   border-radius: 24px;
@@ -37,9 +38,10 @@
     transform: translateY(8px) rotate(0.6deg);
   }
 }
+/* Each page keeps to the sign's height and scrolls by itself, so the tabs and the purse never leave. */
 .pages {
   display: grid;
-  grid-template-columns: minmax(240px, 0.4fr) 1fr;
+  grid-template: minmax(0, 1fr) / minmax(240px, 0.4fr) 1fr;
   gap: 16px;
   padding: 12px 12px 12px 16px;
   overflow-y: auto;
@@ -48,6 +50,7 @@
   display: grid;
   align-content: start;
   gap: 12px;
+  overflow-y: auto;
 }
 #morning h2 {
   font-size: 2.75rem;
@@ -107,17 +110,117 @@
   height: 22px;
 }
 
-#today .order-lines {
-  padding: 8px 16px 12px;
+/* The morning's orders as cream slips: the regular one from the van, and a named customer's with a wish and a gift. */
+#order-choices {
+  display: grid;
+  gap: 8px;
+}
+#order-choices button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 10px 14px;
   border-radius: 12px;
   color: var(--ink);
+  text-align: left;
   background: var(--cream);
+  box-shadow:
+    inset 0 0 0 2px transparent,
+    0 3px 0 rgb(16 40 34 / 45%);
+  transition:
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    opacity 160ms ease;
+}
+#order-choices button:disabled {
+  cursor: default;
+}
+/* Two to choose from: the one not taken waits a little paler until it is pointed at. */
+#order-choices li:has(+ li) button[aria-checked="false"],
+#order-choices li + li button[aria-checked="false"] {
+  opacity: 0.78;
+}
+#order-choices button[aria-checked="false"]:hover,
+#order-choices button[aria-checked="false"]:focus-visible {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+#order-choices li:has(+ li) button[aria-checked="true"],
+#order-choices li + li button[aria-checked="true"] {
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    0 3px 0 rgb(16 40 34 / 45%);
+}
+#order-choices .face {
+  grid-row: 1 / span 3;
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #efe2c4;
+}
+#order-choices .whose {
+  font: 800 1.0625rem/1.25 var(--lettering);
+}
+#order-choices .pays {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 800 1.125rem/1 "Figtree", sans-serif;
+}
+#order-choices .pays img {
+  width: 20px;
+  height: 20px;
+}
+/* The name has the whole top line, so a long one never runs into the pay. */
+#order-choices .whose {
+  grid-column: 2 / -1;
+}
+#order-choices .pays {
+  grid-area: 2 / 3;
+}
+#order-choices .dishes {
+  grid-area: 2 / 2;
+}
+#order-choices .extras {
+  grid-column: 2 / -1;
+}
+#order-choices .dishes,
+#order-choices .extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+#order-choices .dishes img {
+  width: 30px;
+  height: 30px;
+}
+#order-choices .extras {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#order-choices .extras:empty {
+  display: none;
+}
+#order-choices .extras span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#order-choices .extras img {
+  width: 20px;
+  height: 20px;
 }
 
 #shop {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   align-content: start;
   gap: 8px;
+  min-height: 0;
   padding: 12px 16px;
   border-radius: 16px;
   background: var(--enamel-deep);
@@ -125,7 +228,29 @@
 #shop header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
+}
+#shop header h3 {
+  margin-right: auto;
+}
+/* What enemies left: slime, feathers, shell. Only on the shelves that take them. */
+#materials {
+  display: flex;
+  gap: 12px;
+}
+#materials li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+#materials .none {
+  opacity: 0.5;
+}
+#shop #materials img {
+  width: 28px;
+  height: 28px;
 }
 #shop header p {
   display: flex;
@@ -141,15 +266,128 @@
   font-size: 1.375rem;
   font-weight: 800;
 }
-/* Seeds and upgrades side by side. The purchase log fills the room that the shorter list leaves. */
-.shelves {
+/* Two lists side by side on every shelf. A shelf longer than the sign scrolls by itself. */
+.shelf {
   display: grid;
-  grid-template: auto 1fr / 1fr 1fr;
-  gap: 8px 20px;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 0 20px;
+  min-height: 9rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--enamel-lit) transparent;
 }
-.shelves section:last-of-type {
-  grid-area: 1 / 2 / 3 / 3;
+.ware-groups {
+  display: grid;
+  gap: 6px;
 }
+.ware-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  line-height: 1.75rem;
+  color: var(--gold);
+}
+.ware-group h4 img {
+  width: 26px;
+  height: 26px;
+}
+.wares li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 4px 0;
+  border-top: 2px solid var(--enamel-lit);
+}
+/* The words behind a ware open over its own name, where the scrolling shelf cannot cut them off and its button stays in sight. */
+.wares li[data-card]::after {
+  top: 4px;
+  right: auto;
+  left: 48px;
+  max-width: calc(100% - 56px - 5.75rem - 8px);
+}
+.wares li[data-card]:focus-within::after {
+  opacity: 1;
+  translate: none;
+}
+.wares li > img {
+  width: 40px;
+  height: 40px;
+}
+.wares h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 700 1.0625rem/1.15 var(--lettering);
+}
+.who {
+  display: flex;
+}
+.who .shirt {
+  margin-right: 2px;
+}
+.wares button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 5.75rem;
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  box-shadow: 0 4px 0 #234f40;
+}
+.wares button:active:enabled {
+  box-shadow: 0 1px 0 #234f40;
+}
+.wares button:disabled {
+  box-shadow: none;
+}
+.wares .price {
+  gap: 2px;
+}
+.wares .price .material {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+}
+/* Owned: no price, and the button says what it does now. The one fitted or worn wears the gold ring the chosen recipe has. */
+.wares li:not([data-state="buy"]) .price {
+  display: none;
+}
+.wares [data-state="choose"] button {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--enamel-lit);
+}
+.wares [data-state="choose"] button:hover {
+  background: var(--enamel-lit);
+}
+.wares [data-state="chosen"] button {
+  color: var(--gold);
+  background: var(--enamel);
+  box-shadow: inset 0 0 0 3px var(--gold);
+  cursor: default;
+}
+.wares [data-state="owned"] button {
+  background: transparent;
+}
+/* The one thing a little more money would buy: its button says how much is missing, in gold. */
+#shop .next button:disabled {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px var(--gold);
+  background: transparent;
+}
+#shop .next .words {
+  color: var(--gold);
+}
+#shop .next .price {
+  opacity: 0.55;
+}
+
 #shop .packets li {
   position: relative;
 }
@@ -189,7 +427,8 @@
 }
 /* With large text the buttons go under the name rather than squeezing it. */
 #shop .packets,
-#upgrades {
+#upgrades,
+.wares {
   container-type: inline-size;
 }
 @container (max-width: 18rem) {
@@ -197,8 +436,12 @@
   #upgrades li {
     grid-template-columns: 48px minmax(0, 1fr);
   }
+  .wares li {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
   #shop .packets .buy,
-  #upgrades .buy {
+  #upgrades .buy,
+  .wares button {
     grid-column: 2;
   }
 }
@@ -382,11 +625,9 @@
     translate: -16px -50%;
   }
 }
-#stall .shelves {
-  grid-template: auto / minmax(0, 1fr);
-}
-#stall .shelves section:last-of-type {
-  grid-area: auto;
+#stall .shelf {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: visible;
 }
 #stall #notices,
 #stall #purchases:empty {
@@ -416,26 +657,36 @@
   padding-right: 40px;
 }
 
-/* Two quiet tabs over the seed shelf: the chosen one is lit, the other is only words. */
-.seed-tabs {
+/* Three tabs over the shelves: the chosen one is lit, the others are only words. A gold dot marks the shelf with the next thing in reach. */
+.shop-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 4px;
 }
-.seed-tabs button {
-  min-height: 32px;
-  padding: 2px 12px;
+.shop-tabs button {
+  position: relative;
+  min-height: 36px;
+  padding: 2px 18px;
   border-radius: 999px;
-  font: 700 0.9375rem/1.2 var(--lettering);
+  font: 700 1.0625rem/1.2 var(--lettering);
   color: var(--cream);
   background: transparent;
   box-shadow: none;
   opacity: 0.7;
 }
-.seed-tabs button[aria-selected="true"] {
+.shop-tabs button[aria-selected="true"] {
   background: var(--enamel-lit);
   opacity: 1;
 }
-.seed-tabs button:hover {
+.shop-tabs button:hover {
   opacity: 1;
+}
+.shop-tabs .has-next::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
 }

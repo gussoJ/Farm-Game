@@ -10,15 +10,17 @@ import {
   type Phase,
   type Player,
   type Point,
+  fullHp,
   type Structure,
   type World,
   seatFarm,
 } from "./state";
-import { BUILD_CLEARANCE, BUILD_REACH, MAX_WALLS, OBSTACLES, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
-import { isBuildableGround, SQUARE_COUNT, squareBox } from "./world";
+import { wears } from "./workshop";
+import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, MAX_WALLS, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET, WALL } from "./tuning";
+import { closedLand, isBuildableGround, SQUARE_COUNT, squareBox, WORLD_OBSTACLES } from "./world";
 
 /** How much of its square each thing fills, from the middle out. Nobody can bump into a sprinkler. */
-const HALF_WIDTH = { wall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0 } as const;
+const HALF_WIDTH = { wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0, glueTrap: 0 } as const;
 
 type Built = Pick<Farm, "structures">;
 
@@ -29,8 +31,9 @@ export const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box
 });
 
 /** Everything a player cannot walk through. */
-export function solidsOf({ structures }: Built): readonly Box[] {
-  return [...OBSTACLES, ...structures.filter(({ kind }) => kind !== "sprinkler").map(boxOf)];
+export function solidsOf({ structures, land }: Built & Partial<Pick<Farm, "land">>): readonly Box[] {
+  const stands = structures.filter(({ kind }) => kind !== "sprinkler" && kind !== "glueTrap").map(boxOf);
+  return [...WORLD_OBSTACLES, ...(land ? closedLand(land) : []), ...stands];
 }
 
 /** The closest place to `from` where someone can stand, clear of `others`. Someone may have built there while they were away. */
@@ -73,20 +76,22 @@ export function wallInTheWay({ structures }: Built, from: Point, to: Point): Str
 }
 
 /** How many the farm has that are not standing anywhere. */
-export function inStock({ walls, tech, structures }: Pick<Farm, "walls" | "tech" | "structures">, item: Buildable): number {
-  return item === "wall" ? walls : tech[item] - structures.filter(({ kind }) => kind === item).length;
+export function inStock({ walls, tech, gadgets, structures }: Pick<Farm, "walls" | "tech" | "gadgets" | "structures">, item: Buildable): number {
+  if (item === "wall") return walls;
+  if (item === "glueTrap" || item === "shellWall") return gadgets[item];
+  return tech[item] - structures.filter(({ kind }) => kind === item).length;
 }
 
 /** Walls can be moved at any time, because a wall in the wrong place can lock someone in. The rest waits for daylight. */
 function canBuildDuring(phase: Phase, item: Buildable): boolean {
-  return phase !== "morning" && (phase !== "night" || item === "wall");
+  return phase !== "morning" && (phase !== "night" || item === "wall" || item === "shellWall");
 }
 
 /** Sprinklers go on soil, everything else on open ground that is free, clear of the kitchen, crate, well and bench, and out of the van's way. */
 export function canPlace({ farm, players }: World, player: Player, item: Buildable, square: number): boolean {
   if (!canBuildDuring(farm.phase, item) || inStock(farm, item) <= 0) return false;
   if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
-  if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE)) return false;
+  if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE, farm.land)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
   // A thornbush holds its square, as a wall would hold it against the thornbush.
   if (farm.thorns.some((each) => each.square === square)) return false;
@@ -97,12 +102,16 @@ export function canPlace({ farm, players }: World, player: Player, item: Buildab
 export function place(world: World, player: Player, item: Buildable, square: number): World {
   if (!canPlace(world, player, item, square)) return world;
   const { farm } = world;
-  const built: Structure = { id: farm.nextId, kind: item, square, hp: item === "wall" ? WALL.hp : 0, cooldown: 0 };
+  // A shell wall stands as a wall, so everything that deals with walls deals with it.
+  const shape = item === "shellWall" ? { kind: "wall", shell: true } as const : { kind: item };
+  const built: Structure = { id: farm.nextId, ...shape, square, hp: fullHp(shape), cooldown: 0 };
+  const gadgets = item === "glueTrap" || item === "shellWall" ? { ...farm.gadgets, [item]: farm.gadgets[item] - 1 } : farm.gadgets;
   return {
     ...world,
     farm: {
       ...farm,
       nextId: farm.nextId + 1,
+      gadgets,
       walls: item === "wall" ? farm.walls - 1 : farm.walls,
       structures: [...farm.structures, built],
     },
@@ -120,11 +129,15 @@ export function pickUp(world: World, player: Player, square: number): World {
   const { farm } = world;
   const built = farm.structures.find((each) => each.square === square);
   if (!built || !canPickUp(world, player, square)) return world;
-  const isWholeWall = built.kind === "wall" && built.hp === WALL.hp;
+  const isWhole = built.hp === fullHp(built);
+  const isWholeWall = built.kind === "wall" && !built.shell && isWhole;
+  // An unused trap or a whole shell wall goes back in stock; a used one is spent, as a damaged wall is.
+  const back = built.shell ? "shellWall" : built.kind === "glueTrap" ? "glueTrap" : null;
   return {
     ...world,
     farm: {
       ...farm,
+      gadgets: back && isWhole ? { ...farm.gadgets, [back]: farm.gadgets[back] + 1 } : farm.gadgets,
       walls: isWholeWall ? farm.walls + 1 : farm.walls,
       structures: farm.structures.filter((each) => each !== built),
     },
@@ -132,12 +145,12 @@ export function pickUp(world: World, player: Player, square: number): World {
   };
 }
 
-const canRepair = ({ kind, hp, square }: Structure, player: Player) =>
-  kind === "wall" && hp < WALL.hp && distance(player, squareCenter(square)) <= BUILD_REACH;
+const canRepair = ({ kind, hp, square, shell }: Structure, player: Player) =>
+  kind === "wall" && hp < fullHp({ kind, shell }) && distance(player, squareCenter(square)) <= BUILD_REACH;
 
-/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. */
-export function wallToRepair({ structures, byproducts }: Pick<Farm, "structures" | "byproducts">, player: Player): Structure | null {
-  if (byproducts.pumpkin === 0) return null;
+/** The closest damaged wall in reach, if there is a pumpkin seed to mend it with. The farm is the player's seat's. */
+export function wallToRepair({ structures, byproducts, outfit }: Pick<Farm, "structures" | "byproducts" | "outfit">, player: Player): Structure | null {
+  if (byproducts.pumpkin === 0 && !wears({ outfit }, "builder")) return null;
   const damaged = structures.filter((each) => canRepair(each, player));
   return nearest(player, damaged.map((wall) => ({ ...squareCenter(wall.square), wall })))?.wall ?? null;
 }
@@ -150,16 +163,38 @@ export function stepRepairs(world: World, seconds: number): World {
     if (!player.repairing) return player;
     const { wall: id, seconds: before } = player.repairing;
     const wall = farm.structures.find((each) => each.id === id);
-    // The seed that mends is the mender's own.
+    // The seed that mends is the mender's own; the builder's belt mends for nothing.
     const own = seatFarm(farm, player.slot);
-    if (!wall || player.hp === 0 || own.byproducts.pumpkin === 0 || !canRepair(wall, player)) return { ...player, repairing: null };
+    const cost = wears(own, "builder") ? 0 : 1;
+    if (!wall || player.hp === 0 || own.byproducts.pumpkin < cost || !canRepair(wall, player)) return { ...player, repairing: null };
     const progress = before + seconds;
     if (progress < WALL.repairSeconds) return { ...player, repairing: { wall: id, seconds: progress } };
-    const mended = { ...wall, hp: Math.min(WALL.hp, wall.hp + WALL.repairHp) };
-    const spent = { ...own, byproducts: { ...own.byproducts, pumpkin: own.byproducts.pumpkin - 1 } };
+    const mended = { ...wall, hp: Math.min(fullHp(wall), wall.hp + WALL.repairHp) };
+    const spent = { ...own, byproducts: { ...own.byproducts, pumpkin: own.byproducts.pumpkin - cost } };
     farm = { ...seatFarm(spent, player.slot), structures: farm.structures.map((each) => (each === wall ? mended : each)) };
     events.push({ type: "repaired", slot: player.slot, square: wall.square });
     return { ...player, repairing: { wall: id, seconds: 0 } };
   });
   return players === world.players ? world : { ...world, farm, players, events: [...world.events, ...events] };
+}
+
+/** Something on the ground that a glue trap can hold. */
+type Stuck = Point & { readonly id: number; readonly slowed: number };
+
+/** Glue traps slow whatever crawls onto them and is not slowed already, one use each time. A trap with no uses left is gone. */
+export function stepGlue(world: World): World {
+  const traps = world.farm.structures.filter(({ kind }) => kind === "glueTrap");
+  if (traps.length === 0) return world;
+  return traps.reduce((now, trap) => {
+    const at = squareCenter(trap.square);
+    const onIt = (each: Stuck) => each.slowed === 0 && distance(each, at) <= GLUE_TRAP.reach;
+    const { slugs, beetles, spitters } = now.farm;
+    const caught = [...slugs, ...beetles, ...spitters].filter(onIt).slice(0, trap.hp).map(({ id }) => id);
+    if (caught.length === 0) return now;
+    const glue = <T extends Stuck>(list: readonly T[]): readonly T[] => list.map((each) => (caught.includes(each.id) ? { ...each, slowed: GLUE_TRAP.slowSeconds } : each));
+    const hp = trap.hp - caught.length;
+    const structures = now.farm.structures.flatMap((each) => (each !== trap ? [each] : hp > 0 ? [{ ...each, hp }] : []));
+    const events = caught.map((id): GameEvent => ({ type: "glued", id, ...at }));
+    return { ...now, farm: { ...now.farm, structures, slugs: glue(slugs), beetles: glue(beetles), spitters: glue(spitters) }, events: [...now.events, ...events] };
+  }, world);
 }

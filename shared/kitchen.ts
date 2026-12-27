@@ -10,11 +10,16 @@ import {
   mapChanged,
   nearest,
   type Player,
+  type Point,
   type Pot,
+  seatFarm,
+  STOVES,
   type World,
 } from "./state";
+import { noteDelivery } from "./orders";
 import { heatPot } from "./tech";
-import { CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
+import { wears } from "./workshop";
+import { BARN, BLUEPRINT_EFFECTS, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, GEAR_EFFECTS, WARNING_SECONDS } from "./tuning";
 
 export type StoveStage = "cooking" | "done" | "warning" | "burnt";
 
@@ -51,9 +56,16 @@ function spendCrops(farm: Store & Pick<Farm, "crate" | "order">, dish: DishId): 
 const isNear = (player: Player, spot: { readonly x: number; readonly z: number }) =>
   distance(player, spot) <= KITCHEN_REACH;
 
-/** The closest stove in reach whose pot passes the test. */
+/** The cutting boards in use: the kitchen's, and the barn's once the north grounds are bought. */
+export function boardsOf({ land }: Pick<Farm, "land">): readonly Point[] {
+  return land.north ? [KITCHEN.board, BARN.board] : [KITCHEN.board];
+}
+
+const nearBoard = (farm: Pick<Farm, "land">, player: Player) => boardsOf(farm).find((board) => isNear(player, board));
+
+/** The closest stove in reach whose pot passes the test. The barn's stove works once the north grounds are bought. */
 function findStove(farm: Farm, player: Player, fits: (pot: Pot | null) => boolean): number | null {
-  const options = KITCHEN.stoves
+  const options = STOVES.slice(0, farm.land.north ? STOVES.length : KITCHEN.stoves.length)
     .map((spot, stove) => ({ ...spot, stove }))
     .filter(({ x, z, stove }) => isNear(player, { x, z }) && fits(farm.stoves[stove] ?? null));
   return nearest(player, options)?.stove ?? null;
@@ -72,8 +84,9 @@ export function kitchenUse({ farm, players }: World, player: Player, dish: DishI
   // A dish that could burn comes before starting another.
   const ready = findStove(farm, player, (pot) => pot !== null && stoveStage(pot.seconds) !== "cooking");
   if (ready !== null) return { kind: "take", stove: ready };
-  const boardIsFree = players.every((other) => other.slot === player.slot || other.chopping === null);
-  const canChop = dish !== null && boardIsFree && isNear(player, KITCHEN.board) && hasCropsFor(farm.crops, dish);
+  const board = nearBoard(farm, player);
+  const boardIsFree = board !== undefined && players.every((other) => other.slot === player.slot || other.chopping === null || (nearBoard(farm, other) ?? board) !== board);
+  const canChop = dish !== null && boardIsFree && hasCropsFor(farm.crops, dish);
   return canChop ? { kind: "chop", dish } : null;
 }
 
@@ -94,15 +107,21 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
       return finish({ chopping: { dish: use.dish, seconds: 0 }, firing: false, tapped: false }, {});
     case "cook": {
       if (!carrying) return world;
-      const stoves = replace(farm.stoves, use.stove, { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0 });
-      return finish({ carrying: null }, { stoves }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
+      // A big pot takes the crops for a second dish of the same kind, if there are any.
+      const isBig = farm.fitted.kitchen === "bigPot" && hasCropsFor(farm.crops, carrying.dish);
+      const second = isBig ? spendCrops(farm, carrying.dish) : null;
+      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}) };
+      const store = second ? { crops: second.crops, fine: second.fine } : {};
+      return finish({ carrying: null }, { ...store, stoves: replace(farm.stoves, use.stove, pot) }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
     }
     case "take": {
       const pot = farm.stoves[use.stove];
       if (!pot) return world;
+      const { nextBonus, ...rest } = pot;
+      const left = (pot.servings ?? 1) > 1 ? { ...rest, servings: (pot.servings ?? 1) - 1, bonus: nextBonus ?? pot.bonus } : null;
       return finish(
         { carrying: { dish: pot.dish, cooked: true, bonus: pot.bonus ?? 0 }, firing: false, tapped: false },
-        { stoves: replace(farm.stoves, use.stove, null) },
+        { stoves: replace(farm.stoves, use.stove, left) },
         { type: "taken", slot, stove: use.stove, dish: pot.dish },
       );
     }
@@ -118,6 +137,7 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
         {
           crate: { ...farm.crate, [dish]: farm.crate[dish] + 1 },
           crateBonus: farm.crateBonus + owed,
+          special: noteDelivery(farm, bonus),
           money: farm.money + paid,
           report: { ...farm.report, earned: farm.report.earned + paid },
         },
@@ -134,8 +154,8 @@ function chop(world: World, seconds: number): World {
   const players = mapChanged(world.players, (player) => {
     if (!player.chopping) return player;
     const { dish } = player.chopping;
-    if (player.hp === 0 || !isNear(player, KITCHEN.board) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
-    const progress = player.chopping.seconds + seconds;
+    if (player.hp === 0 || !nearBoard(world.farm, player) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
+    const progress = player.chopping.seconds + seconds * (wears(seatFarm(world.farm, player.slot), "chef") ? GEAR_EFFECTS.chefSpeed : 1);
     if (progress < CHOP_SECONDS) return { ...player, chopping: { dish, seconds: progress } };
     const { bonus, ...left } = spendCrops({ ...world.farm, ...store }, dish);
     store = left;
@@ -147,11 +167,16 @@ function chop(world: World, seconds: number): World {
   return { ...world, farm, players, events: [...world.events, ...events] };
 }
 
+const isSlow = (farm: Pick<Farm, "fitted">) => farm.fitted.kitchen === "slowCooker";
+/** Just short of the warning: a slow cooker keeps a dish done for as long as it takes. */
+const KEPT_DONE = COOK_SECONDS + DONE_SECONDS - 0.001;
+const slowCooked = (farm: Pick<Farm, "fitted">, pot: Pot): Pot => (isSlow(farm) ? { ...pot, seconds: Math.min(pot.seconds, KEPT_DONE) } : pot);
+
 function heat(world: World, seconds: number): World {
   const events: GameEvent[] = [];
   const stoves = mapChanged(world.farm.stoves, (pot, stove) => {
     if (!pot) return pot;
-    const next = heatPot(pot, seconds, world.farm);
+    const next = slowCooked(world.farm, heatPot(pot, (isSlow(world.farm) ? 1 / BLUEPRINT_EFFECTS.slowCooker : 1) * seconds, world.farm));
     const stage = stoveStage(next.seconds);
     if (stage === "done" && stoveStage(pot.seconds) === "cooking") events.push({ type: "done", stove });
     if (stage !== "burnt") return next;

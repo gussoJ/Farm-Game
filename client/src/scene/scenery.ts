@@ -1,5 +1,6 @@
 import { type BufferGeometry, Color, Group, Mesh, type Object3D } from "three";
-import { ENTRANCES, FENCE_LINE as FENCES } from "../../../shared/world";
+import type { LandId } from "../../../shared/state";
+import { ENTRANCES, FENCE_LINE as FENCES, HOME_ONLY, LAND_IDS, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
@@ -7,11 +8,13 @@ import { baked, matrixOf } from "./chunks";
 import { createFireflies } from "./effects/fireflies";
 import type { Outlined } from "./glow";
 import { fencePatches, flowerPatches, SCENES } from "./dressing";
-import { join, landPlan, type Plan, splitRustlers } from "./land";
-import { BELL, type Placement, SOLIDS } from "./layout";
+import { join, landPlan, type Plan, ringPlan, zonePlan } from "./land";
+import { createLandmarks } from "./landmarks";
+import { BELL, BUYING_SECONDS, eased, type Placement, SOLIDS } from "./layout";
+import { shakingApart } from "./omens";
 import { withNight, withSeeThrough } from "./seeThrough";
 import { createWater } from "./water";
-import { blow, createWindmill, swayingBaked } from "./wind";
+import { blow, swayingBaked } from "./wind";
 
 /** The east fence line, where the van's gateway is. Kept for the kitchen's torches and the van's tests. */
 export const FENCE_LINE = FENCES.east;
@@ -33,9 +36,9 @@ const MOSS_SHARE = 0.55;
 /** Small things whose shadows nobody would miss. */
 const NO_SHADOW = new Set(["Grass_Short", "Grass", "Wheat_4", "Plant_1", "Plant_3", "Mushroom_4", "Flowers", "Rock_1", "Rock_2"]);
 
-/** Every tree of the plan, for the van's test: none may stand on its road. */
+/** Every tree there can ever be, for the van's test: none may stand on its road. Wild land has them all. */
 export function woods(): readonly Placement[] {
-  return Object.entries(landPlan())
+  return Object.entries(landPlan(HOME_ONLY))
     .filter(([model]) => /Tree|Willow/.test(model))
     .flatMap(([, spots]) => spots);
 }
@@ -77,8 +80,14 @@ function placed(mesh: Mesh, spot: Placement): Mesh {
   return mesh;
 }
 
-/** The whole plan baked into a few meshes per block: one for what stands still, with and without shadows, and one for what sways. */
-function planted(models: Models, plan: Plan): Object3D[] {
+/** The plants of a plan that shake for the omens, baked by way in. */
+type Shaken = (byWay: readonly Plan[]) => Object3D;
+
+/**
+ * The whole plan baked into a few meshes per block: one for what stands still, with and without shadows, and one for what sways.
+ * Only the home farm has `flowers`: its patches, one kind of flower in one color each. A plan not `chunked` is one block.
+ */
+function planted(models: Models, plan: Plan, { flowers = false, chunked = true }: { readonly flowers?: boolean; readonly chunked?: boolean } = {}): Object3D[] {
   const wind = withNight(swayingBaked(toonMaterial()));
   // Drawn last and left out of the depth buffer, so thousands of blades do not each get an outline.
   wind.depthWrite = false;
@@ -89,25 +98,48 @@ function planted(models: Models, plan: Plan): Object3D[] {
         : [{ model, geometry: models.prop(model), spots }],
     ),
     // Inside the fence, each patch is one kind of flower in one color.
-    ...flowerPatches(FLOWER_COLORS.length).map((spots, kind) => {
+    ...(flowers ? flowerPatches(FLOWER_COLORS.length) : []).map((spots, kind) => {
       const model = FLOWER_MODELS[kind] ?? "Flowers";
       return { model: "Flowers", geometry: withPetals(models.prop(model), FLOWER_COLORS[kind] ?? PALETTE.cream), spots };
     }),
   ];
   const kind = (sways: boolean, shadow: boolean) => parts.filter(({ model }) => (SWAYING.has(model) || model === "Flowers") === sways && !NO_SHADOW.has(model) === shadow);
-  const swayed = baked([...kind(true, true), ...kind(true, false)], wind, { castShadow: false });
+  const swayed = baked([...kind(true, true), ...kind(true, false)], wind, { castShadow: false, chunked });
   swayed.children.forEach((each) => (each.renderOrder = 1));
   const still = withNight(withSeeThrough(toonMaterial()));
-  return [baked(kind(false, true), still), baked(kind(false, false), still, { castShadow: false }), swayed];
+  return [baked(kind(false, true), still, { chunked }), baked(kind(false, false), still, { castShadow: false, chunked }), swayed];
 }
 
-export function createScenery(models: Models) {
-  const { rest: still, byWay } = splitRustlers(landPlan());
-  const { Windmill: windmills = [], ...rest } = join(still, fencePatches(), byModel(SCENES));
-  const windmill = createWindmill(models.prop("Windmill"));
-  const [mill] = windmills;
-  if (mill) windmill.root.applyMatrix4(matrixOf(models.prop("Windmill"), mill));
-  windmill.root.traverse((each) => (each.castShadow = each.receiveShadow = true));
+/** A plan in one group: its still and swaying plants, and those that shake for the omens. */
+function grow(models: Models, plan: Plan, shaken: Shaken, options: Parameters<typeof planted>[2] = {}): Group {
+  const { still, byWay } = shakingApart(plan);
+  return new Group().add(...planted(models, still, options), shaken(byWay));
+}
+
+/** One piece of land as it is while wild and as it is once tended, and how far it has gone from one to the other. */
+interface Zone {
+  readonly id: LandId;
+  readonly wild: Group;
+  readonly tended: Group;
+  /** 0 wild, 1 tended. */
+  shown: number;
+  owned: boolean;
+}
+
+/** A piece of land halfway between wild and tended: the wild plants sink into the ground as the tended ones come up. */
+function showZone(zone: Zone): void {
+  const tended = eased(zone.shown);
+  zone.wild.visible = tended < 1;
+  zone.tended.visible = tended > 0;
+  zone.wild.scale.y = Math.max(1e-3, 1 - tended);
+  zone.tended.scale.y = Math.max(1e-3, tended);
+}
+
+export function createScenery(models: Models, shaken: Shaken) {
+  const ring = grow(models, join(ringPlan(), fencePatches(), byModel(SCENES)), shaken, { flowers: true });
+  const zones: Zone[] = LAND_IDS.map((id) => ({ id, wild: grow(models, zonePlan(id, false), shaken, { chunked: false }), tended: grow(models, zonePlan(id, true), shaken, { chunked: false }), shown: 0, owned: false }));
+  zones.forEach(showZone);
+  const landmarks = createLandmarks(models);
   const fireflies = createFireflies();
   const shapeOf = (model: string) => (model === "WoodLog" ? mossy(models.prop(model)) : models.prop(model));
   const solids = SOLIDS.map((solid) => placed(new Mesh(shapeOf(solid.model), withNight(withSeeThrough(toonMaterial()))), solid.scale ? { ...solid, size: undefined } : solid));
@@ -120,19 +152,33 @@ export function createScenery(models: Models) {
   const objects: readonly Object3D[] = [
     water.mesh,
     new Group().add(...solids, placed(new Mesh(models.prop("Bell"), toonMaterial()), BELL)),
-    windmill.root,
-    ...planted(models, rest),
+    landmarks.group,
+    ring,
+    ...zones.flatMap(({ wild, tended }) => [wild, tended]),
     fireflies.points,
   ];
   return {
     objects,
-    /** The plants around where pests gather, for each way in, drawn by the omens. */
-    rustlers: byWay,
     well: { geometry: well.geometry, matrix: well.matrix } satisfies Outlined,
-    /** Wind in the grass and the windmill, and fireflies after dark. */
+    /** Each piece of land wild or tended as it is owned. `instant` skips the wild growth sinking away. */
+    setLand(land: Owned, instant: boolean): void {
+      for (const zone of zones) {
+        zone.owned = land[zone.id];
+        if (instant) zone.shown = Number(zone.owned);
+        showZone(zone);
+      }
+      landmarks.setLand(land, instant);
+    },
+    /** Wind in the grass, the windmill and the barn's doors, land changing hands, and fireflies after dark. */
     update(isNight: boolean, seconds: number): void {
       blow(seconds);
-      windmill.turn(seconds);
+      for (const zone of zones) {
+        const goal = Number(zone.owned);
+        if (zone.shown === goal) continue;
+        zone.shown = Math.min(1, Math.max(0, zone.shown + (Math.sign(goal - zone.shown) * seconds) / BUYING_SECONDS));
+        showZone(zone);
+      }
+      landmarks.update(seconds);
       fireflies.update(isNight, seconds);
       water.tick(seconds);
     },

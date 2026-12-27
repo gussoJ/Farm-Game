@@ -2,6 +2,8 @@ import type { GameEvent, Point } from "../../../shared/state";
 import { SHOOTER } from "../../../shared/tuning";
 
 type ShotEvent = Extract<GameEvent, { type: "shot" }>;
+/** Meters short of its whole way at which a seed counts as stopped by something, past rounding. */
+const STOPPED_SHORT = 0.01;
 
 /** An enemy as it is drawn on this screen right now. */
 export interface Drawn extends Point {
@@ -9,10 +11,10 @@ export interface Drawn extends Point {
   readonly radius: number;
 }
 
-/** Where one of the player's own seeds met an enemy on screen. */
+/** Where one of the player's own seeds met an enemy on screen, or what stopped it short. */
 export interface Impact extends Point {
-  /** The enemy it met. */
-  readonly id: number;
+  /** The enemy it met; null for a tree, rock or anything else in its way. */
+  readonly id: number | null;
   /** Which way the seed flew. */
   readonly angle: number;
 }
@@ -22,6 +24,8 @@ interface Flying {
   readonly at: number;
   /** Meters flown by the last frame. */
   readonly flown: number;
+  /** Meters it would fly with nothing in the way. */
+  readonly full: number;
 }
 
 /** How far along the way from `along` to `to` meters a seed first touches an enemy, or null. */
@@ -54,13 +58,17 @@ export function createOwnShots() {
       const impact = { id: met.enemy.id, angle, x: x + Math.cos(angle) * met.along, z: z + Math.sin(angle) * met.along };
       return { next: null, impact };
     }
-    return { next: to >= shot.event.distance ? null : { ...shot, flown: to }, impact: null };
+    if (to < shot.event.distance) return { next: { ...shot, flown: to }, impact: null };
+    // Cut short, it met something in its way: shown, so a shot behind cover is not lost without a sign.
+    const { x, z, angle, distance } = shot.event;
+    const stopped = distance < shot.full - STOPPED_SHORT ? { id: null, angle, x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance } : null;
+    return { next: null, impact: stopped };
   }
 
   return {
-    /** A shot this player just fired. */
-    add(event: ShotEvent, now: number): void {
-      if (event.weapon === "shooter") flying = [...flying, { event, at: now, flown: 0 }];
+    /** A shot this player just fired, which would fly `full` meters with nothing in the way. */
+    add(event: ShotEvent, now: number, full: number): void {
+      if (event.weapon === "shooter") flying = [...flying, { event, at: now, flown: 0, full }];
     },
     /** Moves the seeds to `now`. Returns those that met an enemy since the last frame. */
     frame(now: number, enemies: readonly Drawn[]): readonly Impact[] {

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_CROPS, NO_SEEDS, type Player, type World } from "../../../shared/state";
+import { type Farm, newFarm, NO_CROPS, NO_SEEDS, type Player, type World } from "../../../shared/state";
+import { zoneOfTile } from "../../../shared/world";
 import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "../../../shared/testWorld";
 import { COMPOST_HEAP, COOK_SECONDS, KITCHEN, WELL } from "../../../shared/tuning";
 import { decide } from "./decide";
@@ -66,12 +67,12 @@ describe("the bot", () => {
   test("picks up a find nearby, and makes compost of spare byproducts when the rest is done", () => {
     const find = { id: 1, kind: "branch" as const, crop: "carrot" as const, x: partnerAt.x + 2, z: partnerAt.z };
     expect(thinkIn(world({ seeds: NO_SEEDS, finds: [find] }))).toMatchObject({ kind: "go", to: { x: find.x, z: find.z } });
-    const plenty = { carrot: 40, tomato: 0, pumpkin: 0 };
+    const plenty = { carrot: 40, tomato: 0, pumpkin: 0, mushroom: 0 };
     expect(thinkIn(world({ seeds: NO_SEEDS, byproducts: plenty, compost: 0 }))).toMatchObject({ kind: "go", to: COMPOST_HEAP });
   });
 
   test("keeps 40 of each byproduct a crafted weapon shoots, and none for the Seed Shooter", () => {
-    const withCrossbow = (carrot: number) => world({ seeds: NO_SEEDS, byproducts: { carrot, tomato: 0, pumpkin: 0 }, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } });
+    const withCrossbow = (carrot: number) => world({ seeds: NO_SEEDS, byproducts: { carrot, tomato: 0, pumpkin: 0, mushroom: 0 }, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } });
     expect(thinkIn(withCrossbow(42))).toEqual({ kind: "wait" });
     expect(thinkIn(withCrossbow(44))).toMatchObject({ kind: "go", to: COMPOST_HEAP });
   });
@@ -110,8 +111,18 @@ describe("the bot", () => {
   });
 
   test("follows its partner when there is nothing to do", () => {
-    const noSeeds = { seeds: { ...NO_SEEDS, carrot: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+    const noSeeds = { seeds: { ...NO_SEEDS, carrot: 0 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
     expect(thinkIn(world(noSeeds, { x: 10, z: 5 }))).toMatchObject({ kind: "go", to: partnerAt });
     expect(thinkIn(world(noSeeds))).toEqual({ kind: "wait" });
+  });
+
+  test("clears the east field's weeds once it is bought, holding E until a tile is clear, and never sows the woodland's beds", () => {
+    const east = { land: { south: false, east: true, west: true, north: false }, tiles: newFarm(1).tiles, seeds: NO_SEEDS, byproducts: NO_CROPS };
+    const there = world(east, { x: 20, z: -4 }, { x: 20, z: -6 });
+    expect(thinkIn(there)).toMatchObject({ kind: "go", then: { type: "interact", down: true } });
+    expect(thinkIn(world({ ...east, clearing: [{ slot: 1, tile: 72, seconds: 0.5 }] }, { x: 20, z: -4 }, { x: 20, z: -6 }))).toEqual({ kind: "keep" });
+    const woods = world({ ...east, tiles: testWorld().farm.tiles, seeds: { ...NO_SEEDS, carrot: 20 } }, { x: -21, z: 0 }, { x: -21, z: 2 });
+    const intent = thinkIn(woods, 0.9, true);
+    expect(intent.kind === "go" && intent.then?.type === "use" ? zoneOfTile(intent.then.tile) : "none").not.toBe("west");
   });
 });

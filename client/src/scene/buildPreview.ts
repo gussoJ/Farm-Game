@@ -43,6 +43,8 @@ function ghosts(models: Models): Readonly<Record<BuildSpot["item"], BufferGeomet
     turret: wholeTurret(models),
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
     thornbush: models.prop("Thornbush_3"),
+    glueTrap: merge([models.prop("GlueTray"), models.prop("GlueGoo")]),
+    shellWall: models.prop("ShellWall"),
   };
 }
 

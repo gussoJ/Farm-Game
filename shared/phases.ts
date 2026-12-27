@@ -2,6 +2,8 @@ import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { countOf, planNight, waysOf } from "./nights";
 import { nextRandom } from "./random";
 import { placeFinds } from "./finds";
+import { dawnLand } from "./land";
+import { specialFor } from "./orders";
 import { growThorns } from "./plants";
 import { cleared, dawnTiles } from "./soil";
 import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
@@ -82,9 +84,11 @@ function trample(farm: Farm, count: number): Farm {
 export function endNight(world: World, cropsTrampled: number): World {
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
-  const [order, ordered] = orderFor(farm.day + 1, farm.random);
-  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered });
-  const { finds, random, nextId } = placeFinds({ ...farm, ...dawn });
+  const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);
+  const dawn = dawnTiles({ tiles: farm.tiles, random: ordered, fitted: farm.fitted });
+  const { tiles, compost } = dawnLand({ ...farm, tiles: dawn.tiles });
+  const [special, afterSpecial] = specialFor(farm, farm.day + 1, dawn.random);
+  const { finds, random, nextId } = placeFinds({ ...farm, ...dawn, random: afterSpecial });
   return {
     ...world,
     farm: {
@@ -92,7 +96,8 @@ export function endNight(world: World, cropsTrampled: number): World {
       day: farm.day + 1,
       phase: "morning",
       secondsLeft: 0,
-      tiles: dawn.tiles,
+      tiles,
+      compost,
       thorns: growThorns(farm.thorns),
       finds,
       nextId,
@@ -108,6 +113,8 @@ export function endNight(world: World, cropsTrampled: number): World {
       tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
       seeds: { ...farm.seeds, carrot: Math.max(farm.seeds.carrot, FREE_SEEDS) },
       order,
+      special,
+      takingSpecial: false,
       random,
     },
     players: world.players.map((player) => ({

@@ -5,7 +5,7 @@ import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId } from "../../../shared/state";
 import { DISHES } from "../../../shared/tuning";
 import { CROP_NAMES, DISH_NAMES, ingredients } from "../names";
-import { underWay } from "../recipe";
+import { dishesOnOffer, underWay } from "../recipe";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { onGameClick } from "./hotbar";
@@ -83,21 +83,24 @@ function createRecipe(list: HTMLElement, dish: DishId, onPick: (dish: DishId) =>
     button.ariaLabel = `${DISH_NAMES[dish]}, ${ingredients(dish)}. ${wanted > 0 ? `The order needs ${wanted}. ` : ""}${possible ? `Can be made now, worth ${coins}` : `Not enough ${missing.join(" or ")}`}`;
   });
   const drawChosen = onChange<boolean>((chosen) => (button.ariaPressed = String(chosen)));
-  return (recipe: RecipeCard, chosen: boolean): void => {
+  const drawShown = onChange<boolean>((shown) => (card.hidden = !shown));
+  return (recipe: RecipeCard, chosen: boolean, shown: boolean): void => {
+    drawShown(shown);
     draw(JSON.stringify(recipe));
     drawChosen(chosen);
   };
 }
 
-/** The three recipes, while standing at the cutting board. */
+/** The recipes on offer, while standing at a cutting board. A new dish gets its card when it joins the menu. */
 export function createRecipePicker(onPick: (dish: DishId) => void) {
   const list = element("#recipe-list", HTMLElement);
   const recipes = DISH_IDS.map((dish) => ({ dish, draw: createRecipe(list, dish, onPick) }));
   return (view: View, chosen: DishId): void => {
     const cards = recipeCards(view);
+    const offered = dishesOnOffer(view);
     for (const [index, { dish, draw }] of recipes.entries()) {
       const card = cards[index];
-      if (card) draw(card, dish === chosen);
+      if (card) draw(card, dish === chosen, dish === chosen || offered.includes(dish));
     }
   };
 }

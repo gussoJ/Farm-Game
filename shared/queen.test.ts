@@ -8,7 +8,7 @@ import { CROW, ELITE_REWARD, QUEEN, TICK_HZ } from "./tuning";
 
 const SEED: Gun = { damage: 5, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
 const away = { x: 11, z: -11 };
-const carrot: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 2, watered: false };
+const carrot: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 2 };
 const field = bareFarm().tiles.map((tile, index) => (index < 5 ? carrot : tile));
 /** More than she and her crows could ever take. */
 const plenty = bareFarm().tiles.map((tile, index) => (index < 12 ? carrot : tile));

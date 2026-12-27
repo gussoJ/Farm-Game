@@ -27,11 +27,12 @@ import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { Phase, Point } from "../../../shared/state";
+import { HOME_ONLY, type Owned } from "../../../shared/world";
 import { type Mood, MOODS } from "../art/palette";
 import type { Quality } from "../settings";
 import { drawNudged, type Offset } from "./effects/feel";
 import { OutlinePass } from "./outlinePass";
-import { LAMPS } from "./layout";
+import { lampsFor, MOST_LAMPS } from "./layout";
 import { ladderFor, newScaler, qualityFor, samplesFor, scalerStep } from "./resolution";
 import { HOLE, seeThrough } from "./seeThrough";
 import { CAMERA_OFFSET, cameraGoal } from "./view";
@@ -89,11 +90,20 @@ export function createStage(canvas: HTMLCanvasElement) {
   // Soft purple-gray shadows, never black.
   sun.shadow.intensity = 0.75;
   const fill = new HemisphereLight(start.fill, start.bounce, start.fillStrength);
-  const lamps = LAMPS.map(({ x, y, z, strength, reach }) => {
-    const light = new PointLight(LAMP_COLOR, 0, reach, 1.6);
-    light.position.set(x, y, z);
-    return { light, strength };
-  });
+  // As many lights as any land has, always, so buying land never changes the shaders. Those not needed light nothing.
+  const lamps = Array.from({ length: MOST_LAMPS }, () => ({ light: new PointLight(LAMP_COLOR, 0, 1, 1.6), strength: 0 }));
+  let land: Owned = HOME_ONLY;
+  function setLand(owned: Owned): void {
+    land = owned;
+    const lit = lampsFor(owned);
+    lamps.forEach((lamp, index) => {
+      const { x, y, z, strength, reach } = lit[index] ?? { x: 0, y: -50, z: 0, strength: 0, reach: 1 };
+      lamp.light.position.set(x, y, z);
+      lamp.light.distance = reach;
+      lamp.strength = strength;
+    });
+  }
+  setLand(HOME_ONLY);
   scene.add(sun, sun.target, fill, ...lamps.map(({ light }) => light));
 
   const camera = new PerspectiveCamera(45, 1, 1, 90);
@@ -245,6 +255,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       resize();
     },
     add: (...objects: Object3D[]) => scene.add(...objects),
+    /** Lanterns at the ways in of this land, and the camera's limits at its fence. */
+    setLand,
     /** Builds the shaders of everything in the scene, hidden or not, so nothing stutters when it first shows. */
     prepare(): void {
       // Shaders depend on what they draw into.
@@ -271,7 +283,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     lamps: () => lampLevel,
 
     render: (target: Point, aim: Point | null, partner: Point | null, phase: Phase, seconds: number, shake: Offset): void => {
-      const goal = cameraGoal(phase, target, aim, partner);
+      const goal = cameraGoal(phase, target, aim, partner, land);
       focus.lerp(wanted.set(goal.focus.x, 0, goal.focus.z), 1 - Math.exp(-CAMERA_RATE * seconds));
       zoom += (goal.zoom - zoom) * (1 - Math.exp(-ZOOM_RATE * seconds));
       camera.position.set(0, CAMERA_OFFSET.y, CAMERA_OFFSET.z).multiplyScalar(zoom).add(focus);

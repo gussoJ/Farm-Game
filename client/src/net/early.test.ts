@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { Action } from "../../../shared/actions";
+import { type Action, applyAction } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_CROPS, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
+import { EMPTY_TILE, type Farm, NO_CROPS, NO_OUTFIT, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
 import { playerIn, testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
@@ -212,7 +212,7 @@ describe("shooting", () => {
 });
 
 describe("as the second seat", () => {
-  const kit = (carrot: number) => ({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot }, bigCan: 0 });
+  const kit = (carrot: number) => ({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot }, bigCan: 0, outfit: NO_OUTFIT });
   /** The second player's view as its client holds it: their own kit where the first seat's is. The partner's crossbow is dry. */
   function second(farm: Partial<Farm> = {}) {
     const world = testWorld({ farm: { ...kit(0), second: kit(5), ...farm }, two: { ...tileCenter(0), tool: "crossbow" } });
@@ -233,5 +233,18 @@ describe("as the second seat", () => {
 
     expect(shown.byproducts.carrot).toBeGreaterThan(5);
     expect(shown.second.byproducts.carrot).toBe(0);
+  });
+
+  test("fitting a blueprint shows on the player's own crossbow as the server will, and not on the partner's", () => {
+    const owned = { ...NO_OUTFIT, blueprints: ["twinBolts", "barbed"], fitted: { ...NO_OUTFIT.fitted, crossbow: "twinBolts" } } as const;
+    const world = testWorld({ farm: { phase: "morning", outfit: owned, second: { ...kit(5), outfit: owned } }, two: tileCenter(0) });
+    const [view, self, early] = [seatFarm(viewOf(world, 0), 1), playerIn(world, 1), createEarly()];
+    const fit = { type: "fit", holder: "crossbow", blueprint: "barbed" } as const;
+
+    early.foresee(view, self, fit, 0);
+    const shown = early.apply(view, self, 10);
+
+    expect(shown.outfit).toEqual(seatFarm(applyAction(world, 1, fit).farm, 1).outfit);
+    expect([shown.outfit.fitted.crossbow, shown.second.outfit.fitted.crossbow]).toEqual(["barbed", "twinBolts"]);
   });
 });

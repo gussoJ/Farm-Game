@@ -6,7 +6,7 @@ import { DAY_SECONDS, DUSK_SECONDS, MAX_RAISES, NIGHT_SECONDS, VAN_ARRIVES } fro
 import { completesOrder, orderLines, showsResult, streakText, tipFor, vanStatus } from "./order";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm }), 0);
-const order = { soup: 2, sauce: 1, pie: 0 };
+const order = { soup: 2, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 };
 
 describe("order lines", () => {
   test("show only dishes that matter today, with what is handed over ticked off", () => {
@@ -17,7 +17,7 @@ describe("order lines", () => {
   });
 
   test("count dishes beyond the order as extra, because the van pays for those too", () => {
-    expect(orderLines(viewWith({ order, crate: { soup: 3, sauce: 0, pie: 1 } }))).toEqual([
+    expect(orderLines(viewWith({ order, crate: { soup: 3, sauce: 0, pie: 1, stew: 0, skillet: 0, feast: 0 } }))).toEqual([
       { dish: "soup", needed: 2, done: 2, extra: 1 },
       { dish: "sauce", needed: 1, done: 0, extra: 0 },
       { dish: "pie", needed: 0, done: 0, extra: 1 },
@@ -53,8 +53,8 @@ test("the tip on offer is a share of the whole order, raises included", () => {
 
 test("only the dish that fills the last gap completes the order", () => {
   expect(completesOrder(viewWith({ order, crate: { ...NO_DISHES, soup: 2 } }), "soup")).toBe(false);
-  expect(completesOrder(viewWith({ order, crate: { soup: 2, sauce: 1, pie: 0 } }), "sauce")).toBe(true);
-  expect(completesOrder(viewWith({ order, crate: { soup: 3, sauce: 1, pie: 0 } }), "soup")).toBe(false);
+  expect(completesOrder(viewWith({ order, crate: { soup: 2, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 } }), "sauce")).toBe(true);
+  expect(completesOrder(viewWith({ order, crate: { soup: 3, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 } }), "soup")).toBe(false);
 });
 
 describe("the streak", () => {

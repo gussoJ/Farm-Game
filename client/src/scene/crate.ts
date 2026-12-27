@@ -3,8 +3,10 @@ import { DISH_IDS } from "../../../shared/economy";
 import type { DishCounts, DishId } from "../../../shared/state";
 import { KITCHEN } from "../../../shared/tuning";
 import { hash } from "../art/noise";
-import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
+import { advance, type Hop, HOP_SECONDS, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type Items } from "./items";
+import { PARKED_AT, roadAt } from "./road";
+import { LOAD_SECONDS } from "./van";
 
 /** Dishes side by side on one layer, as steps from the middle of the crate, in meters. */
 const LAYER = [
@@ -13,23 +15,29 @@ const LAYER = [
   [-0.23, 0.16],
   [0.23, 0.16],
 ] as const;
-const LAYERS = 3;
 const LAYER_HEIGHT = 0.2;
 const FLOOR = 0.1;
 const DISH_SCALE = 0.62;
-/** shortcut: more dishes than this are not drawn, revisit when an order can be bigger than twelve. */
-export const CRATE_ROOM = LAYER.length * LAYERS;
-/** Seconds between one dish and the next going into the van. */
+/** Seconds between one dish and the next going into the van, for a pile small enough to load at that pace. */
 const LOAD_STEP = 0.09;
-/** The middle of the van's load, beyond the gateway. */
-const VAN_DOOR = new Vector3(13.9, 1.1, KITCHEN.crate.z);
+/** A dish flies to the van at this share of a hop's usual speed. */
+const LEAVE_SPEED = 0.6;
+/** The middle of the van's load, where it stands parked. */
+const PARKED = roadAt(PARKED_AT);
+const VAN_DOOR = new Vector3(PARKED.x, 1.1, PARKED.z);
 
-/** The dishes lying in the crate, oldest first, so the ones already there never move when another arrives. */
+/** Seconds a dish waits in the crate before it flies. A big pile goes faster, so the last dish is in before the van drives off. */
+export function loadWait(index: number, count: number): number {
+  const spread = LOAD_SECONDS - HOP_SECONDS / LEAVE_SPEED;
+  return index * Math.min(LOAD_STEP, spread / Math.max(1, count - 1));
+}
+
+/** The dishes lying in the crate, oldest first, so the ones already there never move when another arrives. Every dish is paid for, so every one shows: past three layers the pile rises out of the crate. */
 export function restock(lying: readonly DishId[], crate: DishCounts): readonly DishId[] {
   const inside = (dish: DishId, dishes: readonly DishId[]) => dishes.filter((each) => each === dish).length;
   const kept = lying.filter((dish, index) => inside(dish, lying.slice(0, index)) < crate[dish]);
   const added = DISH_IDS.flatMap((dish) => Array.from({ length: Math.max(0, crate[dish] - inside(dish, kept)) }, () => dish));
-  return added.length === 0 && kept.length === lying.length ? lying : [...kept, ...added].slice(0, CRATE_ROOM);
+  return added.length === 0 && kept.length === lying.length ? lying : [...kept, ...added];
 }
 
 function slot(index: number): Vector3 {
@@ -58,7 +66,7 @@ export function createCrate() {
       const before = lying ?? [];
       const now = restock(before, crate);
       if (now.length < before.length && vanIsThere) {
-        leaving = before.map((dish, index) => ({ dish, hop: hopFrom(slot(index)), wait: index * LOAD_STEP, turn: turnOf(index) }));
+        leaving = before.map((dish, index) => ({ dish, hop: hopFrom(slot(index)), wait: loadWait(index, before.length), turn: turnOf(index) }));
       }
       if (now !== before) hops = now.map((_, index) => (first ? LANDED : index < before.length ? (hops[index] ?? LANDED) : hopFrom(hands())));
       lying = now;
@@ -68,7 +76,7 @@ export function createCrate() {
       });
 
       leaving = leaving
-        .map((each) => (each.wait > 0 ? { ...each, wait: each.wait - seconds } : { ...each, hop: advance(each.hop, seconds * 0.6) }))
+        .map((each) => (each.wait > 0 ? { ...each, wait: each.wait - seconds } : { ...each, hop: advance(each.hop, seconds * LEAVE_SPEED) }))
         .filter(({ hop }) => hop.progress < 1);
       for (const { dish, hop, turn } of leaving) {
         items.draw(DISH_ITEMS[dish].cooked, hopMatrix(hop, VAN_DOOR, turn, DISH_SCALE, 1.1));

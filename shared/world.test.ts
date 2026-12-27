@@ -23,7 +23,7 @@ describe("the world", () => {
     expect(isOpen({ x: 0, z: 0 })).toBe(true);
     expect(isOpen({ x: 25, z: 0 })).toBe(false);
     expect(isOpen({ x: 0, z: -20 })).toBe(false);
-    expect(ZONES.filter(({ open }) => open).map(({ id }) => id)).toEqual(["home"]);
+    expect(ZONES.filter((zone) => isOpen({ x: (zone.minX + zone.maxX) / 2, z: (zone.minZ + zone.maxZ) / 2 })).map(({ id }) => id)).toEqual(["home"]);
   });
 
   test("players are kept on open ground, even when they head for a way in", () => {

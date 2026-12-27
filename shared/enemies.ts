@@ -4,7 +4,7 @@ import { nearestByRoute } from "./route";
 import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SLUG } from "./tuning";
-import { ENTRANCES, FENCE, WORLD_BOUNDS } from "./world";
+import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
 export interface Moved {
@@ -20,8 +20,8 @@ export function nearestExit({ x, z }: Point, beyond = 0): Point {
 }
 
 /** Where a slug that leaves is gone: out in the trees beyond the way in it can reach soonest. */
-export function wayOut(from: Point): Point {
-  return nearestByRoute(from, ENTRANCES.map(({ spawn }) => spawn))?.goal ?? nearestExit(from);
+export function wayOut(from: Point, land: Owned = HOME_ONLY): Point {
+  return nearestByRoute(from, entrancesFor(land).map(({ spawn }) => spawn), land)?.goal ?? nearestExit(from);
 }
 
 /** The closest point inside the world. */
@@ -49,8 +49,8 @@ export function plantedTiles({ tiles }: Pick<Farm, "tiles">): readonly (Point & 
 }
 
 /** Everything an enemy on the ground cannot be pushed into. Slugs find their own way around turrets. */
-function solidsFor({ structures }: Pick<Farm, "structures">): readonly Box[] {
-  return [...FENCE, ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
+function solidsFor({ structures, land }: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>): readonly Box[] {
+  return [...fenceFor(land), ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
 }
 
 const isFree = (spot: Point, solids: readonly Box[]) => {
@@ -62,7 +62,7 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
  * Something already too close may always move, but never with its middle into a solid.
  */
-export function pushed(farm: Pick<Farm, "structures">, from: Point, to: Point): Point {
+export function pushed(farm: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>, from: Point, to: Point): Point {
   const solids = solidsFor(farm);
   const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
   // Something brushing a solid may move, sliding if need be, but never with its middle into it.

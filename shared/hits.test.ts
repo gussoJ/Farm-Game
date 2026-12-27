@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { type Blow, isFromBehind, settleHits, strikeEnemy } from "./hits";
-import { flyShots } from "./shots";
-import type { Farm, Gun, Player, Shot, Slug, World } from "./state";
+import { blockedAlong, flyShots } from "./shots";
+import { type Farm, type Gun, NO_OUTFIT, NOTHING_FITTED, type Player, type Shot, type Slug, type World } from "./state";
 import { gunOf } from "./weapons";
 import { aBeetle, aCrow, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { CROW, FINISH, MORTAR, POISE, SHOOTER, SLUG, TICK_HZ, WEAK_DAMAGE } from "./tuning";
@@ -150,12 +150,12 @@ describe("a finishing blow", () => {
   });
 
   test("gives health, stamina, ammo for each crafted weapon, and a moment nothing can hurt", () => {
-    const farm = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 2 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0 } };
+    const farm = { weapons: { crossbow: 1, mortar: 0, blunderbuss: 2 }, byproducts: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } };
 
     const after = press(night([near()], { hp: 50, stamina: 10 }, farm));
 
     expect(playerIn(after, 0)).toMatchObject({ hp: 50 + FINISH.hp, stamina: 10 + FINISH.stamina, safe: Math.round(FINISH.seconds * TICK_HZ) });
-    expect(after.farm.byproducts).toEqual({ carrot: FINISH.ammo, tomato: 0, pumpkin: FINISH.ammo });
+    expect(after.farm.byproducts).toEqual({ carrot: FINISH.ammo, tomato: 0, pumpkin: FINISH.ammo, mushroom: 0 });
   });
 
   test("needs the enemy to be staggered and within reach", () => {
@@ -172,8 +172,8 @@ describe("level 3 weapons", () => {
     slot: 0, gun, from: { x: 0, z: 0 }, x: 0, z: 0, angle: 0, speed: 40, seconds, struck: [],
   });
   const quiet = (slugs: Farm["slugs"]) => testWorld({ farm: { ...QUIET_NIGHT, slugs }, one: { x: 0, z: 0 }, two: { x: -11, z: 11 } });
-  const bolt = gunOf("crossbow", { weapons: { crossbow: 3, mortar: 0, blunderbuss: 0 } });
-  const tomato = gunOf("mortar", { weapons: { crossbow: 0, mortar: 3, blunderbuss: 0 } });
+  const bolt = gunOf("crossbow", { weapons: { crossbow: 3, mortar: 0, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT });
+  const tomato = gunOf("mortar", { weapons: { crossbow: 0, mortar: 3, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT });
 
   test("a crossbow bolt that kills bounces once to the nearest enemy within 5 m, and says so", () => {
     if (!bolt) throw new Error("no crossbow");
@@ -210,4 +210,9 @@ describe("level 3 weapons", () => {
     expect(slowed.slugs[0]?.slowed).toBeGreaterThan(0);
     expect(dried.patches).toEqual([]);
   });
+});
+
+test("shots stop at the barn, the windmill and the cart beyond the home farm", () => {
+  const windmill = { x: 8, z: -20 };
+  expect(blockedAlong({ x: windmill.x - 4, z: windmill.z }, { x: windmill.x + 4, z: windmill.z })).not.toBeNull();
 });

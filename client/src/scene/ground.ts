@@ -1,10 +1,11 @@
 import { CanvasTexture, ClampToEdgeWrapping, Color, LinearFilter, Mesh, MeshToonMaterial, PlaneGeometry, Vector2, Vector3, Vector4 } from "three";
-import { ENTRANCES, FENCE_LINE, WORLD_BOUNDS } from "../../../shared/world";
+import { ALL_ENTRANCES, FENCE_LINE, HOME_ONLY, type Owned, WORLD_BOUNDS, ZONES } from "../../../shared/world";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
-import { EAST_FIELD, ZONE_AREAS } from "./land";
-import { LAMPS, PATHS, WORN_AREAS } from "./layout";
+import { EAST_FIELD } from "./land";
+import { BUYING_SECONDS, eased, lampsFor, MOST_LAMPS, pathsFor, wornFor } from "./layout";
 import { nightShade } from "./seeThrough";
+import { fenceAround } from "./view";
 
 export { distanceToPath, isOnField } from "./layout";
 
@@ -27,6 +28,12 @@ const NIGHT_HUE = ["0.18", "0.26", "0.68"] as const;
 const MOON_TINT = new Color(0x2a3c9a);
 /** Meters over which one kind of land blends into the next. */
 const ZONE_BLUR = 3;
+/** Where a lamp that is not lit this time stands, so it lights nothing. */
+const NOWHERE = new Vector3(1e4, 1e4, 1);
+/** The wild meadow starts this far beyond a fence, in meters, along x and along z. */
+const WILD_FROM = { x: 1.5, z: 1.2 } as const;
+/** Where the wild meadow east and south of the farm gives way to woodland floor and the edge of the painted ground. */
+const WILD_END = { x: WORLD_BOUNDS.maxX + WILD_FROM.x, z: WORLD_BOUNDS.maxZ + WILD_FROM.z + 12 } as const;
 
 const mix = (a: number, b: number, t: number) => new Color(a).lerp(new Color(b), t);
 
@@ -42,11 +49,18 @@ function canvas(width: number, height: number): CanvasRenderingContext2D {
   element.height = height;
   const context = element.getContext("2d");
   if (!context) throw new Error("This browser cannot draw the ground");
+  return context;
+}
+
+/** Wipes a map black, in meters with the painted rectangle's corner at the origin. */
+function wipe(context: CanvasRenderingContext2D): void {
+  const { width, height } = context.canvas;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.filter = "none";
+  context.globalCompositeOperation = "source-over";
   context.fillStyle = "#000";
   context.fillRect(0, 0, width, height);
-  // Meters, with the painted rectangle's corner at the origin.
   context.setTransform(width / WIDTH, 0, 0, height / DEPTH, (-PAINTED.minX * width) / WIDTH, (-PAINTED.minZ * height) / DEPTH);
-  return context;
 }
 
 function texture(context: CanvasRenderingContext2D): CanvasTexture {
@@ -59,13 +73,14 @@ function texture(context: CanvasRenderingContext2D): CanvasTexture {
   return map;
 }
 
-/** Where people walk, as a soft white line on black. */
-function paintPaths(): CanvasTexture {
-  const context = canvas(WIDTH * PATH_PIXELS, DEPTH * PATH_PIXELS);
+/** Where people walk with this land owned, as a soft white line on black. */
+function paintPaths(context: CanvasRenderingContext2D, land: Owned): void {
+  wipe(context);
   context.globalCompositeOperation = "lighter";
   context.lineCap = context.lineJoin = "round";
+  const [paths, worn] = [pathsFor(land), wornFor(land)];
   for (const extra of SOFT_EDGE) {
-    for (const { points, width, faint } of PATHS) {
+    for (const { points, width, faint } of paths) {
       context.strokeStyle = `rgba(255, 0, 0, ${faint ? 0.17 : 0.25})`;
       context.lineWidth = width + extra;
       context.beginPath();
@@ -73,28 +88,55 @@ function paintPaths(): CanvasTexture {
       context.stroke();
     }
     context.fillStyle = "rgba(255, 0, 0, 0.25)";
-    for (const { x, z, halfWidth, halfDepth } of WORN_AREAS) {
+    for (const { x, z, halfWidth, halfDepth } of worn) {
       context.beginPath();
       context.roundRect(x - halfWidth - extra / 2, z - halfDepth - extra / 2, halfWidth * 2 + extra, halfDepth * 2 + extra, 0.8 + extra / 2);
       context.fill();
     }
   }
-  return texture(context);
 }
 
-/** What kind of land each place is: red for long wild grass, green for woodland floor, blue for the barn yard. */
-function paintZones(): CanvasTexture {
-  const context = canvas(WIDTH, DEPTH);
+/** Where a zone's fence stands on one side. */
+const fenceOf = (id: "east" | "south", side: "maxX" | "maxZ"): number => (ZONES.find((zone) => zone.id === id)?.[side] ?? 0) + FENCE_LINE.east - 18;
+
+/**
+ * What kind of land each place is with this land owned: red for long wild grass, green for woodland floor, blue for the barn
+ * yard. The paddock and the east field are meadow once bought; beyond the outer fence the grass stays long.
+ */
+function paintZones(context: CanvasRenderingContext2D, land: Owned): void {
+  wipe(context);
   context.filter = `blur(${ZONE_BLUR / 2}px)`;
   context.fillStyle = "#0f0";
   context.fillRect(PAINTED.minX, PAINTED.minZ, WIDTH, DEPTH);
   context.fillStyle = "#000";
   context.fillRect(WORLD_BOUNDS.minX + 13.5, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX - 16, PAINTED.maxZ - WORLD_BOUNDS.minZ);
   context.fillStyle = "#f00";
-  for (const area of [ZONE_AREAS.east, ZONE_AREAS.south]) context.fillRect(area.minX + 1.5, area.minZ + 1.2, area.maxX - area.minX, area.maxZ - area.minZ + 12);
+  const east = (land.east ? fenceOf("east", "maxX") : FENCE_LINE.east) + WILD_FROM.x;
+  const south = (land.south ? fenceOf("south", "maxZ") : FENCE_LINE.south) + WILD_FROM.z;
+  context.fillRect(east, FENCE_LINE.north + WILD_FROM.z, WILD_END.x - east, FENCE_LINE.south - FENCE_LINE.north + 12);
+  context.fillRect(FENCE_LINE.west + WILD_FROM.x, south, FENCE_LINE.east - FENCE_LINE.west, WILD_END.z - south);
   context.fillStyle = "#00f";
-  context.fillRect(-26, ZONE_AREAS.north.minZ + 2, 48, FENCE_LINE.north - ZONE_AREAS.north.minZ - 4);
-  return texture(context);
+  context.fillRect(-26, WORLD_BOUNDS.minZ + 2, 48, FENCE_LINE.north - WORLD_BOUNDS.minZ - 4);
+}
+
+/** A map painted for one combination of land, and the one it is changing from. */
+function pair(width: number, height: number, paint: (context: CanvasRenderingContext2D, land: Owned) => void) {
+  const maps = [canvas(width, height), canvas(width, height)].map((context) => ({ context, texture: texture(context) }));
+  const uniforms = { before: { value: maps[0]?.texture }, after: { value: maps[1]?.texture } };
+  return {
+    uniforms,
+    /** Paints the new land over the older of the two, and makes the newer the one changed from. */
+    paint(land: Owned, instant: boolean): void {
+      const [older, newer] = [maps.find(({ texture: map }) => map === uniforms.before.value), maps.find(({ texture: map }) => map === uniforms.after.value)];
+      if (!older || !newer) return;
+      const target = instant ? newer : older;
+      paint(target.context, land);
+      target.texture.needsUpdate = true;
+      if (instant) return;
+      uniforms.before.value = newer.texture;
+      uniforms.after.value = older.texture;
+    },
+  };
 }
 
 const NOISE = /* glsl */ `
@@ -126,12 +168,14 @@ const NOISE = /* glsl */ `
 const PAINT = /* glsl */ `
   vec2 spot = vGround;
   vec2 mapAt = (spot - groundCorner) / groundSize;
-  float worn = texture2D(pathMap, mapAt).r;
-  vec3 land = texture2D(zoneMap, mapAt).rgb;
+  // Halfway through buying land, the paths and the meadow of before fade into those of after.
+  float worn = mix(texture2D(pathBefore, mapAt).r, texture2D(pathAfter, mapAt).r, landChange);
+  vec3 land = mix(texture2D(zoneBefore, mapAt).rgb, texture2D(zoneAfter, mapAt).rgb, landChange);
   float meadow = hills(spot * 0.075);
   float fine = hills(spot * 0.9);
   // Three meadow tones in big soft shapes, darker toward the fence and the trees, lighter in the middle.
-  vec2 fromMiddle = abs(spot) / fenceHalf;
+  vec4 fence = mix(fenceBefore, fenceAfter, landChange);
+  vec2 fromMiddle = abs(spot - (fence.xy + fence.zw) * 0.5) / ((fence.zw - fence.xy) * 0.5);
   float outward = smoothstep(0.45, 1.15, max(fromMiddle.x, fromMiddle.y));
   vec3 grass = mix(grassColor, grassLight, cut(0.02, meadow - outward * 0.5 + fine * 0.05));
   grass = mix(grass, grassDark, cut(0.2, -meadow + outward * 0.55 + fine * 0.05));
@@ -159,10 +203,10 @@ const DANGER = /* glsl */ `
   // Night drains the ground's own color toward deep blue, paths included, so the lamps' pools stand out.
   // Under a lamp the ground keeps its own warm color.
   float warm = 0.0;
-  for (int lamp = 0; lamp < ${LAMPS.length}; lamp++) warm = max(warm, 1.0 - smoothstep(lampSpot[lamp].z * 0.25, lampSpot[lamp].z * 0.75, distance(vGround, lampSpot[lamp].xy)));
+  for (int lamp = 0; lamp < ${MOST_LAMPS}; lamp++) warm = max(warm, 1.0 - smoothstep(lampSpot[lamp].z * 0.25, lampSpot[lamp].z * 0.75, distance(vGround, lampSpot[lamp].xy)));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(${NIGHT_HUE.join(', ')}), moonlit * ${NIGHT_SHIFT.toFixed(2)} * (1.0 - warm));
   totalEmissiveRadiance += moonColor * moonlit * ${MOONLIT.toFixed(2)};
-  for (int way = 0; way < ${ENTRANCES.length}; way++) {
+  for (int way = 0; way < ${ALL_ENTRANCES.length}; way++) {
     float near = 1.0 - smoothstep(1.5, 7.5, distance(vGround, wayOut[way]));
     float ripple = 0.85 + 0.15 * sin(dangerTime * 3.0 + distance(vGround, wayOut[way]) * 1.3);
     totalEmissiveRadiance += dangerColor * danger[way] * near * near * ripple;
@@ -171,19 +215,31 @@ const DANGER = /* glsl */ `
 
 export interface Ground {
   readonly mesh: Mesh;
-  /** How strongly each way in glows red, from 0 to 1, in the order of ENTRANCES. */
+  /** How strongly each way in glows red, from 0 to 1, in the order of ALL_ENTRANCES. */
   readonly danger: Float32Array;
   /** Moves the ripples on, and lifts the ground by how far into the night it is, from 0 to 1. */
   readonly tick: (seconds: number, night: number) => void;
+  /** Paths, worn ground and meadows for this land owned, at once or changing over a moment as land is bought. */
+  readonly setLand: (land: Owned, instant: boolean) => void;
 }
 
 /** Ground for the whole world: painted grass, worn paths, wild meadows, woodland floor, with no end in sight. */
 export function createGround(): Ground {
   const material: MeshToonMaterial = toonMaterial();
   material.vertexColors = false;
-  const danger = new Float32Array(ENTRANCES.length);
+  const danger = new Float32Array(ALL_ENTRANCES.length);
   const time = { value: 0 };
   const moonlit = { value: 0 };
+  const change = { value: 1 };
+  const paths = pair(WIDTH * PATH_PIXELS, DEPTH * PATH_PIXELS, paintPaths);
+  const zones = pair(WIDTH, DEPTH, paintZones);
+  const lampSpots = Array.from({ length: MOST_LAMPS }, () => NOWHERE.clone());
+  // The meadow darkens toward the fence around everything owned.
+  const fences = { before: { value: new Vector4() }, after: { value: new Vector4() } };
+  const boxOf = (land: Owned) => {
+    const { west, north, east, south } = fenceAround(land);
+    return new Vector4(west, north, east, south);
+  };
   const colors = {
     grassColor: PALETTE.grass,
     grassLight: mix(PALETTE.grass, PALETTE.gold, 0.34).getHex(),
@@ -198,20 +254,24 @@ export function createGround(): Ground {
   };
   const uniforms = {
     ...Object.fromEntries(Object.entries(colors).map(([name, hex]) => [name, { value: new Color(hex) }])),
-    pathMap: { value: paintPaths() },
-    zoneMap: { value: paintZones() },
+    pathBefore: paths.uniforms.before,
+    pathAfter: paths.uniforms.after,
+    zoneBefore: zones.uniforms.before,
+    zoneAfter: zones.uniforms.after,
+    landChange: change,
     groundCorner: { value: new Vector2(PAINTED.minX, PAINTED.minZ) },
     groundSize: { value: new Vector2(WIDTH, DEPTH) },
-    fenceHalf: { value: new Vector2(FENCE_LINE.east, FENCE_LINE.south) },
+    fenceBefore: fences.before,
+    fenceAfter: fences.after,
     fieldArea: { value: new Vector4(EAST_FIELD.minX, EAST_FIELD.firstRow - EAST_FIELD.row / 2, EAST_FIELD.maxX, EAST_FIELD.firstRow + EAST_FIELD.row * (EAST_FIELD.rows - 0.5)) },
     fieldRow: { value: EAST_FIELD.row },
     // Halfway out to where pests gather, so the glow sits on the land beyond the gap.
-    wayOut: { value: ENTRANCES.map(({ x, z, spawn }) => new Vector2((x * 2 + spawn.x) / 3, (z * 2 + spawn.z) / 3)) },
+    wayOut: { value: ALL_ENTRANCES.map(({ x, z, spawn }) => new Vector2((x * 2 + spawn.x) / 3, (z * 2 + spawn.z) / 3)) },
     danger: { value: danger },
     dangerTime: time,
     moonlit,
     moonColor: { value: MOON_TINT },
-    lampSpot: { value: LAMPS.map(({ x, z, reach }) => new Vector3(x, z, reach)) },
+    lampSpot: { value: lampSpots },
     dangerColor: { value: new Color(PALETTE.red).multiplyScalar(0.9) },
   };
   material.onBeforeCompile = (shader) => {
@@ -223,13 +283,28 @@ export function createGround(): Ground {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathMap;\nuniform sampler2D zoneMap;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec2 fenceHalf;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ENTRANCES.length}];\nuniform float danger[${ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 lampSpot[${LAMPS.length}];\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
+        `#include <common>\nvarying vec2 vGround;\nuniform sampler2D pathBefore;\nuniform sampler2D pathAfter;\nuniform sampler2D zoneBefore;\nuniform sampler2D zoneAfter;\nuniform float landChange;\nuniform vec2 groundCorner;\nuniform vec2 groundSize;\nuniform vec4 fenceBefore;\nuniform vec4 fenceAfter;\nuniform vec4 fieldArea;\nuniform float fieldRow;\n${declared}\nuniform vec2 wayOut[${ALL_ENTRANCES.length}];\nuniform float danger[${ALL_ENTRANCES.length}];\nuniform float dangerTime;\nuniform float moonlit;\nuniform vec3 lampSpot[${MOST_LAMPS}];\nuniform vec3 moonColor;\nuniform vec3 dangerColor;\n${NOISE}`,
       )
       .replace("#include <map_fragment>", PAINT)
       .replace("#include <emissivemap_fragment>", DANGER);
   };
   const mesh = new Mesh(new PlaneGeometry(GROUND_SIZE, GROUND_SIZE).rotateX(-Math.PI / 2), material);
   mesh.receiveShadow = true;
+  let changing = 1;
+  function setLand(land: Owned, instant: boolean): void {
+    fences.before.value = instant ? boxOf(land) : fences.after.value;
+    fences.after.value = boxOf(land);
+    paths.paint(land, instant);
+    zones.paint(land, instant);
+    changing = instant ? 1 : 0;
+    change.value = eased(changing);
+    const lamps = lampsFor(land);
+    lampSpots.forEach((spot, index) => {
+      const lamp = lamps[index];
+      spot.copy(lamp ? new Vector3(lamp.x, lamp.z, lamp.reach) : NOWHERE);
+    });
+  }
+  setLand(HOME_ONLY, true);
   return {
     mesh,
     danger,
@@ -237,6 +312,9 @@ export function createGround(): Ground {
       time.value += seconds;
       moonlit.value = night;
       nightShade.value = night;
+      changing = Math.min(1, changing + seconds / BUYING_SECONDS);
+      change.value = eased(changing);
     },
+    setLand,
   };
 }

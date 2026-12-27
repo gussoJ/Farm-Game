@@ -1,5 +1,5 @@
 import type { NightView, View } from "../../../shared/snapshot";
-import { entranceById } from "../../../shared/world";
+import { entranceById, type EntranceId } from "../../../shared/world";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { onChange } from "./draw";
@@ -8,14 +8,22 @@ import type { Pointer } from "./partnerArrow";
 import { createPointers } from "./pointers";
 
 /** Names and screen directions of the ways in, in degrees clockwise from the right. Up on the screen is north. */
-const WAYS_IN: Readonly<Record<string, { readonly name: string; readonly angle: number }>> = {
+const WAYS_IN: Readonly<Record<EntranceId, { readonly name: string; readonly angle: number }>> = {
   west: { name: "west", angle: 180 },
   southWest: { name: "south west", angle: 135 },
   south: { name: "south", angle: 90 },
   gate: { name: "east gate", angle: 0 },
-  gateway: { name: "east gate", angle: 0 },
   east: { name: "east", angle: 0 },
   north: { name: "north", angle: -90 },
+  paddockWest: { name: "west of the paddock", angle: 90 },
+  paddockEast: { name: "east of the paddock", angle: 90 },
+  road: { name: "road", angle: 0 },
+  plough: { name: "old plough", angle: 0 },
+  fieldEast: { name: "far end of the east field", angle: 0 },
+  woods: { name: "woods", angle: 180 },
+  woodsNorth: { name: "north of the woods", angle: 180 },
+  barn: { name: "barn", angle: -90 },
+  mill: { name: "windmill", angle: -90 },
 };
 const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
 const ELITE_NAMES: Readonly<Record<EliteId, string>> = { ironback: "Old Ironback", queen: "The Magpie Queen" };
@@ -31,12 +39,12 @@ export interface WaveLine {
 }
 
 /** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names the beetles and spitters too. */
-function fromWords(ways: readonly string[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
+function fromWords(ways: readonly EntranceId[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
   const coming = brings.length > 0 ? `: ${and(brings)}` : "";
-  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 ? (WAYS_IN[ways[0] ?? ""]?.angle ?? null) : null };
+  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };
 }
 
-const wayName = (way: string): string => WAYS_IN[way]?.name ?? way;
+const wayName = (way: EntranceId): string => WAYS_IN[way].name;
 /** How far above a way in that can be seen its mark floats, in pixels. */
 const MARK_LIFT = 56;
 

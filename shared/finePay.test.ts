@@ -15,13 +15,13 @@ const chopSoup = (farm: Parameters<typeof testWorld>[0]) => run(applyAction(test
 
 describe("dishes", () => {
   test("use the best crops while the order still wants the dish, carrying their bonus", () => {
-    const done = chopSoup({ farm: { ...kept(["carrot", "normal", 2], ["carrot", "golden", 1], ["carrot", "good", 1]), order: { soup: 1, sauce: 0, pie: 0 } } });
+    const done = chopSoup({ farm: { ...kept(["carrot", "normal", 2], ["carrot", "golden", 1], ["carrot", "good", 1]), order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } } });
     expect(playerIn(done, 0).carrying?.bonus).toBeCloseTo((QUALITY.bonus.golden + QUALITY.bonus.good) / 2);
     expect(qualities(done.farm, "carrot")).toEqual({ normal: 2, good: 0, golden: 0 });
   });
 
   test("use the plainest once the order has enough of the dish", () => {
-    const farm = { ...kept(["carrot", "normal", 2], ["carrot", "golden", 2]), order: { soup: 1, sauce: 0, pie: 0 }, crate: { soup: 1, sauce: 0, pie: 0 } };
+    const farm = { ...kept(["carrot", "normal", 2], ["carrot", "golden", 2]), order: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 }, crate: { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
     const done = chopSoup({ farm });
     expect(playerIn(done, 0).carrying?.bonus).toBe(0);
     expect(qualities(done.farm, "carrot").golden).toBe(2);
@@ -39,7 +39,7 @@ describe("the van", () => {
 
   test("pays for the quality of early dishes as it arrives", () => {
     // An order of nothing, so no tip.
-    const early = applyAction(testWorld({ farm: { money: 0, order: { soup: 0, sauce: 0, pie: 0 } }, one: inHand(QUALITY.bonus.good) }), 0, deliver);
+    const early = applyAction(testWorld({ farm: { money: 0, order: { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } }, one: inHand(QUALITY.bonus.good) }), 0, deliver);
     expect(early.farm.money).toBe(0);
     const arrived = run({ ...early, farm: { ...early.farm, secondsLeft: DAY_SECONDS - VAN_ARRIVES + 0.01 } }, 0.1);
     expect(arrived.farm.money).toBe(Math.round(DISHES.soup.price * (1 + QUALITY.bonus.good)));
