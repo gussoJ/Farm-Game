@@ -142,7 +142,7 @@ export function createScenery(models: Models, shaken: Shaken) {
   const landmarks = createLandmarks(models);
   const fireflies = createFireflies();
   const shapeOf = (model: string) => (model === "WoodLog" ? mossy(models.prop(model)) : models.prop(model));
-  const solids = SOLIDS.map((solid) => placed(new Mesh(shapeOf(solid.model), withNight(withSeeThrough(toonMaterial()))), solid.scale ? { ...solid, size: undefined } : solid));
+  const solids = SOLIDS.map((solid) => placed(new Mesh(shapeOf(solid.model), withNight(solid.whole ? toonMaterial() : withSeeThrough(toonMaterial()))), solid.scale ? { ...solid, size: undefined } : solid));
   const well = solids[SOLIDS.findIndex(({ kind }) => kind === "well")];
   if (!well) throw new Error("The well is missing from the layout");
   well.updateMatrix();

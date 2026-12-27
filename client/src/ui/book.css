@@ -1,0 +1,245 @@
+/*
+ * The farm's book: one more page of the notice board. A cream ledger pinned to the enamel, with three index tabs
+ * along its top edge. What was met is written in; what was not is a grey shape.
+ */
+#board-pages {
+  justify-self: start;
+}
+#board-pages button {
+  min-height: 32px;
+  padding: 2px 14px;
+}
+/* The book needs the width of two columns. The reader in the middle of the window stays in sight. */
+#board:has(#board-book:not([hidden])) {
+  /* Over the morning sign, and over the arrows at the window's edge that point to the partner. */
+  z-index: 3;
+  width: min(40rem, calc(100vw - 32px));
+}
+/* In a window tall enough, only the page scrolls and its tabs stay. In a low one the whole panel scrolls, as it always did. */
+@media (min-height: 36em) {
+  #board:has(#board-book:not([hidden])) {
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  #board-book {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .leaf {
+    overflow-y: auto;
+  }
+}
+/* While the board is read, its own invitation to read it is in the way. */
+#board:not([hidden]) ~ #signs #prompt {
+  visibility: hidden;
+}
+/* Opened from the morning sign, it hangs in front of that sign's middle. */
+#board[data-over="morning"] {
+  left: max(16px, calc(50vw - 20rem));
+  /* Nothing of the HUD is needed around it then, so a low window gives it all its height. */
+  max-height: calc(100dvh - 32px);
+}
+
+#book-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 10px;
+}
+#book-tabs button {
+  min-height: 40px;
+  padding: 4px 16px 0;
+  border-radius: 10px 10px 0 0;
+  font: 700 1.0625rem/1.2 var(--lettering);
+  color: var(--cream);
+  background: var(--enamel-lit);
+}
+/* An index tab is part of the page: it does not sink when pressed. */
+#book-tabs button:active:enabled {
+  transform: none;
+}
+#book-tabs button[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--cream);
+}
+
+.leaf {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-radius: 10px;
+  background: var(--cream);
+  box-shadow: 0 3px 0 var(--plate-edge);
+}
+.leaf:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--stamp);
+}
+#board .leaf h3 {
+  margin-bottom: 8px;
+  color: var(--stamp);
+}
+#board .leaf p,
+#board .leaf li {
+  color: var(--ink);
+}
+#board .leaf section + section {
+  border-top-color: color-mix(in srgb, var(--plate-edge) 55%, transparent);
+}
+.leaf ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 8px 24px;
+}
+.leaf svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.75rem;
+  --tails: var(--carrot);
+  --petals: var(--gold);
+  --star: #7a4410;
+  --won: none;
+}
+/* Not set, not earned: the rosette's outline only. */
+.leaf .unset svg {
+  --tails: none;
+  --petals: none;
+  --star: none;
+  --won: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  opacity: 0.4;
+}
+
+/* A best: what it is, its number, and the day it was set. */
+#book-bests li {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+}
+#book-bests svg {
+  grid-row: 1 / 3;
+}
+#book-bests strong {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  font: 800 1.125rem/1.2 Figtree, sans-serif;
+  text-align: right;
+}
+#book-bests small {
+  grid-column: 2;
+  font: 600 0.75rem/1.3 Figtree, sans-serif;
+  opacity: 0.7;
+}
+#book-bests .unset strong {
+  font-weight: 600;
+  font-size: 0.875rem;
+  opacity: 0.55;
+}
+
+#book-stars {
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}
+#book-stars li {
+  display: grid;
+  grid-template-columns: 1.375rem 1fr;
+  align-items: center;
+  gap: 0 10px;
+  font-weight: 700;
+}
+#book-stars svg {
+  grid-row: 1 / 3;
+}
+#book-stars small {
+  grid-column: 2;
+  font: 600 0.75rem/1.3 Figtree, sans-serif;
+  opacity: 0.7;
+}
+
+#book-counted li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#book-counted img {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* A page for each thing met: its picture, its name, and what the farm knows of it. */
+.leaf .entries {
+  gap: 14px 24px;
+}
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0 12px;
+}
+.entry img {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.entry h4 {
+  font: 800 1.125rem/1.25 var(--lettering);
+}
+#board .entry p {
+  font-weight: 500;
+  line-height: 1.3;
+}
+#board .entry .opened {
+  font-weight: 700;
+  color: var(--stamp);
+}
+.entry .stamp {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  padding: 0 8px;
+  border-width: 3px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  rotate: -5deg;
+}
+/* Not met yet: shapes in a row, and nothing more than what opens one. */
+.coming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  grid-column: 1 / -1;
+}
+.coming span {
+  display: grid;
+  gap: 4px;
+  max-width: 10rem;
+}
+.coming img {
+  width: 3.5rem;
+  height: 3.5rem;
+  filter: brightness(0);
+  opacity: 0.16;
+}
+.coming small {
+  font: 700 0.8125rem/1.3 var(--lettering);
+  color: var(--stamp);
+}
+#board .coming p {
+  opacity: 0.6;
+}
+
+/* The morning sign's way into the book: a quiet button beside the day. */
+#morning-title {
+  grid-area: 1 / 1;
+}
+#open-book {
+  grid-area: 1 / 1;
+  place-self: center end;
+  min-height: 36px;
+  padding: 2px 18px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+}

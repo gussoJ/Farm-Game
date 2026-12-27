@@ -200,7 +200,8 @@ export interface Meeting {
   readonly warning: string;
 }
 
-const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
+/** What each kind is called and the one thing to know about it. The book keeps these lines. */
+export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
   slug: { name: "Slug", warning: "Lunges when it rears up" },
   crow: { name: "Crow", warning: "Dives at the red ring" },
   beetle: { name: "Beetle", warning: "Its back is soft" },

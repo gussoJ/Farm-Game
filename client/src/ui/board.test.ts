@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
-import { SCENES } from "../scene/dressing";
-import { BOARD_AT, canReadBoard, fieldWords, forecastWords, SEED_SHELVES, shopWords, staysOpen, vanWords } from "./board";
+import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
+import { SOLIDS } from "../scene/layout";
+import { BOARD_AT, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -27,8 +27,12 @@ describe("the notice board", () => {
     for (const station of [KITCHEN.board, ...KITCHEN.stoves, KITCHEN.crate]) expect(distance(BOARD_AT, station)).toBeGreaterThan(2 * KITCHEN_REACH);
   });
 
-  test("stands where its signpost is drawn", () => {
-    expect(SCENES.some((prop) => prop.model === "Signpost" && prop.x === BOARD_AT.x && prop.z === BOARD_AT.z)).toBe(true);
+  test("stands where the board is drawn, and can be read from the path side of it", () => {
+    const post = OBSTACLES.find(({ kind }) => kind === "noticeBoard");
+    const reader = worldWith({}, { x: BOARD_AT.x + (post?.halfWidth ?? 0), z: BOARD_AT.z + (post?.halfDepth ?? 0) + PLAYER_RADIUS });
+
+    expect(SOLIDS.some((solid) => solid.model === "NoticeBoard" && solid.x === BOARD_AT.x && solid.z === BOARD_AT.z)).toBe(true);
+    expect(canReadBoard(viewOf(reader, 0), selfOf(reader))).toBe(true);
   });
 
   test("closes when its reader is hit", () => {
@@ -37,6 +41,31 @@ describe("the notice board", () => {
 
     expect(staysOpen(view, selfOf(world), 60)).toBe(true);
     expect(staysOpen(view, selfOf(world), 80)).toBe(false);
+  });
+
+  test("opened from the morning sign shows the book until the day begins, wherever its reader stands", () => {
+    const morning = worldWith({ phase: "morning" }, { x: BOARD_AT.x - 9 });
+    const day = worldWith({}, { x: BOARD_AT.x - 9 });
+
+    expect(stillReading("morning", viewOf(morning, 0), selfOf(morning), 100)).toBe("morning");
+    expect(stillReading("morning", viewOf(day, 0), selfOf(day), 100)).toBeNull();
+  });
+
+  test("opened at its post closes like before: walking away, a hit, or the next morning", () => {
+    const at = worldWith({}, { hp: 60 });
+    const away = worldWith({}, { x: BOARD_AT.x - 4 });
+    const morning = worldWith({ phase: "morning" });
+
+    expect(stillReading("post", viewOf(at, 0), selfOf(at), 60)).toBe("post");
+    expect(stillReading("post", viewOf(at, 0), selfOf(at), 80)).toBeNull();
+    expect(stillReading("post", viewOf(away, 0), selfOf(away), 100)).toBeNull();
+    expect(stillReading("post", viewOf(morning, 0), selfOf(morning), 100)).toBeNull();
+    expect(stillReading(null, viewOf(at, 0), selfOf(at), 60)).toBeNull();
+  });
+
+  test("keeps Tab going round inside it, and brings a focus from outside back in", () => {
+    expect([nextFocus(3, 0, false), nextFocus(3, 2, false), nextFocus(3, 0, true)]).toEqual([1, 0, 2]);
+    expect([nextFocus(3, -1, false), nextFocus(3, -1, true)]).toEqual([0, 2]);
   });
 
   test("says what a dish put in the crate now earns: full pay when the van comes, then its share as it falls", () => {
