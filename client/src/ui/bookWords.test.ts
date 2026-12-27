@@ -82,7 +82,8 @@ describe("the book's bests", () => {
     const lines = bestLines(book({ bests, runs: { orders: 2, clean: 0, threeStar: 1 } }));
 
     expect(lines[1]).toEqual({ name: "orderStreak", label: "Full orders in a row", value: "3", day: "Day 5", now: "now 2" });
-    expect(lines[3]?.now).toBe("now 0");
+    // A broken run is said by its best alone: "now 0" is nothing to chase.
+    expect(lines[3]?.now).toBeNull();
     expect(lines[4]?.now).toBe("now 1");
   });
 

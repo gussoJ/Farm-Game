@@ -61,7 +61,7 @@ export interface BestLine {
   /** Null until the best is set. */
   readonly value: string | null;
   readonly day: string | null;
-  /** For a best that is a run: where the run stands today. Null for the others, and before the run was ever begun. */
+  /** For a best that is a run: where the run stands today. Null for the others, and while no run is going. */
   readonly now: string | null;
 }
 
@@ -94,8 +94,9 @@ export function bestLines({ bests, runs }: Pick<Book, "bests" | "runs">): readon
     // A crop's worth is its seed's price, which says nothing to a player: its name does.
     const value = name === "crop" ? cropNamed(best.what) : name === "dish" ? `${dishNamed(best.what)}, ${amount}` : amount;
     const run = RUN_OF[name];
-    const going = run ? runs[run] : null;
-    const now = going === null ? null : `now ${going}${going > 0 && going === best.value ? ", your best" : ""}`;
+    // A run that broke stands at 0, which is nothing to chase: the best alone says it.
+    const going = run ? runs[run] : 0;
+    const now = going > 0 ? `now ${going}${going === best.value ? ", your best" : ""}` : null;
     return { name, label, value, day: `Day ${best.day}`, now };
   });
 }
