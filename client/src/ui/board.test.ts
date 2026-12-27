@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { distance, type Farm, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH } from "../../../shared/tuning";
-import { SCENES } from "../scene/dressing";
+import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
+import { SOLIDS } from "../scene/layout";
 import { BOARD_AT, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
@@ -27,8 +27,12 @@ describe("the notice board", () => {
     for (const station of [KITCHEN.board, ...KITCHEN.stoves, KITCHEN.crate]) expect(distance(BOARD_AT, station)).toBeGreaterThan(2 * KITCHEN_REACH);
   });
 
-  test("stands where its signpost is drawn", () => {
-    expect(SCENES.some((prop) => prop.model === "Signpost" && prop.x === BOARD_AT.x && prop.z === BOARD_AT.z)).toBe(true);
+  test("stands where the board is drawn, and can be read from the path side of it", () => {
+    const post = OBSTACLES.find(({ kind }) => kind === "noticeBoard");
+    const reader = worldWith({}, { x: BOARD_AT.x + (post?.halfWidth ?? 0), z: BOARD_AT.z + (post?.halfDepth ?? 0) + PLAYER_RADIUS });
+
+    expect(SOLIDS.some((solid) => solid.model === "NoticeBoard" && solid.x === BOARD_AT.x && solid.z === BOARD_AT.z)).toBe(true);
+    expect(canReadBoard(viewOf(reader, 0), selfOf(reader))).toBe(true);
   });
 
   test("closes when its reader is hit", () => {

@@ -157,6 +157,16 @@ describe("the small scenes on the farm", () => {
     }
   });
 
+  test("stands the notice board off every path, with room for a slug between it and anything else solid", () => {
+    const board = OBSTACLES.find(({ kind }) => kind === "noticeBoard");
+    if (!board) throw new Error("The rules have no notice board");
+    const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: board.x + sx * board.halfWidth, z: board.z + sz * board.halfDepth })));
+
+    for (const corner of [...corners, board]) expect(distanceToPath(corner)).toBeGreaterThan(0);
+    for (const other of OBSTACLES.filter((each) => each !== board)) expect(gapBetween(board, other), other.kind).toBeGreaterThanOrEqual(0.7);
+    expect(SCENES.some((prop) => gapBetween(boxOf(prop), board) < 0)).toBe(false);
+  });
+
   test("put flowers and fence plants only inside the fence and off the paths", () => {
     const plants = [...flowerPatches(3).flat(), ...Object.values(fencePatches()).flat()];
     expect(plants.length).toBeGreaterThan(100);

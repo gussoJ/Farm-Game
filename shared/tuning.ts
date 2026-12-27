@@ -138,9 +138,12 @@ export const KITCHEN = {
   ],
   crate: { x: 15.8, z: -9.6 },
 } as const;
+/** The notice board, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
+export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 /** Kinds of things that stand in the world for good. */
 export type ObstacleKind =
   | "well"
+  | "noticeBoard"
   | "kitchen"
   | "crate"
   | "workbench"
@@ -168,6 +171,8 @@ export const OBSTACLES = [
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
   { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
+  // Two posts and a wall of planks between them, 2.6 meters wide: its papers face south, to the path.
+  { kind: "noticeBoard", ...NOTICE_BOARD, halfWidth: 1.3, halfDepth: 0.25, stopsShots: true },
 ] as const satisfies readonly Obstacle[];
 export interface Obstacle {
   readonly kind: ObstacleKind;
@@ -232,8 +237,6 @@ export const SOIL = {
 } as const;
 /** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
 export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
-/** The notice board's signpost, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
-export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 export const COMPOST = {
   /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
   byproducts: 4,
