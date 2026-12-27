@@ -1,0 +1,16 @@
+/* The notice board's page of tips already seen: one row each, its picture beside its words. */
+.tips-page ul {
+  display: grid;
+  gap: 8px;
+}
+.tips-page li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.tips-page img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}

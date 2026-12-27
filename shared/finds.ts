@@ -55,20 +55,27 @@ function spotFor(farm: Pick<Farm, "structures" | "thorns">, kind: FindKind, take
   return [null, after];
 }
 
+type Placed = Pick<Farm, "finds" | "random" | "nextId">;
+
+/** One more find beside those already placed, if a spot turns up. Takes random numbers and an id. */
+function placeOne(farm: Pick<Farm, "structures" | "thorns">, placed: Placed): Placed {
+  const [kindRoll, afterKind] = roll(placed);
+  const [cropRoll, afterCrop] = roll(afterKind);
+  const kind = KINDS[Math.floor(kindRoll * KINDS.length)] ?? "branch";
+  const [spot, after] = spotFor(farm, kind, placed.finds, afterCrop);
+  if (!spot) return { ...placed, random: after.random };
+  const find: Find = { id: placed.nextId, kind, crop: CROP_IDS[Math.floor(cropRoll * CROP_IDS.length)] ?? "carrot", ...spot };
+  return { finds: [...placed.finds, find], random: after.random, nextId: placed.nextId + 1 };
+}
+
 /** This morning's finds. Takes random numbers and ids. */
-export function placeFinds(farm: Farm): Pick<Farm, "finds" | "random" | "nextId"> {
+export function placeFinds(farm: Farm): Placed {
   const [countRoll, start] = roll(farm);
   const count = FINDS.least + Math.floor(countRoll * (FINDS.most - FINDS.least + 1));
-  return Array.from({ length: count }).reduce<Pick<Farm, "finds" | "random" | "nextId">>(
-    (placed) => {
-      const [kindRoll, afterKind] = roll(placed);
-      const [cropRoll, afterCrop] = roll(afterKind);
-      const kind = KINDS[Math.floor(kindRoll * KINDS.length)] ?? "branch";
-      const [spot, after] = spotFor(farm, kind, placed.finds, afterCrop);
-      if (!spot) return { ...placed, random: after.random };
-      const find: Find = { id: placed.nextId, kind, crop: CROP_IDS[Math.floor(cropRoll * CROP_IDS.length)] ?? "carrot", ...spot };
-      return { finds: [...placed.finds, find], random: after.random, nextId: placed.nextId + 1 };
-    },
-    { finds: [], random: start.random, nextId: farm.nextId },
-  );
+  return Array.from({ length: count }).reduce<Placed>((placed) => placeOne(farm, placed), { finds: [], random: start.random, nextId: farm.nextId });
+}
+
+/** One find on top of those already lying about: what a good night pays. */
+export function oneMoreFind(farm: Farm): Placed {
+  return placeOne(farm, { finds: farm.finds, random: farm.random, nextId: farm.nextId });
 }

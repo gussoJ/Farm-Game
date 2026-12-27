@@ -127,8 +127,8 @@ export interface Stars {
 /** A night's three stars. No star is about walls. */
 export function starsOf({ crops, lost, downs, byPlayers, skilled }: NightTally): Stars {
   const allowed = Math.floor(crops * STARS.fieldLost);
-  // A hair off, so that 3 of 9 is a third whatever the division makes of it.
-  const needed = Math.ceil(byPlayers * STARS.craftShare - 1e-9);
+  // A hair off, so that 3 of 9 is a third whatever the division makes of it. Never below 0, which the hair makes of no kills.
+  const needed = Math.max(0, Math.ceil(byPlayers * STARS.craftShare - 1e-9));
   return {
     field: { earned: lost <= allowed, lost, allowed },
     standing: { earned: downs === 0, downs },

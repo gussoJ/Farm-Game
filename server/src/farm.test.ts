@@ -416,6 +416,30 @@ test("counts what happens into the book it saves, and tells nobody until the pha
   expect(saved.get("save")).toMatchObject({ farm: { phase: "dusk", book: { picked: { carrot: { good: 1 } } } } });
 });
 
+test("a night that earned three stars pays one more find and one material as it ends, and says so in the same message", async () => {
+  saved.set("save", { farm: SAVED_IN_P4_AT_NIGHT, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+  farm = await boot();
+  const players = [join("ann", false), join("bob", false)];
+  const [ann] = players;
+  const server = farm as unknown as { world: World };
+  const { farm: night } = server.world;
+  const tally = { crops: night.tiles.filter((tile) => tile.crop).length, lost: 0, downs: 0, beaten: { crow: 3 }, byPlayers: 3, skilled: 1 };
+  const quiet = { slugs: [], slugsToCome: 0, crows: [], crowsToCome: 0, beetles: [], spitters: [], lobs: [], secondsLeft: 2 };
+  server.world = { ...server.world, farm: { ...night, ...quiet, tonight: night.tonight && { ...night.tonight, next: night.tonight.waves.length }, book: { ...night.book, night: tally } } };
+
+  wait(HEARTBEAT_MS, players);
+
+  const { farm: morning } = server.world;
+  expect(morning).toMatchObject({ phase: "morning", book: { threeStarNights: 1, lastNight: tally } });
+  expect(morning.materials).toEqual({ ...night.materials, feathers: night.materials.feathers + 1 });
+  expect(morning.money).toBe(night.money);
+  const dawn = ann && snapshots(ann).find(({ header }) => header?.phase === "morning");
+  expect(dawn).toMatchObject({ header: { materials: morning.materials }, slow: { book: { lastNight: tally } } });
+  // Places are rounded on the wire, so the finds are told apart by their ids.
+  expect(dawn?.finds?.map(({ id }) => id)).toEqual(morning.finds.map(({ id }) => id));
+  expect(morning.finds.length).toBeGreaterThan(2);
+});
+
 test("a player who joins gets the book in the welcome, whenever that is", async () => {
   saved.set("save", { farm: SAVED_IN_P4, seats: { 0: tokenOf("ann") } });
   farm = await boot();
