@@ -724,8 +724,8 @@ export type GameEvent =
   | { readonly type: "cooking" | "taken"; readonly slot: Slot; readonly stove: number; readonly dish: DishId }
   /** A dish is done, or was forgotten until it burnt. */
   | { readonly type: "done" | "burnt"; readonly stove: number }
-  /** `paid` is 0 while the dish waits in the crate for the van. */
-  | { readonly type: "delivered"; readonly slot: Slot; readonly dish: DishId; readonly paid: number }
+  /** `paid` is 0 while the dish waits in the crate for the van. `worth`: what the van pays for it, now or when it comes; 0 once it has gone. */
+  | { readonly type: "delivered"; readonly slot: Slot; readonly dish: DishId; readonly paid: number; readonly worth: number }
   | { readonly type: "vanArrived"; readonly paid: number; readonly tip: number }
   | { readonly type: "vanLeft"; readonly orderMet: boolean; readonly raised: boolean }
   /** Someone rang the well's bell, so dusk starts now. */

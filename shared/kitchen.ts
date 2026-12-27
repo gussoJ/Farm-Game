@@ -1,4 +1,4 @@
-import { fullPrice, payNow, vanIsHere } from "./economy";
+import { crateWorth, fullPrice, payNow, vanIsHere } from "./economy";
 import { type Spent, spend, type Store } from "./quality";
 import {
   type CropCounts,
@@ -141,7 +141,7 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
           money: farm.money + paid,
           report: { ...farm.report, earned: farm.report.earned + paid },
         },
-        { type: "delivered", slot, dish, paid },
+        { type: "delivered", slot, dish, paid, worth: crateWorth(farm, dish, bonus) },
       );
     }
   }
