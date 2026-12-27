@@ -188,6 +188,7 @@ export function createStunned() {
   const mesh = new InstancedMesh(geometry, new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false }), CAPACITY);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
+  mesh.name = "stunned";
   mesh.renderOrder = 9;
   mesh.count = 0;
   mesh.visible = false;

@@ -1,4 +1,5 @@
-import type { SlugAct, Temper } from "../../../shared/state";
+import type { Point, SlugAct, Temper } from "../../../shared/state";
+import { INTERPOLATION_TICKS, TICK_HZ } from "../../../shared/tuning";
 import { SLUG_ATTACK } from "./attacks";
 
 /** How a slug's body is shaped this frame, on top of its crawl. Sizes are shares of its plain size, turns in radians. */
@@ -49,6 +50,15 @@ const toward = (to: Partial<SlugPose>, share: number): SlugPose => ({
   shiver: (to.shiver ?? 0) * share,
   tip: (to.tip ?? 0) * share,
 });
+
+/** A thief thrown off its crop flies to its new place: for how long, how high in meters, and the wait until that place is drawn, which is later than the word of the throw. */
+export const THROW = { seconds: 0.34, height: 0.75, wait: INTERPOLATION_TICKS / TICK_HZ } as const;
+
+/** Where a thrown slug is drawn `age` seconds after the word of its throw: on an arc from where it ate to where the rules put it, turning over once. */
+export function thrownArc(from: Point, to: Point, age: number): Point & { readonly up: number; readonly flip: number } {
+  const done = clamp(age / THROW.seconds);
+  return { x: from.x + (to.x - from.x) * done, z: from.z + (to.z - from.z) * done, up: Math.sin(Math.PI * done) * THROW.height, flip: done * Math.PI * 2 };
+}
 
 /** A staggered slug, whatever it was doing: `since` is seconds into the stagger. */
 export function stunnedPose(since: number): SlugPose {

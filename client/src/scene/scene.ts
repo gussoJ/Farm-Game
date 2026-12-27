@@ -322,6 +322,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "thrownOff":
         cropRings.burst(event.tile);
+        if (event.enemy === "slug") slugs.toss(event.id);
         break;
       case "gained":
         // A turret's kill was earned by no one, so it goes to whoever stands nearest.

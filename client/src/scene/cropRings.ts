@@ -129,6 +129,7 @@ export function createCropRings(popped: (at: Vector3) => void) {
   const mesh = new InstancedMesh(geometry, new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthFunc: AlwaysDepth }), CAPACITY);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
+  mesh.name = "crop rings";
   mesh.renderOrder = 10;
   mesh.count = 0;
   mesh.visible = false;
