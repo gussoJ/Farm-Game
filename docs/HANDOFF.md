@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 6, phase 21** (fights that hit back, `docs/PHASE21.md`), built on the branch `phase-21` from `phase-5`, in the recipe of step 6; then phase 16. Phase 5 is live since 2026-12-27 (`phase-5`, save version 7); how it went is under step 6. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 6, phase 21** (fights that hit back, `docs/PHASE21.md`), being built by the saved workflow `build-phase-21` on the branches `phase-21`, `p21-see`, `p21-hands` and `p21-levels` (all from `phase-5`), in the recipe of step 6; then its release by hand like step 2, then phase 16. Phase 5 is live since 2026-12-27 (`phase-5`, save version 7); how it went is under step 6. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
