@@ -1040,6 +1040,8 @@ export const BOTH_DOWN_CROPS_LOST = 3;
 // --- The book (phase 5) ---
 /** What a night's stars ask. Field: this share of the crops standing at nightfall may be lost, rounded down. Craft: this share of the players' own kills by boot or weak point. */
 export const STARS = { fieldLost: 0.1, craftShare: 1 / 3 } as const;
+/** What a night's stars pay at dawn: from `findFrom` stars one more find, from `materialFrom` also this many of one material. Never money. */
+export const STAR_PAY = { findFrom: 2, materialFrom: 3, materials: 1 } as const;
 /** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
 export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */

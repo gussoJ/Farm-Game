@@ -17,6 +17,7 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
+import { payNight } from "../../shared/stars";
 import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
@@ -274,10 +275,11 @@ export class FarmServer extends Server<Env> {
   }
 }
 
-/** `next` with its book counting what happened since players were last told. */
+/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid. */
 function counted(before: World, next: World): World {
   const book = count(next.farm.book, next.events, before.farm, next.farm);
-  return book === next.farm.book ? next : { ...next, farm: { ...next.farm, book } };
+  const farm = payNight(before.farm, book === next.farm.book ? next.farm : { ...next.farm, book });
+  return farm === next.farm ? next : { ...next, farm };
 }
 
 function countMessage(session: Session, now: number): number {
