@@ -1,7 +1,8 @@
 // What a night's stars pay at dawn. The stars themselves are `starsOf` in the book.
 import { type Counts, type NightTally, type Stars, starsOf } from "./book";
+import { count } from "./counting";
 import { oneMoreFind } from "./finds";
-import type { EnemyKind, Farm, Material } from "./state";
+import type { EnemyKind, Farm, GameEvent, Material } from "./state";
 import { STAR_PAY } from "./tuning";
 import { MATERIAL_OF } from "./workshop";
 
@@ -46,4 +47,10 @@ export function payNight(before: Farm, after: Farm): Farm {
   const { find, material } = payOf(tally);
   const found = find ? { ...after, ...oneMoreFind(after) } : after;
   return material ? { ...found, materials: { ...found.materials, [material]: found.materials[material] + STAR_PAY.materials } } : found;
+}
+
+/** `after` with its book counting what `events` say happened since `before`, and at dawn with the night's stars paid. The same farm back on a quiet tick. */
+export function countTick(before: Farm, events: readonly GameEvent[], after: Farm): Farm {
+  const book = count(after.book, events, before, after);
+  return payNight(before, book === after.book ? after : { ...after, book });
 }
