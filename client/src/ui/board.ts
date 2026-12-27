@@ -187,6 +187,17 @@ function createFocus(board: HTMLElement) {
   };
 }
 
+/** The morning sign's two ways in to the book: its Book button and the line for a fallen best. Gives back the switch of the button's dot. */
+function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => void) {
+  const openBook = element("#open-book", HTMLButtonElement);
+  openBook.addEventListener("click", onBook, { signal });
+  element("#best-fell", HTMLButtonElement).addEventListener("click", onBests, { signal });
+  return onChange<boolean>((hasNews) => {
+    openBook.classList.toggle("has-news", hasNews);
+    openBook.ariaLabel = bookButtonName(hasNews);
+  });
+}
+
 /**
  * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by, and the farm's book
  * as one more page. E opens and closes it; Esc, the close button, walking away or a fight close it. The farm goes on around it.
@@ -230,20 +241,13 @@ export function createBoard(signal: AbortSignal) {
   element("#board-close", HTMLButtonElement).addEventListener("click", () => {
     reading = null;
   }, { signal });
-  // The morning sign's own button: the book alone, in front of that sign.
-  const openBook = element("#open-book", HTMLButtonElement);
-  openBook.addEventListener("click", () => {
+  // The morning sign's own button shows the book alone, in front of that sign; the line for a fallen best opens it where the bests are.
+  const markNews = createWaysIn(signal, () => {
     reading = reading ? null : "morning";
-  }, { signal });
-  const markNews = onChange<boolean>((hasNews) => {
-    openBook.classList.toggle("has-news", hasNews);
-    openBook.ariaLabel = bookButtonName(hasNews);
-  });
-  // The line for a fallen best opens the book where the bests are.
-  element("#best-fell", HTMLButtonElement).addEventListener("click", () => {
+  }, () => {
     element("#book-farm-tab", HTMLButtonElement).click();
     reading = "morning";
-  }, { signal });
+  });
 
   /** Shows the panel as it was opened: at the post on today's page, in the morning as the book alone. */
   const open = (): void => {
