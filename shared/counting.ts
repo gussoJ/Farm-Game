@@ -127,7 +127,8 @@ function countEvent(book: Book, event: GameEvent, tick: Tick, next: GameEvent | 
   }
 }
 
-const gone = ({ report }: Farm): number => report.eaten + report.trampled;
+/** Crops eaten, carried off or trampled since the day began, as the report has them. */
+export const gone = ({ report }: Pick<Farm, "report">): number => report.eaten + report.trampled;
 
 /** Crops eaten, carried off or trampled, read off the day's report so the book and the morning agree. A new day's empty report is no loss. */
 function countLost(book: Book, tick: Tick): Book {

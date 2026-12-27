@@ -1,6 +1,6 @@
 import { type Book, NEW_BOOK, NEW_NIGHT } from "./book";
 import { clearCovered } from "./cleared";
-import { ownedFirsts } from "./counting";
+import { gone, ownedFirsts } from "./counting";
 import { orderFor } from "./economy";
 import { twistOf } from "./enemies";
 import { endNight } from "./phases";
@@ -203,8 +203,10 @@ type FarmV6 = Omit<Farm, "version" | "book"> & { readonly version: 6 };
 /** What a save proves: a night for every day before this one, and a first, dated today, for all the farm owns. Nothing else was counted. */
 function provenBook(old: FarmV6): Book {
   const firsts = Object.fromEntries(ownedFirsts(old).map((name) => [name, old.day]));
-  // A farm saved at night counts the rest of that night from the crops still standing, and as the swarm it is.
-  const night = old.phase === "night" ? { crops: old.tiles.filter((tile) => tile.crop).length, ...(twistOf(old) === "swarm" && { swarm: true as const }) } : {};
+  // Every release emptied the report as the day began and added to its losses only at night, so at night they are that night's alone.
+  const lost = gone(old);
+  // A farm saved at night counts that night from the crops still standing and those already lost, and as the swarm it is.
+  const night = old.phase === "night" ? { crops: old.tiles.filter((tile) => tile.crop).length + lost, lost, ...(twistOf(old) === "swarm" && { swarm: true as const }) } : {};
   return { ...NEW_BOOK, nights: old.day - 1, firsts, night: { ...NEW_NIGHT, ...night } };
 }
 

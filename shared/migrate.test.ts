@@ -9,7 +9,7 @@ import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "./savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "./savedInP4";
-import { NEW_BOOK, NEW_NIGHT } from "./book";
+import { NEW_BOOK, NEW_NIGHT, starsOf } from "./book";
 import { count } from "./counting";
 import { stepWorld } from "./simulation";
 import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_4_START } from "./state";
@@ -83,6 +83,10 @@ describe("a farm saved at night by the live game, phase 3", () => {
     expect(farm.outfit).toEqual(NO_OUTFIT);
   });
 
+  test("counts its night from the crops standing now and the one its report says was eaten", () => {
+    expect(farm.book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1, swarm: true });
+  });
+
   test("plays on through the rest of its night", () => {
     const later = run(testWorld({ farm, one: away, two: away }), 3);
     expect(later.farm).toMatchObject({ version: 7, phase: "night" });
@@ -132,10 +136,31 @@ describe("a farm saved in the middle of a night by the live game, phase 4", () =
     expect(farm).toMatchObject({ ...old, version: 7 });
   });
 
-  test("has not lived through this night yet, and counts it from the crops standing now", () => {
+  test("has not lived through this night yet, and counts it from the crops standing now and the one its report says was eaten", () => {
     expect(farm.book.nights).toBe(old.day - 1);
-    expect(farm.book.night).toEqual({ ...NEW_NIGHT, crops: 3 });
+    expect(farm.book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1 });
     expect(farm.book.lastNight).toBeNull();
+  });
+
+  test("with nothing eaten yet, counts only the crops standing", () => {
+    const whole = upgradeFarm({ ...SAVED_IN_P4_AT_NIGHT, report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 0 } });
+
+    expect(whole.book.night).toEqual({ ...NEW_NIGHT, crops: 3 });
+  });
+
+  test("with every crop already eaten, the night is no clean one on an empty field: all that stood is lost", () => {
+    const bare = { ...SAVED_IN_P4_AT_NIGHT, tiles: SAVED_IN_P4_AT_NIGHT.tiles.map((tile) => ({ ...tile, crop: null })), report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 4 } };
+
+    const { night } = upgradeFarm(bare).book;
+
+    expect(night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 4 });
+    expect(starsOf(night).field).toMatchObject({ earned: false, lost: 4 });
+  });
+
+  test("counts a trampled crop as lost too, as the morning does", () => {
+    const trodden = upgradeFarm({ ...SAVED_IN_P4_AT_NIGHT, report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 1, trampled: 2 } });
+
+    expect(trodden.book.night).toEqual({ ...NEW_NIGHT, crops: 6, lost: 3 });
   });
 
   test("plays on to the morning, and the night it was saved in is counted once", () => {
@@ -148,14 +173,21 @@ describe("a farm saved in the middle of a night by the live game, phase 4", () =
 
     expect(world.farm).toMatchObject({ phase: "morning", day: old.day + 1 });
     expect(world.farm.book.nights).toBe(old.day);
-    expect(world.farm.book.lastNight).toMatchObject({ crops: 3, downs: 0 });
+    expect(world.farm.book.lastNight).toMatchObject({ crops: 4, downs: 0 });
+    expect(world.farm.book.lastNight?.lost).toBeGreaterThanOrEqual(1);
   });
 });
 
 test("a farm saved in the middle of a swarm night says so in its night, so the morning can say its slugs did not count", () => {
   const cut = { ...SAVED_IN_P4_AT_NIGHT, tonight: { ...SAVED_IN_P4_AT_NIGHT.tonight, kind: "swarm" } };
 
-  expect(upgradeFarm(cut).book.night).toEqual({ ...NEW_NIGHT, crops: 3, swarm: true });
+  expect(upgradeFarm(cut).book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1, swarm: true });
+});
+
+test("a farm saved by day counts no night, whatever its report still says of the last one", () => {
+  const stale = upgradeFarm({ ...SAVED_IN_P4, report: { ...SAVED_IN_P4.report, eaten: 2, trampled: 1 } });
+
+  expect(stale.book.night).toEqual(NEW_NIGHT);
 });
 
 test("an older farm gets its book too: a night for every day before this one", () => {
