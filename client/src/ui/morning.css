@@ -311,7 +311,8 @@
   #morning h2 {
     font-size: 2rem;
   }
-  #today-title,
+  /* "Choose today's order" stays: with two slips up, it is what says there is a choice. */
+  #today:not(:has(li + li)) #today-title,
   #stars-title {
     position: absolute;
     overflow: hidden;
@@ -350,21 +351,30 @@
 #order-choices button:disabled {
   cursor: default;
 }
-/*
- * Two to choose from: the one not taken waits a little paler, folded to its name and pay, so the night's stars and yesterday
- * fit under the two. Pointing at it opens it to read before choosing.
- */
+/* Two to choose from: the one not taken waits a little paler until it is pointed at. */
 #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) {
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  padding-block: 6px;
   opacity: 0.78;
 }
-#order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) :is(.dishes, .extras) {
-  display: none;
-}
-#order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) .face {
-  width: 28px;
-  height: 28px;
+/*
+ * A laptop's low window: the one not taken is folded to its name, pay and gift, so the night's stars and yesterday fit under
+ * the two. Pointing at it opens it to read before choosing. A taller window has room for both in full.
+ */
+@media (min-width: 50.01em) and (max-height: 51em) {
+  #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    padding-block: 6px;
+  }
+  #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) :is(.dishes, .wish) {
+    display: none;
+  }
+  #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) .face {
+    width: 28px;
+    height: 28px;
+  }
+  /* Once the customer's order is taken, its open slip needs the heading's room; the pair has seen by then that there is a choice. */
+  #today:has(li + li [aria-checked="true"]) #today-title {
+    display: none;
+  }
 }
 #order-choices button[aria-checked="false"]:hover,
 #order-choices button[aria-checked="false"]:focus-visible {
