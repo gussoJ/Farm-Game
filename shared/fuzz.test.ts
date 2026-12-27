@@ -40,8 +40,8 @@ import {
   LAND,
 } from "./tuning";
 
-/** 53, not 50: the rarest events come late. With phase 21's shoves the last is a barbed bolt's bleeding, on the 48th farm. */
-const SEEDS = 53;
+/** The rarest events come late. With phase 21's shoves and quicker levels the last is a barbed bolt's bleeding, on the 115th farm. */
+const SEEDS = 115;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -345,7 +345,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   return { world, seen };
 }
 
-test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 120_000 }, () => {
+test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 300_000 }, () => {
   const seen = new Set<string>();
   for (let seed = 1; seed <= SEEDS; seed += 1) for (const type of play(seed).seen) seen.add(type);
 

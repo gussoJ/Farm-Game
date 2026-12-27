@@ -30,16 +30,29 @@ function firstLevel(weapon: CraftedWeapon): string {
   return `${what}. Shoots ${ammoName(weapon)}.`;
 }
 
+type Level = { readonly damage: number; readonly cooldown: number } & Partial<Record<"splash" | "slowSeconds" | "seeds" | "ricochet" | "pulp" | "staggersWithin", number>>;
+
+/** Every way a level differs from the one before, the quicker wait first: that is what a player feels. */
+function changesTo(now: Level, next: Level): readonly string[] {
+  const more = (key: "splash" | "slowSeconds" | "seeds") => (next[key] ?? 0) > (now[key] ?? 0);
+  return [
+    ...(next.cooldown < now.cooldown ? [`a shot every ${next.cooldown} s instead of ${now.cooldown}`] : []),
+    ...(next.damage === now.damage ? [] : [`${next.damage} damage instead of ${now.damage}`]),
+    ...(more("seeds") ? [`${next.seeds ?? 0} seeds instead of ${now.seeds ?? 0}`] : []),
+    ...(more("splash") ? ["a wider burst"] : []),
+    ...(more("slowSeconds") ? [`${next.slowSeconds ?? 0} seconds of slowing instead of ${now.slowSeconds ?? 0}`] : []),
+    ...(next.ricochet ? ["a killing bolt flies on to the next enemy"] : []),
+    ...(next.pulp ? [`the burst leaves pulp that slows for ${next.pulp} seconds`] : []),
+    ...(next.staggersWithin ? [`a hit within ${next.staggersWithin} m staggers at once`] : []),
+  ];
+}
+
 /** Compares a weapon with its next level. */
 function improvement(weapon: CraftedWeapon, level: number): string {
   const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
   if (!now || !next) return "As good as it gets.";
-  const changes = [`${next.damage} damage instead of ${now.damage}`, ...(next.cooldown < now.cooldown ? ["faster shots"] : [])];
-  if ("splash" in now && "splash" in next) {
-    if (next.splash > now.splash) changes.push("a wider burst");
-    if (next.slowSeconds > now.slowSeconds) changes.push(`${next.slowSeconds} seconds of slowing instead of ${now.slowSeconds}`);
-  }
-  return `Level ${level + 1}: ${changes.slice(0, -1).join(", ")} and ${changes.at(-1) ?? ""}.`;
+  const changes = changesTo(now, next);
+  return `Level ${level + 1}: ${[changes.slice(0, -1).join(", "), changes.at(-1)].filter(Boolean).join(" and ")}.`;
 }
 
 function gainOf({ weapons }: View, recipe: Recipe): string {
