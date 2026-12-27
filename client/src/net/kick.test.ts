@@ -48,6 +48,21 @@ describe.each([
     expect(xs.at(-1)).toBeCloseTo(-meters, 2);
   });
 
+  test("is kept for a second shot while the server's word still carries the push of the first", () => {
+    const prediction = createPrediction(START, 0);
+    const word = (ticks: number): Player => ({ ...serverAfter(ticks, BLUNDERBUSS.kick), moveTicks: 0 });
+    prediction.kick({ x: -meters, z: 0 }, 0);
+    prediction.reconcile(word(0), 150, []);
+    const afterFirst = prediction.isKicked();
+
+    prediction.kick({ x: -meters, z: 0 }, 160);
+    prediction.reconcile(word(1), 200, []);
+    const beforeSecond = prediction.isKicked();
+    prediction.reconcile(word(0), 400, []);
+
+    expect([afterFirst, beforeSecond, prediction.isKicked()]).toEqual([false, true, false]);
+  });
+
   test("is taken back if the server never fired", () => {
     expect(play(false, meters).at(-1)).toBeCloseTo(START.x, 1);
   });
