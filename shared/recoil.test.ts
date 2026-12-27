@@ -3,7 +3,8 @@ import { applyAction } from "./actions";
 import { squareAt, squareCenter } from "./field";
 import { NO_OUTFIT, type Player, type Weapon, type World } from "./state";
 import { aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PLAYER_RADIUS, TICK_HZ, TILE_SIZE } from "./tuning";
+import { hurtPlayers } from "./past";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, HIT, MORTAR, PLAYER_RADIUS, TICK_HZ, TILE_SIZE } from "./tuning";
 import { recoil, recoilOf } from "./weapons";
 import { isOpen, ZONES } from "./world";
 
@@ -73,6 +74,25 @@ describe("a shot's recoil", () => {
   test("a spring stock throws by its own move, so its shot kicks nothing on top", () => {
     expect(recoilOf({ ...armed({}).farm, ...sprung }, "blunderbuss")).toBe(0);
     expect(recoil({ ...armed({}).farm, ...sprung }, "blunderbuss", 0)).toEqual({ x: 0, z: 0 });
+  });
+
+  test.each([0.25, 0.5, 0.99])("is no longer for a key pressed %f of a tick into it", (part) => {
+    const kicked = step(tap(armed({ tool: "blunderbuss" })), 1);
+    const before = playerIn(kicked, 0);
+
+    const turned = applyAction(kicked, 0, { type: "move", seq: 1, x: 0, z: 1, after: before.moveTicks + part });
+
+    expect(origin.x - playerIn(step(turned, 20), 0).x).toBeCloseTo(BLUNDERBUSS.kick);
+  });
+
+  test("a pest's shove is no longer for a key pressed in the middle of a tick of it either", () => {
+    const calm = armed({ tool: "shooter" });
+    const hit = hurtPlayers(calm, [{ ...playerIn(calm, 0), radius: 1, damage: 10, by: 1, angle: Math.PI }]);
+    const before = playerIn(hit, 0);
+
+    const turned = applyAction(hit, 0, { type: "move", seq: 1, x: 0, z: 1, after: before.moveTicks + 0.9 });
+
+    expect(origin.x - playerIn(step(turned, 20), 0).x).toBeCloseTo(HIT.knock);
   });
 
   test("is not taken back by a key pressed just before the shot that reaches the server after it", () => {

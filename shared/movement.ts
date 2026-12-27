@@ -258,7 +258,10 @@ function startWaiting(player: Player, due: number, solids: readonly Box[], puddl
   const ahead = stepTick(player, solids, puddles, calm, boots);
   // Part of the tick's way, stopping at solids: straight across would cut a corner the whole tick goes round.
   const { x, z } = slide(player, { x: (ahead.x - player.x) * due, z: (ahead.z - player.z) * due }, solids);
-  return begin({ ...player, x, z, queued: rest }, next);
+  // The part of a push this part of the tick used is spent, or a key pressed mid-push would push further.
+  const pushed = knockStep(player);
+  const knock = { x: player.knock.x - pushed.x * due, z: player.knock.z - pushed.z * due };
+  return begin({ ...player, x, z, knock, queued: rest }, next);
 }
 
 /** Parts of a tick are kept in millionths, so sums like a third plus two thirds come out whole on both sides. */
