@@ -156,6 +156,9 @@ export function bookHasNews({ book, day }: Pick<View, "book" | "day">): boolean 
   return fallen(book, day).length > 0 || Object.entries(book.firsts).some(([first, on]) => on === day - 1 && PAGE_FIRSTS.has(first));
 }
 
+/** The Book button's name: its dot is only seen, so the name says the same. */
+export const bookButtonName = (hasNews: boolean): string => `Open the farm's book${hasNews ? ", news inside" : ""}`;
+
 /** Which of `count` things Tab goes to next. A focus outside them (-1) comes in at the nearer end. */
 export function nextFocus(count: number, current: number, backwards: boolean): number {
   if (current < 0) return backwards ? count - 1 : 0;
@@ -232,6 +235,10 @@ export function createBoard(signal: AbortSignal) {
   openBook.addEventListener("click", () => {
     reading = reading ? null : "morning";
   }, { signal });
+  const markNews = onChange<boolean>((hasNews) => {
+    openBook.classList.toggle("has-news", hasNews);
+    openBook.ariaLabel = bookButtonName(hasNews);
+  });
   // The line for a fallen best opens the book where the bests are.
   element("#best-fell", HTMLButtonElement).addEventListener("click", () => {
     element("#book-farm-tab", HTMLButtonElement).click();
@@ -256,7 +263,7 @@ export function createBoard(signal: AbortSignal) {
     reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
     if (reading === "morning") readOn = view.day;
-    openBook.classList.toggle("has-news", view.phase === "morning" && readOn !== view.day && bookHasNews(view));
+    markNews(view.phase === "morning" && readOn !== view.day && bookHasNews(view));
     if (board.hidden && reading) open();
     if (!board.hidden && !reading) {
       board.hidden = true;

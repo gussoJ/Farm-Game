@@ -289,9 +289,13 @@
   /* A moment after the page is up, so the eye is already there. */
   transition: opacity 240ms ease-out 160ms;
 }
-#best-fell:hover span {
-  text-decoration: underline;
+/* Underlined at rest too, so it reads as a way in and not as one more line like the pay above it. */
+#best-fell span {
+  text-decoration: underline dotted;
   text-underline-offset: 3px;
+}
+#best-fell:hover span {
+  text-decoration-style: solid;
 }
 #best-fell svg {
   flex: none;

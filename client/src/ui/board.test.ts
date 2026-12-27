@@ -5,7 +5,7 @@ import { testWorld } from "../../../shared/testWorld";
 import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
 import { SOLIDS } from "../scene/layout";
 import { NEW_BOOK } from "../../../shared/book";
-import { BOARD_AT, bookHasNews, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
+import { BOARD_AT, bookButtonName, bookHasNews, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -134,6 +134,11 @@ describe("the morning's Book button", () => {
   test("has none when the book only holds older days", () => {
     expect(news({ bests: { van: { value: 300, day: 3, was: 250 } }, firsts: { "beaten.slug": 1 } })).toBe(false);
     expect(news({})).toBe(false);
+  });
+
+  test("says in its name that there is news, for whoever cannot see its dot", () => {
+    expect(bookButtonName(true)).toBe("Open the farm's book, news inside");
+    expect(bookButtonName(false)).toBe("Open the farm's book");
   });
 
   test("has none for a run of two, which the morning does not announce either", () => {
