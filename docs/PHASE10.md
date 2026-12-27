@@ -23,6 +23,7 @@ A project (phase 9's rule). The paddock has to be bought first.
 
 * **Harvest cart:** parked beside a plot and moved by day like a turret. At dawn it picks every ripe crop of that plot. Cart-picked crops lose one quality step, so good and golden ones are still worth picking by hand.
 * **Robot farmhand:** by day it waters and replants one chosen plot with what stood on each tile, from plain seeds only: never a golden seed, a sport or a defensive plant's seed. At night it stands in the shed.
+* **More carts.** Once the lean-to stands, more carts are bought at the shed's sign with the farm's money: `nextPrice` (phase 17) from 300 with the factor 1.5, as phase 20's helicopters are. Never refused (the owner, 2026-12-21: nothing built is refused for its number). The first two still come with their stages. The farmhand stays one: it is a helper, not a thing built in numbers.
 * **Nothing is fed.** The farmhand of the earlier plan ate 2 byproducts every morning. That was upkeep on something already earned, and it is gone. What stays is the saboteur: a machine it touched stays stopped until it is mended (section 1).
 * With the sprinkler line at the water tower (phase 9), no automation is a row in the shop. No farm will ever need a refund for one.
 
@@ -41,7 +42,7 @@ What a saboteur night does get is a task, by phase 6's rule: no machine stays st
 ## 5. Over the network and in the save
 
 * Carts and the farmhand are structures with a plot. The farmhand is one more moving body, by day only, when no enemies are about.
-* Version 17. The shed is in `projects`, at stage 0 on old farms. Each finished stage raises the home base level by one (phase 18).
+* Version 17. The shed is in `projects`, at stage 0 on old farms. Each finished stage writes the first `stage:shed:<n>` and so raises the home base level by one (phase 18).
 * Three new bodies to model: the weasel, the cart, the farmhand. The shed's lean-to is the only new building piece.
 
 ## 6. Order, each step can go live alone

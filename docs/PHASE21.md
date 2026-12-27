@@ -9,9 +9,9 @@ Built on phase 5 and built second, right after it and before phase 16 (the order
 Today a pair is close to immortal. The play script's runs of 2026-12-26 lost 0, 0, 0 and 45 health on four nights, and the owner reached round 12 the same way. This reverses two lines of `docs/HANDOFF.md`, section 5 ("night tuning is finished", "health lost does not have to climb").
 
 * **The band, from the owner's words:** on an ordinary night from round 5 on, an average pair loses between one and two full health bars between them (100 to 200); someone goes down on about one night in five at round 10 and one in three at round 20; a clumsy pair is down on no more than every second night. It takes the place of the health and "someone down" bands of `docs/PHASE1.md` section 5 for every later phase.
-* **What moves, in this order, until the band is met.** (1) More of a night's slugs hunt the players: the bold share (`TEMPERS.bold.share` 0.55) rises with the round, and from round 5 the last wave sends two more a round at the players, not one (`FINAL_BOLD.perDay`). (2) The safe time after a hit shrinks from 0.5 s to 0.3 s (`HIT.safeTicks` 10 to 6), so a pack can hit twice. (3) A finishing blow gives back 5 health, not 10 (`FINISH.hp`). (4) Only then damage: a lunge 45 to 55 (`SLUG.lungeDamage`), a dive 25 to 30 (`CROW.diveDamage`).
+* **What moves, in this order, until the band is met.** (1) More of a night's slugs hunt the players: the bold share (`TEMPERS.bold.share` 0.55) rises with the round, and from round 5 the last wave sends two more a round at the players, not one (`FINAL_BOLD.perDay`). Both stop rising at round 17, where an ordinary night stops growing (`docs/PHASE17.md`, section 4). (2) The safe time after a hit shrinks from 0.5 s to 0.3 s (`HIT.safeTicks` 10 to 6), so a pack can hit twice. (3) A finishing blow gives back 5 health, not 10 (`FINISH.hp`). (4) Only then damage: a lunge 45 to 55 (`SLUG.lungeDamage`), a dive 25 to 30 (`CROW.diveDamage`).
 * **What does not move:** a pest's health, how many pests a night brings, every windup's length and every warning. A hit must still have been avoidable. Health is still filled at dawn, and going down still costs what it costs today.
-* Phase 5's Standing star (nobody went down) is worth something only with this in. Phase 16's ceilings (115 health at most, three dodges a bar) are written against these numbers.
+* Phase 5's Standing star (nobody went down) is worth something only with this in. Phase 16's ceilings (130 health at most, `docs/SKILLS.md` section 7; three dodges a bar) are written against these numbers.
 
 ## 2. Stealing: seen, quicker, and stopped with a bang
 
@@ -82,7 +82,7 @@ A staggered pest stands still for 1.8 s and takes a kick (`POISE.stagger`, `FINI
 ## 7. Over the network and in the save
 
 * **No new save version.** Nothing here adds a field: the chosen special is a blueprint the seat owns, as a bought one is.
-* One new field on a crop being taken, its thief's progress, sent with the tile as its changes already are; the ring is drawn from it. Recoil and the throw of a thief are numbers in `shared/`, predicted like the kick. The stagger's ring and stars are drawn from what the client already knows.
+* No new field for the ring. It is drawn as `field.bite` draws the bites today (`client/src/scene/scene.ts`): the larger of the eating slug's `meal` and its `since`, over `SLUG.eatSeconds`, because `meal` reaches the client only when the slug changes act (the crop is the tile the slug stands on) and from a pecking crow's `since` over `CROW.peckSeconds` on its `target`. The snapshot carries all of these already, and the tile is not touched until the crop is gone. A field on the tile would send the whole tile 20 times a second for every crop being eaten. Recoil and the throw of a thief are numbers in `shared/`, predicted like the kick. The stagger's ring and stars are drawn from what the client already knows.
 * Old farms: a seat with a weapon at level 2 or 3 and neither of its specials is offered the choice on its next visit to the workbench.
 
 ## 8. Order, each step can go live alone, and what is checked first

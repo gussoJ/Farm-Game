@@ -98,7 +98,7 @@ Two new belts, worn in phase 4's belt slot. There are still two slots. A belt is
 
 ## 6. Over the network and in the save
 
-Goals are the `goals` part of the slow part (phase 5), sent when a goal is taken, kept or ends. The live progress of open goals travels as plain numbers, not as the book. Version 15; `goals` starts empty. One more counter in the book: `contracts`, by regular.
+Goals are the `goals` part of the slow part (phase 5), sent when a goal is taken, kept or ends. The live progress of open goals travels as plain numbers, not as the book. Version 15; `goals` starts empty. One more counter in the book: `contracts`, by regular. In phase 18's table `goals` is sorted to the place, and only home has any: challenges, contracts and regulars are home's, and no other place offers them. A goal's days are home rounds, which stand still while the pair is away. Its counter is the book's, so what the pair does in another place counts too.
 
 ## 7. Order, each step can go live alone
 

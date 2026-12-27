@@ -13,7 +13,7 @@ Built on phases 5 and 7. The buildings come from `docs/LONGTERM.md`; the sprinkl
   * **days of work.** Once money and crops are paid, the building grows by one day each time the van leaves with a full order. A missed order delays a stage and costs nothing.
 * Nothing is paid in dishes, so a site never adds cooking. Nothing is owed after a stage is done: no upkeep, ever.
 * One stage is in work at a time on the whole farm, the first that was paid up.
-* Each stage adds to the building, with scaffolding while it is in work, and each finished stage adds one rule. Each finished stage also raises the home base level by one (phase 18).
+* Each stage adds to the building, with scaffolding while it is in work, and each finished stage adds one rule. Each finished stage also raises the home base level by one (phase 18): it writes the first `stage:<site>:<n>` into the book (`stage:tower:1` and so on), which is all that the level and phase 16's points read. No site stands on the portal's nine squares (phase 18, section 3).
 
 | Stage | Money | Crops | Days of work | Also |
 |---|---|---|---|---|

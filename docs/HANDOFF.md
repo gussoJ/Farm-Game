@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 5d** (three fresh readers over the plans for phases 16 to 20, then one repair; the list under step 5 says exactly what is left), then step 6 with phase 5. Phase 4 is live since 2026-12-21, and the fix for the vanishing thornbushes since 2026-12-26 (step 4f). The owner's words of 2026-12-21 are in `docs/handoff/playtest-2026-12-21.md`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 6, phase 5** (the farm remembers), being built by the saved workflow `build-phase-5` on the branches `phase-5`, `p5-stars`, `p5-book` and `p5-wishes`; then its release by hand like step 2, then phase 21. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -80,7 +80,7 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 * `docs/handoff/phase-4-parts.md`: the three unfinished parts of phase 4, each with its state and its brief.
 * `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap. All are repaired (step 5).
 * `docs/SKILLS.md`: the whole skill tree of phase 16, planned on 2026-12-26 at the owner's wish: ranks, knacks, builds, hybrids, ceilings, the body that changes, and the types and order for whoever builds it. It wins over the tables in `docs/PHASE16.md`.
-* `docs/handoff/playtest-2026-12-26.md`: three wishes of the owner (no red lane for slugs, crows that pick at random, a real notice board), built on `phase-4` before phase 5.
+* `docs/handoff/playtest-2026-12-26.md`: the owner's fifteen wishes of 2026-12-26 and the phase each is planned in (phase 5 sections 8 and 9, phase 16, phase 21). None is built, and none is built ahead of its phase.
 * `docs/handoff/playtest-2026-12-21.md`: the owner's words after playing to round 13, what they reverse, and the five questions about the portal. Phases 16 to 20 come from it.
 * `docs/handoff/guide-items.json`: every item of the owner's long-term guide with the id the roadmap uses.
 
@@ -297,19 +297,14 @@ The plans for phases 5 to 15 were written on 2026-12-18 and then checked by two 
   * Several fixes change phase 5's list of counters before it is frozen. Do those first.
 - [x] **5b. Change the questions for the owner** at the end of `docs/ROADMAP.md` as the fixes say: question 3 says the greenhouse goes with the seasons, question 4 offers the middle answer, and a fifth question asks about a third equipment slot.
 - [x] **5c. Add the list of guide items** as an appendix of the roadmap, from `docs/handoff/guide-items.json`, so the owner can see what each id means.
-- [ ] **5c2. Bring in the owner's newest words** (`docs/handoff/playtest-2026-12-21.md`, sections 2 to 4), after the 24 fixes. Change every row of the roadmap they reverse, write `docs/PHASE16.md` to `docs/PHASE20.md` in the form of the other phase files, settle the order of all phases and their save versions, and say what moved or merged. Bring the plans in line with what phase 4 really became (`docs/PROGRESS.md`).
-- [ ] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
+- [x] **5c2. Bring in the owner's newest words** (`docs/handoff/playtest-2026-12-21.md`, sections 2 to 4), after the 24 fixes. Change every row of the roadmap they reverse, write `docs/PHASE16.md` to `docs/PHASE20.md` in the form of the other phase files, settle the order of all phases and their save versions, and say what moved or merged. Bring the plans in line with what phase 4 really became (`docs/PROGRESS.md`).
+- [x] **5d. One fresh reader** checks that every one of the 24 is repaired and that the repairs did not contradict each other. One repair if needed. Commit.
 - [x] **5e. Tell the owner the questions** (section 8), in plain words, each with its default. Done on 2026-12-26, with the new order and the five questions about the portal.
   * **Done when:** the reader finds nothing open, and `docs/PROGRESS.md` says the roadmap is checked.
 
-**How far step 5 is (2026-12-26, 16:25).** 5a to 5c are done. 5c2: the order is settled and in `docs/ROADMAP.md` with its reasons; the older phase files carry their new save versions and the rules the owner reversed; one author each wrote `docs/PHASE16.md` to `docs/PHASE20.md` to one frame (kept on this machine as `.handoff/frame-phases-16-20.md`), and the roadmap's rows say what each now covers. 5d is a third done: the reader of the 24 fixes found 16 holding and 8 with something open, and all thirteen points it raised are repaired (commit 779564d). The five new plans themselves are committed as their authors wrote them: **no fresh reader has read them yet.** The 5-hour limit stood at 90% then, so the other three readers wait for its reset at 19:30.
+**How step 5 went (2026-12-26).** 5a to 5c: all 24 fixes were found in the plans. 5c2: one order for all phases (5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after a yes); five authors wrote `docs/PHASE16.md` to `docs/PHASE20.md` to one frame; the owner then gave fifteen more wishes, which went into phase 5 (sections 8 and 9), phase 16, a new phase 21 (fights that hit back) and `docs/SKILLS.md` (the whole skill tree). 5d: four fresh readers in all. The reader of the 24 fixes found 16 holding and 8 with something open, all repaired. The other three (the owner's words, the code, whether the documents agree) raised 39 points; one editor repaired all of them, and a fresh check found every one mended and six small things more, also mended. Nothing in any plan has been played or simulated; every new number is a starting value.
 
-What is left of step 5, in order:
-
-1. The three readers that have not run: `.handoff/workflows/read-the-plans.js` with `args` `["owner", "code", "agree"]` (the owner's words; the code; whether the documents agree). Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done.
-2. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
-3. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it. Phase 5's build is saved as `.handoff/workflows/build-phase-5.js`. Tell its first builder one thing the plan now says: a night on which the players killed no pest earns no Craft star. Phase 5 has a fourth step since 2026-12-26 (a tip each morning and less to read while planting, section 8 of its plan); the saved workflow gives it to the builder of the stars, who owns the morning screen.
-4. The owner's wishes of 2026-12-26 (`docs/handoff/playtest-2026-12-26.md`) are all plan, none built: five are steps 4 and 5 of phase 5, three are in phase 16, and seven are a new phase 21 (fights that hit back), built right after phase 5. A builder was started on three of them by mistake and stopped; the branches `p4-play` and `p4-board` stand at the tip of `phase-4` with nothing committed (`p4-play` has a few uncommitted test edits). Leave them; the saved phase 5 workflow builds those wishes on a branch of its own, `p5-wishes`, so make that worktree too.
+One thing waits for the owner (section 8, and question 11 of `docs/ROADMAP.md`): new guns, the helicopter and the place under water are phase 20, built fifteenth; until phase 9's buildings exist the home base stops at level 3. The default is the order as it stands.
 
 ### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 
@@ -379,6 +374,7 @@ Each has a default, so none of them stops the work.
 6. `CLAUDE.md` was given three lines on 2026-12-18 that name this file, the guide and the roadmap. The owner may reword or remove them.
 7. The four older pull requests are still unmerged.
 8. Nights 1 and 2 are mostly waiting: in the play runs both players spent 53 to 55 of about 88 seconds with no enemy within 15 m, yet night 1 took a bot down to 10 health. Section 5 calls the night tuning finished. Retune the first two nights? **Default:** leave them until the owner has played them.
+9. The order: new guns, the helicopter and the place under water (phase 20) are built fifteenth, and the home base stops at level 3 until phase 9's building stages exist. Build 6, 7, 9, 10 and 20 right after 19 instead? It is question 11 of `docs/ROADMAP.md`. **Default:** the order as it stands.
 
 ## 9. On another machine, or if the session's folders are gone
 
