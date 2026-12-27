@@ -19,6 +19,7 @@ import { customerOrder } from "./orderChoice";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
 import { createTabs } from "./tabs";
+import { tipsPage } from "./tipsPage";
 
 /** The board west of the counter (see SOLIDS in scene/layout.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
 export const BOARD_AT: Point = NOTICE_BOARD;
@@ -190,6 +191,8 @@ export function createBoard(signal: AbortSignal) {
   let page = "";
   createTabs("#board-pages", (id) => {
     page = id;
+    // Built when the page is turned to, so a tip read this morning is on it.
+    if (id === "tips-tab") element("#board-tips", HTMLElement).replaceChildren(tipsPage());
   });
   let canRead = false;
   let reading: Reading = null;
@@ -241,6 +244,6 @@ export function createBoard(signal: AbortSignal) {
     }
     if (!reading) return;
     if (page === "book-tab") drawBook(view);
-    else drawPanel(view, secondsLeft, notices);
+    else if (page === "today-tab") drawPanel(view, secondsLeft, notices);
   };
 }
