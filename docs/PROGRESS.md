@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-27. Current stage: **phase 5 is live** on top of phases 1 to 4: the farm's book, three stars for a night, a tip each morning, a real notice board. Next: phase 21, fights that hit back. **What to do next, step by step: `docs/HANDOFF.md`.**
+Last updated: 2026-12-27. Current stage: **phase 5 is live** on top of phases 1 to 4: the farm's book, three stars for a night, a tip each morning, a real notice board. Next: phase 21, fights that hit back, which is **built, read and repaired on `phase-21` (cd0e7d7) but not checked through or released: work is paused since 2026-12-27 at the owner's wish** until they pick up again. **What to do next, step by step: `docs/HANDOFF.md`, the section "Paused on 2026-12-27".**
 
 ## Done
 
