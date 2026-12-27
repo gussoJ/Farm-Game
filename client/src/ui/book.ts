@@ -27,9 +27,9 @@ function drawing(symbol: "rosette" | "star"): SVGElement {
   return svg;
 }
 
-function bestItem({ label, value, day }: ReturnType<typeof bestLines>[number]): HTMLElement {
+function bestItem({ label, value, day, now }: ReturnType<typeof bestLines>[number]): HTMLElement {
   const item = make("li", "", value === null ? "unset" : "");
-  item.append(drawing("rosette"), make("span", label), make("strong", value ?? "Not set yet"), make("small", day ?? ""));
+  item.append(drawing("rosette"), make("span", label), make("strong", value ?? "Not set yet"), make("small", [day, now].filter((each) => each !== null).join(" · ")));
   return item;
 }
 

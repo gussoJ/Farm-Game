@@ -60,21 +60,42 @@ describe("the book's farm page", () => {
 describe("the book's bests", () => {
   test("are all named, so a pair can see which ones are still to set", () => {
     expect(bestLines(book({}))).toEqual([
-      { name: "van", label: "Most from one van", value: null, day: null },
-      { name: "orderStreak", label: "Full orders in a row", value: null, day: null },
-      { name: "pests", label: "Pests in one night", value: null, day: null },
-      { name: "cleanRun", label: "Field stars in a row", value: null, day: null },
-      { name: "threeStarRun", label: "Three stars in a row", value: null, day: null },
-      { name: "dish", label: "Dearest dish", value: null, day: null },
-      { name: "crop", label: "Dearest crop", value: null, day: null },
+      { name: "van", label: "Most from one van", value: null, day: null, now: null },
+      { name: "orderStreak", label: "Full orders in a row", value: null, day: null, now: null },
+      { name: "pests", label: "Pests in one night", value: null, day: null, now: null },
+      { name: "cleanRun", label: "Field stars in a row", value: null, day: null, now: null },
+      { name: "threeStarRun", label: "Three stars in a row", value: null, day: null, now: null },
+      { name: "dish", label: "Dearest dish", value: null, day: null, now: null },
+      { name: "crop", label: "Dearest crop", value: null, day: null, now: null },
     ]);
   });
 
   test("carry their number and the day they were set", () => {
     const lines = bestLines(book({ bests: { van: { value: 340, day: 12, was: 300 }, pests: { value: 31, day: 8, was: 0 } } }));
 
-    expect(lines[0]).toEqual({ name: "van", label: "Most from one van", value: "340", day: "Day 12" });
-    expect(lines[2]).toEqual({ name: "pests", label: "Pests in one night", value: "31", day: "Day 8" });
+    expect(lines[0]).toEqual({ name: "van", label: "Most from one van", value: "340", day: "Day 12", now: null });
+    expect(lines[2]).toEqual({ name: "pests", label: "Pests in one night", value: "31", day: "Day 8", now: null });
+  });
+
+  test("that are runs also say where the pair stands now", () => {
+    const bests = { orderStreak: { value: 3, day: 5, was: 2 }, cleanRun: { value: 6, day: 9, was: 5 }, threeStarRun: { value: 2, day: 4, was: 1 } };
+    const lines = bestLines(book({ bests, runs: { orders: 2, clean: 0, threeStar: 1 } }));
+
+    expect(lines[1]).toEqual({ name: "orderStreak", label: "Full orders in a row", value: "3", day: "Day 5", now: "now 2" });
+    expect(lines[3]?.now).toBe("now 0");
+    expect(lines[4]?.now).toBe("now 1");
+  });
+
+  test("say so plainly when the run going now is the best", () => {
+    const bests = { orderStreak: { value: 3, day: 5, was: 2 }, cleanRun: { value: 1, day: 2, was: 0 } };
+    const lines = bestLines(book({ bests, runs: { orders: 3, clean: 1, threeStar: 0 } }));
+
+    expect(lines[1]?.now).toBe("now 3, your best");
+    expect(lines[3]?.now).toBe("now 1, your best");
+  });
+
+  test("say nothing of now for a run never begun", () => {
+    expect(bestLines(book({}))[4]?.now).toBeNull();
   });
 
   test("name the dearest dish with its price and the dearest crop by its quality", () => {

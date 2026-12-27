@@ -61,6 +61,8 @@ export interface BestLine {
   /** Null until the best is set. */
   readonly value: string | null;
   readonly day: string | null;
+  /** For a best that is a run: where the run stands today. Null for the others, and before the run was ever begun. */
+  readonly now: string | null;
 }
 
 const BEST_LABELS: Readonly<Record<BestName, string>> = {
@@ -80,18 +82,24 @@ function cropNamed(what = ""): string {
   return capital(quality === "normal" ? name : `${quality} ${name}`);
 }
 
+/** The bests that are runs, each with the run that is still going. */
+const RUNS: Readonly<Partial<Record<BestName, keyof Book["runs"]>>> = { orderStreak: "orders", cleanRun: "clean", threeStarRun: "threeStar" };
+
 const dishNamed = (what = ""): string => (DISH_NAMES as Readonly<Record<string, string>>)[what] ?? "Dish";
 
-/** All seven bests in the book's order, each with its number and day once it is set. */
-export function bestLines({ bests }: Pick<Book, "bests">): readonly BestLine[] {
+/** All seven bests in the book's order, each with its number and day once it is set, and a run with where it stands now: the record to chase. */
+export function bestLines({ bests, runs }: Pick<Book, "bests" | "runs">): readonly BestLine[] {
   return BESTS.map((name) => {
     const best = bests[name];
     const label = BEST_LABELS[name];
-    if (!best) return { name, label, value: null, day: null };
+    if (!best) return { name, label, value: null, day: null, now: null };
     const amount = String(Math.round(best.value));
     // A crop's worth is its seed's price, which says nothing to a player: its name does.
     const value = name === "crop" ? cropNamed(best.what) : name === "dish" ? `${dishNamed(best.what)}, ${amount}` : amount;
-    return { name, label, value, day: `Day ${best.day}` };
+    const run = RUNS[name];
+    const going = run ? runs[run] : null;
+    const now = going === null ? null : `now ${going}${going > 0 && going === best.value ? ", your best" : ""}`;
+    return { name, label, value, day: `Day ${best.day}`, now };
   });
 }
 
