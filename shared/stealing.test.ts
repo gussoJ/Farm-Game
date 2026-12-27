@@ -21,6 +21,21 @@ const east = (slot: 0 | 1 | null = 0): Blow => ({ gun: SEED, angle: 0, slot });
 const eater = (changes = {}) => aSlug({ ...crop, act: "eat", meal: 3, since: 3, ...changes });
 const pecker = (changes = {}) => aCrow({ ...crop, act: "peck", target: TILE, height: 0, since: 0.4, hp: 50, ...changes });
 
+describe("two slugs on one crop", () => {
+  test("the slower one starts its next crop from nothing, so that crop's ring can still be answered", () => {
+    const tiles = bareFarm().tiles.map((tile, index) => (index === TILE || index === TILE + 1 ? carrot : tile));
+    const pack = [eater({ meal: SLUG.eatSeconds - 0.2 }), eater({ id: 7, meal: SLUG.eatSeconds - 0.7 })];
+    const world = testWorld({ farm: farmWith({ tiles, slugs: pack }), one: away, two: away });
+
+    const first = run(world, 0.3).farm;
+    const second = run(world, SLUG.eatSeconds - 0.5).farm;
+
+    expect(first.report.eaten).toBe(1);
+    expect(first.slugs.find(({ id }) => id === 7)?.meal).toBe(0);
+    expect(second.report.eaten).toBe(1);
+  });
+});
+
 describe("a slug hit by a player while it eats", () => {
   test("is thrown straight away from the shot, far enough to see, and its meal starts over from nothing", () => {
     const struck = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east());
@@ -48,6 +63,15 @@ describe("a slug hit by a player while it eats", () => {
 
     expect(struck.farm.slugs[0]).toMatchObject({ x: crop.x + KNOCKBACK.seed, meal: 3, act: "eat" });
     expect(struck.events).toEqual([]);
+  });
+
+  test("is shoved by a turret and goes back to the meal it had", () => {
+    const struck = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east(null)).farm;
+
+    const back = run(testWorld({ farm: struck, one: away, two: away }), 1).farm.slugs[0];
+
+    expect(back).toMatchObject({ act: "eat" });
+    expect(back?.meal).toBeGreaterThan(3);
   });
 
   test("is not thrown when it was only crawling", () => {
