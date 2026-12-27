@@ -12,9 +12,11 @@ export interface SlugPose {
   readonly wobble: number;
   /** From 0 to 1: trembling, about to let go. */
   readonly shiver: number;
+  /** From 0 to 1: tipped over onto its side. */
+  readonly tip: number;
 }
 
-const PLAIN: SlugPose = { long: 1, tall: 1, wide: 1, rear: 0, wobble: 0, shiver: 0 };
+const PLAIN: SlugPose = { long: 1, tall: 1, wide: 1, rear: 0, wobble: 0, shiver: 0, tip: 0 };
 
 /** How much longer and lower a slug at full crawling speed is. Its pulses come from the rules' own pulsing speed. */
 const CRAWL_STRETCH = { long: 0.16, tall: 0.1 } as const;
@@ -24,6 +26,8 @@ const REARED = { rear: 0.75, tall: 1.35, long: 0.78 } as const;
 const LUNGED = { long: 1.65, tall: 0.62, rear: -0.18 } as const;
 /** Flat and dazed after one. */
 const FLAT = { tall: 0.52, wide: 1.3, long: 1.12, sway: 0.32, swaysPerSecond: 1.6 } as const;
+/** Stunned: over on its side, a little flat, rocking. */
+const STUNNED = { tall: 0.85, wide: 1.1, sway: 0.3, swaysPerSecond: 1.3, into: 0.18 } as const;
 /** Seconds to get into a pose from the plain crawl. */
 const INTO = 0.12;
 
@@ -43,7 +47,14 @@ const toward = (to: Partial<SlugPose>, share: number): SlugPose => ({
   rear: (to.rear ?? 0) * share,
   wobble: (to.wobble ?? 0) * share,
   shiver: (to.shiver ?? 0) * share,
+  tip: (to.tip ?? 0) * share,
 });
+
+/** A staggered slug, whatever it was doing: `since` is seconds into the stagger. */
+export function stunnedPose(since: number): SlugPose {
+  const sway = Math.sin(since * Math.PI * 2 * STUNNED.swaysPerSecond) * STUNNED.sway;
+  return toward({ tip: 1, tall: STUNNED.tall, wide: STUNNED.wide, wobble: sway }, smooth(since / STUNNED.into));
+}
 
 /** `since` is seconds into the act, `pace` how fast it crawls from 0 to 1. */
 export function slugPose(act: SlugAct, since: number, pace: number): SlugPose {

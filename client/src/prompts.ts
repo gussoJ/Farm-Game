@@ -77,7 +77,7 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     case "bell":
       return { text: "Ring: ready for night", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "finish":
-      return { ...tap("Finish it"), urgent: true };
+      return { ...tap("Kick"), urgent: true };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");

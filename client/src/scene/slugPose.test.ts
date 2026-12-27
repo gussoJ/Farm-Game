@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SLUG_ATTACK } from "./attacks";
-import { slugPose, TEMPER_LOOKS } from "./slugPose";
+import { slugPose, stunnedPose, TEMPER_LOOKS } from "./slugPose";
 
 describe("slugPose", () => {
   test("rears up higher and higher through the windup", () => {
@@ -44,6 +44,16 @@ describe("slugPose", () => {
       const start = slugPose(act, 0, 0);
       expect(Math.abs(start.long - 1) + Math.abs(start.tall - 1) + Math.abs(start.rear)).toBeLessThan(0.2);
     }
+  });
+
+  test("a stunned slug tips over onto its side and sways there, and no other act tips it", () => {
+    const early = stunnedPose(0.6);
+    const late = stunnedPose(0.9);
+
+    expect(early.tip).toBeCloseTo(1);
+    expect(early.wobble).not.toBeCloseTo(late.wobble);
+    expect(stunnedPose(0).tip).toBe(0);
+    for (const act of ["crawl", "eat", "windup", "lunge", "recover", "hurt", "retreat", "leave"] as const) expect(slugPose(act, 0.3, 0.5).tip).toBe(0);
   });
 
   test("tempers differ in size, so they can be told apart without color", () => {

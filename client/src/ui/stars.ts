@@ -33,7 +33,7 @@ function standingWhy(downs: number): string {
 function craftWhy({ byPlayers, skilled, swarm }: NightTally, earned: boolean, needed: number): string {
   // A pair that shot thirty of a swarm's slugs must not read that it beat no pest.
   if (byPlayers === 0) return swarm ? "A swarm's slugs do not count." : "You beat no pest yourselves.";
-  // "Finished" is the word of the prompt that offers the boot, "Finish it".
+  // "Finished" is the boot's finishing blow, which the prompt on a stunned pest offers as "Kick".
   return `${swarm ? "Slugs aside, " : ""}${skilled} of ${byPlayers} ${byPlayers === 1 ? "pest" : "pests"} finished or hit on a weak point.${earned ? "" : ` ${needed} needed.`}`;
 }
 

@@ -36,6 +36,7 @@ import { createScenery } from "./scenery";
 import { createShots } from "./shots";
 import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
+import { createStunned, stunnedOf } from "./stunned";
 import { createStructures } from "./structures";
 import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
@@ -204,6 +205,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
   const telegraphs = createTelegraphs();
+  const stunned = createStunned();
   const cropRings = createCropRings((at) => {
     effects.popped(at);
   });
@@ -262,7 +264,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let lastFitted: Farm["fitted"] | undefined;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh, cropRings.mesh);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -535,7 +537,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings, stunned]) part.reset();
       shadows.clear();
       showLand(HOME_ONLY, true);
       stage.enterTitle();
@@ -625,6 +627,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       bars.update(phase2, brutes.at, seconds);
       telegraphs.update(frame.crows, seconds, phase2);
       cropRings.update(takings(frame), seconds);
+      // The boot is only for someone on their feet.
+      stunned.update(stunnedOf(frame.slugs, phase2), actors.find((each) => each.slot === self && !each.downed) ?? null, seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);
