@@ -60,7 +60,7 @@ const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
     store: [0.2, 0.46, -0.1],
     scale: 0.92,
     pitch: 0.04,
-    kick: { back: 0.16, lift: 0.12, up: 0.34 },
+    kick: { back: 0.18, lift: 0.16, up: 0.48 },
     // Tipped down and pulled in, as a crossbow is spanned.
     load: { back: 0.14, lift: -0.08, up: -0.5 },
   },
