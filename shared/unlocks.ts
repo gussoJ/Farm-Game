@@ -4,7 +4,7 @@ import type { Book, FirstName } from "./book";
 import { DISH_IDS } from "./economy";
 import { FIRST_KINDS, KINDS } from "./nights";
 import type { EnemyKind } from "./state";
-import { BEETLE, BLUEPRINTS, CROWS_FROM_DAY, DEFENSES, DISH_FROM_DAY, ELITE_EVERY, GEAR, LAND, SPECIAL, SPITTER, SQUADS_FROM_DAY, TECH, UNLOCK_PACE } from "./tuning";
+import { BEETLE, BLUEPRINTS, CROWS_FROM_DAY, DEFENSES, DISH_FROM_DAY, DISH_NEEDS_LAND, ELITE_EVERY, GEAR, LAND, SPECIAL, SPITTER, SQUADS_FROM_DAY, TECH, UNLOCK_PACE } from "./tuning";
 
 export type UnlockKind =
   | ("pest" | "elite" | "night" | "squad" | "order" | "dish" | "find")
@@ -52,8 +52,8 @@ export const UNLOCKS: readonly Unlock[] = [
   ...DISH_IDS.map((dish): Unlock => ({ id: `dish.${dish}`, kind: "dish", day: DISH_FROM_DAY[dish], phase: DISH_PHASE[dish], first: `served.${dish}` })),
   ...(["branch", "mushrooms", "crate"] as const).map((find): Unlock => ({ id: `find.${find}`, kind: "find", day: 1, phase: 3 })),
   ...stock("crop", ["carrot", "tomato", "pumpkin"] as const, 1),
-  // Mushrooms are not sold: they grow in the woodland's beds, once that land is bought.
-  ...stock("crop", ["mushroom"] as const, 4),
+  // Mushrooms are not sold: they grow in the woodland's beds, so buying that land is what meets them.
+  ...stock("crop", ["mushroom"] as const, 4, () => `land.${DISH_NEEDS_LAND.skillet}`),
   ...stock("plant", keys(DEFENSES), 3),
   ...stock("weapon", ["crossbow", "mortar"] as const, 1, (id) => `weapon.${id}`),
   ...stock("weapon", ["blunderbuss"] as const, 2, (id) => `weapon.${id}`),

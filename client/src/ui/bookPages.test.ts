@@ -96,7 +96,7 @@ describe("what the book shows of things not met", () => {
 
 describe("the book's field and kitchen page", () => {
   test("lists each crop with its days, the neighbor it likes and the qualities picked", () => {
-    const crops = entriesOf(["crop"], book({ picked: { carrot: { normal: 9, good: 4, golden: 1 }, tomato: { normal: 3 }, pumpkin: { golden: 1 } } }), 2);
+    const crops = entriesOf(["crop"], book({ firsts: { "land.west": 2 }, picked: { carrot: { normal: 9, good: 4, golden: 1 }, tomato: { normal: 3 }, pumpkin: { golden: 1 } } }), 2);
 
     expect(crops.map(({ name, lines }) => [name, ...lines])).toEqual([
       ["Carrots", "Ripe in 2 days", "Like tomatoes beside them", "14 picked, 4 good and 1 golden"],
@@ -104,6 +104,12 @@ describe("the book's field and kitchen page", () => {
       ["Pumpkins", "Ripe in 4 days", "Like carrots beside them", "1 picked, 1 golden"],
       ["Mushrooms", "Ripe in 2 days", "Like pumpkins beside them", "None picked yet"],
     ]);
+  });
+
+  test("mushrooms are a grey shape until the woodland is bought", () => {
+    const crops = entriesOf(["crop"], book({}), 1);
+
+    expect(crops.map(({ name }) => name)).toEqual(["Carrots", "Tomatoes", "Pumpkins", null]);
   });
 
   test("lists each dish sold with what it takes, what it pays and how many the van took", () => {

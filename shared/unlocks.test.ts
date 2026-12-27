@@ -53,6 +53,16 @@ test("every crop, plant, dish, tech, piece of land, blueprint and gear in the ru
   expect(wanted.filter((id) => !ids.has(id as Unlock["id"]))).toEqual([]);
 });
 
+test("mushrooms are met once the woodland is bought, the crops the shop sells from the first day", () => {
+  const crop = (name: string) => UNLOCKS.find(({ id }) => id === `crop.${name}`);
+  const [carrot, mushroom] = [crop("carrot"), crop("mushroom")];
+  if (!carrot || !mushroom) throw new Error("rows missing");
+
+  expect(isMet(carrot, NEW_BOOK, 1)).toBe(true);
+  expect(isMet(mushroom, NEW_BOOK, 30)).toBe(false);
+  expect(isMet(mushroom, { ...NEW_BOOK, firsts: { "land.west": 8 } }, 8)).toBe(true);
+});
+
 test("a row with a first is met once that first is written down, any other from its day on", () => {
   const crow = UNLOCKS.find(({ id }) => id === "pest.crow");
   const squads = UNLOCKS.find(({ id }) => id === "squad.squads");
