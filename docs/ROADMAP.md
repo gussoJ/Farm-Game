@@ -14,8 +14,8 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 2 | Combat depth: stagger, finishing, perfect dodge, four weapons, beetle, spitter, squads, two elites | 1 | live since 2026-12-19 |
 | 3 | Farming with decisions: soil, compost, quality, neighbors, defensive plants, morning finds, own things | 2 | live since 2026-12-19 |
 | 4 | The farm that grows: land, special orders, six dishes, blueprints, boots and belts, three materials | 3 | live since 2026-12-21 |
-| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; and a tip each morning in place of advice shown every time a seed is planted (the owner, 2026-12-26) | 4 | planned, built next |
-| 16 | The farmer: a skill tree with points for each player, and looks | 5 | planned |
+| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; a tip each morning in place of advice shown every time a seed is planted; and three wishes from the play-test: no red lane for slugs, crows that pick at random, a real notice board (the owner, 2026-12-26) | 4 | planned, built next |
+| 16 | The farmer: a skill tree with points for each player, opened only on the morning's screen, where taking a point back costs money; looks, with a woman and funny things to wear; and one weapon that only drops (the owner, 2026-12-26) | 5 | planned |
 | 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
 | 18 | The home base and the portal: held nights, going to another place and back, the home base level | 16, 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
@@ -163,8 +163,8 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 17.1 | journal with blanks | 5 |
 | 17.2 | pages for crops, recipes, gear | 5 |
 | 17.3 | pest pages with totals | 5 |
-| 17.4 | rare discoveries | 12: sports, the chest. 9: the golden roast. 8: the gold sack |
-| 18.1 | swappable specializations | 16: each seat's own build of skills, taken back and spent again for free any morning. 7: hunter and botanist belts. 9: a second blueprint on one weapon |
+| 17.4 | rare discoveries | 12: sports, the chest. 9: the golden roast. 8: the gold sack. 16: one weapon that only drops, about one night in twenty |
+| 18.1 | swappable specializations | 16: each seat's own build of skills, spent for free and taken back for a price that grows with the round, on the morning's screen only. 7: hunter and botanist belts. 9: a second blueprint on one weapon |
 | 18.3 | stated co-op goals | 7: standing nights. 6: guard |
 | 18.4 | shared farm record | 5 |
 | 18.5 | trophy display | 13: the board's shelf |

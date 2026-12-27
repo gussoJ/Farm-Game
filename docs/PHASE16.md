@@ -2,7 +2,7 @@
 
 Built on phase 5 (its counters and firsts, the pages of the notice board, the slow part of the snapshot) and on phase 4's boots and belts. It is built second, right after phase 5 (the order is in `docs/ROADMAP.md`). Its parts come from the owner's words of 2026-12-21 (`docs/handoff/playtest-2026-12-21.md`): character customization, and a bigger skill tree with skill points, "like actual person skills and upgrades like agility and other stuff you would see in a soulslike". That reverses the older rule "no skill tree". The direction's warning against upgrades that are only percentages still shapes it: three fifths of the tree are plain ranks, because the owner asked for them by name, and two fifths are knacks that change what a player can do. Numbers are starting values in `shared/tuning.ts`. Nothing here was played or simulated; section 3 says what must be before it goes live.
 
-**The test for this phase:** by round 10 the two players of a pair have spent their points differently and each can say why; at least once a player takes points back after a night that went badly and spends them elsewhere; nobody has stopped dodging; and each knows their own farmer at a glance.
+**The test for this phase:** by round 10 the two players of a pair have spent their points differently and each can say why; at least once a player pays to take points back after a night that went badly and spends them elsewhere, and has thought about the price; nobody has stopped dodging; and each knows their own farmer at a glance.
 
 ## 1. Where points come from
 
@@ -54,9 +54,10 @@ Four branches. Each has three plain **ranks** of three steps, 1 point a step, an
 
 **Spending and taking back.**
 
-* Only in the morning, as a blueprint is fitted; the tree can be read at any time. The page works on a draft, and closing it sends one message, `skills`, with the seat's whole tree. Taking points back is the same message with fewer steps: free, any morning, any number.
+* **Only on the morning's summary screen** (the owner, 2026-12-26): there the tree is read, points are spent and points are taken back. It cannot be opened by day, at dusk or at night, and it is no page of the notice board. The page works on a draft, and closing it sends one message, `skills`, with the seat's whole tree.
+* **Taking a point back costs money** (the owner, 2026-12-26), so a rich farm cannot rebuild a farmer every morning for nothing, and a full reset stays within reach. Each step taken back costs `RESPEC.base + RESPEC.perRound × round` money, at most `RESPEC.most`: 5 + the round, at most 30. So one point costs 15 on round 10 and 25 on round 20, and a whole tree taken back costs 255 on round 10 (17 points), 775 on round 20 (31 points) and 1,830 on round 50 (61 points). The average pair of `shared/pairs.test.ts` earns about 470 a round from round 11, so a full reset is one to three rounds of earning and a single point is small change. It is paid from the farm's money, which both players share, so the draft shows the price before the page is closed and the partner sees the line "Ann rebuilt her skills: 75." Spending points is always free. These three numbers are first guesses, to be weighed with the simulated pairs: the test is that a full reset never costs more than three rounds of the average pair's earning, and never less than half of one from round 10 on.
 * The server takes a tree whole or not at all (`legalTree`): known names, steps within their most, a cost within the farm's points, and each knack's branch holding its 3, 7 or 11 without that knack and the later ones.
-* A tree belongs to its seat, as `Kit` does: whoever sits there next has it. Health and stamina follow the new most at once, and dawn fills health as ever. If a later change of numbers leaves a seat with more spent than the farm has, its tree is emptied at dawn and the morning says so in one line.
+* A tree belongs to its seat, as `Kit` does: whoever sits there next has it. Health and stamina follow the new most at once, and dawn fills health as ever. If a later change of numbers leaves a seat with more spent than the farm has, its tree is emptied at dawn, free of charge, and the morning says so in one line.
 
 ## 3. Ceilings, boots and belts, and what is checked first
 
@@ -94,14 +95,17 @@ Looks belong to the person, not the seat. The parts come from the CC0 pack the f
 | Skin; hair with brows and moustache | 6 tones, five of them new colors; 6 hair colors, from the palette and the ink | `Skin`; `Hair`, `Eyebrows`, `Moustache` |
 | Top color, trousers color | 10 each: the palette's twelve without grass and soil | the part's largest material; its other materials keep fixed partners |
 
-* **Kept back:** the space suit (phase 18 opens it at home base level 2), the king and the armored set (not free; a later phase may pay them), and the Adventurer's backpack, which hides the belt. An earned part names the first that opens it, and that is the whole rule for earned looks. Boots that are worn (phase 4) are drawn over the shoes, as now.
+* **A woman** (the owner, 2026-12-26). The pack on the build machine is the men's. Its sister pack, the women's modular characters from the same CC0 maker, is said to share the skeleton; it is downloaded by hand (scripted downloads were refused before) and checked bone for bone before anything is promised. Then a first choice, **body: man or woman**, picks which eight heads, tops and trousers the rows above offer, and every color row works on both. If the skeleton differs, the women's clips are converted too and the farmer's file grows; step 4 measures it.
+* **Hair and clothes each change on their own.** With the women's pack in, a head is still one piece with its hair, so "hair" is the choice of head and its hair color; tops and trousers are their own rows, as above.
+* **Funny things to wear** (the owner, 2026-12-26), free like every look, each made from models the game already has, so they read at once: a pumpkin worn as a head, a cooking pot as a helmet, a slug sitting on the hat, a crow perched on the shoulder, the scarecrow's sack as a mask, the beach shorts and the suit and tie of the pack on a farm at night, and the king's crown and robe and the knight's armor, which stop being kept back. About ten to start, as rows of the head and top lists. None changes a number or hides the belt, and the ring at the feet still tells two farmers apart.
+* **Kept back:** the space suit (phase 18 opens it at home base level 2), and the Adventurer's backpack, which hides the belt. An earned part names the first that opens it, and that is the whole rule for earned looks. Boots that are worn (phase 4) are drawn over the shoes, as now.
 * **Where.** On the title screen under the name, on the two farmers that already stand there. And at a **mirror** on the notice board's post: E opens the board, the page "Mirror" shows the same choices. It takes no ground, so no old farm has anything in its way. Not at night. No pack on the build machine has a mirror: it is put together from kit pieces, as the scarecrow was, and the owner picks from renders.
 * **Sent and checked.** The look is seven small whole numbers, and the partner sees it. The browser keeps it beside the name and sends it in `join`; the mirror sends a `look` message when its page closes. `cleanLook` on the server takes each number only if it is in its list and, for an earned part, if the book has its first. Anything else, or no look at all from an older client, becomes the seat's own default: the carrot farmer on seat one, the blueberry farmer on seat two, exactly today's two. Nobody is refused for a look.
 * **Told apart.** The defaults differ by seat. Pings and the partner arrow keep their seat colors. The ring at a player's own feet (`client/src/scene/ownMark.ts`) shows today when the partner is within 2.2 m; when the two looks have the same head, top and top color, which is what shows from above, it stays on all the time. Nobody's choice is changed.
 
 ## 5. What the player sees
 
-* The morning screen gets one line while points are unspent: "2 skill points to spend." It opens the tree. So does the page "Skills" of the notice board. Nothing is added to the HUD. The page has four columns. A rank is three pips, a knack a tile that says "3 more points here" until it opens. A hover card gives the plain number: "Dodge 4.1 m, not 3.9." A second tab shows the partner's tree, read only. The stamina line and the health bar grow with Wind and Grit. Skills put nothing else on the farmer. Each knack has one cue from what is there: dust on the wall a dodge clears, the marker's mark, the perfect dodge's ring in red for Last stand.
+* The morning screen gets one line while points are unspent: "2 skill points to spend." It opens the tree, and nothing else does: not the notice board, and not by day or at night (the owner, 2026-12-26). Nothing is added to the HUD. The page has four columns. A rank is three pips, a knack a tile that says "3 more points here" until it opens. A hover card gives the plain number: "Dodge 4.1 m, not 3.9." A second tab shows the partner's tree, read only. The stamina line and the health bar grow with Wind and Grit. Skills put nothing else on the farmer. Each knack has one cue from what is there: dust on the wall a dodge clears, the marker's mark, the perfect dodge's ring in red for Last stand.
 * One row in the unlock table: the tree, round 2, when the first point comes. Knacks are bought, like shop stock, and are not rows. If phase 5's test has no room on round 2, the row takes the next round that has; points count from the first night all the same.
 * **For the owner to try, because it cannot be checked here:** how a 5.3 m dodge feels and whether it clears a beetle's lane too easily; whether the eight heads read from above at night; worn boots on the other shoes; the tree page on a small screen; the sound of Last stand.
 
@@ -117,14 +121,43 @@ Looks belong to the person, not the seat. The parts come from the CC0 pack the f
 1. **Points and ranks:** version 8, `pointsOf`, the `skills` part and message, `bodyOf`, the twelve ranks, the ceilings test, the page and the morning's line.
 2. **The knacks of agility and strength,** with the prediction checks of section 3.
 3. **The knacks of aim and craft,** and the play script's run.
-4. **Looks:** the parts converted by `tools/models`, the title's panel, the mirror, `cleanLook`, the ring. It needs none of steps 1 to 3 and can be built beside them. The phase is about a day and a half: the tree a day, the looks half a day more.
+4. **Looks:** the parts converted by `tools/models`, the woman's body, the funny things to wear, the title's panel, the mirror, `cleanLook`, the ring. It needs none of steps 1 to 3 and can be built beside them.
+5. **The weapon that only drops** (section 9). It needs none of steps 1 to 4.
+
+The phase is about two days: the tree a day, the looks and the dropped weapon half a day each.
 
 ## 8. Not in phase 16
 
 * **A fifth branch:** each later place brings one (phase 19). **Experience for a kill, or more points for one seat than the other.** Points are the farm's, so no one plays for their own count.
 * **More damage on every shot, armor, healing over time, speed on foot, a longer safe time or a wider perfect dodge.** Health stays modest and the dodge stays the answer.
-* **A kick as an attack of its own:** a new verb with its own pictures and sounds, an idea for later. **A price or a wait for taking points back:** trying a build must cost nothing. **Saved builds to switch between:** a tree is few enough clicks.
-* **Looks that are sold, or earned beyond the one row phase 18 names:** a look is the person's and money is the farm's. **Women's bodies:** no such pack is on the build machine. If a CC0 one on the same skeleton is found, it is more rows of section 4 and nothing else.
+* **A kick as an attack of its own:** a new verb with its own pictures and sounds, an idea for later. **A wait for taking points back, or a price for spending them:** only taking back costs (section 2). **Saved builds to switch between:** a tree is few enough clicks.
+* **Looks that are sold, or earned beyond the one row phase 18 names:** a look is the person's and money is the farm's.
 * **Names over heads and emotes:** two players know each other, and pings already talk. **A new look for the scarecrow turret:** it keeps the farmer's old shirt. **A third thing to wear:** that is question 5 of `docs/ROADMAP.md`.
 
 It costs one draw call, the mirror. A farmer stays one merged mesh: at most 8,660 triangles (the heaviest head 3,620, top 3,528, trousers with shoes 1,512) where today's has 5,476, so 6,368 more for two, against 1.10 million measured. The farmer's file holds eight characters' parts where it held one, about 49,900 triangles for 5,476; it is 1.15 MB today, and its new size is measured in step 4 against a budget of 2.5 MB, a guess.
+
+## 9. A weapon that only drops
+
+Added on 2026-12-26 from the owner's words (`docs/handoff/playtest-2026-12-26.md`): "one weapon that has a small % chance of dropping from every kill that percent chance should change based on how many enemies there are in the round so that it stays about the same consistently. it should be about 5% each round overall. the weapon should be a pink dildo that you swing as a sword."
+
+**The test for this step:** most pairs have never seen it by round 10, the pair that finds it talks about nothing else that night, and it is a real choice against the four weapons, not a better one.
+
+* **The chance.** A night's plan names how many pests it brings, `N` (slugs, crows, beetles, spitters and every later kind; `enemiesTonight` in `shared/phases.ts`). Each pest that dies that night, whoever or whatever killed it, rolls the farm's random number against `1 − (1 − RARE_DROP.perNight)^(1/N)` with `RARE_DROP.perNight` 0.05. So a night of 6 pests and a night of 38 both give one chance in twenty if every pest dies, and a little less when some eat and leave. On average it is found once in about twenty nights. A test runs ten thousand nights of 3, 12 and 38 pests and finds a drop on 4.5% to 5.5% of them.
+* **The drop** lies where the pest died, pink and wobbling, with a ping of its own that both players hear, until dawn. Whoever walks over it has it: it is a thing to carry, so it belongs to that player (own things) and goes with them through the portal. A second one found by the same player raises it a level, to 3, as crafting a weapon again does. When both players own one at level 3 it drops no more.
+* **The weapon.** A pink dildo, swung as a sword: the game's first weapon without a shot. It is drawn as a toy, cartoon-shaped and rubbery, in the palette's pink, and it wobbles and squeaks; nothing about it is anatomical. It needs no ammunition and is chosen with key 3 like every weapon a player owns.
+
+| | Level 1 | Level 2 | Level 3 | Scaled from |
+|---|---|---|---|---|
+| Damage to everything in the swing | 10 | 13 | 16 | a bolt does 9 to one pest (`CROSSBOW.levels`) |
+| Reach and arc | 2 m, a quarter turn | the same | the same | `FINISH.reach` 1.8 |
+| Between swings | 0.45 s | 0.45 s | 0.4 s | the Seed Shooter's 0.3 s |
+| Poise | 6 | 6 | 6 | half a slug's 12 (`POISE.most`): the second swing staggers |
+| Shove | 0.6 m | 0.6 m | 0.6 m | a burst's (`KNOCKBACK.burst`) |
+
+* **What it costs in handling:** it only reaches what is close enough to lunge at the player (a slug strikes from 3.8 m), so every swing is taken inside the danger. It hits no crow that is not diving, gets through no armor, and a swing roots the player for its first 0.15 s. Poise 6 keeps phase 16's ceiling: one hit never staggers a healthy slug.
+* **In the rules** it is a `Gun` with no shot and a new act, `swing`: the hit is judged on the server against what the player saw (`shared/past.ts`), as the boot's finishing blow is, and the client shows its own swing at once (`client/src/net/early.ts`). One new event, `swung`. The level lives in the seat's `Kit` beside the crafted weapons, so the save gains one zero for each seat in this phase's version 8 and no new version.
+* **In the book** (phase 5) it is a grey shape under gear from the first day, with the line "Something rare. Pests drop it, now and then." It is no row of the unlock table: nothing dates it.
+* **The model** is made by `tools/models` from a turned shape, as the slug's body was shaped, not taken from a pack; the owner picks from three renders. **The sounds** come from the synth: a rubbery whoosh, a squeak on a hit, a fanfare when it drops.
+* **First guesses:** every number in the table. `shared/killTimes.test.ts` gets the weapon: at each level it may not kill a lone slug faster than the blunderbuss of that level does up close. The play script's pairs carry it for ten nights and stay inside the three bands of `docs/PHASE1.md` section 5.
+* **Not in this step:** other weapons that drop, a second melee weapon, blueprints for it, a way to buy or craft it, and a setting that swaps its model. With it the game is no longer one for young children; that is the owner's choice.
+
