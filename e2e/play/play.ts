@@ -1,5 +1,5 @@
 // Plays the real game in the browser like a person, and writes down how the nights went. Run with `npm run play`.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
 import { escape } from "./danger";
@@ -16,6 +16,9 @@ const LOOK_MS = 100;
 const MOST_TRIES = 4;
 /** Stamina a roll needs, roughly. Below it the player walks out of the way. */
 const ROLL_STAMINA = 30;
+/** How long the morning's sign may take to come up, and to finish drawing once it has, in ms. */
+const SIGN_UP_MS = 5000;
+const SIGN_SETTLES_MS = 1300;
 const SIGNS = "#news.shown, #signs > .shown, #alarm:not(.unseen)";
 /** Headless Chrome reads back its own frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -104,7 +107,7 @@ async function play(who: Player, options: Options): Promise<void> {
       await page.screenshot({ path: `${options.out}/${who.name}-day${view.day}-${view.phase}-${Math.round(view.secondsLeft)}.png` });
     }
     if (view.phase === "morning") {
-      bought = (await morning(who, view)) ?? bought;
+      bought = (await morning(who, view, options.pictureEvery > 0 ? options.out : null)) ?? bought;
       continue;
     }
     if (me.hp === 0) {
@@ -127,6 +130,8 @@ async function play(who: Player, options: Options): Promise<void> {
     const way = next.key.startsWith("wall ") ? next.key.split(" ")[1] : undefined;
     if (way && job.acted) walls.set(way, (walls.get(way) ?? 0) + 1);
   }
+  // The run ends on its last morning, whose sign may still be coming up: that night's stars belong in the pictures too.
+  if (options.pictureEvery > 0 && eyes.view()?.phase === "morning") await signPicture(who, options.out);
   if (eyes.drops() > 0) notes.problem(`the connection to the server dropped ${eyes.drops()} times${eyes.closed() ? " and did not come back" : ""}`);
   await hands.stop();
 }
@@ -185,14 +190,26 @@ async function ping(who: Player, pinged: Set<number>): Promise<void> {
   await who.hands.key("KeyF");
 }
 
-/** Buys one sensible thing for the farm and one for this player, then says it is ready. */
-async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>): Promise<string | null> {
+/** The morning's sign once it is up, one file a morning, so every night's stars can be looked at. */
+async function signPicture({ page, name, eyes }: Player, out: string): Promise<void> {
+  const path = `${out}/${name}-day${eyes.view()?.day ?? 0}-morning-sign.png`;
+  const ready = page.locator("#ready");
+  if (existsSync(path)) return;
+  await ready.waitFor({ timeout: SIGN_UP_MS }).catch(() => undefined);
+  await sleep(SIGN_SETTLES_MS);
+  // The partner may have started the day meanwhile, and a picture of the field is no picture of the sign.
+  if (await ready.isVisible()) await page.screenshot({ path });
+}
+
+/** Buys one sensible thing for the farm and one for this player, then says it is ready. `out`: where its picture of the sign goes. */
+async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>, out: string | null): Promise<string | null> {
   const ready = who.page.locator("#ready");
   if (who.eyes.me()?.ready || !(await ready.isVisible())) {
     await sleep(LOOK_MS * 3);
     return null;
   }
   await who.hands.reaction();
+  if (out) await signPicture(who, out);
   // One shopper is enough for the farm: two would spend its shared money twice on the same thing. Gear is each player's own.
   const forFarm = who.name === "ann" ? await shop(who.page, view) : null;
   const forSelf = await shopForSelf(who.page, who.name === "ann" ? "blueprint" : "wear");
