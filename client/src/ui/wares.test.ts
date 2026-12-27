@@ -29,6 +29,16 @@ describe("a weapon's blueprint in the shop", () => {
     expect(blueprintOffer(withOutfit(owned, { phase: "day" }), "marker")).toMatchObject({ state: "owned", label: "Marker Seeds. Blueprints are changed in the morning" });
   });
 
+  test("is not sold while one of the weapon's two is still free at the workbench, and is sold again once the pick is made", () => {
+    const owed = withOutfit({}, { weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 } });
+    const picked = withOutfit({ blueprints: ["barbed"], fitted: { ...NO_OUTFIT.fitted, crossbow: "barbed" } }, { weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 } });
+
+    expect(blueprintOffer(owed, "twinBolts")).toEqual({ state: "free", canBuy: false, short: 0, label: "Twin Bolts blueprint. Pick one of the two for free at the workbench" });
+    expect(blueprintOffer(owed, "barbed").state).toBe("free");
+    expect(blueprintOffer(owed, "sticky").state).toBe("buy");
+    expect(blueprintOffer(picked, "twinBolts")).toMatchObject({ state: "buy", canBuy: true });
+  });
+
   test("belongs to the player who bought it: the partner still sees it for sale", () => {
     const view = firstOnly({ blueprints: ["rapid"] });
 

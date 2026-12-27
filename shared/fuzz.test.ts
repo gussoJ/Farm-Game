@@ -40,8 +40,8 @@ import {
   LAND,
 } from "./tuning";
 
-/** The rarest events come late. With phase 21's shoves and quicker levels the last is a barbed bolt's bleeding, on the 115th farm. */
-const SEEDS = 115;
+/** The rarest events come late. With phase 21's shoves, quicker levels and free specials the last is a barbed bolt's bleeding, on the 78th farm. */
+const SEEDS = 78;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -291,6 +291,8 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
+  // And one more for the free pick at the workbench, for the same reason.
+  const picks = createDice(seed * 1_299_709);
   let world = randomWorld(dice, kits);
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
@@ -313,6 +315,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
+      if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -345,7 +348,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   return { world, seen };
 }
 
-test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 300_000 }, () => {
+test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 480_000 }, () => {
   const seen = new Set<string>();
   for (let seed = 1; seed <= SEEDS; seed += 1) for (const type of play(seed).seen) seen.add(type);
 

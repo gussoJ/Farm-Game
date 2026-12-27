@@ -632,7 +632,8 @@
   box-shadow: inset 0 0 0 3px var(--gold);
   cursor: default;
 }
-.wares [data-state="owned"] button {
+.wares [data-state="owned"] button,
+.wares [data-state="free"] button {
   background: transparent;
 }
 /* The one thing a little more money would buy: its button says how much is missing, in gold. */

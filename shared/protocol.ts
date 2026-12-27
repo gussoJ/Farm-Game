@@ -171,6 +171,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isFlag(special) ? { type, special } : null;
     case "buyBlueprint":
       return isBlueprint(blueprint) ? { type, blueprint } : null;
+    case "choose":
+      return isBlueprint(blueprint) ? { type, blueprint } : null;
     case "fit":
       return isHolder(holder) && (blueprint === null || isBlueprint(blueprint)) ? { type, holder, blueprint } : null;
     case "buyGear":

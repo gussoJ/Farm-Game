@@ -475,6 +475,8 @@ export const BLUNDERBUSS = {
     { cost: { pumpkin: 4 }, damage: 3.75, cooldown: 0.8, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */
+export const CHOICE_LEVEL = 2;
 /** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
 export const PULP_SLOW = 0.25;
 /** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */

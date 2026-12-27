@@ -11,7 +11,6 @@ import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
 import {
   type Buildable,
-  type CraftedWeapon,
   type DishId,
   distance,
   type EnemyKind,
@@ -38,12 +37,11 @@ import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
-import { buyBlueprint, buyGear, canRefillHere, fit, gainMaterial, makeGadget, wear } from "./workshop";
+import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
-const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
 interface Seen {
@@ -79,6 +77,8 @@ export type Action =
   /** Takes today's special order, or goes back to the regular one. */
   | { readonly type: "chooseOrder"; readonly special: boolean }
   | { readonly type: "buyBlueprint"; readonly blueprint: BlueprintId }
+  /** The free pick of a special at the workbench, for a weapon made to level 2. */
+  | { readonly type: "choose"; readonly blueprint: BlueprintId }
   /** Changes what a thing holds, in the morning. Null takes its blueprint out. */
   | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "buyGear"; readonly gear: GearId }
@@ -86,7 +86,7 @@ export type Action =
   | { readonly type: "makeGadget"; readonly gadget: Gadget };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "makeGadget" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
 
 export type Interaction =
   | KitchenUse
@@ -207,6 +207,8 @@ function work(world: World, player: Player, action: Work): World {
       return spring(world, player, action);
     case "craft":
       return craft(world, player, action.recipe);
+    case "choose":
+      return choose(world, player, action.blueprint);
     case "makeGadget":
       return makeGadget(world, player, action.gadget);
     case "place":
