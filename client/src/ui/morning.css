@@ -332,8 +332,6 @@
   #morning h2 {
     font-size: 2rem;
   }
-  /* "Choose today's order" stays: with two slips up, it is what says there is a choice. */
-  #today:not(:has(li + li)) #today-title,
   #stars-title {
     position: absolute;
     overflow: hidden;
@@ -342,6 +340,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+/* One slip is itself named "Today's order", so the heading over it is only heard. "Choose today's order" stays: with two slips up, it is what says there is a choice. */
+#today:not(:has(li + li)) #today-title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The morning's orders as cream slips: the regular one from the van, and a named customer's with a wish and a gift. */
@@ -369,8 +376,10 @@
     transform 160ms ease,
     opacity 160ms ease;
 }
+/* The morning's only order is no choice, yet it is the sign's main line: it stays as bright as a chosen one. */
 #order-choices button:disabled {
   cursor: default;
+  opacity: 1;
 }
 /* Two to choose from: the one not taken waits a little paler until it is pointed at. */
 #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) {
