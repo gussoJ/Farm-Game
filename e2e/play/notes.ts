@@ -1,5 +1,7 @@
 // What the player writes down while it plays: a few numbers per night, and anything that looked wrong.
+import { starsOf } from "../../shared/book";
 import type { View } from "../../shared/snapshot";
+import { STAR_NAMES } from "../../shared/stars";
 import { distance, type GameEvent, type Point, type Slot } from "../../shared/state";
 import { ROW_LENGTH } from "../../shared/tuning";
 
@@ -32,6 +34,17 @@ export interface Night {
   seconds: number;
   quiet: number;
   stuck: number;
+  /** The stars earned, by name, once the morning after has come. */
+  stars: readonly string[] | null;
+}
+
+const STAR_TITLES = { field: "Field", standing: "Standing", craft: "Craft" } as const;
+
+/** The stars of the night that just ended, read off the book the morning brings. */
+function starsIn({ phase, day, book }: View, ended: Night): readonly string[] | null {
+  if (phase !== "morning" || day <= ended.day || !book.lastNight) return null;
+  const stars = starsOf(book.lastNight);
+  return STAR_NAMES.filter((name) => stars[name].earned).map((name) => STAR_TITLES[name]);
 }
 
 /** Phase 3 work done by this player in a day. */
@@ -132,7 +145,7 @@ export function createNotes(slot: () => Slot | null) {
 
   return {
     nightFalls(day: number, kind: string, waves: number): void {
-      nights.push({ day, kind, waves, hpLost: 0, partnerHpLost: 0, cropsLost: 0, dodges: 0, perfect: 0, finishes: 0, kills: 0, downs: 0, seconds: 0, quiet: 0, stuck: 0 });
+      nights.push({ day, kind, waves, hpLost: 0, partnerHpLost: 0, cropsLost: 0, dodges: 0, perfect: 0, finishes: 0, kills: 0, downs: 0, seconds: 0, quiet: 0, stuck: 0, stars: null });
     },
     /** Called a few times a second with the latest view, the events since the last call, and where the player is. */
     look(view: View, list: readonly GameEvent[], self: Point, at: number): void {
@@ -144,6 +157,7 @@ export function createNotes(slot: () => Slot | null) {
       events(list, at);
       farmWork(view, list);
       const tonight = night();
+      if (tonight && !tonight.stars) tonight.stars = starsIn(view, tonight);
       if (view.phase !== "night" || !tonight) return;
       tonight.seconds += step;
       const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters].some((each) => distance(each, self) < NEAR);
@@ -181,15 +195,17 @@ export function createNotes(slot: () => Slot | null) {
     },
     nights: (): readonly Night[] => nights,
     summary(): string {
+      const counted = nights.flatMap(({ stars }) => (stars ? [stars] : []));
       const lines = nights.map(
         (each) =>
-          `Night ${each.day}, ${each.kind}, ${each.waves} waves: lost ${each.hpLost} health (partner ${each.partnerHpLost}), ${each.cropsLost} crops; ` +
+          `Night ${each.day}, ${each.kind}, ${each.waves} waves: stars ${each.stars ? each.stars.join(", ") || "none" : "not counted"}; lost ${each.hpLost} health (partner ${each.partnerHpLost}), ${each.cropsLost} crops; ` +
           `${each.dodges} dodges, ${each.perfect} perfect; ${each.finishes} finishes, ${each.kills} kills, down ${each.downs} times; ` +
           `${round(each.quiet)} of ${round(each.seconds)} s with no enemy within 15 m; ${each.stuck} stuck enemies.`,
       );
       return [
         ...days,
         ...lines,
+        `Three stars on ${counted.filter((stars) => stars.length === STAR_NAMES.length).length} of ${counted.length} nights counted.`,
         `By day: ${round(idle)} s with nothing to do.`,
         `Console errors and warnings: ${problems.length}.${problems.length ? ` First: ${problems[0]?.slice(0, 200)}` : ""}`,
         odd.length ? "Odd things:" : "Odd things: none.",

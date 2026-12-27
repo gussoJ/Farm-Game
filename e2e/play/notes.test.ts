@@ -52,6 +52,25 @@ describe("play notes", () => {
     expect(notes.nights()[0]?.seconds).toBe(6);
   });
 
+  it("writes down each night's stars when its morning comes, and on how many nights all three were earned", () => {
+    const notes = createNotes(() => 0);
+    const tally = { crops: 10, lost: 0, downs: 0, beaten: { slug: 6 }, byPlayers: 6, skilled: 2 };
+    const morning = (day: number, lastNight: typeof tally) => ({ phase: "morning", day, slugs: [], crows: [], beetles: [], spitters: [], tiles: [], book: { lastNight } }) as unknown as View;
+
+    notes.nightFalls(4, "raid", 3);
+    notes.look(morning(5, tally), [], ME, 1);
+    notes.nightFalls(5, "hunt", 3);
+    notes.look(morning(6, { ...tally, downs: 1 }), [], ME, 2);
+    notes.nightFalls(6, "siege", 3);
+
+    const summary = notes.summary();
+    expect(summary).toContain("Night 4, raid, 3 waves: stars Field, Standing, Craft;");
+    expect(summary).toContain("Night 5, hunt, 3 waves: stars Field, Craft;");
+    expect(summary).toContain("Night 6, siege, 3 waves: stars not counted;");
+    // The plan's check before going live: about one night in four, and the Craft share goes up above a half.
+    expect(summary).toContain("Three stars on 1 of 2 nights counted.");
+  });
+
   it("notes a sign that stays over 20 s, but not one that comes and goes", () => {
     const notes = createNotes(() => 0);
 
