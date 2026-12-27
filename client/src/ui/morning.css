@@ -75,6 +75,8 @@
     pointer-events: none;
     animation: more-below linear both;
     animation-timeline: scroll(nearest block);
+    /* Over the last stretch of the scroll only, so a few hidden pixels do not wash out the last lines in sight. */
+    animation-range: calc(100% - 24px) 100%;
   }
   #morning .shelf::after {
     grid-column: 1 / -1;
@@ -87,11 +89,11 @@
   #morning .shelf::after {
     animation: more-below linear both !important;
     animation-timeline: scroll(nearest block) !important;
+    animation-range: calc(100% - 24px) 100% !important;
   }
 }
 @keyframes more-below {
-  from,
-  90% {
+  from {
     opacity: 1;
   }
   to {
