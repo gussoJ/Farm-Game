@@ -9,11 +9,16 @@
   min-height: 32px;
   padding: 2px 14px;
 }
-/* The book needs the width of two columns. The reader in the middle of the window stays in sight. */
+/* The book wants the width of two columns. */
 #board:has(#board-book:not([hidden])) {
   /* Over the morning sign, and over the arrows at the window's edge that point to the partner. */
   z-index: 3;
   width: min(40rem, calc(100vw - 32px));
+}
+/* At the post it ends short of the reader in the middle of the window, and above the stamina bar. */
+#board[data-over="farm"]:has(#board-book:not([hidden])) {
+  width: min(40rem, calc(50vw - 3rem));
+  max-height: calc(100dvh - 228px);
 }
 /* In a window tall enough, only the page scrolls and its tabs stay. In a low one the whole panel scrolls, as it always did. */
 @media (min-height: 36em) {
