@@ -37,6 +37,8 @@
 /* Opened from the morning sign, it hangs in front of that sign's middle. */
 #board[data-over="morning"] {
   left: max(16px, calc(50vw - 20rem));
+  /* Nothing of the HUD is needed around it then, so a low window gives it all its height. */
+  max-height: calc(100dvh - 32px);
 }
 
 #book-tabs {
@@ -91,8 +93,8 @@
 }
 .leaf svg {
   flex: none;
-  width: 22px;
-  height: 28px;
+  width: 1.375rem;
+  height: 1.75rem;
   --tails: var(--carrot);
   --petals: var(--gold);
   --star: #7a4410;
@@ -112,7 +114,7 @@
 /* A best: what it is, its number, and the day it was set. */
 #book-bests li {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 10px;
 }
@@ -141,7 +143,7 @@
 }
 #book-stars li {
   display: grid;
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 1.375rem 1fr;
   align-items: center;
   gap: 0 10px;
   font-weight: 700;
@@ -162,8 +164,8 @@
 }
 #book-counted img {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 /* A page for each thing met: its picture, its name, and what the farm knows of it. */
@@ -173,13 +175,13 @@
 .entry {
   position: relative;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 3.5rem minmax(0, 1fr);
   align-items: start;
   gap: 0 12px;
 }
 .entry img {
-  width: 56px;
-  height: 56px;
+  width: 3.5rem;
+  height: 3.5rem;
 }
 .entry h4 {
   font: 800 1.125rem/1.25 var(--lettering);
@@ -202,13 +204,31 @@
   font-size: 0.9375rem;
   rotate: -5deg;
 }
-/* Not met yet: its shape and nothing more. */
-.entry.unmet {
+/* Not met yet: shapes in a row, and nothing more than what opens one. */
+.coming {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px 20px;
+  grid-column: 1 / -1;
 }
-.entry.unmet img {
+.coming span {
+  display: grid;
+  gap: 4px;
+  max-width: 10rem;
+}
+.coming img {
+  width: 3.5rem;
+  height: 3.5rem;
   filter: brightness(0);
   opacity: 0.16;
+}
+.coming small {
+  font: 700 0.8125rem/1.3 var(--lettering);
+  color: var(--stamp);
+}
+#board .coming p {
+  opacity: 0.6;
 }
 
 /* The morning sign's way into the book: a quiet button beside the day. */

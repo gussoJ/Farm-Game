@@ -45,22 +45,36 @@ function countedItem({ icon: name, text }: ReturnType<typeof farmLines>[number])
   return item;
 }
 
-/** A page for something met, or its grey shape. */
+/** A page for something met: its picture, its name and what the farm knows of it. */
 function entryItem({ icon: name, name: title, lines, stamp, opened }: Entry): HTMLElement {
-  const item = make("li", "", title === null ? "entry unmet" : "entry");
+  const item = make("li", "", "entry");
   const words = make("div");
-  if (title !== null) words.append(make("h4", title), ...lines.map((line) => make("p", line)));
+  words.append(make("h4", title ?? ""), ...lines.map((line) => make("p", line)));
   if (opened !== null) words.append(make("p", opened, "opened"));
-  item.append(icon(name, title === null ? "Not met yet" : ""), words);
+  item.append(icon(name), words);
   if (stamp !== null) item.append(make("strong", stamp, "stamp"));
+  return item;
+}
+
+/** The next few things not met, side by side as grey shapes, with what opens one where the pair's own doing does. */
+function comingItem(coming: readonly Entry[], words: string): HTMLElement {
+  const item = make("li", "", "coming");
+  const shapes = coming.map(({ icon: name, opened }) => {
+    const shape = make("span");
+    shape.append(icon(name), ...(opened === null ? [] : [make("small", opened)]));
+    return shape;
+  });
+  item.append(...shapes, make("p", words));
   return item;
 }
 
 /** The book's three tabs. Drawn again only when the book or the day is another: the book comes with each change of phase. */
 export function createBook() {
   const part = (id: string) => element(`#book-${id}`, HTMLElement);
-  const fill = (id: string, kinds: readonly PageKind[], book: Book, day: number): void => {
-    part(id).replaceChildren(...entriesOf(kinds, book, day).map(entryItem));
+  const fill = (id: string, kinds: readonly PageKind[], { book, day }: Pick<View, "book" | "day">, notYet: string): void => {
+    const entries = entriesOf(kinds, book, day);
+    const coming = entries.filter(({ name }) => name === null);
+    part(id).replaceChildren(...entries.filter(({ name }) => name !== null).map(entryItem), ...(coming.length > 0 ? [comingItem(coming, notYet)] : []));
   };
   let drawn: Book | null = null;
   let drawnDay = 0;
@@ -76,9 +90,9 @@ export function createBook() {
     part("no-night").hidden = stars !== null;
     part("stars").replaceChildren(...(stars ?? []).map(starItem));
     part("counted").replaceChildren(...farmLines(book).map(countedItem));
-    fill("pest-pages", ["pest", "elite"], book, day);
-    fill("crops", ["crop"], book, day);
-    fill("dishes", ["dish"], book, day);
-    fill("owned", ["blueprint", "gear"], book, day);
+    fill("pest-pages", ["pest", "elite"], { book, day }, "Not met yet");
+    fill("crops", ["crop"], { book, day }, "Not grown yet");
+    fill("dishes", ["dish"], { book, day }, "Not sold yet");
+    fill("owned", ["blueprint", "gear"], { book, day }, "Not bought yet");
   };
 }
