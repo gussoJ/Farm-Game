@@ -37,7 +37,9 @@ describe("an average pair over twenty rounds", () => {
     expect(health).toBeLessThanOrEqual(2 * FULL_BAR);
   });
 
-  test("has someone down on about one night in five around round 10", () => {
+  // Round 10 is the queen's night, which downs almost nobody: without it rounds 9 and 11 read about one night in three here,
+  // over the band. Thirty nights cannot hold a narrower line steady, so this one says what it counts.
+  test("has someone down on about one night in five over rounds 9 to 11, the queen's gentle round 10 counted in", () => {
     expect(downOn(rounds(nights, 9, 11))).toBeGreaterThanOrEqual(0.1);
     expect(downOn(rounds(nights, 9, 11))).toBeLessThanOrEqual(0.3);
   });
