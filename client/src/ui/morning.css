@@ -79,6 +79,14 @@
     box-shadow: 0 0 20px 22px var(--enamel-deep);
   }
 }
+/* The fade follows the reader's own scrolling and moves nothing by itself, so it stays when motion is turned down: a cut line with no fade says nothing of more below. */
+@media (min-width: 50.01em) and (prefers-reduced-motion: reduce) {
+  #ledger::after,
+  #morning .shelf::after {
+    animation: more-below linear both !important;
+    animation-timeline: scroll(nearest block) !important;
+  }
+}
 @keyframes more-below {
   from,
   90% {
