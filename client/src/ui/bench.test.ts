@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_CROPS } from "../../../shared/state";
+import { type Farm, NO_CROPS, NO_OUTFIT } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { CROSSBOW, GLUE_TRAP, SHELL_WALL } from "../../../shared/tuning";
 import { benchCards, gadgetCards, showsBench } from "./bench";
@@ -35,8 +35,24 @@ describe("the workbench", () => {
   test("compares a weapon with its next level in plain words", () => {
     const [crossbow, mortar] = cards({ weapons: { crossbow: 1, mortar: 1, blunderbuss: 0 } });
 
-    expect(crossbow).toMatchObject({ have: "Level 1", gain: "Level 2: 11 damage instead of 9 and faster shots." });
-    expect(mortar?.gain).toBe("Level 2: 16 damage instead of 12, faster shots, a wider burst and 4 seconds of slowing instead of 3.");
+    expect(crossbow).toMatchObject({ have: "Level 1", gain: "Level 2: a shot every 0.55 s instead of 0.65, 11 damage instead of 9 and one of its two specials, free." });
+    expect(mortar?.gain).toBe("Level 2: a shot every 1.2 s instead of 1.4, 14.5 damage instead of 12, a wider burst, 4 seconds of slowing instead of 3 and one of its two specials, free.");
+  });
+
+  test("promises no free special to a player who has bought one of the two already", () => {
+    const [crossbow] = cards({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, outfit: { ...NO_OUTFIT, blueprints: ["barbed"] } });
+
+    expect(crossbow?.gain).toBe("Level 2: a shot every 0.55 s instead of 0.65 and 11 damage instead of 9.");
+  });
+
+  test("says what a level changes even when its damage does not rise", () => {
+    const [, , second] = cards({ weapons: { crossbow: 0, mortar: 0, blunderbuss: 1 } });
+    const [crossbow, mortar, third] = cards({ weapons: { crossbow: 2, mortar: 2, blunderbuss: 2 } });
+
+    expect(second?.gain).toBe("Level 2: a shot every 0.95 s instead of 1.1, 9 seeds instead of 7 and one of its two specials, free.");
+    expect(third?.gain).toBe("Level 3: a shot every 0.8 s instead of 0.95, 3.75 damage instead of 4 and a hit within 2 m staggers.");
+    expect(crossbow?.gain).toContain("and a killing bolt flies on.");
+    expect(mortar?.gain).toContain("and slowing pulp where it bursts.");
   });
 
   test("marks a recipe that takes what the order still needs", () => {

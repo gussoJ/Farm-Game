@@ -46,7 +46,7 @@ import { createEnemyBars } from "./enemyBars";
 import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
 import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
-import { createWorkbench } from "./workbench";
+import { createWorkbench, isBenchWeapon } from "./workbench";
 
 export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
@@ -262,6 +262,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   let lastActors: readonly Actor[] = [];
   let lastFitted: Farm["fitted"] | undefined;
+  let lastPhase: Phase | null = null;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh);
@@ -312,6 +313,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "crafted":
         workbench.craft(event.recipe, event.slot);
+        break;
+      // Outside the morning a weapon is fitted only by the free pick at the bench: it comes up changed, as when it was made.
+      case "fitted":
+        if (lastPhase !== "morning" && isBenchWeapon(event.holder)) workbench.craft(event.holder, event.slot);
         break;
       case "pinged":
         pings.add(event);
@@ -567,6 +572,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
+      lastPhase = phase;
       const land = frame.land ?? HOME_ONLY;
       showLand(land, landDrawn === "");
       const actors: Actor[] = [];

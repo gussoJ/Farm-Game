@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
-import { EMPTY_TILE, newFarm, newPlayer, NO_CROPS, NO_DISHES, NO_SEEDS, type World } from "../../shared/state";
-import { DAY_SECONDS, KITCHEN, KITCHEN_REACH, LAND, VAN_ARRIVES } from "../../shared/tuning";
+import { EMPTY_TILE, newFarm, newPlayer, NO_CROPS, NO_DISHES, NO_OUTFIT, NO_SEEDS, type World } from "../../shared/state";
+import { DAY_SECONDS, KITCHEN, KITCHEN_REACH, LAND, VAN_ARRIVES, WORKBENCH, WORKBENCH_REACH } from "../../shared/tuning";
 import { isTileOpen } from "../../shared/world";
 import { dayJob, seedToBuy } from "./day";
 
@@ -60,6 +60,15 @@ describe("what the play script's player does by day", () => {
   it("goes on cooking to sell once the order is taken care of", () => {
     const farm = world({ order: { ...NO_DISHES, soup: 1 }, crate: { ...NO_DISHES, soup: 1 }, crops: { ...NO_CROPS, carrot: 9 } });
     expect(dayJob(viewOf(farm, 1), newPlayer(0, "Ann"))?.key).toBe("chop");
+  });
+
+  it("first picks the free special of a weapon at level 2, at the workbench, and goes on once it owns one", () => {
+    const owed = { weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 } };
+    const job = dayJob(viewOf(world(owed), 0), newPlayer(0, "Ann"));
+
+    expect(job?.key).toBe("special crossbow");
+    expect(job && Math.hypot(job.to.x - WORKBENCH.x, job.to.z - WORKBENCH.z)).toBeLessThan(WORKBENCH_REACH - (job?.near ?? 0));
+    expect(dayJob(viewOf(world({ ...owed, outfit: { ...NO_OUTFIT, blueprints: ["twinBolts"] } }), 0), newPlayer(0, "Ann"))?.key).not.toMatch(/^special/);
   });
 
   it("buys the cheapest land it has the money for, at its sign", () => {

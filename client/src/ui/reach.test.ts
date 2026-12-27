@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { EVERY_LAND } from "../../../shared/world";
-import { GEAR, LAND, TECH } from "../../../shared/tuning";
+import { BLUEPRINTS, GEAR, LAND, TECH } from "../../../shared/tuning";
 import { nextInShop, reachLine } from "./reach";
 
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { phase: "morning", ...farm } }), 0);
@@ -37,5 +37,12 @@ describe("the one thing the shop marks", () => {
     expect(nextInShop(viewWith(boots))).toEqual({ id: "muddy", short: 1 });
     expect(nextInShop(viewWith({ ...boots, materials: { slime: 0, feathers: 0, shell: 0 } }))).toEqual({ id: "bigCan", short: TECH.bigCan.price - boots.money });
     expect(nextInShop(viewWith({ money: 9999 }))).toBeNull();
+  });
+
+  test("is never a special that is still free at the workbench", () => {
+    const poor = { money: BLUEPRINTS.barbed.price - 1, materials: { slime: 3, feathers: 0, shell: 0 } };
+
+    expect(nextInShop(viewWith({ ...poor, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } }))).toEqual({ id: "barbed", short: 1 });
+    expect(nextInShop(viewWith({ ...poor, weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 } }))?.id).not.toBe("barbed");
   });
 });

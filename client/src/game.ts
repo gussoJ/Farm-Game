@@ -184,6 +184,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       },
       onPickSlot: controls.pickSlot,
       onPickRecipe: controls.pickRecipe,
+      onPickSpecial: controls.pickSpecial,
+      onTakeSpecial: controls.takeSpecial,
       onBuyTech: (tech) => {
         act({ type: "buyTech", tech });
       },
@@ -422,6 +424,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       tile: pointing.hovered,
       recipe: pointing.recipe,
       craft: pointing.craft,
+      choice: pointing.choice,
       build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,

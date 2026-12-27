@@ -1,13 +1,14 @@
 import type { View } from "../../../shared/snapshot";
-import { type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
+import { type BlueprintId, type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
-import type { BuildSpot } from "../controls";
+import type { BuildSpot, SpecialChoice } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createSpecialChoice } from "./specialChoice";
 import { createBoard } from "./board";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
@@ -62,6 +63,8 @@ export interface HudState {
   readonly recipe: DishId | null;
   /** What the workbench offers, while standing at it. */
   readonly craft: Recipe | null;
+  /** The free special still to pick at the workbench. */
+  readonly choice: SpecialChoice | null;
   /** What a click would build or pick up, while something to build is in hand. */
   readonly build: BuildSpot | null;
   /** Where the partner is on the screen, in pixels. */
@@ -81,6 +84,9 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onPickRecipe: (recipe: Recipe) => void;
   /** Makes a glue trap or shell wall at the workbench. */
   readonly onMakeGadget: (gadget: Gadget) => void;
+  /** Looks at one of the two specials at the workbench, and takes the one looked at. */
+  readonly onPickSpecial: (special: BlueprintId) => void;
+  readonly onTakeSpecial: () => void;
   /** Buys land, once E has been held at its sign. */
   readonly onBuyLand: (land: LandId) => void;
   /** Aborted when the player leaves the farm. */
@@ -163,16 +169,17 @@ function createPartnerSign(code: string) {
 }
 
 /** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, the recipes or the workbench. */
-function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget }: Options) {
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget, onPickSpecial, onTakeSpecial }: Options) {
   const tray = element("#tray", HTMLElement);
   const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
   const drawBench = createBench(onPickRecipe, onMakeGadget);
+  const drawChoice = createSpecialChoice(onPickSpecial, onTakeSpecial);
   const drawFace = onChange<string>((face) => {
     for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
   });
-  return ({ view, self, tool, crop, recipe, craft }: HudState): void => {
+  return ({ view, self, tool, crop, recipe, craft, choice }: HudState): void => {
     if (self.carrying) {
       drawFace("hands");
       drawHands(self.carrying);
@@ -180,6 +187,9 @@ function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, 
       drawFace("recipes");
       // The suggestion moves on as soon as chopping starts, but the board still holds this dish.
       drawRecipes(view, self.chopping?.dish ?? recipe);
+    } else if (choice) {
+      drawFace("choice");
+      drawChoice(choice);
     } else if (showsBench(view.phase, craft)) {
       drawFace("bench");
       drawBench(view, craft);

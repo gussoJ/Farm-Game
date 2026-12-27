@@ -1,8 +1,8 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
-import { BLUNDERBUSS, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
-import { canMakeGadget } from "../../../shared/workshop";
+import { BLUNDERBUSS, CHOICE_LEVEL, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { canMakeGadget, owedChoices } from "../../../shared/workshop";
 import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
 import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
 import { GADGET_DOES } from "./does";
@@ -30,21 +30,37 @@ function firstLevel(weapon: CraftedWeapon): string {
   return `${what}. Shoots ${ammoName(weapon)}.`;
 }
 
-/** Compares a weapon with its next level. */
-function improvement(weapon: CraftedWeapon, level: number): string {
-  const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
-  if (!now || !next) return "As good as it gets.";
-  const changes = [`${next.damage} damage instead of ${now.damage}`, ...(next.cooldown < now.cooldown ? ["faster shots"] : [])];
-  if ("splash" in now && "splash" in next) {
-    if (next.splash > now.splash) changes.push("a wider burst");
-    if (next.slowSeconds > now.slowSeconds) changes.push(`${next.slowSeconds} seconds of slowing instead of ${now.slowSeconds}`);
-  }
-  return `Level ${level + 1}: ${changes.slice(0, -1).join(", ")} and ${changes.at(-1) ?? ""}.`;
+type Level = { readonly damage: number; readonly cooldown: number } & Partial<Record<"splash" | "slowSeconds" | "seeds" | "ricochet" | "pulp" | "staggersWithin", number>>;
+
+/** Every way a level differs from the one before, the quicker wait first: that is what a player feels. */
+function changesTo(now: Level, next: Level): readonly string[] {
+  const more = (key: "splash" | "slowSeconds" | "seeds") => (next[key] ?? 0) > (now[key] ?? 0);
+  return [
+    ...(next.cooldown < now.cooldown ? [`a shot every ${next.cooldown} s instead of ${now.cooldown}`] : []),
+    ...(next.damage === now.damage ? [] : [`${next.damage} damage instead of ${now.damage}`]),
+    ...(more("seeds") ? [`${next.seeds ?? 0} seeds instead of ${now.seeds ?? 0}`] : []),
+    ...(more("splash") ? ["a wider burst"] : []),
+    ...(more("slowSeconds") ? [`${next.slowSeconds ?? 0} seconds of slowing instead of ${now.slowSeconds ?? 0}`] : []),
+    ...(next.ricochet ? ["a killing bolt flies on"] : []),
+    ...(next.pulp ? ["slowing pulp where it bursts"] : []),
+    ...(next.staggersWithin ? [`a hit within ${next.staggersWithin} m staggers`] : []),
+  ];
 }
 
-function gainOf({ weapons }: View, recipe: Recipe): string {
+/** Compares a weapon with its next level. */
+function improvement(weapon: CraftedWeapon, level: number, picks: boolean): string {
+  const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
+  if (!now || !next) return "As good as it gets.";
+  const changes = [...changesTo(now, next), ...(picks ? ["one of its two specials, free"] : [])];
+  return `Level ${level + 1}: ${[changes.slice(0, -1).join(", "), changes.at(-1)].filter(Boolean).join(" and ")}.`;
+}
+
+function gainOf({ weapons, outfit }: View, recipe: Recipe): string {
   if (recipe === "wall") return `${WALL.perPumpkin} walls from one pumpkin. Slugs have to chew through them. Crows fly over.`;
-  return weapons[recipe] === 0 ? firstLevel(recipe) : improvement(recipe, weapons[recipe]);
+  if (weapons[recipe] === 0) return firstLevel(recipe);
+  // The level that brings the pick says so, unless buying one of the two has made the choice already.
+  const picks = weapons[recipe] + 1 === CHOICE_LEVEL && owedChoices({ weapons: { ...weapons, [recipe]: CHOICE_LEVEL }, outfit }).includes(recipe);
+  return improvement(recipe, weapons[recipe], picks);
 }
 
 export function benchCards(view: View): readonly BenchCard[] {

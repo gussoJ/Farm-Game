@@ -419,11 +419,11 @@ export const CROSSBOW = {
   speed: 22,
   /** How far a bolt flies, in meters. */
   range: 12,
-  /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts. */
+  /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts, clearly less each level; damage is held down so no kill is over a fifth quicker than before phase 21. */
   levels: [
     { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
-    { cost: { carrot: 6 }, damage: 11, cooldown: 0.6 },
-    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55, ricochet: 5 },
+    { cost: { carrot: 6 }, damage: 11, cooldown: 0.55 },
+    { cost: { carrot: 8 }, damage: 13, cooldown: 0.45, ricochet: 5 },
   ],
   /** Poise removed per hit. */
   poise: 9,
@@ -441,8 +441,8 @@ export const MORTAR = {
   /** One entry per level, as above. `splash`: how far the burst reaches, in meters. `slowSeconds`: how long it slows what it hits. */
   levels: [
     { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
-    { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 25, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
+    { cost: { tomato: 6 }, damage: 14.5, cooldown: 1.2, splash: 2, slowSeconds: 4 },
+    { cost: { tomato: 8 }, damage: 25, cooldown: 1, splash: 2.2, slowSeconds: 5, pulp: 4 },
   ],
   /** Poise removed per hit. */
   poise: 14,
@@ -471,10 +471,12 @@ export const BLUNDERBUSS = {
   /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
   levels: [
     { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
-    { cost: { pumpkin: 3 }, damage: 4, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
-    { cost: { pumpkin: 4 }, damage: 5, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
+    { cost: { pumpkin: 3 }, damage: 4, cooldown: 0.95, seeds: 9, staggersWithin: 0 },
+    { cost: { pumpkin: 4 }, damage: 3.75, cooldown: 0.8, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */
+export const CHOICE_LEVEL = 2;
 /** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
 export const PULP_SLOW = 0.25;
 /** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
