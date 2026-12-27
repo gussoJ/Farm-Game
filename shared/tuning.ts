@@ -423,7 +423,7 @@ export const CROSSBOW = {
   levels: [
     { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
     { cost: { carrot: 6 }, damage: 11, cooldown: 0.55 },
-    { cost: { carrot: 8 }, damage: 13, cooldown: 0.45, ricochet: 5 },
+    { cost: { carrot: 8 }, damage: 12.5, cooldown: 0.45, ricochet: 5 },
   ],
   /** Poise removed per hit. */
   poise: 9,

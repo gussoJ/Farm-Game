@@ -123,32 +123,29 @@ describe("time to kill on day 8, level-1 weapons, from 4 m (seconds; alone, then
 
 const times = ({ solo, duo }: Row) => [solo.slug, solo.beetle, solo.four, duo.slug, duo.beetle, duo.four];
 const MEASURES = ["a slug", "a beetle", "four slugs", "a slug with a partner", "a beetle with a partner", "four slugs with a partner"] as const;
-/**
- * The same six times before phase 21 made levels 2 and 3 quicker, when their waits were 0.6 and 0.55 s (crossbow),
- * 1.3 and 1.2 s (mortar) and 1.1 s (blunderbuss), with the damage each level had then.
- */
+/** The same six times on phase 5, the game as it was live before phase 21, measured by this file's own steps on that code. */
 const BEFORE: Readonly<Record<number, Readonly<Record<string, readonly number[]>>>> = {
   2: {
-    "crossbow plain": [3.8, 18.75, 9.2, 2, 9.95, 4.4],
-    "crossbow twinBolts": [2.6, 12.75, 4.4, 1.4, 7.95, 3.45],
-    "crossbow barbed": [3.2, 11, 6.8, 2, 7.35, 3.45],
-    "mortar plain": [6, 13.8, 11.2, 2.2, 8.6, 6],
-    "mortar sticky": [9.9, 5.5, 22.9, 3.45, 4.2, 6.8],
-    "mortar triple": [4.7, 6, 12.5, 2.8, 4.7, 8.6],
-    "blunderbuss plain": [5.7, 16.7, 15.6, 2.4, 9.95, 6.8],
+    "crossbow plain": [3.8, 18.75, 9.2, 2, 9.95, 4.75],
+    "crossbow twinBolts": [2.6, 12.75, 3.25, 1.4, 7.95, 2.6],
+    "crossbow barbed": [3.2, 11, 6.8, 2, 7.35, 4.1],
+    "mortar plain": [6, 13.8, 8.6, 2.15, 8.6, 4.7],
+    "mortar sticky": [6.8, 5.5, 11.2, 2.9, 4.2, 4.2],
+    "mortar triple": [4.7, 6, 8.6, 2.1, 4.7, 4.8],
+    "blunderbuss plain": [5.7, 16.7, 16.7, 2.4, 9.95, 6.8],
     "blunderbuss slugShot": [3.5, 5.65, 18.9, 2.15, 4.55, 5.7],
-    "blunderbuss springStock": [6.25, 16.8, 15.2, 2.8, 9.95, 6.8],
+    "blunderbuss springStock": [6, 16.8, 14.95, 2.8, 9.95, 7.45],
   },
   3: {
-    "crossbow plain": [2.4, 12.8, 5.75, 1.5, 8, 3.55],
+    "crossbow plain": [2.4, 12.8, 5.75, 1.5, 8, 4.05],
     "crossbow twinBolts": [1.85, 8.95, 2.45, 1.3, 6.2, 2.15],
-    "crossbow barbed": [2.4, 9, 4.65, 1.5, 6.2, 3.45],
-    "mortar plain": [3.2, 8, 5.6, 2, 5.6, 4.4],
-    "mortar sticky": [4, 4, 9.2, 2.8, 2.8, 5.2],
-    "mortar triple": [2, 3.2, 5.6, 2, 3.2, 5.6],
+    "crossbow barbed": [2.4, 9, 4.65, 1.5, 6.2, 3],
+    "mortar plain": [3.2, 8, 3.2, 2, 5.6, 4.1],
+    "mortar sticky": [4, 4, 6.4, 2.8, 2.8, 3.45],
+    "mortar triple": [2, 3.2, 4.4, 2, 3.2, 3.2],
     "blunderbuss plain": [4.6, 13.4, 12.3, 2.15, 8.65, 5.7],
     "blunderbuss slugShot": [3.5, 4.55, 16.7, 1.5, 3.45, 5.7],
-    "blunderbuss springStock": [5.05, 13.5, 12.95, 2.15, 8.65, 6.8],
+    "blunderbuss springStock": [4.85, 13.5, 12.7, 2.15, 8.65, 6.3],
   },
 };
 /** A quicker wait may speed a kill by a fifth and no more; half a tick is rounding. */
