@@ -20,6 +20,8 @@ Points belong to the farm, and each seat spends them on its own tree. They are n
 
 ## 2. The tree, and how points are spent
 
+**The full tree is in `docs/SKILLS.md`,** written on 2026-12-26 at the owner's wish. It is bigger than the tables below (four steps a rank, four knacks a branch, 80 points and not 60) and adds builds that give and cost something, hybrids, and a body that grows wider with health and taller with agility. Where that file and the tables and ceilings of sections 2 and 3 here differ, that file wins. What this section says of spending, of the morning's screen and of the price of taking points back stands.
+
 Four branches. Each has three plain **ranks** of three steps, 1 point a step, and three **knacks,** 2 points each. A knack opens when the seat has already spent 3, 7 or 11 points in its branch. A branch holds 15 points, the tree 60. Three steps of a rank always give less than the gear or the weapon levels that do the same kind of thing. Every step size, the costs, and the 3, 7 and 11 are first guesses; the play script and the first evenings of play settle them (section 3). Skills change nothing a turret, a plant or a wall does, so phase 17's night with no player acting is not touched by them.
 
 | Branch | Rank | Each step | At step 3 | Scaled from |
