@@ -843,3 +843,27 @@
 #choice-take:disabled kbd {
   opacity: 0.6;
 }
+/* A short window, such as 1280 by 720 zoomed to 200%: smaller pictures and closer lines, so the whole sign fits under the settings gear. */
+@media (max-height: 30em) {
+  #special-choice {
+    gap: 4px;
+    padding: 8px 16px 12px;
+  }
+  #choice-title img {
+    width: 28px;
+    height: 28px;
+  }
+  #choice-cards {
+    margin-top: 4px;
+  }
+  #choice-cards button {
+    padding: 8px 12px 10px;
+  }
+  #choice-cards img {
+    width: 56px;
+    height: 56px;
+  }
+  .choice-foot {
+    margin-top: 4px;
+  }
+}
