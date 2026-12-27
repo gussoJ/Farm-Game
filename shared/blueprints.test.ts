@@ -129,6 +129,17 @@ describe("the mortar's blueprints", () => {
     expect(burst && "angle" in burst ? Math.cos(burst.angle) : 1).toBeLessThan(0);
   });
 
+  test("sticky: the burst shoves its host less far than a shell clings from, so the shell already in the air still finds it", () => {
+    const host = aSlug({ x: 6, z: origin.z, hp: 500, maxHp: 500 });
+    const start = tap(aimed(armed({ tool: "mortar" }, { slugs: [host] }, "sticky"), 6));
+
+    const after = fight(start, MORTAR.flightSeconds + BLUEPRINT_EFFECTS.sticky.seconds + 0.1);
+
+    const thrown = (after.farm.slugs[0]?.x ?? 0) - host.x;
+    expect(thrown).toBeGreaterThan(0);
+    expect(thrown).toBeLessThan(BLUEPRINT_EFFECTS.sticky.reach);
+  });
+
   test("sticky: a shell that lands on nobody bursts at once", () => {
     const start = tap(aimed(armed({ tool: "mortar" }, { beetles: [facing] }, "sticky"), 6 - BLUEPRINT_EFFECTS.sticky.reach - 0.2));
 

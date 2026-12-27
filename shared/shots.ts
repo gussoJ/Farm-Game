@@ -131,7 +131,8 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
   const centre = id === shot.stuckTo ? from : shot;
   const outward = (middle: Point) => Math.atan2(z - middle.z, x - middle.x);
   if (gun.splash > 0) {
-    const share = Math.min(1, distance(shot, { x, z }) / gun.splash);
+    // Its own host gets the edge's shove: thrown the middle's 2 m, the next shell in the air would miss it.
+    const share = id === shot.stuckTo ? 1 : Math.min(1, distance(shot, { x, z }) / gun.splash);
     return { angle: outward(centre), knock: KNOCKBACK.burst + (KNOCKBACK.edge - KNOCKBACK.burst) * share };
   }
   const isThrown = shot.blasted?.includes(id) === true || flown.blasted.some((each) => each.slot === slot && each.id === id);
