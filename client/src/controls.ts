@@ -3,7 +3,9 @@ import { isAtWorkbench } from "../../shared/crafting";
 import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
 import type { View } from "../../shared/snapshot";
 import {
+  type BlueprintId,
   type Buildable,
+  type CraftedWeapon,
   type DishId,
   distance,
   nearest,
@@ -17,6 +19,7 @@ import {
 import { canPickUp, canPlace } from "../../shared/structures";
 import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
 import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
+import { owedChoices, specialsOf } from "../../shared/workshop";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
 import { createTrigger } from "./net/trigger";
@@ -72,10 +75,19 @@ export interface Pointing {
   readonly target: Interaction | { readonly kind: "craft" } | null;
   /** What the workbench offers, while standing at it. */
   readonly craft: Recipe | null;
+  /** The free special still to pick, while standing at the workbench by day. It takes the place of crafting until one is taken. */
+  readonly choice: SpecialChoice | null;
   /** Where the thing in hand would go, while building. */
   readonly build: BuildSpot | null;
   /** The player's own shot went off this frame, as the server will fire it too. */
   readonly fired: boolean;
+}
+
+/** A weapon's two specials, and the one being looked at: looking is one step and taking another, so nothing is taken by accident. */
+export interface SpecialChoice {
+  readonly weapon: CraftedWeapon;
+  readonly options: readonly BlueprintId[];
+  readonly picked: BlueprintId | null;
 }
 
 /** Whether a shot would go off now: not mid-dodge, not with hands full, and with ammo left. */
@@ -88,6 +100,12 @@ function canFire(view: View, self: Player, weapon: Weapon): boolean {
 function canCraftHere(view: View, self: Player): boolean {
   const isOpen = view.phase !== "morning" && view.players.length === PLAYER_SLOTS.length;
   return isOpen && self.hp > 0 && !self.carrying && !self.chopping && isAtWorkbench(self);
+}
+
+/** Q at the choice of a special: the first of the two, then the other. */
+function otherSpecial(weapon: CraftedWeapon, looked: BlueprintId | null): BlueprintId | null {
+  const options = specialsOf(weapon);
+  return options[(looked === null ? 0 : options.indexOf(looked) + 1) % options.length] ?? null;
 }
 
 /** Whether the only thing wrong with an action is where the player stands. */
@@ -118,6 +136,12 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   /** Picked by hand with Q at the workbench. Null means the suggested one. */
   let chosenRecipe: Recipe | null = null;
   let craft: Recipe | null = null;
+  /** The weapon whose free special is on offer, as of the last frame. */
+  let choosing: CraftedWeapon | null = null;
+  /** The special being looked at. */
+  let special: BlueprintId | null = null;
+  /** E went down while one was looked at: a key held from before can never take one. */
+  let takeWanted = false;
   let rollWanted = false;
   let pingWanted = false;
   /** The button went down to build, so holding it lays a row. Not after picking up, or that would put it right back. */
@@ -213,7 +237,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (paused || event.repeat || event.metaKey || event.ctrlKey || isTyping(event)) return;
     const picked = /^Digit[1-4]$/.test(event.code) ? TOOL_SLOTS[Number(event.code.slice(-1)) - 1] : undefined;
     if (picked) pickSlot(picked);
-    if (event.code === "KeyQ" && craft && known) chosenRecipe = nextRecipe(craft, known);
+    if (event.code === "KeyQ" && choosing) special = otherSpecial(choosing, special);
+    else if (event.code === "KeyQ" && craft && known) chosenRecipe = nextRecipe(craft, known);
     else if (event.code === "KeyQ") chosenDish = nextDish(dish);
     if (event.code === "KeyF") pingWanted = true;
     if (event.code === "Space" && !isOnButton(event)) {
@@ -223,6 +248,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (event.code === "KeyE") {
       interactHeld = true;
       interactWanted = true;
+      takeWanted = special !== null;
     }
   }, { signal });
   window.addEventListener("keyup", (event) => {
@@ -288,11 +314,32 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     if (laying && click === "place") send({ type: "place", item, square });
   }
 
+  /** Keeps the choice of a special for one frame: opens or closes it, and takes the one looked at if E asked for it. */
+  function chooseSpecial(owed: CraftedWeapon | null): SpecialChoice | null {
+    // Coming back to it, or going on to the next weapon, starts with neither looked at.
+    if (owed !== choosing) special = null;
+    choosing = owed;
+    if (owed && special && takeWanted) send({ type: "choose", blueprint: special });
+    takeWanted = false;
+    if (!owed) return null;
+    // The key belongs to the sign while it is up, or an E still held would craft the moment the sign closes.
+    interactWanted = false;
+    return { weapon: owed, options: specialsOf(owed), picked: special };
+  }
+
   return {
     pick,
     pickSlot,
     pickRecipe: (next: Recipe): void => {
       chosenRecipe = next;
+    },
+    /** Looks at one of the two specials on offer. */
+    pickSpecial: (next: BlueprintId): void => {
+      if (choosing && specialsOf(choosing).includes(next)) special = next;
+    },
+    /** Takes the special being looked at. */
+    takeSpecial: (): void => {
+      if (choosing && special) send({ type: "choose", blueprint: special });
     },
     /** While paused, keys do nothing and everything held is let go. An open screen already keeps the mouse off the farm. */
     setPaused(next: boolean): void {
@@ -401,7 +448,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const isAtBench = canCraftHere(view, self);
       // Walking away goes back to the suggestion. A weapon that is as good as it gets stays, so E never spends crops on the next one.
       if (!isAtBench) chosenRecipe = null;
-      craft = !offered && isAtBench ? (chosenRecipe ?? suggestRecipe(view)) : null;
+      const choice = chooseSpecial(!offered && isAtBench && view.phase !== "night" ? (owedChoices(view)[0] ?? null) : null);
+      craft = !offered && isAtBench && !choice ? (chosenRecipe ?? suggestRecipe(view)) : null;
       const canCraft = craft !== null && wouldWork(view, self, { type: "craft", recipe: craft });
       if (interactWanted && craft && canCraft) {
         send({ type: "craft", recipe: craft });
@@ -413,8 +461,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
-      const prompt = now < tooFarUntil ? TOO_FAR : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, build, prompt, fired };
+      // While the sign for a special is up, E is its button's: the bench says nothing of crafting.
+      const prompt = now < tooFarUntil ? TOO_FAR : choice ? null : promptFor(view, self, interact.tile, dish, craft);
+      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, choice, build, prompt, fired };
     },
   };
 }

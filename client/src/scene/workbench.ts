@@ -1,5 +1,5 @@
 import { BoxGeometry, Matrix4, Mesh, Quaternion, Vector3 } from "three";
-import type { Recipe, Slot } from "../../../shared/state";
+import type { CraftedWeapon, Holder, Recipe, Slot } from "../../../shared/state";
 import { WORKBENCH } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
@@ -18,6 +18,8 @@ const MADE: Readonly<Record<Recipe, { readonly item: ItemKind; readonly scale: n
   blunderbuss: { item: "Blunderbuss", scale: 1.15 },
   wall: { item: "WallWhole", scale: 0.6 },
 };
+/** Whether a thing that holds a blueprint is a weapon the bench makes, and so can be shown rising from it. */
+export const isBenchWeapon = (holder: Holder): holder is CraftedWeapon => holder in MADE;
 const UP = new Vector3(0, 1, 0);
 type Triple = readonly [number, number, number];
 /** Width, height and depth, and the middle, of the table top, its legs, the wall of tools and the little roof. Solid, without the gaps between the planks. */

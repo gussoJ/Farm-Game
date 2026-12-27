@@ -1,8 +1,8 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
-import { BLUNDERBUSS, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
-import { canMakeGadget } from "../../../shared/workshop";
+import { BLUNDERBUSS, CHOICE_LEVEL, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { canMakeGadget, owedChoices } from "../../../shared/workshop";
 import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
 import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
 import { GADGET_DOES } from "./does";
@@ -41,23 +41,26 @@ function changesTo(now: Level, next: Level): readonly string[] {
     ...(more("seeds") ? [`${next.seeds ?? 0} seeds instead of ${now.seeds ?? 0}`] : []),
     ...(more("splash") ? ["a wider burst"] : []),
     ...(more("slowSeconds") ? [`${next.slowSeconds ?? 0} seconds of slowing instead of ${now.slowSeconds ?? 0}`] : []),
-    ...(next.ricochet ? ["a killing bolt flies on to the next enemy"] : []),
-    ...(next.pulp ? [`the burst leaves pulp that slows for ${next.pulp} seconds`] : []),
-    ...(next.staggersWithin ? [`a hit within ${next.staggersWithin} m staggers at once`] : []),
+    ...(next.ricochet ? ["a killing bolt flies on"] : []),
+    ...(next.pulp ? ["slowing pulp where it bursts"] : []),
+    ...(next.staggersWithin ? [`a hit within ${next.staggersWithin} m staggers`] : []),
   ];
 }
 
 /** Compares a weapon with its next level. */
-function improvement(weapon: CraftedWeapon, level: number): string {
+function improvement(weapon: CraftedWeapon, level: number, picks: boolean): string {
   const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
   if (!now || !next) return "As good as it gets.";
-  const changes = changesTo(now, next);
+  const changes = [...changesTo(now, next), ...(picks ? ["one of its two specials, free"] : [])];
   return `Level ${level + 1}: ${[changes.slice(0, -1).join(", "), changes.at(-1)].filter(Boolean).join(" and ")}.`;
 }
 
-function gainOf({ weapons }: View, recipe: Recipe): string {
+function gainOf({ weapons, outfit }: View, recipe: Recipe): string {
   if (recipe === "wall") return `${WALL.perPumpkin} walls from one pumpkin. Slugs have to chew through them. Crows fly over.`;
-  return weapons[recipe] === 0 ? firstLevel(recipe) : improvement(recipe, weapons[recipe]);
+  if (weapons[recipe] === 0) return firstLevel(recipe);
+  // The level that brings the pick says so, unless buying one of the two has made the choice already.
+  const picks = weapons[recipe] + 1 === CHOICE_LEVEL && owedChoices({ weapons: { ...weapons, [recipe]: CHOICE_LEVEL }, outfit }).includes(recipe);
+  return improvement(recipe, weapons[recipe], picks);
 }
 
 export function benchCards(view: View): readonly BenchCard[] {
