@@ -798,7 +798,7 @@ export type GameEvent =
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
-  /** A player's hit threw an eating slug or a pecking crow off the crop on `tile`, and its meal starts over. */
+  /** A player's hit, or boot, took an eating slug or a pecking crow off the crop on `tile`: thrown, its meal starting over, or dead. */
   | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
 import { type Blow, strikeEnemy } from "./hits";
 import { isInside } from "./movement";
@@ -82,6 +83,38 @@ describe("a slug hit by a player while it eats", () => {
     const [slug] = strikeEnemy(farmWith({ slugs: [eater(inside)] }), players, 1, east()).farm.slugs;
 
     expect(slug?.x).toBeLessThan(fence.x - fence.halfWidth);
+  });
+});
+
+describe("a thief that a player takes off its crop for good", () => {
+  const off = { type: "thrownOff", enemy: "slug", id: 1, tile: TILE };
+
+  test("says so when the hit kills it, so its ring bursts all the same", () => {
+    const { farm, events } = strikeEnemy(farmWith({ slugs: [eater({ hp: 1 })] }), players, 1, east());
+
+    expect(farm.slugs).toEqual([]);
+    expect(events).toContainEqual(off);
+  });
+
+  test("says so when the boot finishes it at its meal", () => {
+    const world = testWorld({ farm: farmWith({ slugs: [eater({ staggered: 1 })] }), one: { x: crop.x - 1, z: crop.z }, two: away });
+
+    const after = applyAction(world, 0, { type: "interact", down: true, tile: null, dish: null });
+
+    expect(after.farm.slugs).toEqual([]);
+    expect(after.events).toContainEqual(off);
+  });
+
+  test("says nothing when a turret kills it, or when it was not eating", () => {
+    expect(strikeEnemy(farmWith({ slugs: [eater({ hp: 1 })] }), players, 1, east(null)).events).toEqual([]);
+    expect(strikeEnemy(farmWith({ slugs: [aSlug({ ...crop, hp: 1 })] }), players, 1, east()).events).toEqual([]);
+  });
+
+  test("says so for a pecking crow that the hit kills", () => {
+    const { farm, events } = strikeEnemy(farmWith({ crows: [pecker({ hp: 1 })] }), players, 2, east());
+
+    expect(farm.crows).toEqual([]);
+    expect(events).toContainEqual({ type: "thrownOff", enemy: "crow", id: 2, tile: TILE });
   });
 });
 

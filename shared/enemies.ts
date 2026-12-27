@@ -78,7 +78,7 @@ export function pushed(farm: Grounds, from: Point, to: Point, solids: readonly B
  * Where a hit that shoves `meters` along `angle` leaves an enemy on the ground. It is taken in short pieces and ends at the
  * first solid thing, a turret included, so a hard throw never skips over a wall or the fence.
  */
-export function shoved(farm: Grounds, from: Point, angle: number, meters: number): Point {
+export function knockedTo(farm: Grounds, from: Point, angle: number, meters: number): Point {
   // Without the land: ground not bought is closed to players only, and enemies come in across it.
   const solids = [...fenceFor(farm.land), ...solidsOf({ structures: farm.structures })];
   const pieces = Math.max(1, Math.ceil(meters / SHOVE_STEP));

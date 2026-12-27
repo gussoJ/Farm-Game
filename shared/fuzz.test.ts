@@ -40,7 +40,7 @@ import {
   LAND,
 } from "./tuning";
 
-/** 53, not 50: with the stars' pay in play, the first farm in which a boot finishes a pest is the 53rd. */
+/** 53, not 50: the rarest events come late. With phase 21's shoves the last is a barbed bolt's bleeding, on the 48th farm. */
 const SEEDS = 53;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
@@ -369,9 +369,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  // A thief thrown off its crop is back at it later, so these three come too rarely now: a bolt or burst into a windup
-  // (slugs.test.ts), a glob on a turret (spitters.test.ts) and a sticky shell that finds a host (blueprints.test.ts).
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "interrupted", "jammed", "stuck", ...notYet]);
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
