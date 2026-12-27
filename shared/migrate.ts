@@ -1,4 +1,5 @@
 import { type Book, NEW_BOOK, NEW_NIGHT } from "./book";
+import { clearCovered } from "./cleared";
 import { ownedFirsts } from "./counting";
 import { orderFor } from "./economy";
 import { endNight } from "./phases";
@@ -311,6 +312,11 @@ function withPhase2(farm: Farm): Farm {
 
 /** Brings a saved farm up to date, one version at a time. Throws on anything unknown, because guessing could destroy someone's farm. */
 export function upgradeFarm(saved: unknown): Farm {
+  // The notice board became solid after version 7 was first saved, so every farm is looked over, not only older ones.
+  return clearCovered(upgraded(saved));
+}
+
+function upgraded(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
   // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs. Phase 3 and 4 saves may lack them too.
   if (version === 7) return withPhase2(saved as Farm);
