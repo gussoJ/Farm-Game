@@ -1,0 +1,140 @@
+import { describe, expect, test } from "vitest";
+import { squareAt, squareCenter, tileCenter } from "./field";
+import { type Blow, strikeEnemy } from "./hits";
+import { isInside } from "./movement";
+import { takings } from "./stealing";
+import { boxOf } from "./structures";
+import { EMPTY_TILE, type Farm, type Gun } from "./state";
+import { aCrow, aSlug, aStructure, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { CROW, KNOCKBACK, SLUG, STEALING, TILE_SIZE } from "./tuning";
+import { FENCE } from "./world";
+
+const SEED: Gun = { damage: 1, cooldown: 0.3, pierces: false, splash: 0, slowSeconds: 0 };
+const TILE = 9;
+const crop = tileCenter(TILE);
+const carrot = { ...EMPTY_TILE, crop: "carrot", grown: 0, watered: false } as const;
+const players = testWorld().players;
+const away = { x: 11, z: -11 };
+const farmWith = (changes: Partial<Farm>): Farm => ({ ...testWorld().farm, ...QUIET_NIGHT, tiles: bareFarm().tiles.map((tile, index) => (index === TILE ? carrot : tile)), ...changes });
+const east = (slot: 0 | 1 | null = 0): Blow => ({ gun: SEED, angle: 0, slot });
+const eater = (changes = {}) => aSlug({ ...crop, act: "eat", meal: 3, since: 3, ...changes });
+const pecker = (changes = {}) => aCrow({ ...crop, act: "peck", target: TILE, height: 0, since: 0.4, hp: 50, ...changes });
+
+describe("a slug hit by a player while it eats", () => {
+  test("is thrown straight away from the shot, far enough to see, and its meal starts over from nothing", () => {
+    const struck = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east());
+
+    expect(struck.farm.slugs[0]).toMatchObject({ x: crop.x + STEALING.knock, z: crop.z, meal: 0, act: "hurt" });
+    expect(STEALING.knock).toBeGreaterThan(KNOCKBACK.bolt);
+  });
+
+  test("says which crop it was thrown off, so its ring can burst", () => {
+    const { events } = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east());
+
+    expect(events).toContainEqual({ type: "thrownOff", enemy: "slug", id: 1, tile: TILE });
+  });
+
+  test("crawls back and needs its whole eating time again", () => {
+    const thrown = strikeEnemy(farmWith({ slugs: [eater({ meal: SLUG.eatSeconds - 0.2 })] }), players, 1, east()).farm;
+    const world = testWorld({ farm: thrown, one: away, two: away });
+
+    expect(run(world, SLUG.eatSeconds).farm.report.eaten).toBe(0);
+    expect(run(world, SLUG.eatSeconds + 6).farm.report.eaten).toBe(1);
+  });
+
+  test("is not thrown by a turret, which cannot keep it from its meal", () => {
+    const struck = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east(null));
+
+    expect(struck.farm.slugs[0]).toMatchObject({ x: crop.x + KNOCKBACK.seed, meal: 3, act: "eat" });
+    expect(struck.events).toEqual([]);
+  });
+
+  test("is not thrown when it was only crawling", () => {
+    const struck = strikeEnemy(farmWith({ slugs: [aSlug({ ...crop })] }), players, 1, east());
+
+    expect(struck.farm.slugs[0]?.x).toBeCloseTo(crop.x + KNOCKBACK.seed);
+  });
+
+  test("stops at a wall in the way, and is never thrown into it or over it", () => {
+    const square = squareAt({ x: crop.x + TILE_SIZE, z: crop.z }) ?? -1;
+    const wall = aStructure({ square });
+    const struck = strikeEnemy(farmWith({ slugs: [eater()], structures: [wall] }), players, 1, east());
+    const [slug] = struck.farm.slugs;
+
+    expect(slug?.x).toBeLessThan(squareCenter(square).x - TILE_SIZE / 2);
+    expect(slug && isInside(slug, boxOf(wall), 0)).toBe(false);
+    expect(slug?.meal).toBe(0);
+  });
+
+  test("stops at a turret too", () => {
+    const square = squareAt({ x: crop.x + TILE_SIZE, z: crop.z }) ?? -1;
+    const turret = aStructure({ kind: "turret", square });
+    const [slug] = strikeEnemy(farmWith({ slugs: [eater()], structures: [turret] }), players, 1, east()).farm.slugs;
+
+    expect(slug?.x).toBeLessThan(squareCenter(square).x);
+    expect(slug && isInside(slug, boxOf(turret), 0)).toBe(false);
+  });
+
+  test("is never thrown over the fence, however thin it is", () => {
+    const fence = FENCE.find((box) => box.x > 0 && box.halfDepth > 2 && box.halfWidth < 0.5);
+    if (!fence) throw new Error("no fence on the east side");
+    const inside = { x: fence.x - 0.6, z: fence.z };
+    const [slug] = strikeEnemy(farmWith({ slugs: [eater(inside)] }), players, 1, east()).farm.slugs;
+
+    expect(slug?.x).toBeLessThan(fence.x - fence.halfWidth);
+  });
+});
+
+describe("a crow hit by a player while it pecks", () => {
+  test("is thrown further than a slug and up into the air, and flees to start its theft over", () => {
+    const struck = strikeEnemy(farmWith({ crows: [pecker()] }), players, 2, east());
+
+    expect(struck.farm.crows[0]).toMatchObject({ x: crop.x + STEALING.crowKnock, z: crop.z, height: STEALING.crowLift, act: "flee", since: 0, target: null });
+    expect(STEALING.crowKnock).toBeGreaterThanOrEqual(2);
+    expect(struck.events).toContainEqual({ type: "thrownOff", enemy: "crow", id: 2, tile: TILE });
+  });
+
+  test("leaves its crop in the ground", () => {
+    const thrown = strikeEnemy(farmWith({ crows: [pecker({ since: CROW.peckSeconds - 0.05 })] }), players, 2, east()).farm;
+
+    expect(run(testWorld({ farm: thrown, one: away, two: away }), 1).farm.tiles[TILE]?.crop).toBe("carrot");
+  });
+
+  test("is only shoved like any crow while it circles low", () => {
+    const struck = strikeEnemy(farmWith({ crows: [aCrow({ ...crop, act: "mark", target: TILE, height: CROW.markHeight, hp: 50 })] }), players, 2, east());
+
+    expect(struck.farm.crows[0]).toMatchObject({ x: crop.x + KNOCKBACK.seed, height: CROW.markHeight });
+    expect(struck.events).toEqual([]);
+  });
+});
+
+describe("the crops being taken right now", () => {
+  test("are none on a quiet farm", () => {
+    expect(takings(farmWith({ slugs: [aSlug()], crows: [aCrow()] }))).toEqual([]);
+  });
+
+  test("an eating slug's crop is as far gone as its meal", () => {
+    expect(takings(farmWith({ slugs: [eater({ meal: SLUG.eatSeconds / 2, since: 1 })] }))).toEqual([{ tile: TILE, share: 0.5 }]);
+  });
+
+  test("a client that was not told the meal reads the time it has been eating", () => {
+    expect(takings({ slugs: [eater({ meal: 0, since: SLUG.eatSeconds / 4 })], crows: [] })).toEqual([{ tile: TILE, share: 0.25 }]);
+  });
+
+  test("a pecking crow's crop is as far gone as its pecking", () => {
+    expect(takings(farmWith({ crows: [pecker({ since: CROW.peckSeconds / 2 })] }))).toEqual([{ tile: TILE, share: 0.5 }]);
+  });
+
+  test("two thieves on two crops are two crops, and two on one crop are one, as far gone as the further", () => {
+    const other = tileCenter(TILE + 1);
+    const two = takings(farmWith({ slugs: [eater({ meal: 1 }), eater({ id: 7, ...other, meal: 2, since: 2 })] }));
+    const one = takings(farmWith({ slugs: [eater({ meal: 1, since: 1 })], crows: [pecker({ since: CROW.peckSeconds })] }));
+
+    expect(two.map(({ tile }) => tile)).toEqual([TILE, TILE + 1]);
+    expect(one).toEqual([{ tile: TILE, share: 1 }]);
+  });
+
+  test("never says more than the whole crop", () => {
+    expect(takings(farmWith({ slugs: [eater({ meal: SLUG.eatSeconds * 2 })] }))[0]?.share).toBe(1);
+  });
+});

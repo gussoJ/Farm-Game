@@ -692,8 +692,8 @@ export const SLUG = {
   speedPerDay: 0.06,
   /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
   maxSpeed: 1.6,
-  /** Seconds to eat one crop. */
-  eatSeconds: 8,
+  /** Seconds to eat one crop. Short enough that a thief has to be met, not waited out. */
+  eatSeconds: 5,
   /** Distance from the middle at which shots hit it and it can bite, in meters. */
   radius: 0.55,
   /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
@@ -739,7 +739,7 @@ export const SLUG = {
   recoverDamage: 1.5,
   /** Seconds a bolt or a burst during a windup stuns it. */
   hurtSeconds: 0.4,
-  /** Seconds any hit stops a meal. The meal is kept, not undone. */
+  /** Seconds a hit stops a slug that has eaten some. A player's hit on an eating slug also undoes the meal: see STEALING. */
   mealHurtSeconds: 0.5,
   /** Seconds a shy slug backs off when hurt, and how much faster than its crawl. */
   retreatSeconds: 1.5,
@@ -749,6 +749,16 @@ export const SLUG = {
 } as const;
 /** How far each hit pushes an enemy back, in meters. */
 export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
+/** Longest piece of a shove tried at once, in meters: less than a fence and its clearance are wide, so nothing is thrown over one. */
+export const SHOVE_STEP = 0.25;
+/** A player's hit on a thief at its crop: an eating slug or a pecking crow is thrown off, and its meal starts over. */
+export const STEALING = {
+  /** Meters an eating slug is thrown, straight away from the shot, whatever hit it. Big, so it is easy to tell. */
+  knock: 1.5,
+  /** Meters a pecking crow is thrown, and how high it is tossed, in meters. */
+  crowKnock: 2,
+  crowLift: 1.5,
+} as const;
 /** Bold slugs, and every slug on a hunt, leap instead of lunging: from further, and quicker. */
 export const LEAP = {
   meters: 5.5,
@@ -792,7 +802,7 @@ export const CROW = {
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */
-  peckSeconds: 1.2,
+  peckSeconds: 0.9,
   /** Meters per second and meters up while it carries a crop off. Low and slow enough to shoot. */
   carrySpeed: 3.5,
   carryHeight: 1.2,

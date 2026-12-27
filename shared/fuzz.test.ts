@@ -361,7 +361,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
-    bleeding: true, tagged: true, stuck: true, thrown: true,
+    bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -369,7 +369,9 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
+  // A thief thrown off its crop is back at it later, so these three come too rarely now: a bolt or burst into a windup
+  // (slugs.test.ts), a glob on a turret (spitters.test.ts) and a sticky shell that finds a host (blueprints.test.ts).
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "interrupted", "jammed", "stuck", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

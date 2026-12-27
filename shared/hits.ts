@@ -1,7 +1,8 @@
-import { along, pushed } from "./enemies";
+import { along, shoved } from "./enemies";
+import { tileAt } from "./field";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, mapChanged, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
 import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
@@ -88,6 +89,9 @@ function shaken<T extends Poised>(kind: EnemyKind, enemy: T, poise: number, blow
   return { next, staggers };
 }
 
+/** Says which crop a thief was thrown off. */
+const thrownOff = (enemy: "slug" | "crow", id: number, tile: number | null): readonly GameEvent[] => (tile === null ? [] : [{ type: "thrownOff", enemy, id, tile }]);
+
 const staggerEvent = (enemy: EnemyKind, { id, x, z }: Point & { readonly id: number }): GameEvent => ({ type: "staggered", enemy, id, x, z });
 
 export interface Struck {
@@ -131,12 +135,15 @@ function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = slug.hp - damage;
   if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, ...marks };
-  const { x, z } = pushed(farm, slug, along(slug, blow.angle, knockOf(blow.gun)));
+  // Turrets alone cannot keep a slug from its meal: only a player's hit throws it off and undoes what it ate.
+  const isThief = slug.act === "eat" && blow.slot !== null;
+  const meters = isThief ? Math.max(STEALING.knock, knockOf(blow.gun)) : knockOf(blow.gun);
+  const { x, z } = shoved(farm, slug, blow.angle, meters);
   const reacted = reaction(slug, blow);
-  const moved: Slug = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds) }, blow.slot);
+  const moved: Slug = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds), meal: isThief ? 0 : slug.meal }, blow.slot);
   const { next, staggers } = shaken("slug", moved, poise, blow);
-  const broke = reacted.act === "hurt" && slug.act !== "hurt" ? [{ type: "interrupted", id: slug.id } as const] : [];
-  const events = [...broke, ...(staggers ? [staggerEvent("slug", next)] : [])];
+  const broke = reacted.act === "hurt" && slug.act !== "hurt" && !isThief ? [{ type: "interrupted", id: slug.id } as const] : [];
+  const events = [...broke, ...(isThief ? thrownOff("slug", slug.id, tileAt(slug)) : []), ...(staggers ? [staggerEvent("slug", next)] : [])];
   return { farm: { ...farm, slugs: farm.slugs.map((each) => (each === slug ? next : each)) }, events, damage, ...marks };
 }
 
@@ -162,9 +169,13 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   const hp = crow.hp - damage;
   const crows = dropped.farm.crows;
   if (hp <= 0) return { ...dropped, farm: rewardFor({ ...dropped.farm, crows: crows.filter((each) => each !== crow) }, crow), damage: crow.hp, ...marks };
-  const knocked = along(crow, blow.angle, knockOf(blow.gun));
-  const next: Crow = { ...scare(crow), ...knocked, hp, slowed: Math.max(crow.slowed, blow.gun.slowSeconds), sinceHit: 0 };
-  return { ...dropped, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage, ...marks };
+  // A crow at its crop is tossed off it and up; fleeing, it starts its theft over when it comes back.
+  const isThief = crow.act === "peck" && blow.slot !== null;
+  const knocked = along(crow, blow.angle, isThief ? Math.max(STEALING.crowKnock, knockOf(blow.gun)) : knockOf(blow.gun));
+  const height = isThief ? Math.max(crow.height, STEALING.crowLift) : crow.height;
+  const next: Crow = { ...scare(crow), ...knocked, height, hp, slowed: Math.max(crow.slowed, blow.gun.slowSeconds), sinceHit: 0 };
+  const events = [...dropped.events, ...(isThief ? thrownOff("crow", crow.id, crow.target) : [])];
+  return { ...dropped, events, farm: { ...dropped.farm, crows: crows.map((each) => (each === crow ? next : each)) }, damage, ...marks };
 }
 
 const NO_MARKS = { poise: 0, weak: false, armored: false } as const;
@@ -191,7 +202,7 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = spitter.hp - damage;
   if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
-  const { x, z } = pushed(farm, spitter, along(spitter, blow.angle, knockOf(blow.gun)));
+  const { x, z } = shoved(farm, spitter, blow.angle, knockOf(blow.gun));
   const stopped = spitter.act === "swell" && isHeavy(blow.gun);
   const reacted: Spitter = stopped ? { ...spitter, act: "hurt", since: 0 } : spitter;
   const moved = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(spitter.slowed, blow.gun.slowSeconds) }, blow.slot);

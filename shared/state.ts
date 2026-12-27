@@ -242,7 +242,7 @@ export interface Slug extends Point, Afflicted {
   readonly temper: Temper;
   /** The crop it goes for first. */
   readonly likes: CropId;
-  /** Seconds of its meal eaten so far. A hit pauses the meal but does not undo it. */
+  /** Seconds of its meal eaten so far. A turret's hit only pauses it; a player's hit while it eats starts it over. */
   readonly meal: number;
   /** The player it has turned on, or null if it is after crops. */
   readonly foe: Slot | null;
@@ -792,8 +792,10 @@ export type GameEvent =
   | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)
   /** A slug lunges `meters` along `angle`, from here. */
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
-  /** A hit broke off a slug's windup or meal. */
+  /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
+  /** A player's hit threw an eating slug or a pecking crow off the crop on `tile`, and its meal starts over. */
+  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }
   /** A crow dives from here at `tile`. */

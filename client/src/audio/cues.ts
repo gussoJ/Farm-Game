@@ -59,6 +59,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return COMPOST_HEAP;
     case "marked":
     case "stole":
+    case "thrownOff":
       return tileCenter(event.tile);
     case "hurt":
       return event.slot === slot ? self : partner;
@@ -172,6 +173,9 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return "clink";
     case "called":
       return "queenCall";
+    // Until the ring's pop is made: the bonk a broken meal has always had.
+    case "thrownOff":
+      return "interrupted";
     // A seed off wood or stone: the same small tink as off a shell.
     case "blocked":
       return "clink";
