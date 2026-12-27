@@ -47,16 +47,41 @@
   overflow-y: auto;
 }
 #ledger {
+  --gap: 12px;
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: var(--gap);
   /* Room at the sides for the focus ring of a slip or of the best line, which the scrolling column would cut. */
   margin-inline: -6px;
   padding-inline: 6px;
   overflow-y: auto;
-  /* A full morning is longer than a low window: today's order first, then the night and yesterday, and the tip last. */
+  /* A full morning can be longer than a small window: today's order first, then the night, and yesterday last. */
   scrollbar-width: thin;
   scrollbar-color: var(--enamel-lit) transparent;
+}
+/* While more of the column lies below, its bottom edge fades out; at the end, and where all of it fits, nothing does. */
+@media (min-width: 50.01em) {
+  #ledger::after {
+    content: "";
+    position: sticky;
+    bottom: 0;
+    height: 0;
+    margin-top: calc(-1 * var(--gap));
+    box-shadow: 0 0 20px 22px var(--enamel);
+    opacity: 0;
+    pointer-events: none;
+    animation: more-below linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+@keyframes more-below {
+  from,
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 #morning h2 {
   font-size: 2.75rem;
@@ -127,6 +152,19 @@
   width: 22px;
   height: 22px;
 }
+/* The rosettes, the raise and the words in one row no higher than the rosettes: under them the column ends. */
+#yesterday .streak {
+  grid-template-columns: auto auto 1fr;
+}
+#yesterday .streak > * {
+  grid-row: 1;
+}
+#yesterday .raise {
+  grid-column: 2;
+}
+#yesterday .streak-text {
+  grid-column: 3;
+}
 
 /* Last night's stars: three sockets in the sign, and a brass star set into each one that was earned. */
 #stars {
@@ -139,6 +177,8 @@
   min-height: 30px;
   /* One line of words sits level with the middle of its star. */
   padding: 5px 0 1px 40px;
+  /* The lines of a reason that breaks stand as close as its words are set, not as the page's. */
+  line-height: 1.3;
   /* After the sign has landed, one after the other, the gaps shrinking so it reads as one gesture. */
   animation: star-line 240ms ease-out both;
   animation-delay: var(--at);
@@ -189,16 +229,11 @@
   align-items: center;
   gap: 8px;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
-  opacity: 0.75;
+  color: var(--gold);
   text-wrap: balance;
   animation: star-line 240ms ease-out 800ms both;
-}
-#stars-pay.paid {
-  font-weight: 700;
-  color: var(--gold);
-  opacity: 1;
 }
 #stars-pay img {
   flex: none;
@@ -220,28 +255,6 @@
 /* The Field star's line already says what the night took, so yesterday's numbers leave it out. */
 #night-stars:not([hidden]) ~ #yesterday dl div:first-child {
   display: none;
-}
-
-/* The morning's one tip: a cream slip like the notices, with the game's own picture of what it is about. */
-#morning-tip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink);
-  background: var(--cream);
-  text-wrap: pretty;
-  animation: star-line 240ms ease-out 900ms both;
-}
-#morning-tip img {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
 }
 
 /* A best that fell: one line under the stars, with the rosette a full order earns. It is the way to the book's bests, so it is a button that looks like a line. */
@@ -285,8 +298,10 @@
 }
 
 /* A low window, a laptop's included: the column draws together, and the two headings that only repeat what stands under them step back. */
-@media (max-height: 51em) {
-  #ledger,
+@media (max-height: 60em) {
+  #ledger {
+    --gap: 6px;
+  }
   #ledger section {
     gap: 6px;
   }
@@ -318,7 +333,8 @@
   align-items: center;
   gap: 4px 12px;
   width: 100%;
-  padding: 10px 14px;
+  /* Narrow at the sides, so the longest customer's name still stands on one line beside the pay. */
+  padding: 10px 12px;
   border-radius: 12px;
   color: var(--ink);
   text-align: left;
@@ -334,18 +350,28 @@
 #order-choices button:disabled {
   cursor: default;
 }
-/* Two to choose from: the one not taken waits a little paler until it is pointed at. */
-#order-choices li:has(+ li) button[aria-checked="false"],
-#order-choices li + li button[aria-checked="false"] {
+/*
+ * Two to choose from: the one not taken waits a little paler, folded to its name and pay, so the night's stars and yesterday
+ * fit under the two. Pointing at it opens it to read before choosing.
+ */
+#order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding-block: 6px;
   opacity: 0.78;
+}
+#order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) :is(.dishes, .extras) {
+  display: none;
+}
+#order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) .face {
+  width: 28px;
+  height: 28px;
 }
 #order-choices button[aria-checked="false"]:hover,
 #order-choices button[aria-checked="false"]:focus-visible {
   opacity: 1;
   transform: translateY(-2px);
 }
-#order-choices li:has(+ li) button[aria-checked="true"],
-#order-choices li + li button[aria-checked="true"] {
+#order-choices li:not(:only-child) button[aria-checked="true"] {
   box-shadow:
     inset 0 0 0 3px var(--gold),
     0 3px 0 rgb(16 40 34 / 45%);
@@ -371,16 +397,11 @@
   width: 20px;
   height: 20px;
 }
-/* The name has the whole top line, so a long one never runs into the pay. */
-#order-choices .whose {
-  grid-column: 2 / -1;
-}
+/* The pay stands beside the name, so the dishes have their whole line and five of them still fit on one. */
 #order-choices .pays {
-  grid-area: 2 / 3;
+  grid-area: 1 / 3;
 }
-#order-choices .dishes {
-  grid-area: 2 / 2;
-}
+#order-choices .dishes,
 #order-choices .extras {
   grid-column: 2 / -1;
 }
@@ -740,6 +761,11 @@
   height: 36px;
   object-fit: contain;
 }
+/* The morning's one tip is the longest of the notices, so it takes the most of a row it shares. */
+#notices #morning-tip {
+  flex: 3 1 18rem;
+  text-wrap: pretty;
+}
 .shirt {
   display: inline-block;
   width: 14px;
@@ -887,4 +913,54 @@
   height: 7px;
   border-radius: 50%;
   background: var(--gold);
+}
+
+/*
+ * A window wider than a phone's: the column runs the sign's whole height, and the bar of names and Ready stands under the
+ * shop alone. A full morning is some 560 px of column, and a laptop's window has that much only this way.
+ */
+@media (min-width: 50.01em) {
+  #morning {
+    grid-template-columns: minmax(240px, 0.4fr) 1fr;
+    column-gap: 16px;
+    padding-left: 24px;
+  }
+  .pages {
+    display: contents;
+  }
+  #ledger {
+    grid-area: 1 / 1 / 3 / 2;
+    margin-block: 12px;
+  }
+  #morning #shop {
+    grid-area: 1 / 2;
+    margin: 12px 12px 0 0;
+  }
+  #morning footer {
+    grid-area: 2 / 2;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 0 16px;
+    padding: 10px 12px 8px 0;
+    border-top: 0;
+  }
+  #morning footer #who {
+    grid-area: 1 / 1;
+  }
+  #morning footer #ready-note {
+    grid-area: 2 / 1;
+  }
+  #morning footer #invite-spot {
+    grid-area: 3 / 1;
+  }
+  #morning footer #ready {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+}
+/* A laptop's low window: the sign also hangs a little higher and ends lower. */
+@media (min-width: 50.01em) and (max-height: 51em) {
+  #morning {
+    top: 104px;
+    height: calc(100dvh - 116px);
+    transform-origin: 50% -104px;
+  }
 }

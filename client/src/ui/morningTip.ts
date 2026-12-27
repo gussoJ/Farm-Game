@@ -1,4 +1,4 @@
-// One tip each morning, under the stars: from what happened yesterday first, else the next one not yet seen. Never two.
+// One tip each morning, among the cream notices under the shop: from what happened yesterday first, else the next one not yet seen. Never two.
 import { hasLikedNeighbor } from "../../../shared/soil";
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";

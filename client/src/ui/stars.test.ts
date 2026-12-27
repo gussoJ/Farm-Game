@@ -53,7 +53,7 @@ describe("what the stars paid", () => {
     expect(payLine({ ...fine, downs: 1 })).toEqual({ text: "Two stars: one more find today.", icon: "crate" });
   });
 
-  test("fewer: what there is to earn", () => {
-    expect(payLine({ ...fine, downs: 1, lost: 9 })).toEqual({ text: "Two stars bring a find, three a material too.", icon: null });
+  test("fewer: no line, for nothing was paid", () => {
+    expect(payLine({ ...fine, downs: 1, lost: 9 })).toBeNull();
   });
 });

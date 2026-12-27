@@ -51,12 +51,11 @@ export function starLines(tally: NightTally): readonly StarLine[] {
 /** One piece of each material, as it is said. */
 const ONE: Readonly<Record<Material, string>> = { slime: "1 slime", feathers: "1 feather", shell: "1 shell" };
 
-/** What the stars paid this morning, or what there is to earn. The icon is the game's own picture of it. */
-export function payLine(tally: NightTally): { readonly text: string; readonly icon: string | null } {
+/** What the stars paid this morning, with the game's own picture of it. Null when they paid nothing: what there is to earn is a tip's to say. */
+export function payLine(tally: NightTally): { readonly text: string; readonly icon: string } | null {
   const { find, material } = payOf(tally);
   if (material) return { text: `Three stars: a find and ${ONE[material]}.`, icon: material };
-  if (find) return { text: "Two stars: one more find today.", icon: "crate" };
-  return { text: "Two stars bring a find, three a material too.", icon: null };
+  return find ? { text: "Two stars: one more find today.", icon: "crate" } : null;
 }
 
 /** Draws the stars of the night that ended this morning. Hidden until a night has been counted. */
@@ -77,11 +76,11 @@ export function createStars() {
       setText(element(".why", HTMLElement, row), why);
       setText(element(".got", HTMLElement, row), earned ? "earned" : "missed");
     });
-    const { text, icon } = payLine(tally);
-    setText(element("span", HTMLElement, pay), text);
-    pay.classList.toggle("paid", icon !== null);
-    payIcon.hidden = icon === null;
-    if (icon) payIcon.src = iconOf(icon);
+    const paid = payLine(tally);
+    pay.hidden = paid === null;
+    if (!paid) return;
+    setText(element("span", HTMLElement, pay), paid.text);
+    payIcon.src = iconOf(paid.icon);
   });
   return ({ book }: Pick<View, "book">): void => {
     // The sign is drawn every second, and the tally only changes at dawn.
