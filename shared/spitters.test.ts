@@ -78,7 +78,8 @@ describe("the spitter", () => {
     const start = night([], { x: 0, z: -6 }, { lobs: [glob] });
 
     const landed = run(start, SPITTER.flightSeconds + 0.05);
-    const walking = (world: World): World => ({ ...world, players: world.players.map((p): Player => (p.slot === 0 ? { ...p, input: { x: 1, z: 0 }, safe: 0 } : p)) });
+    // The hit's knock is taken away, so only the walking is measured.
+    const walking = (world: World): World => ({ ...world, players: world.players.map((p): Player => (p.slot === 0 ? { ...p, input: { x: 1, z: 0 }, safe: 0, knock: { x: 0, z: 0 } } : p)) });
     const dry = run(walking(start), 0.5);
     const wet = run(walking(landed), 0.5);
 

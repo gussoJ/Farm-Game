@@ -20,7 +20,7 @@ function tick(world: World, hazards: readonly Hazard[] = []): World {
 }
 
 describe("being hit", () => {
-  test("takes health, says from where, and knocks the player 0.6 m away over a few ticks", () => {
+  test("takes health, says from where, and knocks the player a meter away over a few ticks", () => {
     const hit = tick(night(), [{ ...HAZARD, angle: Math.PI / 2 }]);
 
     expect(playerIn(hit, 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);

@@ -652,6 +652,8 @@ export interface Gun {
   readonly staggersWithin?: number;
   /** Meters it pushes back what it hits. Left out: by its kind, see KNOCKBACK. */
   readonly push?: number;
+  /** Meters from the shooter within which a pull throws what it hits BLUNDERBUSS.blast back. Left out means never. */
+  readonly blastWithin?: number;
   /** Barbed: what it hits bleeds. Marker: what it hits is marked. Sticky: it clings to an enemy where it lands and bursts there. */
   readonly bleeds?: boolean;
   readonly marks?: boolean;
@@ -659,6 +661,8 @@ export interface Gun {
 }
 
 export interface Shot extends Point {
+  /** Enemies this pull of a blunderbuss has thrown already, so its other seeds shove them no more. Left out means none. */
+  readonly blasted?: readonly number[];
   /** Null for a turret. */
   readonly slot: Slot | null;
   readonly gun: Gun;

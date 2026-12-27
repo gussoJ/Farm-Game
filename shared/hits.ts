@@ -14,6 +14,8 @@ export interface Blow {
   readonly from?: Point;
   /** A sticky shell bursting on the enemy that carries it: it has no side to come from, and no armor in its way. */
   readonly inside?: boolean;
+  /** Meters it shoves, where its place in a burst or a blast decides. Left out: by its gun. */
+  readonly knock?: number;
 }
 
 /** What every enemy has for poise and weak points. */
@@ -105,10 +107,12 @@ export interface Struck {
   readonly armored: boolean;
 }
 
-/** Bursts push hardest, bolts less, seeds barely. A grumpy turret's shot shoves as far as it says. */
-function knockOf({ splash, pierces, push }: Gun): number {
+/** Bolts push harder than seeds. A grumpy turret's shot shoves as far as it says, and a hit that knows its place as far as that says. */
+function knockOf({ gun: { splash, pierces, push }, knock }: Blow): number {
+  if (knock !== undefined) return knock;
   if (push !== undefined) return push;
-  if (splash > 0) return KNOCKBACK.burst;
+  // A burst with no word on where it landed is a puffball's.
+  if (splash > 0) return KNOCKBACK.edge;
   return pierces ? KNOCKBACK.bolt : KNOCKBACK.seed;
 }
 
@@ -137,7 +141,7 @@ function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: [], damage: slug.hp, ...marks };
   // Turrets alone cannot keep a slug from its meal: only a player's hit throws it off and undoes what it ate.
   const isThief = slug.act === "eat" && blow.slot !== null;
-  const meters = isThief ? Math.max(STEALING.knock, knockOf(blow.gun)) : knockOf(blow.gun);
+  const meters = isThief ? Math.max(STEALING.knock, knockOf(blow)) : knockOf(blow);
   const { x, z } = shoved(farm, slug, blow.angle, meters);
   const reacted = reaction(slug, blow);
   const moved: Slug = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(slug.slowed, blow.gun.slowSeconds), meal: isThief ? 0 : slug.meal }, blow.slot);
@@ -171,7 +175,7 @@ function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
   if (hp <= 0) return { ...dropped, farm: rewardFor({ ...dropped.farm, crows: crows.filter((each) => each !== crow) }, crow), damage: crow.hp, ...marks };
   // A crow at its crop is tossed off it and up; fleeing, it starts its theft over when it comes back.
   const isThief = crow.act === "peck" && blow.slot !== null;
-  const knocked = along(crow, blow.angle, isThief ? Math.max(STEALING.crowKnock, knockOf(blow.gun)) : knockOf(blow.gun));
+  const knocked = along(crow, blow.angle, isThief ? Math.max(STEALING.crowKnock, knockOf(blow)) : knockOf(blow));
   const height = isThief ? Math.max(crow.height, STEALING.crowLift) : crow.height;
   const next: Crow = { ...scare(crow), ...knocked, height, hp, slowed: Math.max(crow.slowed, blow.gun.slowSeconds), sinceHit: 0 };
   const events = [...dropped.events, ...(isThief ? thrownOff("crow", crow.id, crow.target) : [])];
@@ -202,7 +206,7 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
   const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
   const hp = spitter.hp - damage;
   if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
-  const { x, z } = shoved(farm, spitter, blow.angle, knockOf(blow.gun));
+  const { x, z } = shoved(farm, spitter, blow.angle, knockOf(blow));
   const stopped = spitter.act === "swell" && isHeavy(blow.gun);
   const reacted: Spitter = stopped ? { ...spitter, act: "hurt", since: 0 } : spitter;
   const moved = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(spitter.slowed, blow.gun.slowSeconds) }, blow.slot);

@@ -77,7 +77,8 @@ export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const { damage, cooldown } = level;
   const extra = { splash: 0, slowSeconds: 0, ricochet: 0, pulp: 0, staggersWithin: 0, ...level };
   const { splash, slowSeconds, ricochet, pulp, staggersWithin } = extra;
-  return refitted({ damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow" }, weapon, farm);
+  const blast = weapon === "blunderbuss" && { blastWithin: BLUNDERBUSS.blastReach };
+  return refitted({ damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow", ...blast }, weapon, farm);
 }
 
 /** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */

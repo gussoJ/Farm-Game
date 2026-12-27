@@ -28,7 +28,7 @@ export const SHOT_BUFFER = 0.12;
 /** Getting hit. */
 export const HIT = {
   /** Meters a hit pushes the player away from what hit. */
-  knock: 0.6,
+  knock: 1,
   /** Share of the knockback still to come that each tick pushes. A shove that eases off. */
   knockShare: 0.5,
   /** Less knockback left than this, in meters, is pushed at once. */
@@ -457,6 +457,9 @@ export const BLUNDERBUSS = {
   cone: 0.38,
   /** Meters the shot pushes its shooter back. */
   kick: 0.5,
+  /** Meters a pull throws whatever its seeds find within `blastReach` meters of the muzzle, once a pull. */
+  blast: 1.5,
+  blastReach: 3,
   /** Poise removed per seed. */
   poise: 6,
   /** Share that gets through armor: big seeds, close up. */
@@ -747,8 +750,15 @@ export const SLUG = {
   /** Radians a shy slug's retreat turns away from straight back, so it comes back from another side. */
   retreatTurn: 1.1,
 } as const;
-/** How far each hit pushes an enemy back, in meters. */
-export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
+/** How far each hit pushes an enemy back, in meters. Beetles are too heavy for any of it. */
+export const KNOCKBACK = {
+  seed: 0.15,
+  bolt: 0.8,
+  /** In the middle of a mortar's burst, which scatters a pack. */
+  burst: 2,
+  /** At a burst's edge, with a straight fall between; a puffball shoves this far all over. */
+  edge: 0.6,
+} as const;
 /** Longest piece of a shove tried at once, in meters: less than a fence and its clearance are wide, so nothing is thrown over one. */
 export const SHOVE_STEP = 0.25;
 /** A player's hit on a thief at its crop: an eating slug or a pecking crow is thrown off, and its meal starts over. */
