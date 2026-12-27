@@ -77,8 +77,17 @@ type Header = Pick<
   readonly night: NightView | null;
 };
 
+/**
+ * The slow part: named parts that are never in the header, each sent alone. `book` now; later phases add `goals`, `projects`,
+ * `cards`, `decor` and `stock` to this type and to SLOW_PARTS, and nowhere else.
+ */
+export type Slow = Pick<Farm, "book">;
+const SLOW_PARTS = ["book"] as const satisfies readonly (keyof Slow)[];
+/** Parts that change with every kill and harvest. They are not sent when they change, only when the phase does. */
+const AT_PHASE_CHANGE: ReadonlySet<keyof Slow> = new Set(["book"]);
+
 /** What a client knows about the farm. */
-export interface View extends Header {
+export interface View extends Header, Slow {
   /** Server tick this describes. */
   readonly tick: number;
   readonly tiles: readonly Tile[];
@@ -106,6 +115,8 @@ export interface Snapshot {
   readonly tiles?: readonly (readonly [index: number, tile: Tile])[];
   readonly structures?: readonly Structure[];
   readonly structuresGone?: readonly number[];
+  /** The slow parts that are due, each whole. */
+  readonly slow?: Partial<Slow>;
   readonly slugs?: readonly Slug[];
   readonly slugsGone?: readonly number[];
   readonly crows?: readonly Crow[];
@@ -147,9 +158,17 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
   });
 }
 
+/** Everything, as a player who joins gets it: every slow part is in here, and none is ever in the header. */
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, slugs, crows, beetles, spitters, lobs, patches } = world.farm;
-  return { ...header(world.farm), tick, tiles, structures, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+  const { tiles, structures, slugs, crows, beetles, spitters, lobs, patches, book } = world.farm;
+  return { ...header(world.farm), book, tick, tiles, structures, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+}
+
+/** The slow parts to send now: one that waits for the phase goes whole when it changes, any other when its own object changed. */
+function slowChanges(before: Farm, after: Farm): Partial<Slow> {
+  const turned = before.phase !== after.phase;
+  const due = SLOW_PARTS.filter((part) => (AT_PHASE_CHANGE.has(part) ? turned : before[part] !== after[part]));
+  return Object.fromEntries(due.map((part) => [part, after[part]]));
 }
 
 function headerChanged(before: Farm, after: Farm): boolean {
@@ -241,6 +260,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     tile === before.farm.tiles[index] ? [] : [[index, tile] as const],
   );
   const structures = changes(before.farm.structures, after.farm.structures, byId);
+  const slow = slowChanges(before.farm, after.farm);
   const slugs = changes(before.farm.slugs, after.farm.slugs, byId);
   const crows = changes(before.farm.crows, after.farm.crows, byId);
   const beetles = changes(before.farm.beetles, after.farm.beetles, byId);
@@ -260,6 +280,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(tiles.length > 0 && { tiles }),
     ...(structures.changed.length > 0 && { structures: structures.changed }),
     ...(structures.gone.length > 0 && { structuresGone: structures.gone }),
+    ...(Object.keys(slow).length > 0 && { slow }),
     ...(slugMoves.whole.length > 0 && { slugs: slugMoves.whole }),
     ...(slugs.gone.length > 0 && { slugsGone: slugs.gone }),
     ...(crowMoves.whole.length > 0 && { crows: crowMoves.whole }),
@@ -319,6 +340,7 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
   return {
     ...view,
     ...snapshot.header,
+    ...snapshot.slow,
     tick: snapshot.tick,
     tiles: snapshot.tiles ? view.tiles.map((tile, index) => changedTiles.get(index) ?? tile) : view.tiles,
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
