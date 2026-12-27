@@ -1,5 +1,6 @@
 import { along, angleTo, type Moved, moveToward, nearestExit } from "./enemies";
 import { cleared, tileCenter } from "./field";
+import { nextRandom } from "./random";
 import { type Crow, type CrowAct, distance, type Farm, type Point } from "./state";
 import { CROPS, CROW, QUEEN, SLOWED_SPEED } from "./tuning";
 
@@ -37,7 +38,7 @@ function mostValuableOf({ tiles }: Pick<Farm, "tiles">, count: number): readonly
   return worth.toSorted((a, b) => b.value - a.value || a.tile - b.tile).slice(0, count).map(({ tile }) => tile);
 }
 
-/** The crop worth most: its seed price times how far it has grown. */
+/** The crop worth most: its seed price times how far it has grown. Kept for the pest that harvests. */
 export function mostValuable(farm: Pick<Farm, "tiles">): number | null {
   return mostValuableOf(farm, 1)[0] ?? null;
 }
@@ -51,16 +52,28 @@ const arrive: ActStep = (moved, crow, seconds) => {
   return withCrow(moved, isHome(next, onRing) ? become(next, "circle") : next);
 };
 
-/** Circles the farm, then picks the most valuable crop. With nothing left to steal, it goes. */
+/** Any crop, each as likely as the next: not the one it went for last, nor one another crow is after or went for, while another is left. */
+function chosen(farm: Farm, crow: Crow): readonly [tile: number | null, random: number] {
+  const crops = farm.tiles.flatMap(({ crop }, tile) => (crop ? [tile] : []));
+  const theirs = new Set(farm.crows.flatMap((each) => (each.id === crow.id || each.full ? [] : [each.target, each.last, ...(each.marks ?? [])])));
+  const free = crops.filter((tile) => !theirs.has(tile));
+  const isNew = (tile: number) => tile !== crow.last;
+  const pool = [free.filter(isNew), free, crops.filter(isNew), crops].find((each) => each.length > 0);
+  if (!pool) return [null, farm.random];
+  const [value, random] = nextRandom(farm.random);
+  return [pool[Math.floor(value * pool.length)] ?? null, random];
+}
+
+/** Circles the farm, then picks a crop. With nothing left to steal, it goes. */
 /** Crows take turns: one marks, dives and pecks while the rest keep circling, so there is always exactly one to stop. */
 const isTaken = ({ crows }: Farm, crow: Crow) => crows.some((each) => each.id !== crow.id && (each.act === "mark" || each.act === "dive" || each.act === "peck"));
 
 const circle: ActStep = (moved, crow, seconds) => {
   if (isOver(crow, CROW.circleSeconds) && !isTaken(moved.farm, crow)) {
-    const target = mostValuable(moved.farm);
+    const [target, random] = chosen(moved.farm, crow);
     if (target === null) return withCrow(moved, become(crow, "leave", { full: true }));
-    const marked = become(crow, "mark", { target, angle: angleTo(crow, tileCenter(target)) });
-    return withCrow({ ...moved, events: [...moved.events, { type: "marked", id: crow.id, tile: target }] }, marked);
+    const marked = become(crow, "mark", { target, last: target, angle: angleTo(crow, tileCenter(target)) });
+    return withCrow({ ...moved, farm: { ...moved.farm, random }, events: [...moved.events, { type: "marked", id: crow.id, tile: target }] }, marked);
   }
   return withCrow(moved, flown(crow, seconds));
 };

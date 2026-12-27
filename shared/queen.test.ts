@@ -47,6 +47,17 @@ describe("the Magpie Queen", () => {
     expect(frames.some((frame) => frame.farm.crows.some((crow) => crow.act === "peck"))).toBe(false);
   });
 
+  test("still marks the three crops worth most, dearest first, and leaves the farm's random number alone", () => {
+    const ripe: Tile = { ...carrot, grown: 3 };
+    const tiles = field.map((tile, index) => (index === 2 || index === 4 ? ripe : index === 8 ? { ...ripe, crop: "pumpkin" as const } : tile));
+    const start = haunted({ hp: QUEEN.hp - 1 }, tiles);
+
+    const frames = film(start, 10);
+
+    expect(frames.flatMap((frame) => frame.events).flatMap((event) => (event.type === "marked" ? [event.tile] : []))).toEqual([8, 2, 4]);
+    expect(frames.at(-1)?.farm.random).toBe(start.farm.random);
+  });
+
   test("comes round for a second pass when nobody hit her on the first, so a pair always gets to meet her", () => {
     const stolen = film(haunted(), 60).flatMap((frame) => frame.events).filter((event) => event.type === "stole");
 
