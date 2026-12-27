@@ -42,7 +42,7 @@ describe("the list of tips", () => {
   test("has a tip for each thing that can have happened yesterday", () => {
     const after = new Set(TIPS.flatMap((tip) => tip.after ?? []));
 
-    expect([...after].sort()).toEqual(["alone", "down", "dry", "noAmmo", "sameCrop", "wallBroken"]);
+    expect([...after].sort()).toEqual(["alone", "down", "dry", "fewStars", "noAmmo", "sameCrop", "wallBroken"]);
   });
 });
 
@@ -56,7 +56,15 @@ describe("what happened yesterday", () => {
   test("someone going down is read off the night's tally", () => {
     const book = { ...NEW_BOOK, lastNight: { ...NEW_NIGHT, downs: 1 } };
 
-    expect([...happenedYesterday(morning({ book }), new Set())]).toEqual(["down"]);
+    expect([...happenedYesterday(morning({ book }), new Set())]).toEqual(["down", "fewStars"]);
+  });
+
+  test("a night under two stars is read off the tally, and a night of two is not", () => {
+    const after = (lastNight: Farm["book"]["lastNight"]) => happenedYesterday(morning({ book: { ...NEW_BOOK, lastNight } }), new Set()).has("fewStars");
+
+    expect(after({ ...NEW_NIGHT, crops: 6, lost: 3 })).toBe(true);
+    expect(after({ ...NEW_NIGHT, crops: 6 })).toBe(false);
+    expect(after(null)).toBe(false);
   });
 
   test("a wall chewed through and this player's own ammunition running dry are noted as they happen", () => {
@@ -74,6 +82,8 @@ describe("what happened yesterday", () => {
 describe("the tip a morning shows", () => {
   test("comes from what happened yesterday first", () => {
     expect(chooseTip(new Set(["down"]), [])?.after).toBe("down");
+    // The sign says what stars pay only once two were earned, so this tip comes before any other.
+    expect(chooseTip(new Set(["dry", "down", "fewStars"]), [])?.id).toBe("stars");
     expect(chooseTip(new Set(["noAmmo", "dry"]), [])?.after).toBe("dry");
   });
 

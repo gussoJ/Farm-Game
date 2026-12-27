@@ -1,6 +1,7 @@
 // One tip each morning, among the cream notices under the shop: from what happened yesterday first, else the next one not yet seen. Never two.
 import { hasLikedNeighbor } from "../../../shared/soil";
 import type { View } from "../../../shared/snapshot";
+import { payOf } from "../../../shared/stars";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { type Happening, type Tip, TIPS } from "../tips";
 import { onChange } from "./draw";
@@ -21,6 +22,7 @@ export function happenedYesterday({ tiles, book }: Pick<View, "tiles" | "book">,
     crops.some(({ tile }) => tile.last === tile.crop) && "sameCrop",
     crops.some(({ index }) => !hasLikedNeighbor(tiles, index)) && "alone",
     (book.lastNight?.downs ?? 0) > 0 && "down",
+    book.lastNight !== null && !payOf(book.lastNight).find && "fewStars",
   ];
   return new Set([...seen.filter((each) => each !== false), ...noted]);
 }

@@ -2,7 +2,7 @@
 // To change what a tip says, change its `text` here. One or two short sentences each. Keep each `id`: browsers remember tips by it.
 
 /** Something that happened yesterday and is worth a tip this morning. */
-export type Happening = "dry" | "sameCrop" | "alone" | "wallBroken" | "down" | "noAmmo";
+export type Happening = "dry" | "sameCrop" | "alone" | "wallBroken" | "down" | "noAmmo" | "fewStars";
 
 export interface Tip {
   readonly id: string;
@@ -15,6 +15,8 @@ export interface Tip {
 
 export const TIPS: readonly Tip[] = [
   { id: "good", icon: "quality-good.png", text: "Dark soil, water every day and a neighbor it likes make a crop good." },
+  // Before every other tip with a reason: the sign says what stars pay only once two were earned.
+  { id: "stars", icon: "crate.png", after: "fewStars", text: "Two stars for a night bring one more find in the morning. Three bring a material too." },
   { id: "water", icon: "water.svg", after: "dry", text: "A crop that gets no water does not grow that night. Water each one once a day." },
   { id: "neighbors", icon: "tomato.png", after: "alone", text: "Carrots grow better beside tomatoes, pumpkins beside carrots, tomatoes beside marigolds." },
   { id: "sameCrop", icon: "field.png", after: "sameCrop", text: "The same crop twice on one tile tires the soil. Plant something else there next time." },
@@ -27,7 +29,6 @@ export const TIPS: readonly Tip[] = [
   { id: "finds", icon: "branch.png", text: "What lies about on the farm in the morning is gone by dusk. Pick it up with E." },
   { id: "boot", icon: "slime.png", text: "A pest that reels can be finished with the boot. That leaves slime or shell for the shop." },
   { id: "weak", icon: "beetle.png", text: "Pests have a weak point: a slug after its lunge, a crow as it pecks, a beetle from behind." },
-  { id: "stars", icon: "crate.png", text: "Two stars for a night bring one more find in the morning. Three bring a material too." },
   { id: "marigold", icon: "marigold.png", text: "Slugs leave the crops beside a marigold alone while they can reach others." },
   { id: "crows", icon: "crow.png", text: "Crows fly over walls. Keep a weapon ready for them." },
   { id: "wall", icon: "wall.png", after: "wallBroken", text: "A bitten wall can be mended: hold E beside it. Each mend takes a pumpkin seed." },
