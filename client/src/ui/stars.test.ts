@@ -14,12 +14,12 @@ describe("each star's line", () => {
   });
 
   test("says why each star was earned", () => {
-    expect(why(fine)).toEqual(["No crop lost.", "Nobody went down.", "5 of 14 pests by boot or weak point."]);
+    expect(why(fine)).toEqual(["No crop lost.", "Nobody went down.", "5 of 14 pests finished or hit on a weak point."]);
     expect(why({ ...fine, lost: 2 })[0]).toBe("Only 2 of 24 crops lost.");
   });
 
   test("says why each star was missed, with the number that would have earned it", () => {
-    expect(why({ ...fine, lost: 5, downs: 1, skilled: 2 })).toEqual(["5 of 24 crops lost. 2 at most.", "One of you went down.", "2 of 14 pests by boot or weak point. 5 needed."]);
+    expect(why({ ...fine, lost: 5, downs: 1, skilled: 2 })).toEqual(["5 of 24 crops lost. 2 at most.", "One of you went down.", "2 of 14 pests finished or hit on a weak point. 5 needed."]);
     expect(why({ ...fine, downs: 3 })[1]).toBe("You went down 3 times.");
   });
 
@@ -39,7 +39,7 @@ describe("a swarm night", () => {
   });
 
   test("counts its other pests, and says the slugs are left out", () => {
-    expect(why({ ...fine, swarm: true, byPlayers: 1, skilled: 0 })[2]).toBe("Slugs aside, 0 of 1 pests by boot or weak point. 1 needed.");
+    expect(why({ ...fine, swarm: true, byPlayers: 1, skilled: 0 })[2]).toBe("Slugs aside, 0 of 1 pests finished or hit on a weak point. 1 needed.");
   });
 });
 
