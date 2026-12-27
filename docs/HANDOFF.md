@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 6, phase 5** (the farm remembers), being built by the saved workflow `build-phase-5` on the branches `phase-5`, `p5-stars`, `p5-book` and `p5-wishes`; then its release by hand like step 2, then phase 21. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 6, phase 21** (fights that hit back, `docs/PHASE21.md`), built on the branch `phase-21` from `phase-5`, in the recipe of step 6; then phase 16. Phase 5 is live since 2026-12-27 (`phase-5`, save version 7); how it went is under step 6. Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21 and 2026-12-26 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -319,6 +319,11 @@ In the order `docs/ROADMAP.md` gives: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10,
 - [ ] Go live as in step 2: push only the new branch, and open one draft pull request onto the branch of the release before.
 - [ ] `docs/PROGRESS.md`, this file's "Now at" line, and the list for the owner.
 
+**How phase 5 went (2026-12-26 and 27, Fable).** Built by the saved workflow `build-phase-5` (eleven agents: the counting base, then stars, book and wishes on `p5-stars`, `p5-book` and `p5-wishes`, joined on `phase-5`, three readers, a repair, the checks, a critic). The critic said the test passed by half: nothing sent a pair to the book, the book named no record to chase, and the morning did not fit a laptop. `finish-phase-5` repaired that and five small things, was read by three fresh readers (code, screen, and a release over real version 6 saves made by the phase 4 code) and repaired once more. `last-look-phase-5` (two more readers of that last repair) found the shop's notices lying over its shelf in a low window; `mend-phase-5-shop` mended it and five small things and a fresh reader measured the sign again. Then by hand: types, lint, 1781 unit tests, 15 end-to-end tests, build, four play runs, the old farm made on live phase 4, the deploy of 7370d29, 15 live tests, the old farm opened unchanged. The first live run failed one test, "a reload goes straight back": the test reloaded the second player's page before that page had joined, which only shows with the live site's delay; the test now waits (cfe3e8c), and nothing in the game changed. The scripts are in `.handoff/workflows/`. The usage limit cut the build once; it picked itself up after the reset.
+
+* **Learned for the next phases:** give every phase a reader who makes real saves with the code that is live and opens them with the new code; it found what no fixture did. Ask a screen reader for window sizes between the usual ones (1024x600, 1280x640, 820x640) and a 20 px browser font. Run play scripts on a quiet machine: with three other browsers running, the script notes its player "held" for a moment, which is load. In the live tests, wait for a page's own state before acting on it.
+* **Deploy order:** run `deploy:client` only after `deploy:server` succeeded. The new client on the old server draws an empty book; an old tab on the new server shows thornbushes and finds standing still until it is reloaded.
+
 ## 5. Decided already. Do not reopen.
 
 * Phases 1 and 2 ship together, because a play-test of phase 1 alone found fights too passive.
@@ -342,6 +347,8 @@ Carry these into "Known gaps" of the pull requests until someone fixes them.
 * Swarm nights are mild.
 * Ammunition for the crafted weapons runs low late in a long game.
 * The play script plays passively, so it understates how a fight feels.
+* Phase 5: a tab left open through a release must be reloaded (nothing tells it to). In a window lower than 1280x720 the morning's shop scrolls as one, its last notice cut with no fade, and choosing an order makes the slips jump. The book's new page has no mark and can lie below the fold. By day at the crate the Farm and Gear shelves' prices are cut at the panel's edge at 1280x720 (from phase 4). The one-column sign at 640x360 shows almost nothing. Only Chromium was looked at.
+* Phase 5's numbers nobody has measured at scale: three stars on 3 of 10 played nights (the plan aims at one in four); a swarm night can hardly earn the Craft star.
 * Phase 4 pictures: blueprints are hard to tell apart on small icons, glue traps are hard to see at night, drops are small at the game's distance.
 
 ## 7. Never checked by anyone. The owner's checklist.
@@ -375,6 +382,8 @@ Each has a default, so none of them stops the work.
 7. The four older pull requests are still unmerged.
 8. Nights 1 and 2 are mostly waiting: in the play runs both players spent 53 to 55 of about 88 seconds with no enemy within 15 m, yet night 1 took a bot down to 10 health. Section 5 calls the night tuning finished. Retune the first two nights? **Default:** leave them until the owner has played them.
 9. The order: new guns, the helicopter and the place under water (phase 20) are built fifteenth, and the home base stops at level 3 until phase 9's building stages exist. Build 6, 7, 9, 10 and 20 right after 19 instead? It is question 11 of `docs/ROADMAP.md`. **Default:** the order as it stands.
+10. Phase 5, decided at the build and open to the owner: an empty field earns no Field star; crops sown after dark are not counted into the night's field; a run best is announced only from three in a row; should an old farm's book say its nights are counted "since day N"? **Default:** as built.
+11. From the owner's wishes of 2026-12-26: does the Magpie Queen also pick her plant at random (**default:** no, she keeps her own way), and which hover texts are still too long?
 
 ## 9. On another machine, or if the session's folders are gone
 
