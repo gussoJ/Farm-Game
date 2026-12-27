@@ -6,6 +6,7 @@ import { nextRandom } from "./random";
 import type { CropId, Crow, EntranceId, Farm, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
 import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
+  BOLD_RISE,
   CROW,
   DAY_ONE_SLUGS,
   NIGHT_MIN_ENEMIES,
@@ -79,14 +80,20 @@ export function split(count: number, shares: readonly number[]): readonly number
   });
 }
 
+/** Days a rise has been going on `day`: none before it starts, no more once it stops. */
+const risen = (day: number, { fromDay, untilDay }: { readonly fromDay: number; readonly untilDay: number }): number => Math.max(0, Math.min(day, untilDay) - fromDay + 1);
+
+/** A temper's weight among a night's slugs. The bold one grows with the rounds. */
+const shareOf = (temper: Temper, day: number): number => TEMPERS[temper].share + (temper === "bold" ? risen(day, BOLD_RISE) * BOLD_RISE.perDay : 0);
+
 function temperOf(day: number, kind: NightKind, value: number): Temper {
   // A swarm goes for the crops, so letting it through costs the harvest.
   if (kind === "siege" || kind === "swarm") return "greedy";
   if (kind === "hunt" && value < HUNT_BOLD_SHARE) return "bold";
   const allowed = (Object.keys(TEMPERS) as Temper[]).filter((temper) => day >= TEMPERS[temper].fromDay);
-  const total = allowed.reduce((sum, temper) => sum + TEMPERS[temper].share, 0);
+  const total = allowed.reduce((sum, temper) => sum + shareOf(temper, day), 0);
   let left = (kind === "hunt" ? (value - HUNT_BOLD_SHARE) / (1 - HUNT_BOLD_SHARE) : value) * total;
-  return allowed.find((temper) => (left -= TEMPERS[temper].share) < 0) ?? "greedy";
+  return allowed.find((temper) => (left -= shareOf(temper, day)) < 0) ?? "greedy";
 }
 
 function tempers(day: number, kind: NightKind, count: number, random: number): readonly [readonly Temper[], number] {
@@ -102,7 +109,7 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
 /** The last wave sends more slugs at the players each day, its squads' too; a swarm and a siege still go for the crops. */
 function bolder(wave: Wave, day: number, kind: NightKind): Wave {
   if (kind === "swarm" || kind === "siege") return wave;
-  let more = Math.max(0, day - FINAL_BOLD.fromDay + 1) * FINAL_BOLD.perDay;
+  let more = risen(day, FINAL_BOLD) * FINAL_BOLD.perDay;
   const turn = (tempers: readonly Temper[]): readonly Temper[] => tempers.map((temper) => (more-- > 0 ? "bold" : temper));
   const slugs = turn(wave.slugs);
   return { ...wave, slugs, squads: (wave.squads ?? []).map((squad) => ({ ...squad, slugs: turn(squad.slugs) })) };

@@ -53,17 +53,36 @@ describe("a night's plan", () => {
     expect(spawnSlugs(farmOn(6, 24, { tonight: { kind: "pincer", waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["bold", "bold"] }).slugs.map((slug) => slug.temper)).toEqual(["bold", "greedy"]);
   });
 
-  test("sends more slugs at the players in its last wave each day from day five, so later nights hurt more without lasting longer", () => {
-    const bold = (day: number) =>
-      Array.from({ length: 30 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0])
-        .filter((night) => night.kind !== "swarm" && night.kind !== "siege")
-        .map((night) => {
-          const last = night.waves.at(-1);
-          return [...(last?.slugs ?? []), ...(last?.squads ?? []).flatMap((squad) => squad.slugs)].filter((temper) => temper === "bold").length;
-        });
-    const share = (day: number) => bold(day).reduce((sum, each) => sum + each, 0) / bold(day).length;
+  /** Nights of `day` on thirty farms whose slugs' tempers are drawn: a swarm and a siege only go for the crops. */
+  const drawn = (day: number) => Array.from({ length: 30 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0]).filter((night) => night.kind !== "swarm" && night.kind !== "siege");
+  const mean = (list: readonly number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
+  /** Bold slugs in the last wave of a night of `day`, on average. */
+  const lastBold = (day: number) =>
+    mean(drawn(day).map((night) => {
+      const last = night.waves.at(-1);
+      return [...(last?.slugs ?? []), ...(last?.squads ?? []).flatMap((squad) => squad.slugs)].filter((temper) => temper === "bold").length;
+    }));
+  /** The share of bold slugs in the waves before the last, on nights that are not a hunt. */
+  const boldShare = (day: number) => {
+    const tempers = drawn(day).filter((night) => night.kind !== "hunt").flatMap((night) => night.waves.slice(0, -1).flatMap((wave) => wave.slugs));
+    return tempers.filter((temper) => temper === "bold").length / tempers.length;
+  };
 
-    expect(share(9)).toBeGreaterThan(share(6) + FINAL_BOLD.perDay);
+  test("sends two more slugs at the players in its last wave each round from round five, so later nights hurt more without lasting longer", () => {
+    expect(FINAL_BOLD.perDay).toBe(2);
+    expect(lastBold(7)).toBeGreaterThan(lastBold(4) + FINAL_BOLD.perDay);
+  });
+
+  test("sends a larger share of all its slugs at the players each round from round five", () => {
+    expect(boldShare(4)).toBeGreaterThan(0.4);
+    expect(boldShare(4)).toBeLessThan(0.7);
+    expect(boldShare(10)).toBeGreaterThan(boldShare(4) + 0.05);
+    expect(boldShare(17)).toBeGreaterThan(boldShare(10) + 0.03);
+  });
+
+  test("stops sending more at the players at round 17, where a night stops growing", () => {
+    expect(boldShare(24)).toBeCloseTo(boldShare(17), 2);
+    expect(lastBold(24)).toBeCloseTo(lastBold(17), 1);
   });
 
   test("is never the same kind twice in a row after that", () => {
