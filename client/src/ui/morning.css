@@ -961,9 +961,14 @@
     grid-area: 1 / 1 / 3 / 2;
     margin-block: 12px;
   }
+  /* The shelf's row is never lower than the shelf, and a shop too low for it and all its notices scrolls as one: squeezed, the notices lay over the wares. */
   #morning #shop {
     grid-area: 1 / 2;
+    grid-template-rows: auto auto 1fr;
     margin: 12px 12px 0 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--enamel-lit) transparent;
   }
   #morning footer {
     grid-area: 2 / 2;
