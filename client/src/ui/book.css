@@ -210,3 +210,16 @@
   filter: brightness(0);
   opacity: 0.16;
 }
+
+/* The morning sign's way into the book: a quiet button beside the day. */
+#morning-title {
+  grid-area: 1 / 1;
+}
+#open-book {
+  grid-area: 1 / 1;
+  place-self: center end;
+  min-height: 36px;
+  padding: 2px 18px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+}

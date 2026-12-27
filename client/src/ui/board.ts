@@ -214,6 +214,10 @@ export function createBoard(signal: AbortSignal) {
   element("#board-close", HTMLButtonElement).addEventListener("click", () => {
     reading = null;
   }, { signal });
+  // The morning sign's own button: the book alone, in front of that sign.
+  element("#open-book", HTMLButtonElement).addEventListener("click", () => {
+    reading = reading ? null : "morning";
+  }, { signal });
 
   /** Shows the panel as it was opened: at the post on today's page, in the morning as the book alone. */
   const open = (): void => {
