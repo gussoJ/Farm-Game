@@ -64,7 +64,7 @@ describe("the book's bests", () => {
       { name: "orderStreak", label: "Full orders in a row", value: null, day: null },
       { name: "pests", label: "Pests in one night", value: null, day: null },
       { name: "cleanRun", label: "Field stars in a row", value: null, day: null },
-      { name: "threeStarRun", label: "Three-star nights in a row", value: null, day: null },
+      { name: "threeStarRun", label: "Three stars in a row", value: null, day: null },
       { name: "dish", label: "Dearest dish", value: null, day: null },
       { name: "crop", label: "Dearest crop", value: null, day: null },
     ]);

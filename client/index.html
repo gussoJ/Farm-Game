@@ -321,33 +321,78 @@
       <section id="board" class="sign" aria-labelledby="board-title" hidden>
         <header>
           <h2 id="board-title">Notice board</h2>
+          <div id="board-pages" class="shop-tabs" role="tablist" aria-label="Pages of the notice board">
+            <button role="tab" id="today-tab" aria-controls="board-today" aria-selected="true">Today</button>
+            <button role="tab" id="book-tab" aria-controls="board-book" aria-selected="false" tabindex="-1">Book</button>
+          </div>
           <button id="board-close" aria-label="Close the notice board"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
         </header>
-        <section class="pinned">
-          <h3>Today's order</h3>
-          <p id="board-whose" hidden></p>
-          <ul id="board-lines" class="order-lines"></ul>
-          <p id="board-van"></p>
-        </section>
-        <section>
-          <h3>Tonight</h3>
-          <p id="board-night"></p>
-          <p id="board-from"></p>
-        </section>
-        <section>
-          <h3>The fields</h3>
-          <ul id="board-fields"></ul>
-        </section>
-        <section>
-          <h3>The shop</h3>
-          <p id="board-open"></p>
-          <ul id="board-shop"></ul>
-        </section>
-        <section>
-          <h3>Notices</h3>
-          <p id="board-none">News of the van and the workbench is pinned up here.</p>
-          <ol id="board-notices"></ol>
-        </section>
+        <div id="board-today" role="tabpanel" aria-labelledby="today-tab">
+          <section class="pinned">
+            <h3>Today's order</h3>
+            <p id="board-whose" hidden></p>
+            <ul id="board-lines" class="order-lines"></ul>
+            <p id="board-van"></p>
+          </section>
+          <section>
+            <h3>Tonight</h3>
+            <p id="board-night"></p>
+            <p id="board-from"></p>
+          </section>
+          <section>
+            <h3>The fields</h3>
+            <ul id="board-fields"></ul>
+          </section>
+          <section>
+            <h3>The shop</h3>
+            <p id="board-open"></p>
+            <ul id="board-shop"></ul>
+          </section>
+          <section>
+            <h3>Notices</h3>
+            <p id="board-none">News of the van and the workbench is pinned up here.</p>
+            <ol id="board-notices"></ol>
+          </section>
+        </div>
+        <div id="board-book" role="tabpanel" aria-labelledby="book-tab" hidden>
+          <div id="book-tabs" role="tablist" aria-label="The farm's book">
+            <button role="tab" id="book-farm-tab" aria-controls="book-farm" aria-selected="true">Farm</button>
+            <button role="tab" id="book-pests-tab" aria-controls="book-pests" aria-selected="false" tabindex="-1">Pests</button>
+            <button role="tab" id="book-field-tab" aria-controls="book-field" aria-selected="false" tabindex="-1">Field and kitchen</button>
+          </div>
+          <div id="book-farm" class="leaf" role="tabpanel" aria-labelledby="book-farm-tab" tabindex="0">
+            <section>
+              <h3>Bests</h3>
+              <ul id="book-bests"></ul>
+            </section>
+            <section>
+              <h3>Last night</h3>
+              <p id="book-no-night">The first night's stars are written here.</p>
+              <ul id="book-stars"></ul>
+            </section>
+            <section>
+              <h3>Counted so far</h3>
+              <ul id="book-counted"></ul>
+            </section>
+          </div>
+          <div id="book-pests" class="leaf" role="tabpanel" aria-labelledby="book-pests-tab" tabindex="0" hidden>
+            <ul id="book-pest-pages" class="entries"></ul>
+          </div>
+          <div id="book-field" class="leaf" role="tabpanel" aria-labelledby="book-field-tab" tabindex="0" hidden>
+            <section>
+              <h3>Crops</h3>
+              <ul id="book-crops" class="entries"></ul>
+            </section>
+            <section>
+              <h3>Dishes</h3>
+              <ul id="book-dishes" class="entries"></ul>
+            </section>
+            <section>
+              <h3>Blueprints and gear</h3>
+              <ul id="book-owned" class="entries"></ul>
+            </section>
+          </div>
+        </div>
       </section>
 
       <div id="partner-arrow" class="pointer" hidden>

@@ -122,6 +122,10 @@ describe("the book's field and kitchen page", () => {
     expect(owned).toHaveLength(2 + NEXT_SHOWN);
   });
 
+  test("shows shapes of different kinds when several things can be met from the same day", () => {
+    expect(entriesOf(["blueprint", "gear"], book({}), 1).map(({ icon }) => icon)).toEqual(["blueprint-twinBolts", "boots-light", "blueprint-barbed"]);
+  });
+
   test("has one of the game's own icons for every entry the table can bring", () => {
     const kinds = ["pest", "elite", "crop", "dish", "blueprint", "gear"] as const;
     const shapes = kinds.flatMap((kind) => entriesOf([kind], book({}), 0, UNLOCKS.filter((row) => row.kind === kind).map((row) => ({ ...row, day: 1 })), Infinity));

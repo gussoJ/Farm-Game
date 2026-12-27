@@ -68,7 +68,7 @@ const BEST_LABELS: Readonly<Record<BestName, string>> = {
   orderStreak: "Full orders in a row",
   pests: "Pests in one night",
   cleanRun: "Field stars in a row",
-  threeStarRun: "Three-star nights in a row",
+  threeStarRun: "Three stars in a row",
   dish: "Dearest dish",
   crop: "Dearest crop",
 };

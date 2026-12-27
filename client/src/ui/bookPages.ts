@@ -135,6 +135,9 @@ function entryOf(row: Row, book: Book, met: boolean): Entry {
 export function entriesOf(kinds: readonly PageKind[], book: Book, day: number, rows: readonly Row[] = UNLOCKS, next = NEXT_SHOWN): readonly Entry[] {
   const listed = rows.filter(({ kind }) => (kinds as readonly string[]).includes(kind));
   const met = listed.filter((row) => isMet(row, book, day));
-  const coming = listed.filter((row) => !met.includes(row)).toSorted((a, b) => a.day - b.day).slice(0, next);
+  const unmet = listed.filter((row) => !met.includes(row));
+  // Of things that can be met from the same day, one of each kind comes before a second of any, so the shapes differ.
+  const turn = (row: Row): number => unmet.filter(({ kind }) => kind === row.kind).indexOf(row);
+  const coming = unmet.toSorted((a, b) => a.day - b.day || turn(a) - turn(b)).slice(0, next);
   return [...met.map((row) => entryOf(row, book, true)), ...coming.map((row) => entryOf(row, book, false))];
 }
