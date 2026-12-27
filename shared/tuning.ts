@@ -461,8 +461,9 @@ export const BLUNDERBUSS = {
   cone: 0.38,
   /** Meters the shot throws its shooter back: a real step, which buys room unless a wall is behind. The spring stock's is bigger and safe. */
   kick: 1.5,
-  /** Meters a pull throws whatever its seeds find within `blastReach` meters of the muzzle, once a pull. */
+  /** Meters a pull throws whatever its seeds find close to the muzzle, once a pull. */
   blast: 1.5,
+  /** Meters from the muzzle within which a pull throws what its seeds find. */
   blastReach: 3,
   /** Poise removed per seed. */
   poise: 6,
@@ -774,8 +775,9 @@ export const SHOVE_STEP = 0.25;
 export const STEALING = {
   /** Meters an eating slug is thrown, straight away from the shot, whatever hit it. Big, so it is easy to tell. */
   knock: 1.5,
-  /** Meters a pecking crow is thrown, and how high it is tossed, in meters. */
+  /** Meters a pecking crow is thrown. */
   crowKnock: 2,
+  /** Meters up a pecking crow is tossed as it is thrown. */
   crowLift: 1.5,
 } as const;
 /** Bold slugs, and every slug on a hunt, leap instead of lunging: from further, and quicker. */

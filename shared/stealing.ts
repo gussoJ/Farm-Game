@@ -16,7 +16,7 @@ interface Thieves {
 
 /**
  * The crops being taken right now, in tile order, each as far gone as its furthest thief. For a ring over each crop.
- * A slug's `meal` reaches a client only when the slug changes act, so the time it has been eating since counts too.
+ * An eating slug is sent whole every tick, so its `meal` is exact on a client; `since` stands in for a slug drawn without one.
  */
 export function takings({ slugs, crows }: Thieves): readonly Taking[] {
   const eaten = slugs.flatMap((slug) => {

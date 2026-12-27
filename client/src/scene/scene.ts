@@ -619,7 +619,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       }
       for (const slug of frame.slugs) {
         const tile = slug.act === "eat" ? tileAt(slug) : null;
-        // The meal only reaches here when the slug changes act, so the time spent eating since counts too.
+        // The meal comes with every tick of it; the time spent eating stands in for a slug drawn without one.
         if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
       }
       bonds.update(frame.tiles, seconds);
