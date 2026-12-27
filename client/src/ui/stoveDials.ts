@@ -64,9 +64,9 @@ export function cardFor(dish: DishId | null, { stage, label }: Dial): string {
     case "cooking":
       return `${name} is cooking, done in ${label}`;
     case "done":
-      return `${name} is done. Take it off before it burns`;
+      return `${name} is done. Take it off`;
     case "warning":
-      return `${name} is about to burn. Take it off now`;
+      return `${name} is about to burn!`;
     case "burnt":
       return `${name} burnt. The stove is free again`;
   }

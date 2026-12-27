@@ -3,7 +3,7 @@ import { BLUEPRINT_EFFECTS, CHOP_SECONDS, GEAR_EFFECTS, GLUE_TRAP, PADDOCK_FASTE
 import { BLUEPRINT_NAMES, GUARD_NAMES } from "../names";
 
 const percent = (share: number): number => Math.round(Math.abs(share - 1) * 100);
-const { barbedBleed, grumpy, markerShare, slowCooker, springStockMeters, watchmanSeconds } = BLUEPRINT_EFFECTS;
+const { barbedBleed, grumpy, markerShare, slowCooker, springStockMeters } = BLUEPRINT_EFFECTS;
 
 /** What each piece of land brings, in the one line its sign has room for. */
 export const LAND_BRINGS: Readonly<Record<LandId, string>> = {
@@ -21,19 +21,19 @@ export const LAND_SIGN_AT: Readonly<Record<LandId, string>> = {
   north: "at the north fence",
 };
 
-/** How each blueprint changes the thing that holds it, as the combat rules play it, with the numbers both sides keep. */
+/** How each blueprint changes the thing that holds it: a hover card, so one line of at most eight words each, like all below. */
 export const BLUEPRINT_DOES: Readonly<Record<BlueprintId, string>> = {
   twinBolts: "Two bolts in a narrow fan.",
-  barbed: `Hit enemies bleed ${barbedBleed.perSecond} a second for ${barbedBleed.seconds} s.`,
-  sticky: "Clings to the enemy it lands on and bursts inside its armor.",
+  barbed: `Hit enemies bleed for ${barbedBleed.seconds} s.`,
+  sticky: "Sticks on and bursts inside the armor.",
   triple: "Three smaller bursts in a row.",
-  slugShot: "One heavy ball with a bolt's reach, straight through armor.",
-  springStock: `Each shot throws you back ${springStockMeters} m: a dodge for free.`,
+  slugShot: "One heavy ball, straight through armor.",
+  springStock: `Each shot throws you back ${springStockMeters} m.`,
   rapid: "Twice as fast, half the reach.",
-  marker: `Enemies you hit take ${percent(markerShare)}% more from your partner.`,
-  watchman: `Marks crows for ${watchmanSeconds} s, not shooting: every hit on them does more.`,
+  marker: `Your partner hits marked enemies ${percent(markerShare)}% harder.`,
+  watchman: "Marks crows so hits hurt more. Never shoots.",
   grumpy: `Short range, but shoves enemies back ${grumpy.push} m.`,
-  bigPot: "A stove cooks two dishes of a kind at once.",
+  bigPot: "A stove cooks two of a dish together.",
   slowCooker: `Nothing ever burns. Cooking takes ${percent(slowCooker)}% longer.`,
   rainBarrel: "Empty cans refill at any plot.",
   beehives: "Every tile counts as having one good neighbor.",
@@ -50,7 +50,7 @@ export const GEAR_DOES: Readonly<Record<GearId, string>> = {
 };
 
 export const GADGET_DOES: Readonly<Record<Gadget, string>> = {
-  glueTrap: `Slows whatever crosses it to a crawl. ${GLUE_TRAP.uses} uses.`,
+  glueTrap: `Slows whatever crosses it. ${GLUE_TRAP.uses} uses.`,
   shellWall: `A wall with ${SHELL_WALL.hp} health, not ${WALL.hp}.`,
 };
 

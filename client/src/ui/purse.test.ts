@@ -28,5 +28,5 @@ test("a long gap between frames does not overshoot", () => {
 
 test("a store's hover card says what it is for, and what its stars count once there are good or golden ones", () => {
   expect(storeCard("carrot", { good: 0, golden: 0 })).toBe("Carrots in store, for cooking and crafting");
-  expect(storeCard("tomato", { good: 2, golden: 1 })).toBe("Tomatoes in store, for cooking and crafting. The stars count 2 good and 1 golden, worth more in a dish");
+  expect(storeCard("tomato", { good: 2, golden: 1 })).toBe("Tomatoes in store: 2 good, 1 golden");
 });
