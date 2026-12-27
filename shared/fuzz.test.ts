@@ -350,7 +350,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A sticky shell clings only when a mortar shell lands within arm's reach of a pest: one farm in fifty at best. blueprints.test.ts covers it.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "stuck", ...notYet]);
+  // A glob jams a turret only when a spitter finds no player in reach: 2 farms in 120, measured. spitters.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "stuck", "jammed", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

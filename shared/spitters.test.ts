@@ -95,6 +95,7 @@ describe("the spitter", () => {
     const after = run(start, SPITTER.swellSeconds + SPITTER.flightSeconds + 0.2);
 
     expect(after.farm.structures[0]?.cooldown).toBeGreaterThan(SPITTER.jamSeconds - 0.5);
+    expect(after.events.filter((event) => event.type === "jammed")).toEqual([{ type: "jammed", turret: start.farm.structures[0]?.id }]);
   });
 
   test.each(["back", "hurt"] as const)("is ready to spit at once when it comes out of %s", (act) => {
