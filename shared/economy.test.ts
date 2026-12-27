@@ -87,14 +87,14 @@ describe("what the van pays", () => {
     const after = applyAction(late, 0, deliver);
 
     expect(after.farm.money).toBe(15);
-    expect(after.events).toContainEqual({ type: "delivered", slot: 0, dish: "soup", paid: 15 });
+    expect(after.events).toContainEqual({ type: "delivered", slot: 0, dish: "soup", paid: 15, worth: 15 });
   });
 
   test("early dishes wait in the crate and are not paid yet", () => {
     const after = applyAction(testWorld({ farm: { money: 0 }, one: soupInHand }), 0, deliver);
 
     expect(after.farm.money).toBe(0);
-    expect(after.events).toContainEqual({ type: "delivered", slot: 0, dish: "soup", paid: 0 });
+    expect(after.events).toContainEqual({ type: "delivered", slot: 0, dish: "soup", paid: 0, worth: DISHES.soup.price });
   });
 
   test("every raise adds a tenth to the base price", () => {

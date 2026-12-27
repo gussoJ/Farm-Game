@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { type Action, applyAction } from "./actions";
+import { NEW_BOOK, sum, withSkill } from "./book";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
 import { isInside, walk } from "./movement";
 import { encode, parseClientMessage } from "./protocol";
@@ -7,6 +8,7 @@ import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
+import { countTick } from "./stars";
 import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
@@ -38,7 +40,8 @@ import {
   LAND,
 } from "./tuning";
 
-const SEEDS = 50;
+/** 53, not 50: with the stars' pay in play, the first farm in which a boot finishes a pest is the 53rd. */
+const SEEDS = 53;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -259,9 +262,21 @@ function stuckSlugs({ farm, players }: World, lastMoved: Map<number, { readonly 
   });
 }
 
-/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves. */
+/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves, and get the book only when the phase changes. */
 const onTheWire = (view: View) =>
-  encode({ type: "welcome", slot: 0, view: { ...view, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }) } });
+  encode({ type: "welcome", slot: 0, view: { ...view, book: NEW_BOOK, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }) } });
+
+/** What must be true of the book after any tick. `beaten` holds every pest the rules said was killed so far. Returns what is wrong. */
+function bookProblems({ farm, events }: World, beaten: Set<number>): readonly string[] {
+  const twice = events.some((event) => event.type === "killed" && beaten.has(event.id));
+  for (const event of events) if (event.type === "killed") beaten.add(event.id);
+  const rules: Readonly<Record<string, boolean>> = {
+    "a pest was beaten twice": !twice,
+    "the book counts other pests than died": sum(farm.book.beaten) === beaten.size,
+    "more pests beaten with skill than beaten": withSkill(farm.book) <= sum(farm.book.beaten),
+  };
+  return Object.entries(rules).flatMap(([name, isFine]) => (isFine ? [] : [name]));
+}
 
 /** Ends a phase early. The van still gets to arrive, because the day skips to just before it. */
 function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
@@ -283,6 +298,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   let goals: readonly Point[] = [WELL, WORKBENCH];
   let ticksInPhase = 0;
   const lastMoved = new Map<number, { readonly x: number; readonly z: number; readonly tick: number }>();
+  const beaten = new Set<number>();
 
   for (let tick = 1; world.farm.day < lastDay; tick += 1) {
     if (tick > MOST_TICKS) throw new Error(`seed ${seed}: stuck in the ${world.farm.phase} of day ${world.farm.day}`);
@@ -302,17 +318,20 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
       }
     }
-    world = stepWorld(world, 1 / TICK_HZ);
+    const stepped = stepWorld(world, 1 / TICK_HZ);
+    // The book counts and the stars pay as on the server, which does both for every tick it publishes.
+    world = { ...stepped, farm: countTick(before.farm, stepped.events, stepped.farm) };
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
-    const problems = problemsOf(world);
+    const problems = [...problemsOf(world), ...bookProblems(world, beaten)];
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
     for (const event of world.events) seen.add(event.type);
 
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, JSON.parse(encode({ type: "snapshot", ...snapshot })) as Snapshot);
+    if (world.farm.phase !== before.farm.phase && JSON.stringify(view.book) !== JSON.stringify(world.farm.book)) throw new Error(`${where}: the client's book is old`);
     if (tick % 20 === 0) {
       // NaN never goes away by itself, so looking now and then is enough.
       if (!everyNumber([world.farm, world.players, world.shots]).every(Number.isFinite)) throw new Error(`${where}: a number is not finite`);
@@ -322,6 +341,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
     ticksInPhase = world.farm.phase === before.farm.phase ? ticksInPhase + 1 : 0;
     world = skipAhead({ ...world, events: [] }, ticksInPhase);
   }
+  if (world.farm.book.nights !== DAYS) throw new Error(`seed ${seed}: ${world.farm.book.nights} nights counted in ${DAYS} days`);
   return { world, seen };
 }
 

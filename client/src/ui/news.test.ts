@@ -24,7 +24,7 @@ describe("the van's arrival", () => {
 });
 
 describe("handing over a dish", () => {
-  const event = { type: "delivered", slot: 0, dish: "soup", paid: 0 } as const;
+  const event = { type: "delivered", slot: 0, dish: "soup", paid: 0, worth: 20 } as const;
 
   test("is news only when it completes the order", () => {
     expect(newsFor(event, viewWith({ crate: { ...NO_DISHES, soup: 1 } }), 0)).toMatchObject({ title: "Full order!" });

@@ -1,0 +1,75 @@
+import { expect, test } from "vitest";
+import { NEW_BOOK } from "./book";
+import { BLUEPRINTS, CROPS, DEFENSES, DISH_FROM_DAY, DISHES, GEAR, LAND, TECH, UNLOCK_PACE } from "./tuning";
+import { floodFrom, isMet, quietFrom, type Unlock, UNLOCKS } from "./unlocks";
+
+const row = (day: number, changes: Partial<Unlock> = {}): Unlock => ({ id: `pest.day${day}`, kind: "pest", day, phase: 5, ...changes });
+
+test("no six farm days in a row bring nothing new, up to the last day", () => {
+  expect(quietFrom(UNLOCKS)).toBeNull();
+});
+
+test("six days with nothing new are found, and where they start", () => {
+  expect(quietFrom([row(1), row(8), row(12)])).toBe(2);
+  expect(quietFrom([row(1), row(7), row(12)])).toBeNull();
+  expect(quietFrom([row(1), row(6)])).toBe(7);
+  expect(quietFrom([row(1), row(6), row(13)], 13)).toBe(7);
+});
+
+test("no three farm days in a row bring more than two new things", () => {
+  expect(floodFrom(UNLOCKS)).toBeNull();
+});
+
+test("three new things within three days are found, shop stock and what phases 1 to 4 brought not counted", () => {
+  expect(floodFrom([row(4), row(5), row(6), row(9)])).toBe(4);
+  expect(floodFrom([row(4), row(5), row(7)])).toBeNull();
+  expect(floodFrom([row(4), row(5), row(6, { stock: true })])).toBeNull();
+  expect(floodFrom([row(4), row(5), row(6, { phase: 4 })])).toBeNull();
+});
+
+test("every row has a name of its own, a day from 1 to the last day and a phase from 1 to 4 for now", () => {
+  const ids = UNLOCKS.map(({ id }) => id);
+
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const { id, kind, day, phase } of UNLOCKS) {
+    expect(id.startsWith(`${kind}.`), id).toBe(true);
+    expect(day >= 1 && day <= UNLOCK_PACE.lastDay, id).toBe(true);
+    expect(phase >= 1 && phase <= 4, id).toBe(true);
+  }
+});
+
+test("the table follows the rules' own days and lists what the shop sells as stock", () => {
+  expect(UNLOCKS.find(({ id }) => id === "dish.feast")).toMatchObject({ day: DISH_FROM_DAY.feast, first: "served.feast" });
+  expect(UNLOCKS.find(({ id }) => id === "elite.queen")).toMatchObject({ day: 10, first: "elite.queen" });
+  expect(UNLOCKS.filter(({ kind }) => kind === "blueprint")).toHaveLength(Object.keys(BLUEPRINTS).length);
+  expect(UNLOCKS.filter(({ kind }) => kind === "blueprint").every(({ stock }) => stock)).toBe(true);
+});
+
+test("every crop, plant, dish, tech, piece of land, blueprint and gear in the rules has its row", () => {
+  const ids = new Set(UNLOCKS.map(({ id }) => id));
+  const tables = { crop: CROPS, plant: DEFENSES, dish: DISHES, tech: TECH, land: LAND, blueprint: BLUEPRINTS, gear: GEAR };
+  const wanted = Object.entries(tables).flatMap(([kind, table]) => Object.keys(table).map((id) => `${kind}.${id}`));
+
+  expect(wanted.filter((id) => !ids.has(id as Unlock["id"]))).toEqual([]);
+});
+
+test("mushrooms are met once the woodland is bought, the crops the shop sells from the first day", () => {
+  const crop = (name: string) => UNLOCKS.find(({ id }) => id === `crop.${name}`);
+  const [carrot, mushroom] = [crop("carrot"), crop("mushroom")];
+  if (!carrot || !mushroom) throw new Error("rows missing");
+
+  expect(isMet(carrot, NEW_BOOK, 1)).toBe(true);
+  expect(isMet(mushroom, NEW_BOOK, 30)).toBe(false);
+  expect(isMet(mushroom, { ...NEW_BOOK, firsts: { "land.west": 8 } }, 8)).toBe(true);
+});
+
+test("a row with a first is met once that first is written down, any other from its day on", () => {
+  const crow = UNLOCKS.find(({ id }) => id === "pest.crow");
+  const squads = UNLOCKS.find(({ id }) => id === "squad.squads");
+  if (!crow || !squads) throw new Error("rows missing");
+
+  expect(isMet(crow, NEW_BOOK, 9)).toBe(false);
+  expect(isMet(crow, { ...NEW_BOOK, firsts: { "beaten.crow": 3 } }, 9)).toBe(true);
+  expect(isMet(squads, NEW_BOOK, squads.day - 1)).toBe(false);
+  expect(isMet(squads, NEW_BOOK, squads.day)).toBe(true);
+});

@@ -3,7 +3,8 @@ import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
-import { COMPOST_HEAP, DAY_SECONDS, GLUE_TRAP, KITCHEN, LAND, WELL, WORKBENCH } from "../../../shared/tuning";
+import { DAY_SECONDS, GLUE_TRAP, KITCHEN, LAND, WELL, WORKBENCH } from "../../../shared/tuning";
+import { TIPS } from "../tips";
 import { LESSONS, type Lesson, lessonFor, lessonIn, meetingFor, TELLING } from "./lessons";
 
 const young: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
@@ -163,10 +164,9 @@ describe("the bell", () => {
     expect(lesson({ farm: { ...gone, secondsLeft: DAY_SECONDS - 30 }, learned: everything(["bell"]) })).toBeNull();
   });
 
-  test("waits while there is still something to pick up or compost today", () => {
+  test("waits while there is still something to pick up today", () => {
     const find = { id: 1, kind: "branch", crop: "carrot", x: 2, z: 2 } as const;
     expect(lesson({ farm: { ...gone, finds: [find] }, learned: everything(["bell", "finds"]) })).toMatchObject({ lesson: "finds" });
-    expect(lesson({ farm: gone, learned: everything(["bell", "compost"]) })).toMatchObject({ lesson: "compost" });
   });
 
   test("is not taught to a player who has already voted", () => {
@@ -196,34 +196,29 @@ describe("lessons keep out of the way", () => {
 describe("the new farm work, after day 1", () => {
   const plain = { crops: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, order: { soup: 0, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 } };
   const later = (day: number, farm: Partial<Farm>, but: Lesson) => lesson({ learned: everything([but]), farm: { ...plain, day, ...farm } });
-  const tired: Tile = { ...EMPTY_TILE, soil: 0 };
 
   test("each waits for its day, and then for the moment it matters", () => {
     const find = { id: 1, kind: "mushrooms", crop: "carrot", x: 2, z: 2 } as const;
     expect(later(1, { finds: [find] }, "finds")).toMatchObject({ key: "E", at: { x: 2, z: 2 } });
     expect(later(1, {}, "finds")).toBeNull();
 
-    const tops = { byproducts: { carrot: 4, tomato: 0, pumpkin: 0, mushroom: 0 } };
-    expect(later(1, { byproducts: { carrot: 3, tomato: 0, pumpkin: 0, mushroom: 0 } }, "compost")).toBeNull();
-    expect(later(1, tops, "compost")).toMatchObject({ key: "E", at: COMPOST_HEAP });
+  });
 
-    expect(later(5, { tiles: [EMPTY_TILE] }, "soil")).toBeNull();
-    expect(later(5, { tiles: [tired] }, "soil")).toMatchObject({ lesson: "soil", at: tileCenter(0), text: "Tired soil. Compost it, or leave it empty a night" });
+  test("farming's finer points are a morning's tip and no lesson: soil, neighbors and compost", () => {
+    const told = TIPS.map(({ id }) => id);
 
-    const bothSeeds = { seeds: { ...NO_SEEDS, carrot: 2, tomato: 2 } };
-    expect(later(3, bothSeeds, "neighbors")).toBeNull();
-    expect(later(4, { seeds: { ...NO_SEEDS, carrot: 2 } }, "neighbors")).toBeNull();
-    expect(later(4, bothSeeds, "neighbors")).toMatchObject({ text: "Carrots grow better beside tomatoes" });
+    for (const point of ["soil", "neighbors", "compost"]) expect(LESSONS as readonly string[]).not.toContain(point);
+    for (const tip of ["sameCrop", "rest", "neighbors", "compost"]) expect(told).toContain(tip);
+    expect(lessonIn({ type: "composted", slot: 0 }, 0)).toBeNull();
+    expect(lessonIn({ type: "fed", slot: 0, tile: 1 }, 0)).toBeNull();
   });
 
   test("defensive seeds are pointed out once the farm has some", () => {
     expect(later(4, { seeds: { ...NO_SEEDS, marigold: 1 } }, "guards")).toMatchObject({ key: "1", text: "Marigold seeds are behind key 1 too" });
   });
 
-  test("compost and finds are learned by doing them", () => {
-    expect(lessonIn({ type: "composted", slot: 0 }, 0)).toBe("compost");
+  test("finds are learned by picking one up", () => {
     expect(lessonIn({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 }, 0)).toBe("finds");
-    expect(lessonIn({ type: "fed", slot: 0, tile: 1 }, 0)).toBe("soil");
   });
 });
 

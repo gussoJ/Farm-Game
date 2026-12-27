@@ -251,6 +251,10 @@
   #shop {
     padding: 12px;
   }
+  /* The page scrolls as one here, so the shop is as tall as its shelf: squeezed, its notices lay over the wares. */
+  #morning #shop {
+    min-height: auto;
+  }
   .pages {
     grid-template-rows: none;
   }

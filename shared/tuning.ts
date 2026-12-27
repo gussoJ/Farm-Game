@@ -138,9 +138,12 @@ export const KITCHEN = {
   ],
   crate: { x: 15.8, z: -9.6 },
 } as const;
+/** The notice board, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
+export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 /** Kinds of things that stand in the world for good. */
 export type ObstacleKind =
   | "well"
+  | "noticeBoard"
   | "kitchen"
   | "crate"
   | "workbench"
@@ -168,6 +171,8 @@ export const OBSTACLES = [
   { kind: "hay", x: 0, z: 3.5, halfWidth: 1, halfDepth: 0.5, stopsShots: true },
   { kind: "log", x: -12.8, z: 2.4, halfWidth: 1.3, halfDepth: 0.35, stopsShots: false },
   { kind: "pond", x: 12.6, z: 11.4, halfWidth: 1.6, halfDepth: 1.2, stopsShots: false },
+  // Two posts and a wall of planks between them, 2.6 meters wide: its papers face south, to the path. Its roof is above every head, so the box is the posts and planks.
+  { kind: "noticeBoard", ...NOTICE_BOARD, halfWidth: 1.3, halfDepth: 0.2, stopsShots: true },
 ] as const satisfies readonly Obstacle[];
 export interface Obstacle {
   readonly kind: ObstacleKind;
@@ -232,8 +237,6 @@ export const SOIL = {
 } as const;
 /** The heap beside the plots, between C and D, off the way from the house to the field. Not solid: players walk past and through it. */
 export const COMPOST_HEAP = { x: 0, z: 7.7 } as const;
-/** The notice board's signpost, where the path from the well meets the kitchen. Read within KITCHEN_REACH of it. */
-export const NOTICE_BOARD = { x: 2.9, z: -11 } as const;
 export const COMPOST = {
   /** Tops, vines or seeds that make one compost. One press of E puts in this many. */
   byproducts: 4,
@@ -474,8 +477,10 @@ export const SLOWED_SPEED = 0.45;
 
 // --- Pumpkin Walls ---
 export const WALL = {
-  /** Whole crops per wall. */
+  /** Whole crops for one go at the workbench. */
   cost: { pumpkin: 1 },
+  /** Walls one go at the workbench makes. */
+  perPumpkin: 3,
   hp: 100,
   /** Health one slug chews off each second. */
   chewDamage: 8,
@@ -1036,6 +1041,18 @@ export const SIEGE_HP = 1.1;
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
+
+// --- The book (phase 5) ---
+/** What a night's stars ask. Field: this share of the crops standing at nightfall may be lost, rounded down. Craft: this share of the players' own kills by boot or weak point. */
+export const STARS = { fieldLost: 0.1, craftShare: 1 / 3 } as const;
+/** What a night's stars pay at dawn: from `findFrom` stars one more find, from `materialFrom` also this many of one material. Never money. */
+export const STAR_PAY = { findFrom: 2, materialFrom: 3, materials: 1 } as const;
+/** A best that is a run (full orders, Field stars or three stars in a row) is announced in the morning only from a run this long. */
+export const BEST_NEWS = { runFrom: 3 } as const;
+/** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
+export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
+/** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
+export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 12, floodFromPhase: 5 } as const;
 
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */

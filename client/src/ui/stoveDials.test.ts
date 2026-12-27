@@ -58,8 +58,8 @@ test("the kitchen's dials and the barn's show apart, each only while its own sto
 
 test("each dial's hover card names the dish and says what to do about it", () => {
   expect(cardFor("soup", dialFor(pot(COOK_SECONDS - 4), false))).toBe("Carrot Soup is cooking, done in 4 s");
-  expect(cardFor("pie", dialFor(pot(COOK_SECONDS), false))).toBe("Pumpkin Pie is done. Take it off before it burns");
-  expect(cardFor("sauce", dialFor(pot(COOK_SECONDS + DONE_SECONDS + 1), false))).toBe("Tomato Sauce is about to burn. Take it off now");
+  expect(cardFor("pie", dialFor(pot(COOK_SECONDS), false))).toBe("Pumpkin Pie is done. Take it off");
+  expect(cardFor("sauce", dialFor(pot(COOK_SECONDS + DONE_SECONDS + 1), false))).toBe("Tomato Sauce is about to burn!");
   expect(cardFor("soup", dialFor(null, true))).toBe("Carrot Soup burnt. The stove is free again");
   expect(cardFor(null, dialFor(null, false))).toBe("This stove is free");
 });

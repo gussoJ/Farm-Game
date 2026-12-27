@@ -38,6 +38,7 @@
           <path style="fill: var(--petals, none); stroke: var(--won, currentColor)" d="m16 1 3.6 2.6 4.4-.4 1.8 4 4 1.9-.5 4.4L32 17l-2.7 3.5.5 4.4-4 1.9-1.8 4-4.4-.4L16 33l-3.6-2.6-4.4.4-1.8-4-4-1.9.5-4.4L0 17l2.7-3.5-.5-4.4 4-1.9 1.8-4 4.4.4z" transform="translate(1.6 0) scale(.9)" />
           <path style="fill: var(--star, none); stroke: none" d="m16 8.5 2.1 4.4 4.8.6-3.5 3.3.9 4.8-4.3-2.4-4.3 2.4.9-4.8-3.5-3.3 4.8-.6z" />
         </symbol>
+        <symbol id="i-star" viewBox="0 0 32 32"><path d="m16 3.2 3.9 8 8.8 1.2-6.4 6.2 1.6 8.7L16 23.1l-7.9 4.2 1.6-8.7-6.4-6.2 8.8-1.2z" /></symbol>
         <symbol id="i-smoke" viewBox="0 0 48 48">
           <path d="M14 44c-7 0-11-4-11-9 0-4 3-7 7-8-2-6 2-12 8-12 1-6 6-10 12-9 6 0 9 5 9 10 4 2 6 5 6 9 0 3-1 5-3 7 1 7-4 12-11 12z" />
         </symbol>
@@ -247,6 +248,7 @@
         <div class="pages">
           <div id="ledger">
             <h2 id="morning-title"></h2>
+            <button id="open-book" aria-label="Open the farm's book">Book</button>
             <section id="welcome" hidden>
               <h3>Each day</h3>
               <ol>
@@ -260,6 +262,16 @@
               <h3 id="today-title">Today's order</h3>
               <ul id="order-choices" role="radiogroup" aria-labelledby="today-title"></ul>
             </section>
+            <section id="night-stars" aria-labelledby="stars-title" hidden>
+              <h3 id="stars-title">Last night</h3>
+              <ol id="stars">
+                <li data-star="field"><svg aria-hidden="true"><use href="#i-star" /></svg><strong>Field <span class="got unseen"></span></strong><span class="why"></span></li>
+                <li data-star="standing"><svg aria-hidden="true"><use href="#i-star" /></svg><strong>Standing <span class="got unseen"></span></strong><span class="why"></span></li>
+                <li data-star="craft"><svg aria-hidden="true"><use href="#i-star" /></svg><strong>Craft <span class="got unseen"></span></strong><span class="why"></span></li>
+              </ol>
+              <p id="stars-pay" hidden><img alt="" /><span></span></p>
+            </section>
+            <button id="best-fell" hidden><svg aria-hidden="true"><use href="#i-rosette" /></svg><span></span><span class="unseen"> Opens the farm's book.</span></button>
             <section id="yesterday" hidden>
               <header>
                 <h3>Yesterday</h3>
@@ -302,6 +314,7 @@
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
               <p id="fields-now"><img src="/assets/icons/compost.png" alt="" /><span></span></p>
+              <p id="morning-tip" hidden><img alt="" /><span><strong>Tip: </strong><span class="words"></span></span></p>
             </div>
           </section>
         </div>
@@ -320,33 +333,80 @@
       <section id="board" class="sign" aria-labelledby="board-title" hidden>
         <header>
           <h2 id="board-title">Notice board</h2>
+          <div id="board-pages" class="shop-tabs" role="tablist" aria-label="Pages of the notice board">
+            <button role="tab" id="today-tab" aria-controls="board-today" aria-selected="true">Today</button>
+            <button role="tab" id="book-tab" aria-controls="board-book" aria-selected="false" tabindex="-1">Book</button>
+            <button role="tab" id="tips-tab" aria-controls="board-tips" aria-selected="false" tabindex="-1">Tips</button>
+          </div>
           <button id="board-close" aria-label="Close the notice board"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
         </header>
-        <section class="pinned">
-          <h3>Today's order</h3>
-          <p id="board-whose" hidden></p>
-          <ul id="board-lines" class="order-lines"></ul>
-          <p id="board-van"></p>
-        </section>
-        <section>
-          <h3>Tonight</h3>
-          <p id="board-night"></p>
-          <p id="board-from"></p>
-        </section>
-        <section>
-          <h3>The fields</h3>
-          <ul id="board-fields"></ul>
-        </section>
-        <section>
-          <h3>The shop</h3>
-          <p id="board-open"></p>
-          <ul id="board-shop"></ul>
-        </section>
-        <section>
-          <h3>Notices</h3>
-          <p id="board-none">News of the van and the workbench is pinned up here.</p>
-          <ol id="board-notices"></ol>
-        </section>
+        <div id="board-today" role="tabpanel" aria-labelledby="today-tab">
+          <section class="pinned">
+            <h3>Today's order</h3>
+            <p id="board-whose" hidden></p>
+            <ul id="board-lines" class="order-lines"></ul>
+            <p id="board-van"></p>
+          </section>
+          <section>
+            <h3>Tonight</h3>
+            <p id="board-night"></p>
+            <p id="board-from"></p>
+          </section>
+          <section>
+            <h3>The fields</h3>
+            <ul id="board-fields"></ul>
+          </section>
+          <section>
+            <h3>The shop</h3>
+            <p id="board-open"></p>
+            <ul id="board-shop"></ul>
+          </section>
+          <section>
+            <h3>Notices</h3>
+            <p id="board-none">News of the van and the workbench is pinned up here.</p>
+            <ol id="board-notices"></ol>
+          </section>
+        </div>
+        <div id="board-book" role="tabpanel" aria-labelledby="book-tab" hidden>
+          <div id="book-tabs" role="tablist" aria-label="The farm's book">
+            <button role="tab" id="book-farm-tab" aria-controls="book-farm" aria-selected="true">Farm</button>
+            <button role="tab" id="book-pests-tab" aria-controls="book-pests" aria-selected="false" tabindex="-1">Pests</button>
+            <button role="tab" id="book-field-tab" aria-controls="book-field" aria-selected="false" tabindex="-1">Field and kitchen</button>
+          </div>
+          <div id="book-farm" class="leaf" role="tabpanel" aria-labelledby="book-farm-tab" tabindex="0">
+            <section>
+              <h3>Bests</h3>
+              <ul id="book-bests"></ul>
+            </section>
+            <section>
+              <h3>Last night</h3>
+              <p id="book-no-night">The first night's stars are written here.</p>
+              <ul id="book-stars"></ul>
+            </section>
+            <section>
+              <h3>Counted so far</h3>
+              <ul id="book-counted"></ul>
+            </section>
+          </div>
+          <div id="book-pests" class="leaf" role="tabpanel" aria-labelledby="book-pests-tab" tabindex="0" hidden>
+            <ul id="book-pest-pages" class="entries"></ul>
+          </div>
+          <div id="book-field" class="leaf" role="tabpanel" aria-labelledby="book-field-tab" tabindex="0" hidden>
+            <section>
+              <h3>Crops</h3>
+              <ul id="book-crops" class="entries"></ul>
+            </section>
+            <section>
+              <h3>Dishes</h3>
+              <ul id="book-dishes" class="entries"></ul>
+            </section>
+            <section>
+              <h3>Blueprints and gear</h3>
+              <ul id="book-owned" class="entries"></ul>
+            </section>
+          </div>
+        </div>
+        <div id="board-tips" role="tabpanel" aria-labelledby="tips-tab" hidden></div>
       </section>
 
       <div id="partner-arrow" class="pointer" hidden>
@@ -384,7 +444,7 @@
         <svg class="toward" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" /></svg>
       </p>
       <p id="pick-count" class="world-sign" aria-live="polite"><span class="count"></span><span class="bonus"></span><span class="joy"></span></p>
-      <p id="tile-line" class="world-sign" aria-live="polite"><span class="clods" role="img"><i></i><i></i><i></i><i></i></span><span class="words"></span></p>
+      <p id="tile-line" class="world-sign" aria-live="polite"><span class="clods" role="img"><i></i><i></i><i></i><i></i></span><span class="mark"><img alt="" /></span><span class="words"></span></p>
       <p id="meeting" class="world-sign" role="alert"><strong></strong><span></span></p>
       <div id="bottom">
         <div id="body">
@@ -479,6 +539,11 @@
             <span id="lessons-state" aria-hidden="true"></span>
             <input id="lessons" type="checkbox" role="switch" aria-describedby="lessons-hint" />
             <p id="lessons-hint">On shows every lesson again, from the start.</p>
+          </div>
+          <div class="toggle">
+            <label for="morning-tips">Tips in the morning</label>
+            <span id="morning-tips-state" aria-hidden="true"></span>
+            <input id="morning-tips" type="checkbox" role="switch" />
           </div>
         </section>
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { NEW_BOOK } from "../../../shared/book";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_OUTFIT, type Outfit, seatFarm } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
@@ -72,6 +73,45 @@ describe("asking the rules as the second seat", () => {
 describe("without a connection", () => {
   beforeEach(fakeSockets);
   afterEach(restoreSockets);
+
+  test("the book comes with the welcome, and a newer one takes its place when the server sends it", () => {
+    fakeWindow();
+    const read = { ...NEW_BOOK, perfectDodges: 2 };
+    const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+    sockets[0]?.accept();
+    sockets[0]?.hear({ type: "welcome", slot: 0, view: view({ book: read }) });
+    expect(client.view()?.book).toEqual(read);
+
+    sockets[0]?.hear({ type: "snapshot", tick: 2, events: [{ type: "perfectDodge", slot: 0 }] });
+    expect(client.view()?.book).toEqual(read);
+
+    sockets[0]?.hear({ type: "snapshot", tick: 3, slow: { book: { ...read, perfectDodges: 3, nights: 1 } } });
+    expect(client.view()?.book).toMatchObject({ perfectDodges: 3, nights: 1 });
+  });
+
+  test("a welcome from the game's version before the book gives an empty book, so the morning sign still draws", () => {
+    fakeWindow();
+    const { book: _, ...old } = view({});
+    const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+    sockets[0]?.accept();
+
+    sockets[0]?.hear({ type: "welcome", slot: 0, view: old as ReturnType<typeof view> });
+
+    expect(client.view()?.book).toEqual(NEW_BOOK);
+  });
+
+  test("a thornbush sown and a find taken reach the view one at a time", () => {
+    fakeWindow();
+    const find = { id: 4, kind: "branch", crop: "carrot", x: 1, z: 1 } as const;
+    const bush = { id: 9, square: 300, grown: 0, uses: 5 };
+    const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+    sockets[0]?.accept();
+    sockets[0]?.hear({ type: "welcome", slot: 0, view: view({ finds: [find] }) });
+
+    sockets[0]?.hear({ type: "snapshot", tick: 2, thorns: [bush], findsGone: [find.id] });
+
+    expect(client.view()).toMatchObject({ thorns: [bush], finds: [] });
+  });
 
   test("the clock and the stoves stop, so nothing seems to burn, and run on after rejoining", () => {
     fakeWindow();

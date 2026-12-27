@@ -1,7 +1,7 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
-import { BLUNDERBUSS, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL } from "../../../shared/tuning";
+import { BLUNDERBUSS, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
 import { canMakeGadget } from "../../../shared/workshop";
 import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
 import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
@@ -43,7 +43,7 @@ function improvement(weapon: CraftedWeapon, level: number): string {
 }
 
 function gainOf({ weapons }: View, recipe: Recipe): string {
-  if (recipe === "wall") return "Slugs have to chew through it. Crows fly over.";
+  if (recipe === "wall") return `${WALL.perPumpkin} walls from one pumpkin. Slugs have to chew through them. Crows fly over.`;
   return weapons[recipe] === 0 ? firstLevel(recipe) : improvement(recipe, weapons[recipe]);
 }
 

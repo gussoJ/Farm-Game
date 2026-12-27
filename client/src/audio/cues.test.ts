@@ -49,12 +49,12 @@ test("wells, boards, stoves and the crate sound from where they stand", () => {
   expect(first({ type: "refilled", slot: 0 }, at(WELL.x)).pan).toBeCloseTo(0);
   expect(first({ type: "chopped", slot: 0, dish: "soup" }, at(KITCHEN.board.x)).pan).toBeCloseTo(0);
   expect(first({ type: "taken", slot: 0, stove: 1, dish: "soup" }, at(KITCHEN.stoves[1].x)).pan).toBeCloseTo(0);
-  expect(first({ type: "delivered", slot: 0, dish: "soup", paid: 0 }, at(KITCHEN.crate.x)).pan).toBeCloseTo(0);
+  expect(first({ type: "delivered", slot: 0, dish: "soup", paid: 0, worth: 20 }, at(KITCHEN.crate.x)).pan).toBeCloseTo(0);
 });
 
 test("coins are heard only when money comes in", () => {
-  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 0 })).toEqual(["delivered"]);
-  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 14 })).toEqual(["delivered", "coins"]);
+  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 0, worth: 20 })).toEqual(["delivered"]);
+  expect(names({ type: "delivered", slot: 1, dish: "soup", paid: 14, worth: 14 })).toEqual(["delivered", "coins"]);
   expect(names({ type: "vanArrived", paid: 0, tip: 0 })).toEqual(["vanArrived"]);
   expect(names({ type: "vanArrived", paid: 60, tip: 0 })).toEqual(["vanArrived", "coins"]);
 });

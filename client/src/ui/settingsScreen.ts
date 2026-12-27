@@ -2,6 +2,7 @@ import type { Quality, SettingsStore } from "../settings";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
 import { openScreen } from "./screen";
+import { tipMemory } from "./tipMemory";
 
 const QUALITIES: readonly Quality[] = ["low", "medium", "high"];
 
@@ -78,6 +79,7 @@ export function createSettingsScreen({ settings, onToggle, onLeave }: Options) {
   bindVolume("effects", settings);
   bindShake(settings);
   bindLessons();
+  bindTips();
   bindQuality(settings);
   return {
     /** Tells the screen which farm is open, or null on the title. */
@@ -115,6 +117,22 @@ function bindLessons(): void {
     draw();
   });
   element("#settings", HTMLDialogElement).addEventListener("toggle", draw);
+  draw();
+}
+
+/** The morning's tip. Kept with the tips themselves, in this browser, as the lessons are. */
+function bindTips(): void {
+  const toggle = element("#morning-tips", HTMLInputElement);
+  const state = element("#morning-tips-state", HTMLElement);
+  const memory = tipMemory();
+  const draw = () => {
+    toggle.checked = memory.isOn();
+    setText(state, toggle.checked ? "On" : "Off");
+  };
+  toggle.addEventListener("change", () => {
+    memory.setOn(toggle.checked);
+    draw();
+  });
   draw();
 }
 

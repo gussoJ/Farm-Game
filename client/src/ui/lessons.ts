@@ -3,19 +3,19 @@ import { isOrderMet, vanIsHere } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
-import { type CropId, type DefenseId, distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
+import { type DefenseId, distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
-import { COMPOST, COMPOST_HEAP, DEFENSES, KITCHEN, LAND, LIKES, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
+import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { canMakeGadget } from "../../../shared/workshop";
 import { LAND_IDS } from "../../../shared/world";
-import { BUILD_NAMES, CROP_NAMES, DISH_NAMES, GUARD_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
+import { BUILD_NAMES, DISH_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
 import { GADGETS, suggestRecipe, underWay } from "../recipe";
 import { stovesOf } from "./showing";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
-export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "compost", "guards", "soil", "neighbors", "land", "clear", "materials", "gadget"] as const;
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
 /** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
@@ -32,17 +32,13 @@ export interface LessonContext {
   readonly learned: ReadonlySet<string>;
 }
 
-/** Phase 3's lessons: finds and compost fill day 1 once the order is done, the rest come later, each only once it matters. */
-const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4, neighbors: 4, soil: 5 };
+/**
+ * Lessons that wait for a later day. What must be learned in the moment is a lesson; farming's finer points
+ * (soil, neighbors, compost) are a morning's tip, in ../tips.ts.
+ */
+const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
-export const TELLING: readonly Lesson[] = ["guards", "neighbors", "materials", "land", "gadget"];
-
-const cropsName = (crop: CropId): string => CROP_NAMES[crop].many.replace(/^./, (first) => first.toUpperCase());
-
-/** A crop and the neighbor it likes, both with seeds at hand. */
-function likedPair({ seeds }: View): readonly [CropId, CropId | DefenseId] | null {
-  return (Object.entries(LIKES) as [CropId, CropId | DefenseId][]).find(([crop, liked]) => seeds[crop] > 0 && seeds[liked] > 0) ?? null;
-}
+export const TELLING: readonly Lesson[] = ["guards", "materials", "land", "gadget"];
 
 /** Closer than this, an enemy is worth dodging, in meters. */
 const DODGE_CLOSE = 3;
@@ -124,21 +120,9 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     const find = nearest(self, view.finds);
     return view.phase === "day" && find ? line("finds", "E", "Something lies here today", spot(find)) : null;
   },
-  compost: (view) =>
-    view.phase === "day" && Object.values(view.byproducts).some((count) => count >= COMPOST.byproducts)
-      ? line("compost", "E", "Turn spare tops into compost here", spot(COMPOST_HEAP))
-      : null,
   guards(view) {
     const guard = (Object.keys(DEFENSES) as DefenseId[]).find((kind) => view.seeds[kind] > 0);
     return view.phase === "day" && guard ? line("guards", "1", `${SEED_NAMES[guard]} seeds are behind key 1 too`) : null;
-  },
-  soil(view, self) {
-    const tired = nearestTile(view, self, (tile) => tile.soil === 0 && tile.crop === null && !tile.guard);
-    return view.phase === "day" && tired ? line("soil", "1", "Tired soil. Compost it, or leave it empty a night", tired) : null;
-  },
-  neighbors(view) {
-    const pair = likedPair(view);
-    return view.phase === "day" && pair ? line("neighbors", "1", `${cropsName(pair[0])} grow better beside ${pair[1] in GUARD_NAMES ? GUARD_NAMES[pair[1] as DefenseId] : CROP_NAMES[pair[1] as CropId].many}`) : null;
   },
   land(view) {
     const land = LAND_IDS.find((id) => !view.land[id] && view.money >= LAND[id].price);
@@ -163,7 +147,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
 };
 
 /** Urgent ones first, then the story of day 1. The vote for night last, so it never cuts short what is left to learn today. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "compost", "guards", "soil", "neighbors", "land", "clear", "materials", "gadget", "bell"];
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "guards", "land", "clear", "materials", "gadget", "bell"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
@@ -189,9 +173,7 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   shot: "shoot",
   rolled: "dodge",
   pinged: "ping",
-  composted: "compost",
   found: "finds",
-  fed: "soil",
   clearedTile: "clear",
   madeGadget: "gadget",
 };
@@ -218,7 +200,8 @@ export interface Meeting {
   readonly warning: string;
 }
 
-const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
+/** What each kind is called and the one thing to know about it. The book keeps these lines. */
+export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
   slug: { name: "Slug", warning: "Lunges when it rears up" },
   crow: { name: "Crow", warning: "Dives at the red ring" },
   beetle: { name: "Beetle", warning: "Its back is soft" },

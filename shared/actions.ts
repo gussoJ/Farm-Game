@@ -138,7 +138,9 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
   const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
   const angle = Math.atan2(at.z - player.z, at.x - player.x);
   const marks = { poise: 0, weak: false, armored: false };
-  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: "killed", enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
+  // A beetle with more health than the boot takes gets up again, and the book counts what this says.
+  const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
   const change = {
     hp: Math.min(PLAYER_MAX_HP, player.hp + FINISH.hp),
     stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),

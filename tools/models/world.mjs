@@ -14,6 +14,11 @@ export const worldProps = [
 const bale = (size, length, at, turn = 0) => tub("Hay", "Wood", [size, length, size], [at[0] + length / 2, at[1] + size / 2, at[2]], [0, turn, 90]);
 /** A wheel standing on its rim, facing along z. */
 const wheel = (size, [x, y, z]) => [disc("DarkWood", size, 0.1, [x, y + size / 2, z - 0.05], [90, 0, 0]), disc("Wood", size * 0.3, 0.16, [x, y + size / 2, z - 0.08], [90, 0, 0])];
+/** A flat sheet standing up, facing along z, rolled by some degrees. The post is notched, so it takes two, one upside down. */
+function sheet(color, size, [x, y, z], roll = 0) {
+  const angle = (roll * Math.PI) / 180;
+  return [plank(color, size, [x, y, z], [0, 0, roll]), plank(color, size, [x - Math.sin(angle) * size[1], y + Math.cos(angle) * size[1], z], [180, 0, -roll])];
+}
 const stone = (size, at, lean) => ({ from: "Rock_1", colors: { Rock: "Rock" }, size, at, lean });
 const reed = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "DarkGreen" }, size, at, lean });
 
@@ -99,6 +104,23 @@ export const world = {
     plank("Cream", [0.7, 0.16, 0.04], [0.3, 1.62, 0], [0, 10, 0]),
     plank("Cream", [0.62, 0.15, 0.04], [-0.26, 1.4, 0], [0, -30, 0]),
     plank("Cream", [0.56, 0.14, 0.04], [0.2, 1.18, 0.05], [0, 80, 0]),
+  ],
+  // The notice board by the kitchen: two posts, a wall of planks at reading height under a small roof, and what is pinned to it.
+  NoticeBoard: [
+    ...[-1.14, 1.14].map((x) => post("Wood", [0.15, 2.02, 0.15], [x, 0, 0])),
+    // A dark sheet behind the planks, so no grass shows between them.
+    ...sheet("DarkWood", [2.2, 1.08, 0.04], [0, 0.82, -0.03]),
+    ...[0, 1, 2, 3].map((row) => plank(row % 2 ? "Wood" : "LightWood", [2.2, 0.25, 0.06], [0, 0.84 + row * 0.26, 0], [0, 0, row % 2 ? 0.5 : -0.4])),
+    ...[0.77, 1.88].map((y) => plank("DarkWood", [2.4, 0.08, 0.1], [0, y, 0])),
+    // The roof: two boards that meet in a ridge, a little wider than the posts.
+    ...[-1, 1].flatMap((side) => sheet("Red", [2.7, 0.06, 0.38], [0, 1.98, side * 0.14]).map((board) => ({ ...board, lean: [board.lean[0] + side * 30, 0, 0] }))),
+    // Today's order, a notice, a note, and the farm's book in its red cover.
+    ...sheet("Cream", [0.44, 0.58, 0.02], [-0.7, 1.06, 0.045], 2),
+    ...sheet("Cream", [0.4, 0.3, 0.02], [-0.12, 1.42, 0.045], -5),
+    ...sheet("Gold", [0.24, 0.22, 0.02], [-0.2, 1.0, 0.045], 6),
+    ...sheet("Red", [0.46, 0.6, 0.04], [0.62, 1.04, 0.05], -2),
+    ...sheet("Cream", [0.36, 0.5, 0.03], [0.63, 1.09, 0.08], -2),
+    ...[[-0.72, 1.58], [-0.1, 1.67], [-0.22, 1.18]].map(([x, y]) => disc("Red", 0.06, 0.03, [x, y, 0.06], [90, 0, 0])),
   ],
   // Two round bales with a third on top: cover in the middle of the farm, 2 by 1 meters.
   HayBales: [

@@ -1,9 +1,12 @@
 import { vanHasLeft } from "../../../shared/bell";
+import { fallen } from "../../../shared/book";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
 import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
+import { createBook } from "./book";
+import { type BookTab, PAGE_FIRSTS } from "./bookPages";
 import { CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
@@ -17,8 +20,10 @@ import { createOrderLines } from "./orderCard";
 import { customerOrder } from "./orderChoice";
 import { upgradeFor } from "./shop";
 import { clockText } from "./sky";
+import { createTabs } from "./tabs";
+import { tipsPage } from "./tipsPage";
 
-/** The signpost west of the counter (see scene/dressing.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
+/** The board west of the counter (see SOLIDS in scene/layout.ts). Over twice KITCHEN_REACH from the cutting board, so one E never both chops and reads. */
 export const BOARD_AT: Point = NOTICE_BOARD;
 
 /** Mornings have their own sign, and full hands belong to the kitchen. */
@@ -137,34 +142,150 @@ function createPanel() {
   };
 }
 
+/** Where the panel was opened: at the board's post, or from the morning sign, where it holds the book alone. */
+export type Reading = "post" | "morning" | null;
+
+/** The book opened in the morning stays until the day begins. At the post it closes as the board always did. */
+export function stillReading(reading: Reading, view: View, self: Player, hpBefore: number): Reading {
+  if (reading === "morning") return view.phase === "morning" ? reading : null;
+  return reading === "post" && staysOpen(view, self, hpBefore) ? reading : null;
+}
+
+/** The book's tab that holds yesterday's news: the bests' own for a best that fell, else the one with the newest page a first brought. Null: no news. */
+export function bookNewsTab({ book, day }: Pick<View, "book" | "day">): BookTab | null {
+  if (fallen(book, day).length > 0) return "farm";
+  // A first is written after the ones before it, so yesterday's last is the newest.
+  const tabs = Object.entries(book.firsts).flatMap(([first, on]) => (on === day - 1 ? [PAGE_FIRSTS.get(first)] : []));
+  return tabs.findLast((tab) => tab !== undefined) ?? null;
+}
+
+/** Whether the book holds something from yesterday: a best that fell, or a first that brought a page. */
+export const bookHasNews = (view: Pick<View, "book" | "day">): boolean => bookNewsTab(view) !== null;
+
+/** The Book button's name: its dot is only seen, so the name says the same. */
+export const bookButtonName = (hasNews: boolean): string => `Open the farm's book${hasNews ? ", news inside" : ""}`;
+
+/** Which of `count` things Tab goes to next. A focus outside them (-1) comes in at the nearer end. */
+export function nextFocus(count: number, current: number, backwards: boolean): number {
+  if (current < 0) return backwards ? count - 1 : 0;
+  return (current + (backwards ? count - 1 : 1)) % count;
+}
+
+/** Keeps the keyboard inside the open panel, and gives the focus back to where it was. */
+function createFocus(board: HTMLElement) {
+  let cameFrom: Element | null = null;
+  const stops = (): HTMLElement[] => [...board.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((each) => each.tabIndex === 0 && each.offsetParent !== null);
+  return {
+    take(): void {
+      cameFrom = document.activeElement;
+      // The chosen tab of the innermost row showing: the book's own in the morning, the board's pages at the post.
+      stops().findLast((each) => each.ariaSelected === "true")?.focus({ preventScroll: true });
+    },
+    giveBack(): void {
+      if (cameFrom instanceof HTMLElement && cameFrom !== document.body && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
+      else if (document.activeElement instanceof HTMLElement && board.contains(document.activeElement)) document.activeElement.blur();
+      cameFrom = null;
+    },
+    step(backwards: boolean): void {
+      const all = stops();
+      all[nextFocus(all.length, all.indexOf(document.activeElement as HTMLElement), backwards)]?.focus();
+    },
+  };
+}
+
+/** The morning sign's two ways in to the book: its Book button and the line for a fallen best. Gives back the switch of the button's dot. */
+function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => void) {
+  const openBook = element("#open-book", HTMLButtonElement);
+  openBook.addEventListener("click", onBook, { signal });
+  element("#best-fell", HTMLButtonElement).addEventListener("click", onBests, { signal });
+  return onChange<boolean>((hasNews) => {
+    openBook.classList.toggle("has-news", hasNews);
+    openBook.ariaLabel = bookButtonName(hasNews);
+  });
+}
+
 /**
- * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by.
- * E opens and closes it; Esc, the close button, walking away or a fight close it. The farm goes on around it.
+ * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by, and the farm's book
+ * as one more page. E opens and closes it; Esc, the close button, walking away or a fight close it. The farm goes on around it.
  */
 export function createBoard(signal: AbortSignal) {
   const board = element("#board", HTMLElement);
+  const morning = element("#morning", HTMLElement);
+  const pages = element("#board-pages", HTMLElement);
+  const title = element("#board-title", HTMLElement);
   const drawPanel = createPanel();
+  const drawBook = createBook();
+  const focus = createFocus(board);
+  let page = "";
+  createTabs("#board-pages", (id) => {
+    page = id;
+    // Built when the page is turned to, so a tip read this morning is on it.
+    if (id === "tips-tab") element("#board-tips", HTMLElement).replaceChildren(tipsPage());
+  });
   let canRead = false;
-  let isOpen = false;
+  let reading: Reading = null;
   let hpBefore = 0;
+  // The day the book was last opened from the morning sign: its dot is gone for that morning.
+  let readOn = 0;
   window.addEventListener("keydown", (event) => {
-    if (event.repeat || isTyping(event) || document.querySelector("dialog[open]")) return;
-    if (event.code === "KeyE" && (canRead || isOpen)) isOpen = !isOpen;
-    if (event.code !== "Escape" || !isOpen) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (event.code === "Tab" && reading) {
+      // Tab stays among the panel's own buttons, and the HUD must not take it to fold the order.
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      focus.step(event.shiftKey);
+      return;
+    }
+    if (event.repeat || isTyping(event)) return;
+    if (event.code === "KeyE" && (canRead || reading)) reading = reading ? null : "post";
+    if (event.code !== "Escape" || !reading) return;
     // Esc closes the board first, and only a second one opens the settings.
     event.stopImmediatePropagation();
     event.preventDefault();
-    isOpen = false;
+    reading = null;
   }, { signal, capture: true });
   element("#board-close", HTMLButtonElement).addEventListener("click", () => {
-    isOpen = false;
+    reading = null;
   }, { signal });
+  // The tab yesterday's news stands on, while the Book button's dot is lit.
+  let newsTab: BookTab | null = null;
+  // The morning sign's own button shows the book alone, in front of that sign, on its news if it has any; the line for a fallen best opens it where the bests are.
+  const markNews = createWaysIn(signal, () => {
+    if (!reading && newsTab) element(`#book-${newsTab}-tab`, HTMLButtonElement).click();
+    reading = reading ? null : "morning";
+  }, () => {
+    element("#book-farm-tab", HTMLButtonElement).click();
+    reading = "morning";
+  });
+
+  /** Shows the panel as it was opened: at the post on today's page, in the morning as the book alone. */
+  const open = (): void => {
+    const bookOnly = reading === "morning";
+    pages.hidden = bookOnly;
+    board.dataset["over"] = bookOnly ? "morning" : "farm";
+    setText(title, bookOnly ? "The farm's book" : "Notice board");
+    element(bookOnly ? "#book-tab" : "#today-tab", HTMLButtonElement).click();
+    board.hidden = false;
+    focus.take();
+    // The dimmed sign behind the book takes no click and no focus. After the focus is taken, which remembers the sign's button.
+    morning.inert = bookOnly;
+  };
 
   return (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
     canRead = canReadBoard(view, self);
-    if (!staysOpen(view, self, hpBefore)) isOpen = false;
+    reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
-    if (board.hidden === isOpen) board.hidden = !isOpen;
-    if (isOpen) drawPanel(view, secondsLeft, notices);
+    if (reading === "morning") readOn = view.day;
+    newsTab = view.phase === "morning" && readOn !== view.day ? bookNewsTab(view) : null;
+    markNews(newsTab !== null);
+    if (board.hidden && reading) open();
+    if (!board.hidden && !reading) {
+      board.hidden = true;
+      morning.inert = false;
+      focus.giveBack();
+    }
+    if (!reading) return;
+    if (page === "book-tab") drawBook(view);
+    else if (page === "today-tab") drawPanel(view, secondsLeft, notices);
   };
 }

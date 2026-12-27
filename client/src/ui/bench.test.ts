@@ -17,6 +17,13 @@ describe("the workbench", () => {
     expect(wall).toMatchObject({ have: "2 to place", possible: false });
   });
 
+  test("says how many walls one pumpkin gives", () => {
+    const wall = cards().find(({ recipe }) => recipe === "wall");
+
+    expect(wall?.gain).toBe("3 walls from one pumpkin. Slugs have to chew through them. Crows fly over.");
+    expect(wall?.needs).toEqual([{ crop: "pumpkin", count: 1, have: 0 }]);
+  });
+
   test("names the ammo of a new weapon", () => {
     const [crossbow, mortar, blunderbuss] = cards();
 

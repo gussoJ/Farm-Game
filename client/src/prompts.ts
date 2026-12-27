@@ -198,7 +198,8 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   const cost = craftCost(view, recipe);
   if (!cost) return hint(`The ${name} is as good as it gets`);
   if (!canAfford(view, recipe)) return { ...hint(`${name} needs ${listCrops(cost)}`), at: WORKBENCH };
-  return { ...tap(`${level > 0 ? `Improve the ${name}` : `Make a ${name}`} for ${listCrops(cost)}`), at: WORKBENCH };
+  const what = recipe === "wall" ? `Make ${WALL.perPumpkin} ${name}s` : level > 0 ? `Improve the ${name}` : `Make a ${name}`;
+  return { ...tap(`${what} for ${listCrops(cost)}`), at: WORKBENCH };
 }
 
 const CHORES: ReadonlySet<Interaction["kind"]> = new Set(["harvest", "refill", "compost", "uproot", "find"]);

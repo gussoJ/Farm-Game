@@ -16,6 +16,7 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
+import { countTick } from "../../shared/stars";
 import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
@@ -89,8 +90,8 @@ export class FarmServer extends Server<Env> {
     const save = await this.ctx.storage.get<Save>(SAVE_KEY);
     if (!save) return;
     const farm = upgradeFarm(save.farm);
-    // Keeps the old save, so the game can go back to its previous version without losing farms.
-    if (farm !== save.farm) await this.ctx.storage.put(`save-before-version-${farm.version}`, save);
+    // Keeps the old save, so the game can go back to its previous version without losing farms. Only when the version rose: a farm of this version that opening changed would take the old save's place.
+    if ((save.farm as { readonly version?: unknown }).version !== farm.version) await this.ctx.storage.put(`save-before-version-${farm.version}`, save);
     // Nobody is here to hold E after a restart, so a grip saved mid-pick must not pick by itself.
     this.world = { farm: { ...farm, pickers: [] }, players: [], shots: [], events: [] };
     this.seats = save.seats;
@@ -208,12 +209,13 @@ export class FarmServer extends Server<Env> {
   private change(next: World): void {
     // What someone held or suffered belongs to the phase they left in.
     if (this.published?.farm.phase !== next.farm.phase) this.away.clear();
-    const snapshot = this.published && diff(this.published, next, this.tickCount);
+    const told = this.published ? counted(this.published, next) : next;
+    const snapshot = this.published && diff(this.published, told, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
       for (const [id, { slot }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(message);
     }
-    this.world = { ...next, events: [] };
+    this.world = { ...told, events: [] };
     this.published = this.world;
   }
 
@@ -270,6 +272,12 @@ export class FarmServer extends Server<Env> {
     this.loopAt = undefined;
     this.save();
   }
+}
+
+/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid. */
+function counted(before: World, next: World): World {
+  const farm = countTick(before.farm, next.events, next.farm);
+  return farm === next.farm ? next : { ...next, farm };
 }
 
 function countMessage(session: Session, now: number): number {

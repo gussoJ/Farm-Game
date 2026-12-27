@@ -79,8 +79,9 @@ export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2E
     case "killed": {
       if (event.enemy !== "beetle" && event.enemy !== "spitter") return null;
       const { enemy, id, angle, x, z } = event;
-      if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored };
+      // Any blow ends the boot's claim: a beetle it left standing dies later like any other.
       const finished = finishing.delete(id);
+      if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored };
       return { type: "felled", enemy, id, angle, x, z, finished };
     }
     case "finish":

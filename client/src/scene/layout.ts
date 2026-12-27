@@ -1,7 +1,7 @@
 // Where the art of the farm and the land around it goes, for whatever land is owned: worn paths, the models that stand for the rules' obstacles, the fence and its lanterns. Pure data, no drawing.
 import type { Box } from "../../../shared/movement";
 import type { LandId, Point } from "../../../shared/state";
-import { BARN as BARN_CORNER, KITCHEN, LAND, type ObstacleKind, TILE_SIZE, WELL, WINDMILL, WORKBENCH } from "../../../shared/tuning";
+import { BARN as BARN_CORNER, KITCHEN, LAND, NOTICE_BOARD, type ObstacleKind, TILE_SIZE, WELL, WINDMILL, WORKBENCH } from "../../../shared/tuning";
 import { entranceById, type EntranceId, entrancesFor, fenceFor, HOME_ONLY, LAND_IDS, landKey, type Owned, PLOTS } from "../../../shared/world";
 
 export interface Placement extends Point {
@@ -155,6 +155,8 @@ export interface Solid extends Placement {
   readonly kind: ObstacleKind;
   readonly model: string;
   readonly size: readonly [number, number, number];
+  /** Never drawn see-through. For something read from close in front, where the hole around the player would eat it. */
+  readonly whole?: boolean;
 }
 
 /** What the player sees where the rules put something solid. Sizes are the art's footprint: width (x), height, depth (z). */
@@ -165,6 +167,9 @@ export const SOLIDS: readonly Solid[] = [
   { kind: "hay", model: "HayBales", x: 0, z: 3.5, turn: 0, size: [2.02, 1.66, 1.0] },
   { kind: "log", model: "WoodLog", x: -12.8, z: 2.4, turn: Math.PI / 2, size: [0.7, 0.72, 2.6] },
   { kind: "pond", model: "Pond", x: 12.6, z: 11.4, turn: 0, size: [3.2, 1.0, 2.4] },
+  // The notice board faces south, to the path from the well. Its roof reaches a little past its posts and planks.
+  // It is open below the planks, so whoever stands behind it still shows.
+  { kind: "noticeBoard", model: "NoticeBoard", x: NOTICE_BOARD.x, z: NOTICE_BOARD.z, turn: 0, scale: 1, size: [2.7, 2.13, 0.67], whole: true },
   // The cart's shafts and its lost wheel lie flat in the grass; its body is what stands in the way.
   { kind: "cart", model: "Cart", x: 13, z: 20.3, turn: 0, scale: 1.1, size: [2.3, 1.05, 1.44] },
   { kind: "stump", model: "TreeStump_Moss", x: -20.9, z: -9.05, turn: 0, scale: 0.9, size: [1.1, 0.56, 0.93] },

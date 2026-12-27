@@ -1,14 +1,17 @@
+import { type Best, type BestName, fallen } from "../../../shared/book";
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
-import type { CropId, DishId, Player } from "../../../shared/state";
+import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
-import { countCrops, DISH_NAMES } from "../names";
+import { countCrops, CROP_NAMES, DISH_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
 import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
+import { createMorningTip } from "./morningTip";
 import { createOrderChoice } from "./orderChoice";
 import { reachLine } from "./reach";
 import { createShop, type Purchase } from "./shop";
+import { createStars } from "./stars";
 import { createStreak } from "./streak";
 
 type Options = Parameters<typeof createShop>[0] & {
@@ -47,6 +50,33 @@ export function fieldsNow({ tiles }: Pick<View, "tiles">): string | null {
   const tired = tiles.filter((tile) => tile.soil === 0).length;
   if (tired === 0) return null;
   return tired === 1 ? "1 tile is tired" : `${tired} tiles are tired`;
+}
+
+/** "pumpkin.golden" as a player says it: a golden pumpkin. A plain one has no quality to name. */
+function cropSaid(what = ""): string {
+  const [crop = "", quality = "normal"] = what.split(".");
+  const names: Readonly<Record<string, { readonly one: string }>> = CROP_NAMES;
+  return `a ${quality === "normal" ? "" : `${quality} `}${names[crop]?.one ?? "crop"}`;
+}
+
+const dishSaid = (what = ""): string => (DISH_NAMES as Readonly<Record<string, string>>)[what] ?? "dish";
+
+/** What each best says the morning after it fell. */
+const BEST_LINES: Readonly<Record<BestName, (best: Best) => string>> = {
+  van: ({ value }) => `the van paid ${value}`,
+  orderStreak: ({ value }) => `${value} full orders in a row`,
+  pests: ({ value }) => `${value} pests in one night`,
+  cleanRun: ({ value }) => `${value} nights in a row with the Field star`,
+  threeStarRun: ({ value }) => `${value} three-star nights in a row`,
+  dish: ({ value, what }) => `a ${dishSaid(what)} sold for ${Math.round(value)}`,
+  crop: ({ what }) => `${cropSaid(what)} picked`,
+};
+
+/** One line for a best that fell yesterday. If more than one did, the first in the book's order; the rest are in the book. */
+export function bestFell({ book, day }: Pick<View, "book" | "day">): string | null {
+  const [name] = fallen(book, day);
+  const best = name && book.bests[name];
+  return name && best ? `New best: ${BEST_LINES[name](best)}.` : null;
 }
 
 /** A line of news that is only there while it has something to say. */
@@ -117,9 +147,12 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawCrowsSoon = createNotice("#crows-soon");
   const drawFields = createNotice("#fields-now");
   const drawReach = createNotice("#reach");
+  const drawBest = createNotice("#best-fell");
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
+  const drawStars = createStars();
+  const tip = createMorningTip();
   const drawOrder = createOrderChoice(onChooseOrder);
   const drawWho = createWho();
   const shop = createShop(shopping);
@@ -134,12 +167,19 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     bought: (event: Purchase, players: View["players"]): void => {
       shop.bought(event, players);
     },
+    /** Notes what tomorrow's tip may be about. */
+    react: (event: GameEvent, self: Slot): void => {
+      tip.react(event, self);
+    },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";
       if (sign.hidden) return;
       isReady = self.ready;
       setText(title, `Day ${view.day}`);
+      drawStars(view);
+      tip.update(view);
       drawYesterday(view);
+      drawBest(bestFell(view));
       drawOrder(view);
       drawDishSoon(dishSoon(view));
       drawCrowsSoon(crowsSoon(view));

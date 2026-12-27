@@ -23,11 +23,11 @@ export function fineLabel(crop: CropId, count: number, { good, golden }: Fine): 
   return [`${count} ${CROP_NAMES[crop][count === 1 ? "one" : "many"]}`, good > 0 && `${good} good`, golden > 0 && `${golden} golden`].filter(Boolean).join(", ");
 }
 
-/** A store's hover card: "Tomatoes in store, for cooking and crafting. The stars count 2 good and 1 golden, worth more in a dish". */
+/** A store's hover card, one line: "Tomatoes in store: 2 good, 1 golden". What fine crops are worth is a morning's tip. */
 export function storeCard(crop: CropId, { good, golden }: Fine): string {
   const name = CROP_NAMES[crop].many;
-  const card = `${name[0]?.toUpperCase() ?? ""}${name.slice(1)} in store, for cooking and crafting`;
-  return good + golden > 0 ? `${card}. The stars count ${good} good and ${golden} golden, worth more in a dish` : card;
+  const store = `${name[0]?.toUpperCase() ?? ""}${name.slice(1)} in store`;
+  return good + golden > 0 ? `${store}: ${good} good, ${golden} golden` : `${store}, for cooking and crafting`;
 }
 
 /** The money, and the crops in store. Both belong to the farm, not to one player. */

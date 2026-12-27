@@ -8,11 +8,15 @@ import { BUILT_IN_M3 } from "./builtInM3";
 import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "./savedInP3";
+import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "./savedInP4";
+import { NEW_BOOK, NEW_NIGHT, starsOf } from "./book";
+import { count } from "./counting";
+import { stepWorld } from "./simulation";
 import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_4_START } from "./state";
 import { zoneOfTile } from "./world";
 import { inStock } from "./structures";
 import { run, testWorld } from "./testWorld";
-import { SOIL, TILE_COUNT } from "./tuning";
+import { SOIL, TICK_HZ, TILE_COUNT } from "./tuning";
 
 const away = { x: 11, z: 11 };
 /** Both seats' ammunition together, which an upgrade shares out but never changes. */
@@ -29,7 +33,7 @@ describe("a farm saved in phase 3", () => {
 
   test("keeps everything it had, in the middle of its day", () => {
     const { day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random } = old;
-    expect(farm).toMatchObject({ version: 6, day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random });
+    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random });
     expect(farm).toMatchObject({ weapons: old.weapons, tech: old.tech, report: old.report });
     expect(farm.seeds).toEqual({ ...old.seeds, mushroom: 0 });
     expect(farm.crops).toEqual({ ...old.crops, mushroom: 0 });
@@ -60,7 +64,7 @@ describe("a farm saved in phase 3", () => {
   });
 
   test("plays on: the next tick of its day runs", () => {
-    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(6);
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
   });
 });
 
@@ -68,9 +72,9 @@ describe("a farm saved at night by the live game, phase 3", () => {
   const farm = upgradeFarm(SAVED_IN_P3_AT_NIGHT);
   const old = SAVED_IN_P3_AT_NIGHT;
 
-  test("opens as version 6 in the middle of the same night, with its enemies and the plan for the rest", () => {
+  test("opens as version 7 in the middle of the same night, with its enemies and the plan for the rest", () => {
     const { day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random } = old;
-    expect(farm).toMatchObject({ version: 6, day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random });
+    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random });
   });
 
   test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
@@ -79,11 +83,117 @@ describe("a farm saved at night by the live game, phase 3", () => {
     expect(farm.outfit).toEqual(NO_OUTFIT);
   });
 
+  test("counts its night from the crops standing now and the one its report says was eaten", () => {
+    expect(farm.book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1, swarm: true });
+  });
+
   test("plays on through the rest of its night", () => {
     const later = run(testWorld({ farm, one: away, two: away }), 3);
-    expect(later.farm).toMatchObject({ version: 6, phase: "night" });
+    expect(later.farm).toMatchObject({ version: 7, phase: "night" });
     expect(later.farm.tonight?.countdown).toBeLessThan(old.tonight.countdown);
   });
+});
+
+describe("a farm saved by day by the live game, phase 4", () => {
+  const farm = upgradeFarm(SAVED_IN_P4);
+  const { version: _, ...old } = SAVED_IN_P4;
+
+  test("opens as version 7 with everything it had", () => {
+    expect(farm).toMatchObject({ ...old, version: 7 });
+  });
+
+  test("has lived through a night for every day before this one", () => {
+    expect(farm.book.nights).toBe(old.day - 1);
+  });
+
+  test("gets a first, dated today, for every weapon, tech, piece of land, blueprint and gear either seat owns and everything standing", () => {
+    const names = [
+      ...["weapon.crossbow", "weapon.blunderbuss", "weapon.mortar", "tech.quickStove", "tech.turret", "tech.bigCan", "land.south"],
+      ...["blueprint.watchman", "blueprint.rapid", "blueprint.sticky", "gear.light", "gear.medic", "built.wall", "built.shellWall", "built.turret"],
+    ];
+
+    expect(farm.book.firsts).toEqual(Object.fromEntries(names.map((name) => [name, old.day])));
+  });
+
+  test("counts nothing the save cannot prove", () => {
+    const { nights, firsts, ...rest } = NEW_BOOK;
+
+    expect(farm.book).toMatchObject(rest);
+  });
+
+  test("plays on, and reads back as it is once saved again", () => {
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
+    expect(upgradeFarm(JSON.parse(JSON.stringify(farm)))).toEqual(farm);
+    expect(upgradeFarm(farm)).toBe(farm);
+  });
+});
+
+describe("a farm saved in the middle of a night by the live game, phase 4", () => {
+  const farm = upgradeFarm(SAVED_IN_P4_AT_NIGHT);
+  const { version: _, ...old } = SAVED_IN_P4_AT_NIGHT;
+
+  test("opens as version 7 in the same night, with its enemies and the plan for the rest", () => {
+    expect(farm).toMatchObject({ ...old, version: 7 });
+  });
+
+  test("has not lived through this night yet, and counts it from the crops standing now and the one its report says was eaten", () => {
+    expect(farm.book.nights).toBe(old.day - 1);
+    expect(farm.book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1 });
+    expect(farm.book.lastNight).toBeNull();
+  });
+
+  test("with nothing eaten yet, counts only the crops standing", () => {
+    const whole = upgradeFarm({ ...SAVED_IN_P4_AT_NIGHT, report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 0 } });
+
+    expect(whole.book.night).toEqual({ ...NEW_NIGHT, crops: 3 });
+  });
+
+  test("with every crop already eaten, the night is no clean one on an empty field: all that stood is lost", () => {
+    const bare = { ...SAVED_IN_P4_AT_NIGHT, tiles: SAVED_IN_P4_AT_NIGHT.tiles.map((tile) => ({ ...tile, crop: null })), report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 4 } };
+
+    const { night } = upgradeFarm(bare).book;
+
+    expect(night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 4 });
+    expect(starsOf(night).field).toMatchObject({ earned: false, lost: 4 });
+  });
+
+  test("counts a trampled crop as lost too, as the morning does", () => {
+    const trodden = upgradeFarm({ ...SAVED_IN_P4_AT_NIGHT, report: { ...SAVED_IN_P4_AT_NIGHT.report, eaten: 1, trampled: 2 } });
+
+    expect(trodden.book.night).toEqual({ ...NEW_NIGHT, crops: 6, lost: 3 });
+  });
+
+  test("plays on to the morning, and the night it was saved in is counted once", () => {
+    let world = testWorld({ farm, one: away, two: away });
+    for (let tick = 0; tick < 200 * TICK_HZ && world.farm.phase === "night"; tick += 1) {
+      const published = { ...world, events: [] };
+      const next = stepWorld(published, 1 / TICK_HZ);
+      world = { ...next, farm: { ...next.farm, book: count(next.farm.book, next.events, published.farm, next.farm) } };
+    }
+
+    expect(world.farm).toMatchObject({ phase: "morning", day: old.day + 1 });
+    expect(world.farm.book.nights).toBe(old.day);
+    expect(world.farm.book.lastNight).toMatchObject({ crops: 4, downs: 0 });
+    expect(world.farm.book.lastNight?.lost).toBeGreaterThanOrEqual(1);
+  });
+});
+
+test("a farm saved in the middle of a swarm night says so in its night, so the morning can say its slugs did not count", () => {
+  const cut = { ...SAVED_IN_P4_AT_NIGHT, tonight: { ...SAVED_IN_P4_AT_NIGHT.tonight, kind: "swarm" } };
+
+  expect(upgradeFarm(cut).book.night).toEqual({ ...NEW_NIGHT, crops: 4, lost: 1, swarm: true });
+});
+
+test("a farm saved by day counts no night, whatever its report still says of the last one", () => {
+  const stale = upgradeFarm({ ...SAVED_IN_P4, report: { ...SAVED_IN_P4.report, eaten: 2, trampled: 1 } });
+
+  expect(stale.book.night).toEqual(NEW_NIGHT);
+});
+
+test("an older farm gets its book too: a night for every day before this one", () => {
+  expect(upgradeFarm(SAVED_IN_P3).book).toMatchObject({ nights: SAVED_IN_P3.day - 1, firsts: { "weapon.crossbow": SAVED_IN_P3.day, "built.turret": SAVED_IN_P3.day } });
+  // Saved at night in milestone 3, it wakes up the next morning: that night is over.
+  expect(upgradeFarm(SAVED_IN_M3).book.nights).toBe(SAVED_IN_M3.day);
 });
 
 test("only the east field starts overgrown", () => {
@@ -96,7 +206,7 @@ describe("a farm saved in phase 1", () => {
 
   test("keeps everything it had, in the middle of its day", () => {
     const { day, phase, secondsLeft, money, crops, byproducts, order, crate, structures, walls, nextId, random } = SAVED_IN_P1;
-    expect(farm).toMatchObject({ version: 6, day, phase, secondsLeft, money, crops, order, crate, structures, walls, nextId, random });
+    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, money, crops, order, crate, structures, walls, nextId, random });
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
     expect(farm.stoves[0]).toEqual(SAVED_IN_P1.stoves[0]);
   });
@@ -119,10 +229,10 @@ describe("a farm saved in phase 1", () => {
   });
 
   test("plays on: the next tick of its day runs", () => {
-    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(6);
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
   });
 
-  test("a version 6 farm is read back as it is", () => {
+  test("a current farm is read back as it is", () => {
     expect(upgradeFarm(farm)).toBe(farm);
   });
 });
@@ -132,7 +242,7 @@ describe("a farm saved in milestone 3", () => {
 
   test("keeps its day count, money, crops, weapons, tech and streak", () => {
     const { raises, streak, money, seeds, crops, byproducts, weapons, tech } = SAVED_IN_M3;
-    expect(farm).toMatchObject({ version: 6, raises, streak, money, seeds, crops, weapons, tech });
+    expect(farm).toMatchObject({ version: 7, raises, streak, money, seeds, crops, weapons, tech });
     expect([farm.outfit, farm.second.outfit]).toEqual([NO_OUTFIT, NO_OUTFIT]);
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
   });
@@ -183,7 +293,7 @@ test("a farm saved in milestone 1 keeps everything it had, and wakes up the next
   const farm = upgradeFarm(SAVED_IN_M1);
 
   expect(farm).toMatchObject({
-    version: 6,
+    version: 7,
     day: 6,
     phase: "morning",
     seeds: { carrot: 7, tomato: 0, pumpkin: 0, mushroom: 0 },
@@ -199,7 +309,7 @@ test("a farm saved in milestone 2 keeps its money, raises and streak, and starts
   const farm = upgradeFarm(SAVED_IN_M2);
 
   expect(farm).toMatchObject({
-    version: 6,
+    version: 7,
     day: SAVED_IN_M2.day + 1,
     money: SAVED_IN_M2.money,
     raises: SAVED_IN_M2.raises,
@@ -264,7 +374,7 @@ describe("weapons and ammunition saved as the whole farm's", () => {
   ])("%s: both seats own the farm's weapons and levels, and share its ammunition, an odd one to the first seat", (_, saved) => {
     const farm = upgradeFarm(saved);
 
-    expect(farm.version).toBe(6);
+    expect(farm.version).toBe(7);
     expect(farm.weapons).toEqual({ blunderbuss: 0, ...saved.weapons });
     expect(farm.second.weapons).toEqual(farm.weapons);
     expect(farm.tech).toEqual(saved.tech);
