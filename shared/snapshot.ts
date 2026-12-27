@@ -1,4 +1,4 @@
-import type { Beetle, Crow, EliteId, EntranceId, Farm, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Tile, World } from "./state";
+import type { Beetle, Crow, EliteId, EntranceId, Farm, Find, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Thorn, Tile, World } from "./state";
 import { PHASE_4_START } from "./state";
 import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
@@ -69,8 +69,6 @@ type Header = Pick<
   | "fine"
   | "compost"
   | "branches"
-  | "finds"
-  | "thorns"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -92,6 +90,8 @@ export interface View extends Header, Slow {
   readonly tick: number;
   readonly tiles: readonly Tile[];
   readonly structures: readonly Structure[];
+  readonly thorns: readonly Thorn[];
+  readonly finds: readonly Find[];
   readonly slugs: readonly Slug[];
   readonly crows: readonly Crow[];
   readonly beetles: readonly Beetle[];
@@ -115,6 +115,11 @@ export interface Snapshot {
   readonly tiles?: readonly (readonly [index: number, tile: Tile])[];
   readonly structures?: readonly Structure[];
   readonly structuresGone?: readonly number[];
+  /** Thornbushes and finds are sent like structures: the ones that changed, and the ids of those that went. */
+  readonly thorns?: readonly Thorn[];
+  readonly thornsGone?: readonly number[];
+  readonly finds?: readonly Find[];
+  readonly findsGone?: readonly number[];
   /** The slow parts that are due, each whole. */
   readonly slow?: Partial<Slow>;
   readonly slugs?: readonly Slug[];
@@ -140,11 +145,11 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
-  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, finds, thorns } = farm;
+  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches, finds, thorns },
+    ...{ fine, compost, branches },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -160,8 +165,8 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 
 /** Everything, as a player who joins gets it: every slow part is in here, and none is ever in the header. */
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, slugs, crows, beetles, spitters, lobs, patches, book } = world.farm;
-  return { ...header(world.farm), book, tick, tiles, structures, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, book } = world.farm;
+  return { ...header(world.farm), book, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
 }
 
 /** The slow parts to send now: one that waits for the phase goes whole when it changes, any other when its own object changed. */
@@ -175,7 +180,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "finds", "thorns"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
@@ -260,6 +265,8 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     tile === before.farm.tiles[index] ? [] : [[index, tile] as const],
   );
   const structures = changes(before.farm.structures, after.farm.structures, byId);
+  const thorns = changes(before.farm.thorns, after.farm.thorns, byId);
+  const finds = changes(before.farm.finds, after.farm.finds, byId);
   const slow = slowChanges(before.farm, after.farm);
   const slugs = changes(before.farm.slugs, after.farm.slugs, byId);
   const crows = changes(before.farm.crows, after.farm.crows, byId);
@@ -280,6 +287,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(tiles.length > 0 && { tiles }),
     ...(structures.changed.length > 0 && { structures: structures.changed }),
     ...(structures.gone.length > 0 && { structuresGone: structures.gone }),
+    ...(thorns.changed.length > 0 && { thorns: thorns.changed }),
+    ...(thorns.gone.length > 0 && { thornsGone: thorns.gone }),
+    ...(finds.changed.length > 0 && { finds: finds.changed }),
+    ...(finds.gone.length > 0 && { findsGone: finds.gone }),
     ...(Object.keys(slow).length > 0 && { slow }),
     ...(slugMoves.whole.length > 0 && { slugs: slugMoves.whole }),
     ...(slugs.gone.length > 0 && { slugsGone: slugs.gone }),
@@ -344,6 +355,8 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     tick: snapshot.tick,
     tiles: snapshot.tiles ? view.tiles.map((tile, index) => changedTiles.get(index) ?? tile) : view.tiles,
     structures: merge(view.structures, snapshot.structures, snapshot.structuresGone, byId),
+    thorns: merge(view.thorns, snapshot.thorns, snapshot.thornsGone, byId),
+    finds: merge(view.finds, snapshot.finds, snapshot.findsGone, byId),
     slugs: merge(move(view.slugs, snapshot), snapshot.slugs, snapshot.slugsGone, byId),
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
     beetles: merge(move(view.beetles, snapshot), snapshot.beetles, snapshot.beetlesGone, byId),
