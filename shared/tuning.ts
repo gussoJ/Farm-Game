@@ -582,8 +582,8 @@ export const BLUEPRINT_EFFECTS = {
   springStockEarly: 0.2,
   /** Grumpy turret: range and push, in meters. */
   grumpy: { range: 3.5, push: 1.2 },
-  /** Sticky: meters from where a shell lands within which it clings to an enemy, and seconds until it bursts there, inside any armor, on the soft part. */
-  sticky: { reach: 1.2, seconds: 0.8 },
+  /** Sticky: meters from where a shell lands within which it clings to an enemy, more than a bolt and a burst's edge shove it together, and seconds until it bursts there, inside any armor, on the soft part. */
+  sticky: { reach: 1.5, seconds: 0.8 },
   /** Triple: three shells in a row along the aim, this many meters apart, each this share of the damage and poise. */
   tripleShare: 0.45,
   tripleGap: 1.2,

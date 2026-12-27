@@ -6,7 +6,7 @@ import { stepCombat } from "./combat";
 import { squareAt, squareCenter } from "./field";
 import { type BlueprintId, type Farm, type GameEvent, isWeaponHolder, NO_OUTFIT, NOTHING_FITTED, type Player, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TIMING, TURRET, WEAK_DAMAGE } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUEPRINTS, BLUNDERBUSS, CROSSBOW, CROW, GEAR_EFFECTS, KNOCKBACK, MORTAR, PLAYER_MAX_HP, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, SLUG, TICK_HZ, TIMING, TURRET, WEAK_DAMAGE } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -138,6 +138,10 @@ describe("the mortar's blueprints", () => {
     const thrown = (after.farm.slugs[0]?.x ?? 0) - host.x;
     expect(thrown).toBeGreaterThan(0);
     expect(thrown).toBeLessThan(BLUEPRINT_EFFECTS.sticky.reach);
+  });
+
+  test("sticky: a partner's bolt and the burst before it do not shove the host out of the next shell's reach", () => {
+    expect(BLUEPRINT_EFFECTS.sticky.reach).toBeGreaterThan(KNOCKBACK.bolt + KNOCKBACK.edge);
   });
 
   test("sticky: a shell that lands on nobody bursts at once", () => {
