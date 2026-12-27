@@ -30,9 +30,9 @@ import {
   WAVES,
 } from "./tuning";
 
-const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"];
+export const KINDS: readonly NightKind[] = ["swarm", "pincer", "raid", "hunt", "siege"];
 /** The first three nights teach one thing each. */
-const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
+export const FIRST_KINDS: readonly NightKind[] = ["swarm", "pincer", "raid"];
 export const ENTRANCE_IDS: readonly EntranceId[] = ENTRANCES.map(({ id }) => id);
 
 /** A random pick, and the random state after it. */
