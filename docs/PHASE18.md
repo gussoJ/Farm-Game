@@ -1,6 +1,6 @@
 # Phase 18: the home base and the portal
 
-Built on phases 5, 17 and 8, and built fifth in the order, right before phase 19 (the order is in `docs/ROADMAP.md`). Its parts come from the owner's words of 2026-12-21 (`docs/handoff/playtest-2026-12-21.md`): the night the defenses win alone, the portal, and one home base that keeps levelling up. The owner answered the five questions in section 4 of that file on 2026-12-26: keep the defaults. Every rule here names the default it rests on. This phase is two days of agent work, and it is the most expensive phase to undo (section 10). Numbers are starting values in `shared/tuning.ts`.
+Built on phases 5, 17 and 8, and built sixth in the order, right before phase 19 (the order is in `docs/ROADMAP.md`). Its parts come from the owner's words of 2026-12-21 (`docs/handoff/playtest-2026-12-21.md`): the night the defenses win alone, the portal, and one home base that keeps levelling up. The owner answered the five questions in section 4 of that file on 2026-12-26: keep the defaults. Every rule here names the default it rests on. This phase is two days of agent work, and it is the most expensive phase to undo (section 10). Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** the morning after its defenses first win a night alone, a pair can say why the stones woke; it goes through within two rounds; and when it comes home the farm is as it left it, to the last seed.
 

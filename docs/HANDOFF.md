@@ -308,11 +308,11 @@ What is left of step 5, in order:
 1. The three readers that have not run: `.handoff/workflows/read-the-plans.js` with `args` `["owner", "code", "agree"]` (the owner's words; the code; whether the documents agree). Then one repair of what holds, by whoever has read all of it. Known already: `docs/PHASE17.md` and phase 5's build both take thornbushes out of the snapshot's header; phase 5 comes first, so phase 17 should only say it is done.
 2. Commit, write "the roadmap is checked" into `docs/PROGRESS.md`, tick 5c2 and 5d, set "Now at" to step 6, push `roadmap`.
 3. Then, before phase 5: in the `phase-4` worktree bring in the documents as step 2f does (`git merge --no-ff roadmap`, documents only), push `phase-4`, and make the worktrees `phase-5`, `p5-stars` and `p5-book` from it. Phase 5's build is saved as `.handoff/workflows/build-phase-5.js`. Tell its first builder one thing the plan now says: a night on which the players killed no pest earns no Craft star. Phase 5 has a fourth step since 2026-12-26 (a tip each morning and less to read while planting, section 8 of its plan); the saved workflow gives it to the builder of the stars, who owns the morning screen.
-4. The owner's wishes of 2026-12-26 (`docs/handoff/playtest-2026-12-26.md`) are all plan, none built: four are steps 4 and 5 of phase 5, three are in phase 16. A builder was started on three of them by mistake and stopped; the branches `p4-play` and `p4-board` stand at the tip of `phase-4` with nothing committed (`p4-play` has a few uncommitted test edits). Leave them; the saved phase 5 workflow builds those wishes on a branch of its own, `p5-wishes`, so make that worktree too.
+4. The owner's wishes of 2026-12-26 (`docs/handoff/playtest-2026-12-26.md`) are all plan, none built: five are steps 4 and 5 of phase 5, three are in phase 16, and seven are a new phase 21 (fights that hit back), built right after phase 5. A builder was started on three of them by mistake and stopped; the branches `p4-play` and `p4-board` stand at the tip of `phase-4` with nothing committed (`p4-play` has a few uncommitted test edits). Leave them; the saved phase 5 workflow builds those wishes on a branch of its own, `p5-wishes`, so make that worktree too.
 
 ### Step 6. Phases 5 to 15, and 16 to 20 from the owner's play-test of 2026-12-21
 
-In the order `docs/ROADMAP.md` gives: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15. Phase 14 (seasons) is built only after the owner says yes. Phase 18 is built to the five defaults, which the owner kept on 2026-12-26 (section 8). Every phase goes through the same recipe:
+In the order `docs/ROADMAP.md` gives: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15. Phase 14 (seasons) is built only after the owner says yes. Phase 18 is built to the five defaults, which the owner kept on 2026-12-26 (section 8). Every phase goes through the same recipe:
 
 - [ ] Read `docs/PHASEn.md` whole, and the rows about it in `docs/ROADMAP.md`. Both are in the main folder. A new code branch does not have them, so give agents their full paths.
 - [ ] Make the branch `phase-n` from the branch of the last release, in a new worktree.
@@ -326,7 +326,7 @@ In the order `docs/ROADMAP.md` gives: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12,
 ## 5. Decided already. Do not reopen.
 
 * Phases 1 and 2 ship together, because a play-test of phase 1 alone found fights too passive.
-* Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
+* (Changed by the owner on 2026-12-26: players take too little damage. Phase 21 tunes danger again; the two lines below hold only until it is built.) Night tuning is finished. The first night of each kind of squad is smaller, as a lesson. Squads are lesson size up to day 5, one member more on day 6, full size from day 7. Pincers bring 0.8 times the slugs and their late side goes for the crops.
 * Health lost does not have to climb from day 5 to day 10. Making enemies tougher by numbers is against the owner's guide; crops lost already climb.
 * The Seed Shooter never runs out. The other weapons use only what was harvested.
 * Own things (owner, 2026-12-18): what lies in the stores or stands on the farm is shared; weapons, weapon levels, ammunition, water and anything bought or crafted to carry belong to one player. It goes into save version 4.
@@ -334,7 +334,7 @@ In the order `docs/ROADMAP.md` gives: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12,
 * "Ready for night" from both players ends the day at once. Sprinting is free by day. "Quiet now" is gone.
 * Money plus three materials (slime, feathers, shell), in every place. Two equipment slots. No upkeep on anything already earned.
 * Changed by the owner on 2026-12-21, and decided now: turrets may win a night alone from about round 20, not before; nothing built is refused for its number, the next one costs more; the farmer has a skill tree and looks; there are other places through a portal, each the size of the home farm, and one home base that is never reset. `docs/ROADMAP.md` and `docs/PHASE16.md` to `docs/PHASE20.md` have it.
-* The order all phases are built in: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after the owner's yes. The reasons are in `docs/ROADMAP.md`.
+* The order all phases are built in: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after the owner's yes. The reasons are in `docs/ROADMAP.md`.
 * Art is the Quaternius family. The owner chose the music.
 * The fixes for the six review areas are merged as they are; the readers of step 1c are the check on them.
 

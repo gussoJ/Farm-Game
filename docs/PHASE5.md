@@ -83,7 +83,7 @@ Counting starts here. The owner was asked on 2026-12-20 whether the counters mig
 2. **Stars:** the three stars in the morning and their pay.
 3. **The book:** the three tabs and the grey shapes, as a page of the notice board.
 4. **A tip each morning, and a quieter field** (section 8).
-5. **Three wishes from the play-test** (section 9). They need none of steps 1 to 4 and can be built beside them.
+5. **Four wishes from the play-test** (section 9). They need none of steps 1 to 4 and can be built beside them.
 
 ## 7. Not in phase 5
 
@@ -111,11 +111,11 @@ Added on 2026-12-26 from the owner's words (`docs/handoff/playtest-2026-12-26.md
 * **Not in this step:** tips during a fight or over the field by day; a tutorial screen; pop-ups that must be clicked away; advice that depends on what the partner did wrong.
 * For the owner to check, because it is a matter of taste: before and after pictures of planting a row and of each hover card, and the list of tips.
 
-## 9. Three wishes from the play-test
+## 9. Four wishes from the play-test
 
 Added on 2026-12-26 from the owner's words (`docs/handoff/playtest-2026-12-26.md`). They are in this phase because it is the next one built, it rebuilds what is on screen (section 8) and the notice board (section 3), and its Field star counts what crows take.
 
 * **No red lane for a slug's lunge or leap.** "Get rid of the red indicator for slugs dashing, keep the rest." The lane drawn by `slugWarning` in `client/src/scene/telegraph.ts` goes, for every slug. The slug still rears up before it strikes, so the attack is still seen coming. Every other warning on the ground stays as it is: the beetle's lane and ring, the crow's line and ring, the Queen's marks, the spitter's and the mortar's landing rings. A lesson or first-meeting line that tells a player to watch a slug's red lane is reworded to what is still there to see.
 * **Crows pick at random.** "All the birds dive for one plant so change it so that they randomly pick a new one after every dive and when they come in and it has to be random and different from another bird." Today every crow that takes its turn goes for the crop worth most (`mostValuable` in `shared/crows.ts`). New rule: a crow chooses among the tiles that hold a crop, each as likely as the next, with the farm's random number, when it comes in to mark and again after every dive, whatever ended the dive. It never chooses the crop it went for last, and never one another crow has as its target, while another crop is left; with one crop left it may take that one. The Magpie Queen keeps her three marks on the best crops: she is an elite with a pattern of her own. `mostValuable` stays, for phase 8's harvester pest. Tests: over many seeds two crows never hold one target while two crops stand; a crow scared off a crop comes back for another; every crop of a small field gets chosen; the same farm and seed choose the same crop.
 * **The notice board is a real board, and bigger.** "Make the bulletin board an actual board and so bigger." It is the prop `Signpost` at `NOTICE_BOARD` today (`client/src/scene/dressing.ts`). A new prop `NoticeBoard` is put together from the CC0 packs' pieces: two posts, a wide plank board at reading height, a small roof, a few pinned papers; about 2.6 m wide and 2.2 m tall against the signpost's 0.9 by 1.9; one merged model, one draw call. It faces the path from the well. Its solid box fits the model. If it no longer fits at its place without standing on a path or in an enemy's way (the layout and route tests say), `NOTICE_BOARD` moves by as little as needed, and whatever an old farm has built on a square it now covers goes back into stock. Pictures by day and at night for the owner.
-
+* **Three walls from one pumpkin.** "Walls are too expensive, make one pumpkin get you a few walls." Crafting a wall costs one pumpkin today and gives one wall (`WALL.cost`). It gives three (`WALL.perPumpkin` 3). Nothing else about a wall changes, and the limit of 60 stays until phase 17 takes it away and makes later walls dearer.

@@ -1,6 +1,6 @@
 # Phase 8: pests with a point
 
-Built on phase 5, and built fourth in the order, after phases 16 and 17 and before phase 18 (the order is in `docs/ROADMAP.md`). The mole, the harvester pest, crossfire and passing a mushroom come from the earlier phase 5 plan; the loaded harvester, the bloated slug and the dig night come from `docs/LONGTERM.md`. Same rules as ever: every attack can be seen coming, and health stays modest. Numbers are starting values in `shared/tuning.ts`.
+Built on phase 5, and built fifth in the order, after phases 21, 16 and 17 and before phase 18 (the order is in `docs/ROADMAP.md`). The mole, the harvester pest, crossfire and passing a mushroom come from the earlier phase 5 plan; the loaded harvester, the bloated slug and the dig night come from `docs/LONGTERM.md`. Same rules as ever: every attack can be seen coming, and health stays modest. Numbers are starting values in `shared/tuning.ts`.
 
 **The test for this phase:** each new pest makes the pair do something no earlier pest asked, and the play script's average and clumsy pairs stay inside all three bands of `docs/PHASE1.md` section 5 (crops lost, health lost, someone down) with it as without it. That check is run for every new pest, card and rung from here on.
 

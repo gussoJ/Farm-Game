@@ -1,6 +1,6 @@
 # Roadmap
 
-All phases on one page: what each adds, where every part of the owner's long-term guide (`docs/LONGTERM.md`) went, and the decisions that are hard to undo. How a phase is built is in its own file, `docs/PHASE1.md` to `docs/PHASE20.md`.
+All phases on one page: what each adds, where every part of the owner's long-term guide (`docs/LONGTERM.md`) went, and the decisions that are hard to undo. How a phase is built is in its own file, `docs/PHASE1.md` to `docs/PHASE21.md`.
 
 The guide is blended into phase 5 onward instead of being built after it, because five things would otherwise be built twice: the farm book (now the guide's journal, with counters), daily challenges (now one goal rule shared with contracts), automation as shop rows (now building stages), modifiers and events in the header (now cards in a slow part of the snapshot), and a farmhand that is fed (now it is not). So the fifth phase of `docs/DIRECTION.md` is built as phases 5 to 12 here.
 
@@ -14,11 +14,12 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 2 | Combat depth: stagger, finishing, perfect dodge, four weapons, beetle, spitter, squads, two elites | 1 | live since 2026-12-19 |
 | 3 | Farming with decisions: soil, compost, quality, neighbors, defensive plants, morning finds, own things | 2 | live since 2026-12-19 |
 | 4 | The farm that grows: land, special orders, six dishes, blueprints, boots and belts, three materials | 3 | live since 2026-12-21 |
-| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; a tip each morning in place of advice shown every time a seed is planted; and three wishes from the play-test: no red lane for slugs, crows that pick at random, a real notice board (the owner, 2026-12-26) | 4 | planned, built next |
-| 16 | The farmer: a skill tree with points for each player, opened only on the morning's screen, where taking a point back costs money; looks, with a woman and funny things to wear; and one weapon that only drops (the owner, 2026-12-26) | 5 | planned |
-| 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5 | planned |
+| 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; a tip each morning in place of advice shown every time a seed is planted; and four wishes from the play-test: no red lane for slugs, crows that pick at random, a real notice board, three walls from one pumpkin (the owner, 2026-12-26) | 4 | planned, built next |
+| 21 | Fights that hit back: players can be hurt, a thief on a crop is seen and thrown off, knockback and recoil, every weapon seen firing and reloading, levels that speed the reload and offer a special, a stunned pest that cannot be missed (the owner, 2026-12-26) | 5 | planned |
+| 16 | The farmer: a skill tree with points for each player, opened only on the morning's screen, where taking a point back costs money; looks, with a woman and funny things to wear; and one weapon that only drops (the owner, 2026-12-26) | 5, 21 | planned |
+| 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5, 21 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
-| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 16, 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
+| 18 | The home base and the portal: held nights, going to another place and back, the home base level | 21, 16, 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
 | 19 | The first other place: the moon | 18 | planned |
 | 11 | Nests and kings: nest builder, Mole King, Nest Mother, wandering elite | 8 | planned |
 | 6 | Nights that differ: rain, fog, wind, lantern, barrel, night tasks, easing after a bad night | 5 | planned |
@@ -31,13 +32,13 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 15 | The long nights: rungs with twists, never more health | 6, 10, 11, 13 | planned; to be looked at again once phase 19 has been played |
 | 14 | The year: four seasons, the greenhouse | 6, 7, 8, 9 | planned, waits for the owner's yes |
 
-**The rows are in the order they are built: 5, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after a yes.** The files keep their numbers. Save versions follow the build order: phase 5 is version 7, then 16 is 8, 17 is 9, 8 is 10, 18 is 11, 19 is 12, 11 is 13, 6 is 14, 7 is 15, 9 is 16, 10 is 17, 12 is 18, 13 is 19, 20 is 20, 15 is 21, and 14 would be 22. If the order changes again, a phase takes the next free number when it is built.
+**The rows are in the order they are built: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10, 12, 13, 20, 15, and 14 only after a yes.** The files keep their numbers. Save versions follow the build order: phase 5 is version 7, then 16 is 8, 17 is 9, 8 is 10, 18 is 11, 19 is 12, 11 is 13, 6 is 14, 7 is 15, 9 is 16, 10 is 17, 12 is 18, 13 is 19, 20 is 20, 15 is 21, and 14 would be 22. Phase 21 changes no save and has no version. If the order changes again, a phase takes the next free number when it is built.
 
-Why this order. The owner asked for looks, skills and uncapped building by name, so 16 and 17 come right after the counters they read. Phase 8 comes next because its mole (round 9) and harvester pest (round 18) arrive before round 20, so the tuning of "held" counts them. Then 18 and 19 together: phase 17 alone would leave a farm past round 20 with nights that ask nothing of the players and nowhere to go. The rest of the home farm's long life follows in the order it had (11, 6, 7, 9, 10, 12, 13; pests and elites still before weather), then 20, then 15.
+Why this order. Phase 21 is the owner's play-test of round 12 (2026-12-26): fights hurt too little and say too little, and both the skill tree and the uncapped defenses are tuned on top of how much a fight hurts, so it comes first. The owner asked for looks, skills and uncapped building by name, so 16 and 17 come right after. Phase 8 comes next because its mole (round 9) and harvester pest (round 18) arrive before round 20, so the tuning of "held" counts them. Then 18 and 19 together: phase 17 alone would leave a farm past round 20 with nights that ask nothing of the players and nowhere to go. The rest of the home farm's long life follows in the order it had (11, 6, 7, 9, 10, 12, 13; pests and elites still before weather), then 20, then 15.
 
 What moved or merged on 2026-12-26. Phases 8 and 11 are no longer second and third. Phase 9's and phase 10's building stages now also raise the home base level (phase 18). Phase 17 builds what rows 8.1, 8.2 and 8.7 had left out, phase 16 what row 11.1 had, phases 18 to 20 what rows 2.6, 13.1 and 16.1 had, and phase 20 the rifle of row 5.4. Lanterns (phase 6) and decor (phase 13) lost their caps to a rising price, and barrels to their flat price in shell, as the owner asked for everything that is built. Phase 15 keeps its plan but is looked at again before it is built, because defenses that can win alone change what a rung proves. "Cosmetic hats" left `docs/IDEAS.md` for phase 16. Nothing was dropped.
 
-Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9, 12, 18 and 19 are two days each.
+Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9, 12, 18, 19 and 21 are two days each.
 
 **Five rules carry it.** The *book* (what the farm counts and has met), the *goal* (a counter, a target, a last day, a reward), the *project* (a site paid over days in three stages), the *card* (one thing told ahead for the day or the night) and the *calendar* (the season follows from the day). Most later content is rows for one of them. The owner's words of 2026-12-21 add three: the *tree* (points a seat spends on its own farmer and can take back), the *held night* (a night the defenses won alone) and the *place* (a farm with rounds of its own, reached through the portal).
 
@@ -106,7 +107,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 4.6 | special merchants | 12: the trader, money only. 16: looks are free at the title screen and the mirror, never sold |
 | 5.4 | rifle | 20: the Mushroom Musket, a precision weapon with a windup, crafted from mushrooms and opened by home base level 4, as the direction's section 16 also names one (the owner asked for new guns on 2026-12-21; it had been left out) |
 | 5.5 | freeze, poison, electric, ground effects | 12: frost bolt, stink shell. 20: the Spark Coil, an electric weapon built from the moon's spark corn with a battery that fills by itself, and the Kelp Harpoon, which pulls (the owner, 2026-12-21; electric had been left out for want of power). **Left out:** a freeze gun, which would be a second stagger |
-| 5.8 | magazines and reloads | **Left out:** phase 2 took ammo off the screen, and a reload key adds counted messages |
+| 5.8 | magazines and reloads | **Left out:** phase 2 took ammo off the screen, and a reload key adds counted messages. 21: every weapon is seen reloading during the wait it already has, and a higher level reloads faster; still no magazine and no key |
 | 6.3 | resource carrier | 8: the loaded harvester |
 | 6.4 | explosive pest | 8: the bloated slug |
 | 6.7 | buildings and machines as targets | 10: the saboteur's targets. **Left out:** raids on storage |
