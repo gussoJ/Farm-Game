@@ -1147,7 +1147,7 @@
   object-fit: contain;
 }
 #tile-line[data-says="wants"] .mark img {
-  opacity: 0.6;
+  opacity: 0.8;
 }
 #tile-line .mark::after {
   content: "+";

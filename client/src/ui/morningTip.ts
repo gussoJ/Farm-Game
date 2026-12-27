@@ -45,7 +45,7 @@ export function tipToday(day: number, happened: ReadonlySet<Happening>, memory: 
 export function createMorningTip(memory: TipMemory = tipMemory()) {
   const line = element("#morning-tip", HTMLElement);
   const picture = element("img", HTMLImageElement, line);
-  const words = element("span", HTMLElement, line);
+  const words = element(".words", HTMLElement, line);
   // shortcut: what was noted is lost if the page is loaded again before morning, keep it in the memory if that ever matters.
   let noted: ReadonlySet<Happening> = new Set();
   const draw = onChange<string>((id) => {

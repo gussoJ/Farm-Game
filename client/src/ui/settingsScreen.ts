@@ -122,8 +122,8 @@ function bindLessons(): void {
 
 /** The morning's tip. Kept with the tips themselves, in this browser, as the lessons are. */
 function bindTips(): void {
-  const toggle = element("#tips", HTMLInputElement);
-  const state = element("#tips-state", HTMLElement);
+  const toggle = element("#morning-tips", HTMLInputElement);
+  const state = element("#morning-tips-state", HTMLElement);
   const memory = tipMemory();
   const draw = () => {
     toggle.checked = memory.isOn();

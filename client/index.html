@@ -257,6 +257,10 @@
                 <li><img src="/assets/icons/shooter.png" alt="" />Guard it at night</li>
               </ol>
             </section>
+            <section id="today">
+              <h3 id="today-title">Today's order</h3>
+              <ul id="order-choices" role="radiogroup" aria-labelledby="today-title"></ul>
+            </section>
             <section id="night-stars" aria-labelledby="stars-title" hidden>
               <h3 id="stars-title">Last night</h3>
               <ol id="stars">
@@ -266,11 +270,7 @@
               </ol>
               <p id="stars-pay"><img alt="" hidden /><span></span></p>
             </section>
-            <p id="morning-tip" aria-label="Tip" hidden><img alt="" /><span></span></p>
-            <section id="today">
-              <h3 id="today-title">Today's order</h3>
-              <ul id="order-choices" role="radiogroup" aria-labelledby="today-title"></ul>
-            </section>
+            <p id="morning-tip" hidden><img alt="" /><span class="unseen">Tip: </span><span class="words"></span></p>
             <section id="yesterday" hidden>
               <header>
                 <h3>Yesterday</h3>
@@ -493,9 +493,9 @@
             <p id="lessons-hint">On shows every lesson again, from the start.</p>
           </div>
           <div class="toggle">
-            <label for="tips">Tips in the morning</label>
-            <span id="tips-state" aria-hidden="true"></span>
-            <input id="tips" type="checkbox" role="switch" />
+            <label for="morning-tips">Tips in the morning</label>
+            <span id="morning-tips-state" aria-hidden="true"></span>
+            <input id="morning-tips" type="checkbox" role="switch" />
           </div>
         </section>
 
