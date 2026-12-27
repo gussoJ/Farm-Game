@@ -51,7 +51,7 @@ The world's size, the building grid, the tile and the plot of 4 by 3 are home's 
 |---|---|---|---|---|
 | **Glowbeet** | 2 | 5 | 20 | The earner. Soil rests under it as under nothing (`SOIL.rest`, 1 each dawn) and its harvest never tires a tile: dust is rich after two days of it |
 | **Spark corn** | 3 | 10 | 35 | What the moon's tech is built from (section 6). The lander and the workbench want the same cobs |
-| **Star melon** | 5 | 30 | 140 | The dearest crop anywhere. By the crow's rule (`mostValuable`: seed price times growth) it is what thieves go for: lifters drop on it here, crows and harvester pests mark it at home. Where it is planted is where the night is fought |
+| **Star melon** | 5 | 30 | 140 | The dearest crop anywhere. By the rule of the crop worth most (`mostValuable`: seed price times growth) it is what thieves go for: lifters drop on it here, and harvester pests take it at home. Crows choose at random since 2026-12-26. Where it is planted is where the night is fought |
 
 * None gives tops, vines or seeds (`byproduct` 0). A tile-day earns 10, 12 and 28 against 5, 5 and 12 for carrot, tomato and pumpkin: "worth more" is about twice. A seed costs about a quarter of its crop, as at home. Glowbeet likes spark corn, spark corn likes star melon, star melon likes glowbeet; water, quality, rows and surprises are home's rules.
 * **Four dishes:** glow broth (2 glowbeet) 40, from round 1; spark fritters (2 spark corn) 70, from round 4; melon ice (1 star melon, 1 glowbeet) 160, from round 13; moon platter (one of each) 270, from round 18. Home pays 20, 30, 60 and 130 for soup, sauce, pie and feast, and the platter pays 1.37 times its parts, as the feast does.

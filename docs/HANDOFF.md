@@ -79,6 +79,7 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 * `docs/handoff/findings-phases-1-2.json`: the 30 review findings that `p2-fixes` fixes.
 * `docs/handoff/phase-4-parts.md`: the three unfinished parts of phase 4, each with its state and its brief.
 * `docs/handoff/roadmap-review.json`: 24 problems two readers found in the roadmap. All are repaired (step 5).
+* `docs/handoff/playtest-2026-12-26.md`: three wishes of the owner (no red lane for slugs, crows that pick at random, a real notice board), built on `phase-4` before phase 5.
 * `docs/handoff/playtest-2026-12-21.md`: the owner's words after playing to round 13, what they reverse, and the five questions about the portal. Phases 16 to 20 come from it.
 * `docs/handoff/guide-items.json`: every item of the owner's long-term guide with the id the roadmap uses.
 
