@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
+import { takings } from "../../../shared/stealing";
 import { spread } from "../../../shared/weapons";
 import { HOME_ONLY, landKey, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
@@ -12,6 +13,7 @@ import { createAimMark } from "./aimMark";
 import { createBlobShadows } from "./blobShadows";
 import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
+import { createCropRings } from "./cropRings";
 import { createCrows, type CrowState } from "./crows";
 import { createDecals, puddle } from "./decals";
 import { createEffects } from "./effects/effects";
@@ -202,6 +204,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
   const telegraphs = createTelegraphs();
+  const cropRings = createCropRings((at) => {
+    effects.popped(at);
+  });
   const scuff = (spot: Point, kind: KickedUp) => {
     effects.scuff(spot, kind);
   };
@@ -256,7 +261,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let lastFitted: Farm["fitted"] | undefined;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, bars.mesh, cropRings.mesh);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -310,6 +315,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "eaten":
         slugs.burp(tileCenter(event.tile));
+        cropRings.gone(event.tile);
+        break;
+      case "thrownOff":
+        cropRings.burst(event.tile);
         break;
       case "gained":
         // A turret's kill was earned by no one, so it goes to whoever stands nearest.
@@ -320,6 +329,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "stole":
         effects.snatch(event.tile);
+        cropRings.gone(event.tile);
         break;
       case "dropped":
         effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, 1, event.z));
@@ -524,7 +534,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings]) part.reset();
       shadows.clear();
       showLand(HOME_ONLY, true);
       stage.enterTitle();
@@ -613,6 +623,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       lobs.update(phase2);
       bars.update(phase2, brutes.at, seconds);
       telegraphs.update(frame.crows, seconds, phase2);
+      cropRings.update(takings(frame), seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);

@@ -384,6 +384,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       solid.emit(SOLID.leaves, at);
       solid.emit(SOLID.dirt, at);
     },
+    /** The ring over a crop burst, because its thief was knocked off. */
+    popped(spot: Vector3): void {
+      puffs.emit(PUFFS.pop, spot);
+      glowing.emit(GLOWING.twinkle, spot);
+    },
     /** A player was bitten. */
     hurt(slot: Slot, own: boolean): void {
       solid.emit(SOLID.chips, hands(slot, at));

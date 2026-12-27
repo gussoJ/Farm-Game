@@ -623,6 +623,16 @@ export const SOUNDS = named({
     level: -28,
     source: [...knock(196, 0, 0.8), { wave: "noise", at: 0.04, fall: 0.12, gain: 0.8, filter: { type: "band", at: [1200, 500], q: 1.1 } }],
   },
+  thrownOff: {
+    note: "A cork out of a bottle and a puff of air: the ring over a crop bursts, and the thief is off it.",
+    level: -25,
+    voices: 3,
+    source: [
+      { wave: "sine", pitch: [1150, 300], fall: 0.09, gain: 1 },
+      { wave: "noise", fall: 0.03, gain: 0.6, filter: { type: "band", at: 2600, q: 1.2 } },
+      { wave: "noise", at: 0.05, attack: 0.02, fall: 0.2, gain: 0.5, filter: { type: "band", at: [1000, 400], q: 0.8 } },
+    ],
+  },
   marked: {
     note: "One sharp, high caw from a bird hanging still: that crop is mine.",
     level: -23,
