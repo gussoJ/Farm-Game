@@ -21,7 +21,7 @@ import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
 import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
-import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
@@ -256,11 +256,16 @@ function createLookout() {
   const signs = createSignMap(", #stoves.shown");
   /** Without the dials themselves, or they would hide the stoves and so never go away. */
   const signsBesideDials = createSignMap();
+  /** What an urgent arrow at the very edge has to keep clear of, other arrows too. It needs no whole bands kept free. */
+  const signsAtEdge = createSignMap(", #stoves.shown, #night-note.shown, #bottom, #partner-arrow, .ping");
   const arrowTo = (at: Pixel, around: readonly Covered[]) => pointTo(at, window.innerWidth, window.innerHeight, around);
   return {
     signs,
-    /** Null for a place in plain view. */
-    arrowTo: (at: Pixel) => arrowTo(at, signs()),
+    /** Null for a place in plain view. An urgent arrow stays at the window's edge. */
+    arrowTo: (at: Pixel, isUrgent = false) => {
+      const arrow = arrowTo(at, signs());
+      return arrow && isUrgent ? edgeArrow(at, window.innerWidth, window.innerHeight, signsAtEdge().filter(({ reserved }) => !reserved)) : arrow;
+    },
     seesStoves: (stoves: readonly number[], screenAt: HudState["screenAt"]) =>
       stoves.every((stove) => STOVES[stove] !== undefined && arrowTo(screenAt(STOVES[stove]), signsBesideDials()) === null),
   };
@@ -323,7 +328,7 @@ export function createHud(options: Options) {
     update(state: HudState): void {
       const { view, self, partner, secondsLeft, screenAt } = state;
       const isMorning = view.phase === "morning";
-      const pointAt = (spot: Point) => (isMorning ? null : lookout.arrowTo(screenAt(spot)));
+      const pointAt = (spot: Point, isUrgent?: boolean) => (isMorning ? null : lookout.arrowTo(screenAt(spot), isUrgent));
       drawPhase(view.phase);
       const pingedBy = pings.update(view, screenAt, lookout.signs());
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);

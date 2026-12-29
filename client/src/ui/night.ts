@@ -6,7 +6,7 @@ import { CROW, SLUG } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
-import { createPointers } from "./pointers";
+import { apart, createPointers } from "./pointers";
 
 /** Names and screen directions of the ways in, in degrees clockwise from the right. Up on the screen is north. */
 const WAYS_IN: Readonly<Record<EntranceId, { readonly name: string; readonly angle: number }>> = {
@@ -143,7 +143,7 @@ export function createNight() {
   const say = onChange<string>((words) => {
     setText(said, words);
   });
-  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point) => Pointer | null, screenAt: (spot: Point) => Pixel): void => {
+  return (view: View, self: Player, partner: Player | undefined, pointAt: (spot: Point, isUrgent?: boolean) => Pointer | null, screenAt: (spot: Point) => Pixel): void => {
     const ways = view.phase === "dusk" ? (view.night?.ways ?? []) : [];
     marks(ways.map((way) => {
       const at = entranceById(way);
@@ -162,9 +162,9 @@ export function createNight() {
     }
     say(line?.loud ? `${line.text}. ${line.from ?? ""}` : "");
     const marked = view.phase === "night" && self.hp > 0 ? toPointAt(view, self, partner, (spot) => pointAt(spot) === null) : [];
-    arrows(marked.flatMap(({ enemy, thief, ...spot }) => {
-      const pointer = pointAt(spot);
+    arrows(apart(marked.flatMap(({ enemy, thief, ...spot }) => {
+      const pointer = pointAt(spot, thief);
       return pointer ? [{ pointer, icon: enemy, danger: thief === true }] : [];
-    }));
+    })));
   };
 }
