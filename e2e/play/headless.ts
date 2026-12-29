@@ -2,6 +2,7 @@
 // shared rules, so twenty rounds on many farms take a minute. Its eyes keep looking while its hands shoot, as a person's do.
 // It comes to every dusk with the farm an average pair has by that round, and puts up its walls as the play script does.
 import { type Action, applyAction } from "../../shared/actions";
+import { gone } from "../../shared/counting";
 import { routeTo } from "../../shared/route";
 import { planNight } from "../../shared/nights";
 import { stepWorld } from "../../shared/simulation";
@@ -73,8 +74,10 @@ export interface NightResult {
   readonly planted: number;
   /** Walls standing when night fell. */
   readonly walls: number;
-  /** Crops eaten or carried off. */
+  /** Crops eaten, carried off or trampled, as the morning's report has them. */
   readonly crops: number;
+  /** Those of them trampled because both were down. */
+  readonly trampled: number;
   /** Health both players lost, added up. */
   readonly health: number;
   /** Times a player went down. */
@@ -217,8 +220,6 @@ export async function act(world: World, agent: Agent, tick: number): Promise<Wor
   return tick >= agent.free ? work(now, agent, me, tick) : now;
 }
 
-const count = (events: readonly GameEvent[], ...types: readonly GameEvent["type"][]) => events.filter(({ type }) => types.includes(type)).length;
-
 /** One whole night of round `day` on farm `seed`, fought by two players of this skill. */
 export async function playNight(day: number, seed: number, level: SkillLevel): Promise<NightResult> {
   let world = nightWorld(day, seed);
@@ -241,5 +242,5 @@ export async function playNight(day: number, seed: number, level: SkillLevel): P
     seen.push(...world.events);
   }
   const health = seen.reduce((sum, event) => sum + (event.type === "hurt" ? event.damage : 0), 0);
-  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: count(seen, "eaten", "escaped"), health, downs: count(seen, "downed"), seconds: (tick - began) / TICK_HZ };
+  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: gone(world.farm), trampled: world.farm.report.trampled, health, downs: seen.filter(({ type }) => type === "downed").length, seconds: (tick - began) / TICK_HZ };
 }

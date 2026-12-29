@@ -31,6 +31,14 @@ describe("the play script's pair without a browser", () => {
     expect((await playNight(8, 1, "average")).walls).toBeGreaterThanOrEqual(3);
   });
 
+  it("counts the crops trampled when both are down, apart and in the sum", async () => {
+    // Late rounds, which put a clumsy pair on the ground together more often than not.
+    const nights = [await playNight(17, 3, "clumsy"), await playNight(18, 1, "clumsy"), await playNight(18, 3, "clumsy")];
+
+    expect(nights.some(({ trampled }) => trampled > 0)).toBe(true);
+    for (const { crops, trampled } of nights) expect(crops).toBeGreaterThanOrEqual(trampled);
+  });
+
   /** A slug rearing up at the first player from two meters, in a night that brings nothing else. */
   const rearing = (): World => testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ x: 2, z: 0, act: "windup", angle: Math.PI, lunges: true })] }, one: { x: 0, z: 0 }, two: { x: 20, z: 20 } });
 
