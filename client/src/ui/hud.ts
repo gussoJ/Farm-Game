@@ -10,6 +10,7 @@ import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
 import { createSpecialChoice } from "./specialChoice";
 import { createBoard } from "./board";
+import { createDowns, type Downs } from "./downs";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -93,11 +94,11 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly signal: AbortSignal;
 };
 
-function statusText({ status, partner }: HudState): string {
+function statusText({ status, partner }: HudState, downs: Downs): string {
   switch (status) {
     case "connected":
       if (!partner) return "Waiting for your partner";
-      return partner.hp === 0 ? `${partner.name} is down! Go and help` : `${partner.name} is here`;
+      return partner.hp === 0 ? downs.toPartner(partner) : `${partner.name} is here`;
     case "idle":
       return "Paused while you were away. Press any key to come back";
     case "replaced":
@@ -142,7 +143,7 @@ function createInvite(code: string): void {
 }
 
 /** The partner's sign in the corner, or the way to invite one. */
-function createPartnerSign(code: string) {
+function createPartnerSign(code: string, downs: Downs) {
   const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
@@ -158,7 +159,7 @@ function createPartnerSign(code: string) {
   /** `pointer` is null while the partner can be seen. */
   return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
-    setText(status, statusText(state));
+    setText(status, statusText(state, downs));
     sign.dataset["voice"] = partner ? partnerVoice(partner) : "calm";
     placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
@@ -268,7 +269,8 @@ function createLookout() {
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
   const lookout = createLookout();
-  const drawPartner = createPartnerSign(options.code);
+  const downs = createDowns();
+  const drawPartner = createPartnerSign(options.code, downs);
   const drawSky = createSky();
   const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
@@ -307,6 +309,7 @@ export function createHud(options: Options) {
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
+      downs.react(event, view);
       morning.react(event, self);
       pickCount.react(event, self);
       const item = newsFor(event, view, self);
@@ -335,7 +338,8 @@ export function createHud(options: Options) {
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const prompt = isShopping && state.prompt ? { ...state.prompt, text: "Close the shop" } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
+      const instead = self.hp === 0 ? downs.toSelf(self) : isShopping ? "Close the shop" : null;
+      const prompt = instead !== null && state.prompt ? { ...state.prompt, text: instead } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
       const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.

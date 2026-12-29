@@ -17,6 +17,7 @@ import { CROP_IDS } from "./recipe";
 import { isInAFight, sightedEnemies } from "./ui/lessons";
 import { BOARD_AT, canReadBoard } from "./ui/board";
 import { LAND_BRINGS } from "./ui/does";
+import { downWords } from "./ui/downs";
 import { stovesOf } from "./ui/showing";
 import { canShopAt } from "./ui/stall";
 
@@ -212,7 +213,7 @@ function isChore(view: View, use: Interaction): boolean {
 
 /** What to show above the hotbar, given where the player stands. */
 export function promptFor(view: View, player: Player, tile: number | null, dish: DishId, recipe: Recipe | null = null): Prompt | null {
-  if (player.hp === 0) return hint("You are down. Your partner can help you up");
+  if (player.hp === 0) return hint(downWords(null));
   if (player.chopping) {
     const { dish: chopping, seconds } = player.chopping;
     return { text: `Chopping for ${DISH_NAMES[chopping]}`, hold: true, usable: true, progress: seconds / CHOP_SECONDS };
