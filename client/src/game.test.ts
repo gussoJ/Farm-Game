@@ -1,12 +1,14 @@
+import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { ClientMessage } from "../../shared/protocol";
+import type { ClientMessage, ServerMessage } from "../../shared/protocol";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
-import { testWorld } from "../../shared/testWorld";
+import { aBeetle, aCrow, aSlug, aSpitter, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { FARM_HALF_SIZE, QUIET_LIMIT_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
 import type { GameAudio } from "./audio/audio";
 import { startGame } from "./game";
 import type { GameScene } from "./scene/scene";
+import { createTelegraphs } from "./scene/telegraph";
 import { fakeSockets, restoreSockets, sockets } from "./testSocket";
 import { fakeWindow } from "./testWindow";
 
@@ -62,12 +64,54 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
   const press = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
   /** How many shots the player has been shown so far. */
   const shots = () => react.mock.calls.filter(([event]) => event.type === "shot").length;
-  return { keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
+  /** The server says something. */
+  const hear = (message: ServerMessage) => sockets.at(-1)?.hear(message);
+  return { hear, keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
 }
 
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();
   expect(frame()?.land).toEqual(viewOf(testWorld(), 0).land);
+});
+
+describe("the way a pest faces", () => {
+  const LEFT = Math.PI;
+  /** The direction the first warning on the ground runs in, as the scene draws it from this frame. */
+  const laneOf = (frame: Parameters<GameScene["render"]>[0] | undefined) => {
+    const telegraphs = createTelegraphs();
+    telegraphs.update(frame?.crows ?? [], 0, frame?.phase2);
+    const placed = new Matrix4();
+    telegraphs.mesh.getMatrixAt(0, placed);
+    return new Vector3().setFromMatrixColumn(placed, 0).normalize();
+  };
+
+  test("a beetle that charges left paints its lane to the left", () => {
+    const { frame } = play({}, { ...QUIET_NIGHT, beetles: [aBeetle({ act: "scrape", since: 0.6, angle: LEFT })] });
+
+    expect(laneOf(frame()).x).toBeCloseTo(-1);
+  });
+
+  test("the scene is given the angle the rules have for each of the four kinds", () => {
+    const { frame } = play({}, { ...QUIET_NIGHT, slugs: [aSlug({ angle: LEFT })], crows: [aCrow({ angle: 2 })], beetles: [aBeetle({ angle: -2 })], spitters: [aSpitter({ angle: -1 })] });
+    const { slugs, crows, phase2 } = frame() ?? {};
+
+    expect([slugs?.[0], crows?.[0], phase2?.beetles[0], phase2?.spitters[0]].map((pest) => pest && "angle" in pest && pest.angle)).toEqual([LEFT, 2, -2, -1]);
+  });
+
+  test("a pest that turns between two words of the server is drawn turning the short way round", () => {
+    const { frame, hear, frames } = play({}, { ...QUIET_NIGHT, spitters: [aSpitter({ angle: 3 })] });
+    hear({ type: "snapshot", tick: 1, spitters: [aSpitter({ angle: 3 })] });
+    frames(48);
+    hear({ type: "snapshot", tick: 2, spitters: [aSpitter({ angle: -3 })] });
+
+    const turns = Array.from({ length: 12 }, () => {
+      frames(FRAME_MS);
+      return Math.cos(frame()?.phase2?.spitters[0]?.angle ?? 0);
+    });
+
+    expect(Math.max(...turns)).toBeLessThan(Math.cos(3) + 0.001);
+    expect(Math.min(...turns)).toBeLessThan(-0.995);
+  });
 });
 
 describe("what a player owns and wears", () => {

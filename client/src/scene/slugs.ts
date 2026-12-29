@@ -45,8 +45,6 @@ const BURP_WOBBLES = 3;
 const BURP_REACH = 0.5;
 /** Waves run along the belly from tail to head: radians for each meter crawled. */
 const WAVES_PER_METER = 17;
-/** Slower than this it only trembles, and does not turn. In meters per second. */
-const STILL_SPEED = 0.08;
 /** Speed at which it crawls with all its might, in meters per second. */
 const FULL_EFFORT = 0.5;
 /** A slug that leaves the farm, or that the morning sends away, sinks into the ground. */
@@ -197,12 +195,12 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     slime.add({ ...spot, angle: Math.PI / 2 - turn, length: SLIME.length, width: SLIME.width, color: SLIME.color, strength: SLIME.strength, life: SLIME.life });
   }
 
-  /** Faces where it goes, or where it will lunge while it rears up and lunges. */
-  function face(state: SlugState, meters: number, seconds: number): void {
-    const aims = state.act === "windup" || state.act === "lunge";
-    if (!aims && !(last && meters > STILL_SPEED * seconds)) return;
-    const wanted = aims ? Math.PI / 2 - state.angle : Math.atan2(state.x - (last?.x ?? 0), state.z - (last?.z ?? 0));
-    yaw += wrap(wanted - yaw) * (1 - Math.exp(-(aims ? AIM_TURN_RATE : TURN_RATE) * seconds));
+  /** Turns to face the way the rules have it, quickly when it aims a lunge. A shove does not turn it. */
+  function face(state: SlugState, seconds: number): void {
+    const wanted = Math.PI / 2 - state.angle;
+    if (!last) yaw = wanted;
+    const rate = state.act === "windup" || state.act === "lunge" ? AIM_TURN_RATE : TURN_RATE;
+    yaw += wrap(wanted - yaw) * (1 - Math.exp(-rate * seconds));
   }
 
   return {
@@ -241,8 +239,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       pulling += seconds;
       if (state.act !== act) [act, since] = [state.act, state.since];
       else since += seconds;
-      face(state, meters, seconds);
-      if (!last) yaw = Math.PI / 2 - state.angle;
+      face(state, seconds);
       last = { x: state.x, z: state.z };
       creep(meters, seconds);
       const ease = 1 - Math.exp(-10 * seconds);

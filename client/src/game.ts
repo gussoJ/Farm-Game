@@ -242,9 +242,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const { id, x, z } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
+    for (const { id, x, z, angle } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
       const track = enemyTracks.get(id) ?? createTrack();
-      track.push(view.tick, { x, z, angle: 0 });
+      track.push(view.tick, { x, z, angle });
       tracked.set(id, track);
     }
     enemyTracks = tracked;
