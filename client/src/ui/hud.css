@@ -135,6 +135,17 @@
     opacity: 0.6;
   }
 }
+/* A hit just taken. --x and --y point to the side it came from: the clear middle moves away from there. */
+#hurt-edge {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 78% 86% at calc(50% - var(--x, 0) * 34%) calc(50% - var(--y, 0) * 42%),
+    transparent 85%,
+    rgb(214 40 24 / 66%) 110%
+  );
+  opacity: 0;
+}
 
 /* The sun crosses by day, the moon by night. */
 #sky {
