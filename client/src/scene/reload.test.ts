@@ -42,10 +42,11 @@ describe.each(WEAPONS)("the %s between two shots", (weapon) => {
   test("keeps every share between nothing and all of it, and one hand in one place", () => {
     for (const t of moments()) {
       const pose = poseOf(weapon, t);
-      for (const field of fields.filter((each) => each !== "wobble")) {
+      for (const field of fields.filter((each) => each !== "wobble" && each !== "bend")) {
         expect(pose[field]).toBeGreaterThanOrEqual(0);
         expect(pose[field]).toBeLessThanOrEqual(1);
       }
+      expect(Math.abs(pose.bend)).toBeLessThanOrEqual(1);
       expect(pose.atWork + pose.atBelt).toBeLessThanOrEqual(1.0001);
     }
   });
@@ -104,6 +105,23 @@ test("the crossbow's string snaps flat with the shot, is drawn by the hand on it
     if (shut > 0.02 && shut < 0.98) expect(atWork).toBeGreaterThan(0.95);
   }
   expect(firstWhere("crossbow", ({ shut }) => shut === 1)).toBeLessThan(firstWhere("crossbow", ({ round }) => round > 0));
+});
+
+test("the whole body draws the crossbow: it bends over the bow to take the string, and is thrown back by the end of the pull", () => {
+  const bendAt = (is: (pose: Pose) => boolean) => poseOf("crossbow", firstWhere("crossbow", is)).bend;
+
+  expect(bendAt(({ shut }) => shut > 0)).toBeGreaterThan(0.8);
+  expect(bendAt(({ shut }) => shut === 1)).toBeLessThan(-0.8);
+  // And down over it once more as the bolt goes in.
+  expect(Math.max(...moments(0.7).map((t) => poseOf("crossbow", t).bend))).toBeGreaterThan(0.4);
+});
+
+test("the next bolt is held up for a moment before it is laid on, long enough to be seen at the quickest level", () => {
+  const quickest = Math.min(...CROSSBOW.levels.map(({ cooldown }) => cooldown));
+  const step = 1 / 250;
+  const shown = moments().filter((t) => { const { atBelt, round, seated } = poseOf("crossbow", t); return atBelt > 0.9 && round > 0.9 && seated === 0; });
+
+  expect(shown.length * step * quickest).toBeGreaterThan(0.06);
 });
 
 test("the mortar smokes after its shot, takes its tomato, and is tamped only once the tomato is in", () => {

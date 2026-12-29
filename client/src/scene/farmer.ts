@@ -36,6 +36,8 @@ const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
 const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
 /** The Seed Shooter's slide: the part of the gun above this height in the model, and how far back it runs, both in meters at the model's own size. */
 const SLIDE = { above: 0.148, back: 0.1 } as const;
+/** How far the body leans into its weapon while loading it, in radians. */
+const HEAVE = 0.4;
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -238,7 +240,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE;
     for (const half of [bones.waist, bones.back]) {
       half.turn(UP, legs / 2);
       half.turn(side, lean / 2);
