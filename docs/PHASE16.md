@@ -155,7 +155,7 @@ Added on 2026-12-26 from the owner's words (`docs/handoff/playtest-2026-12-26.md
 | Reach and arc | 2 m, a quarter turn | the same | the same | `FINISH.reach` 1.8 |
 | Between swings | 0.45 s | 0.45 s | 0.4 s | the Seed Shooter's 0.3 s |
 | Poise | 6 | 6 | 6 | half a slug's 12 (`POISE.most`): the second swing staggers |
-| Shove | 0.6 m | 0.6 m | 0.6 m | a burst's (`KNOCKBACK.burst`) |
+| Shove | 0.6 m | 0.6 m | 0.6 m | a burst's at its edge (`KNOCKBACK.edge` since phase 21); a thief at its crop is thrown as by every weapon (`STEALING.knock`) |
 
 * **What it costs in handling:** it only reaches what is close enough to lunge at the player (a slug strikes from 3.8 m), so every swing is taken inside the danger. It hits no crow that is not diving and gets through no armor. Poise 6 keeps phase 16's ceiling: one hit never staggers a healthy slug.
 * **In the rules** it is a `Gun` with no shot and a new act, `swing`: the hit is judged on the server against what the player saw (`shared/past.ts`), as the boot's finishing blow is, and the client shows its own swing at once (`client/src/net/early.ts`). One new event, `swung`. The level lives in the seat's `Kit` beside the crafted weapons, so the save gains one zero for each seat in this phase's version 8 and no new version.
