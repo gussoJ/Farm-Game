@@ -3,6 +3,7 @@ import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { takings } from "../../../shared/stealing";
+import { solidsOf } from "../../../shared/structures";
 import { spread } from "../../../shared/weapons";
 import { HOME_ONLY, landKey, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
@@ -76,6 +77,8 @@ export interface Frame {
   readonly phase: Phase;
   readonly focus: Point;
   readonly aim: Point | null;
+  /** Meters a second this player can run right now, with this breath, these boots and this weapon. */
+  readonly pace: number;
   readonly actors: readonly Actor[];
   readonly slugs: readonly SlugState[];
   readonly crows: readonly CrowState[];
@@ -645,7 +648,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       telegraphs.update(frame.crows, seconds, phase2);
       cropRings.update(takings(frame), seconds);
       // The boot is only for someone on their feet.
-      stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), actors.find((each) => each.slot === self && !each.downed) ?? null, seconds);
+      const runner = actors.find((each) => each.slot === self && !each.downed);
+      stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), runner ? { ...runner, pace: frame.pace } : null, solidsOf(frame), seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);

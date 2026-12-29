@@ -2,7 +2,7 @@ import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
-import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
+import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved, walkingSpeed } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
 import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
 import { flightDistance, gunOf, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
@@ -384,6 +384,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
+      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, view.outfit.worn.boots),
       actors,
       slugs: view.slugs.map((slug) => ({ ...slug, ...spotOf(slug), slowed: slug.slowed > 0 })),
       crows: view.crows.map((crow) => ({ ...crow, ...spotOf(crow), slowed: crow.slowed > 0 })),
