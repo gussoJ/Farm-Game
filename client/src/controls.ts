@@ -38,6 +38,8 @@ const REPEAT_MS = 600;
 const DOUBLE_CLICK_MS = 450;
 /** How long "too far away" stays up after a click, in milliseconds. */
 const TOO_FAR_MS = 1500;
+/** Between taking one weapon's special and being offered the next weapon's. */
+const NEXT_CHOICE_MS = 900;
 
 interface Options {
   readonly canvas: HTMLCanvasElement;
@@ -138,6 +140,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   let craft: Recipe | null = null;
   /** The weapon whose free special is on offer, as of the last frame. */
   let choosing: CraftedWeapon | null = null;
+  /** The next weapon's choice opens now, not sooner. */
+  let choiceFrom = 0;
   /** The special being looked at. */
   let special: BlueprintId | null = null;
   /** E went down while one was looked at: a key held from before can never take one. */
@@ -315,15 +319,19 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   }
 
   /** Keeps the choice of a special for one frame: opens or closes it, and takes the one looked at if E asked for it. */
-  function chooseSpecial(owed: CraftedWeapon | null): SpecialChoice | null {
+  function chooseSpecial(owed: CraftedWeapon | null, now: number): SpecialChoice | null {
+    // Two in a row look as if the first was not taken, so the sign goes away for a moment in between.
+    if (owed && choosing && owed !== choosing) choiceFrom = now + NEXT_CHOICE_MS;
+    const isBetween = now < choiceFrom;
     // Coming back to it, or going on to the next weapon, starts with neither looked at.
-    if (owed !== choosing) special = null;
+    if (owed !== choosing || isBetween) special = null;
     choosing = owed;
     if (owed && special && takeWanted) send({ type: "choose", blueprint: special });
     takeWanted = false;
     if (!owed) return null;
     // The key belongs to the sign while it is up, or an E still held would craft the moment the sign closes.
     interactWanted = false;
+    if (isBetween) return null;
     return { weapon: owed, options: specialsOf(owed), picked: special };
   }
 
@@ -448,8 +456,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const isAtBench = canCraftHere(view, self);
       // Walking away goes back to the suggestion. A weapon that is as good as it gets stays, so E never spends crops on the next one.
       if (!isAtBench) chosenRecipe = null;
-      const choice = chooseSpecial(!offered && isAtBench && view.phase !== "night" ? (owedChoices(view)[0] ?? null) : null);
-      craft = !offered && isAtBench && !choice ? (chosenRecipe ?? suggestRecipe(view)) : null;
+      const owed = !offered && isAtBench && view.phase !== "night" ? (owedChoices(view)[0] ?? null) : null;
+      const choice = chooseSpecial(owed, now);
+      craft = !offered && isAtBench && !owed ? (chosenRecipe ?? suggestRecipe(view)) : null;
       const canCraft = craft !== null && wouldWork(view, self, { type: "craft", recipe: craft });
       if (interactWanted && craft && canCraft) {
         send({ type: "craft", recipe: craft });
@@ -461,8 +470,8 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const recipe = isAtBoard(view, self) && !self.carrying ? dish : null;
       const use = offered ? interactionFor(worldOf(view), self, interact.tile, dish) : null;
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
-      // While the sign for a special is up, E is its button's: the bench says nothing of crafting.
-      const prompt = now < tooFarUntil ? TOO_FAR : choice ? null : promptFor(view, self, interact.tile, dish, craft);
+      // While a special is owed, E is its sign's button's: the bench says nothing of crafting.
+      const prompt = now < tooFarUntil ? TOO_FAR : owed ? null : promptFor(view, self, interact.tile, dish, craft);
       return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, choice, build, prompt, fired };
     },
   };
