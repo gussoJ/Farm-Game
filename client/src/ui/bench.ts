@@ -1,10 +1,11 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
-import { BLUNDERBUSS, CHOICE_LEVEL, CROSSBOW, GLUE_TRAP, MORTAR, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { CHOICE_LEVEL, GLUE_TRAP, SHELL_WALL, WALL } from "../../../shared/tuning";
 import { canMakeGadget, owedChoices } from "../../../shared/workshop";
 import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
 import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
+import { betterWith, type Level, LEVELS, listed } from "./better";
 import { GADGET_DOES } from "./does";
 import { copyOf, icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -21,16 +22,14 @@ export interface BenchCard {
   readonly warning: string | null;
   /** What making it changes, in plain words. */
   readonly gain: string;
+  /** The same in a few words, always in sight. Empty for walls, a first level and a finished weapon. */
+  readonly better: string;
 }
-
-const LEVELS = { crossbow: CROSSBOW.levels, mortar: MORTAR.levels, blunderbuss: BLUNDERBUSS.levels } as const;
 
 function firstLevel(weapon: CraftedWeapon): string {
   const what = weapon === "crossbow" ? "Bolts fly through every enemy in their way" : "Bursts where you point, hits everything there and slows it";
   return `${what}. Shoots ${ammoName(weapon)}.`;
 }
-
-type Level = { readonly damage: number; readonly cooldown: number } & Partial<Record<"splash" | "slowSeconds" | "seeds" | "ricochet" | "pulp" | "staggersWithin", number>>;
 
 /** Every way a level differs from the one before, the quicker wait first: that is what a player feels. */
 function changesTo(now: Level, next: Level): readonly string[] {
@@ -52,7 +51,7 @@ function improvement(weapon: CraftedWeapon, level: number, picks: boolean): stri
   const [now, next] = [LEVELS[weapon][level - 1], LEVELS[weapon][level]];
   if (!now || !next) return "As good as it gets.";
   const changes = [...changesTo(now, next), ...(picks ? ["one of its two specials, free"] : [])];
-  return `Level ${level + 1}: ${[changes.slice(0, -1).join(", "), changes.at(-1)].filter(Boolean).join(" and ")}.`;
+  return `Level ${level + 1}: ${listed(changes)}.`;
 }
 
 function gainOf({ weapons, outfit }: View, recipe: Recipe): string {
@@ -61,6 +60,13 @@ function gainOf({ weapons, outfit }: View, recipe: Recipe): string {
   // The level that brings the pick says so, unless buying one of the two has made the choice already.
   const picks = weapons[recipe] + 1 === CHOICE_LEVEL && owedChoices({ weapons: { ...weapons, [recipe]: CHOICE_LEVEL }, outfit }).includes(recipe);
   return improvement(recipe, weapons[recipe], picks);
+}
+
+function betterOf({ weapons }: View, recipe: Recipe): string {
+  if (recipe === "wall") return "";
+  const level = weapons[recipe] + 1;
+  const words = betterWith(recipe, level);
+  return words && `Level ${level} ${words}`;
 }
 
 export function benchCards(view: View): readonly BenchCard[] {
@@ -76,6 +82,7 @@ export function benchCards(view: View): readonly BenchCard[] {
       possible: canAfford(view, recipe),
       warning: short ? `Order needs ${short.needed}` : null,
       gain: gainOf(view, recipe),
+      better: betterOf(view, recipe),
     };
   });
 }
@@ -132,6 +139,7 @@ function createCard(list: HTMLElement, recipe: Recipe, onPick: (recipe: Recipe) 
 export function createBench(onPick: (recipe: Recipe) => void, onMake: (gadget: Gadget) => void) {
   const list = element("#bench-list", HTMLElement);
   const gain = element("#bench-gain", HTMLElement);
+  const better = element("#bench-better", HTMLElement);
   const cards = RECIPES.map((recipe) => createCard(list, recipe, onPick));
   const gadgets = GADGETS.map((gadget) => ({ gadget, draw: createGadgetCard(list, gadget, onMake) }));
   return (view: View, chosen: Recipe): void => {
@@ -139,7 +147,9 @@ export function createBench(onPick: (recipe: Recipe) => void, onMake: (gadget: G
     for (const { gadget, draw } of gadgets) draw(JSON.stringify(offered.find((card) => card.gadget === gadget) ?? null));
     benchCards(view).forEach((card, index) => {
       cards[index]?.(card, card.recipe === chosen);
-      if (card.recipe === chosen) setText(gain, `${card.gain} Crops spent here cannot be cooked.`);
+      if (card.recipe !== chosen) return;
+      setText(gain, `${card.gain} Crops spent here cannot be cooked.`);
+      setText(better, card.better);
     });
   };
 }

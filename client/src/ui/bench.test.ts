@@ -39,6 +39,13 @@ describe("the workbench", () => {
     expect(mortar?.gain).toBe("Level 2: a shot every 1.2 s instead of 1.4, 14.5 damage instead of 12, a wider burst, 4 seconds of slowing instead of 3 and one of its two specials, free.");
   });
 
+  test("says in a few words, always in sight, what the next level makes better, and nothing where there is no next level", () => {
+    const [crossbow, mortar, blunderbuss, wall] = cards({ weapons: { crossbow: 1, mortar: 3, blunderbuss: 0 } });
+
+    expect(crossbow?.better).toBe("Level 2 reloads faster and hits harder");
+    expect([mortar?.better, blunderbuss?.better, wall?.better]).toEqual(["", "", ""]);
+  });
+
   test("promises no free special to a player who has bought one of the two already", () => {
     const [crossbow] = cards({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 }, outfit: { ...NO_OUTFIT, blueprints: ["barbed"] } });
 

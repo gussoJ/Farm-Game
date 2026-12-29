@@ -635,6 +635,12 @@
 #recipes .aside {
   padding-right: 12px;
 }
+#bench-better {
+  color: var(--gold);
+}
+#bench-better:empty {
+  display: none;
+}
 /* The long story waits behind a small question mark. */
 .more {
   min-height: 0;
