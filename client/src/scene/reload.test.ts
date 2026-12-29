@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Weapon } from "../../../shared/state";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, SHOOTER } from "../../../shared/tuning";
-import { createReload, cutShort, firing, poseOf, READY, reloading, waitOf, type Pose } from "./reload";
+import { blowOf, createReload, cutShort, firing, poseOf, READY, reloading, waitOf, type Pose } from "./reload";
 
 const WEAPONS: readonly Weapon[] = ["shooter", "crossbow", "mortar", "blunderbuss"];
 const CRAFTED: readonly Weapon[] = ["crossbow", "mortar", "blunderbuss"];
@@ -67,6 +67,26 @@ test.each(CRAFTED)("the %s has nothing in it right after its shot, and the hand 
   expect(after.seated).toBe(0);
   expect(Math.max(...moments().map((t) => poseOf(weapon, t).atBelt))).toBeCloseTo(1, 2);
   expect(firstWhere(weapon, ({ round }) => round === 1)).toBeLessThan(firstWhere(weapon, ({ seated }) => seated > 0));
+});
+
+describe("what a shot does to the body", () => {
+  test("is a rock and a dip for every weapon, or the shot is not felt from the game's height", () => {
+    for (const weapon of WEAPONS) {
+      const { rock, sink } = blowOf(weapon, 1);
+      expect(rock).toBeGreaterThanOrEqual(0.12);
+      expect(sink).toBeGreaterThan(0.2);
+    }
+    expect(blowOf("blunderbuss", 1).rock).toBe(Math.max(...WEAPONS.map((weapon) => blowOf(weapon, 1).rock)));
+  });
+
+  test("is less for a rapid Seed Shooter, so held down it stays a rhythm and never becomes a tremble", () => {
+    const share = BLUEPRINT_EFFECTS.rapid.cooldown;
+    const [plain, rapid] = [blowOf("shooter", SHOOTER.cooldown), blowOf("shooter", SHOOTER.cooldown * share)];
+
+    expect(plain).toEqual(blowOf("shooter", 1));
+    expect(rapid.rock).toBeCloseTo(plain.rock * share);
+    expect(rapid.sink).toBeCloseTo(plain.sink * share);
+  });
 });
 
 test("the Seed Shooter's slide runs back and forward, and the other hand stays out of it", () => {

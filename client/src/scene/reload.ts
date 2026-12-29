@@ -1,4 +1,5 @@
 import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, type Tool, type Weapon } from "../../../shared/state";
+import { SHOOTER } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 
 /** What a weapon and the hands on it do between one shot and the next. Every number is a share, from 0 to 1. */
@@ -27,11 +28,31 @@ export const READY: Pose = { thrown: 0, shut: 1, atWork: 0, atBelt: 0, round: 1,
 const CUT_SECONDS = 0.12;
 /** When each weapon is thrown furthest and when it is back, as shares of its wait. */
 const KICK: Readonly<Record<Weapon, { readonly peak: number; readonly back: number }>> = {
-  shooter: { peak: 0.12, back: 0.55 },
+  shooter: { peak: 0.12, back: 0.6 },
   crossbow: { peak: 0.06, back: 0.3 },
   mortar: { peak: 0.05, back: 0.3 },
   blunderbuss: { peak: 0.06, back: 0.34 },
 };
+
+/** What a shot does to the body of whoever fired it: how far it rocks back while the weapon is thrown, in radians, and how far it sinks, as a share of a hard blow. */
+interface Blow {
+  readonly rock: number;
+  readonly sink: number;
+}
+/** The mortar is heavy, so it drives down more than back. */
+const BLOWS: Readonly<Record<Weapon, Blow>> = {
+  shooter: { rock: 0.3, sink: 0.4 },
+  crossbow: { rock: 0.3, sink: 0.4 },
+  mortar: { rock: 0.12, sink: 0.75 },
+  blunderbuss: { rock: 0.34, sink: 1.1 },
+};
+
+/** The blow of a shot when the next may follow in `wait` seconds. One that fires quicker than the plain Seed Shooter strikes less, or held down it would tremble. */
+export function blowOf(weapon: Weapon, wait: number): Blow {
+  const { rock, sink } = BLOWS[weapon];
+  const share = Math.min(1, wait / SHOOTER.cooldown);
+  return { rock: rock * share, sink: sink * share };
+}
 
 const ramp = (t: number, from: number, to: number): number => Math.min(1, Math.max(0, (t - from) / (to - from)));
 const ease = (t: number): number => t * t * (3 - 2 * t);
