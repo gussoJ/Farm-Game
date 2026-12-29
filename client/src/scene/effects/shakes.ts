@@ -1,15 +1,15 @@
-import type { Shake } from "./feel";
+import { type Shake, STRONGEST } from "./feel";
 
 /** How the view shakes for the four things phase 21 names, each a little differently. Only pictures read these, so they are not in shared/tuning.ts. */
 export const SHAKES = {
-  /** The blunderbuss going off in one's own hands: the hardest of all, a fast rattle. */
-  blunderbuss: { strength: 1, seconds: 0.4, rate: 16, bob: 0.4 },
+  /** The blunderbuss going off in one's own hands: the hardest of all, a fast rattle over in a quarter of a second. */
+  blunderbuss: { strength: STRONGEST, seconds: 0.36, rate: 14, bob: 0.4 },
   /** A mortar burst: a slower roll that takes the longest to settle. */
-  burst: { strength: 0.75, seconds: 0.6, rate: 8, bob: 0.55 },
+  burst: { strength: 1.08, seconds: 0.6, rate: 8, bob: 0.55 },
   /** A beetle's slam: the ground jumps, so the view goes up and down only. */
-  slam: { strength: 0.9, seconds: 0.5, rate: 10, bob: 1 },
+  slam: { strength: 1.2, seconds: 0.5, rate: 10, bob: 1 },
   /** Any hit taken: one short snap, nearly all of it sideways. */
-  hurt: { strength: 0.65, seconds: 0.22, rate: 13, bob: 0.1 },
+  hurt: { strength: 1, seconds: 0.24, rate: 13, bob: 0.1 },
 } as const satisfies Readonly<Record<string, Shake>>;
 
 /** Meters from this player within which a burst or a slam shakes in full, and from which it no longer shakes at all. */

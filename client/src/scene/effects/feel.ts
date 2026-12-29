@@ -1,7 +1,9 @@
 import type { Camera } from "three";
 
-/** Furthest the view may move, in meters. About nine pixels on an ordinary screen. */
+/** How far a shake of strength 1 moves the view, in meters: about seven pixels of a screen 720 high. */
 const SHAKE_REACH = 0.13;
+/** No shake is stronger than this. It moves the view by a little under 2% of the screen's height. */
+export const STRONGEST = 1.5;
 /** A shake given as a bare strength lasts this long for a full one, in seconds, swings this often a second, and this much of it is up and down. */
 const PLAIN = { seconds: 0.42, rate: 11, bob: 0.4 } as const;
 /** How long a kill holds the slugs and particles still, in seconds. */
@@ -18,7 +20,7 @@ export interface Offset {
 
 /** One shake of the view. */
 export interface Shake {
-  /** From 0 to 1. A full one moves the view as far as it ever goes. */
+  /** From 0 to STRONGEST. Twice as strong moves the view four times as far. */
   readonly strength: number;
   /** Seconds until it has died away. */
   readonly seconds: number;
@@ -40,10 +42,10 @@ export function createShake(isOn: () => boolean) {
   /** How strong it still is, as it dies away evenly. */
   const level = (): number => shake.strength * Math.max(0, 1 - age / shake.seconds);
   return {
-    /** A shake, or a bare strength from 0 to 1. The strongest one wins, so many at once cannot add up. */
+    /** A shake, or a bare strength. The strongest one wins, so many at once cannot add up. */
     add(wanted: Shake | number): void {
       const next = typeof wanted === "number" ? plain(wanted) : wanted;
-      const strength = Math.min(1, next.strength);
+      const strength = Math.min(STRONGEST, next.strength);
       if (strength <= 0 || strength < level()) return;
       shake = { ...next, strength };
       age = 0;
