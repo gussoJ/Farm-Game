@@ -11,12 +11,19 @@ export interface Skill {
   readonly notices: number;
   /** Share of dodges it rolls instead of walking out. */
   readonly rolls: number;
+  /** Keeps walking round what hunts it while it shoots. Without it, it stands still to shoot. */
+  readonly strafes: boolean;
 }
 
+/** Seconds a player who keeps moving holds the trigger on one enemy before looking again for the most urgent. */
+export const SWEEP_SECONDS = 1;
+/** Share of those sweeps before which it turns and goes round the other way. */
+export const TURNS = 0.5;
+
 export const SKILLS: Readonly<Record<SkillLevel, Skill>> = {
-  good: { reaction: [0.25, 0.32], aimError: 0.25, notices: 0.95, rolls: 0.7 },
-  average: { reaction: [0.3, 0.42], aimError: 0.5, notices: 0.8, rolls: 0.5 },
-  clumsy: { reaction: [0.4, 0.5], aimError: 0.9, notices: 0.55, rolls: 0.3 },
+  good: { reaction: [0.25, 0.32], aimError: 0.25, notices: 0.95, rolls: 0.7, strafes: true },
+  average: { reaction: [0.3, 0.42], aimError: 0.5, notices: 0.8, rolls: 0.5, strafes: true },
+  clumsy: { reaction: [0.4, 0.5], aimError: 0.9, notices: 0.55, rolls: 0.3, strafes: false },
 };
 
 export interface Options {

@@ -9,9 +9,12 @@ import { FENCE, isOpen } from "../../shared/world";
 import { CAMERA_OFFSET, cameraGoal } from "../../client/src/scene/view";
 import { SEED_NAMES } from "../../client/src/names";
 import { SOWABLES } from "../../client/src/recipe";
+import type { View } from "../../shared/snapshot";
+import { createWatch, wayOutOf } from "./danger";
 import type { Eyes } from "./eyes";
+import { strafe } from "./night";
 import type { Notes } from "./notes";
-import type { Skill } from "./options";
+import { type Skill, SWEEP_SECONDS, TURNS } from "./options";
 
 /** Close enough to a goal to stop walking, in meters. */
 const ARRIVED = 0.6;
@@ -19,6 +22,8 @@ const ARRIVED = 0.6;
 const STEP_MS = 280;
 /** Aim this far off, in meters, is worth a second look and a nudge. */
 const AIM_CHECK = 0.4;
+/** How often the player looks for danger while its hands are busy, in ms. */
+const GLANCE_MS = 50;
 /** Something this close counts as seen in the way, in meters. */
 const SEEN_WITHIN = 0.7;
 const KEYS = { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" } as const;
@@ -35,6 +40,8 @@ function keysFor(way: MoveInput): readonly string[] {
 export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, dice: () => number) {
   let held: readonly string[] = [];
   let mouse: Point | null = null;
+  let side: 1 | -1 = 1;
+  const watch = createWatch(skill, dice);
   const size = page.viewportSize() ?? { width: 1280, height: 720 };
   const camera = new PerspectiveCamera(45, size.width / size.height, 1, 90);
   const spread = () => (dice() + dice() + dice() - 1.5) * skill.aimError;
@@ -62,6 +69,54 @@ export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, 
     for (const key of held) if (!keys.includes(key)) await page.keyboard.up(key);
     for (const key of keys) if (!held.includes(key)) await page.keyboard.down(key);
     held = keys;
+  }
+
+  /** Moves the mouse onto a spot, a little off as a person would be, then nudges it once if the game read it far off. */
+  async function aim(spot: Point, careful = false): Promise<void> {
+    const meant = careful ? spot : { x: spot.x + spread(), z: spot.z + spread() };
+    const first = screenOf(meant, meant);
+    await page.mouse.move(first.x, first.z, { steps: 3 });
+    mouse = meant;
+    await sleep(140);
+    const read = pointed();
+    if (!read || distance(read, meant) < AIM_CHECK) return;
+    const off = { x: meant.x + (meant.x - read.x), z: meant.z + (meant.z - read.z) };
+    const nudged = screenOf(off, meant);
+    const fixed = { x: first.x + nudged.x - screenOf(meant, meant).x, z: first.z + nudged.z - screenOf(meant, meant).z };
+    await page.mouse.move(fixed.x, fixed.z, { steps: 2 });
+  }
+
+  /** The way out of an attack this player knows of and stands in. */
+  function danger(): MoveInput | null {
+    const view = eyes.view();
+    const me = eyes.me();
+    return view && me ? wayOutOf(watch(view), me) : null;
+  }
+
+  /** Waits, but not for longer than nothing has to be dodged. */
+  async function rest(ms: number): Promise<void> {
+    const until = Date.now() + ms;
+    while (Date.now() < until && !danger()) await sleep(Math.min(GLANCE_MS, until - Date.now()));
+  }
+
+  /** A moving player with the trigger down: goes round what hunts them with the mouse on `follow`, until it is gone, time is up or something has to be dodged. */
+  async function sweep(spot: Point, follow: (view: View) => Point | undefined): Promise<void> {
+    if (dice() < TURNS) side = side === 1 ? -1 : 1;
+    const until = Date.now() + SWEEP_SECONDS * 1000;
+    let isDown = false;
+    let at: Point | undefined = spot;
+    while (at && Date.now() < until) {
+      const view = eyes.view();
+      const me = eyes.me();
+      const known = view ? watch(view) : [];
+      if (!view || !me || me.hp === 0 || wayOutOf(known, me)) break;
+      await press(keysFor(strafe(view, me, at, side, known)));
+      await aim(at);
+      if (!isDown) await page.mouse.down();
+      isDown = true;
+      at = follow(eyes.view() ?? view);
+    }
+    if (isDown) await page.mouse.up();
   }
 
   return {
@@ -95,31 +150,22 @@ export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, 
       if (!seen) notes.blocked(Date.now() / 1000, me);
     },
     walk: (way: MoveInput) => press(keysFor(way)),
-    /** Moves the mouse onto a spot, a little off as a person would be, then nudges it once if the game read it far off. */
-    async aim(spot: Point, careful = false): Promise<void> {
-      const meant = careful ? spot : { x: spot.x + spread(), z: spot.z + spread() };
-      const first = screenOf(meant, meant);
-      await page.mouse.move(first.x, first.z, { steps: 3 });
-      mouse = meant;
-      await sleep(140);
-      const read = pointed();
-      if (!read || distance(read, meant) < AIM_CHECK) return;
-      const off = { x: meant.x + (meant.x - read.x), z: meant.z + (meant.z - read.z) };
-      const nudged = screenOf(off, meant);
-      const fixed = { x: first.x + nudged.x - screenOf(meant, meant).x, z: first.z + nudged.z - screenOf(meant, meant).z };
-      await page.mouse.move(fixed.x, fixed.z, { steps: 2 });
-    },
+    aim,
     aimedAt: () => mouse,
     async click(spot: Point, holdMs = 60): Promise<void> {
-      await this.aim(spot, true);
+      await aim(spot, true);
       await page.mouse.down();
       await sleep(holdMs);
       await page.mouse.up();
     },
-    async fire(spot: Point, holdMs: number): Promise<void> {
-      await this.aim(spot);
+    danger,
+    rest,
+    /** Shoots at a spot for a while, standing. A player who keeps moving does it on the way round, with the aim on `follow`. */
+    async fire(spot: Point, holdMs: number, follow?: (view: View) => Point | undefined): Promise<void> {
+      if (skill.strafes && follow) return sweep(spot, follow);
+      await aim(spot);
       await page.mouse.down();
-      await sleep(holdMs);
+      await rest(holdMs);
       await page.mouse.up();
     },
     async key(code: string, holdMs = 60): Promise<void> {
