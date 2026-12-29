@@ -10,6 +10,7 @@ import type { Pointing } from "../controls";
 import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
+import { createAloft } from "./aloft";
 import { createBlobShadows } from "./blobShadows";
 import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
@@ -191,6 +192,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const slime = createDecals(puddle(), SLIME_DROPS);
   const slugs = createSlugs(models, slime);
   const crows = createCrows(models);
+  const aloft = createAloft();
   const brutes = createBrutes(models);
   const lobs = createLobs(models);
   const bars = createEnemyBars();
@@ -222,6 +224,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     turretMuzzle: (turret, target) => structures.turret(turret)?.muzzle(target) ?? null,
     crowAt: crows.at,
     enemyAt: (kind, id) => brutes.at(kind, id),
+    aloftAt: (id) => (aloft.has(id) ? enemyAt(id) : null),
     ownSpot: () => (self === null ? null : farmers[self].root.position),
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,
@@ -327,6 +330,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "thrownOff":
         cropRings.burst(event.tile);
+        aloft.toss(event.id);
         if (event.enemy === "slug") slugs.toss(event.id);
         break;
       case "gained":
@@ -631,6 +635,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
       });
       const passed = effects.update({ seconds, actors, pests });
+      aloft.update(passed);
       slugs.update(stuckIn(frame.slugs, frame.structures), passed);
       crows.update(frame.crows, passed);
       const phase2 = frame.phase2 ?? NO_PHASE2;
@@ -640,7 +645,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       telegraphs.update(frame.crows, seconds, phase2);
       cropRings.update(takings(frame), seconds);
       // The boot is only for someone on their feet.
-      stunned.update(stunnedOf(frame.slugs, phase2), actors.find((each) => each.slot === self && !each.downed) ?? null, seconds);
+      stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), actors.find((each) => each.slot === self && !each.downed) ?? null, seconds);
       slime.update(passed);
       // Never held back by a kill, because the server's shots are not either.
       shots.update(seconds, frame.crows);

@@ -17,8 +17,10 @@ import { felt, SHAKES } from "./shakes";
 const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.4, lob: 0.62, kill: 0.6, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
-const SLUG_MIDDLE = 0.45;
+export const SLUG_MIDDLE = 0.45;
 const ABOVE_SLUG = 1.05;
+/** Where a hit's number comes up, over the middle of a body. */
+export const overBody = (middle: Vector3): Vector3 => middle.clone().setY(middle.y + ABOVE_SLUG - SLUG_MIDDLE);
 const COUNTER_TOP = 1.1;
 const ABOVE_POT = 1.4;
 const WELL_RIM = 1;
@@ -137,7 +139,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
-    numbers.add(event.damage, at.setY(at.y + ABOVE_SLUG - SLUG_MIDDLE), killed);
+    numbers.add(event.damage, overBody(at), killed, 1, event.id);
     if (!killed || !own) return;
     freeze();
     shake.add(SHAKE.kill);
