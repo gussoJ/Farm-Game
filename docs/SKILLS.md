@@ -40,13 +40,13 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 | Tomato Mortar 3 | 1.00 | 1.00 | 0.95 | 0.95 | 0.90 |
 | Blunderbuss 1 | 1.10 | 1.10 | 1.10 | 1.05 | 1.00 |
 | Blunderbuss 2 | 0.95 | 0.95 | 0.95 | 0.90 | 0.85 |
-| Blunderbuss 3 | 0.80 | 0.80 | 0.80 | 0.75 | 0.70 |
+| Blunderbuss 3 | 0.90 | 0.90 | 0.90 | 0.85 | 0.80 |
 | Tomato Mortar 1, with Gunner | 1.35 | 1.35 | 1.30 | 1.30 | 1.25 |
 | Tomato Mortar 2, with Gunner | 1.15 | 1.15 | 1.10 | 1.10 | 1.05 |
 | Tomato Mortar 3, with Gunner | 0.95 | 0.95 | 0.90 | 0.90 | 0.85 |
 | Blunderbuss 1, with Gunner | 1.05 | 1.05 | 1.05 | 1.00 | 0.95 |
 | Blunderbuss 2, with Gunner | 0.90 | 0.90 | 0.90 | 0.85 | 0.80 |
-| Blunderbuss 3, with Gunner | 0.75 | 0.75 | 0.75 | 0.70 | 0.65 |
+| Blunderbuss 3, with Gunner | 0.85 | 0.85 | 0.85 | 0.80 | 0.75 |
 
 * The page says what the next step does for the weapons a seat owns, and says so when it does nothing for them.
 * The Seed Shooter and phase 16's dropped weapon are not crafted and keep their waits. Phase 20's three guns get rows here when they are built; until then no step shortens them.
@@ -131,9 +131,9 @@ One test builds every legal tree with every pair of boots and belt and fails if 
 * **One bolt never staggers a healthy slug** (11.9 against 12).
 * **Damage from builds adds, it does not multiply with itself:** a seat's bonuses and costs on one shot are summed (Dancer 20% and Sharp 10% beyond 6 m is 30%), then weapon level, weak point and the stunned pest's factor apply as today. The most any build adds to one shot is 50%: Dancer or Tank 20, Marksman 20 beyond 6 m, Snare 15 on a slowed pest, less Handy's 5. Skirmisher is its own 25% on one shot after a dodge and is not added to these.
 * **The three builds of section 6 alone never make a kill more than a third quicker.** `shared/killTimes.test.ts` runs the dancer, the tank and the gunner of section 6 against a seat with no points and the same weapon: each weapon at each level, plain shots at a slug, a spitter and a beetle, from beyond 6 m and from nearer than 3 m (the blunderbuss beyond 6 m only with slug shot: its reach is 4.5 m). It compares damage a second (one shot's damage over the wait) and not whole shots, because one shot fewer on a weak pest would read as a kill twice as quick. Marksman's 1.75 on a stunned pest, Keen eye on a weak point and Skirmisher's shot after a dodge are earned in the moment and are not in these sums. Three checks:
-  * With no step of Quick hands, none does more than 1.5 times, which is a kill a third quicker (a tree that adds Snare does 1.6 on a slowed pest; the third check covers it). The dancer does 1.3 times, the tank 1.15, the gunner 1.47 with a level 3 mortar and 1.49 with a level 3 blunderbuss. This is why Gunner is one tick: at the 10% it started with the gunner did 1.56 times. The hybrid shrank, not the builds the owner named.
-  * With Quick hands full, none does more than 1.75 times (the dancer 1.46, the gunner 1.72).
-  * No legal tree does twice. The most is 1.85 times: Tank, Marksman, Handy, Snare, Gunner and Quick hands full, with a level 3 blunderbuss on a slowed pest.
+  * With no step of Quick hands, none does more than 1.5 times, which is a kill a third quicker (a tree that adds Snare does 1.6 on a slowed pest; the third check covers it). The dancer does 1.3 times, the tank 1.15, the gunner 1.47 with a level 3 mortar and 1.48 with a level 3 blunderbuss. This is why Gunner is one tick: at the 10% it started with the gunner did 1.56 times. The hybrid shrank, not the builds the owner named.
+  * With Quick hands full, none does more than 1.75 times (the dancer 1.46, the gunner 1.68).
+  * No legal tree does twice. The most is 1.8 times: Tank, Marksman, Handy, Snare, Gunner and Quick hands full, with a level 3 blunderbuss on a slowed pest.
 
 ## 8. The body changes with the build
 

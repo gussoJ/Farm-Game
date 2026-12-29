@@ -38,7 +38,7 @@ Today a pair is close to immortal. The play script's runs of 2026-12-26 lost 0, 
 * The blunderbuss's throw is a real step back: fired at a pest in the face it buys room, fired with a wall behind it does not. Phase 4's spring stock stays the bigger and safer one (2.5 m, and nothing can hurt during it).
 * A burst that throws a pack 2 m scatters it. That is the mortar's new job beside its damage: break up what is coming, or blow eaters off a plot.
 * **The screen shakes** with the blunderbuss, a mortar burst nearby, a beetle's slam and any hit taken, each a little differently. The settings get one switch, "Screen shake", on by default; "reduce motion" turns it off.
-* Recoil lives in `shared/` beside the kick that is there, so the client predicts its own step back. Armor, staggers and what a beetle can be pushed off are as today: a charging beetle is still moved only by a burst.
+* Recoil lives in `shared/` beside the kick that is there, so the client predicts its own step back. Armor and staggers are as today, and nothing pushes a beetle, charging or not, as today (this line first said that a burst did; it never has).
 * `docs/PHASE19.md` doubles every shove on the moon. Its table quotes phase 4's home values; the moon's follow these new ones by the same factor.
 
 ## 4. Every weapon is seen firing and reloading
@@ -63,7 +63,7 @@ Today a second and third crafting raise damage and take 0.05 s off the wait. New
 |---|---|---|
 | Carrot Crossbow | 0.65, 0.6, 0.55 s | 0.65, 0.55, 0.45 s |
 | Tomato Mortar | 1.4, 1.3, 1.2 s | 1.4, 1.2, 1.0 s |
-| Blunderbuss | 1.1, 1.1, 1.1 s | 1.1, 0.95, 0.8 s |
+| Blunderbuss | 1.1, 1.1, 1.1 s | 1.1, 0.95, 0.9 s (planned 0.8; section 10) |
 
 * **Level 2 comes with a choice.** The player who crafts a weapon to level 2 picks one of its two specials at the workbench, free, and owns it. The specials are phase 4's blueprints: twin bolts or barbed for the crossbow; sticky or triple (three small shells in a row, the owner's own example) for the mortar; slug shot or spring stock for the blunderbuss. The other can still be bought in the shop, and which one is fitted is changed for free each morning, as now. A player who already owns one of the two has made the choice by buying it.
 * **Level 3** keeps the extra it has today (the bolt's ricochet, the mortar's pulp, the blunderbuss's stagger up close).
@@ -105,3 +105,33 @@ A staggered pest stands still for 1.8 s and takes a kick (`POISE.stagger`, `FINI
 * **Knockback that pushes a pest through a wall or a fence,** or a player off open land: a throw stops at the first solid thing.
 
 It costs two draw calls: the rings over crops and the rings and stars of stunned pests, one batch each.
+
+## 10. Decided while building
+
+Every number below is in `shared/tuning.ts`.
+
+**Danger**
+
+* **Only the first of section 1's four moves is in.** The bold share rises by 0.05 a round (`BOLD_RISE`) and the last wave sends two more a round at the players (`FINAL_BOLD`), both from round 5 to 17. With it the simulated average pair loses about 160 health on an ordinary night (the band is 100 to 200) and has someone down on 26% of nights at rounds 9 to 11 and on 49% at rounds 18 to 20 (the band is one in five and one in three). So the band is met on health and passed on downs, and the order of section 1 says to stop. `HIT.safeTicks`, `FINISH.hp`, `SLUG.lungeDamage` and `CROW.diveDamage` stay as they were.
+* The same simulated pair lost about 130 a night on the release the owner found immortal. It stands still while it shoots and a person does not, so it says which way danger moved and not how a night feels. The owner's play decides whether moves (2) to (4) follow.
+* `HIT.safeTicks` cannot shrink until a hit remembers who made it: a leap lasts longer than 6 ticks and would hit twice (a test in `shared/past.test.ts` holds this).
+* The band is measured by `e2e/play/band.test.ts` on a pair without a browser (`e2e/play/headless.ts`). An ordinary night there is one without an elite. Round 20's line is not met and is marked as failing, not loosened.
+
+**Stealing and knockback**
+
+* The boot kills a slug outright, so it throws nothing; on an eating slug it still bursts the ring.
+* A meal that starts on a new crop after the old one was eaten from under the slug starts from nothing, so every ring can be answered.
+* A burst's shove falls in a straight line from 2 m in the middle to 0.6 m at its edge. The blunderbuss throws what its seeds find within 3 m, once a pull.
+* A sticky shell clings from 1.5 m, not 1.2, and its burst shoves its own host 0.6 m, not 2 m: otherwise the partner's bolt or the shell before shoved the host out of the next one's reach.
+* **A thief off the screen** gets a red, beating arrow at the screen's edge, since its ring cannot be seen from there.
+
+**Levels**
+
+* Damage came down where a quicker wait killed more than a fifth quicker than in phase 5: the crossbow's bolt does 12.5 at level 3 (it was 14), the mortar's 14.5 at level 2 (it was 16), and the blunderbuss's level 3 keeps level 2's 36 a pull and waits 0.9 s, not 0.8 s.
+* A free pick is read from the save, not stored: a weapon at level 2 or 3 whose seat owns neither special is owed one. The shop sells neither until the pick is made. The sign has no close button; walking away hides it and it comes back.
+
+**Known and left**
+
+* A turn made just after a blunderbuss shot can still pull the player back a little on a slow line.
+* The blunderbuss's level 3 is only 0.05 s quicker than its level 2.
+* The crossbow's string and the Seed Shooter's slide are small from the game's height.
