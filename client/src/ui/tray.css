@@ -217,16 +217,17 @@
   display: none;
 }
 
+/* Both lines are as long as what the player's body can hold: --long is that, as a share of a body without skill points. */
 #body {
+  --bar: 240px;
   position: relative;
-}
-#body {
   display: grid;
+  justify-items: center;
   gap: 4px;
 }
 /* Sturdy enough to read from the corner of an eye in a fight. */
 #health {
-  width: 240px;
+  width: calc(var(--bar) * var(--long, 1));
   height: 16px;
   padding: 3px;
   border-radius: 10px;
@@ -239,8 +240,8 @@
 }
 /* A thin line under the health, only while running or dodging has used some up. */
 #stamina {
+  width: calc((var(--bar) - 16px) * var(--long, 1));
   height: 4px;
-  margin-inline: 8px;
   border-radius: 2px;
   background: rgb(23 58 48 / 70%);
   opacity: 0;

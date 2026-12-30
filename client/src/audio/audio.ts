@@ -8,7 +8,6 @@ import { inTurn, placeFrom, type Turn } from "./mix";
 import { createMusic } from "./music";
 import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
-import { isLow } from "../ui/health";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
@@ -109,7 +108,7 @@ export function createAudio(settings: SettingsStore) {
     },
 
     /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, a puff when your stamina runs out, and a heartbeat while badly hurt. */
-    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly hp?: number }, other: Point | null): void {
+    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly isLow?: boolean }, other: Point | null): void {
       self = you;
       partner = other;
       const landed = step(you);
@@ -119,7 +118,7 @@ export function createAudio(settings: SettingsStore) {
       if (winded && !wasWinded) player.play("winded");
       wasWinded = winded;
       const now = performance.now();
-      if (you.hp !== undefined && isLow(you.hp) && now - lastBeat > HEARTBEAT_MS) {
+      if (you.isLow && now - lastBeat > HEARTBEAT_MS) {
         player.play("heartbeat");
         lastBeat = now;
       }

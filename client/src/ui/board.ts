@@ -172,7 +172,7 @@ export function nextFocus(count: number, current: number, backwards: boolean): n
 }
 
 /** Keeps the keyboard inside the open panel, and gives the focus back to where it was. */
-function createFocus(board: HTMLElement) {
+export function createFocus(board: HTMLElement) {
   let cameFrom: Element | null = null;
   const stops = (): HTMLElement[] => [...board.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((each) => each.tabIndex === 0 && each.offsetParent !== null);
   return {

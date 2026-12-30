@@ -7,7 +7,7 @@ import type { EnemyKind } from "./state";
 import { BEETLE, BLUEPRINTS, CROWS_FROM_DAY, DEFENSES, DISH_FROM_DAY, DISH_NEEDS_LAND, ELITE_EVERY, GEAR, LAND, SPECIAL, SPITTER, SQUADS_FROM_DAY, TECH, UNLOCK_PACE } from "./tuning";
 
 export type UnlockKind =
-  | ("pest" | "elite" | "night" | "squad" | "order" | "dish" | "find")
+  | ("pest" | "elite" | "night" | "squad" | "order" | "dish" | "find" | "skill")
   | ("crop" | "plant" | "weapon" | "tech" | "land" | "blueprint" | "gear" | "gadget");
 
 export interface Unlock {
@@ -51,6 +51,8 @@ export const UNLOCKS: readonly Unlock[] = [
   { id: "elite.queen", kind: "elite", day: ELITE_EVERY * 2, phase: 2, first: "elite.queen" },
   ...DISH_IDS.map((dish): Unlock => ({ id: `dish.${dish}`, kind: "dish", day: DISH_FROM_DAY[dish], phase: DISH_PHASE[dish], first: `served.${dish}` })),
   ...(["branch", "mushrooms", "crate"] as const).map((find): Unlock => ({ id: `find.${find}`, kind: "find", day: 1, phase: 3 })),
+  // The first night pays the first point. What the points buy is chosen like shop stock, and has no rows.
+  { id: "skill.tree", kind: "skill", day: 2, phase: 16 },
   ...stock("crop", ["carrot", "tomato", "pumpkin"] as const, 1),
   // Mushrooms are not sold: they grow in the woodland's beds, so buying that land is what meets them.
   ...stock("crop", ["mushroom"] as const, 4, () => `land.${DISH_NEEDS_LAND.skillet}`),

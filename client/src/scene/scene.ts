@@ -34,6 +34,7 @@ import { createKitchen } from "./kitchen";
 import { createOmens } from "./omens";
 import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
+import { createPortrait, type Sitter } from "./portrait";
 import { createRoad } from "./road";
 import { createScenery } from "./scenery";
 import { createShots } from "./shots";
@@ -211,6 +212,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
+  const portrait = createPortrait(models);
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
@@ -550,6 +552,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       stage.leaveTitle();
     },
     screenAt: stage.screenAt,
+
+    /** Draws a farmer's picture on the skill page. Before the farm's own frame, as for `drawInto`. */
+    drawPortrait(into: HTMLCanvasElement, sitter: Sitter, seconds: number): void {
+      // Just opened, its page may not have been laid out yet.
+      if (into.width === 0 || into.height === 0) return;
+      portrait.update(sitter, into.width / into.height, seconds);
+      stage.drawInto(into, portrait.scene, portrait.eye);
+    },
 
     /** Clears away the farm that was just left, so the title has the stage to itself. */
     enterTitle(): void {

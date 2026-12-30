@@ -1,3 +1,4 @@
+import type { Branch, HybridId, KnackId, RankId } from "../../shared/skills";
 import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
@@ -103,6 +104,54 @@ export const GEAR_NAMES: Readonly<Record<GearId, string>> = {
   ammo: "Ammo Belt",
   chef: "Chef's Belt",
   builder: "Builder's Belt",
+};
+
+export const BRANCH_NAMES: Readonly<Record<Branch, string>> = { agility: "Agility", strength: "Strength", aim: "Aim", craft: "Craft" };
+
+export const RANK_NAMES: Readonly<Record<RankId, string>> = {
+  wind: "Wind",
+  spring: "Spring",
+  stride: "Stride",
+  grit: "Grit",
+  heavyHand: "Heavy hand",
+  secondWind: "Second wind",
+  quickHands: "Quick hands",
+  steady: "Steady",
+  keenEye: "Keen eye",
+  sharpKnife: "Sharp knife",
+  longArm: "Long arm",
+  mender: "Mender",
+};
+
+export const KNACK_NAMES: Readonly<Record<KnackId, string>> = {
+  runAndGun: "Run and gun",
+  vault: "Vault",
+  flow: "Flow",
+  sweep: "Sweep",
+  lendAHand: "Lend a hand",
+  strongBack: "Strong back",
+  lastStand: "Last stand",
+  shoulder: "Shoulder",
+  tumbleLoad: "Tumble load",
+  spotter: "Spotter",
+  sharpShot: "Sharp shot",
+  followThrough: "Follow through",
+  shortRows: "Short rows",
+  longPour: "Long pour",
+  trapper: "Trapper",
+  greenThumb: "Green thumb",
+};
+
+/** What a farmer is called who leans to a branch, who is devoted to it, and who leans to two. */
+export const LEANING_NAMES: Readonly<Record<Branch, string>> = { agility: "Light-footed", strength: "Sturdy", aim: "Sharp", craft: "Handy" };
+export const DEVOTION_NAMES: Readonly<Record<Branch, string>> = { agility: "Dancer", strength: "Tank", aim: "Marksman", craft: "Homesteader" };
+export const HYBRID_NAMES: Readonly<Record<HybridId, string>> = {
+  brawler: "Brawler",
+  skirmisher: "Skirmisher",
+  runner: "Runner",
+  gunner: "Gunner",
+  mason: "Mason",
+  snare: "Snare",
 };
 
 /** For example "1 pumpkin and 1 carrot". */

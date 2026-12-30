@@ -3,6 +3,7 @@ import type { BlueprintId, Carried, Farm, Holder, Point, Pot, Tool } from "../..
 import { KITCHEN } from "../../../shared/tuning";
 import { isBuildable } from "../toolbelt";
 import { createArm } from "./arms";
+import type { Shape } from "./growth";
 import { CARRIED, createHeld, FIT_ITEMS, isCrafted, isHeldItem } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
@@ -53,6 +54,8 @@ export interface HandsState {
   readonly facing: number;
   /** The blueprint each weapon holds. Missing means none. */
   readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
+  /** How the farmer is stretched once the hands are done: they work on one of the usual size. */
+  readonly shape: Shape;
 }
 
 type Grip = "dish" | "can" | "bag" | "chop" | "help" | "weapon" | "crawl" | "none";
@@ -121,6 +124,7 @@ export function createHands(root: Object3D) {
   let clock = 0;
   /** How far a dish is lifted over the hat, from 0 to 1. */
   let lift = 0;
+  let shape: Shape = { wide: 1, tall: 1 };
 
   const locate = ([left, up, ahead]: Offset, into: Vector3): Vector3 =>
     into.set(middle.x + left * Math.cos(yaw) + ahead * Math.sin(yaw), middle.y + up, middle.z - left * Math.sin(yaw) + ahead * Math.cos(yaw));
@@ -135,9 +139,10 @@ export function createHands(root: Object3D) {
     locate([side * CRAWL.out, 0, CRAWL.ahead + pull], into).setY(CRAWL.ground + Math.max(0, Math.cos(phase)) * CRAWL.lift);
   }
 
-  /** Beside a place in the world, seen by someone who faces it. */
+  /** Beside a place in the world, seen by someone who faces it: where the hand must reach before the farmer is stretched, to end up there. */
   function around({ x, z }: Point, facing: number, left: number, before: number, height: number, into: Vector3): void {
     into.set(x - Math.cos(facing) * before + Math.sin(facing) * left, height, z - Math.sin(facing) * before - Math.cos(facing) * left);
+    into.sub(root.position).divide(there.set(shape.wide, shape.tall, shape.wide)).add(root.position);
   }
 
   function aimArms(grip: Grip, { tool, bigCan, weapons, stroke, facing, helping }: HandsState, pose: Pose): void {
@@ -195,6 +200,7 @@ export function createHands(root: Object3D) {
         regrip = 0;
       }
       grip = next;
+      ({ shape } = state);
       regrip = Math.min(1, regrip + seconds / REGRIP_SECONDS);
       clock += seconds;
       work = Math.max(0, work - seconds);

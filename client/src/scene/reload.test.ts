@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { EMPTY_TREE } from "../../../shared/skills";
 import type { Weapon } from "../../../shared/state";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, SHOOTER } from "../../../shared/tuning";
 import { blowOf, createReload, cutShort, firing, poseOf, READY, reloading, waitOf, type Pose } from "./reload";
@@ -236,6 +237,13 @@ describe("the wait a reload is played over", () => {
 
   test("follows what is fitted, so a rapid Seed Shooter's slide runs twice as fast", () => {
     expect(waitOf("shooter", { weapons: levels(0), fits: { shooter: "rapid" } })).toBe(SHOOTER.cooldown * BLUEPRINT_EFFECTS.rapid.cooldown);
+  });
+
+  test("follows quick hands, so the loading ends when the shorter wait does", () => {
+    const quick = { ranks: { ...EMPTY_TREE.ranks, quickHands: 1 }, knacks: [] };
+
+    expect(waitOf("crossbow", { weapons: levels(1), skills: [quick, EMPTY_TREE] })).toBeCloseTo(0.6, 9);
+    expect(waitOf("crossbow", { weapons: levels(1), skills: [EMPTY_TREE, quick] })).toBe(CROSSBOW.levels[0].cooldown);
   });
 
   test("is nothing for a weapon nobody has made", () => {

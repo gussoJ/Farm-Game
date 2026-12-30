@@ -9,7 +9,7 @@ import { createTabs } from "./tabs";
 
 const SVG = "http://www.w3.org/2000/svg";
 
-function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, text = "", className = ""): HTMLElementTagNameMap[Tag] {
+export function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, text = "", className = ""): HTMLElementTagNameMap[Tag] {
   const made = document.createElement(tag);
   if (text) made.textContent = text;
   if (className) made.className = className;

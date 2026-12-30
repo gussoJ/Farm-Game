@@ -1,5 +1,5 @@
 import type { BlueprintId, GearId, Gadget, Gift, LandId, Wish } from "../../../shared/state";
-import { BLUEPRINT_EFFECTS, CHOP_SECONDS, GEAR_EFFECTS, GLUE_TRAP, PADDOCK_FASTER_DAYS, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, GLUE_TRAP, PADDOCK_FASTER_DAYS, SHELL_WALL, WALL } from "../../../shared/tuning";
 import { BLUEPRINT_NAMES, GUARD_NAMES } from "../names";
 
 const percent = (share: number): number => Math.round(Math.abs(share - 1) * 100);
@@ -45,7 +45,8 @@ export const GEAR_DOES: Readonly<Record<GearId, string>> = {
   muddy: "Puddles and pulp do not slow you.",
   medic: `Revive in ${GEAR_EFFECTS.medic.seconds} s, with ${GEAR_EFFECTS.medic.extraHp} health more.`,
   ammo: `${percent(GEAR_EFFECTS.ammoShare)}% more ammo from each harvest.`,
-  chef: `Chop in ${CHOP_SECONDS / GEAR_EFFECTS.chefSpeed} s, not ${CHOP_SECONDS}.`,
+  // No seconds: Sharp knife changes them, and the belt works on what it leaves.
+  chef: `Chop ${GEAR_EFFECTS.chefSpeed} times as fast.`,
   builder: "Mend walls for nothing.",
 };
 

@@ -1,6 +1,7 @@
 import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { distance, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
+import { shapeOf } from "../../../shared/skills";
+import { distance, type Farm, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
 import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -8,6 +9,7 @@ import { farmerColor } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
 import { type Gait, gaitFor, legTurn, wrap } from "./gait";
 import { createGestures } from "./gestures";
+import { createGrowth, type Shape } from "./growth";
 import { createHands, type HandsState } from "./hands";
 import { type HeldWeapon, isCrafted } from "./held";
 import type { ItemKind, Items } from "./items";
@@ -77,7 +79,7 @@ const LOWER_BODY = /^(Root|Body|Hips|UpperLeg|LowerLeg|Foot|PT)/;
 
 type Layer = "lower" | "upper";
 
-export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
+export interface FarmerState extends Omit<HandsState, "stroke" | "facing" | "shape"> {
   readonly x: number;
   readonly z: number;
   /** Aim direction in radians, as in the game rules. */
@@ -89,6 +91,8 @@ export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
   readonly thrown?: boolean;
   /** Meters off the ground, over a wall in a dodge with Vault. Missing means none. */
   readonly lift?: number;
+  /** This farmer's own tree and then the partner's: it shapes the body. Missing, the body stays as it last was. */
+  readonly skills?: Farm["skills"];
 }
 
 function half(clip: AnimationClip, layer: Layer): AnimationClip {
@@ -129,6 +133,7 @@ const GEAR_ITEMS: Readonly<Record<GearId, ItemKind>> = {
 const WORN = { boots: -0.06, belt: -0.02 } as const;
 
 const UP = new Vector3(0, 1, 0);
+const ONE = new Vector3(1, 1, 1);
 const side = new Vector3();
 const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from.x);
 
@@ -230,6 +235,22 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   let reel = 0;
   let crawl = 0;
   let stroke = 0;
+  const growth = createGrowth();
+  let shape: Shape = { wide: 1, tall: 1 };
+  const size = new Vector3(1, 1, 1);
+  /** What turns a farmer of the usual size, and all they hold, into one of this shape: along the body's own axes, about the feet. */
+  const stretch = new Matrix4();
+  const stretched = new Matrix4();
+  const place = new Matrix4();
+
+  /** Stretches the farmer for the picture. Last of all, so that arms and hands never have to know. */
+  function grow(): void {
+    size.set(shape.wide, shape.tall, shape.wide);
+    place.compose(root.position, root.quaternion, ONE);
+    stretch.copy(place).scale(size).multiply(place.invert());
+    root.scale.multiply(size);
+    worn.size.copy(size).multiplyScalar(BODY_SCALE);
+  }
 
   /** Moves the body on top of the animation, which only rewrites what changed and so must get its own pose back first. */
   function animate(seconds: number): void {
@@ -279,7 +300,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     const fade = stage ? ROLL_FADE.in : playing.lower === "Roll" ? ROLL_FADE.out : FADE_SECONDS;
     play("lower", body, fade);
     play("upper", aiming && !stage ? "Idle_Gun_Pointing" : body, fade);
-    const pace = speed / (STRIDE_SPEED[gait] * BODY_SCALE);
+    const pace = speed / (STRIDE_SPEED[gait] * BODY_SCALE * shape.wide);
     const frozen = stage?.clipTime ?? (body === "Kneel" ? KNEEL : null);
     for (const layer of ["lower", "upper"] as const) {
       const current = actions[layer].get(playing[layer]);
@@ -292,9 +313,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     kicking.timeScale = CRAWL_LEGS;
   }
 
-  return {
+  const usual = {
     root,
-    hands,
     /** A shot just left: the weapon is thrown, and then loaded again for as long as it waits before the next. */
     kick(weapon: HeldWeapon | "shooter"): void {
       const wait = waitOf(weapon, kit);
@@ -379,7 +399,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       reel += (Number(state.thrown === true && !downed) - reel) * (1 - Math.exp(-THROWN.rate * seconds));
       prone += (Number(downed) - prone) * (1 - Math.exp(-PRONE.rate * seconds));
       if (moving && downed) stroke += (speed * seconds * Math.PI * 2) / STROKE_METERS;
-      const back = PRONE.middle * BODY_SCALE * prone;
+      shape = growth.step(state.skills ? shapeOf(state.skills[0]) : null, seconds, calm.matches);
+      const back = PRONE.middle * BODY_SCALE * shape.tall * prone;
       root.position.set(x - Math.cos(facing) * back, PRONE.lift * prone + (state.lift ?? 0), z - Math.sin(facing) * back);
       // The model looks along +z. The rules measure angles from +x.
       root.rotation.set(PRONE.lean * prone, Math.PI / 2 - facing, 0);
@@ -391,10 +412,12 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       hands.release();
       animate(seconds);
       // Both hands are on the ground in a roll.
-      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool }, source, seconds, pose);
+      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool, shape }, source, seconds, pose);
+      grow();
     },
     reset(): void {
       hands.reset();
+      growth.reset();
       reload.cut();
       last = null;
       speed = 0;
@@ -409,6 +432,25 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     dispose(): void {
       body.geometry.dispose();
       shooter.geometry.dispose();
+    },
+  };
+
+  /** What is worked out at the usual size and seen from outside is stretched on its way out. */
+  return {
+    ...usual,
+    muzzle(target: Vector3): number {
+      const way = usual.muzzle(target);
+      target.applyMatrix4(stretch);
+      return way;
+    },
+    hands: {
+      ...hands,
+      at: (): Vector3 => hands.at().applyMatrix4(stretch),
+      draw(items: Items): void {
+        root.scale.divide(size);
+        hands.draw({ ...items, draw: (kind, matrix, tint) => { items.draw(kind, stretched.multiplyMatrices(stretch, matrix), tint); } });
+        root.scale.multiply(size);
+      },
     },
   };
 }
