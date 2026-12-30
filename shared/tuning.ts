@@ -742,8 +742,8 @@ export const SLUG = {
   lungeSeconds: 0.35,
   /** Reach of a lunge around the slug, in meters. */
   lungeRadius: 0.6,
-  /** Health a lunge takes from a player. */
-  lungeDamage: 45,
+  /** Health a lunge takes from a player. From 50 on, two put a fresh player down. */
+  lungeDamage: 55,
   /** Health a lunge takes from a wall. */
   wallDamage: 16,
   /** Seconds it lies flat after a lunge. The time to punish it. */
