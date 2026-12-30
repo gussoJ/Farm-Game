@@ -1,6 +1,6 @@
 import { squareCenter } from "./field";
 import { type Box, isInside } from "./movement";
-import { bodyIn } from "./skills";
+import { bodyIn, type Turned } from "./skills";
 import {
   type Buildable,
   distance,
@@ -8,7 +8,6 @@ import {
   type GameEvent,
   mapChanged,
   nearest,
-  type Phase,
   type Player,
   type Point,
   fullHp,
@@ -83,14 +82,18 @@ export function inStock({ walls, tech, gadgets, structures }: Pick<Farm, "walls"
   return tech[item] - structures.filter(({ kind }) => kind === item).length;
 }
 
-/** Walls can be moved at any time, because a wall in the wrong place can lock someone in. The rest waits for daylight. */
-function canBuildDuring(phase: Phase, item: Buildable): boolean {
-  return phase !== "morning" && (phase !== "night" || item === "wall" || item === "shellWall");
+/**
+ * Walls can be moved at any time, because a wall in the wrong place can lock someone in. The rest waits for daylight, but for
+ * a Trapper's glue traps. The farm is the player's seat's.
+ */
+export function canBuildNow(farm: Pick<Farm, "phase"> & Turned, item: Buildable): boolean {
+  if (farm.phase !== "night") return farm.phase !== "morning";
+  return item === "wall" || item === "shellWall" || (item === "glueTrap" && bodyIn(farm).knacks.trapper);
 }
 
 /** Sprinklers go on soil, everything else on open ground that is free, clear of the kitchen, crate, well and bench, and out of the van's way. */
 export function canPlace({ farm, players }: World, player: Player, item: Buildable, square: number): boolean {
-  if (!canBuildDuring(farm.phase, item) || inStock(farm, item) <= 0) return false;
+  if (!canBuildNow(farm, item) || inStock(farm, item) <= 0) return false;
   if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
   if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE, farm.land)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
@@ -122,7 +125,7 @@ export function place(world: World, player: Player, item: Buildable, square: num
 
 export function canPickUp({ farm }: World, player: Player, square: number): boolean {
   const built = farm.structures.find((each) => each.square === square);
-  return built !== undefined && canBuildDuring(farm.phase, built.kind) && distance(player, squareCenter(square)) <= BUILD_REACH;
+  return built !== undefined && canBuildNow(farm, built.kind) && distance(player, squareCenter(square)) <= BUILD_REACH;
 }
 
 /** Puts something back in stock. A damaged wall falls apart, or moving it would be a free repair. */

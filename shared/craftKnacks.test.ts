@@ -79,4 +79,36 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(tilesOf(watered(knowing(partner, "longPour")), "watered")).toEqual([4, 5]);
     });
   });
+
+  describe("Trapper bends: only walls can be placed at night", () => {
+    const SQUARE = squareAt({ x: 0, z: -3 }) ?? 0;
+    const spot = squareCenter(SQUARE);
+    const stock: Partial<Farm> = { walls: 1, gadgets: { glueTrap: 1, shellWall: 1 }, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
+    const put = (item: Buildable, skills: Pick<Farm, "skills">, phase: Partial<Farm> = QUIET_NIGHT) =>
+      applyAction(worldFor(slot, { x: spot.x + TILE_SIZE, z: spot.z }, { ...stock, ...skills, ...phase }), slot, { type: "place", item, square: SQUARE });
+
+    test("this player lays a glue trap in the middle of a night, out of the farm's stock", () => {
+      const laid = put("glueTrap", knowing(slot, "trapper"));
+
+      expect(laid.farm.structures).toMatchObject([{ kind: "glueTrap", square: SQUARE }]);
+      expect(laid.farm.gadgets.glueTrap).toBe(0);
+      expect(ofType(laid, "placed")).toEqual([{ type: "placed", slot, item: "glueTrap", square: SQUARE }]);
+    });
+
+    test("nobody else does, and nothing else goes down at night but walls", () => {
+      const standing = (item: Buildable, skills: Pick<Farm, "skills">) => put(item, skills).farm.structures.length;
+
+      expect(standing("glueTrap", knowing(partner, "trapper"))).toBe(0);
+      expect((["turret", "sprinkler", "wall", "shellWall"] as const).map((item) => standing(item, knowing(slot, "trapper")))).toEqual([0, 0, 1, 1]);
+    });
+
+    test("a trap put wrong can be taken up again by the same player, at night too, and still not in the morning", () => {
+      const lift = (world: World, who: Slot) => applyAction({ ...world, players: world.players.map((each) => ({ ...each, x: spot.x + TILE_SIZE, z: spot.z })) }, who, { type: "pickUp", square: SQUARE });
+      const laid = put("glueTrap", knowing(slot, "trapper"));
+
+      expect(lift(laid, slot).farm.gadgets.glueTrap).toBe(1);
+      expect(lift(laid, partner).farm.structures).toHaveLength(1);
+      expect(put("glueTrap", knowing(slot, "trapper"), { phase: "morning" }).farm.structures).toEqual([]);
+    });
+  });
 });
