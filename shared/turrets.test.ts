@@ -438,6 +438,30 @@ describe("the crow rattle", () => {
   });
 });
 
+describe("the turret's blueprints", () => {
+  const tough = { hp: 5000, maxHp: 5000 } as const;
+  const fitted = (blueprint: "watchman" | "grumpy"): Partial<Farm> => ({ blueprints: [blueprint], fitted: { ...NOTHING_FITTED, turret: blueprint } });
+
+  test("are the scarecrow turrets' alone: with the watchman fitted, a mortar turret still lobs, a bolt thrower still shoots and a rattle still claps", () => {
+    const pack = Array.from({ length: 3 }, (_, index) => aSlug({ id: 10 + index, ...east(6, index * 0.5), ...tough }));
+    const crow = aCrow({ id: 20, x: 14, z: 12, act: "mark", target: 13 });
+    const others = (["mortar", "bolt", "rattle"] as const).map((make, index) => aTurret(make, { id: 30 + index, square: SQUARE + index * 2 }));
+
+    const after = fight(night({ structures: others, slugs: pack, spitters: [aSpitter({ id: 21, ...east(8), ...tough })], crows: [crow], ...fitted("watchman") }), TICK);
+
+    expect(ofType(after, "turretShot").map(({ make }) => make)).toEqual(["mortar", "bolt"]);
+    expect(ofType(after, "rattled")).toHaveLength(1);
+    expect(ofType(after, "tagged")).toEqual([]);
+  });
+
+  test("grumpy shortens no other make's reach", () => {
+    const far = aSpitter({ ...east(BLUEPRINT_EFFECTS.grumpy.range + 3), ...tough });
+
+    expect(ofType(fight(night({ structures: [aTurret("bolt")], spitters: [far], ...fitted("grumpy") }), TICK), "turretShot")).toHaveLength(1);
+    expect(ofType(fight(night({ structures: [aTurret()], spitters: [far], ...fitted("grumpy") }), TICK), "turretShot")).toEqual([]);
+  });
+});
+
 describe("what a picture and a sound are told", () => {
   const tough = { hp: 5000, maxHp: 5000 } as const;
   const shotOf = (farm: Partial<Farm>) => ofType(fight(night(farm), TICK), "turretShot");
