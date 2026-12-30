@@ -126,6 +126,7 @@ function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | 
   let dying: number | null = null;
   let thrown = { height: 0, speed: 0 };
   let finished = false;
+  let flungTo: Point | null = null;
   const pose: { -readonly [Key in keyof EnemyPose]: number } = { ...(kind === "beetle" ? beetlePose("march", 0) : spitterPose("creep", 0)) };
 
   function hold(seconds: number): void {
@@ -149,7 +150,8 @@ function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | 
     if (dying === null) return;
     dying = Math.max(0, dying - seconds);
     const left = dying / DEATH.seconds;
-    if (finished && kind === "beetle") {
+    if (flungTo) at.lerp(target.set(flungTo.x, 0, flungTo.z), ease(FOLLOW.place, seconds));
+    if (finished && (kind === "beetle" || flungTo)) {
       thrown = { height: Math.max(0, thrown.height + thrown.speed * seconds), speed: thrown.speed - DEATH.gravity * seconds };
       yaw += DEATH.spin * seconds;
       pose.flip = Math.min(1, pose.flip + seconds * 3);
@@ -172,13 +174,14 @@ function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | 
       joltAngle = angle;
       if (strength > 0.5) flinch.reset().setEffectiveWeight(strength).play();
     },
-    /** A finishing blow throws a beetle over and away, and pops a spitter's throat. */
-    die(angle: number, byFinish: boolean): void {
+    /** A finishing blow throws a beetle over and away, and pops a spitter's throat. A Brawler's throws either as far as `to`. */
+    die(angle: number, byFinish: boolean, to: Point | null = null): void {
       dying = DEATH.seconds;
       finished = byFinish;
+      flungTo = to;
       joltAngle = angle;
       jolt = 1;
-      thrown = { height: 0, speed: byFinish && kind === "beetle" ? DEATH.toss : 0 };
+      thrown = { height: 0, speed: byFinish && (kind === "beetle" || to) ? DEATH.toss : 0 };
       walk.stop();
       idle.stop();
       flinch.stop();
@@ -253,11 +256,11 @@ export function createBrutes(models: Models) {
     },
     hit: (kind: Kind, id: number, angle: number, strength: number) => alive.get(key(kind, id))?.hit(angle, strength),
     /** Call before the next update, which no longer has this one. */
-    kill(kind: Kind, id: number, angle: number, finished: boolean): void {
+    kill(kind: Kind, id: number, angle: number, finished: boolean, to?: Point): void {
       const brute = alive.get(key(kind, id));
       if (!brute) return;
       alive.delete(key(kind, id));
-      brute.die(angle, finished);
+      brute.die(angle, finished, to);
       going.add(brute);
     },
     update(beetles: readonly BeetleState[], spitters: readonly SpitterState[], seconds: number): void {

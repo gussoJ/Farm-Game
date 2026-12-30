@@ -226,6 +226,10 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     toss(): void {
       if (last) thrown = { from: last, age: -THROW.wait };
     },
+    /** A Brawler's kick throws it this far, and it splats where it lands. */
+    fling(to: Point): void {
+      if (last) [thrown, last] = [{ from: last, age: 0 }, to];
+    },
     die(): void {
       dying = DEATH.seconds;
       walk.stop();
@@ -259,7 +263,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       burp = Math.max(0, burp - seconds);
       if (thrown) thrown.age += seconds;
       if (thrown && thrown.age >= THROW.seconds) thrown = null;
-      if (dying !== null) dying = Math.max(0, dying - seconds);
+      // One that dies in the air splats when it is down.
+      if (dying !== null && !thrown) dying = Math.max(0, dying - seconds);
       if (leaving !== null) leaving = Math.max(0, leaving - seconds);
       material.color.copy(skin).lerp(SAUCE.skin, sauce);
       shape();
@@ -333,10 +338,11 @@ export function createSlugs(models: Models, slime: Decals) {
     /** A slug thrown off its crop. One that died of the same hit is gone already and splats where it was. */
     toss: (id: number) => alive.get(id)?.toss(),
     /** Plays the death before removing it. Slugs that go without this sink into the ground, as at dawn. */
-    kill(id: number, angle: number): void {
+    kill(id: number, angle: number, to?: Point): void {
       const slug = alive.get(id);
       if (!slug) return;
       alive.delete(id);
+      if (to) slug.fling(to);
       slug.hit(angle, 1);
       slug.die();
       going.add(slug);

@@ -295,12 +295,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   stage.prepare();
 
   /** What was hit flinches, or dies. */
-  function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
+  function strike({ type, enemy, id, angle, damage, to }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
     // Beetles and spitters have pictures of their own, through reactPhase2.
     if (enemy === "beetle" || enemy === "spitter") return;
     const kind = enemy === "slug" ? slugs : crows;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
-    else kind.kill(id, angle);
+    else kind.kill(id, angle, to);
   }
 
   /** What the farmers, the pests and the things that were built do about an event. Effects come on top. */
@@ -427,7 +427,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         bars.hit(event.enemy, event.id);
         break;
       case "felled":
-        brutes.kill(event.enemy, event.id, event.angle, event.finished);
+        brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
         break;
       case "finish":
         farmers[event.slot].finish();
