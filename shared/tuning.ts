@@ -1087,6 +1087,76 @@ export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
 export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 12, floodFromPhase: 5 } as const;
 
+// --- Skills (phase 16) ---
+/**
+ * The skill tree: docs/SKILLS.md, sections 2 to 5. The keys of `ranks` and `knacks` stay in saves for good, and the `skills`
+ * message counts them in this order, so a new one goes last.
+ */
+export const SKILLS = {
+  /** Plain numbers that grow. `step`: what each step adds or takes off, in the unit its line names. */
+  ranks: {
+    /** More stamina, on top of STAMINA.max. */
+    wind: { branch: "agility", step: 5 },
+    /** Meters a dodge goes farther. */
+    spring: { branch: "agility", step: 0.15 },
+    /** Stamina less that a second of sprinting costs at night, off STAMINA.sprint. */
+    stride: { branch: "agility", step: 1.5 },
+    /** More health, on top of PLAYER_MAX_HP. */
+    grit: { branch: "strength", step: 5 },
+    /** Share of poise more that this player's shots take. */
+    heavyHand: { branch: "strength", step: 0.08 },
+    /** More stamina from a finishing blow, on top of FINISH.stamina. */
+    secondWind: { branch: "strength", step: 3 },
+    /** Whole ticks each crafted weapon waits less between shots, by steps taken from none to four. Never part of a tick: the server fires only on whole ones. */
+    quickHands: { branch: "aim", ticks: { crossbow: [0, 1, 1, 1, 1], mortar: [0, 0, 1, 1, 2], blunderbuss: [0, 0, 0, 1, 2] } },
+    /** Seconds longer that the doubled shot after a perfect dodge keeps, on top of PERFECT.seconds. */
+    steady: { branch: "aim", step: 0.5 },
+    /** Added to WEAK_DAMAGE. */
+    keenEye: { branch: "aim", step: 0.1 },
+    /** Seconds less that chopping takes, off CHOP_SECONDS. */
+    sharpKnife: { branch: "craft", step: 0.25 },
+    /** Meters farther that planting, watering and picking reach, on top of TILE_REACH. */
+    longArm: { branch: "craft", step: 0.15 },
+    /** More health from one mend of a wall, on top of WALL.repairHp. */
+    mender: { branch: "craft", step: 2 },
+  },
+  /** What a player can newly do. `opens`: points the seat must have spent in the branch before it. */
+  knacks: {
+    /** Fires the Seed Shooter while sprinting. */
+    runAndGun: { branch: "agility", opens: 3 },
+    /** Dodges over the farm's own pumpkin and shell walls. */
+    vault: { branch: "agility", opens: 7 },
+    /** The doubled shot of a perfect dodge can pay for one dodge instead. */
+    flow: { branch: "agility", opens: 11 },
+    /** A dodge past a stunned pest, within FINISH.reach, kicks it on the way. */
+    sweep: { branch: "agility", opens: 15 },
+    /** Seconds to get a partner up, and seconds nothing can hurt them after. */
+    lendAHand: { branch: "strength", opens: 3, seconds: 1.4, safeSeconds: 1 },
+    /** No HEAVY_WALK. */
+    strongBack: { branch: "strength", opens: 7 },
+    /** Health left, once a night, by the hit that would put this player down. */
+    lastStand: { branch: "strength", opens: 11, hp: 1 },
+    /** Meters and poise of the shove a sprinting player gives a slug or a spitter, and seconds between two. */
+    shoulder: { branch: "strength", opens: 15, push: 1.5, poise: 6, everySeconds: 1 },
+    /** The weapon in hand is ready at the end of a dodge. */
+    tumbleLoad: { branch: "aim", opens: 3 },
+    /** Seconds a weak-point hit marks a pest, and what the partner's hits then do, as a share. */
+    spotter: { branch: "aim", opens: 7, seconds: 4, share: 1.2 },
+    /** The doubled shot after a perfect dodge goes through armor. */
+    sharpShot: { branch: "aim", opens: 11 },
+    /** Meters within which a shot that kills flies on to the nearest pest, and its share of the damage there. */
+    followThrough: { branch: "aim", opens: 15, reach: 3, share: 0.5 },
+    /** Ripe crops of a kind side by side that are picked at once. */
+    shortRows: { branch: "craft", opens: 3, crops: 2 },
+    /** Tiles in a line that one pour wets. */
+    longPour: { branch: "craft", opens: 7, tiles: 3 },
+    /** Lays glue traps at night. */
+    trapper: { branch: "craft", opens: 11 },
+    /** Tiles this player waters that grow a whole day at once, each morning. */
+    greenThumb: { branch: "craft", opens: 15, tiles: 1 },
+  },
+} as const;
+
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */
 export const HEARTBEAT_MS = 5000;

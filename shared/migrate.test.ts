@@ -9,10 +9,12 @@ import { SAVED_IN_M3 } from "./savedInM3";
 import { SAVED_IN_P1 } from "./savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "./savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "./savedInP4";
+import { SAVED_IN_P5, SAVED_IN_P5_AT_NIGHT } from "./savedInP5";
 import { NEW_BOOK, NEW_NIGHT, starsOf } from "./book";
 import { count } from "./counting";
 import { stepWorld } from "./simulation";
-import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_4_START } from "./state";
+import { EMPTY_TREE } from "./skills";
+import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_16_START, PHASE_4_START } from "./state";
 import { zoneOfTile } from "./world";
 import { inStock } from "./structures";
 import { run, testWorld } from "./testWorld";
@@ -33,7 +35,7 @@ describe("a farm saved in phase 3", () => {
 
   test("keeps everything it had, in the middle of its day", () => {
     const { day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random } = old;
-    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random });
+    expect(farm).toMatchObject({ version: 8, day, phase, secondsLeft, money, raises, streak, compost, branches, crateBonus, structures, walls, thorns, finds, nextId, random });
     expect(farm).toMatchObject({ weapons: old.weapons, tech: old.tech, report: old.report });
     expect(farm.seeds).toEqual({ ...old.seeds, mushroom: 0 });
     expect(farm.crops).toEqual({ ...old.crops, mushroom: 0 });
@@ -64,7 +66,7 @@ describe("a farm saved in phase 3", () => {
   });
 
   test("plays on: the next tick of its day runs", () => {
-    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(8);
   });
 });
 
@@ -72,9 +74,9 @@ describe("a farm saved at night by the live game, phase 3", () => {
   const farm = upgradeFarm(SAVED_IN_P3_AT_NIGHT);
   const old = SAVED_IN_P3_AT_NIGHT;
 
-  test("opens as version 7 in the middle of the same night, with its enemies and the plan for the rest", () => {
+  test("opens as version 8 in the middle of the same night, with its enemies and the plan for the rest", () => {
     const { day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random } = old;
-    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random });
+    expect(farm).toMatchObject({ version: 8, day, phase, secondsLeft, slugs, slugsToCome, crows, crowsToCome, tonight, report, nextId, random });
   });
 
   test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
@@ -89,7 +91,7 @@ describe("a farm saved at night by the live game, phase 3", () => {
 
   test("plays on through the rest of its night", () => {
     const later = run(testWorld({ farm, one: away, two: away }), 3);
-    expect(later.farm).toMatchObject({ version: 7, phase: "night" });
+    expect(later.farm).toMatchObject({ version: 8, phase: "night" });
     expect(later.farm.tonight?.countdown).toBeLessThan(old.tonight.countdown);
   });
 });
@@ -98,8 +100,8 @@ describe("a farm saved by day by the live game, phase 4", () => {
   const farm = upgradeFarm(SAVED_IN_P4);
   const { version: _, ...old } = SAVED_IN_P4;
 
-  test("opens as version 7 with everything it had", () => {
-    expect(farm).toMatchObject({ ...old, version: 7 });
+  test("opens as version 8 with everything it had", () => {
+    expect(farm).toMatchObject({ ...old, version: 8 });
   });
 
   test("has lived through a night for every day before this one", () => {
@@ -122,7 +124,7 @@ describe("a farm saved by day by the live game, phase 4", () => {
   });
 
   test("plays on, and reads back as it is once saved again", () => {
-    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(8);
     expect(upgradeFarm(JSON.parse(JSON.stringify(farm)))).toEqual(farm);
     expect(upgradeFarm(farm)).toBe(farm);
   });
@@ -132,8 +134,8 @@ describe("a farm saved in the middle of a night by the live game, phase 4", () =
   const farm = upgradeFarm(SAVED_IN_P4_AT_NIGHT);
   const { version: _, ...old } = SAVED_IN_P4_AT_NIGHT;
 
-  test("opens as version 7 in the same night, with its enemies and the plan for the rest", () => {
-    expect(farm).toMatchObject({ ...old, version: 7 });
+  test("opens as version 8 in the same night, with its enemies and the plan for the rest", () => {
+    expect(farm).toMatchObject({ ...old, version: 8 });
   });
 
   test("has not lived through this night yet, and counts it from the crops standing now and the one its report says was eaten", () => {
@@ -196,6 +198,48 @@ test("an older farm gets its book too: a night for every day before this one", (
   expect(upgradeFarm(SAVED_IN_M3).book.nights).toBe(SAVED_IN_M3.day);
 });
 
+describe.each([
+  ["by day", SAVED_IN_P5],
+  ["in the middle of a night", SAVED_IN_P5_AT_NIGHT],
+])("a farm saved %s by the live game, phases 5 and 21", (_when, saved) => {
+  const farm = upgradeFarm(saved);
+
+  test("opens as version 8 with everything it had, its book included, and what phase 16 adds empty", () => {
+    expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8 });
+  });
+
+  test("has an empty tree for each seat", () => {
+    expect(farm.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
+  });
+
+  test("plays on, and reads back as it is once saved again", () => {
+    expect(run(testWorld({ farm, one: away, two: away }), 1).farm).toMatchObject({ version: 8, phase: saved.phase });
+    expect(upgradeFarm(JSON.parse(JSON.stringify(farm)))).toEqual(farm);
+    expect(upgradeFarm(farm)).toBe(farm);
+  });
+});
+
+describe("the trees of a saved farm", () => {
+  const { wind: _, ...older } = EMPTY_TREE.ranks;
+  const reopened = (tree: unknown) => upgradeFarm({ ...newFarm(1), skills: [tree, EMPTY_TREE] }).skills;
+
+  test("a rank or knack the game does not know is dropped, and the rest of the tree stays", () => {
+    const tree = { ranks: { ...EMPTY_TREE.ranks, wind: 3, juggling: 2 }, knacks: ["moonwalk", "runAndGun"] };
+
+    expect(reopened(tree)).toEqual([{ ranks: { ...EMPTY_TREE.ranks, wind: 3 }, knacks: ["runAndGun"] }, EMPTY_TREE]);
+  });
+
+  test("a rank the game has learned since starts at no steps", () => {
+    expect(reopened({ ranks: { ...older, grit: 1 }, knacks: [] })).toEqual([{ ranks: { ...EMPTY_TREE.ranks, grit: 1 }, knacks: [] }, EMPTY_TREE]);
+  });
+
+  test("a tree whose names are all known is the very same one", () => {
+    const farm = { ...newFarm(1), skills: [{ ranks: { ...EMPTY_TREE.ranks, wind: 3 }, knacks: ["runAndGun"] }, EMPTY_TREE] };
+
+    expect(upgradeFarm(farm)).toBe(farm);
+  });
+});
+
 test("only the east field starts overgrown", () => {
   const tiles = newFarm(1).tiles;
   tiles.forEach((tile, index) => { expect(tile.overgrown).toBe(zoneOfTile(index) === "east"); });
@@ -206,7 +250,7 @@ describe("a farm saved in phase 1", () => {
 
   test("keeps everything it had, in the middle of its day", () => {
     const { day, phase, secondsLeft, money, crops, byproducts, order, crate, structures, walls, nextId, random } = SAVED_IN_P1;
-    expect(farm).toMatchObject({ version: 7, day, phase, secondsLeft, money, crops, order, crate, structures, walls, nextId, random });
+    expect(farm).toMatchObject({ version: 8, day, phase, secondsLeft, money, crops, order, crate, structures, walls, nextId, random });
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
     expect(farm.stoves[0]).toEqual(SAVED_IN_P1.stoves[0]);
   });
@@ -229,7 +273,7 @@ describe("a farm saved in phase 1", () => {
   });
 
   test("plays on: the next tick of its day runs", () => {
-    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(7);
+    expect(run(testWorld({ farm }), 0.1).farm.version).toBe(8);
   });
 
   test("a current farm is read back as it is", () => {
@@ -242,7 +286,7 @@ describe("a farm saved in milestone 3", () => {
 
   test("keeps its day count, money, crops, weapons, tech and streak", () => {
     const { raises, streak, money, seeds, crops, byproducts, weapons, tech } = SAVED_IN_M3;
-    expect(farm).toMatchObject({ version: 7, raises, streak, money, seeds, crops, weapons, tech });
+    expect(farm).toMatchObject({ version: 8, raises, streak, money, seeds, crops, weapons, tech });
     expect([farm.outfit, farm.second.outfit]).toEqual([NO_OUTFIT, NO_OUTFIT]);
     expect(total(farm)).toEqual({ ...byproducts, mushroom: 0 });
   });
@@ -293,7 +337,7 @@ test("a farm saved in milestone 1 keeps everything it had, and wakes up the next
   const farm = upgradeFarm(SAVED_IN_M1);
 
   expect(farm).toMatchObject({
-    version: 7,
+    version: 8,
     day: 6,
     phase: "morning",
     seeds: { carrot: 7, tomato: 0, pumpkin: 0, mushroom: 0 },
@@ -309,7 +353,7 @@ test("a farm saved in milestone 2 keeps its money, raises and streak, and starts
   const farm = upgradeFarm(SAVED_IN_M2);
 
   expect(farm).toMatchObject({
-    version: 7,
+    version: 8,
     day: SAVED_IN_M2.day + 1,
     money: SAVED_IN_M2.money,
     raises: SAVED_IN_M2.raises,
@@ -321,8 +365,11 @@ test("a farm saved in milestone 2 keeps its money, raises and streak, and starts
   });
 });
 
-test.each([SAVED_IN_M1, SAVED_IN_M2, SAVED_IN_M3])("a farm upgraded from version $version has everything a new one has", (saved) => {
-  expect(Object.keys(upgradeFarm(saved)).sort()).toEqual(Object.keys(newFarm(1)).sort());
+test.each([SAVED_IN_M1, SAVED_IN_M2, SAVED_IN_M3, SAVED_IN_P1, SAVED_IN_P3, SAVED_IN_P4, SAVED_IN_P5])("a farm upgraded from version $version has everything a new one has, for both seats", (saved) => {
+  const [farm, fresh] = [upgradeFarm(saved), newFarm(1)];
+
+  expect(Object.keys(farm).sort()).toEqual(Object.keys(fresh).sort());
+  expect(Object.keys(farm.second).sort()).toEqual(Object.keys(fresh.second).sort());
 });
 
 test.each(["morning", "day", "dusk", "night"])("a farm saved during the %s opens, saves, opens again and plays on", (phase) => {
@@ -374,7 +421,7 @@ describe("weapons and ammunition saved as the whole farm's", () => {
   ])("%s: both seats own the farm's weapons and levels, and share its ammunition, an odd one to the first seat", (_, saved) => {
     const farm = upgradeFarm(saved);
 
-    expect(farm.version).toBe(7);
+    expect(farm.version).toBe(8);
     expect(farm.weapons).toEqual({ blunderbuss: 0, ...saved.weapons });
     expect(farm.second.weapons).toEqual(farm.weapons);
     expect(farm.tech).toEqual(saved.tech);
