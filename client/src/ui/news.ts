@@ -20,7 +20,7 @@ export interface News {
   readonly detail: string;
   /** Worth a celebration. */
   readonly party: boolean;
-  /** One of the game's icons, for news of a thing nobody has seen before. */
+  /** An icon beside the words: a crate, and what was in it, are known sooner by sight. */
   readonly icon?: string;
 }
 
