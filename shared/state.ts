@@ -235,7 +235,7 @@ export interface Slug extends Point, Afflicted {
   readonly hp: number;
   readonly maxHp: number;
   readonly act: SlugAct;
-  /** Seconds since this act began. */
+  /** Seconds since this act began. Below 0 at first for a thrown thief, so its "hurt" lasts as long as its daze. */
   readonly since: number;
   /** Which way it faces, or lunges. */
   readonly angle: number;

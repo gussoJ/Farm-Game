@@ -29,6 +29,8 @@ const LUNGED = { long: 1.65, tall: 0.62, rear: -0.18 } as const;
 const FLAT = { tall: 0.52, wide: 1.3, long: 1.12, sway: 0.32, swaysPerSecond: 1.6 } as const;
 /** Stunned: over on its side, a little flat, rocking. */
 const STUNNED = { tall: 0.85, wide: 1.1, sway: 0.3, swaysPerSecond: 1.3, into: 0.18 } as const;
+/** Dazed after a throw: head down and shaking, and the seconds it takes to come to. */
+const DAZED = { rear: -0.12, tall: 0.62, wide: 1.25, shake: 1.5, shakesPerSecond: 2.6, outOf: 0.2 } as const;
 /** Seconds to get into a pose from the plain crawl. */
 const INTO = 0.12;
 
@@ -64,6 +66,13 @@ export function thrownArc(from: Point, to: Point, age: number): Point & { readon
 export function stunnedPose(since: number): SlugPose {
   const sway = Math.sin(since * Math.PI * 2 * STUNNED.swaysPerSecond) * STUNNED.sway;
   return toward({ tip: 1, tall: STUNNED.tall, wide: STUNNED.wide, wobble: sway }, smooth(since / STUNNED.into));
+}
+
+/** Thrown off its crop and down again: low, shaking its head, until it crawls on. `since` is seconds into its "hurt", from below 0. */
+export function dazedPose(since: number): SlugPose {
+  const left = SLUG_ATTACK.hurt - since;
+  const shake = Math.sin(left * Math.PI * 2 * DAZED.shakesPerSecond) * DAZED.shake;
+  return toward({ rear: DAZED.rear, tall: DAZED.tall, wide: DAZED.wide, wobble: shake }, smooth(left / DAZED.outOf));
 }
 
 /** `since` is seconds into the act, `pace` how fast it crawls from 0 to 1. */
