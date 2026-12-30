@@ -10,6 +10,12 @@ export function sureDrop(world: World): World {
   return leave(world, "wobbler", died);
 }
 
+/** A farm whose players both start with the Pink Wobbler at `level`, 0 for none. Local testing only, through DEV_DROP too. */
+export function withToys(farm: Farm, level: number): Farm {
+  const found = (weapons: Farm["weapons"]) => ({ ...weapons, wobbler: level });
+  return { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } };
+}
+
 /** Up to three levels, one more every `every` days from `from`. */
 const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));
 

@@ -28,7 +28,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor, sureDrop } from "./dev";
+import { gearedFor, sureDrop, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -41,7 +41,7 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
   readonly DEV_START_DAY?: string;
   readonly DEV_SEED?: string;
-  /** Local testing only: any value makes every pest that dies leave the Pink Wobbler while none lies there. */
+  /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
   readonly DEV_DROP?: string;
 }
 
@@ -204,7 +204,7 @@ export class FarmServer extends Server<Env> {
     this.tickCount += 1;
     const phase = this.world.farm.phase;
     const stepped = stepWorld(this.world, 1 / TICK_HZ);
-    this.change(this.fastForward(this.env.DEV_DROP ? sureDrop(stepped) : stepped));
+    this.change(this.fastForward(this.env.DEV_DROP === undefined ? stepped : sureDrop(stepped)));
     if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
   }
 
@@ -224,7 +224,8 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    return gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const farm = gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    return this.env.DEV_DROP === undefined ? farm : withToys(farm, Number(this.env.DEV_DROP));
   }
 
   private speedOf(phase: Phase): number {

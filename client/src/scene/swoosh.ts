@@ -29,16 +29,17 @@ const fragmentShader = /* glsl */ `
     // 0 where the swing begins and 1 where it ends.
     float along = 0.5 - side * atan(spot.y, spot.x) / (2.0 * HALF);
     float front = min(1.0, age / ${SEEN.sweep.toFixed(2)});
-    float behind = front - along;
+    // From 0 at the front to 1 where it thins out: the whole arc by the end.
+    float behind = (front - along) / max(0.25, front);
     if (away > 1.0 || along < 0.0 || along > 1.0 || behind < 0.0) discard;
-    float tail = exp(-behind * 2.6);
-    // Pointed at both ends, like a blade of grass.
-    float inner = mix(0.93, 0.5, tail * sin(3.14159 * clamp(along * 0.85 + 0.12, 0.0, 1.0)));
-    float body = smoothstep(inner - 0.03, inner + 0.05, away) * (1.0 - smoothstep(0.97, 1.0, away));
+    // Pointed at both ends, like a slice of moon.
+    float thick = 1.9 * behind * (1.0 - behind);
+    float soft = fwidth(away) + 0.004;
+    float body = smoothstep(1.0 - thick - soft, 1.0 - thick * 0.75, away) * (1.0 - smoothstep(1.0 - 2.0 * soft, 1.0, away));
     float gone = 1.0 - smoothstep(${SEEN.sweep.toFixed(2)}, 1.0, age);
-    float alpha = body * tail * gone * 0.85;
+    float alpha = body * gone * (0.9 - 0.45 * behind);
     if (alpha < 0.01) discard;
-    gl_FragColor = vec4(mix(pink, light, smoothstep(0.72, 0.98, away) * tail), alpha);
+    gl_FragColor = vec4(mix(pink, light, smoothstep(0.86, 0.99, away) * (1.0 - behind)), alpha);
   }
 `;
 

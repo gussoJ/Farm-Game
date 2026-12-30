@@ -59,7 +59,8 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
     case "rareDropped":
       return { title: "A pest dropped something rare!", detail: "Walk over it before dawn to have it.", party: false };
     case "rareFound":
-      return foundNews(event, view, self);
+      // What was left until dawn has a line of its own on the morning's sign, right under this one.
+      return event.left ? null : foundNews(event, view, self);
     case "boughtLand":
       return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
     case "gifted":

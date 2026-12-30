@@ -78,6 +78,10 @@ describe("the Pink Wobbler", () => {
     expect(newsFor(found, viewWith(), 1)).toEqual({ title: "One found the Pink Wobbler!", detail: "Only One can swing it.", party: false });
   });
 
+  test("shared out at dawn is told by the morning's own line, and not a second time over it", () => {
+    expect(newsFor({ ...found, left: true }, viewWith(), 0)).toBeNull();
+  });
+
   test("found again, says what the level brings", () => {
     expect(newsFor({ ...found, level: 2 }, viewWith(), 0)).toEqual({ title: "Pink Wobbler, level 2", detail: "Hits harder.", party: true });
     expect(newsFor({ ...found, level: 3 }, viewWith(), 0)?.detail).toBe("Swings faster and hits harder.");

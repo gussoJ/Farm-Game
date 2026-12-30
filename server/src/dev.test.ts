@@ -3,7 +3,7 @@ import { orderFor } from "../../shared/economy";
 import { newFarm } from "../../shared/state";
 import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { isTileOpen } from "../../shared/world";
-import { gearedFor, sureDrop } from "./dev";
+import { gearedFor, sureDrop, withToys } from "./dev";
 
 describe("a sure drop, for trying it out", () => {
   const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
@@ -15,6 +15,12 @@ describe("a sure drop, for trying it out", () => {
     expect(first.farm.finds).toMatchObject([{ kind: "wobbler", x: 3, z: 4 }]);
     expect(first.events.at(-1)).toMatchObject({ type: "rareDropped" });
     expect(sureDrop({ ...first, events: [killed] }).farm.finds).toHaveLength(1);
+  });
+
+  it("can come with one in both players' hands, at any level", () => {
+    const { weapons, second } = withToys(newFarm(1), 2);
+
+    expect([weapons.wobbler, second.weapons.wobbler]).toEqual([2, 2]);
   });
 
   it("needs a pest to die, at night", () => {

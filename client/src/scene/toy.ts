@@ -7,8 +7,8 @@ import { createWobble } from "./wobble";
 /** In meters, as in hands.ts: to the farmer's left, up, and ahead. */
 type Offset = readonly [left: number, up: number, ahead: number];
 
-/** Held like a sword: up and to the right at rest, and down flat across the body with the force of a swing. Angles in radians. */
-const HELD = { rest: { out: 0.75, up: 0.95 }, swung: { out: 1.35, up: -0.12 } } as const;
+/** Held like a sword: out and up to the right at rest, not so far up that the camera looks along it, and flat across the body with the force of a swing. In radians. */
+const HELD = { rest: { out: 0.95, up: 0.5 }, swung: { out: 1.35, up: -0.1 } } as const;
 /** The hand goes round the body with the toy: how far out, and how high at rest and in a swing, from the chest in meters. */
 const HAND = { round: 0.4, ahead: 0.14, rest: -0.12, swung: 0.02 } as const;
 /** Meters from its foot to the hand. */
