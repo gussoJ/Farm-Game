@@ -108,6 +108,7 @@ describe("one attack", () => {
 
     for (let each = 0; each < LEAP.seconds * TICK_HZ + 2; each += 1) world = stepWorld(world, TICK);
 
+    expect(LEAP.seconds * TICK_HZ).toBeGreaterThan(HIT.safeTicks);
     expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - SLUG.lungeDamage);
   });
 });

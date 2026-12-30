@@ -33,8 +33,8 @@ export const HIT = {
   knockShare: 0.5,
   /** Less knockback left than this, in meters, is pushed at once. */
   knockEnd: 0.03,
-  /** Ticks after a hit in which nothing else can hit. Half a second. */
-  safeTicks: 10,
+  /** Ticks after a hit in which nothing else can hit. 0.3 seconds. A longer attack still hits only once: past.ts. */
+  safeTicks: 6,
 } as const;
 /** Lag compensation: how many ticks late a player sees enemies. */
 export const LAG = {
