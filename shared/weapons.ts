@@ -76,7 +76,7 @@ export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   if (!gun) return null;
   const { poise, weak, ticksLess, knacks } = bodyIn(farm);
   const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
-  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, ...(knacks.spotter && { spots: true }) };
+  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
 }
 
 /** The same in anyone's hands. */

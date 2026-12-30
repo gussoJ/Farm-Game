@@ -1,11 +1,13 @@
 // What the four knacks of aim do on the farm (docs/SKILLS.md, section 3), for either seat and never for the partner.
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { NEW_BOOK } from "./book";
 import { stepCombat } from "./combat";
+import { count } from "./counting";
 import { EMPTY_TREE, type KnackId } from "./skills";
 import { type Farm, type GameEvent, NO_OUTFIT, type Player, type Slot, type Slug, type World } from "./state";
 import { aBeetle, aSlug, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, CROSSBOW, PERFECT, ROLL, SHOOTER, SKILLS, TICK_HZ, WEAK_DAMAGE } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, KNOCKBACK, MORTAR, PERFECT, ROLL, SHOOTER, SKILLS, TICK_HZ, WEAK_DAMAGE } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
 const AMMO = { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 } as const;
@@ -130,6 +132,88 @@ describe.each(SEATS)("in seat %i", (slot) => {
 
       expect(ball).toMatchObject({ damage: 7 * 4 * BLUEPRINT_EFFECTS.slugShotShare * PERFECT.power, armored: false });
       expect(intoArmor("blunderbuss", knowing(slot, "sharpShot"), 1, { outfit: slugShot })).toEqual(ball);
+    });
+  });
+
+  describe("Follow through bends: a shot ends in what it kills", () => {
+    /** A slug this far right of the shooter and this far to the side, weak enough for any shot to kill, or not. */
+    const slugAt = (id: number, x: number, aside: number, hp = 1) => aSlug({ id, x, z: HERE.z + aside, hp, maxHp: 500 });
+    const shoot = (tool: Player["tool"], slugs: readonly Slug[], farm: Partial<Farm> = knowing(slot, "followThrough"), level = 1, aimDistance = 3) => fight(tap(nightFor(slot, { tool, aimDistance }, { slugs, ...farm }, level), slot), 1.5);
+    const blows = (world: World) => world.events.flatMap((event) => (event.type === "hit" || event.type === "killed" ? [[event.type, event.id, event.damage]] : []));
+
+    test("a seed that kills flies on to the nearest pest within 3 m, at half its damage", () => {
+      const after = shoot("shooter", [slugAt(1, 3, 0), slugAt(2, 3, 2.8, 100), slugAt(3, 3, -2.5, 100)]);
+
+      expect(blows(after)).toEqual([["killed", 1, 1], ["hit", 3, SHOOTER.damage / 2]]);
+      expect(ofType(after, "ricochet")).toEqual([expect.objectContaining({ from: { x: 3, z: HERE.z }, to: { x: 3, z: HERE.z - 2.5 }, seed: true })]);
+    });
+
+    test("it does so once: what it kills there ends it, and nothing further than 3 m off is reached", () => {
+      expect(blows(shoot("shooter", [slugAt(1, 3, 0), slugAt(2, 3, 2.5), slugAt(3, 3, 5, 100)]))).toEqual([["killed", 1, 1], ["killed", 2, 1]]);
+      expect(blows(shoot("shooter", [slugAt(1, 3, 0), slugAt(2, 3, 3.2, 100)]))).toEqual([["killed", 1, 1]]);
+    });
+
+    test("a shot that kills nobody ends where it hits, and so does every shot without the knack or with only the partner knowing it", () => {
+      const pair = [slugAt(1, 3, 0), slugAt(2, 3, 2.5, 100)];
+
+      expect(blows(shoot("shooter", [slugAt(1, 3, 0, 100), slugAt(2, 3, 2.5, 100)]))).toEqual([["hit", 1, SHOOTER.damage]]);
+      expect(blows(shoot("shooter", pair, {}))).toEqual([["killed", 1, 1]]);
+      expect(blows(shoot("shooter", pair, knowing(partner, "followThrough")))).toEqual([["killed", 1, 1]]);
+    });
+
+    test("a bolt that goes through two and kills both flies on once, and still goes on ahead", () => {
+      const { damage } = CROSSBOW.levels[0];
+
+      // One beside each of the two it kills, and one further along its way.
+      const after = shoot("crossbow", [slugAt(1, 3, 0), slugAt(2, 6, 0), slugAt(3, 3, 2, 100), slugAt(5, 6, -2, 100), slugAt(4, 9, 0, 100)]);
+
+      expect(ofType(after, "ricochet")).toHaveLength(1);
+      expect(blows(after)).toEqual(expect.arrayContaining([["killed", 1, 1], ["hit", 3, damage / 2], ["killed", 2, 1], ["hit", 4, damage]]));
+      expect(blows(after)).toHaveLength(4);
+    });
+
+    test("a mortar's burst that kills two sends one plain hit on: no second burst, and nobody inside the burst twice", () => {
+      const after = shoot("mortar", [slugAt(1, 3, 0), slugAt(2, 3.5, 0), slugAt(3, 3, 1.5, 100), slugAt(4, 3, 2.7, 100)]);
+
+      expect(ofType(after, "burst")).toHaveLength(1);
+      expect(blows(after).slice(-1)).toEqual([["hit", 4, MORTAR.levels[0].damage / 2]]);
+      expect(blows(after)).toHaveLength(4);
+    });
+
+    test("a sticky shell's burst sends its hit on too", () => {
+      const sticky = { outfit: { ...NO_OUTFIT, blueprints: ["sticky"], fitted: { ...NO_OUTFIT.fitted, mortar: "sticky" } } } as const;
+
+      const after = fight(shoot("mortar", [slugAt(1, 3, 0), slugAt(2, 3, 2.7, 100)], { ...knowing(slot, "followThrough"), ...sticky }), 1);
+
+      expect(blows(after)).toEqual([["killed", 1, 1], ["hit", 2, MORTAR.levels[0].damage / 2]]);
+    });
+
+    test("a blunderbuss's seed flies on without the throw it has close to the muzzle", () => {
+      const after = shoot("blunderbuss", [slugAt(1, 2, 0), slugAt(2, 2, 2.6, 100)], knowing(slot, "followThrough"), 3);
+      const [, z = 0] = after.farm.slugs.map((each) => [each.x, each.z])[0] ?? [];
+
+      expect(blows(after)).toEqual([["killed", 1, 1], ["hit", 2, BLUNDERBUSS.levels[2].damage / 2]]);
+      expect(z - (HERE.z + 2.6)).toBeCloseTo(KNOCKBACK.seed, 9);
+      expect(ofType(after, "staggered")).toEqual([]);
+    });
+
+    test("a level 3 bolt still flies on whole from its first kill, as ever, and at half from the next", () => {
+      const { damage } = CROSSBOW.levels[2];
+
+      const after = shoot("crossbow", [slugAt(1, 3, 0), slugAt(2, 3, 4), slugAt(3, 3, 6.5, 100)], knowing(slot, "followThrough"), 3);
+
+      expect(blows(after)).toEqual([["killed", 1, 1], ["killed", 2, 1], ["hit", 3, damage / 2]]);
+      expect(ofType(after, "ricochet").map(({ seed }) => seed)).toEqual([undefined, undefined]);
+    });
+
+    test("both kills are the same player's, in every count the book keeps", () => {
+      const before = nightFor(slot, { tool: "shooter" }, { slugs: [slugAt(1, 3, 0), aSlug({ id: 2, x: 3, z: HERE.z + 2.5, hp: 1, act: "recover" })], ...knowing(slot, "followThrough") });
+
+      const after = fight(tap(before, slot), 1);
+      const book = count(NEW_BOOK, after.events, before.farm, after.farm);
+
+      expect(ofType(after, "killed").map((event) => event.slot)).toEqual([slot, slot]);
+      expect(book).toMatchObject({ beaten: { slug: 2 }, weakHits: { slug: 1 }, night: { byPlayers: 2, skilled: 1 } });
     });
   });
 });

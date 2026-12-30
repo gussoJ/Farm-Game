@@ -661,8 +661,9 @@ export interface Gun {
   readonly bleeds?: boolean;
   readonly marks?: boolean;
   readonly sticks?: boolean;
-  /** Spotter: what it hits on a weak point is marked. */
+  /** Spotter: what it hits on a weak point is marked. Follow through: its first kill sends it on once, weaker. */
   readonly spots?: boolean;
+  readonly follows?: boolean;
 }
 
 export interface Shot extends Point {
@@ -796,8 +797,8 @@ export type GameEvent =
   | ({ readonly type: "thrown"; readonly slot: Slot; readonly angle: number; readonly meters: number } & Point)
   /** A dodge that began just before something would have hit. Shown on that player's screen only. */
   | { readonly type: "perfectDodge"; readonly slot: Slot }
-  /** A crossbow bolt killed and flies on from `from` to `to`. */
-  | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point)
+  /** A shot killed and flies on from `from` to `to`: a crossbow bolt, or with Follow through a `seed` of any other weapon. */
+  | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point; readonly seed?: boolean } & Point)
   | { readonly type: "eaten"; readonly tile: number }
   /** A slug rears up. It lunges `meters` along `angle` after `seconds`; see SLUG and LEAP for when the angle is fixed. */
   | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)

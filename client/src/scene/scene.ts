@@ -424,7 +424,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "ricochet": {
         const angle = Math.atan2(event.to.z - event.from.z, event.to.x - event.from.x);
         barrel.set(event.from.x, RICOCHET_HEIGHT, event.from.z);
-        shots.add("bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
+        shots.add(event.seed ? "seed" : "bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
         break;
       }
       default:
