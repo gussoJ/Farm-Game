@@ -365,6 +365,24 @@ function finishBeetle(farm: Farm, beetle: Beetle): Struck & { readonly at: Point
   return { farm: { ...farm, beetles: farm.beetles.map((each) => (each === beetle ? next : each)) }, events: [], damage: BEETLE.finishDamage, ...NO_MARKS, at };
 }
 
+const { push: FLING_METERS, poise: LANDING_POISE, reach: LANDING_REACH } = SKILLS.hybrids.brawler;
+/** A hit without damage, so everything a hit does but the hurt follows, as with Shoulder's shove. */
+const LANDING: Gun = { damage: 0, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0, poise: LANDING_POISE, push: 0 };
+
+/** Brawler: what `slot` just kicked flies on from `at` along `angle`, a beetle that lived through it too, and lands on whatever is there. */
+export function fling(farm: Farm, id: number, at: Point, angle: number, slot: Slot): { readonly farm: Farm; readonly events: readonly GameEvent[]; readonly to: Point } {
+  const { x, z } = knockedTo(farm, at, angle, FLING_METERS);
+  const landed = withEnemy(farm, id, (each) => ({ ...each, x, z }));
+  const { slugs, beetles, spitters } = landed;
+  const herds = [["slug", slugs], ["beetle", beetles], ["spitter", spitters]] as const;
+  const under = herds.flatMap(([enemy, herd]) => herd.filter((each) => each.id !== id && distance(each, { x, z }) <= LANDING_REACH).map((each) => ({ enemy, id: each.id, x: each.x, z: each.z })));
+  return under.reduce((now, pest) => {
+    const { farm: next, events, poise } = strikeEnemy(now.farm, [], pest.id, { gun: LANDING, angle, slot });
+    const said: GameEvent = { type: "hit", ...pest, slot, damage: 0, poise, weak: false, armored: false, angle };
+    return { ...now, farm: next, events: [...now.events, said, ...events] };
+  }, { farm: landed, events: [] as readonly GameEvent[], to: { x, z } });
+}
+
 /** Takes the enemy off the farm. Beetles take BEETLE.finishDamage instead of dying. */
 export function finishOff(farm: Farm, id: number): Struck & { readonly at: Point } {
   const beetle = farm.beetles.find((each) => each.id === id);

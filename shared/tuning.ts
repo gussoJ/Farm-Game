@@ -1196,8 +1196,8 @@ export const SKILLS = {
     craft: { wallHp: 1.3, ammo: 1.5, cookSpeed: 1.15, damage: -0.1 },
   },
   hybrids: {
-    /** Meters a kicked pest is thrown, and poise that every pest it lands on loses. */
-    brawler: { branches: ["agility", "strength"], push: 2, poise: 6 },
+    /** Meters a kicked pest is thrown, meters around where it comes down that it lands on (two slugs side by side), and poise that every pest there loses. */
+    brawler: { branches: ["agility", "strength"], push: 2, reach: 1.1, poise: 6 },
     /** Seconds after a dodge within which the first shot does this share more. Its own factor, not added to the builds' damage. */
     skirmisher: { branches: ["agility", "aim"], seconds: 1, damage: 0.25 },
     /** Stands in for WALL.repairSeconds. */

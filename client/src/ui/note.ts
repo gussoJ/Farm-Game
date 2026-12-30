@@ -39,14 +39,17 @@ function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot
   return without() ? `${partner?.name ?? "Someone"} is standing there` : "There is no room here";
 }
 
-const placeWords = (item: Buildable): string => `Place the ${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+function placeWords(view: View, item: Buildable): string {
+  const isDamaged = worldOf(view).farm.chipped.some((each) => each.item === item);
+  return `Place the ${isDamaged ? "damaged " : ""}${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+}
 
 function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | null): Note {
   const left = inStock(view, item);
   if (view.players.length < PLAYER_SLOTS.length) return { kind: "hint", text: "Building waits for your partner", left };
   if (!spot) return { kind: "hint", text: "Point at a square close to you", left };
   const standing = view.structures.find((each) => each.square === spot.square);
-  if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
+  if (spot.click === "place") return { kind: "click", text: placeWords(view, item), left };
   if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, item, spot), left };
   const isDamaged = standing.kind === "wall" && standing.hp < fullHp(standing);
   if (!isDamaged) return { kind: "click", text: `Pick up the ${BUILD_NAMES[standing.kind]}`, left };

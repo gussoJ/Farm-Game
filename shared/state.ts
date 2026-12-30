@@ -809,6 +809,8 @@ export type GameEvent =
       readonly armored: boolean;
       /** It went whole through armor that stops other shots: pieces of shell fly. */
       readonly through?: boolean;
+      /** Where a Brawler's kick threw it. */
+      readonly to?: Point;
     } & Point)
   /** An enemy ran out of poise and is staggered for POISE.stagger seconds. */
   | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)

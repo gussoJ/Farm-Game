@@ -56,6 +56,13 @@ describe("with something to build in hand", () => {
     expect(note("wall", free, { farm: { structures, ...treeIn(0, treeWith({ craft: 8, strength: 8 })) } })).toMatchObject({ kind: "click", text: "Pick up the damaged wall. It stays damaged" });
   });
 
+  test("says when the next wall from stock is a damaged one, and not of another kind", () => {
+    const chipped = [{ item: "wall", hp: 40 }] as const;
+
+    expect(note("wall", free, { farm: { chipped } })).toMatchObject({ kind: "click", text: "Place the damaged Pumpkin Wall", left: 2 });
+    expect(note("shellWall", free, { farm: { chipped, ...trap } })?.text).toBe("Place the Shell Wall");
+  });
+
   test.each([
     ["too far", () => note("wall", free, { self: { x: 8, z: -2 } }), "Too far away. Walk closer"],
     ["a thing out of reach", () => note("wall", free, { self: { x: 8, z: -2 }, farm: { structures: [aStructure({ square: free })] } }), "Too far away. Walk closer"],

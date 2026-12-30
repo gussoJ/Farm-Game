@@ -42,7 +42,7 @@ import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
-import { finishable, finishOff } from "./hits";
+import { finishable, finishOff, fling } from "./hits";
 
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -143,15 +143,17 @@ export function interactionFor(world: World, player: Player, tile: number | null
 /** The reward for a finishing blow: health, stamina, ammo for every crafted weapon, and a moment nothing can hurt. */
 export function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
   const { slot } = player;
-  const { farm, events, damage, at } = finishOff(world.farm, id);
+  const { farm: left, events, damage, at } = finishOff(world.farm, id);
+  const angle = Math.atan2(at.z - player.z, at.x - player.x);
+  const body = bodyIn(world.farm);
+  const flung = body.build.hybrids.includes("brawler") ? fling(left, id, at, angle, slot) : null;
+  const farm = flung?.farm ?? left;
   const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);
   const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
-  const angle = Math.atan2(at.z - player.z, at.x - player.x);
   const marks = { poise: 0, weak: false, armored: false };
   // A beetle with more health than the boot takes gets up again, and the book counts what this says.
   const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
-  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
-  const body = bodyIn(world.farm);
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? [])];
   const change = {
     hp: Math.min(body.hp, player.hp + FINISH.hp),
     stamina: Math.min(body.stamina, player.stamina + body.kickStamina),

@@ -2,12 +2,12 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { stepCombat } from "./combat";
-import { squareAt } from "./field";
+import { squareAt, squareCenter } from "./field";
 import { hurtPlayers } from "./past";
 import { type Body, bodyOf, EMPTY_TREE, isHeavy, type Tree } from "./skills";
 import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, type Slot, type Slug, type Weapon, type World } from "./state";
-import { aSlug, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
-import { BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, ROLL, SHOOTER, STAMINA, TICK_HZ, TURRET } from "./tuning";
+import { aBeetle, aSlug, aSpitter, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
+import { BEETLE, BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, POISE, ROLL, SHOOTER, SLUG, STAMINA, TICK_HZ, TILE_SIZE, TURRET } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
 const OPEN = { x: 0, z: -2.5 };
@@ -109,6 +109,54 @@ describe.each(SEATS)("in seat %i", (slot) => {
     expect(kicked(treeWith({ agility: DEVOTED, strength: 4 }, ["grit", "heavyHand"]), 10)).toBe(10 + 2 * 37);
     expect(kicked(treeWith({ agility: DEVOTED }), 100)).toBe(120);
     expect(kicked(treeWith({ agility: DEVOTED }), 10, partner)).toBe(10 + FINISH.stamina);
+  });
+
+  describe("a Brawler's kick", () => {
+    const BRAWLER = treeWith({ agility: LEANING, strength: LEANING });
+    const stunned = { id: 1, x: OPEN.x + 1, z: OPEN.z, staggered: 1 };
+    const LANDS = { x: stunned.x + 2, z: OPEN.z };
+    const kick = (farm: Partial<Farm>, tree: Tree = BRAWLER, whose: Slot = slot) => applyAction(nightFor(slot, OPEN, { ...treeIn(whose, tree), ...farm }), slot, HOLD);
+    const poiseOf = (world: World, id: number) => [...world.farm.slugs, ...world.farm.beetles, ...world.farm.spitters].find((each) => each.id === id)?.poise;
+
+    test("throws the pest 2 m, and every pest it lands on loses 6 poise, no health, and no other does", () => {
+      const slugs = [aSlug(stunned), aSlug({ ...LANDS, id: 2 }), aSlug({ id: 3, x: LANDS.x, z: LANDS.z + 1.3 })];
+
+      const after = kick({ slugs, spitters: [aSpitter({ ...LANDS, id: 5, z: LANDS.z - 0.8 })] });
+
+      expect(all(after, "killed")).toMatchObject([{ id: 1, to: { x: expect.closeTo(LANDS.x, 6) as number, z: LANDS.z } }]);
+      expect([2, 3, 5].map((id) => poiseOf(after, id))).toEqual([POISE.most.slug - 6, undefined, POISE.most.spitter - 6]);
+      expect(all(after, "hit")).toMatchObject([{ id: 2, slot, damage: 0, poise: 6 }, { id: 5, slot, damage: 0, poise: 6 }]);
+      expect(after.farm.slugs.find(({ id }) => id === 2)).toMatchObject({ hp: SLUG.hp, ...LANDS });
+    });
+
+    test("stuns a pest that has no more poise than that, ready for the next kick", () => {
+      const after = kick({ slugs: [aSlug(stunned), aSlug({ ...LANDS, id: 2, poise: 6, sinceHit: 0 })] });
+
+      expect(all(after, "staggered")).toMatchObject([{ id: 2 }]);
+    });
+
+    test("ends at a wall in the way", () => {
+      const square = squareAt(LANDS) ?? -1;
+
+      const [killed] = all(kick({ slugs: [aSlug(stunned)], structures: [aStructure({ square })] }), "killed");
+
+      expect(killed?.to?.x).toBeGreaterThan(stunned.x);
+      expect(killed?.to?.x).toBeLessThan(squareCenter(square).x - TILE_SIZE / 2);
+    });
+
+    test("throws a beetle that lives through it as far", () => {
+      const after = kick({ beetles: [aBeetle({ ...stunned, hp: 100 })] });
+
+      expect(after.farm.beetles).toMatchObject([{ hp: 100 - BEETLE.finishDamage, x: expect.closeTo(LANDS.x, 6) as number, z: LANDS.z }]);
+    });
+
+    test("is a kick like any other without the hybrid, or for the partner", () => {
+      const slugs = [aSlug(stunned), aSlug({ ...LANDS, id: 2 })];
+      for (const after of [kick({ slugs }, treeWith({ agility: DEVOTED })), kick({ slugs }, BRAWLER, partner)]) {
+        expect(all(after, "killed")[0]).not.toHaveProperty("to");
+        expect(poiseOf(after, 2)).toBeUndefined();
+      }
+    });
   });
 
   test("a Tank's stamina comes back 15% slower, after the same rest", () => {
