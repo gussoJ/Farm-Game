@@ -8,7 +8,7 @@ import { EMPTY_TREE, type KnackId, type RankId, type Tree } from "../../../share
 import { respecPrice, skillsMessage } from "../../../shared/spending";
 import type { Farm, Player, World } from "../../../shared/state";
 import { aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { ROLL, SHOOTER, SKILLS, TICK_HZ } from "../../../shared/tuning";
+import { ROLL, SKILLS, TICK_HZ } from "../../../shared/tuning";
 import { withKnack, withSteps } from "./skillDraft";
 
 const POINTS = 20;
@@ -57,7 +57,8 @@ describe("points spent on the page in the morning", () => {
   test("make a hit on a weak point harder, and mark the pest for the partner", () => {
     const [before, after] = [shot(MORNING), shot(SPENT)].map(({ farm }) => farm.slugs[0]);
 
-    expect((before?.hp ?? 0) - (after?.hp ?? 0)).toBeCloseTo(4 * SKILLS.ranks.keenEye.step * SHOOTER.damage, 9);
+    // By how much is in ranks.test.ts: this tree also leans two ways, and a build has a say in damage.
+    expect(after?.hp).toBeLessThan(before?.hp ?? 0);
     expect([before?.marked, after?.marked?.by]).toEqual([undefined, 0]);
   });
 
