@@ -131,16 +131,17 @@ export function cutShort(pose: Pose, left: number): Pose {
   return Object.fromEntries(fields.map((field) => [field, READY[field] + (pose[field] - READY[field]) * left])) as unknown as Pose;
 }
 
-/** What decides how fast a seat's weapons shoot: their levels and the blueprints fitted to them. */
+/** What decides how fast a seat's weapons shoot: their levels, the blueprints fitted to them, and the seat's own skills, first of the two. */
 export interface Kit {
   readonly weapons: Farm["weapons"];
   readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
+  readonly skills?: Farm["skills"];
 }
 
 /** Seconds between two shots of a weapon, as the rules have it for this kit. Read here and never written down, so a quicker weapon is seen to be quicker. */
-export function waitOf(weapon: Weapon, { weapons, fits }: Kit): number {
+export function waitOf(weapon: Weapon, { weapons, fits, skills }: Kit): number {
   const outfit = { ...NO_OUTFIT, fitted: { ...NO_OUTFIT.fitted, ...fits } };
-  return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit })?.cooldown ?? 0;
+  return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit, skills })?.cooldown ?? 0;
 }
 
 /** Keeps time for one farmer's reload: it lasts exactly the wait of the weapon that fired. */
