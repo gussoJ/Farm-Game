@@ -850,6 +850,8 @@ export interface World {
   readonly struck?: readonly Struck[];
   /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
   readonly trail?: readonly (readonly Player[])[];
+  /** Who shoved a pest with Shoulder in the last second, and ticks until they can again. Never saved or sent. See contact.ts. */
+  readonly shouldered?: readonly { readonly slot: Slot; readonly ticks: number }[];
 }
 
 /** An enemy's attack that has hit this player already. */

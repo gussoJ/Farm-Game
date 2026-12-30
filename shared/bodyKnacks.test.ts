@@ -2,13 +2,14 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { NEW_NIGHT, starsOf } from "./book";
+import { squareAt, squareCenter, tileCenter } from "./field";
 import { EMPTY_TREE, type KnackId, KNACKS, type RankId, type Tree } from "./skills";
 import { hurtPlayers } from "./past";
 import { endNight } from "./phases";
 import { countTick } from "./stars";
-import { type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Player, seatFarm, type Slot, type World } from "./state";
-import { aBeetle, aSlug, aSpitter, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BEETLE, FINISH, GEAR_EFFECTS, HEAVY_WALK, HIT, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
+import { type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Player, seatFarm, type Slot, type Slug, type World } from "./state";
+import { aBeetle, aCrow, aSlug, aSpitter, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { BEETLE, FINISH, GEAR_EFFECTS, HEAVY_WALK, HIT, PLAYER_SPEED, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SLUG, SPITTER, SPRINT_SPEED, STAMINA, TICK_HZ, TILE_SIZE } from "./tuning";
 
 const tree = (knacks: Tree["knacks"], ranks: Partial<Record<RankId, number>> = {}): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 /** The farm's trees with these knacks in one seat, and none in the other. */
@@ -246,6 +247,73 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
 
       expect(starOf(struck(standing(30), 55))).toBe(true);
       expect(starOf(struck(standing(30, knacked(partner, "lastStand")), 55))).toBe(false);
+    });
+  });
+
+  describe("Shoulder, where a player walks through pests and their body does nothing to them", () => {
+    const START = { x: -6, z: -4 };
+    /** A sprint, or a walk, east through whatever is in the way, from START. */
+    const running = (farm: Partial<Farm>, player: Partial<Player> = {}) =>
+      nightFor(slot, { ...START, sprinting: true, input: { x: 1, z: 0 }, velocity: { x: SPRINT_SPEED, z: 0 }, ...player }, { ...knacked(slot, "shoulder"), ...farm });
+    /** Too far off to lunge and lying where they are put: they recover from a lunge for as long as the test takes. */
+    const lying = (changes: Partial<Slug> = {}): Slug => aSlug({ x: -4, z: -4, act: "hurt", since: -99, ...changes });
+    const shoves = (world: World) => all(world, "hit").filter(({ damage }) => damage === 0);
+
+    test("a sprint into a slug shoves it 1.5 m the way the player runs and takes 6 of its poise, no health, and the runner does not slow", () => {
+      const start = running({ slugs: [lying()] });
+      const after = run(start, 0.5);
+      const slug = after.farm.slugs[0];
+
+      expect(slug?.x).toBeCloseTo(-4 + 1.5, 9);
+      expect(slug).toMatchObject({ hp: SLUG.hp, poise: POISE.most.slug - 6, foe: slot });
+      expect(shoves(after)).toMatchObject([{ slot, enemy: "slug", id: 1, poise: 6, weak: false }]);
+      expect(own(after)).toEqual(own(run(running({}), 0.5)));
+    });
+
+    test("a spitter is shoved too, a beetle and a crow are not", () => {
+      const spitters = [aSpitter({ x: -4, z: -4, act: "hurt", since: -99 })];
+      const heavy = run(running({ beetles: [aBeetle({ x: -4, z: -4 })], crows: [aCrow({ x: -4, z: -4, height: 0, act: "peck" })] }), 0.5);
+
+      expect(run(running({ spitters }), 0.5).farm.spitters[0]).toMatchObject({ x: -2.5, poise: POISE.most.spitter - 6, hp: SPITTER.hp });
+      expect(shoves(heavy)).toEqual([]);
+    });
+
+    test("once a second and one pest at a time, so the second shove of a healthy slug staggers it, a second later", () => {
+      const held = (world: World): World => ({ ...world, farm: { ...world.farm, slugs: world.farm.slugs.map((each) => ({ ...each, x: own(world).x, z: START.z })) } });
+      let world = running({ slugs: [lying({ x: -5.5 }), lying({ id: 2, x: -5.4 })] });
+      const at: number[] = [];
+      for (let tick = 1; tick <= 21; tick += 1) {
+        const before = shoves(world).length;
+        world = held(run(world, 1 / TICK_HZ));
+        if (shoves(world).length > before) at.push(tick);
+      }
+
+      expect(at).toEqual([1, 21]);
+      expect(shoves(world)).toHaveLength(2);
+      const shaken = run(running({ slugs: [lying({ x: -5.5, poise: 6 })] }), 1 / TICK_HZ);
+      expect(all(shaken, "staggered")).toHaveLength(1);
+    });
+
+    test("a wall behind the slug stops the shove, and a thief is off its crop", () => {
+      const square = squareAt({ x: -2.6, z: -4 }) ?? -1;
+      const walled = run(running({ slugs: [lying()], structures: [aStructure({ square })] }), 0.4);
+      const tile = tileCenter(5);
+      const eating = run(running({ tiles: newFarm(1).tiles.map((each, index) => (index === 5 ? { ...each, crop: "carrot" as const } : each)), slugs: [aSlug({ ...tile, act: "eat", meal: 2 })] }, { x: tile.x - 1.5, z: tile.z }), 0.2);
+
+      expect(walled.farm.slugs[0]?.x).toBeLessThan(squareCenter(square).x - TILE_SIZE / 2);
+      expect(all(eating, "thrownOff")).toMatchObject([{ id: 1, tile: 5 }]);
+    });
+
+    test("not without the knack or in the partner's seat, not in a walk or a dodge, and a stunned slug is left for the boot", () => {
+      const slugs = [lying()];
+      const quiet = [
+        running({ ...knacked(partner, "shoulder"), slugs }),
+        running({ slugs }, { sprinting: false }),
+        running({ slugs }, { roll: 1 }),
+        running({ slugs: [lying({ staggered: 5 })] }),
+      ];
+
+      for (const world of quiet) expect(shoves(run(world, 0.5))).toEqual([]);
     });
   });
 });
