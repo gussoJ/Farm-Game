@@ -215,6 +215,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onMakeGadget: (gadget) => {
         act({ type: "makeGadget", gadget });
       },
+      onSpend: client.spend,
+      onSkillSound: (sound) => {
+        audio.ui(sound);
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
@@ -386,6 +390,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view : null);
+    const portrait = hud?.portrait();
+    if (portrait) scene.drawPortrait(portrait.canvas, portrait.sitter, seconds);
     scene.render({
       seconds,
       self: self.slot,
@@ -437,6 +443,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,
+      skills: view.phase === "morning" ? client.skills() : null,
     });
   }
 

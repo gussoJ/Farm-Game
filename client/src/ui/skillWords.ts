@@ -15,6 +15,8 @@ const plain = (value: number): string => String(Math.round(value * 100) / 100);
 const percent = (share: number): number => Math.round(Math.abs(share) * 100);
 const sentences = (clauses: readonly string[]): string => clauses.map((clause) => `${capital(clause)}.`).join(" ");
 const AS_FAR = "This is as far as it goes.";
+/** The same words with every number held to its unit, so that no line ends between the two. */
+export const unbroken = (words: string): string => words.replace(/(\d) (m|s)\b/g, "$1\u00a0$2");
 
 /** The end of the morning's one line about skills. */
 export function leftSays(left: number, points: number): string {

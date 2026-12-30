@@ -5,6 +5,7 @@ import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot, SpecialChoice } from "../controls";
 import type { Status } from "../net/connection";
+import type { Skills } from "../net/farmClient";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
@@ -33,6 +34,7 @@ import { purchaseOf } from "./shop";
 import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
 import { partnerVoice } from "./showing";
+import { createSkillPage } from "./skillPage";
 import { createStoveDials } from "./stoveDials";
 import { isLow, meterOf } from "./health";
 import { createStall } from "./stall";
@@ -73,10 +75,12 @@ export interface HudState {
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
   readonly screenAt: (spot: Point) => Pixel;
+  /** Both seats' trees, only in the morning. Null on a server that knows none. */
+  readonly skills: Skills | null;
 }
 
-/** With everything the morning sign and its shop can ask for. */
-type Options = Parameters<typeof createMorning>[0] & {
+/** With everything the morning sign, its shop and the skill page can ask for. */
+type Options = Parameters<typeof createMorning>[0] & Parameters<typeof createSkillPage>[0] & {
   readonly code: string;
   readonly onPick: (tool: Tool) => void;
   readonly onPickCrop: (crop: Sowable) => void;
@@ -307,6 +311,7 @@ export function createHud(options: Options) {
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
   const drawBoard = createBoard(options.signal);
+  const skillPage = createSkillPage(options);
   const holdLand = createLandHold(options.onBuyLand);
   const isEDown = createEKey(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
@@ -378,6 +383,10 @@ export function createHud(options: Options) {
       drawBottom(state);
       morning.update(view, self, partner);
       drawBoard(view, self, secondsLeft, notices);
+      skillPage.update({ view, self, partner, skills: state.skills, isConnected: state.status === "connected" });
     },
+
+    /** The farmer to draw on the skill page, and where, while it is open. */
+    portrait: skillPage.portrait,
   };
 }

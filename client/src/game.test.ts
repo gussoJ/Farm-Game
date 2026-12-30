@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { NEW_BOOK } from "../../shared/book";
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
 import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
@@ -12,11 +13,13 @@ import type { GameScene } from "./scene/scene";
 import { createTelegraphs } from "./scene/telegraph";
 import { fakeSockets, restoreSockets, sockets } from "./testSocket";
 import { fakeWindow } from "./testWindow";
+import type { HudState } from "./ui/hud";
 
 // The HUD and the F3 panel need a page. The game only needs them to be there.
 vi.mock("./ui/elements", () => ({ element: () => ({ cloneNode: () => ({}), replaceWith: () => undefined }) }));
 const compare = vi.hoisted(() => vi.fn());
-vi.mock("./ui/hud", () => ({ createHud: () => ({ update: () => undefined, react: () => undefined, compare }) }));
+const updateHud = vi.hoisted(() => vi.fn<(state: HudState) => void>());
+vi.mock("./ui/hud", () => ({ createHud: () => ({ update: updateHud, react: () => undefined, compare, portrait: () => null }) }));
 vi.mock("./ui/debugOverlay", () => ({ createDebugOverlay: () => ({ countFrame: () => undefined }) }));
 
 const FRAME_MS = 16;
@@ -70,6 +73,17 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
   const hear = (message: ServerMessage) => sockets.at(-1)?.hear(message);
   return { hear, keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
 }
+
+test("the trees are there to spend on only in the morning, and shape both farmers at any time", () => {
+  const lean = { ranks: { ...EMPTY_TREE.ranks, grit: 2 }, knacks: [] };
+  const morning = play({}, { phase: "morning", skills: [lean, EMPTY_TREE], book: { ...NEW_BOOK, nights: 5 } });
+  expect(updateHud.mock.lastCall?.[0].skills).toEqual({ own: lean, partners: EMPTY_TREE, points: 5 });
+  expect(morning.frame()?.actors[0]?.skills?.[0]).toEqual(lean);
+
+  const day = play({}, { phase: "day", skills: [lean, EMPTY_TREE] });
+  expect(updateHud.mock.lastCall?.[0].skills).toBeNull();
+  expect(day.frame()?.actors[0]?.skills?.[0]).toEqual(lean);
+});
 
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();

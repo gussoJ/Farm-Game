@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { costOf, EMPTY_TREE, KNACKS, legalTree, type KnackId, type RankId, RANKS, type Tree } from "../../../shared/skills";
 import { RESPEC } from "../../../shared/tuning";
-import { closingOf, moreFor, startFrom, withKnack, withSteps } from "./skillDraft";
+import { closingOf, moreFor, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
 
 const tree = (ranks: Partial<Record<RankId, number>>, knacks: readonly KnackId[] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 
@@ -106,6 +106,15 @@ describe("closing the page", () => {
 
     expect(why).toBe("Taking 3 points back costs 45, and the farm has 44.");
     expect(closingOf(own, EMPTY_TREE, { ...on, money: 45 }).why).toBeNull();
+  });
+
+  test("has one line about money: free, a price against what the farm has, or why not", () => {
+    const line = (draft: Tree, money = 100) => priceSays(closingOf(own, draft, { ...on, money }), money);
+
+    expect(line(own)).toBe("Spending is free. A point taken back costs 15.");
+    expect(line(tree({ grit: 2 }))).toBe("Taking 1 point back costs 15 of the farm's 100.");
+    expect(line(EMPTY_TREE)).toBe("Taking 3 points back costs 45 of the farm's 100.");
+    expect(line(EMPTY_TREE, 44)).toBe("Taking 3 points back costs 45, and the farm has 44.");
   });
 
   test("waits for a lost connection, but only with something to send", () => {

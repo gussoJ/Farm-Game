@@ -1,0 +1,633 @@
+/* The morning's one line about skills: gold while points wait, and otherwise as quiet as the Book button. */
+#open-skills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 14px 4px 10px;
+  border-radius: 999px;
+  font-size: 1.0625rem;
+  text-align: left;
+}
+#open-skills svg,
+#skills-changed svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--done);
+  --stalk: var(--done);
+}
+#open-skills span {
+  margin-left: auto;
+  font: 600 0.9375rem/1.2 Figtree, sans-serif;
+  text-align: right;
+}
+#open-skills.waiting span {
+  font-weight: 700;
+  color: var(--gold);
+}
+#skills-changed svg {
+  width: 32px;
+  height: 32px;
+  margin-inline: 2px;
+  fill: #3c7548;
+  --stalk: #3c7548;
+}
+
+/*
+ * The skill page: a cream ledger page on an enamel sign, like the farm's book. Each branch is a bed: seeds in rows for its
+ * ranks, and under them a vine that reaches a plate as the points for it are spent.
+ */
+#skill-page {
+  position: fixed;
+  z-index: 3;
+  /* Hung from its foot: a build with much to say makes the sign grow upward, and no seed moves under the pointer. */
+  inset: auto 0 max(16px, calc(50dvh - 23rem));
+  display: flex;
+  flex-direction: column;
+  width: min(74rem, calc(100vw - 32px));
+  min-height: min(41rem, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 12px;
+  border-radius: 20px;
+  pointer-events: auto;
+  transition:
+    opacity 200ms ease,
+    translate var(--settle),
+    display 240ms allow-discrete;
+}
+#skill-page[hidden] {
+  opacity: 0;
+  translate: 0 16px;
+  /* On its way out it must not catch a click meant for the morning sign. */
+  pointer-events: none;
+}
+#hud #skill-page[hidden] button {
+  pointer-events: none;
+}
+@starting-style {
+  #skill-page {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+#morning:has(~ #skill-page:not([hidden])) {
+  filter: brightness(0.55);
+}
+/* The signs in the corners say nothing about skills, and the page would cut them in two. */
+#top,
+#menu {
+  transition: opacity 200ms ease;
+}
+:is(#top, #menu):has(~ #skill-page:not([hidden])),
+#hud:has(#skill-page:not([hidden])) ~ #menu {
+  opacity: 0;
+  pointer-events: none;
+}
+/* In a low window all of it scrolls as one, and the words and the way out stay at its foot. */
+#skill-page .scroll {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--enamel-lit) transparent;
+}
+#skill-page .sheet {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template: "title tabs left" auto "farmer leaf leaf" 1fr "dock dock dock" auto / 14.5rem minmax(0, 1fr) auto;
+  gap: 0 14px;
+  padding: 6px 8px 0;
+}
+#skill-title {
+  grid-area: title;
+  align-self: center;
+  font-size: 2rem;
+}
+#skill-tabs {
+  display: flex;
+  grid-area: tabs;
+  align-self: end;
+  gap: 4px;
+  padding: 4px 10px 0;
+}
+#skill-tabs button {
+  min-width: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#skill-tabs .shirt {
+  width: 12px;
+  height: 12px;
+  border-color: currentColor;
+}
+#skill-left {
+  grid-area: left;
+  align-self: center;
+  padding-right: 6px;
+  font: 700 1.125rem/1.2 var(--lettering);
+}
+#skill-left.waiting {
+  color: var(--gold);
+}
+
+/* The farmer before the morning sky, beside a post with a notch for every ten centimeters. Never so high that the widest one would not fit. */
+#skill-farmer {
+  display: grid;
+  grid-area: farmer;
+  grid-template-rows: minmax(12rem, 1fr) auto;
+  max-height: 39rem;
+  gap: 6px;
+  margin: 0;
+}
+#skill-farmer .window {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f6dcc0;
+  box-shadow: inset 0 0 0 3px var(--cream);
+}
+#skill-farmer canvas {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 9px;
+}
+#skill-farmer figcaption {
+  min-height: 2.6em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.post {
+  position: absolute;
+  inset: 3px 14px 3px auto;
+  width: 22px;
+  background:
+    repeating-linear-gradient(to top, transparent 0 calc(100% / 29.5 - 2px), #6b4531 calc(100% / 29.5 - 2px) calc(100% / 29.5)) left / 9px 100% no-repeat,
+    linear-gradient(to right, #a9713f, #8a5733 70%, #6b4531);
+}
+/* Each mark is a sheet as high as the post with its line at the foot, moved up by its share of the height. */
+.post i {
+  position: absolute;
+  inset: 0 -4px 0 -20px;
+  border-bottom: 4px solid var(--cream);
+  translate: 0 calc(var(--at) * -100%);
+  transition: translate 500ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+.post .was {
+  --at: var(--was, 0);
+}
+.post .now {
+  --at: var(--now, 0);
+  border-color: var(--stamp);
+}
+
+/* The page of the ledger. The columns stand at its foot, and the words over them have the rest. */
+.skill-leaf {
+  display: grid;
+  grid-area: leaf;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  gap: 12px;
+  margin-bottom: 4px;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow: 0 3px 0 var(--plate-edge);
+}
+.build {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-content: start;
+  gap: 8px 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid color-mix(in srgb, var(--plate-edge) 55%, transparent);
+}
+/* With nothing left to come, what the farmer is has the whole width. */
+.build:has(.next[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.build h3 {
+  display: inline;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.build .hybrids {
+  display: inline;
+  margin-left: 10px;
+  font: 700 1.0625rem/1.2 var(--lettering);
+  color: var(--stamp);
+}
+.build .next h4 {
+  font: 700 1.0625rem/1.65rem var(--lettering);
+  color: #8a5a10;
+}
+.build :is(.gives, .costs) {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  /* No word stands alone on a last line. */
+  text-wrap: pretty;
+}
+.build .costs {
+  color: #9c2f1a;
+}
+.build p:empty {
+  display: none;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 0;
+}
+.branch {
+  padding-inline: 12px;
+}
+.branch + .branch {
+  border-left: 2px solid color-mix(in srgb, var(--plate-edge) 40%, transparent);
+}
+.branch:first-child {
+  padding-left: 0;
+}
+.branch:last-child {
+  padding-right: 0;
+}
+.branch header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.branch header img {
+  width: 2rem;
+  height: 2rem;
+}
+.branch h4 {
+  font: 800 1.1875rem/1.2 var(--lettering);
+}
+.branch :is(.count, .name) {
+  white-space: nowrap;
+}
+.branch .count {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--ink) 72%, var(--cream));
+}
+
+/* A rank: its name and four seeds. */
+#skill-page .skill {
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+}
+#skill-page .skill:focus-visible {
+  outline-offset: 1px;
+  outline-color: var(--stamp);
+}
+#skill-page .rank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+  padding: 0 2px 0 6px;
+  border-radius: 6px;
+  font-size: 1rem;
+  background: transparent;
+}
+#skill-page .rank:hover {
+  background: color-mix(in srgb, var(--plate-edge) 28%, transparent);
+}
+#skill-page .rank:active {
+  transform: none;
+}
+.seeds {
+  display: flex;
+}
+/* The seed is small, and what can be clicked around it is not. Both grow with the player's text size. */
+.seeds i {
+  display: grid;
+  place-items: center;
+  width: 1.1875rem;
+  height: 2rem;
+}
+.seeds i::before {
+  content: "";
+  width: 0.75rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, var(--ink) 45%, var(--cream));
+  border-radius: 50% 50% 50% 50% / 64% 64% 36% 36%;
+  transition: scale 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seeds i:hover::before {
+  scale: 1.2;
+}
+.seeds [data-state="had"]::before {
+  border-color: var(--enamel);
+  background: var(--enamel);
+}
+.seeds [data-state="new"]::before {
+  border-color: #a8651a;
+  background: var(--gold);
+  animation: sown 200ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.seeds [data-state="back"]::before {
+  border-color: var(--stamp);
+  border-style: dashed;
+}
+@keyframes sown {
+  from {
+    scale: 0.6;
+  }
+}
+
+/* The vine: a stalk down the side, green as far as the branch has grown, and a plate at each place where a knack opens. */
+.vine {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding-left: 18px;
+}
+.vine::before,
+.vine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  width: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--plate-edge) 55%, transparent);
+}
+.vine::after {
+  background: #5f9e3e;
+  transform: scaleY(var(--grown, 0));
+  transform-origin: top;
+  transition: transform var(--settle);
+}
+.vine li {
+  position: relative;
+}
+/* The tendril that holds the plate. */
+.vine li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 2px);
+  right: 100%;
+  width: 10px;
+  height: 4px;
+  background: #5f9e3e;
+}
+.vine li:has([data-state="shut"])::before {
+  background: color-mix(in srgb, var(--plate-edge) 55%, var(--cream));
+}
+#skill-page .knack {
+  display: grid;
+  min-height: 44px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 1rem;
+  line-height: 1.2;
+  align-content: center;
+  background: #fff9ea;
+  box-shadow: inset 0 0 0 2px var(--enamel);
+}
+.knack small {
+  font: 600 0.8125rem/1.2 Figtree, sans-serif;
+}
+#skill-page .knack:hover {
+  background: #ffe7ae;
+}
+#skill-page .knack[data-state="shut"] {
+  color: color-mix(in srgb, var(--ink) 74%, var(--cream));
+  background: transparent;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--plate-edge) 70%, transparent);
+}
+/* Learned: a small enamel plate with its cream line. */
+#skill-page .knack[data-state="had"] {
+  color: var(--cream);
+  background: var(--enamel);
+  box-shadow:
+    inset 0 0 0 2px var(--enamel),
+    inset 0 0 0 3.5px var(--cream);
+}
+#skill-page .knack[data-state="new"] {
+  color: #3a1d0c;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px #a8651a;
+}
+#skill-page .knack[data-state="back"] {
+  color: #9c2f1a;
+  background: transparent;
+  box-shadow: none;
+  outline: 2px dashed #b53a22;
+  outline-offset: -2px;
+}
+
+/* The foot of the page: what is pointed at, what closing costs, and the way out. */
+#skill-dock {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  grid-area: dock;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 4.25rem;
+  padding: 10px 6px 8px;
+  background: var(--enamel);
+}
+#skill-card {
+  font-weight: 600;
+  line-height: 1.35;
+}
+#skill-card strong {
+  display: block;
+  font: 700 1.125rem/1.2 var(--lettering);
+  color: var(--gold);
+}
+#skill-card strong:empty {
+  display: none;
+}
+#skill-page .refused,
+#skill-card.refused span {
+  color: var(--danger);
+}
+#skill-price {
+  max-width: 17rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: right;
+  text-wrap: balance;
+}
+#skill-price.costs {
+  font-weight: 700;
+  color: var(--gold);
+}
+#skill-page #skill-price.refused {
+  color: var(--danger);
+}
+#skill-done {
+  min-width: 8rem;
+  min-height: 48px;
+}
+#skill-done[aria-disabled="true"] {
+  color: var(--cream);
+  background: var(--enamel-lit);
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+/* While more of the page lies below, its edge fades into the foot, as in the morning sign's column. */
+#skill-dock::before {
+  content: "";
+  position: absolute;
+  /* Under the words of the foot, which it would wash out. */
+  z-index: -1;
+  inset: 0 0 auto;
+  box-shadow: 0 0 10px 12px var(--enamel);
+  opacity: 0;
+  pointer-events: none;
+  animation: more-below linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: calc(100% - 24px) 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  #skill-dock::before {
+    animation: more-below linear both !important;
+    animation-timeline: scroll(nearest block) !important;
+    animation-range: calc(100% - 24px) 100% !important;
+  }
+}
+
+/* A window not much wider than the four beds: the farmer gives way to them. */
+@container (max-width: 66rem) {
+  #skill-page .sheet {
+    grid-template-columns: 11rem minmax(0, 1fr) auto;
+  }
+  #skill-farmer {
+    max-height: 30rem;
+  }
+  .branch {
+    padding-inline: 8px;
+  }
+  #skill-page .rank {
+    font-size: 0.9375rem;
+  }
+  .branch header {
+    gap: 4px;
+  }
+  .branch .count {
+    font-size: 0.75rem;
+  }
+  .seeds i {
+    width: 1rem;
+  }
+  .seeds i::before {
+    width: 0.625rem;
+    height: 0.875rem;
+  }
+  .vine {
+    padding-left: 16px;
+  }
+  #skill-page .knack {
+    padding-inline: 8px;
+  }
+  .build :is(.gives, .costs) {
+    font-size: 0.875rem;
+  }
+}
+/* A low window: the plates and the build draw together. */
+@media (max-height: 46em) {
+  #skill-title {
+    font-size: 1.625rem;
+  }
+  .skill-leaf {
+    gap: 8px;
+    padding: 10px 14px 12px;
+  }
+  .build {
+    padding-bottom: 8px;
+  }
+  #skill-page .rank,
+  .seeds i {
+    min-height: 1.75rem;
+    height: 1.75rem;
+  }
+  .vine {
+    gap: 4px;
+  }
+  #skill-page .knack {
+    min-height: 40px;
+  }
+  #skill-dock {
+    min-height: 3.75rem;
+    padding-block: 6px 4px;
+  }
+}
+/* Narrow, or with large text: the farmer stands above the page, and the beds two by two, then one under the other. */
+@container (max-width: 54rem) {
+  #skill-page .sheet {
+    grid-template: "title left" auto "farmer farmer" auto "tabs tabs" auto "leaf leaf" auto "dock dock" auto / auto minmax(0, 1fr);
+  }
+  #skill-left {
+    text-align: right;
+  }
+  #skill-farmer {
+    grid-template: 11rem / 9rem minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    margin-block: 6px;
+  }
+  #skill-farmer .window {
+    height: 100%;
+  }
+  #skill-farmer figcaption {
+    text-align: left;
+  }
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .branch:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .branch:nth-child(even) {
+    padding-right: 0;
+  }
+  #skill-dock {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  #skill-card {
+    grid-column: 1 / -1;
+  }
+  #skill-price {
+    max-width: none;
+    text-align: left;
+  }
+}
+@container (max-width: 27rem) {
+  .build,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .branch {
+    padding-inline: 0;
+    border-left: 0;
+  }
+}

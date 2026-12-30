@@ -59,7 +59,7 @@
   gap: 4px;
   padding: 0 10px;
 }
-#book-tabs button {
+:is(#book-tabs, #skill-tabs) button {
   min-height: 40px;
   padding: 4px 16px 0;
   border-radius: 10px 10px 0 0;
@@ -68,10 +68,10 @@
   background: var(--enamel-lit);
 }
 /* An index tab is part of the page: it does not sink when pressed. */
-#book-tabs button:active:enabled {
+:is(#book-tabs, #skill-tabs) button:active:enabled {
   transform: none;
 }
-#book-tabs button[aria-selected="true"] {
+:is(#book-tabs, #skill-tabs) button[aria-selected="true"] {
   color: var(--ink);
   background: var(--cream);
 }

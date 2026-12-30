@@ -64,9 +64,17 @@ export function closingOf(own: Tree, draft: Tree, { day, money, isConnected }: {
   const price = respecPrice(own, draft, day);
   const back = price / each;
   const isChanged = price > 0 || respecPrice(draft, own, day) > 0;
-  const poor = price > money ? `Taking ${back} ${back === 1 ? "point" : "points"} back costs ${price}, and the farm has ${money}.` : null;
+  const poor = price > money ? `${takingBack(back, price)}, and the farm has ${money}.` : null;
   const lost = isChanged && !isConnected ? "The connection is lost. Your draft waits here until it is back." : null;
   return { isChanged, back, price, each, why: lost ?? poor };
+}
+
+const takingBack = (back: number, price: number): string => `Taking ${back} ${back === 1 ? "point" : "points"} back costs ${price}`;
+
+/** The page's one line about money. */
+export function priceSays({ back, price, each, why }: Closing, money: number): string {
+  if (why) return why;
+  return back > 0 ? `${takingBack(back, price)} of the farm's ${money}.` : `Spending is free. A point taken back costs ${each}.`;
 }
 
 /** The tree a newly opened page starts from: the one just sent, for as long as the server has not answered. `over` is the tree it was to replace. */
