@@ -20,8 +20,8 @@ interface Grip {
   readonly swings?: ItemKind;
   /** What level 2 adds to it, and then level 3. */
   readonly better: readonly [ItemKind, ItemKind];
-  /** The next shot: what it is, where it lies ready to fly, and its size. */
-  readonly round: { readonly item: ItemKind; readonly at: Offset; readonly scale: number };
+  /** The next shot: what it is, where it lies ready to fly, its size there, and how many times bigger it is in the hand, to be seen from above. */
+  readonly round: { readonly item: ItemKind; readonly at: Offset; readonly scale: number; readonly inHand: number };
   /** The right hand's grip, from the chest. Everything below is measured from there, along the weapon. */
   readonly at: Offset;
   readonly left: Offset;
@@ -51,16 +51,16 @@ const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
     item: "Crossbow",
     fixed: "CrossbowFrame",
     better: ["CrossbowII", "CrossbowIII"],
-    round: { item: "CarrotBolt", at: [0, 0.23, 0.36], scale: 1 },
+    round: { item: "CarrotBolt", at: [0, 0.23, 0.36], scale: 1, inHand: 2 },
     at: [-0.1, -0.12, 0.3],
     left: [0, -0.06, 0.4],
     muzzle: [0, 0.12, 0.95],
     work: [0, 0.12, 0],
-    // A quiver on the back: the hand comes up over the shoulder, where a carrot shows against the ground.
-    store: [0.2, 0.46, -0.1],
+    // Out of a quiver on the back: the hand comes up over the shoulder, and holds the carrot where it shows against the ground.
+    store: [0.34, 0.62, 0.1],
     scale: 0.92,
     pitch: 0.04,
-    kick: { back: 0.18, lift: 0.16, up: 0.48 },
+    kick: { back: 0.26, lift: 0.3, up: 0.8 },
     // Tipped down and pulled in, as a crossbow is spanned.
     load: { back: 0.14, lift: -0.08, up: -0.5 },
   },
@@ -69,7 +69,7 @@ const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
     item: "Mortar",
     fixed: "Mortar",
     better: ["MortarII", "MortarIII"],
-    round: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95 },
+    round: { item: "TomatoShot", at: [0, 0.05, 0.6], scale: 0.95, inHand: 1 },
     at: [-0.15, -0.04, 0.26],
     left: [0.04, -0.06, 0.34],
     muzzle: [0, 0.04, 0.72],
@@ -87,7 +87,7 @@ const GRIPS: Readonly<Record<HeldWeapon, Grip>> = {
     fixed: "BlunderbussStock",
     swings: "BlunderbussBarrel",
     better: ["BlunderbussII", "BlunderbussIII"],
-    round: { item: "SeedLoad", at: [0, 0.02, 0.67], scale: 1 },
+    round: { item: "SeedLoad", at: [0, 0.02, 0.67], scale: 1, inHand: 1 },
     at: [-0.12, -0.2, 0.26],
     left: [0, -0.04, 0.3],
     muzzle: [0, 0.02, 0.74],
@@ -181,7 +181,7 @@ export function createHeld(locate: (offset: Offset, into: Vector3) => Vector3) {
     const [left, up, ahead] = round.at;
     const seat = isBroken ? along(BREAK.breech, spot) : along([left, up, ahead - (weapon === "mortar" ? pose.press * TAMP.into * 0.5 : 0)], spot);
     other.copy(carried).lerp(seat, ease(pose.seated));
-    items.draw(round.item, matrix.compose(other, turn, size.setScalar(full * pose.round * (isBroken ? 1 - pose.seated : 1))));
+    items.draw(round.item, matrix.compose(other, turn, size.setScalar(full * pose.round * (isBroken ? 1 - pose.seated : round.inHand + (1 - round.inHand) * pose.seated))));
   }
 
   return {

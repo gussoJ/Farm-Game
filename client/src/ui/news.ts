@@ -2,6 +2,8 @@ import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
 import { BUILD_NAMES, LAND_NAMES, WEAPON_NAMES } from "../names";
+import { betterWith } from "./better";
+import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
 import { element, setText } from "./elements";
 import { completesOrder, streakText, tipFor } from "./order";
@@ -42,7 +44,7 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       // A weapon is its maker's own, so it is no news to the partner.
       if (event.recipe === "wall" || event.slot !== self) return null;
       const name = WEAPON_NAMES[event.recipe];
-      if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: "Better right away.", party: false };
+      if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: capital(`${betterWith(event.recipe, event.level)}.`), party: false };
       return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
     case "boughtLand":

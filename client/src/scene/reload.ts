@@ -1,4 +1,5 @@
 import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, type Tool, type Weapon } from "../../../shared/state";
+import { SHOOTER } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 
 /** What a weapon and the hands on it do between one shot and the next. Every number is a share, from 0 to 1. */
@@ -15,23 +16,45 @@ export interface Pose {
   readonly seated: number;
   /** The left hand pushing on what it loaded. */
   readonly press: number;
+  /** The body put into it: bent forward over the weapon at 1, thrown back at -1. */
+  readonly bend: number;
   /** Smoke still coming out of the mouth. */
   readonly smoke: number;
   /** A shake left over from a snap, from -1 to 1. Only for show. */
   readonly wobble: number;
 }
 
-export const READY: Pose = { thrown: 0, shut: 1, atWork: 0, atBelt: 0, round: 1, seated: 1, press: 0, smoke: 0, wobble: 0 };
+export const READY: Pose = { thrown: 0, shut: 1, atWork: 0, atBelt: 0, round: 1, seated: 1, press: 0, bend: 0, smoke: 0, wobble: 0 };
 
 /** Seconds a pose that was cut short takes to end. */
 const CUT_SECONDS = 0.12;
 /** When each weapon is thrown furthest and when it is back, as shares of its wait. */
 const KICK: Readonly<Record<Weapon, { readonly peak: number; readonly back: number }>> = {
-  shooter: { peak: 0.12, back: 0.55 },
+  shooter: { peak: 0.12, back: 0.6 },
   crossbow: { peak: 0.06, back: 0.3 },
   mortar: { peak: 0.05, back: 0.3 },
   blunderbuss: { peak: 0.06, back: 0.34 },
 };
+
+/** What a shot does to the body of whoever fired it: how far it rocks back while the weapon is thrown, in radians, and how far it sinks, as a share of a hard blow. */
+interface Blow {
+  readonly rock: number;
+  readonly sink: number;
+}
+/** The mortar is heavy, so it drives down more than back. */
+const BLOWS: Readonly<Record<Weapon, Blow>> = {
+  shooter: { rock: 0.3, sink: 0.4 },
+  crossbow: { rock: 0.3, sink: 0.4 },
+  mortar: { rock: 0.12, sink: 0.75 },
+  blunderbuss: { rock: 0.34, sink: 1.1 },
+};
+
+/** The blow of a shot when the next may follow in `wait` seconds. One that fires quicker than the plain Seed Shooter strikes less, or held down it would tremble. */
+export function blowOf(weapon: Weapon, wait: number): Blow {
+  const { rock, sink } = BLOWS[weapon];
+  const share = Math.min(1, wait / SHOOTER.cooldown);
+  return { rock: rock * share, sink: sink * share };
+}
 
 const ramp = (t: number, from: number, to: number): number => Math.min(1, Math.max(0, (t - from) / (to - from)));
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -52,14 +75,15 @@ export function firing(weapon: Weapon, t: number): number {
 /** The slide runs back and forward. */
 const shooter = (t: number): Pose => ({ ...READY, shut: 1 - there(t, 0, 0.3, 0.45, 0.9) });
 
-/** The string snaps flat and hums, a hand draws it, fetches a bolt and lays it on. */
+/** The string snaps flat and hums, a hand draws it with the whole body behind it, fetches a bolt, holds it up and lays it on. */
 const crossbow = (t: number): Pose => ({
   ...READY,
-  shut: ease(ramp(t, 0.24, 0.5)),
-  atWork: there(t, 0.1, 0.22, 0.52, 0.62) + there(t, 0.68, 0.86, 0.9, 1),
-  atBelt: there(t, 0.52, 0.62, 0.68, 0.86),
-  round: ease(ramp(t, 0.6, 0.68)),
-  seated: ease(ramp(t, 0.72, 0.88)),
+  shut: ease(ramp(t, 0.18, 0.38)),
+  atWork: there(t, 0.08, 0.18, 0.4, 0.5) + there(t, 0.7, 0.84, 0.9, 1),
+  atBelt: there(t, 0.4, 0.5, 0.7, 0.84),
+  round: ease(ramp(t, 0.42, 0.5)),
+  seated: ease(ramp(t, 0.72, 0.86)),
+  bend: there(t, 0.06, 0.18, 0.2, 0.3) - there(t, 0.26, 0.38, 0.42, 0.56) + 0.6 * there(t, 0.7, 0.82, 0.86, 1),
   wobble: shake(t, 0, 0.18, 3, 0.5),
 });
 

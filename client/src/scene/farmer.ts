@@ -1,6 +1,6 @@
 import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { distance, type GearId, type Point, type Slot, type Tool, type Weapon, type Worn } from "../../../shared/state";
+import { distance, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
 import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
@@ -12,7 +12,7 @@ import { createHands, type HandsState } from "./hands";
 import { type HeldWeapon, isCrafted } from "./held";
 import type { ItemKind, Items } from "./items";
 import { createOverlay } from "./overlay";
-import { createReload, type Kit, type Pose, READY, waitOf } from "./reload";
+import { blowOf, createReload, type Kit, type Pose, READY, waitOf } from "./reload";
 import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
@@ -36,10 +36,8 @@ const MUZZLE = { ahead: 1.15, up: 1.68, right: 0.18 } as const;
 const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
 /** The Seed Shooter's slide: the part of the gun above this height in the model, and how far back it runs, both in meters at the model's own size. */
 const SLIDE = { above: 0.148, back: 0.1 } as const;
-/** How far a shot rocks the body back while its weapon is thrown, in radians. */
-const ROCKED: Readonly<Record<Weapon, number>> = { shooter: 0, crossbow: 0.06, mortar: 0.12, blunderbuss: 0.34 };
-/** How far each weapon sinks the whole body, as a share of a hard blow. The mortar is heavy. */
-const WEIGHT: Readonly<Record<HeldWeapon | "shooter", number>> = { shooter: 0, crossbow: 0.22, mortar: 0.75, blunderbuss: 1.1 };
+/** How far the body leans into its weapon while loading it, in radians. */
+const HEAVE = 0.4;
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -203,8 +201,9 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   const hands = createHands(root);
   const reload = createReload();
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  /** How far the weapon in hand is through its shot and reload, and what decides how long that takes. */
+  /** How far the weapon in hand is through its shot and reload, how far that shot rocks the body, and what decides how long it takes. */
   let pose: Pose = READY;
+  let rock = 0;
   let kit: Kit = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } };
   let facing = Math.PI / 2;
   let last: { x: number; z: number } | null = null;
@@ -241,8 +240,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const rocked = isWeapon(tool) ? pose.thrown * ROCKED[tool] : 0;
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - rocked;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE;
     for (const half of [bones.waist, bones.back]) {
       half.turn(UP, legs / 2);
       half.turn(side, lean / 2);
@@ -297,8 +295,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     hands,
     /** A shot just left: the weapon is thrown, and then loaded again for as long as it waits before the next. */
     kick(weapon: HeldWeapon | "shooter"): void {
-      reload.start(weapon, waitOf(weapon, kit));
-      squash = Math.max(squash, WEIGHT[weapon]);
+      const wait = waitOf(weapon, kit);
+      reload.start(weapon, wait);
+      const blow = blowOf(weapon, wait);
+      ({ rock } = blow);
+      squash = Math.max(squash, blow.sink);
     },
     /** Smoke still coming out of the weapon in hand, from 0 to 1. */
     smoke: (): number => (root.visible ? pose.smoke : 0),

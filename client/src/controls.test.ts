@@ -227,6 +227,26 @@ describe("on the farm", () => {
       expect(frame(1000, { phase: "night" })).toMatchObject({ choice: null, craft: "crossbow" });
     });
 
+    test("a second weapon with a pick owed waits a beat, so it looks like the next choice and not the first one refused", () => {
+      const { keys, send, frame } = atBench();
+      const both = { crossbow: 2, mortar: 2, blunderbuss: 0 };
+      keys.press("KeyQ");
+      keys.press("KeyE");
+      expect(frame(1000, { weapons: both }).choice?.weapon).toBe("crossbow");
+      const next = { weapons: both, outfit: { ...NO_OUTFIT, blueprints: ["twinBolts"] } } as const;
+      send.mockClear();
+
+      // E and Q in the beat are still about the first: they spend no crops, and pick nothing unseen.
+      expect(frame(1100, next)).toMatchObject({ choice: null, craft: null, prompt: null });
+      keys.press("KeyQ");
+      keys.release("KeyE");
+      keys.press("KeyE");
+      expect(frame(1500, next)).toMatchObject({ choice: null, craft: null, prompt: null });
+
+      expect(frame(2100, next).choice).toMatchObject({ weapon: "mortar", picked: null });
+      expect(taken(send)).toEqual([]);
+    });
+
     test("once one is owned the workbench is the workbench again", () => {
       const { frame } = atBench();
 

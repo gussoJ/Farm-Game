@@ -14,7 +14,7 @@ import type { Particles } from "./particles";
 import { felt, SHAKES } from "./shakes";
 
 /** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. A burst, a hit taken and the blunderbuss have shakes of their own in shakes.ts. */
-const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.4, lob: 0.62, kill: 0.6, downed: 1, burnt: 0.5 } as const;
+const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.62, lob: 0.62, kill: 0.6, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
 export const SLUG_MIDDLE = 0.45;

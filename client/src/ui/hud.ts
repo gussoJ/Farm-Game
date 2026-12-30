@@ -15,6 +15,7 @@ import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
+import { createHurtEdge } from "./hurtEdge";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
@@ -288,6 +289,7 @@ export function createHud(options: Options) {
   const drawTileLine = createTileLine();
   const pickCount = createPickCount();
   const pings = createPings();
+  const showHurt = createHurtEdge();
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
@@ -311,6 +313,7 @@ export function createHud(options: Options) {
     react(event: GameEvent, view: View, self: Slot): void {
       if (event.type === "burnt") stoves.burn(event.stove);
       if (event.type === "pinged") pings.add(event, view, self);
+      showHurt(event, view, self);
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
