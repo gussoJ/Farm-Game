@@ -3,7 +3,8 @@
 // and an average or good player walks round what hunts it with the trigger down. A clumsy one stands still to shoot.
 // It comes to every dusk with the farm an average pair has by that round, and puts up its walls as the play script does.
 // What a person does that this player does not: sprint out of a crowd, put a wall or an oak between, lead pests to a turret or to
-// the partner, stay close to the partner, and tire, panic or lose sight of a pest in the dark.
+// the partner, stay close to the partner, break off shooting to kick a stunned pest (it gets there too late), and tire, panic or
+// lose sight of a pest in the dark.
 import { type Action, applyAction } from "../../shared/actions";
 import { gone } from "../../shared/counting";
 import { routeTo } from "../../shared/route";
