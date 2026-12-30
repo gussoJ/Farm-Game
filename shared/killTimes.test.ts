@@ -4,10 +4,12 @@ import { beetleHp } from "./beetles";
 import { stepCombat } from "./combat";
 import { movePlayers } from "./movement";
 import { slugHp } from "./phases";
+import { EMPTY_TREE, type Tree } from "./skills";
 import { type BlueprintId, type Farm, NO_OUTFIT, type Player, type Point, type Weapon, type World } from "./state";
-import { aBeetle, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
+import { cornerTrees } from "./testTrees";
+import { aBeetle, aSlug, aSpitter, PLANNED, playerIn, QUIET_NIGHT, testWorld, treeWith } from "./testWorld";
 import { BLUEPRINTS, BLUNDERBUSS, CROSSBOW, MORTAR, TICK_HZ } from "./tuning";
-import { flightDistance } from "./weapons";
+import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
 const DAY = 8;
@@ -169,6 +171,88 @@ describe.each([2, 3])("time to kill on day 8 at level %i, from 4 m (seconds; the
       expect(slower).toEqual([]);
     });
   }
+});
+
+/** A steady pest of each kind facing the shooter, `away` meters off: no shot stuns it, and none kills it. */
+const STEADY = { hp: 1e6, maxHp: 1e6, poise: 1e6, sinceHit: 0, angle: Math.PI, z: SPOT.z } as const;
+const PESTS = {
+  slug: (x: number, slowed: number) => ({ slugs: [aSlug({ ...STEADY, x, slowed })] }),
+  spitter: (x: number, slowed: number) => ({ spitters: [aSpitter({ ...STEADY, x, slowed })] }),
+  beetle: (x: number, slowed: number) => ({ beetles: [aBeetle({ ...STEADY, x, slowed })] }),
+} as const;
+/** Beyond SKILLS.far, and within SKILLS.near but not so close that a level 3 blunderbuss stuns. */
+const PLACES = { far: 7, near: 2.5 } as const;
+const WEAPONS = ["shooter", "crossbow", "mortar", "blunderbuss"] as const;
+const LEVELS = [1, 2, 3] as const;
+
+interface Shooting {
+  readonly tool: Weapon;
+  readonly level: number;
+  readonly away: number;
+}
+/** The shooter's own farm. The blunderbuss reaches beyond its cone only with slug shot. */
+const armedFor = ({ tool, level, away }: Shooting, tree: Tree) => ({ ...QUIET_NIGHT, ...armsAt(level), outfit: outfitFor({ tool, blueprint: tool === "blunderbuss" && away > BLUNDERBUSS.range ? "slugShot" : null }), skills: [tree, EMPTY_TREE] }) as const;
+
+/** Damage a second: what one pull of the trigger does to the pest, over the wait until the next. Whole shots to a kill would call one shot less on a weak pest a kill twice as quick. */
+function damageASecond(shooting: Shooting, pest: keyof typeof PESTS, tree: Tree, slowed = 0): number {
+  const { tool, away } = shooting;
+  const own = armedFor(shooting, tree);
+  const start = testWorld({ farm: { ...own, ...PESTS[pest](SPOT.x + away, slowed) }, one: { ...SPOT, tool, angle: 0, aimDistance: away }, two: { x: -11, z: 11 } });
+  let world = applyAction(applyAction(start, 0, { type: "shoot", down: true }), 0, { type: "shoot", down: false });
+  for (let tick = 0; tick < TICK_HZ; tick += 1) world = stepCombat(world, TICK);
+  const damage = world.events.reduce((sum, event) => sum + (event.type === "hit" ? event.damage : 0), 0);
+  return damage / (gunOf(tool, { ...testWorld().farm, ...own })?.cooldown ?? NaN);
+}
+
+/** How many times the damage a second of a seat with no points this tree does, at best, over every level, pest and place. */
+function mostTimes(tool: Weapon, tree: Tree): number {
+  const cases = LEVELS.flatMap((level) => (Object.keys(PESTS) as (keyof typeof PESTS)[]).flatMap((pest) => Object.values(PLACES).map((away) => ({ shooting: { tool, level, away }, pest }))));
+  return Math.max(...cases.map(({ shooting, pest }) => damageASecond(shooting, pest, tree) / damageASecond(shooting, pest, EMPTY_TREE)));
+}
+
+// docs/SKILLS.md, section 7. What is earned in the moment is not in these sums: a stun, a weak point, a Skirmisher's shot after a dodge.
+describe("the builds the owner named, against a seat with no points and the same weapon (times the damage a second, at best)", () => {
+  const QUICK = ["quickHands"] as const;
+  /** Without a step of Quick hands and with all four, for which the tank has to spend past its 31 points. */
+  const TREES = {
+    dancer: [treeWith(PLANNED.dancer, QUICK), treeWith(PLANNED.dancer)],
+    tank: [treeWith(PLANNED.tank), treeWith({ ...PLANNED.tank, aim: 4 })],
+    gunner: [treeWith(PLANNED.gunner, QUICK), treeWith(PLANNED.gunner)],
+  } as const;
+  const MOST = { slow: 1.5, quick: 1.75 } as const;
+
+  for (const [name, [slow, quick]] of Object.entries(TREES)) {
+    const table = WEAPONS.map((tool) => ({ tool, slow: mostTimes(tool, slow), quick: mostTimes(tool, quick) }));
+    test(`the ${name}: ${table.map((row) => `${row.tool} ${row.slow.toFixed(2)}, with Quick hands ${row.quick.toFixed(2)}`).join("; ")}`, () => {
+      expect([slow.ranks.quickHands, quick.ranks.quickHands]).toEqual([0, 4]);
+      for (const row of table) {
+        expect(row.slow).toBeLessThanOrEqual(MOST.slow);
+        expect(row.quick).toBeLessThanOrEqual(MOST.quick);
+      }
+    });
+  }
+
+  test("each is worth its points with the weapons it is built for", () => {
+    const best = (tree: Tree) => Math.max(...WEAPONS.map((tool) => mostTimes(tool, tree)));
+
+    expect([best(TREES.dancer[0]), best(TREES.tank[0]), best(TREES.gunner[0])].map((times) => Number(times.toFixed(2)))).toEqual([1.3, 1.15, 1.48]);
+  });
+
+  test("no legal tree does twice, and the most is 1.8 times: a Gunner devoted to strength and aim who is Handy, on a slowed pest", () => {
+    // Every number here only grows with the steps of a rank, so the corners stand for all trees: see skills.test.ts.
+    const rate = (tool: Weapon, level: number, tree: Tree): number => {
+      const gun = gunOf(tool, { ...testWorld().farm, ...armedFor({ tool, level, away: 0 }, tree) });
+      const { always, far, near, slowed } = gun?.shares ?? { always: NaN, far: NaN, near: NaN, slowed: NaN };
+      return ((gun?.damage ?? NaN) * (1 + always + Math.max(far, near, 0) + slowed)) / (gun?.cooldown ?? NaN);
+    };
+    const corners = cornerTrees();
+    const most = WEAPONS.flatMap((tool) => LEVELS.map((level) => corners.reduce((highest, tree) => Math.max(highest, rate(tool, level, tree)), 0) / rate(tool, level, EMPTY_TREE)));
+    const fullest = treeWith({ strength: 14, aim: 14, craft: 8 });
+    const shooting = { tool: "blunderbuss", level: 3, away: PLACES.far } as const;
+
+    expect(Math.max(...most)).toBeCloseTo(1.8, 9);
+    expect(damageASecond(shooting, "slug", fullest, 5) / damageASecond(shooting, "slug", EMPTY_TREE, 5)).toBeCloseTo(1.8, 9);
+  });
 });
 
 describe("the wait between shots, levels 1 to 3", () => {
