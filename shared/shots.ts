@@ -167,7 +167,7 @@ function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow:
   const { gun, slot } = shot;
   const { enemy, id, x, z } = target;
   const { angle, knock, blasts } = shoveOf(flown, shot, target);
-  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, origin: shot.origin, ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
+  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, away: distance(shot.origin ?? shot.from, target), ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
   const { farm, damage, poise, weak, armored, through } = struck;
   const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
   const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, ...(through && { through }), angle, x, z };

@@ -241,6 +241,17 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(all(after, "hit").map(({ damage }) => damage / CROSSBOW.levels[2].damage)).toEqual([expect.closeTo(1.2, 9)]);
     });
 
+    test("up close every seed of the blunderbuss does less, those too that find the pest after the first has thrown it", () => {
+      // Steady enough that no seed stuns it.
+      const slugs = [aSlug({ x: 2, z: OPEN.z, hp: 5000, maxHp: 5000, poise: 1000 })];
+      const start = nightFor(slot, { ...OPEN, angle: 0, tool: "blunderbuss" }, { ...ARMED, ...treeIn(slot, treeWith({ aim: DEVOTED })), slugs });
+
+      const hits = all(fight(tap(start, slot), 1), "hit");
+
+      expect(hits.length).toBeGreaterThan(1);
+      for (const { damage } of hits) expect(damage).toBeCloseTo(BLUNDERBUSS.levels[0].damage * 0.8, 9);
+    });
+
     describe("Skirmisher", () => {
       const skirmisher = treeWith({ agility: LEANING, aim: LEANING });
       /** Damage of the shots fired with the trigger down from `wait` seconds after a dodge on, over the crossbow's own. */

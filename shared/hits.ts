@@ -12,8 +12,8 @@ export interface Blow {
   readonly angle: number;
   readonly slot: Slot | null;
   readonly from?: Point;
-  /** Where its shooter stood, if it has flown on from a kill since. Left out: `from`. */
-  readonly origin?: Point;
+  /** Meters from where its shooter stood to where they see the enemy. Left out: nobody shot it. */
+  readonly away?: number;
   /** A sticky shell bursting on the enemy that carries it: it has no side to come from, and no armor in its way. */
   readonly inside?: boolean;
   /** Meters it shoves, where its place in a burst or a blast decides. Left out: by its gun. */
@@ -72,11 +72,10 @@ function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): S
 }
 
 /** What the shooter's build makes of a blow on this enemy: everything that fits is summed, and the sum counts once. */
-function buildShare({ gun: { shares }, from, origin = from }: Blow, enemy: Poised): number {
-  if (!shares || !origin) return 1;
-  const meters = distance(origin, enemy);
-  const reach = meters > SKILLS.far ? shares.far : meters < SKILLS.near ? shares.near : 0;
-  return 1 + shares.always + reach + (enemy.slowed > 0 ? shares.slowed : 0);
+function buildShare({ gun: { shares }, away }: Blow, { slowed }: Poised): number {
+  if (!shares || away === undefined) return 1;
+  const reach = away > SKILLS.far ? shares.far : away < SKILLS.near ? shares.near : 0;
+  return 1 + shares.always + reach + (slowed > 0 ? shares.slowed : 0);
 }
 
 /** The damage and poise one blow takes off this enemy. */
