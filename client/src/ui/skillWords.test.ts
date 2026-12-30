@@ -1,0 +1,139 @@
+import { describe, expect, test } from "vitest";
+import { BRANCHES, EMPTY_TREE, KNACKS, type KnackId, type RankId, RANKS, type Tree } from "../../../shared/skills";
+import { NO_OUTFIT, NOTHING_FITTED } from "../../../shared/state";
+import { buildSays, comingSays, knackSays, leftSays, rankSays, shapeSays, vineAt } from "./skillWords";
+
+const tree = (ranks: Partial<Record<RankId, number>>, knacks: readonly KnackId[] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
+const bare = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT };
+const armed = { ...bare, weapons: { crossbow: 1, mortar: 2, blunderbuss: 0 } };
+
+describe("the morning's line", () => {
+  test("says how many points wait to be spent", () => {
+    expect(leftSays(2, 9)).toBe("2 skill points to spend");
+    expect(leftSays(1, 9)).toBe("1 skill point to spend");
+  });
+
+  test("says that all are spent, and when the first one comes", () => {
+    expect(leftSays(0, 9)).toBe("All points spent");
+    expect(leftSays(0, 0)).toBe("The first point comes tomorrow");
+  });
+});
+
+describe("the card of a rank", () => {
+  test("gives the plain number of the next step beside today's", () => {
+    expect(rankSays("spring", EMPTY_TREE, bare)).toBe("Dodge 4.05 m, not 3.9.");
+    expect(rankSays("wind", tree({ wind: 1 }), bare)).toBe("Stamina 110, not 105.");
+    expect(rankSays("grit", EMPTY_TREE, bare)).toBe("Health 105, not 100.");
+    expect(rankSays("sharpKnife", EMPTY_TREE, bare)).toBe("Chopping takes 2.75 s, not 3.");
+    expect(rankSays("heavyHand", EMPTY_TREE, bare)).toBe("Your shots stagger pests 8% harder.");
+    expect(rankSays("heavyHand", tree({ heavyHand: 1 }), bare)).toBe("Your shots stagger pests 16% harder, not 8%.");
+  });
+
+  test("counts the boots and the belt this seat wears", () => {
+    const outfit = { ...NO_OUTFIT, worn: { boots: "grippy", belt: "chef" } } as const;
+
+    expect(rankSays("spring", EMPTY_TREE, { ...bare, outfit })).toBe("Dodge 4.85 m, not 4.7.");
+    expect(rankSays("sharpKnife", EMPTY_TREE, { ...bare, outfit })).toBe("Chopping takes 1.38 s, not 1.5.");
+  });
+
+  test("of a full rank says what it gives now", () => {
+    expect(rankSays("spring", tree({ spring: 4 }), bare)).toBe("Dodge 4.5 m. This is as far as it goes.");
+  });
+});
+
+describe("the card of quick hands", () => {
+  test("says what the next step does for the weapons this seat owns", () => {
+    expect(rankSays("quickHands", EMPTY_TREE, armed)).toBe("Carrot Crossbow: 0.6 s between shots, not 0.65.");
+    expect(rankSays("quickHands", tree({ quickHands: 1 }), armed)).toBe("Tomato Mortar: 1.15 s between shots, not 1.2.");
+  });
+
+  test("says so when the next step does nothing for them, or when there are none", () => {
+    expect(rankSays("quickHands", tree({ quickHands: 2 }), armed)).toBe("The next step changes nothing for the weapons you have.");
+    expect(rankSays("quickHands", EMPTY_TREE, bare)).toBe("Quicker shots with weapons from the workbench. You have none yet.");
+  });
+
+  test("full, says what each weapon waits now", () => {
+    expect(rankSays("quickHands", tree({ quickHands: 4 }), armed)).toBe("Carrot Crossbow 0.6 s, Tomato Mortar 1.1 s between shots. This is as far as it goes.");
+  });
+});
+
+test("every card is short enough to read at a glance and leaves no number unrounded", () => {
+  const cards = [...KNACKS.map(knackSays), ...RANKS.flatMap((id) => [0, 1, 2, 3, 4].map((steps) => rankSays(id, tree({ [id]: steps }), armed)))];
+
+  for (const words of cards) {
+    expect(words.split(/\s+/).length, words).toBeLessThanOrEqual(17);
+    expect(words, words).not.toMatch(/\d\.\d{3}|NaN|undefined/);
+    expect(words, words).toMatch(/\.$/);
+  }
+});
+
+describe("the build", () => {
+  test("is named by its devotions first and then what it leans to", () => {
+    const dancer = tree({ wind: 4, spring: 4, stride: 4, quickHands: 4, steady: 4 }, ["runAndGun"]);
+
+    expect(buildSays(dancer).name).toBe("Dancer, Sharp");
+    expect(buildSays(dancer).hybrids).toBe("Skirmisher");
+    expect(buildSays(EMPTY_TREE)).toEqual({ name: "", hybrids: "", gives: "", costs: "" });
+  });
+
+  test("says what it gives and what it costs, straight from the table", () => {
+    const leaning = buildSays(tree({ wind: 4, spring: 4 }));
+    const tank = buildSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }, ["lendAHand"]));
+
+    expect(leaning.gives).toBe("Light weapons do 10% more damage.");
+    expect(leaning.costs).toBe("Hits and recoil throw you 25% farther.");
+    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 10 more health. Hits and recoil throw you 50% less far.");
+    expect(tank.costs).toBe("Your dodge is 0.6 m shorter. Your stamina comes back 15% slower.");
+  });
+
+  test("lets opposite costs meet, as the rules do", () => {
+    const both = buildSays(tree({ wind: 4, spring: 4, grit: 4, heavyHand: 4 }));
+
+    expect(both.gives).toContain("throw you 6% less far");
+    expect(both.costs).not.toContain("farther");
+  });
+
+  test("of a full tree names all four devotions and all six hybrids", () => {
+    const full = tree(Object.fromEntries(RANKS.map((id) => [id, 4])), KNACKS);
+
+    expect(buildSays(full).name).toBe("Dancer, Tank, Marksman, Homesteader");
+    expect(buildSays(full).hybrids.split(", ")).toHaveLength(6);
+    expect(comingSays(full)).toBeNull();
+  });
+});
+
+describe("the build that is coming", () => {
+  test("is seen before its points are spent, with what it will give and cost", () => {
+    const near = comingSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }));
+
+    expect(near?.title).toBe("2 more in strength: Tank");
+    expect(near?.gives).toContain("20% more damage");
+    expect(near?.costs).toContain("dodge");
+  });
+
+  test("is the nearest one, and with none begun there is none", () => {
+    expect(comingSays(tree({ wind: 2, grit: 3 }))?.title).toBe("5 more in strength: Sturdy");
+    expect(comingSays(EMPTY_TREE)).toBeNull();
+  });
+
+  test("names the hybrid that comes with it", () => {
+    const near = comingSays(tree({ wind: 4, spring: 4, quickHands: 4, steady: 3 }));
+
+    expect(near?.title).toBe("1 more in aim: Sharp and Skirmisher");
+    expect(near?.gives).toContain("of a dodge");
+  });
+});
+
+test("the body's change is told in plain shares, and what makes it when there is none", () => {
+  expect(shapeSays(EMPTY_TREE)).toBe("Health makes you wider, agility taller.");
+  expect(shapeSays(tree({ grit: 4 }))).toBe("20% wider");
+  expect(shapeSays(tree({ grit: 4, wind: 4, spring: 4, stride: 4 }))).toBe("9% taller, 20% wider");
+});
+
+test("a branch's vine reaches each knack's plate at the very point that opens it", () => {
+  expect(vineAt(0)).toBe(0);
+  expect([3, 7, 11, 15].map(vineAt)).toEqual([0.125, 0.375, 0.625, 0.875]);
+  expect(vineAt(20)).toBe(1);
+  for (let spent = 1; spent <= 20; spent += 1) expect(vineAt(spent)).toBeGreaterThan(vineAt(spent - 1));
+  expect(BRANCHES).toHaveLength(4);
+});
