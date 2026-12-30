@@ -3,7 +3,7 @@ import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
 import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
 import { solidsOf } from "./structures";
-import { FARM_HALF_SIZE, SLUG } from "./tuning";
+import { FARM_HALF_SIZE, SHOVE_STEP, SLUG } from "./tuning";
 import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS } from "./world";
 
 /** What is left of a night after moving some enemies, and the places their attacks hurt this tick. */
@@ -48,8 +48,11 @@ export function plantedTiles({ tiles }: Pick<Farm, "tiles">): readonly (Point & 
   return tiles.flatMap(({ crop }, tile) => (crop ? [{ ...tileCenter(tile), tile }] : []));
 }
 
+/** What of a farm decides where an enemy on the ground can be. */
+type Grounds = Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>;
+
 /** Everything an enemy on the ground cannot be pushed into. Slugs find their own way around turrets. */
-function solidsFor({ structures, land }: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>): readonly Box[] {
+function solidsFor({ structures, land }: Grounds): readonly Box[] {
   return [...fenceFor(land), ...solidsOf({ structures: structures.filter(({ kind }) => kind === "wall") })];
 }
 
@@ -62,14 +65,32 @@ const isFree = (spot: Point, solids: readonly Box[]) => {
  * Where a push from `from` toward `to` ends: as far as it goes, sliding along whatever is in the way, and never into it.
  * Something already too close may always move, but never with its middle into a solid.
  */
-export function pushed(farm: Pick<Farm, "structures"> & Partial<Pick<Farm, "land">>, from: Point, to: Point): Point {
-  const solids = solidsFor(farm);
+export function pushed(farm: Grounds, from: Point, to: Point, solids: readonly Box[] = solidsFor(farm)): Point {
   const sideways = [{ x: to.x, z: from.z }, { x: from.x, z: to.z }];
   // Something brushing a solid may move, sliding if need be, but never with its middle into it.
   const enters = (spot: Point) => solids.some((box) => isInside(spot, box, 0) && !isInside(from, box, 0));
   if (!isFree(from, solids)) return [to, ...sideways].find((spot) => !enters(spot)) ?? from;
   if (isFree(to, solids)) return to;
   return sideways.find((spot) => isFree(spot, solids)) ?? from;
+}
+
+/**
+ * Where a hit that shoves `meters` along `angle` leaves an enemy on the ground. It is taken in short pieces and ends at the
+ * first solid thing, a turret included, so a hard throw never skips over a wall or the fence.
+ */
+export function knockedTo(farm: Grounds, from: Point, angle: number, meters: number): Point {
+  // Without the land: ground not bought is closed to players only, and enemies come in across it.
+  const solids = [...fenceFor(farm.land), ...solidsOf({ structures: farm.structures })];
+  const pieces = Math.max(1, Math.ceil(meters / SHOVE_STEP));
+  let at = from;
+  for (let piece = 0; piece < pieces; piece += 1) {
+    const to = along(at, angle, meters / pieces);
+    const reached = pushed(farm, at, to, solids);
+    // `pushed` gives back `to` itself only when nothing was in the way.
+    if (reached !== to) return reached;
+    at = to;
+  }
+  return at;
 }
 
 export function loseCrop({ farm, events, hazards }: Moved, eaten: number): Moved {

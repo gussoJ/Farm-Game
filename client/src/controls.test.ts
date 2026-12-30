@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { squareAt, squareCenter } from "../../shared/field";
 import { viewOf } from "../../shared/snapshot";
-import type { Farm, Player } from "../../shared/state";
+import { type Farm, NO_OUTFIT, type Player } from "../../shared/state";
 import { playerIn, testWorld } from "../../shared/testWorld";
 import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
@@ -145,7 +145,113 @@ describe("on the farm", () => {
     expect(send).toHaveBeenCalledWith({ type: "craft", recipe: "mortar" });
     // Pressing once more must not spend crops on something nobody asked for, not even once it cannot get any better.
     expect(frame().craft).toBe("mortar");
-    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length, blunderbuss: 0 } }).craft).toBe("mortar");
+    expect(frame(1000, { weapons: { crossbow: 0, mortar: MORTAR.levels.length, blunderbuss: 0 }, outfit: { ...NO_OUTFIT, blueprints: ["sticky"] } }).craft).toBe("mortar");
+  });
+
+  describe("with a special still to pick for a level-2 crossbow", () => {
+    const owed = { ...armed, crops: { carrot: 99, tomato: 0, pumpkin: 0, mushroom: 0 }, weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 } } as const;
+    const atBench = () => play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, owed);
+    const choose = { type: "choose", blueprint: "twinBolts" };
+    /** What was sent that spends or takes something; letting go of E always says so, and that is neither. */
+    const taken = (send: ReturnType<typeof vi.fn>) => send.mock.calls.map(([action]) => action as { type: string }).filter(({ type }) => type === "choose" || type === "craft");
+
+    test("the workbench offers the two, with neither picked, and makes nothing until one is taken", () => {
+      const { keys, send, frame } = atBench();
+
+      // No sign over the bench either: E means the sign's own button now.
+      expect(frame()).toMatchObject({ choice: { weapon: "crossbow", options: ["twinBolts", "barbed"], picked: null }, craft: null, target: null, prompt: null });
+      keys.press("KeyE");
+      keys.release("KeyE");
+      frame();
+
+      expect(taken(send)).toEqual([]);
+    });
+
+    test("Q looks at one and then the other, and a fresh E takes the one looked at", () => {
+      const { keys, send, frame } = atBench();
+
+      keys.press("KeyQ");
+      expect(frame().choice?.picked).toBe("twinBolts");
+      keys.press("KeyQ");
+      expect(frame().choice?.picked).toBe("barbed");
+      keys.press("KeyQ");
+      keys.press("KeyE");
+      frame();
+
+      expect(taken(send)).toEqual([choose]);
+    });
+
+    test("an E held since before one was looked at takes nothing, however long it is held", () => {
+      const { keys, send, frame } = atBench();
+      keys.press("KeyE");
+      frame();
+
+      keys.press("KeyQ");
+      frame();
+      frame(2000);
+
+      expect(taken(send)).toEqual([]);
+      keys.release("KeyE");
+      keys.press("KeyE");
+      frame(2100);
+      expect(taken(send)).toEqual([choose]);
+    });
+
+    test("a card picked with the mouse is only looked at; the button under them takes it", () => {
+      const { controls, send, frame } = atBench();
+
+      controls.pickSpecial("barbed");
+      expect(frame().choice?.picked).toBe("barbed");
+      expect(taken(send)).toEqual([]);
+      controls.takeSpecial();
+
+      expect(taken(send)).toEqual([{ type: "choose", blueprint: "barbed" }]);
+    });
+
+    test("walking away closes it with nothing taken, and it is there again on coming back, with neither picked", () => {
+      const { keys, send, frame } = atBench();
+      keys.press("KeyQ");
+      frame();
+
+      expect(frame(1000, {}, { x: WORKBENCH.x + 8, z: WORKBENCH.z + 8 }).choice).toBeNull();
+      keys.press("KeyE");
+      keys.release("KeyE");
+
+      expect(frame().choice).toMatchObject({ weapon: "crossbow", picked: null });
+      expect(taken(send)).toEqual([]);
+    });
+
+    test("at night the bench only crafts, so nothing gets between a fight and its ammunition", () => {
+      const { frame } = atBench();
+
+      expect(frame(1000, { phase: "night" })).toMatchObject({ choice: null, craft: "crossbow" });
+    });
+
+    test("a second weapon with a pick owed waits a beat, so it looks like the next choice and not the first one refused", () => {
+      const { keys, send, frame } = atBench();
+      const both = { crossbow: 2, mortar: 2, blunderbuss: 0 };
+      keys.press("KeyQ");
+      keys.press("KeyE");
+      expect(frame(1000, { weapons: both }).choice?.weapon).toBe("crossbow");
+      const next = { weapons: both, outfit: { ...NO_OUTFIT, blueprints: ["twinBolts"] } } as const;
+      send.mockClear();
+
+      // E and Q in the beat are still about the first: they spend no crops, and pick nothing unseen.
+      expect(frame(1100, next)).toMatchObject({ choice: null, craft: null, prompt: null });
+      keys.press("KeyQ");
+      keys.release("KeyE");
+      keys.press("KeyE");
+      expect(frame(1500, next)).toMatchObject({ choice: null, craft: null, prompt: null });
+
+      expect(frame(2100, next).choice).toMatchObject({ weapon: "mortar", picked: null });
+      expect(taken(send)).toEqual([]);
+    });
+
+    test("once one is owned the workbench is the workbench again", () => {
+      const { frame } = atBench();
+
+      expect(frame(1000, { outfit: { ...NO_OUTFIT, blueprints: ["barbed"] } })).toMatchObject({ choice: null, craft: "crossbow" });
+    });
   });
 
   test("a double-click builds once, and a later click picks up", () => {

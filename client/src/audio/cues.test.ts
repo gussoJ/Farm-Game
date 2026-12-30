@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { GameEvent } from "../../../shared/state";
 import { KITCHEN, WELL } from "../../../shared/tuning";
-import { cuesFor, type Ears } from "./cues";
+import { cuesFor, type Ears, RELOADS } from "./cues";
+import { SOUNDS } from "./sounds";
+import { generate, RATE } from "./synth";
 
 const ears: Ears = { slot: 0, self: { x: 0, z: 0 }, partner: { x: 9, z: 0 }, downed: [] };
 const names = (event: GameEvent) => cuesFor(event, ears).map(({ name }) => name);
@@ -172,4 +174,58 @@ test("a barb, a mark, a sticky shell and a spring stock's throw each have their 
   expect(names({ type: "tagged", enemy: "crow", id: 2, by: 0, seconds: 4, x: 0, z: 0 })).toEqual(["tagged"]);
   expect(names({ type: "stuck", slot: 0, enemy: "beetle", id: 3, seconds: 1, x: 0, z: 0 })).toEqual(["stuck"]);
   expect(names({ type: "thrown", slot: 0, angle: 0, meters: 2.5, x: 0, z: 0 })).toEqual(["thrown"]);
+});
+
+test("a thief knocked off its crop pops, from where the crop stands", () => {
+  const near = first({ type: "thrownOff", enemy: "slug", id: 1, tile: 0 }, { ...ears, self: { x: -3, z: 0 } });
+  const far = first({ type: "thrownOff", enemy: "crow", id: 2, tile: 0 }, { ...ears, self: { x: 11, z: -11 } });
+
+  expect(near.name).toBe("thrownOff");
+  expect(near.gain).toBeGreaterThan(far.gain);
+});
+
+describe("the sound of a reload", () => {
+  const shot = { type: "shot", slot: 0, x: 0, z: 0, angle: 0, distance: 9 } as const;
+  const weapons = ["shooter", "crossbow", "mortar", "blunderbuss"] as const;
+
+  test("follows every weapon's shot, each with its own", () => {
+    const heard = weapons.map((weapon) => cuesFor({ ...shot, weapon }, ears, 1).map(({ name }) => name));
+
+    expect(heard).toEqual([["shot", "reloadShooter"], ["shotCrossbow", "reloadCrossbow"], ["shotMortar", "reloadMortar"], ["blunderbuss", "reloadBlunderbuss"]]);
+  });
+
+  test("lasts exactly as long as the weapon waits, so a quicker weapon is heard to be quicker", () => {
+    for (const weapon of weapons) {
+      for (const wait of [0.15, 0.45, 1, 1.4]) {
+        const reload = cuesFor({ ...shot, weapon }, ears, wait)[1];
+
+        expect(RELOADS[weapon].seconds / (reload?.pitch ?? 0)).toBeCloseTo(wait);
+        expect(reload?.wait).toBe(0);
+      }
+    }
+  });
+
+  test("comes from where the shot came from, as loud as it for whoever hears it", () => {
+    const [fired, reload] = cuesFor({ ...shot, weapon: "mortar", slot: 1, x: 9 }, ears, 1.4);
+
+    expect(reload).toMatchObject({ gain: fired?.gain, pan: fired?.pan });
+    expect(fired?.gain).toBeLessThan(0.5);
+  });
+
+  test("is left out when nobody knows how long the weapon waits", () => {
+    expect(names({ ...shot, weapon: "crossbow" })).toEqual(["shotCrossbow"]);
+    expect(cuesFor({ ...shot, weapon: "crossbow" }, ears, 0).map(({ name }) => name)).toEqual(["shotCrossbow"]);
+  });
+
+  test("is made to fit the wait it is played over, and stays far under its shot", () => {
+    for (const weapon of weapons) {
+      const { name, seconds } = RELOADS[weapon];
+      const { source, level } = SOUNDS[name];
+      const fired = cuesFor({ ...shot, weapon }, ears)[0];
+      if (typeof source === "string" || !fired) throw new Error("A reload is generated");
+
+      expect(generate(source).length / RATE).toBeLessThanOrEqual(seconds);
+      expect(level).toBeLessThanOrEqual(SOUNDS[fired.name].level - 6);
+    }
+  });
 });

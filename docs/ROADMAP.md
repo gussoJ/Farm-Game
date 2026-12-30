@@ -16,7 +16,7 @@ The guide is blended into phase 5 onward instead of being built after it, becaus
 | 4 | The farm that grows: land, special orders, six dishes, blueprints, boots and belts, three materials | 3 | live since 2026-12-21 |
 | 5 | The farm remembers: counters, three stars for a night, the book, the slow part of the snapshot; a tip each morning in place of advice shown every time a seed is planted; and four wishes from the play-test: no red lane for slugs, crows that pick at random, a real notice board, three walls from one pumpkin (the owner, 2026-12-26) | 4 | planned, built next |
 | 21 | Fights that hit back: players can be hurt, a thief on a crop is seen and thrown off, knockback and recoil, every weapon seen firing and reloading, levels that speed the reload and offer a special, a stunned pest that cannot be missed (the owner, 2026-12-26) | 5 | planned |
-| 16 | The farmer: a skill tree with points for each player (all of it in `docs/SKILLS.md`: ranks, knacks, builds with buffs and costs, a body that changes), opened only on the morning's screen, where taking a point back costs money; looks, with a woman and funny things to wear; and one weapon that only drops (the owner, 2026-12-26) | 5, 21 | planned |
+| 16 | The farmer: a skill tree with points for each player (all of it in `docs/SKILLS.md`: ranks, knacks, builds with buffs and costs, a body that changes), opened only on the morning's screen, where taking a point back costs money; looks, with a woman and funny things to wear; one weapon that only drops (the owner, 2026-12-26); and rare, silly things to wear that only drop (the owner, 2026-12-27) | 5, 21 | planned |
 | 17 | Defenses without a cap: more kinds of turret, each next one of a kind dearer | 5, 21 | planned |
 | 8 | Pests with a point: mole, harvester pest, the gold sack, bloated slug, crossfire | 5 | planned |
 | 18 | The home base and the portal: held nights, going to another place and back, the home base level | 21, 16, 17, 8 | planned; the owner kept all five defaults on 2026-12-26 |
@@ -38,7 +38,7 @@ Why this order. Phase 21 is the owner's play-test of round 12 (2026-12-26): figh
 
 What moved or merged on 2026-12-26. Phases 8 and 11 are no longer second and third. Phase 9's and phase 10's building stages now also raise the home base level (phase 18). Phase 17 builds what rows 8.1, 8.2 and 8.7 had left out, phase 16 what row 11.1 had, phases 18 to 20 what rows 2.6, 13.1 and 16.1 had, and phase 20 the rifle of row 5.4. Lanterns (phase 6), decor (phase 13) and harvest carts past the shed's two (phase 10) lost their caps to a rising price, and barrels to their flat price in shell, as the owner asked for everything that is built. Phase 15 keeps its plan but is looked at again before it is built, because defenses that can win alone change what a rung proves. "Cosmetic hats" left `docs/IDEAS.md` for phase 16. Nothing was dropped.
 
-Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9, 12, 16, 18, 19, 20 and 21 are two days each (16 two and a half with `docs/SKILLS.md`).
+Each phase is about a day of agent work in three or four steps, and each step can go live alone. Phases 9, 12, 16, 18, 19, 20 and 21 are two days each (16 three and a half with `docs/SKILLS.md` and its rare things to wear).
 
 **Five rules carry it.** The *book* (what the farm counts and has met), the *goal* (a counter, a target, a last day, a reward), the *project* (a site paid over days in three stages), the *card* (one thing told ahead for the day or the night) and the *calendar* (the season follows from the day). Most later content is rows for one of them. The owner's words of 2026-12-21 add three: the *tree* (points a seat spends on its own farmer and can take back), the *held night* (a night the defenses won alone) and the *place* (a farm with rounds of its own, reached through the portal).
 
@@ -104,7 +104,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 4.2 | delivery contracts over days | 7 |
 | 4.3 | a kitchen that visibly develops | 9: the kitchen project |
 | 4.5 | different customers | 7: four regulars, a bulk buyer among them |
-| 4.6 | special merchants | 12: the trader, money only. 16: looks are free at the title screen and the mirror, never sold |
+| 4.6 | special merchants | 12: the trader, money only. 16: looks are free at the title screen and the mirror, never sold; its eleven rare things to wear are found, not sold |
 | 5.4 | rifle | 20: the Mushroom Musket, a precision weapon with a windup, crafted from mushrooms and opened by home base level 4, as the direction's section 16 also names one (the owner asked for new guns on 2026-12-21; it had been left out) |
 | 5.5 | freeze, poison, electric, ground effects | 12: frost bolt, stink shell. 20: the Spark Coil, an electric weapon built from the moon's spark corn with a battery that fills by itself, and the Kelp Harpoon, which pulls (the owner, 2026-12-21; electric had been left out for want of power). **Left out:** a freeze gun, which would be a second stagger |
 | 5.8 | magazines and reloads | **Left out:** phase 2 took ammo off the screen, and a reload key adds counted messages. 21: every weapon is seen reloading during the wait it already has, and a higher level reloads faster; still no magazine and no key |
@@ -164,7 +164,7 @@ Every part of the guide that was not yet built or planned. The id is the guide's
 | 17.1 | journal with blanks | 5 |
 | 17.2 | pages for crops, recipes, gear | 5 |
 | 17.3 | pest pages with totals | 5 |
-| 17.4 | rare discoveries | 12: sports, the chest. 9: the golden roast. 8: the gold sack. 16: one weapon that only drops, about one night in twenty |
+| 17.4 | rare discoveries | 12: sports, the chest. 9: the golden roast. 8: the gold sack. 16: one weapon that only drops, about one night in twenty, and eleven silly things to wear that only drop, about one night in 33 |
 | 18.1 | swappable specializations | 16: each seat's own build of skills, spent for free and taken back for a price that grows with the round, on the morning's screen only. 7: hunter and botanist belts. 9: a second blueprint on one weapon |
 | 18.3 | stated co-op goals | 7: standing nights. 6: guard |
 | 18.4 | shared farm record | 5 |

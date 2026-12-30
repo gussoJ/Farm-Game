@@ -59,6 +59,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
       return COMPOST_HEAP;
     case "marked":
     case "stole":
+    case "thrownOff":
       return tileCenter(event.tile);
     case "hurt":
       return event.slot === slot ? self : partner;
@@ -147,6 +148,20 @@ function pickExtras(event: GameEvent, cue: Cue): readonly Cue[] {
 }
 
 const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
+/** What the hands are heard doing after each weapon's shot, and the wait each of those sounds was made for, in seconds. */
+export const RELOADS: Readonly<Record<Weapon, { readonly name: SoundName; readonly seconds: number }>> = {
+  shooter: { name: "reloadShooter", seconds: 0.3 },
+  crossbow: { name: "reloadCrossbow", seconds: 0.65 },
+  mortar: { name: "reloadMortar", seconds: 1.4 },
+  blunderbuss: { name: "reloadBlunderbuss", seconds: 1.1 },
+};
+
+/** The reload after a shot, played faster or slower so that it lasts exactly the `wait` of the weapon in hand. */
+function reloadOf(event: GameEvent, cue: Cue, wait: number): readonly Cue[] {
+  if (event.type !== "shot" || wait <= 0) return [];
+  const { name, seconds } = RELOADS[event.weapon];
+  return [{ ...cue, name, pitch: seconds / wait }];
+}
 
 /** Each event has a sound of its own name, so a new one will not compile without it. A few have several. */
 function soundOf(event: GameEvent, { downed }: Ears): SoundName {
@@ -201,8 +216,8 @@ function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: 
 /** Seconds after a crash before it lands on its back, or after a slam before its belly opens. */
 const FLIP_WAIT = 0.3;
 
-/** Everything to play for one event. */
-export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
+/** Everything to play for one event. `wait` is how long a shot's weapon takes until its next, in seconds, if that is known. */
+export function cuesFor(event: GameEvent, ears: Ears, wait = 0): readonly Cue[] {
   const name = soundOf(event, ears);
   const others = "slot" in event && event.slot !== ears.slot;
   const carries = SOUNDS[name].carries === true;
@@ -214,5 +229,5 @@ export function cuesFor(event: GameEvent, ears: Ears): readonly Cue[] {
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   const follow = followOf(event);
-  return [cue, ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  return [cue, ...reloadOf(event, cue, wait), ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import { type BlueprintId, type GearId, type GearSlot, type Holder, isWeaponHolder, type Material } from "../../../shared/state";
 import { BLUEPRINTS, GEAR } from "../../../shared/tuning";
-import { canBuyBlueprint, canBuyGear, fittedTo } from "../../../shared/workshop";
+import { canBuyBlueprint, canBuyGear, fittedTo, owedChoices } from "../../../shared/workshop";
 import { BLUEPRINT_NAMES, GEAR_NAMES, HOLDER_NAMES, MATERIAL_NAMES } from "../names";
 import { worldOf } from "../net/farmClient";
 import { WEAPONS } from "../toolbelt";
@@ -24,8 +24,8 @@ interface Cost {
 
 /** A blueprint or a piece of gear as the shop shows it to one player. */
 export interface Offer {
-  /** For sale; owned and can be fitted or put on now; fitted or worn; or owned and not to be changed right now. */
-  readonly state: "buy" | "choose" | "chosen" | "owned";
+  /** For sale; one of two to pick for free at the workbench; owned and can be fitted or put on now; fitted or worn; or owned and not to be changed right now. */
+  readonly state: "buy" | "free" | "choose" | "chosen" | "owned";
   readonly canBuy: boolean;
   /** Coins still missing. 0 once the money is there. */
   readonly short: number;
@@ -49,6 +49,8 @@ export function ownsBlueprint(view: Pick<View, "blueprints" | "outfit">, id: Blu
 export function blueprintOffer(view: View, id: BlueprintId): Offer {
   const name = BLUEPRINT_NAMES[id];
   const { holder } = BLUEPRINTS[id];
+  // Selling what is still free would take the pick away for money.
+  if (isWeaponHolder(holder) && owedChoices(view).some((weapon) => weapon === holder)) return had("free", `${name} blueprint. Pick one of the two for free at the workbench`);
   if (!ownsBlueprint(view, id)) return forSale(view, `${name} blueprint`, BLUEPRINTS[id], canBuyBlueprint(worldOf(view).farm, id));
   if (fittedTo(view, holder) === id) return had("chosen", `${name}, fitted to the ${HOLDER_NAMES[holder]}`);
   if (view.phase === "morning") return had("choose", `Fit ${name} to the ${HOLDER_NAMES[holder]}`);
@@ -70,7 +72,7 @@ export function holdersOnShelf(view: Pick<View, "weapons" | "tech">): readonly H
   return [...weapons, ...FARM_HOLDERS.filter((holder) => holder !== "turret" || view.tech.turret > 0)];
 }
 
-const WORDS = { buy: "Buy", owned: "Owned" } as const;
+const WORDS = { buy: "Buy", owned: "Owned", free: "Free at the bench" } as const;
 
 interface Ware {
   readonly name: string;
@@ -106,7 +108,7 @@ function createWare(list: HTMLElement, ware: Ware) {
     row.classList.toggle("next", next);
     const [choose, chosen] = ware.words;
     setText(words, next ? `${offer.short} more` : offer.state === "choose" ? choose : offer.state === "chosen" ? chosen : WORDS[offer.state]);
-    button.disabled = offer.state === "owned" || (offer.state === "buy" && !offer.canBuy);
+    button.disabled = offer.state === "owned" || offer.state === "free" || (offer.state === "buy" && !offer.canBuy);
     // The words on the card are seen only on hover, so a screen reader hears them with the button.
     button.ariaLabel = `${offer.label}. ${ware.does}`;
     if (offer.state !== "buy") button.ariaPressed = String(offer.state === "chosen");

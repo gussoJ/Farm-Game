@@ -126,8 +126,10 @@ export function createPrediction(start: Player, startedAt: number) {
       // Sent before our next move reached it, but from after that move began: the server plays it again from then.
       if (isOvertaken(server, plans)) return;
       const before = draw(now, solids).drawn;
+      // The server's own push shows as its push growing. One that only fades is still the shot before, and must not drop this one's.
+      const isPushed = Math.hypot(server.knock.x, server.knock.z) > Math.hypot(base.knock.x, base.knock.z);
       // shortcut: a kick the server never sends back is dropped after KICK_MS, fine while kicks come one per shot.
-      if (kicked && (server.knock.x !== 0 || server.knock.z !== 0 || now - kicked.at > KICK_MS)) kicked = null;
+      if (kicked && (isPushed || now - kicked.at > KICK_MS)) kicked = null;
       const began = starts.get(server.moveSeq);
       plans = plans.filter(({ seq }) => seq > server.moveSeq);
       base = server;

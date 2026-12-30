@@ -40,8 +40,10 @@ import {
   LAND,
 } from "./tuning";
 
-/** 53, not 50: with the stars' pay in play, the first farm in which a boot finishes a pest is the 53rd. */
-const SEEDS = 53;
+/** The rarest events come late: the last of these farms is there for a barbed bolt's bleeding. */
+const SEEDS = 78;
+/** Played too: since two lunges put a player down, the first farm on which a sticky shell clings to a pest. */
+const STICKY_FARM = 121;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -291,6 +293,8 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
+  // And one more for the free pick at the workbench, for the same reason.
+  const picks = createDice(seed * 1_299_709);
   let world = randomWorld(dice, kits);
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
@@ -313,6 +317,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
+      if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -345,9 +350,9 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
   return { world, seen };
 }
 
-test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 120_000 }, () => {
+test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 480_000 }, () => {
   const seen = new Set<string>();
-  for (let seed = 1; seed <= SEEDS; seed += 1) for (const type of play(seed).seen) seen.add(type);
+  for (const seed of [...Array.from({ length: SEEDS }, (_, index) => index + 1), STICKY_FARM]) for (const type of play(seed).seen) seen.add(type);
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
@@ -361,7 +366,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     composted: true, fed: true, sown: true, uprooted: true, pricked: true, puffed: true, found: true,
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
-    bleeding: true, tagged: true, stuck: true, thrown: true,
+    bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.

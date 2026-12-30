@@ -172,11 +172,11 @@ describe("a slug", () => {
     expect(strikeEnemy(winding.farm, winding.players, 1, { gun: BOLT, angle: 0, slot: 0 }).events).toEqual([{ type: "interrupted", id: 1 }]);
   });
 
-  test("stops eating for a moment when a player hits it, but keeps what it has eaten; turrets do not stop it", () => {
+  test("stops eating when a player hits it and loses what it has eaten; turrets do not stop it", () => {
     const eating = night([aSlug({ act: "eat", meal: 3 })]);
 
-    expect(slugIn(hit(eating, SEED))).toMatchObject({ act: "hurt", meal: 3 });
-    expect(slugIn(hit(eating, SEED, null)).act).toBe("eat");
+    expect(slugIn(hit(eating, SEED))).toMatchObject({ act: "hurt", meal: 0 });
+    expect(slugIn(hit(eating, SEED, null))).toMatchObject({ act: "eat", meal: 3 });
   });
 
   test("takes half again as much damage while it lies flat after a lunge", () => {

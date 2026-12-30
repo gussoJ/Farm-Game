@@ -57,7 +57,8 @@ describe("the van leaving", () => {
 test("a new weapon is news for the one who made it, since it is theirs alone; a wall is not", () => {
   const crafted = { type: "crafted", slot: 1, recipe: "crossbow", level: 1 } as const;
   expect(newsFor(crafted, viewWith(), 1)).toMatchObject({ title: "You have a Carrot Crossbow!", detail: "It is yours. Press 3 to switch weapons." });
-  expect(newsFor({ ...crafted, level: 2 }, viewWith(), 1)).toMatchObject({ title: "Carrot Crossbow, level 2", detail: "Better right away." });
+  expect(newsFor({ ...crafted, level: 2 }, viewWith(), 1)).toMatchObject({ title: "Carrot Crossbow, level 2", detail: "Reloads faster and hits harder." });
+  expect(newsFor({ ...crafted, recipe: "blunderbuss", level: 3 }, viewWith(), 1)?.detail).toBe("Reloads faster and staggers up close.");
   expect(newsFor(crafted, viewWith(), 0)).toBeNull();
   expect(newsFor({ ...crafted, recipe: "wall" }, viewWith(), 1)).toBeNull();
 });

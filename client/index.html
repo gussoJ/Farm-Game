@@ -89,6 +89,15 @@
           <span class="warning" aria-hidden="true"></span>
         </li>
       </template>
+      <template id="special-card">
+        <li>
+          <button aria-pressed="false">
+            <img alt="" />
+            <strong class="special-name"></strong>
+            <span class="special-does"></span>
+          </button>
+        </li>
+      </template>
       <template id="ping">
         <div class="pointer ping" aria-hidden="true" hidden>
           <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
@@ -161,6 +170,7 @@
       </template>
 
       <div id="top">
+        <div id="hurt-edge"></div>
         <div id="left">
           <section id="farm" class="sign">
             <p id="status" role="status"></p>
@@ -170,6 +180,7 @@
               <button id="copy">Copy invite link</button>
             </div>
           </section>
+          <p id="meeting" role="alert"><img src="/assets/icons/slug.png" alt="" /><strong></strong><span></span></p>
         </div>
 
         <div id="overhead">
@@ -445,7 +456,6 @@
       </p>
       <p id="pick-count" class="world-sign" aria-live="polite"><span class="count"></span><span class="bonus"></span><span class="joy"></span></p>
       <p id="tile-line" class="world-sign" aria-live="polite"><span class="clods" role="img"><i></i><i></i><i></i><i></i></span><span class="mark"><img alt="" /></span><span class="words"></span></p>
-      <p id="meeting" class="world-sign" role="alert"><strong></strong><span></span></p>
       <div id="bottom">
         <div id="body">
           <div id="health" class="bar" role="meter" aria-label="Your health" aria-valuemin="0"><span></span></div>
@@ -484,8 +494,19 @@
             <ul id="bench-list" class="cards" aria-label="Workbench"></ul>
             <div class="aside">
               <p><kbd>Q</kbd> Next</p>
+              <p id="bench-better"></p>
               <button id="bench-more" class="more" aria-describedby="bench-gain">?</button>
               <p id="bench-gain" class="more-text" role="tooltip"></p>
+            </div>
+          </div>
+          <!-- The free special of a weapon made to level 2: ui/specialChoice.ts -->
+          <div id="special-choice" class="sign" data-face="choice" role="group" aria-labelledby="choice-title" hidden>
+            <h3 id="choice-title"><img alt="" /><span></span></h3>
+            <p class="choice-terms">Free, and yours to keep. The shop sells the other one.</p>
+            <ul id="choice-cards"></ul>
+            <div class="choice-foot">
+              <p class="aside"><kbd>Q</kbd> <span id="choice-hint"></span></p>
+              <button id="choice-take" class="primary"><kbd>E</kbd><span></span></button>
             </div>
           </div>
         </div>
@@ -525,7 +546,8 @@
           <div class="toggle">
             <label for="shake">Screen shake</label>
             <span id="shake-state" aria-hidden="true"></span>
-            <input id="shake" type="checkbox" role="switch" />
+            <input id="shake" type="checkbox" role="switch" aria-describedby="shake-hint" />
+            <p id="shake-hint" hidden>Off while your device asks for less motion.</p>
           </div>
           <fieldset aria-describedby="quality-hint">
             <legend>Graphics quality</legend>

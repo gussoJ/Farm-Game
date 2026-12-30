@@ -1,16 +1,15 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Player, Point, Slot, Tool } from "../../../shared/state";
 import type { Pixel } from "../scene/stage";
-import { onChange } from "./draw";
+import { ELITE_ICONS } from "./bookWords";
+import { iconOf, onChange } from "./draw";
 import { frameNow } from "./frame";
 import { element, setText } from "./elements";
 import { lessonMemory } from "./learned";
-import { type LessonLine, lessonFor, TELLING, lessonIn, type Meeting, meetingFor, sightedEnemies } from "./lessons";
+import { type LessonLine, lessonFor, TELLING, lessonIn, meetingFor } from "./lessons";
 
 /** How far a sign stays from the window's sides, in pixels. */
 const MARGIN = 16;
-/** How far a first-meeting card stands beside its enemy, in pixels. */
-const BESIDE = 40;
 /** How high above a spot on the ground a sign floats, as a share of the window's height: over a head, or over a thing. */
 export const OVER_HEAD = 0.17;
 export const OVER_THING = 0.08;
@@ -37,17 +36,6 @@ function keptIn(wanted: Pixel, width: number, height: number): Pixel {
     x: Math.min(Math.max(wanted.x, MARGIN), window.innerWidth - width - MARGIN),
     y: Math.min(Math.max(wanted.y, top), bottom - height),
   };
-}
-
-/** Puts a sign beside a spot, away from the player in the middle of the window if there is room, so it covers neither. */
-function placeBeside(sign: HTMLElement, at: Pixel): void {
-  const { offsetWidth: width, offsetHeight: height } = sign;
-  const right = at.x + BESIDE;
-  const left = at.x - BESIDE - width;
-  const isRightBetter = at.x >= window.innerWidth / 2 ? right + width <= window.innerWidth - MARGIN : left < MARGIN;
-  const x = isRightBetter ? right : left;
-  const kept = keptIn({ x, y: at.y - height / 2 }, width, height);
-  sign.style.translate = `${Math.round(kept.x)}px ${Math.round(kept.y)}px`;
 }
 
 const isInWindow = ({ x, y }: Pixel): boolean => x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
@@ -92,33 +80,33 @@ function createLessonSign() {
   };
 }
 
-/** The name of an enemy met for the first time, and what to watch out for, over its head for a few seconds. */
+/**
+ * A pest met for the first time, by picture and name, and what to watch out for, for a few seconds. It has a place of its own in
+ * the corner: beside the pest it lay over the fight it was about.
+ */
 function createMeetingSign() {
   const sign = element("#meeting", HTMLElement);
+  const picture = element("#meeting img", HTMLImageElement);
   const name = element("#meeting strong", HTMLElement);
   const warning = element("#meeting span", HTMLElement);
-  let shown: { meeting: Meeting; until: number; at: Point } | null = null;
+  let until: number | null = null;
   /** Returns what was met just now, if anything, and whether a meeting is on screen. */
   return (learned: ReadonlySet<string>, { view, screenAt }: WorldSignState): { readonly met: string | null; readonly showing: boolean } => {
     const now = performance.now();
-    if (shown && (now > shown.until || view.phase !== "night")) shown = null;
-    const fresh = shown ? null : view.phase === "night" ? meetingFor(view, (spot) => isInWindow(screenAt(spot)), learned) : null;
+    if (until !== null && (now > until || view.phase !== "night")) until = null;
+    const fresh = until === null && view.phase === "night" ? meetingFor(view, (spot) => isInWindow(screenAt(spot)), learned) : null;
     if (fresh) {
-      shown = { meeting: fresh, until: now + MEETING_MS, at: { x: 0, z: 0 } };
+      until = now + MEETING_MS;
+      picture.src = iconOf(fresh.enemy === "queen" ? ELITE_ICONS.queen : fresh.enemy);
       setText(name, fresh.name);
       setText(warning, fresh.warning);
     }
-    sign.classList.toggle("shown", shown !== null);
-    if (!shown) return { met: null, showing: false };
-    const { id } = shown.meeting;
-    const enemy = sightedEnemies(view).find((each) => each.id === id);
-    if (enemy) shown.at = { x: enemy.x, z: enemy.z };
-    placeBeside(sign, screenAt(shown.at));
-    return { met: fresh ? `met-${fresh.enemy}` : null, showing: true };
+    sign.classList.toggle("shown", until !== null);
+    return { met: fresh ? `met-${fresh.enemy}` : null, showing: until !== null };
   };
 }
 
-/** Lessons and first meetings: the only teaching on screen, one line at a time, always next to what it is about. */
+/** Lessons and first meetings: the only teaching on screen, one line at a time. A lesson stands next to what it is about. */
 export function createTeacher() {
   const memory = lessonMemory();
   const drawLesson = createLessonSign();

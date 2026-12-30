@@ -18,6 +18,12 @@ describe("beetlePose", () => {
     expect(beetlePose("flipped", BEETLE_ATTACK.flipped).flip).toBeLessThan(0.05);
   });
 
+  test("tips over and sways while staggered, and stands straight in every other act", () => {
+    expect(beetlePose("staggered", 0.6).tip).toBeCloseTo(1);
+    expect(beetlePose("staggered", 0.6).wobble).not.toBeCloseTo(beetlePose("staggered", 0.9).wobble);
+    for (const act of ["march", "scrape", "charge", "flipped", "raise", "slam", "open", "hurt", "dig"] satisfies BeetleAct[]) expect(beetlePose(act, 0.3).tip).toBe(0);
+  });
+
   test("every act starts close to the plain walk, so nothing jumps", () => {
     for (const act of ["scrape", "charge", "flipped", "raise", "open", "staggered", "hurt", "dig"] satisfies BeetleAct[]) {
       const start = beetlePose(act, 0);
@@ -31,6 +37,11 @@ describe("spitterPose", () => {
     expect(spitterPose("swell", SPITTER_ATTACK.swell).swell).toBeGreaterThan(2);
     expect(spitterPose("swell", SPITTER_ATTACK.swell).glow).toBeCloseTo(1);
     expect(spitterPose("spit", 0).swell).toBeLessThan(1);
+  });
+
+  test("tips over while staggered, and only then", () => {
+    expect(spitterPose("staggered", 0.6).tip).toBeCloseTo(1);
+    for (const act of ["creep", "back", "swell", "spit", "hurt"] satisfies SpitterAct[]) expect(spitterPose(act, 0.3).tip).toBe(0);
   });
 
   test("every act but the spit starts close to the plain creep", () => {

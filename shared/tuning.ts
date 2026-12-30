@@ -28,13 +28,13 @@ export const SHOT_BUFFER = 0.12;
 /** Getting hit. */
 export const HIT = {
   /** Meters a hit pushes the player away from what hit. */
-  knock: 0.6,
+  knock: 1,
   /** Share of the knockback still to come that each tick pushes. A shove that eases off. */
   knockShare: 0.5,
   /** Less knockback left than this, in meters, is pushed at once. */
   knockEnd: 0.03,
-  /** Ticks after a hit in which nothing else can hit. Half a second. */
-  safeTicks: 10,
+  /** Ticks after a hit in which nothing else can hit. 0.3 seconds. A longer attack still hits only once: past.ts. */
+  safeTicks: 6,
 } as const;
 /** Lag compensation: how many ticks late a player sees enemies. */
 export const LAG = {
@@ -419,16 +419,18 @@ export const CROSSBOW = {
   speed: 22,
   /** How far a bolt flies, in meters. */
   range: 12,
-  /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts. */
+  /** One entry per level. `cost`: whole crops to craft it. `damage`: health removed per hit. `cooldown`: seconds between bolts, clearly less each level; damage is held down so no kill is over a fifth quicker than before phase 21. */
   levels: [
     { cost: { carrot: 4 }, damage: 9, cooldown: 0.65 },
-    { cost: { carrot: 6 }, damage: 11, cooldown: 0.6 },
-    { cost: { carrot: 8 }, damage: 14, cooldown: 0.55, ricochet: 5 },
+    { cost: { carrot: 6 }, damage: 11, cooldown: 0.55 },
+    { cost: { carrot: 8 }, damage: 12.5, cooldown: 0.45, ricochet: 5 },
   ],
   /** Poise removed per hit. */
   poise: 9,
   /** Share that gets through armor. */
   armored: 0.3,
+  /** Meters a bolt throws its shooter back: a nudge. */
+  kick: 0.15,
 } as const;
 /** Lobs a tomato that bursts where the player aims. Tomato vines are ammo. */
 export const MORTAR = {
@@ -439,13 +441,15 @@ export const MORTAR = {
   /** One entry per level, as above. `splash`: how far the burst reaches, in meters. `slowSeconds`: how long it slows what it hits. */
   levels: [
     { cost: { tomato: 4 }, damage: 12, cooldown: 1.4, splash: 1.8, slowSeconds: 3 },
-    { cost: { tomato: 6 }, damage: 16, cooldown: 1.3, splash: 2, slowSeconds: 4 },
-    { cost: { tomato: 8 }, damage: 25, cooldown: 1.2, splash: 2.2, slowSeconds: 5, pulp: 4 },
+    { cost: { tomato: 6 }, damage: 14.5, cooldown: 1.2, splash: 2, slowSeconds: 4 },
+    { cost: { tomato: 8 }, damage: 25, cooldown: 1, splash: 2.2, slowSeconds: 5, pulp: 4 },
   ],
   /** Poise removed per hit. */
   poise: 14,
   /** Share that gets through armor. */
   armored: 0.6,
+  /** Meters a shell throws its shooter back. */
+  kick: 0.3,
 } as const;
 /** Seven pumpkin seeds in a cone, for panic and beetles up close. Pumpkin seeds are ammo, one per shot. */
 export const BLUNDERBUSS = {
@@ -455,19 +459,28 @@ export const BLUNDERBUSS = {
   range: 4.5,
   /** Half the width of the cone, in radians. */
   cone: 0.38,
-  /** Meters the shot pushes its shooter back. */
-  kick: 0.5,
+  /** Meters the shot throws its shooter back: a real step, which buys room unless a wall is behind. The spring stock's is bigger and safe. */
+  kick: 1.5,
+  /** Meters a pull throws whatever its seeds find close to the muzzle, once a pull. */
+  blast: 1.5,
+  /** Meters from the muzzle within which a pull throws what its seeds find. */
+  blastReach: 3,
   /** Poise removed per seed. */
   poise: 6,
   /** Share that gets through armor: big seeds, close up. */
   armored: 0.3,
-  /** One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once. A point-blank blast staggers a healthy slug and leaves it a quarter of its health. */
+  /**
+   * One entry per level, as above. `seeds`: seeds a shot. `staggersWithin`: meters within which a hit staggers at once.
+   * Level 3 keeps level 2's pull, so it is never the slower one, and waits 0.9 s: at 0.8 s its slug shot killed over a fifth quicker than before phase 21.
+   */
   levels: [
     { cost: { pumpkin: 2 }, damage: 4, cooldown: 1.1, seeds: 7, staggersWithin: 0 },
-    { cost: { pumpkin: 3 }, damage: 4, cooldown: 1.1, seeds: 9, staggersWithin: 0 },
-    { cost: { pumpkin: 4 }, damage: 5, cooldown: 1.1, seeds: 9, staggersWithin: 2 },
+    { cost: { pumpkin: 3 }, damage: 4, cooldown: 0.95, seeds: 9, staggersWithin: 0 },
+    { cost: { pumpkin: 4 }, damage: 4, cooldown: 0.9, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */
+export const CHOICE_LEVEL = 2;
 /** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
 export const PULP_SLOW = 0.25;
 /** Walking speed with a heavy weapon (mortar or blunderbuss) in hand, as a share of the usual. */
@@ -573,8 +586,8 @@ export const BLUEPRINT_EFFECTS = {
   springStockEarly: 0.2,
   /** Grumpy turret: range and push, in meters. */
   grumpy: { range: 3.5, push: 1.2 },
-  /** Sticky: meters from where a shell lands within which it clings to an enemy, and seconds until it bursts there, inside any armor, on the soft part. */
-  sticky: { reach: 1.2, seconds: 0.8 },
+  /** Sticky: meters from where a shell lands within which it clings to an enemy, more than a bolt and a burst's edge shove it together, and seconds until it bursts there, inside any armor, on the soft part. */
+  sticky: { reach: 1.5, seconds: 0.8 },
   /** Triple: three shells in a row along the aim, this many meters apart, each this share of the damage and poise. */
   tripleShare: 0.45,
   tripleGap: 1.2,
@@ -660,7 +673,7 @@ export const FINISH = {
   /** Seconds nothing can hurt the player who strikes it. */
   seconds: 0.4,
   /** Health the player gets back. */
-  hp: 10,
+  hp: 5,
   /** Stamina the player gets back. */
   stamina: 25,
   /** Ammo for each crafted weapon the farm owns. */
@@ -692,8 +705,8 @@ export const SLUG = {
   speedPerDay: 0.06,
   /** Fastest a slug can be. Well below walking speed, so nobody is ever run down. */
   maxSpeed: 1.6,
-  /** Seconds to eat one crop. */
-  eatSeconds: 8,
+  /** Seconds to eat one crop. Short enough that a thief has to be met, not waited out. */
+  eatSeconds: 5,
   /** Distance from the middle at which shots hit it and it can bite, in meters. */
   radius: 0.55,
   /** Gap it keeps from things in its way, in meters. Less than PLAYER_RADIUS, or a player leaning on a wall would be out of reach. */
@@ -729,8 +742,8 @@ export const SLUG = {
   lungeSeconds: 0.35,
   /** Reach of a lunge around the slug, in meters. */
   lungeRadius: 0.6,
-  /** Health a lunge takes from a player. */
-  lungeDamage: 45,
+  /** Health a lunge takes from a player. From 50 on, two put a fresh player down. */
+  lungeDamage: 55,
   /** Health a lunge takes from a wall. */
   wallDamage: 16,
   /** Seconds it lies flat after a lunge. The time to punish it. */
@@ -739,7 +752,7 @@ export const SLUG = {
   recoverDamage: 1.5,
   /** Seconds a bolt or a burst during a windup stuns it. */
   hurtSeconds: 0.4,
-  /** Seconds any hit stops a meal. The meal is kept, not undone. */
+  /** Seconds a hit stops a slug that has eaten some. A player's hit on an eating slug also undoes the meal: see STEALING. */
   mealHurtSeconds: 0.5,
   /** Seconds a shy slug backs off when hurt, and how much faster than its crawl. */
   retreatSeconds: 1.5,
@@ -747,8 +760,28 @@ export const SLUG = {
   /** Radians a shy slug's retreat turns away from straight back, so it comes back from another side. */
   retreatTurn: 1.1,
 } as const;
-/** How far each hit pushes an enemy back, in meters. */
-export const KNOCKBACK = { seed: 0.08, bolt: 0.35, burst: 0.6 } as const;
+/** How far each hit pushes an enemy back, in meters. Beetles are too heavy for any of it. */
+export const KNOCKBACK = {
+  seed: 0.15,
+  bolt: 0.8,
+  /** In the middle of a mortar's burst, which scatters a pack. */
+  burst: 2,
+  /** At a burst's edge, with a straight fall between; a puffball shoves this far all over. */
+  edge: 0.6,
+} as const;
+/** Longest piece of a shove tried at once, in meters: less than a fence and its clearance are wide, so nothing is thrown over one. */
+export const SHOVE_STEP = 0.25;
+/** A player's hit on a thief at its crop: an eating slug or a pecking crow is thrown off, and its meal starts over. */
+export const STEALING = {
+  /** Meters an eating slug is thrown, straight away from the shot, whatever hit it. Big, so it is easy to tell. */
+  knock: 2.5,
+  /** Seconds from the hit until a thrown slug crawls on: it flies for almost half of one, then lies dazed. Not a stun: no kick, and no more damage. */
+  dazeSeconds: 1.4,
+  /** Meters a pecking crow is thrown. */
+  crowKnock: 2,
+  /** Meters up a pecking crow is tossed as it is thrown. */
+  crowLift: 1.5,
+} as const;
 /** Bold slugs, and every slug on a hunt, leap instead of lunging: from further, and quicker. */
 export const LEAP = {
   meters: 5.5,
@@ -788,11 +821,11 @@ export const CROW = {
   diveSpeed: 10,
   /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
   diveRadius: 0.7,
-  diveDamage: 25,
+  diveDamage: 30,
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */
-  peckSeconds: 1.2,
+  peckSeconds: 0.9,
   /** Meters per second and meters up while it carries a crop off. Low and slow enough to shoot. */
   carrySpeed: 3.5,
   carryHeight: 1.2,
@@ -1029,8 +1062,10 @@ export const RAID_CROWS = 2;
 export const SWARM = { hp: 10, speed: 1.8, count: 1.6 } as const;
 /** However many a night's kind brings, never more enemies than this for each crop, so an undefended night cannot ruin the farm. */
 export const NIGHT_MOST_PER_CROP = 2 / 3;
-/** From this day, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
-export const FINAL_BOLD = { fromDay: 5, perDay: 1 } as const;
+/** From this day until `untilDay`, where a night stops growing, the last wave sends `perDay` more of its slugs at the players each day, bold, so danger rises without longer nights. */
+export const FINAL_BOLD = { fromDay: 5, perDay: 2, untilDay: 17 } as const;
+/** Over the same days the bold share of TEMPERS grows by this much a day, so more of every wave hunts the players. */
+export const BOLD_RISE = { fromDay: 5, perDay: 0.05, untilDay: 17 } as const;
 /** A pincer night: slugs through its second way in start this many seconds of crawling further out, and go for the crops. */
 export const PINCER_LATE = 6;
 /** A pincer night brings this many times the usual slugs, since a pair must split or turn to meet them. */
@@ -1041,6 +1076,8 @@ export const SIEGE_HP = 1.1;
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
+/** Seconds the night waits once the last player falls, with every pest standing down, so they can read what got them. Under QUIET_LIMIT_MS.running. */
+export const LAST_FALL_SECONDS = 2;
 
 // --- The book (phase 5) ---
 /** What a night's stars ask. Field: this share of the crops standing at nightfall may be lost, rounded down. Craft: this share of the players' own kills by boot or weak point. */

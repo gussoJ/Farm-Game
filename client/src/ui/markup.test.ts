@@ -15,6 +15,12 @@ test("every tab opens a panel that is on the page", () => {
   expect(panels.filter((panel) => !ids.has(panel))).toEqual([]);
 });
 
+test("what a new pest does stands in the corner under the partner's sign, never on the farm over the pest", () => {
+  const [, corner = ""] = /<div id="left">(.*?)<div id="overhead">/s.exec(readFileSync("client/index.html", "utf8")) ?? [];
+
+  expect(corner.indexOf('id="meeting"')).toBeGreaterThan(corner.indexOf('id="farm"'));
+});
+
 test("the notice board's pages are today, the book and the tips already read", () => {
   const [, pages = ""] = /id="board-pages"[^>]*>(.*?)<\/div>/s.exec(readFileSync("client/index.html", "utf8")) ?? [];
 

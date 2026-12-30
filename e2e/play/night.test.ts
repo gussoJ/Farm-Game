@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
 import type { Point } from "../../shared/state";
 import { canPlace } from "../../shared/structures";
-import { playerIn, testWorld } from "../../shared/testWorld";
-import { ENTRANCES } from "../../shared/world";
-import { REVIVE_SECONDS } from "../../shared/tuning";
+import { aCrow, aSlug, playerIn, testWorld } from "../../shared/testWorld";
+import { clampToOpen, ENTRANCES } from "../../shared/world";
+import { REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { escape } from "./danger";
 import type { Hands } from "./hands";
-import { duskJob, nightJob } from "./night";
+import { duskJob, nightJob, strafe } from "./night";
 
 /** Where a walk to `to` may stop: there, or anywhere on the ring `near` meters around it. */
 const stops = (to: Point, near: number): readonly Point[] => [
@@ -42,5 +43,44 @@ describe("play at night", () => {
 
     expect(job?.key).toBe("revive");
     expect(held[0]).toBeGreaterThan(REVIVE_SECONDS * 1000);
+  });
+
+  it("goes for a crow carrying a crop off before a slug that is only on its way", () => {
+    const farm = { phase: "night" as const, slugs: [aSlug({ id: 1, x: 5, z: 0 })], crows: [aCrow({ id: 2, x: -5, z: 0, act: "carry", loot: "carrot", full: true })] };
+    const night = testWorld({ farm, one: { x: 0, z: 0 }, two: { x: 1, z: 5 } });
+
+    expect(nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key).toBe("shoot crow 2");
+  });
+});
+
+describe("walking while shooting", () => {
+  /** A slug hunting the first player, who stands at `at`. */
+  const hunted = (slug: Point, at: Point = { x: 0, z: 0 }) => testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 1, ...slug, foe: 0 })] }, one: at, two: { x: 20, z: 20 } });
+  const wayFrom = (world: ReturnType<typeof hunted>, side: 1 | -1) => strafe(viewOf(world, 0), playerIn(world, 0), { x: 6, z: 0 }, side, []);
+
+  it("goes round what hunts the player, either way", () => {
+    const world = hunted({ x: 6, z: 0 });
+
+    expect(wayFrom(world, 1)).toEqual({ x: 0, z: -1 });
+    expect(wayFrom(world, -1)).toEqual({ x: 0, z: 1 });
+  });
+
+  it("backs off on the way round from one close enough to lunge", () => {
+    expect(wayFrom(hunted({ x: SLUG.reach - 1, z: 0 }), 1)).toEqual({ x: -1, z: -1 });
+  });
+
+  it("goes round the other way at the edge of the farm", () => {
+    const edge = clampToOpen({ x: -6, z: -99 });
+
+    expect(wayFrom(hunted({ x: 0, z: edge.z }, edge), 1)).toEqual({ x: 0, z: 1 });
+  });
+
+  it("does not walk into an attack the player knows of", () => {
+    const world = hunted({ x: 6, z: 0 });
+    // Somebody else's slug lunges past on the side the player was going.
+    const passing = viewOf(testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 2, x: -3, z: -1.6, act: "windup", angle: 0 })] } }), 0);
+    const known = [{ key: "slug 2", wayOut: (self: Point) => escape(passing, self) }];
+
+    expect(strafe(viewOf(world, 0), playerIn(world, 0), { x: 6, z: 0 }, 1, known)).toEqual({ x: 0, z: 1 });
   });
 });

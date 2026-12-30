@@ -70,6 +70,8 @@ export const PUFFS = {
   thud: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 10, from: 0.6, out: 1.7, up: 0.5, size: 0.24, life: 0.55, gravity: -0.4, kind: "puff" },
   blast: { colors: tint(PALETTE.cream), count: 5, from: 0.08, out: 0.7, up: 0.7, size: 0.16, life: 0.4, gravity: -0.6, kind: "puff" },
   wet: { colors: [between(PALETTE.red, PALETTE.cream, 0.35)], count: 7, from: 0.5, out: 1.8, up: 0.9, size: 0.3, life: 0.5, gravity: -0.2, kind: "puff" },
+  /** What curls out of a mortar after its shot: thin, pale and slow. */
+  wisp: { colors: [between(PALETTE.slate, PALETTE.cream, 0.55), between(PALETTE.slate, PALETTE.cream, 0.8)], count: 1, from: 0.04, out: 0.3, up: 1.2, size: 0.17, life: 0.75, gravity: -0.8, kind: "puff" },
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
   seedSmoke: { colors: tint(PALETTE.cream, PALETTE.gold), count: 9, from: 0.1, out: 1.2, up: 0.5, size: 0.2, life: 0.45, gravity: -0.5, kind: "puff" },
   shockwave: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 18, from: 0.4, out: 4.2, up: 0.3, size: 0.28, life: 0.5, gravity: -0.3, kind: "puff" },
@@ -79,6 +81,8 @@ export const PUFFS = {
   spores: { colors: [between(PALETTE.gold, PALETTE.cream, 0.55), between(PALETTE.grass, PALETTE.cream, 0.5)], count: 28, from: 0.5, out: 3.4, up: 1.1, size: 0.32, life: 1.1, gravity: -0.2, kind: "puff" },
   /** A marigold's smell, drifting at a slug. */
   scent: { colors: [between(PALETTE.carrot, PALETTE.cream, 0.55)], count: 2, from: 0.1, out: 0.15, up: 0.35, size: 0.1, life: 0.9, gravity: -0.3, kind: "puff" },
+  /** The ring over a crop bursting: a small pale puff going outward. */
+  pop: { colors: [new Color(PALETTE.cream), between(PALETTE.red, PALETTE.cream, 0.65)], count: 7, from: 0.3, out: 1.7, up: 0.4, size: 0.16, life: 0.4, gravity: -0.4, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

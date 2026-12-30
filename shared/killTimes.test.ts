@@ -6,13 +6,16 @@ import { movePlayers } from "./movement";
 import { slugHp } from "./phases";
 import { type BlueprintId, type Farm, NO_OUTFIT, NOTHING_FITTED, type Player, type Point, type Weapon, type World } from "./state";
 import { aBeetle, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BLUEPRINTS, MORTAR, TICK_HZ } from "./tuning";
+import { BLUEPRINTS, BLUNDERBUSS, CROSSBOW, MORTAR, TICK_HZ } from "./tuning";
 import { flightDistance } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
 const DAY = 8;
-/** Every weapon at level 1, and more ammunition than any fight here needs. */
-const ARMS = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 99, tomato: 99, pumpkin: 99, mushroom: 0 } };
+/** Every weapon at one level, and more ammunition than any fight here needs. */
+const armsAt = (level: number) => ({ weapons: { crossbow: level, mortar: level, blunderbuss: level }, byproducts: { carrot: 99, tomato: 99, pumpkin: 99, mushroom: 0 } });
+const ARMS = armsAt(1);
+/** The partner's kit never changes, so a row measures its own weapon only. */
+const PARTNER = { ...ARMS, bigCan: 0, outfit: NO_OUTFIT };
 /** Close enough for every weapon, the blunderbuss and a rapid Seed Shooter included. */
 const SPOT = { x: 0, z: -2.5 };
 const AWAY = 4;
@@ -57,9 +60,9 @@ function springOn(world: World, seq: number, spot: Point, middle: Point): World 
  * Seconds until everything in `target` is dead, with the trigger held and perfect aim, the shooters stepping after what
  * their hits push back, since nothing here walks; the partner adds a plain crossbow.
  */
-function killTime(kit: Kit, target: Target, withPartner: boolean): number {
+function killTime(kit: Kit, target: Target, withPartner: boolean, level = 1): number {
   const partner = withPartner ? { tool: "crossbow" as const, firing: true } : { x: -11, z: 11 };
-  let world = testWorld({ farm: { ...QUIET_NIGHT, day: DAY, ...ARMS, outfit: outfitFor(kit), ...TARGETS[target] }, one: { ...SPOT, tool: kit.tool, firing: kit.blueprint !== "springStock" }, two: partner });
+  let world = testWorld({ farm: { ...QUIET_NIGHT, day: DAY, ...armsAt(level), outfit: outfitFor(kit), second: PARTNER, ...TARGETS[target] }, one: { ...SPOT, tool: kit.tool, firing: kit.blueprint !== "springStock" }, two: partner });
   const isSprung = kit.blueprint === "springStock";
   for (let tick = 1; tick <= LONGEST * TICK_HZ; tick += 1) {
     const middle = nearestTo(playerIn(world, 0), world.farm);
@@ -83,13 +86,14 @@ const KITS: readonly Kit[] = (["crossbow", "mortar", "blunderbuss", "shooter"] a
 const reachOf = (kit: Kit) => flightDistance(kit.tool, MORTAR.range, { ...ARMS, fitted: NOTHING_FITTED, outfit: outfitFor(kit) });
 const seconds = (value: number) => (Number.isFinite(value) ? value.toFixed(2) : "never");
 
-const ROWS = KITS.map((kit) => ({
+const rowOf = (kit: Kit, level = 1) => ({
   kit,
   name: `${kit.tool} ${kit.blueprint ?? "plain"}`,
-  solo: { slug: killTime(kit, "slug", false), beetle: killTime(kit, "beetle", false), four: killTime(kit, "four", false) },
-  duo: { slug: killTime(kit, "slug", true), beetle: killTime(kit, "beetle", true), four: killTime(kit, "four", true) },
+  solo: { slug: killTime(kit, "slug", false, level), beetle: killTime(kit, "beetle", false, level), four: killTime(kit, "four", false, level) },
+  duo: { slug: killTime(kit, "slug", true, level), beetle: killTime(kit, "beetle", true, level), four: killTime(kit, "four", true, level) },
   reach: reachOf(kit),
-}));
+});
+const ROWS = KITS.map((kit) => rowOf(kit));
 type Row = (typeof ROWS)[number];
 
 /** Everything a row is judged on, lower is better: the kill times alone and with a partner, and reach turned around. */
@@ -115,4 +119,64 @@ describe("time to kill on day 8, level-1 weapons, from 4 m (seconds; alone, then
     expect(dominated).toEqual([]);
   });
 
+});
+
+const times = ({ solo, duo }: Row) => [solo.slug, solo.beetle, solo.four, duo.slug, duo.beetle, duo.four];
+const MEASURES = ["a slug", "a beetle", "four slugs", "a slug with a partner", "a beetle with a partner", "four slugs with a partner"] as const;
+/** The same six times on phase 5, the game as it was live before phase 21, measured by this file's own steps on that code. */
+const BEFORE: Readonly<Record<number, Readonly<Record<string, readonly number[]>>>> = {
+  2: {
+    "crossbow plain": [3.8, 18.75, 9.2, 2, 9.95, 4.75],
+    "crossbow twinBolts": [2.6, 12.75, 3.25, 1.4, 7.95, 2.6],
+    "crossbow barbed": [3.2, 11, 6.8, 2, 7.35, 4.1],
+    "mortar plain": [6, 13.8, 8.6, 2.15, 8.6, 4.7],
+    "mortar sticky": [6.8, 5.5, 11.2, 2.9, 4.2, 4.2],
+    "mortar triple": [4.7, 6, 8.6, 2.1, 4.7, 4.8],
+    "blunderbuss plain": [5.7, 16.7, 16.7, 2.4, 9.95, 6.8],
+    "blunderbuss slugShot": [3.5, 5.65, 18.9, 2.15, 4.55, 5.7],
+    "blunderbuss springStock": [6, 16.8, 14.95, 2.8, 9.95, 7.45],
+  },
+  3: {
+    "crossbow plain": [2.4, 12.8, 5.75, 1.5, 8, 4.05],
+    "crossbow twinBolts": [1.85, 8.95, 2.45, 1.3, 6.2, 2.15],
+    "crossbow barbed": [2.4, 9, 4.65, 1.5, 6.2, 3],
+    "mortar plain": [3.2, 8, 3.2, 2, 5.6, 4.1],
+    "mortar sticky": [4, 4, 6.4, 2.8, 2.8, 3.45],
+    "mortar triple": [2, 3.2, 4.4, 2, 3.2, 3.2],
+    "blunderbuss plain": [4.6, 13.4, 12.3, 2.15, 8.65, 5.7],
+    "blunderbuss slugShot": [3.5, 4.55, 16.7, 1.5, 3.45, 5.7],
+    "blunderbuss springStock": [4.85, 13.5, 12.7, 2.15, 8.65, 6.3],
+  },
+};
+/** A quicker wait may speed a kill by a fifth and no more; half a tick is rounding. */
+const QUICKEST = 0.8;
+
+describe.each([2, 3])("time to kill on day 8 at level %i, from 4 m (seconds; the six times of the table above)", (level) => {
+  for (const kit of KITS.filter(({ tool }) => tool !== "shooter")) {
+    const row = rowOf(kit, level);
+    const before = BEFORE[level]?.[row.name] ?? [];
+    test(`${row.name}: ${times(row).map(seconds).join(", ")} | before ${before.map(seconds).join(", ")}; no kill is more than a fifth quicker`, () => {
+      const tooQuick = times(row).flatMap((now, index) => (now < (before[index] ?? Infinity) * QUICKEST - TICK / 2 ? [`${MEASURES[index] ?? ""}: ${seconds(now)} s`] : []));
+
+      expect(tooQuick).toEqual([]);
+    });
+
+    // With a partner, whom the bolts meet depends on where the throws scatter four slugs, so only the times alone are held.
+    test(`${row.name}: crafting it up never makes it kill slower alone than level ${level - 1}`, () => {
+      const under = Object.values(rowOf(kit, level - 1).solo);
+      const slower = Object.values(row.solo).flatMap((now, index) => (now > (under[index] ?? Infinity) + TICK / 2 ? [`${MEASURES[index] ?? ""}: ${seconds(now)} s, was ${seconds(under[index] ?? 0)} s`] : []));
+
+      expect(slower).toEqual([]);
+    });
+  }
+});
+
+describe("the wait between shots, levels 1 to 3", () => {
+  test.each([
+    ["crossbow", CROSSBOW, [0.65, 0.55, 0.45]],
+    ["mortar", MORTAR, [1.4, 1.2, 1]],
+    ["blunderbuss", BLUNDERBUSS, [1.1, 0.95, 0.9]],
+  ] as const)("the %s gets clearly quicker with each level", (_name, weapon, waits) => {
+    expect(weapon.levels.map(({ cooldown }) => cooldown)).toEqual(waits);
+  });
 });

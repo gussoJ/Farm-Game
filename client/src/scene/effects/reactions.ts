@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import type { CropId, DishId, GameEvent, Material, Point, Slot, Weapon } from "../../../../shared/state";
+import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot, type Weapon } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
@@ -11,13 +11,16 @@ import type { createFlights } from "./flights";
 import type { createMuzzleFlashes } from "./muzzle";
 import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
+import { felt, SHAKES } from "./shakes";
 
-/** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. */
-const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.4, lob: 0.62, burst: 0.55, kill: 0.6, hurt: 0.55, downed: 1, burnt: 0.5 } as const;
+/** How strongly each thing shakes the view, from 0 to 1. Only what happens to this player does. A burst, a hit taken and the blunderbuss have shakes of their own in shakes.ts. */
+const SHAKE = { giant: 0.4, shot: 0.16, bolt: 0.62, lob: 0.62, kill: 0.6, downed: 1, burnt: 0.5 } as const;
 /** Heights in meters. */
 const SOIL = 0.12;
-const SLUG_MIDDLE = 0.45;
+export const SLUG_MIDDLE = 0.45;
 const ABOVE_SLUG = 1.05;
+/** Where a hit's number comes up, over the middle of a body. */
+export const overBody = (middle: Vector3): Vector3 => middle.clone().setY(middle.y + ABOVE_SLUG - SLUG_MIDDLE);
 const COUNTER_TOP = 1.1;
 const ABOVE_POT = 1.4;
 const WELL_RIM = 1;
@@ -29,6 +32,8 @@ const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 
 const BITES = 7;
 /** Drops a second off a flying tomato. */
 const DRIPS = 26;
+/** Wisps of smoke per second out of a mortar that has just fired. */
+const WISPS = 22;
 /** Bursts of weeds a second off a tile being cleared. */
 const WEEDS_PER_SECOND = 9;
 /** How fast a grumpy turret's shove of air goes, in meters per second. */
@@ -66,6 +71,8 @@ export interface Surroundings {
   readonly turretMuzzle: (turret: number, target: Vector3) => number | null;
   /** Where a crow is drawn. Null when it is gone. */
   readonly crowAt: (id: number) => Vector3 | null;
+  /** Where this player stands, or null before there is one. */
+  readonly ownSpot: () => Point | null;
 }
 
 interface Tools extends Surroundings {
@@ -91,7 +98,7 @@ const DEFENSE: ReadonlySet<GameEvent["type"]> = new Set<DefenseEvent["type"]>(["
 const isDefense = (event: GameEvent): event is DefenseEvent => DEFENSE.has(event.type);
 
 /** Decides what each event looks like. */
-export function createReactions({ solid, puffs, glowing, numbers, flashes, flights, stains, shake, freeze, hands, muzzle, turretMuzzle, crowAt }: Tools) {
+export function createReactions({ solid, puffs, glowing, numbers, flashes, flights, stains, shake, freeze, hands, muzzle, turretMuzzle, crowAt, ownSpot }: Tools) {
   const at = new Vector3();
   const push = new Vector3();
   const from = new Vector3();
@@ -117,7 +124,8 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     } else {
       puffs.emit(PUFFS.blast, at, push.setY(2.2).multiplyScalar(0.5));
       solid.emit(SOLID.drips, at, push);
-      if (own) shake.add(SHAKE.lob);
+      // A slug shot is the blunderbuss too, though it is drawn here.
+      if (own) shake.add(weapon === "blunderbuss" ? SHAKES.blunderbuss : SHAKE.lob);
     }
   }
 
@@ -131,19 +139,21 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
-    numbers.add(event.damage, at.setY(at.y + ABOVE_SLUG - SLUG_MIDDLE), killed);
+    numbers.add(event.damage, overBody(at), killed, 1, event.id);
     if (!killed || !own) return;
     freeze();
     shake.add(SHAKE.kill);
   }
 
-  function splash({ x, z, radius }: Extract<GameEvent, { type: "burst" }>, own: boolean): void {
+  function splash({ x, z, radius }: Extract<GameEvent, { type: "burst" }>): void {
     above({ x, z }, SOIL);
     solid.emit(SOLID.juice, at);
     puffs.emit(PUFFS.wet, at);
     const size = radius * STAIN.size;
     stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: size, width: size, color: STAIN.color, strength: STAIN.strength, life: STAIN.life });
-    if (own) shake.add(SHAKE.burst);
+    // Whoever fired it: what counts is how near it lands.
+    const spot = ownSpot();
+    if (spot) shake.add(felt(SHAKES.burst, distance(spot, { x, z })));
   }
 
   function inDefense(event: DefenseEvent, own: boolean): void {
@@ -154,7 +164,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         strike(event, own);
         break;
       case "burst":
-        splash(event, own);
+        splash(event);
         break;
       case "turretShot": {
         const angle = turretMuzzle(event.turret, at);
@@ -384,10 +394,15 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       solid.emit(SOLID.leaves, at);
       solid.emit(SOLID.dirt, at);
     },
+    /** The ring over a crop burst, because its thief was knocked off. */
+    popped(spot: Vector3): void {
+      puffs.emit(PUFFS.pop, spot);
+      glowing.emit(GLOWING.twinkle, spot);
+    },
     /** A player was bitten. */
     hurt(slot: Slot, own: boolean): void {
       solid.emit(SOLID.chips, hands(slot, at));
-      if (own) shake.add(SHAKE.hurt);
+      if (own) shake.add(SHAKES.hurt);
     },
     /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt. */
     scuff(spot: Point, kind: KickedUp): void {
@@ -423,6 +438,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Pulp drips off a tomato in flight, so its arc can be followed. */
     drip: (spot: Vector3, seconds: number): void => {
       if (Math.random() < DRIPS * seconds) solid.emit(SOLID.trail, spot);
+    },
+    /** Smoke curls out of a weapon that has just fired, less of it as `amount` falls from 1 to 0. */
+    smoulder(spot: Vector3, amount: number, seconds: number): void {
+      if (Math.random() < WISPS * amount * seconds) puffs.emit(PUFFS.wisp, spot);
     },
     /** Something an enemy left reached the hands. */
     caught(spot: Vector3, material: Material): void {

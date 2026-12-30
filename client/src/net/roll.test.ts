@@ -6,7 +6,7 @@ import { solidsOf } from "../../../shared/structures";
 import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
 import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
+import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, HIT, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
 import { createWalker, type RollAnswer } from "./walker";
 
 const FRAME_MS = 1000 / 60;
@@ -200,9 +200,11 @@ describe("predicted walking", () => {
     const { path, server } = play([[0, { x: 0, z: 1 }], [400, STOP]], 1500, { delay: jittery, offset: 7, hitAt: 600 });
     const steps = path.slice(1).map(({ drawn }, index) => Math.hypot(drawn.x - (path[index]?.drawn.x ?? 0), drawn.z - (path[index]?.drawn.z ?? 0)));
 
+    // The knock's own first tick is its fastest; three quarters of a walking frame on top would be a jump.
+    const fastest = (HIT.knock * HIT.knockShare * FRAME_MS) / TICK_MS;
     expect(server.hp).toBeLessThan(100);
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 3);
-    expect(Math.max(...steps)).toBeLessThan(((PLAYER_SPEED * FRAME_MS) / 1000) * 2);
+    expect(Math.max(...steps)).toBeLessThan(fastest + ((PLAYER_SPEED * FRAME_MS) / 1000) * 0.75);
   });
 
   test("corrections never show as a jump, even on a slow connection", () => {

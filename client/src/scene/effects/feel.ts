@@ -1,9 +1,11 @@
 import type { Camera } from "three";
 
-/** Furthest the view may move, in meters. About nine pixels on an ordinary screen. */
+/** How far a shake of strength 1 moves the view, in meters: about seven pixels of a screen 720 high. */
 const SHAKE_REACH = 0.13;
-/** How much of a full shake fades each second. */
-const SHAKE_FADE = 2.4;
+/** No shake is stronger than this. It moves the view by a little under 2% of the screen's height. */
+export const STRONGEST = 1.5;
+/** A shake given as a bare strength lasts this long for a full one, in seconds, swings this often a second, and this much of it is up and down. */
+const PLAIN = { seconds: 0.42, rate: 11, bob: 0.4 } as const;
 /** How long a kill holds the slugs and particles still, in seconds. */
 const HIT_STOP_SECONDS = 0.06;
 /** Seconds between blows while something keeps biting. */
@@ -16,22 +18,46 @@ export interface Offset {
   readonly y: number;
 }
 
+/** One shake of the view. */
+export interface Shake {
+  /** From 0 to STRONGEST. Twice as strong moves the view four times as far. */
+  readonly strength: number;
+  /** Seconds until it has died away. */
+  readonly seconds: number;
+  /** Swings a second. */
+  readonly rate: number;
+  /** How much of it goes up and down instead of sideways, from 0 to 1. */
+  readonly bob: number;
+}
+
+const NO_SHAKE: Shake = { strength: 0, seconds: 1, rate: 0, bob: 0 };
+/** A weaker plain shake is also a shorter one. */
+const plain = (strength: number): Shake => ({ ...PLAIN, strength, seconds: PLAIN.seconds * strength });
+
 /** Small, capped screen shake. `isOn` is asked every frame, so the setting works at once. */
 export function createShake(isOn: () => boolean) {
-  let strength = 0;
-  let time = 0;
+  let shake = NO_SHAKE;
+  let age = 0;
   const offset = { x: 0, y: 0 };
+  /** How strong it still is, as it dies away evenly. */
+  const level = (): number => shake.strength * Math.max(0, 1 - age / shake.seconds);
   return {
-    /** Strength from 0 to 1. The strongest one wins, so many at once cannot add up. */
-    add(amount: number): void {
-      strength = Math.min(1, Math.max(strength, amount));
+    /** A shake, or a bare strength. The strongest one wins, so many at once cannot add up. */
+    add(wanted: Shake | number): void {
+      const next = typeof wanted === "number" ? plain(wanted) : wanted;
+      const strength = Math.min(STRONGEST, next.strength);
+      if (strength <= 0 || strength < level()) return;
+      shake = { ...next, strength };
+      age = 0;
     },
     update(seconds: number): void {
-      strength = isOn() ? Math.max(0, strength - SHAKE_FADE * seconds) : 0;
-      time += seconds;
-      const reach = strength === 0 ? 0 : SHAKE_REACH * strength * strength;
-      offset.x = reach && reach * Math.sin(time * 71);
-      offset.y = reach && reach * Math.sin(time * 53 + 1) * 0.7;
+      if (!isOn()) shake = NO_SHAKE;
+      age += seconds;
+      const reach = SHAKE_REACH * level() ** 2;
+      const turn = age * Math.PI * 2 * shake.rate;
+      offset.x = reach && reach * Math.cos((shake.bob * Math.PI) / 2) * Math.sin(turn);
+      // A little slower than sideways and out of step with it, so the view never runs along one line.
+      offset.y = reach && reach * Math.sin((shake.bob * Math.PI) / 2) * Math.sin(turn * 0.74 + 1);
     },
     offset: (): Offset => offset,
   };

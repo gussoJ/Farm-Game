@@ -1,25 +1,28 @@
 import type { View } from "../../../shared/snapshot";
-import { type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
+import { type BlueprintId, type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
-import type { BuildSpot } from "../controls";
+import type { BuildSpot, SpecialChoice } from "../controls";
 import type { Status } from "../net/connection";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
+import { createSpecialChoice } from "./specialChoice";
 import { createBoard } from "./board";
+import { createDowns, type Downs } from "./downs";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
+import { createHurtEdge } from "./hurtEdge";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
 import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
-import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
@@ -62,6 +65,8 @@ export interface HudState {
   readonly recipe: DishId | null;
   /** What the workbench offers, while standing at it. */
   readonly craft: Recipe | null;
+  /** The free special still to pick at the workbench. */
+  readonly choice: SpecialChoice | null;
   /** What a click would build or pick up, while something to build is in hand. */
   readonly build: BuildSpot | null;
   /** Where the partner is on the screen, in pixels. */
@@ -81,17 +86,24 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onPickRecipe: (recipe: Recipe) => void;
   /** Makes a glue trap or shell wall at the workbench. */
   readonly onMakeGadget: (gadget: Gadget) => void;
+  /** Looks at one of the two specials at the workbench, and takes the one looked at. */
+  readonly onPickSpecial: (special: BlueprintId) => void;
+  readonly onTakeSpecial: () => void;
   /** Buys land, once E has been held at its sign. */
   readonly onBuyLand: (land: LandId) => void;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
 };
 
-function statusText({ status, partner }: HudState): string {
+/** This player is down and nobody is up to help, so the night is over. */
+const isLastDown = ({ self, partner }: HudState): boolean => self.hp === 0 && !(partner && partner.hp > 0);
+
+function statusText(state: HudState, downs: Downs): string {
+  const { status, partner } = state;
   switch (status) {
     case "connected":
       if (!partner) return "Waiting for your partner";
-      return partner.hp === 0 ? `${partner.name} is down! Go and help` : `${partner.name} is here`;
+      return partner.hp === 0 ? downs.toPartner(partner, isLastDown(state)) : `${partner.name} is here`;
     case "idle":
       return "Paused while you were away. Press any key to come back";
     case "replaced":
@@ -136,7 +148,7 @@ function createInvite(code: string): void {
 }
 
 /** The partner's sign in the corner, or the way to invite one. */
-function createPartnerSign(code: string) {
+function createPartnerSign(code: string, downs: Downs) {
   const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
@@ -152,7 +164,7 @@ function createPartnerSign(code: string) {
   /** `pointer` is null while the partner can be seen. */
   return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
-    setText(status, statusText(state));
+    setText(status, statusText(state, downs));
     sign.dataset["voice"] = partner ? partnerVoice(partner) : "calm";
     placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
@@ -163,16 +175,17 @@ function createPartnerSign(code: string) {
 }
 
 /** The bottom of the screen holds whatever the hands can use right now: tools, the food being carried, the recipes or the workbench. */
-function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget }: Options) {
+function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, onMakeGadget, onPickSpecial, onTakeSpecial }: Options) {
   const tray = element("#tray", HTMLElement);
   const drawTools = createHotbar({ onPick, onPickSlot, onPickCrop });
   const drawHands = createHands();
   const drawRecipes = createRecipePicker(onPickDish);
   const drawBench = createBench(onPickRecipe, onMakeGadget);
+  const drawChoice = createSpecialChoice(onPickSpecial, onTakeSpecial);
   const drawFace = onChange<string>((face) => {
     for (const child of tray.children) if (child instanceof HTMLElement) child.hidden = child.dataset["face"] !== face;
   });
-  return ({ view, self, tool, crop, recipe, craft }: HudState): void => {
+  return ({ view, self, tool, crop, recipe, craft, choice }: HudState): void => {
     if (self.carrying) {
       drawFace("hands");
       drawHands(self.carrying);
@@ -180,6 +193,9 @@ function createTray({ onPick, onPickSlot, onPickCrop, onPickDish, onPickRecipe, 
       drawFace("recipes");
       // The suggestion moves on as soon as chopping starts, but the board still holds this dish.
       drawRecipes(view, self.chopping?.dish ?? recipe);
+    } else if (choice) {
+      drawFace("choice");
+      drawChoice(choice);
     } else if (showsBench(view.phase, craft)) {
       drawFace("bench");
       drawBench(view, craft);
@@ -245,11 +261,16 @@ function createLookout() {
   const signs = createSignMap(", #stoves.shown");
   /** Without the dials themselves, or they would hide the stoves and so never go away. */
   const signsBesideDials = createSignMap();
+  /** What an urgent arrow at the very edge has to keep clear of, other arrows too. It needs no whole bands kept free. */
+  const signsAtEdge = createSignMap(", #stoves.shown, #night-note.shown, #bottom, #partner-arrow, .ping");
   const arrowTo = (at: Pixel, around: readonly Covered[]) => pointTo(at, window.innerWidth, window.innerHeight, around);
   return {
     signs,
-    /** Null for a place in plain view. */
-    arrowTo: (at: Pixel) => arrowTo(at, signs()),
+    /** Null for a place in plain view. An urgent arrow stays at the window's edge. */
+    arrowTo: (at: Pixel, isUrgent = false) => {
+      const arrow = arrowTo(at, signs());
+      return arrow && isUrgent ? edgeArrow(at, window.innerWidth, window.innerHeight, signsAtEdge().filter(({ reserved }) => !reserved)) : arrow;
+    },
     seesStoves: (stoves: readonly number[], screenAt: HudState["screenAt"]) =>
       stoves.every((stove) => STOVES[stove] !== undefined && arrowTo(screenAt(STOVES[stove]), signsBesideDials()) === null),
   };
@@ -258,7 +279,8 @@ function createLookout() {
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
   const lookout = createLookout();
-  const drawPartner = createPartnerSign(options.code);
+  const downs = createDowns();
+  const drawPartner = createPartnerSign(options.code, downs);
   const drawSky = createSky();
   const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
@@ -271,6 +293,7 @@ export function createHud(options: Options) {
   const drawTileLine = createTileLine();
   const pickCount = createPickCount();
   const pings = createPings();
+  const showHurt = createHurtEdge();
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
@@ -294,9 +317,11 @@ export function createHud(options: Options) {
     react(event: GameEvent, view: View, self: Slot): void {
       if (event.type === "burnt") stoves.burn(event.stove);
       if (event.type === "pinged") pings.add(event, view, self);
+      showHurt(event, view, self);
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
+      downs.react(event, view);
       morning.react(event, self);
       pickCount.react(event, self);
       const item = newsFor(event, view, self);
@@ -310,7 +335,7 @@ export function createHud(options: Options) {
     update(state: HudState): void {
       const { view, self, partner, secondsLeft, screenAt } = state;
       const isMorning = view.phase === "morning";
-      const pointAt = (spot: Point) => (isMorning ? null : lookout.arrowTo(screenAt(spot)));
+      const pointAt = (spot: Point, isUrgent?: boolean) => (isMorning ? null : lookout.arrowTo(screenAt(spot), isUrgent));
       drawPhase(view.phase);
       const pingedBy = pings.update(view, screenAt, lookout.signs());
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
@@ -325,7 +350,8 @@ export function createHud(options: Options) {
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const prompt = isShopping && state.prompt ? { ...state.prompt, text: "Close the shop" } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
+      const instead = self.hp === 0 ? downs.toSelf(self, isLastDown(state)) : isShopping ? "Close the shop" : null;
+      const prompt = instead !== null && state.prompt ? { ...state.prompt, text: instead } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
       const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.

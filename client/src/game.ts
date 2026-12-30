@@ -2,10 +2,10 @@ import type { Action } from "../../shared/actions";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
-import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved } from "../../shared/movement";
+import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved, walkingSpeed } from "../../shared/movement";
 import { inStock, solidsOf } from "../../shared/structures";
-import { BLUNDERBUSS, CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
-import { flightDistance, isSprung, isWeapon, shotEvents } from "../../shared/weapons";
+import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
+import { flightDistance, gunOf, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
 import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
@@ -106,7 +106,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       const alreadyShown = early.confirm(event, performance.now());
       show(event, alreadyShown ? "confirmed" : "server");
       const view = client.view();
-      if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? []);
+      if (!alreadyShown) audio.react(event, client.self()?.slot, view?.players ?? [], waitOf(event));
       const slot = client.self()?.slot;
       if (view && slot !== undefined) hud?.react(event, view, slot);
     },
@@ -139,7 +139,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const self = client.self();
     for (const event of view && self ? early.foreseeAll(view, self, action, performance.now()) : []) {
       show(event, "early");
-      audio.react(event, self?.slot, view?.players ?? []);
+      audio.react(event, self?.slot, view?.players ?? [], waitOf(event));
     }
     client.send(action);
   };
@@ -184,6 +184,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       },
       onPickSlot: controls.pickSlot,
       onPickRecipe: controls.pickRecipe,
+      onPickSpecial: controls.pickSpecial,
+      onTakeSpecial: controls.takeSpecial,
       onBuyTech: (tech) => {
         act({ type: "buyTech", tech });
       },
@@ -240,9 +242,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const { id, x, z } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
+    for (const { id, x, z, angle } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
       const track = enemyTracks.get(id) ?? createTrack();
-      track.push(view.tick, { x, z, angle: 0 });
+      track.push(view.tick, { x, z, angle });
       tracked.set(id, track);
     }
     enemyTracks = tracked;
@@ -272,10 +274,21 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     }, signal);
   }
 
+  /** The farm as whoever fired a shot owns it: the partner's weapons are the other seat's. */
+  function kitOf(event: GameEvent): View | null {
+    const view = client.view();
+    return view && (event.type === "shot" && event.slot !== client.self()?.slot ? seatFarm(view, 1) : view);
+  }
+
+  /** Seconds a shot's weapon waits before its next, so its reload is heard for exactly that long. */
+  function waitOf(event: GameEvent): number | undefined {
+    const kit = kitOf(event);
+    return event.type === "shot" && kit ? gunOf(event.weapon, kit)?.cooldown : undefined;
+  }
+
   /** Draws a game event. The blunderbuss and the phase 2 moves have pictures of their own. */
   function show(event: GameEvent, source: EventSource): void {
-    const view = client.view();
-    const kit = view && (event.type === "shot" && event.slot !== client.self()?.slot ? seatFarm(view, 1) : view);
+    const kit = kitOf(event);
     // A slug shot is one heavy ball, drawn like any other shot.
     if (event.type === "shot" && event.weapon === "blunderbuss" && (!kit || fittedTo(kit, "blunderbuss") !== "slugShot")) {
       if (source !== "confirmed") scene.blunderbuss(event.slot, event, kit?.weapons.blunderbuss ?? 1);
@@ -299,9 +312,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
-    if (tool === "blunderbuss" && !isSprung(own, tool)) walker?.kick({ x: -Math.cos(angle) * BLUNDERBUSS.kick, z: -Math.sin(angle) * BLUNDERBUSS.kick }, now);
+    // The server throws the shooter back by the same rule, so the step is shown now and its word takes over.
+    const back = recoil(own, tool, angle);
+    if (back.x !== 0 || back.z !== 0) walker?.kick(back, now);
     const [first] = events;
-    if (first) audio.react(first, self.slot, own.players);
+    if (first) audio.react(first, self.slot, own.players, gunOf(tool, own)?.cooldown);
   }
 
   let last = 0;
@@ -369,6 +384,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
+      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, view.outfit.worn.boots),
       actors,
       slugs: view.slugs.map((slug) => ({ ...slug, ...spotOf(slug), slowed: slug.slowed > 0 })),
       crows: view.crows.map((crow) => ({ ...crow, ...spotOf(crow), slowed: crow.slowed > 0 })),
@@ -409,6 +425,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       tile: pointing.hovered,
       recipe: pointing.recipe,
       craft: pointing.craft,
+      choice: pointing.choice,
       build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,

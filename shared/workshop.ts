@@ -3,6 +3,7 @@ import { isShopOpen } from "./economy";
 import { isAtWorkbench } from "./crafting";
 import {
   type BlueprintId,
+  type CraftedWeapon,
   distance,
   type EnemyKind,
   type Farm,
@@ -18,7 +19,7 @@ import {
   type Slot,
   type World,
 } from "./state";
-import { BLUEPRINTS, GEAR, GLUE_TRAP, PLOT_COLUMNS, SHELL_WALL, TILE_SIZE, WELL, WELL_REACH } from "./tuning";
+import { BLUEPRINTS, CHOICE_LEVEL, GEAR, GLUE_TRAP, PLOT_COLUMNS, SHELL_WALL, TILE_SIZE, WELL, WELL_REACH } from "./tuning";
 import { PLOTS } from "./world";
 
 /** What each enemy leaves: slugs and spitters slime, crows feathers, beetles shell. */
@@ -66,8 +67,39 @@ function withFitted(farm: Farm, holder: Holder, id: BlueprintId | null): Farm {
   return { ...farm, outfit: { ...farm.outfit, fitted: { ...farm.outfit.fitted, [holder]: id } } };
 }
 
+export const CRAFTED: readonly CraftedWeapon[] = ["crossbow", "mortar", "blunderbuss"];
+
+/** The two specials of a crafted weapon: the blueprints it can hold. */
+export function specialsOf(weapon: CraftedWeapon): readonly BlueprintId[] {
+  return (Object.keys(BLUEPRINTS) as BlueprintId[]).filter((id) => BLUEPRINTS[id].holder === weapon);
+}
+
+/**
+ * The weapons this seat may still pick a free special for: made to the level for it, and owning neither of its two.
+ * Read from what the save already holds, so an old farm is owed it too. Pass the farm as that seat sees it.
+ */
+export function owedChoices({ weapons, outfit }: Pick<Farm, "weapons" | "outfit">): readonly CraftedWeapon[] {
+  return CRAFTED.filter((weapon) => weapons[weapon] >= CHOICE_LEVEL && !specialsOf(weapon).some((id) => outfit.blueprints.includes(id)));
+}
+
+const isOwed = (farm: Pick<Farm, "weapons" | "outfit">, id: BlueprintId): boolean => owedChoices(farm).some((weapon) => weapon === BLUEPRINTS[id].holder);
+
+/** The free pick at the workbench: one of the two specials of a weapon this seat made to the level for it, owned like a bought one and fitted at once. */
+export function choose(world: World, player: Player, id: BlueprintId): World {
+  const { farm } = world;
+  const { holder } = BLUEPRINTS[id];
+  if (!isAtWorkbench(player) || !isOwed(farm, id)) return world;
+  const owned = { ...farm, outfit: { ...farm.outfit, blueprints: [...farm.outfit.blueprints, id] } };
+  return {
+    ...world,
+    farm: withFitted(owned, holder, id),
+    events: [...world.events, { type: "fitted", slot: player.slot, holder, blueprint: id }],
+  };
+}
+
+/** While a special can still be picked for free, the shop sells neither of the two, so nobody pays for it by mistake. */
 export function canBuyBlueprint(farm: Farm, id: BlueprintId): boolean {
-  return isShopOpen(farm.phase) && !owns(farm, id) && canPay(farm, BLUEPRINTS[id]);
+  return isShopOpen(farm.phase) && !owns(farm, id) && !isOwed(farm, id) && canPay(farm, BLUEPRINTS[id]);
 }
 
 /** Bought once, kept forever: a weapon's by the buyer's seat only, any other by the farm. A thing's first blueprint is fitted at once. */

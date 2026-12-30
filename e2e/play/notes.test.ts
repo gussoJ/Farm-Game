@@ -40,6 +40,19 @@ describe("play notes", () => {
     expect(notes.summary()).not.toContain("by enemy 1 ");
   });
 
+  it("takes the crops lost from the morning's report, so those trampled when both went down are counted too, and apart", () => {
+    const notes = createNotes(() => 0);
+    const morning = { ...night([]), phase: "morning", day: 2, book: { lastNight: null }, report: { eaten: 2, trampled: 3 } } as unknown as View;
+    notes.nightFalls(1, "swarm", 4);
+
+    notes.look(night([]), [{ type: "eaten", tile: 4 }], ME, 1);
+    expect(notes.nights()[0]?.cropsLost).toBe(1);
+    notes.look(morning, [], ME, 2);
+
+    expect(notes.nights()[0]).toMatchObject({ cropsLost: 5, trampled: 3 });
+    expect(notes.summary()).toContain("5 crops (3 trampled)");
+  });
+
   it("counts seconds with no enemy within 15 m", () => {
     const notes = createNotes(() => 0);
     notes.nightFalls(1, "swarm", 4);
@@ -55,7 +68,7 @@ describe("play notes", () => {
   it("writes down each night's stars when its morning comes, and on how many nights all three were earned", () => {
     const notes = createNotes(() => 0);
     const tally = { crops: 10, lost: 0, downs: 0, beaten: { slug: 6 }, byPlayers: 6, skilled: 2 };
-    const morning = (day: number, lastNight: typeof tally) => ({ phase: "morning", day, slugs: [], crows: [], beetles: [], spitters: [], tiles: [], book: { lastNight } }) as unknown as View;
+    const morning = (day: number, lastNight: typeof tally) => ({ phase: "morning", day, slugs: [], crows: [], beetles: [], spitters: [], tiles: [], book: { lastNight }, report: { eaten: 0, trampled: 0 } }) as unknown as View;
 
     notes.nightFalls(4, "raid", 3);
     notes.look(morning(5, tally), [], ME, 1);

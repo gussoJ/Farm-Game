@@ -5,6 +5,7 @@ import { type AnimatedModel, type Models, skinnedIn } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import { beetlePose, type EnemyPose, spitterPose } from "./enemyPose";
+import { stunFlash } from "./stunned";
 import type { BeetleState, SpitterState } from "./phase2";
 import { createThroatLights } from "./throatLights";
 
@@ -17,8 +18,9 @@ const STILL = 0.25;
 const FLASH = { seconds: 0.13, strength: 0.85 } as const;
 /** How far a hit shoves the picture, in meters for the hardest, and how quickly it comes back. */
 const JOLT = { meters: 0.3, rate: 9 } as const;
-/** A staggered enemy glows softly gold, pulsing this often a second. */
-const STAGGER_GLOW = { color: new Color(PALETTE.gold), strength: 0.35, pulses: 2.2 } as const;
+/** A staggered enemy flashes the cream of the warnings, this strongly, and lies this far over on its side, in radians. */
+const STAGGER_GLOW = { color: new Color(PALETTE.cream), strength: 0.4 } as const;
+const TIPPED = 0.55;
 /** The throat lights this warm before a spit. */
 const THROAT_GLOW = new Color(PALETTE.gold).lerp(new Color(PALETTE.carrot), 0.6).multiplyScalar(1.8);
 /** A pale sickly edge, so a dark spitter stands out from dark ground at night. It warms with the throat as the spit comes. */
@@ -136,12 +138,11 @@ function createBrute(kind: Kind, model: AnimatedModel, first: Pick<State, "x" | 
     const shove = jolt * JOLT.meters;
     const shake = pose.shiver * SHIVER;
     holder.position.set(at.x + Math.cos(joltAngle) * shove + (Math.random() - 0.5) * shake, pose.lift + thrown.height, at.z + Math.sin(joltAngle) * shove + (Math.random() - 0.5) * shake);
-    body.rotation.set(-pose.pitch, yaw, pose.wobble * 0.5 + pose.flip * Math.PI);
+    body.rotation.set(-pose.pitch, yaw, pose.wobble * 0.5 + pose.flip * Math.PI + pose.tip * TIPPED);
     body.scale.set(pose.wide, pose.tall, pose.long);
     uniforms.swell.value = pose.swell;
     uniforms.glow.value = throatGlow(pose.glow, clock);
-    const pulse = staggered * (0.6 + 0.4 * Math.sin(since * Math.PI * 2 * STAGGER_GLOW.pulses));
-    material.emissive.copy(STAGGER_GLOW.color).multiplyScalar(pulse * STAGGER_GLOW.strength).addScalar((flash / FLASH.seconds) * FLASH.strength);
+    material.emissive.copy(STAGGER_GLOW.color).multiplyScalar(staggered * stunFlash(since) * STAGGER_GLOW.strength).addScalar((flash / FLASH.seconds) * FLASH.strength);
   }
 
   function fall(seconds: number): void {

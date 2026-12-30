@@ -103,12 +103,14 @@ export const COMBAT_SOUNDS = named({
     ],
   },
   staggered: {
-    note: "A dizzy downward warble, like a cartoon bird circling a sore head. It is wide open.",
+    note: "One squeak like a stepped-on rubber toy, then a dizzy downward warble, like a cartoon bird circling a sore head. It is wide open.",
     level: -26,
     voices: 2,
     source: [
-      { wave: "triangle", pitch: [880, 660, 820, 600, 760, 520], attack: 0.01, hold: 0.4, fall: 0.3, gain: 0.8, vibrato: { hertz: 7, depth: 0.04 } },
-      ...chime(1568, 0, 0.2, 0.3),
+      { wave: "sine", pitch: [1300, 2500, 1700], attack: 0.006, hold: 0.03, fall: 0.07, gain: 1 },
+      { wave: "triangle", pitch: [2600, 5000, 3400], attack: 0.006, hold: 0.03, fall: 0.05, gain: 0.2 },
+      { wave: "triangle", pitch: [880, 660, 820, 600, 760, 520], at: 0.1, attack: 0.01, hold: 0.4, fall: 0.3, gain: 0.7, vibrato: { hertz: 7, depth: 0.04 } },
+      ...chime(1568, 0.1, 0.2, 0.25),
     ],
   },
   beetleKilled: {

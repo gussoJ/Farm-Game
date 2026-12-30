@@ -7,7 +7,7 @@ import { type DefenseId, distance, type GameEvent, nearest, type Player, type Po
 import { inStock } from "../../../shared/structures";
 import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { canMakeGadget } from "../../../shared/workshop";
+import { canMakeGadget, owedChoices } from "../../../shared/workshop";
 import { LAND_IDS } from "../../../shared/world";
 import { BUILD_NAMES, DISH_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
 import { GADGETS, suggestRecipe, underWay } from "../recipe";
@@ -102,7 +102,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
     return !self.carrying && stove ? line("cook", "E", "Take the dish off", spot(stove)) : null;
   },
   deliver: (_view, self) => (self.carrying?.cooked ? line("deliver", "E", "Put the dish in the crate", spot(KITCHEN.crate)) : null),
-  craft: (view) => (view.phase === "dusk" && canAfford(view, suggestRecipe(view)) ? line("craft", "E", "Make a weapon here", spot(WORKBENCH)) : null),
+  craft: (view) => (view.phase === "dusk" && owedChoices(view).length === 0 && canAfford(view, suggestRecipe(view)) ? line("craft", "E", "Make a weapon here", spot(WORKBENCH)) : null),
   build(view, _self, tool) {
     const item = BUILDABLES.find((each) => inStock(view, each) > 0 && (view.phase !== "night" || each === "wall"));
     if (!item) return null;
@@ -152,7 +152,7 @@ const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "delive
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
   if (view.phase === "morning") return null;
-  if (self.hp === 0) return learned.has("ping") ? null : line("ping", "F", "Call your partner for help");
+  if (self.hp === 0) return learned.has("ping") || view.players.every(({ hp }) => hp === 0) ? null : line("ping", "F", "Call your partner for help");
   const open = PRIORITY.filter((lesson) => !learned.has(lesson) && view.day >= (FROM_DAY[lesson] ?? 1));
   const fitting = isInAFight(view, self) ? IN_A_FIGHT : view.phase === "night" ? AT_NIGHT : PRIORITY;
   const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open.filter((lesson) => fitting.includes(lesson));

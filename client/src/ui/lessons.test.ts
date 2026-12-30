@@ -87,6 +87,12 @@ describe("dusk and night", () => {
     expect(lesson({ learned: everything(["craft"]), farm: dusk })).toMatchObject({ lesson: "craft", key: "E", at: WORKBENCH });
   });
 
+  test("does not say E makes a weapon while a special is still to pick there, since E is the pick's then", () => {
+    const owed = { ...dusk, weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 } };
+
+    expect(lesson({ learned: everything(["craft"]), farm: owed })).toBeNull();
+  });
+
   test("teaches shooting at the first enemy of the night", () => {
     const night = { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 8, z: 8 })] } as const;
     expect(lesson({ learned: everything(["shoot"]), farm: night, tool: "seeds" })).toMatchObject({ lesson: "shoot", key: "3" });
@@ -106,6 +112,8 @@ describe("dusk and night", () => {
   test("a downed player only learns to call for help", () => {
     expect(lesson({ learned: everything(["ping", "plant"]), self: { hp: 0 } })).toMatchObject({ lesson: "ping", key: "F" });
     expect(lesson({ learned: everything(["plant"]), self: { hp: 0 } })).toBeNull();
+    // With the partner down too there is nobody to call.
+    expect(lesson({ learned: everything(["ping", "plant"]), self: { hp: 0 }, partner: { hp: 0 } })).toBeNull();
   });
 
   test("teaches placing what the farm has built but not placed", () => {

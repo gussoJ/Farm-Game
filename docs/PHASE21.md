@@ -38,7 +38,7 @@ Today a pair is close to immortal. The play script's runs of 2026-12-26 lost 0, 
 * The blunderbuss's throw is a real step back: fired at a pest in the face it buys room, fired with a wall behind it does not. Phase 4's spring stock stays the bigger and safer one (2.5 m, and nothing can hurt during it).
 * A burst that throws a pack 2 m scatters it. That is the mortar's new job beside its damage: break up what is coming, or blow eaters off a plot.
 * **The screen shakes** with the blunderbuss, a mortar burst nearby, a beetle's slam and any hit taken, each a little differently. The settings get one switch, "Screen shake", on by default; "reduce motion" turns it off.
-* Recoil lives in `shared/` beside the kick that is there, so the client predicts its own step back. Armor, staggers and what a beetle can be pushed off are as today: a charging beetle is still moved only by a burst.
+* Recoil lives in `shared/` beside the kick that is there, so the client predicts its own step back. Armor and staggers are as today, and nothing pushes a beetle, charging or not, as today (this line first said that a burst did; it never has).
 * `docs/PHASE19.md` doubles every shove on the moon. Its table quotes phase 4's home values; the moon's follow these new ones by the same factor.
 
 ## 4. Every weapon is seen firing and reloading
@@ -63,7 +63,7 @@ Today a second and third crafting raise damage and take 0.05 s off the wait. New
 |---|---|---|
 | Carrot Crossbow | 0.65, 0.6, 0.55 s | 0.65, 0.55, 0.45 s |
 | Tomato Mortar | 1.4, 1.3, 1.2 s | 1.4, 1.2, 1.0 s |
-| Blunderbuss | 1.1, 1.1, 1.1 s | 1.1, 0.95, 0.8 s |
+| Blunderbuss | 1.1, 1.1, 1.1 s | 1.1, 0.95, 0.9 s (planned 0.8; section 10) |
 
 * **Level 2 comes with a choice.** The player who crafts a weapon to level 2 picks one of its two specials at the workbench, free, and owns it. The specials are phase 4's blueprints: twin bolts or barbed for the crossbow; sticky or triple (three small shells in a row, the owner's own example) for the mortar; slug shot or spring stock for the blunderbuss. The other can still be bought in the shop, and which one is fitted is changed for free each morning, as now. A player who already owns one of the two has made the choice by buying it.
 * **Level 3** keeps the extra it has today (the bolt's ricochet, the mortar's pulp, the blunderbuss's stagger up close).
@@ -105,3 +105,50 @@ A staggered pest stands still for 1.8 s and takes a kick (`POISE.stagger`, `FINI
 * **Knockback that pushes a pest through a wall or a fence,** or a player off open land: a throw stops at the first solid thing.
 
 It costs two draw calls: the rings over crops and the rings and stars of stunned pests, one batch each.
+
+## 10. Decided while building
+
+Every number below is in `shared/tuning.ts`.
+
+**Danger**
+
+* **All four moves of section 1 are in, at their most** (2026-12-29): hunters rise from round 5 to 17 (`BOLD_RISE`, `FINAL_BOLD`), the safe time after a hit is 0.3 s (`HIT.safeTicks` 6), a finishing blow gives 5 health (`FINISH.hp`), a lunge takes 55 and a dive 30. Each is a commit of its own and can be taken back alone.
+* **Danger was measured on the wrong pair at first.** The simulated pair stood still while it shot and read 160 health a night. The critic measured a pair that keeps moving, as a person does: 77, no more than on phase 5, which the owner called immortal. The average pair of `e2e/play/headless.ts` and of the play script now strafes, backs off and notices each attack once.
+* **What the moving average pair reads** (200 farms, ordinary nights; phase 5's rules, then today's): health lost a night over rounds 5 to 20, 86 and 83; someone down at rounds 9 to 11, 17% and 22.5% of nights; at rounds 18 to 20, 30% and 34%. So **the band is met for going down and missed for health** (it asks 100 to 200). The harder shoves and quicker guns make the pair stronger, and the four moves win that back. The health line of `e2e/play/band.test.ts` is marked as failing, not loosened.
+* **Why, and what would help.** It depends on the kind of night: pincer 173 health, hunt 85, raid 81, swarm 43, siege 28, and 37% of nights cost nothing at all. A lunge of 65 would read 100 only on paper. The lever is the gentle kinds of night, and a slug that leaps at a player through a wall or a fence between them (it is stopped, and the pair behind a walled gate loses nothing). Both are for the owner to decide after playing.
+* **Two lunges put a fresh player down** (55; at 49 they do not). A clumsy pair is down on 45% of all nights from round 5 to 12, inside the limit of every second night, and on 51% of ordinary ones. If it feels too sudden, 49 is the number to go back to.
+* A hit remembers whose attack it was, so one attack never hits the same player twice. It is neither saved nor sent.
+* Crops trampled when both are down and those the Queen takes are counted now. The average pair loses 3.6 crops a night over the first ten rounds (the band is 2 to 5).
+
+**Seen and felt, from the critic**
+
+* **Every pest was drawn facing right** until this phase (`client/src/game.ts` gave every enemy the angle 0), so a beetle's lane could point away from its charge. They now face, and warn, the way they go.
+* Whoever goes down reads what got them, and so does the partner. A hit taken shows a red edge on the side it came from. The bench and the level-up sign say what a level makes better, worked out from the numbers.
+* The boot stands only over the nearest stunned pest this player can still reach before it wakes. A thrown thief's damage number and stun marks wait until it lands.
+
+**Stealing and knockback**
+
+* The boot kills a slug outright, so it throws nothing; on an eating slug it still bursts the ring.
+* A meal that starts on a new crop after the old one was eaten from under the slug starts from nothing, so every ring can be answered.
+* A burst's shove falls in a straight line from 2 m in the middle to 0.6 m at its edge. The blunderbuss throws what its seeds find within 3 m, once a pull.
+* A sticky shell clings from 1.5 m, not 1.2, and its burst shoves its own host 0.6 m, not 2 m: otherwise the partner's bolt or the shell before shoved the host out of the next one's reach.
+* **A thief off the screen** gets a red, beating arrow at the screen's edge, since its ring cannot be seen from there.
+
+**Levels**
+
+* Damage came down where a quicker wait killed more than a fifth quicker than in phase 5: the crossbow's bolt does 12.5 at level 3 (it was 14), the mortar's 14.5 at level 2 (it was 16), and the blunderbuss's level 3 keeps level 2's 36 a pull and waits 0.9 s, not 0.8 s.
+* A free pick is read from the save, not stored: a weapon at level 2 or 3 whose seat owns neither special is owed one. The shop sells neither until the pick is made. The sign has no close button; walking away hides it and it comes back.
+
+**The patch of 2026-12-30** (from the second critic's points)
+
+* When nobody is left standing, the night waits 2 s (`LAST_FALL_SECONDS`) with everything that attacks standing still, so both players read what got them. The costs are as before, and a save made in those seconds is already the coming morning.
+* A slug hit at its crop is thrown 2.5 m (`STEALING.knock`, it was 1.5) and lies dazed, 1.4 s from the hit (`STEALING.dazeSeconds`), before it crawls on. Dazed is not stunned. In 32 simulated nights the thrown slugs that ate again within 1.5 s went from a third to none; crops and health lost did not change over 200 farms.
+* Of stunned pests lying together only the nearest that can be kicked has the ring and the boot, the others small stars. A new pest's card stands in the top left corner.
+
+**Known and left**
+
+* In a heap of stunned pests the ring can jump to another one once the nearest cannot be reached any more; a second first-time card takes the first one's place without a slide.
+* On about one walled night in sixty a spitter stands idle outside a closed gate for 6 to 18 s: it waits for slugs to open it, and the harder shoves keep throwing them off. Smallest rule: a rested spitter that a wall holds spits from where it stands.
+* A turn made just after a blunderbuss shot can still pull the player back a little on a slow line.
+* The blunderbuss's level 3 is only 0.05 s quicker than its level 2.
+* The crossbow's string and the Seed Shooter's slide are small from the game's height.

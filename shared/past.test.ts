@@ -5,9 +5,10 @@ import { movePlayers } from "./movement";
 import { hurtPlayers, noteSeen } from "./past";
 import { flyShots } from "./shots";
 import type { Hazard, Player, Shot, World } from "./state";
-import { aSlug, playerIn, testWorld } from "./testWorld";
+import { stepWorld } from "./simulation";
+import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { FENCE_LINE } from "./world";
-import { HIT, LAG, PERFECT, PLAYER_MAX_HP, ROLL, SHOOTER, TICK_HZ } from "./tuning";
+import { HIT, LAG, LEAP, PERFECT, PLAYER_MAX_HP, ROLL, SHOOTER, SLUG, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const SPOT = { x: 3, z: -5 } as const;
@@ -20,7 +21,7 @@ function tick(world: World, hazards: readonly Hazard[] = []): World {
 }
 
 describe("being hit", () => {
-  test("takes health, says from where, and knocks the player 0.6 m away over a few ticks", () => {
+  test("takes health, says from where, and knocks the player a meter away over a few ticks", () => {
     const hit = tick(night(), [{ ...HAZARD, angle: Math.PI / 2 }]);
 
     expect(playerIn(hit, 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
@@ -32,12 +33,13 @@ describe("being hit", () => {
     expect(playerIn(after, 0).z - SPOT.z).toBeCloseTo(HIT.knock);
   });
 
-  test("nothing else can hit for half a second after", () => {
+  test("nothing else can hit for a moment after, and then another enemy can", () => {
+    const another = (world: World): Hazard => ({ ...HAZARD, ...playerIn(world, 0), by: 8 });
     let world = tick(night(), [HAZARD]);
-    for (let each = 1; each < HIT.safeTicks; each += 1) world = tick(world, [{ ...HAZARD, ...playerIn(world, 0) }]);
+    for (let each = 1; each < HIT.safeTicks; each += 1) world = tick(world, [another(world)]);
     expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
 
-    world = tick(world, [{ ...HAZARD, ...playerIn(world, 0) }]);
+    world = tick(world, [another(world)]);
     expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - 2 * HAZARD.damage);
   });
 
@@ -55,6 +57,59 @@ describe("being hit", () => {
 
     expect(playerIn(hit, 0).hp).toBe(0);
     expect(hit.events.map(({ type }) => type)).toEqual(["hurt", "downed"]);
+  });
+});
+
+describe("one attack", () => {
+  const LONG = 3 * HIT.safeTicks;
+  /** An attack that goes on for `ticks`, always right on the first player. */
+  function attacked(start: World, ticks: number): World {
+    let world = start;
+    for (let each = 0; each < ticks; each += 1) world = tick(world, [{ ...HAZARD, ...playerIn(world, 0) }]);
+    return world;
+  }
+
+  for (const lag of [0, 3]) {
+    test(`never hits the same player twice, however long it lasts, with ${lag} ticks of lag`, () => {
+      expect(playerIn(attacked(night({ lag, lagWanted: lag }), LONG), 0).hp).toBe(PLAYER_MAX_HP - HAZARD.damage);
+    });
+  }
+
+  test("hits each player it reaches", () => {
+    const both = night();
+    const beside = { ...both, players: both.players.map((each) => ({ ...each, ...SPOT })) };
+
+    const after = tick(beside, [HAZARD]);
+
+    expect(after.players.map(({ hp }) => hp)).toEqual([PLAYER_MAX_HP - HAZARD.damage, PLAYER_MAX_HP - HAZARD.damage]);
+  });
+
+  test("is over once the enemy stops, so its next one hits again", () => {
+    let world = attacked(night(), LONG);
+
+    world = attacked(tick(world), 1);
+
+    expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - 2 * HAZARD.damage);
+  });
+
+  test("that hit a player earns them nothing for dodging the rest of it", () => {
+    const hit = attacked(night({ stamina: 50 }), HIT.safeTicks);
+    const rolling = applyAction(hit, 0, { type: "roll", x: 1, z: 0, seq: 1 });
+
+    const after = attacked(rolling, 3);
+
+    expect(after.events.map(({ type }) => type)).not.toContain("perfectDodge");
+  });
+
+  test("a leap at a player with their back to the fence is one hit, though it lasts longer than the safe time", () => {
+    const spot = { x: FENCE_LINE.east - 1, z: 0 };
+    const slug = aSlug({ x: spot.x - 1.5, z: 0, temper: "bold", act: "lunge", angle: 0 });
+    let world = testWorld({ farm: { ...QUIET_NIGHT, slugs: [slug] }, one: spot, two: { x: -11, z: 11 } });
+
+    for (let each = 0; each < LEAP.seconds * TICK_HZ + 2; each += 1) world = stepWorld(world, TICK);
+
+    expect(LEAP.seconds * TICK_HZ).toBeGreaterThan(HIT.safeTicks);
+    expect(playerIn(world, 0).hp).toBe(PLAYER_MAX_HP - SLUG.lungeDamage);
   });
 });
 

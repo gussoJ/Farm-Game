@@ -58,7 +58,7 @@
 #note {
   padding-left: 12px;
 }
-/* A finishing blow lasts as long as the stagger: gold, larger, and beating, so it reads as now. */
+/* The boot on a stunned pest lasts as long as the stagger: gold, larger, and beating, so it reads as now. */
 #prompt[data-kind="now"] {
   font-size: 1.25rem;
   color: #3a1d0c;
@@ -635,6 +635,12 @@
 #recipes .aside {
   padding-right: 12px;
 }
+#bench-better {
+  color: var(--gold);
+}
+#bench-better:empty {
+  display: none;
+}
 /* The long story waits behind a small question mark. */
 .more {
   min-height: 0;
@@ -732,4 +738,138 @@
   width: 0.75rem;
   height: 0.75rem;
   background: url("/assets/icons/quality-golden.png") center / contain no-repeat;
+}
+
+/* The free special of a weapon made to level 2: one sign, two cards side by side, one button. ui/specialChoice.ts */
+#special-choice {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 24px 20px;
+  animation: choice-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes choice-rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+#choice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+#choice-title img {
+  width: 40px;
+  height: 40px;
+}
+.choice-terms {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--gold);
+}
+#choice-cards {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+/* A card is the enamel the other way round, like the order card: the one thing here that is picked up. */
+#choice-cards button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: min(13.5rem, 40vw);
+  height: 100%;
+  padding: 12px 12px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow:
+    inset 0 0 0 3px var(--cream),
+    inset 0 0 0 5px var(--plate-edge),
+    0 6px 0 var(--enamel-deep);
+  transition:
+    translate var(--settle),
+    box-shadow var(--settle),
+    opacity var(--settle);
+}
+#choice-cards button:hover {
+  background: #fff7e6;
+}
+#choice-cards img {
+  width: 112px;
+  height: 112px;
+  transition: rotate var(--settle), scale var(--settle);
+}
+#choice-cards .special-name {
+  font: 800 1.1875rem/1.15 var(--lettering);
+}
+/* Room for two lines, so the sign is the same size for every weapon. */
+#choice-cards .special-does {
+  min-height: 2.6em;
+  font: 600 0.9375rem/1.3 "Figtree", sans-serif;
+  text-wrap: balance;
+}
+/* Looked at: it lifts and wears the gold ring the chosen recipe has; the other steps back. */
+#choice-cards button[aria-pressed="true"] {
+  translate: 0 -8px;
+  box-shadow:
+    inset 0 0 0 3px var(--cream),
+    inset 0 0 0 7px var(--gold),
+    0 14px 0 var(--enamel-deep);
+}
+#choice-cards button[aria-pressed="true"] img {
+  rotate: -4deg;
+  scale: 1.08;
+}
+/* Gold says "looked at" here, so the keyboard's own ring is cream. */
+#choice-cards button:focus-visible {
+  outline-color: var(--cream);
+}
+#special-choice.looking #choice-cards button[aria-pressed="false"]:not(:hover, :focus-visible) {
+  opacity: 0.7;
+}
+.choice-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  margin-top: 8px;
+}
+#choice-take {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 13.5rem;
+  justify-content: center;
+}
+#choice-take:disabled kbd {
+  opacity: 0.6;
+}
+/* A short window, such as 1280 by 720 zoomed to 200%: smaller pictures and closer lines, so the whole sign fits under the settings gear. */
+@media (max-height: 30em) {
+  #special-choice {
+    gap: 4px;
+    padding: 8px 16px 12px;
+  }
+  #choice-title img {
+    width: 28px;
+    height: 28px;
+  }
+  #choice-cards {
+    margin-top: 4px;
+  }
+  #choice-cards button {
+    padding: 8px 12px 10px;
+  }
+  #choice-cards img {
+    width: 56px;
+    height: 56px;
+  }
+  .choice-foot {
+    margin-top: 4px;
+  }
 }

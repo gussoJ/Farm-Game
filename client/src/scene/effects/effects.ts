@@ -1,4 +1,4 @@
-import { type BufferGeometry, Group, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry } from "three";
+import { type BufferGeometry, Group, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry, Vector3 } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Point, Pot } from "../../../../shared/state";
 import type { Models } from "../../art/models";
@@ -12,7 +12,7 @@ import { createFlights } from "./flights";
 import { createMuzzleFlashes } from "./muzzle";
 import { createNumbers } from "./numbers";
 import { createParticles } from "./particles";
-import { createReactions, type Surroundings } from "./reactions";
+import { createReactions, overBody, SLUG_MIDDLE, type Surroundings } from "./reactions";
 import { createReviveRings, type Downed } from "./rings";
 
 const SOLID_PIECES = 480;
@@ -20,6 +20,8 @@ const SOLID_PIECES = 480;
 const STAINS = 16;
 const GLOWING_PIECES = 160;
 const PUFF_PIECES = 80;
+/** A thief lands under its stars and its boot mark, so its number comes up next to them. In meters. */
+const BESIDE = new Vector3(0.95, 0, 0);
 /** Bursts per second off a crop being eaten, and off the board while chopping. */
 const NIBBLES = 3;
 const CHOPS = 5;
@@ -34,6 +36,8 @@ interface Moment {
 interface Options extends Surroundings {
   readonly models: Models;
   readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
+  /** Where a slug or crow is that was just thrown off its crop, or null for one that is not in the air. */
+  readonly aloftAt: (id: number) => Point | null;
   readonly canShake: () => boolean;
   readonly canFreeze: () => boolean;
 }
@@ -66,14 +70,17 @@ function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: numbe
 }
 
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
-export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, canShake, canFreeze }: Options) {
+export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, aloftAt, ownSpot, canShake, canFreeze }: Options) {
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
   // Solid and shaded like cartoon clouds, so overlapping puffs make one billow instead of see-through balls. They fade by shrinking.
   const puffs = createParticles(wisp(), toonMaterial(), PUFF_PIECES);
   const glowing = createParticles(new OctahedronGeometry(1, 0), new MeshBasicMaterial(loose), GLOWING_PIECES);
-  const numbers = createNumbers();
+  const numbers = createNumbers((pest) => {
+    const at = aloftAt(pest);
+    return at && overBody(crowAt(pest) ?? new Vector3(at.x, SLUG_MIDDLE, at.z)).add(BESIDE);
+  });
   const flashes = createMuzzleFlashes(muzzle);
   const rings = createReviveRings();
   const stains = createDecals(splat(), STAINS);
@@ -86,7 +93,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const group = new Group();
   group.add(stains.mesh, solid.mesh, puffs.mesh, glowing.mesh, numbers.mesh, rings.group, ...flashes.meshes, ...flights.meshes);
   const reactions = createReactions({
-    ...{ solid, puffs, glowing, numbers, flashes, flights, stains, shake, hands, muzzle, turretMuzzle, crowAt },
+    ...{ solid, puffs, glowing, numbers, flashes, flights, stains, shake, hands, muzzle, turretMuzzle, crowAt, ownSpot },
     freeze: () => {
       hitStop.start();
     },
@@ -95,7 +102,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const hold = (seconds: number): void => {
     hitStop.start(seconds);
   };
-  const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, hold });
+  const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, ownSpot, hold });
 
   return {
     ...reactions,

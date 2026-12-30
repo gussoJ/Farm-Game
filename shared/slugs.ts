@@ -1,4 +1,5 @@
 import { along, angleTo, twistOf, loseCrop, type Moved, moveToward, pushed, wayOut } from "./enemies";
+import { tileAt } from "./field";
 import { edibleTiles } from "./soil";
 import { slugSpeed } from "./phases";
 import { nearestByRoute, routeTo } from "./route";
@@ -142,9 +143,12 @@ const crawl: ActStep = (moved, slug, scene, seconds) => {
   return anyone ? crawlTo(moved, slug, anyone.route.next, seconds) : withSlug(moved, slug);
 };
 
+const isOnCrop = (farm: Farm, slug: Slug): boolean => edibleTiles(farm).some(({ tile }) => tile === tileAt(slug));
+
 const eat: ActStep = (moved, slug, _scene, seconds) => {
   const meal = mealOf(moved.farm, slug);
-  if (!meal || meal.route.length > 0.01) return withSlug(moved, become(slug, "crawl"));
+  // A crop eaten from under it is no head start on the next one: only a shove off a crop still there keeps the meal.
+  if (!meal || meal.route.length > 0.01) return withSlug(moved, become(slug, "crawl", isOnCrop(moved.farm, slug) ? {} : { meal: 0 }));
   const eaten = slug.meal + seconds;
   if (eaten < SLUG.eatSeconds) return withSlug(moved, { ...slug, meal: eaten });
   return loseCrop(withSlug(moved, become(slug, "leave", { meal: 0, full: true })), meal.goal.tile);

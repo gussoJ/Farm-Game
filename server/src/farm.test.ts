@@ -10,9 +10,11 @@ import {
   type ServerMessage,
 } from "../../shared/protocol";
 import {
+  BOTH_DOWN_CROPS_LOST,
   HEARTBEAT_MS,
   IDLE_LIMIT_MS,
   JOIN_LIMIT_MS,
+  LAST_FALL_SECONDS,
   MAX_MESSAGES_PER_SECOND,
   NOTICE_BOARD,
   PLAYER_RADIUS,
@@ -187,6 +189,52 @@ test("dropping out while downed does not heal a player who comes straight back",
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   expect(welcome.view.players.find((player) => player.slot === 0)?.hp).toBe(0);
+});
+
+describe("in the moment after the last player fell", () => {
+  /** Both down on a night with a field of crops, the tick after the second fell. */
+  function bothFall(): { readonly players: readonly FakeConnection[]; readonly server: { world: World }; readonly crops: (tiles: World["farm"]["tiles"]) => number } {
+    const players = [join("ann"), join("bob")];
+    const server = farm as unknown as { world: World };
+    const tiles = server.world.farm.tiles.map((tile) => ({ ...tile, crop: "carrot" as const, overgrown: false }));
+    server.world = { ...server.world, farm: { ...server.world.farm, phase: "night", secondsLeft: 60, slugsToCome: 0, tiles }, players: server.world.players.map((player) => ({ ...player, hp: 0 })) };
+    vi.advanceTimersByTime(100);
+    return { players, server, crops: (of) => of.filter(({ crop }) => crop).length };
+  }
+
+  test("the night goes on for that moment, and then both get the morning", () => {
+    const { players, server } = bothFall();
+    const [ann] = players;
+
+    expect(server.world.farm.phase).toBe("night");
+    vi.advanceTimersByTime(LAST_FALL_SECONDS * 1000 + 100);
+
+    expect(server.world.farm.phase).toBe("morning");
+    expect(ann && snapshots(ann).some(({ header }) => header?.phase === "morning")).toBe(true);
+  });
+
+  test("leaving, and a server that restarts then, still ends the night at its usual cost, counted in the book", async () => {
+    const { players, server, crops } = bothFall();
+    const before = crops(server.world.farm.tiles);
+    for (const player of players) leave(player);
+
+    farm = await boot();
+    join("ann", false);
+
+    const { farm: morning } = (farm as unknown as { world: World }).world;
+    expect(morning).toMatchObject({ phase: "morning", day: 2, report: { trampled: BOTH_DOWN_CROPS_LOST }, book: { nights: 1 } });
+    expect(crops(morning.tiles)).toBe(before - BOTH_DOWN_CROPS_LOST);
+  });
+
+  test("the one who stays gets the morning when the partner leaves", () => {
+    const { players, server } = bothFall();
+    const [, bob] = players;
+    if (bob) leave(bob);
+
+    vi.advanceTimersByTime(LAST_FALL_SECONDS * 1000 + 100);
+
+    expect(server.world.farm).toMatchObject({ phase: "morning", day: 2 });
+  });
 });
 
 describe("a player who drops out with a dish in hand", () => {

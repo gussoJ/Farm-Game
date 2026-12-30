@@ -258,7 +258,10 @@ function startWaiting(player: Player, due: number, solids: readonly Box[], puddl
   const ahead = stepTick(player, solids, puddles, calm, boots);
   // Part of the tick's way, stopping at solids: straight across would cut a corner the whole tick goes round.
   const { x, z } = slide(player, { x: (ahead.x - player.x) * due, z: (ahead.z - player.z) * due }, solids);
-  return begin({ ...player, x, z, queued: rest }, next);
+  // The part of a push this part of the tick used is spent, or a key pressed mid-push would push further.
+  const pushed = knockStep(player);
+  const knock = { x: player.knock.x - pushed.x * due, z: player.knock.z - pushed.z * due };
+  return begin({ ...player, x, z, knock, queued: rest }, next);
 }
 
 /** Parts of a tick are kept in millionths, so sums like a third plus two thirds come out whole on both sides. */
@@ -326,8 +329,8 @@ function startLate(world: World, player: Player, move: Move & { readonly after: 
     then.slot === player.slot && (then.moveSeq === player.moveSeq ? then.moveTicks <= back : then.queued.some(({ seq }) => seq === player.moveSeq));
   const index = trail.findIndex((players) => players.some(isBefore));
   const was = trail[index]?.find(isBefore);
-  // A hit since then is not played again.
-  if (!was || was.hp !== player.hp) return null;
+  // A hit since then is not played again, nor a shot's kick: the replay would take the step back away.
+  if (!was || was.hp !== player.hp || (player.cooldown > was.cooldown && !isUnpushed(player))) return null;
   const ways = [enqueue({ ...player, ...movementOf(was) }, move)];
   // Moves arrive through actions, where the farm is already this seat's.
   const step = (from: Player) => stepPlayer(from, solids, puddlesOf(world.farm.patches), isCalm(world.farm), world.farm.outfit.worn.boots);
@@ -360,6 +363,8 @@ function timed(world: World, player: Player, move: Move, solids: readonly Box[])
   if (late <= 0) return { player: enqueue(player, move), trail };
   return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move), trail };
 }
+
+const isUnpushed = ({ knock }: Player): boolean => knock.x === 0 && knock.z === 0;
 
 /** Not moving and not about to. */
 function isStill({ input, velocity, knock, roll, queued }: Player): boolean {

@@ -1,5 +1,5 @@
 import { isSafe, rollStage } from "./movement";
-import { distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type World } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type Struck, type World } from "./state";
 import { HIT, LAG, PERFECT, PLAYER_RADIUS, ROLL, STAMINA, TICK_HZ } from "./tuning";
 
 /**
@@ -48,10 +48,6 @@ function hurt(player: Player, hazard: Hazard): Player {
 }
 
 /**
- * Call once every tick of the night, after enemies have moved, with the places that hurt in this tick (often none).
- * Remembers the tick, and hurts each player with the hazards of the tick their screen shows now.
- */
-/**
  * A dodge begun at most PERFECT.before before a hit it escaped, as the player saw it, is perfect: stamina back and a
  * stronger next shot. Once per dodge, since the stronger shot is still waiting.
  */
@@ -62,11 +58,20 @@ function dodged(player: Player): Player | null {
   return { ...player, stamina: Math.min(STAMINA.max, player.stamina + PERFECT.stamina), empowered: PERFECT.seconds };
 }
 
+/**
+ * Call once every tick of the night, after enemies have moved, with the places that hurt in this tick (often none).
+ * Remembers the tick, and hurts each player with the hazards of the tick their screen shows now.
+ */
 export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
   const past = [{ enemies: placesOf(world.farm), hazards }, ...(world.past ?? [])].slice(0, LAG.most + 1);
   const events: GameEvent[] = [];
+  const struck: Struck[] = [];
   const players = mapChanged(world.players, (player) => {
-    const seen = past[lagTicks(player)]?.hazards ?? [];
+    const now = past[lagTicks(player)]?.hazards ?? [];
+    // An attack is over once its enemy hurts nothing for a tick, so that enemy's next one can hit again.
+    const before = (world.struck ?? []).filter(({ slot, by }) => slot === player.slot && now.some((each) => each.by === by));
+    struck.push(...before);
+    const seen = now.filter(({ by }) => !before.some((each) => each.by === by));
     // A dodge carries the player away, so whether it escaped something counts from where it began.
     const rolled = ROLL.steps.slice(0, rollStage(player)).reduce((sum, step) => sum + step, 0);
     if (isSafe(player) && seen.some((each) => distance(each, player) <= each.radius + PLAYER_RADIUS + rolled)) {
@@ -78,9 +83,10 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
     if (!hazard || isSafe(player)) return player;
     const { slot, x, z } = player;
     const after = hurt(player, hazard);
+    struck.push({ slot, by: hazard.by });
     events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, x, z });
     if (after.hp === 0) events.push({ type: "downed", slot });
     return after;
   });
-  return { ...world, past, players, events: events.length > 0 ? [...world.events, ...events] : world.events };
+  return { ...world, past, struck, players, events: events.length > 0 ? [...world.events, ...events] : world.events };
 }

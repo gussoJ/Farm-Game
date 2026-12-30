@@ -8,6 +8,8 @@ import { placePointer } from "./pointers";
 const MARGIN = 56;
 /** How far an arrow stays from the signs, in pixels. About half its own size. */
 const CLEARANCE = 36;
+/** The same two for an arrow that has to be noticed, which is drawn bigger. */
+const URGENT_ROOM = 64;
 /** How finely an arrow looks for a free spot, along each line it can take. */
 const STEPS = 40;
 /** Signs move rarely, and measuring them is slow. In milliseconds. */
@@ -32,6 +34,13 @@ export interface Covered {
 const isUnder = ({ x, y }: Pixel, signs: readonly Covered[], gap: number): boolean =>
   signs.some(({ left, top, right, bottom }) => x > left - gap && x < right + gap && y > top - gap && y < bottom + gap);
 
+const closestTo = (goal: Pixel, spots: readonly Pixel[]): Pixel => {
+  const gap = ({ x, y }: Pixel) => Math.hypot(x - goal.x, y - goal.y);
+  return spots.reduce((closest, each) => (gap(each) < gap(closest) ? each : closest), spots[0] ?? goal);
+};
+
+const degrees = (dx: number, dy: number): number => (Math.atan2(dy, dx) * 180) / Math.PI;
+
 /** Spots all along the window's edge. */
 function edgeSpots(width: number, height: number, margin: number): readonly Pixel[] {
   return Array.from({ length: STEPS + 1 }, (_, step) => step / STEPS).flatMap((share) => {
@@ -55,12 +64,25 @@ export function pointTo(at: Pixel, width: number, height: number, signs: readonl
   const margin = Math.max(MARGIN, room);
   const edge = Math.min(1, (width / 2 - margin) / Math.abs(dx), (height / 2 - margin) / Math.abs(dy));
   const best = spot(edge);
-  const turn = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const turn = degrees(dx, dy);
   if (!isUnder(best, signs, room)) return { ...best, turn };
   const inward = Array.from({ length: STEPS }, (_, step) => spot(edge * (1 - step / STEPS)));
   const free = [...inward, ...edgeSpots(width, height, margin)].filter((each) => !isUnder(each, signs, room));
-  const gap = ({ x, y }: Pixel) => Math.hypot(x - best.x, y - best.y);
-  return { ...free.reduce((closest, each) => (gap(each) < gap(closest) ? each : closest), free[0] ?? best), turn };
+  return { ...closestTo(best, free), turn };
+}
+
+/**
+ * Where to put an arrow that has to be noticed: always at the window's edge, beside a sign rather than in from it.
+ * It points from where it sits, so one that was pushed aside still points at `at`.
+ */
+export function edgeArrow(at: Pixel, width: number, height: number, signs: readonly Covered[]): Pointer {
+  const dx = at.x - width / 2;
+  const dy = at.y - height / 2;
+  const share = Math.min((width / 2 - URGENT_ROOM) / Math.abs(dx), (height / 2 - URGENT_ROOM) / Math.abs(dy));
+  const best: Pixel = { x: width / 2 + dx * share, y: height / 2 + dy * share };
+  const free = [best, ...edgeSpots(width, height, URGENT_ROOM)].filter((each) => !isUnder(each, signs, URGENT_ROOM));
+  const spot = closestTo(best, free);
+  return { ...spot, turn: degrees(at.x - spot.x, at.y - spot.y) };
 }
 
 /** Where the signs are right now. `more` adds signs that only some arrows have to avoid. */

@@ -2,7 +2,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
-import { escape } from "./danger";
 import { dayJob, type Job, shop, shopForSelf } from "./day";
 import { type Eyes, watch } from "./eyes";
 import { createHands, type Hands, sleep } from "./hands";
@@ -154,7 +153,7 @@ async function work(who: Player, next: Job, last: Done): Promise<Done> {
   const view = who.eyes.view();
   const before = Date.now();
   if (view) await next.act(who.hands, view);
-  await sleep(LOOK_MS * 2);
+  await who.hands.rest(LOOK_MS * 2);
   const slot = who.eyes.me()?.slot;
   // Anything the game said this player did counts as the deed working.
   const worked = who.eyes.events(before).some(({ event }) => "slot" in event && event.slot === slot);
@@ -163,14 +162,10 @@ async function work(who: Player, next: Job, last: Done): Promise<Done> {
   return { key: next.key, tries, acted: true };
 }
 
-/** Steps or rolls out of a lane it noticed, after a reaction. True if it dodged. */
-async function dodge(who: Player, options: Options): Promise<boolean> {
-  const { eyes, hands, dice } = who;
-  const view = eyes.view();
-  const me = eyes.me();
-  const way = view && me ? escape(view, me) : null;
-  if (!way || dice() > SKILLS[options.skill].notices) return false;
-  await hands.reaction();
+/** Steps or rolls out of an attack it knows of. True if it dodged. */
+async function dodge({ eyes, hands, dice }: Player, options: Options): Promise<boolean> {
+  const way = hands.danger();
+  if (!way) return false;
   await hands.walk(way);
   if (dice() < SKILLS[options.skill].rolls && (eyes.me()?.stamina ?? 0) > ROLL_STAMINA) await hands.key("Space");
   await sleep(350);

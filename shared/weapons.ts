@@ -7,6 +7,7 @@ import {
   type Gun,
   mapChanged,
   type Player,
+  type Point,
   seatFarm,
   type Shot,
   type Slot,
@@ -77,7 +78,8 @@ export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const { damage, cooldown } = level;
   const extra = { splash: 0, slowSeconds: 0, ricochet: 0, pulp: 0, staggersWithin: 0, ...level };
   const { splash, slowSeconds, ricochet, pulp, staggersWithin } = extra;
-  return refitted({ damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow" }, weapon, farm);
+  const blast = weapon === "blunderbuss" && { blastWithin: BLUNDERBUSS.blastReach };
+  return refitted({ damage, cooldown, splash, slowSeconds, ricochet, pulp, staggersWithin, poise, armored, pierces: weapon === "crossbow", ...blast }, weapon, farm);
 }
 
 /** Shots left for a weapon. The Seed Shooter never runs dry, so a pair can always fight. */
@@ -158,10 +160,22 @@ function shotsFrom(farm: Arsenal, player: Player, weapon: Weapon, gun: Gun): rea
   });
 }
 
-/** After a perfect dodge the next shot hits twice as hard. The blunderbuss kicks; with the spring stock its move throws instead. */
+/** Meters a shot throws its shooter back. The Seed Shooter has none, and a spring stock's own move throws instead. */
+export function recoilOf(farm: Fittings, weapon: Weapon): number {
+  if (weapon === "shooter" || isSprung(farm, weapon)) return 0;
+  return { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[weapon].kick;
+}
+
+/** The step back from a shot along `angle`, as a knock: the server adds it, and the client shows its own at once. */
+export function recoil(farm: Fittings, weapon: Weapon, angle: number): Point {
+  const meters = recoilOf(farm, weapon);
+  return meters === 0 ? { x: 0, z: 0 } : { x: -Math.cos(angle) * meters, z: -Math.sin(angle) * meters };
+}
+
+/** After a perfect dodge the next shot hits twice as hard. Every crafted weapon throws its shooter back a little, the blunderbuss a lot. */
 function fired(player: Player, weapon: Weapon, gun: Gun, farm: Fittings): Player {
-  const kick = weapon === "blunderbuss" && !isSprung(farm, weapon) ? BLUNDERBUSS.kick : 0;
-  const knock = { x: player.knock.x - Math.cos(player.angle) * kick, z: player.knock.z - Math.sin(player.angle) * kick };
+  const back = recoil(farm, weapon, player.angle);
+  const knock = { x: player.knock.x + back.x, z: player.knock.z + back.z };
   // What came early is waited for now, so nobody shoots faster by sending shots early.
   return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, knock };
 }

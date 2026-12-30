@@ -235,14 +235,14 @@ export interface Slug extends Point, Afflicted {
   readonly hp: number;
   readonly maxHp: number;
   readonly act: SlugAct;
-  /** Seconds since this act began. */
+  /** Seconds since this act began. Below 0 at first for a thrown thief, so its "hurt" lasts as long as its daze. */
   readonly since: number;
   /** Which way it faces, or lunges. */
   readonly angle: number;
   readonly temper: Temper;
   /** The crop it goes for first. */
   readonly likes: CropId;
-  /** Seconds of its meal eaten so far. A hit pauses the meal but does not undo it. */
+  /** Seconds of its meal eaten so far. A turret's hit only pauses it; a player's hit while it eats starts it over. */
   readonly meal: number;
   /** The player it has turned on, or null if it is after crops. */
   readonly foe: Slot | null;
@@ -652,6 +652,8 @@ export interface Gun {
   readonly staggersWithin?: number;
   /** Meters it pushes back what it hits. Left out: by its kind, see KNOCKBACK. */
   readonly push?: number;
+  /** Meters from the shooter within which a pull throws what it hits BLUNDERBUSS.blast back. Left out means never. */
+  readonly blastWithin?: number;
   /** Barbed: what it hits bleeds. Marker: what it hits is marked. Sticky: it clings to an enemy where it lands and bursts there. */
   readonly bleeds?: boolean;
   readonly marks?: boolean;
@@ -659,6 +661,8 @@ export interface Gun {
 }
 
 export interface Shot extends Point {
+  /** Enemies this pull of a blunderbuss has thrown already, so its other seeds shove them no more. Left out means none. */
+  readonly blasted?: readonly number[];
   /** Null for a turret. */
   readonly slot: Slot | null;
   readonly gun: Gun;
@@ -792,8 +796,10 @@ export type GameEvent =
   | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)
   /** A slug lunges `meters` along `angle`, from here. */
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
-  /** A hit broke off a slug's windup or meal. */
+  /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
+  /** A player's hit, or boot, took an eating slug or a pecking crow off the crop on `tile`: thrown, its meal starting over, or dead. */
+  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }
   /** A crow dives from here at `tile`. */
@@ -835,8 +841,18 @@ export interface World {
   readonly events: readonly GameEvent[];
   /** The last few ticks, newest first, for judging fairly what each player saw. Never saved or sent. See past.ts. */
   readonly past?: readonly Moment[];
+  /** Who was hit by whose attack, for as long as that attack goes on, so it never hits them twice. Never saved or sent. See past.ts. */
+  readonly struck?: readonly Struck[];
   /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
   readonly trail?: readonly (readonly Player[])[];
+  /** Seconds until the morning, once the last player fell. Never saved or sent. See lastFall.ts. */
+  readonly lastFall?: number;
+}
+
+/** An enemy's attack that has hit this player already. */
+export interface Struck {
+  readonly slot: Slot;
+  readonly by: number;
 }
 
 /** One tick as players will see it a moment later. */

@@ -91,6 +91,27 @@ describe("arrows to crows", () => {
   });
 });
 
+describe("arrows to thieves", () => {
+  const many = [1, 2, 3, 4, 5].map((id) => aSlug({ id }));
+  const here = { x: 0, z: 0 };
+
+  test("point at every pest taking a crop out of view, the one nearest done first, since its ring cannot be seen from here", () => {
+    const eating = [aSlug({ id: 20, x: -12, act: "eat", meal: 1 }), aSlug({ id: 21, x: -14, act: "eat", meal: 4 }), aSlug({ id: 22, x: 2, act: "eat", meal: 2 })];
+    const view = viewWith({ slugs: [...many, ...eating], crows: [aCrow({ id: 30, x: -13, act: "peck", target: 5, since: 0.1 })], slugsToCome: 3 });
+
+    const pointed = toPointAt(view, here, { x: -12, z: 0 }, ({ x }) => x > -6);
+
+    expect(pointed.map(({ id }) => id)).toEqual([21, 20, 30]);
+    expect(pointed.every(({ thief }) => thief)).toBe(true);
+  });
+
+  test("come before the other arrows, and no pest gets two", () => {
+    const view = viewWith({ slugs: [aSlug({ id: 1, x: 9 })], crows: [aCrow({ id: 30, x: -9, act: "peck", target: 5 })] });
+
+    expect(toPointAt(view, here, undefined, () => false).map(({ id, thief }) => [id, thief === true])).toEqual([[30, true], [1, false]]);
+  });
+});
+
 describe("the wave line", () => {
   const tonight = (changes: Partial<NightView> = {}): NightView => ({ kind: "pincer", elite: null, waves: 4, next: 0, from: ["west"], ways: ["west"], warning: false, brings: [], ...changes });
 
