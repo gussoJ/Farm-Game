@@ -97,15 +97,16 @@ export function walk(from: Point, input: MoveInput, speed: number, seconds: numb
   return slide(from, { x: input.x * step, z: input.z * step }, solids);
 }
 
-/** Sprinting needs breath, and hands free of the trigger and the knife. */
-export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, input }: Player): boolean {
-  return sprinting && stamina > 0 && !firing && chopping === null && hp > 0 && roll === 0 && (input.x !== 0 || input.z !== 0);
+/** Sprinting needs breath, and hands free of the trigger and the knife. With Run and gun the Seed Shooter's trigger may be held. */
+export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, input, tool }: Player, { knacks }: Pick<Body, "knacks"> = USUAL_BODY): boolean {
+  const isHeld = firing && !(knacks.runAndGun && tool === "shooter");
+  return sprinting && stamina > 0 && !isHeld && chopping === null && hp > 0 && roll === 0 && (input.x !== 0 || input.z !== 0);
 }
 
-export function walkingSpeed(player: Player, { heavyWalk, speed }: Body = USUAL_BODY): number {
+export function walkingSpeed(player: Player, body: Body = USUAL_BODY): number {
   if (player.hp === 0) return DOWNED_SPEED;
-  const heavy = player.tool === "mortar" || player.tool === "blunderbuss" ? heavyWalk : 1;
-  return (isSprinting(player) ? SPRINT_SPEED : PLAYER_SPEED) * heavy * speed;
+  const heavy = player.tool === "mortar" || player.tool === "blunderbuss" ? body.heavyWalk : 1;
+  return (isSprinting(player, body) ? SPRINT_SPEED : PLAYER_SPEED) * heavy * body.speed;
 }
 
 /** The way a player rolls: where they walk, or if they stand still, the closest of the eight ways they can walk. */
@@ -217,7 +218,7 @@ export function stepTick(player: Player, solids: readonly Box[] = HOME_SOLIDS, p
   const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
   const { x, z } = slide(player, by, solids);
   const knock = { x: player.knock.x - knocked.x, z: player.knock.z - knocked.z };
-  const spent = !calm && isSprinting(player) ? body.sprintCost * TICK : 0;
+  const spent = !calm && isSprinting(player, body) ? body.sprintCost * TICK : 0;
   const breath = breathe(player, spent, body);
   const moved: Player = {
     ...player,

@@ -1,93 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
-import { isCalm, puddlesOf } from "../../../shared/movement";
-import { bodyIn, EMPTY_TREE, type RankId } from "../../../shared/skills";
-import { solidsOf } from "../../../shared/structures";
-import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
-import { hurtPlayers } from "../../../shared/past";
-import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, HIT, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
-import { createWalker, type RollAnswer } from "./walker";
+import { EMPTY_TREE, type RankId } from "../../../shared/skills";
+import { type Farm, type GearId, NO_OUTFIT, type Patch, type Structure } from "../../../shared/state";
+import { QUIET_NIGHT } from "../../../shared/testWorld";
+import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, HIT, PLAYER_SPEED, ROLL, SPITTER, WELL } from "../../../shared/tuning";
+import { error, even, FRAME_MS, jittery, type Key, OPEN, play, RIGHT, STOP, TICK_MS } from "./testPlay";
 
-const FRAME_MS = 1000 / 60;
-const TICK_MS = 1000 / TICK_HZ;
-const STOP = { x: 0, z: 0 } as const;
-const RIGHT = { x: 1, z: 0 } as const;
-const OPEN = { x: 2.5, z: -5 } as const;
 const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
-/** Where a spring stock is aimed in these tests: up the screen, so it throws the shooter down it. */
-const SPRING_AIM = -Math.PI / 2;
-
-type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift"];
-
-interface Options {
-  readonly from?: Point;
-  /** One-way delay of each message, so the connection can be uneven. Messages still arrive in order. */
-  readonly delay: (count: number) => number;
-  /** Milliseconds between the client's first frame and the server's first tick. */
-  readonly offset?: number;
-  readonly structures?: readonly Structure[];
-  readonly start?: Partial<Player>;
-  /** When an enemy's attack lands on the player, in milliseconds. */
-  readonly hitAt?: number;
-  readonly farm?: Partial<Farm>;
-}
-
-/** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt, farm = {} }: Options) {
-  let server: World = testWorld({ farm: { structures, ...farm }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
-  const inbox: { at: number; action: Action }[] = [];
-  const outbox: { at: number; player: Player }[] = [];
-  const answers: RollAnswer[] = [];
-  let count = 0;
-  let sentAt = 0;
-  const walker = createWalker(playerIn(server, 0), 0, (action) => {
-    count += 1;
-    inbox.push({ at: Math.max(sentAt + delay(count), inbox.at(-1)?.at ?? 0), action });
-  });
-  const alone = createWalker(playerIn(server, 0), 0, () => undefined);
-  const solids = solidsOf({ structures });
-  const path: { at: number; drawn: Point; alone: Point }[] = [];
-  const pending = [...keys];
-  let nextTick = offset;
-  for (let now = 0; now < totalMs; now += FRAME_MS) {
-    sentAt = now;
-    for (const each of [walker, alone]) {
-      // As the game does every frame: running is free by day, puddles slow, and the body is the seat's own.
-      each.calm(isCalm(server.farm));
-      each.wet(puddlesOf(server.farm.patches));
-      each.body(bodyIn(server.farm));
-      each.frame(now, solids);
-    }
-    for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
-      for (const each of [walker, alone]) {
-        if (key === "roll") answers.push(each.roll(Math.PI / 2, now));
-        else if (key === "spring") each.spring(SPRING_AIM, now);
-        else if (key === "shift" || key === "unshift") each.setSprint(key === "shift", now);
-        else each.press(key, now);
-      }
-    }
-    for (; nextTick <= now; nextTick += TICK_MS) {
-      for (const { action } of inbox.splice(0, inbox.filter(({ at }) => at <= nextTick).length)) server = applyAction(server, 0, action);
-      server = run(server, 1 / TICK_HZ);
-      if (hitAt !== undefined && nextTick >= hitAt && nextTick < hitAt + TICK_MS) {
-        server = hurtPlayers(server, [{ ...playerIn(server, 0), radius: 1, damage: 10, by: 1, angle: 0 }]);
-      }
-      count += 1;
-      outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
-    }
-    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player, now);
-    path.push({ at: now, drawn: walker.frame(now, solids).drawn, alone: alone.frame(now, solids).drawn });
-  }
-  return { path, server: playerIn(server, 0), rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
-}
-
-const even = (ms: number) => () => ms;
-/** 80 ms there and back, each way up to 20 ms more or less, differently for each message. */
-const jittery = (count: number) => 40 + ((count * 37) % 41) - 20;
-const error = (path: readonly { readonly drawn: Point; readonly alone: Point }[]) =>
-  Math.max(...path.map(({ drawn, alone }) => Math.hypot(drawn.x - alone.x, drawn.z - alone.z)));
 const oneTickOfWalking = (TICK_MS / 1000) * PLAYER_SPEED;
 
 describe("a predicted dodge", () => {

@@ -48,7 +48,7 @@ const looks = (player: Player, farm: View) => {
     rolling: roll > 0 && !player.thrown,
     thrown: roll > 0 && player.thrown,
     dodge: rollStage(player),
-    sprinting: isSprinting(player),
+    sprinting: isSprinting(player, bodyIn(farm)),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
     downed: hp === 0,
