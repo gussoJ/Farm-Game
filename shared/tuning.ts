@@ -1141,7 +1141,7 @@ export const SKILLS = {
     spring: { branch: "agility", step: 0.15 },
     /** Stamina less that a second of sprinting costs at night, off STAMINA.sprint. */
     stride: { branch: "agility", step: 1.5 },
-    /** More health, on top of PLAYER_MAX_HP. With a Tank's no more than two lunges take, or whoever has it hardly ever goes down: at 5 a pair with 30 points was down on 1 night in 20 around round 20, not 1 in 3. */
+    /** More health, on top of PLAYER_MAX_HP. With a Tank's no more than two lunges take, or whoever has it hardly ever goes down: see e2e/play/band.test.ts. */
     grit: { branch: "strength", step: 2 },
     /** Share of poise more that this player's shots take. */
     heavyHand: { branch: "strength", step: 0.08 },
