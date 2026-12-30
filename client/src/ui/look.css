@@ -198,7 +198,7 @@
   font-size: min(2.25rem, 12vw);
 }
 #title-look .frame {
-  min-height: 18rem;
+  min-height: min(18rem, 46dvh);
 }
 
 /* At the post it is as wide as the book, ends short of whoever stands there, and above the stamina bar. */

@@ -64,7 +64,7 @@ const WOMAN: Body = {
     ...FUNNY.tops,
   ],
   trousers: [
-    ...[free("casual", "Trousers"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Shorts and boots")],
+    ...[free("casual", "Slim trousers"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Shorts and boots")],
     ...[free("formal", "Skirt"), free("suit", "Suit trousers"), free("medieval", "Baggy trousers"), free("witch", "Short skirt and boots")],
     free("beach", "Beach shorts"),
   ],

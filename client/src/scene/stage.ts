@@ -271,7 +271,7 @@ export function createStage(canvas: HTMLCanvasElement) {
      */
     drawInto(into: HTMLCanvasElement, small: Scene, eye: PerspectiveCamera): void {
       const paper = into.getContext("2d");
-      if (!paper || into.width === 0) return;
+      if (!paper) return;
       const { domElement: whole } = renderer;
       // Twice as fine as it is shown, which smooths its edges.
       const finer = Math.min(2, whole.width / into.width, whole.height / into.height);
