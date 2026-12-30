@@ -25,16 +25,24 @@ export interface Body extends Choice {
 
 const free = (id: string, name: string): Part => ({ id, name, first: null });
 
+/** Funny things for both bodies, put together from models the game has. A row's id is its part's name in the farmer's files, which tools/models/wardrobe.mjs makes. */
+const FUNNY = {
+  heads: [free("pumpkin", "Pumpkin head"), free("pot", "Cooking pot"), free("slug", "Slug on the hat"), free("sack", "Scarecrow's sack"), free("king", "Crown")],
+  tops: [free("crow", "Crow on the shoulder"), free("king", "King's robe"), free("knight", "Knight's armor")],
+} as const;
+
 const MAN: Body = {
   id: "man",
   name: "Man",
   heads: [
     ...[free("farmer", "Straw hat"), free("worker", "Hard hat"), free("punk", "Mohawk"), free("adventurer", "Long hair and beard")],
-    ...[free("beach", "Spiky hair"), free("casual", "Short hair"), free("hoodie", "Curly hair"), free("suit", "Side parting")],
+    ...[free("beach", "Spiky hair"), free("casual", "Ponytail"), free("hoodie", "Curly hair"), free("suit", "Side parting")],
+    ...FUNNY.heads,
   ],
   tops: [
     ...[free("farmer", "Shirt and bib"), free("worker", "Safety vest"), free("punk", "Open vest"), free("adventurer", "Open shirt")],
     ...[free("beach", "Tank top"), free("casual", "T-shirt"), free("hoodie", "Hoodie"), free("suit", "Suit and tie")],
+    ...FUNNY.tops,
   ],
   trousers: [
     ...[free("farmer", "Dungarees"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Cargo trousers")],
@@ -48,14 +56,17 @@ const WOMAN: Body = {
   heads: [
     ...[free("casual", "Bob"), free("worker", "Hard hat"), free("punk", "Mohawk"), free("adventurer", "Cropped hair")],
     ...[free("formal", "Tied-back hair"), free("soldier", "Long hair"), free("medieval", "Hood"), free("witch", "Witch's hat")],
+    ...[free("farmer", "Straw hat"), ...FUNNY.heads],
   ],
   tops: [
-    ...[free("casual", "T-shirt"), free("worker", "Safety vest"), free("punk", "Cropped jacket"), free("adventurer", "Camp shirt")],
-    ...[free("formal", "Summer dress"), free("suit", "Suit jacket"), free("medieval", "Jerkin"), free("witch", "Witch's robe")],
+    ...[free("casual", "T-shirt"), free("worker", "Safety vest"), free("punk", "Cropped jacket"), free("sciFi", "Padded jacket")],
+    ...[free("formal", "Summer top"), free("suit", "Suit jacket"), free("medieval", "Jerkin"), free("witch", "Witch's blouse")],
+    ...FUNNY.tops,
   ],
   trousers: [
     ...[free("casual", "Trousers"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Shorts and boots")],
-    ...[free("formal", "Skirt"), free("suit", "Suit trousers"), free("medieval", "Baggy trousers"), free("witch", "Leggings and boots")],
+    ...[free("formal", "Skirt"), free("suit", "Suit trousers"), free("medieval", "Baggy trousers"), free("witch", "Short skirt and boots")],
+    free("beach", "Beach shorts"),
   ],
 };
 

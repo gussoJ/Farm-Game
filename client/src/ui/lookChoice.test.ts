@@ -22,7 +22,9 @@ test("the other body keeps every color, and the clothes both bodies have", () =>
 });
 
 test("clothes the other body does not have become its first", () => {
-  expect(inBody(DEFAULT_LOOKS[0], 1, null).slice(0, 4)).toEqual([1, 0, 0, 0]);
+  const spiky = LOOKS.bodies[0].heads.findIndex(({ id }) => id === "beach");
+
+  expect(inBody(withPlace(DEFAULT_LOOKS[0], 1, spiky), 1, null).slice(0, 4)).toEqual([1, 0, 0, 0]);
 });
 
 test("going back to a body puts its own clothes on again, in the colors chosen since", () => {
