@@ -301,9 +301,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     stage.setQuality(quality);
     walkersHaveShadows = quality !== "low";
   });
-  // Somebody has to stand in the glass for its shaders to be known.
-  glass.update(DEFAULT_LOOKS[0], 1, true, 0);
-  stage.prepare(glass.scene, glass.eye);
+  stage.prepare();
 
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
