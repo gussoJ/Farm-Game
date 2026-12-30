@@ -2,9 +2,10 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { EMPTY_TREE, type KnackId, type RankId, type Tree } from "./skills";
-import { type Farm, type GameEvent, type Player, seatFarm, type Slot, type World } from "./state";
+import { hurtPlayers } from "./past";
+import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, seatFarm, type Slot, type World } from "./state";
 import { aBeetle, aSlug, aSpitter, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BEETLE, FINISH, PLAYER_SPEED, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
+import { BEETLE, FINISH, GEAR_EFFECTS, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
 
 const tree = (knacks: Tree["knacks"], ranks: Partial<Record<RankId, number>> = {}): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 /** The farm's trees with these knacks in one seat, and none in the other. */
@@ -115,6 +116,48 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
       expect(kicks(dodgePast(knacked(partner, "sweep"), { slugs }).after)).toEqual([]);
       expect(kicks(dodgePast(knacked(slot, "sweep"), { slugs: [aSlug({ x: 2, z: -3.5 })] }).after)).toEqual([]);
       expect([...kicks(walking), ...kicks(flung)]).toEqual([]);
+    });
+  });
+
+  describe("Lend a hand, where getting a partner up takes REVIVE_SECONDS and leaves them as easy to hurt as anyone", () => {
+    const medic = { ...NO_OUTFIT, worn: { boots: null, belt: "medic" as const } };
+    const belted = slot === 0 ? { outfit: medic } : { outfit: NO_OUTFIT, second: { ...newFarm(1).second, outfit: medic } };
+    /** This seat's player holds E beside the partner, who is down. The world on the tick the partner is up, and the ticks it took. */
+    function help(farm: Partial<Farm>) {
+      const down = nightFor(slot, OPEN, farm);
+      let world = applyAction({ ...down, players: down.players.map((each) => (each.slot === partner ? { ...each, ...OPEN, hp: 0 } : each)) }, slot, { type: "interact", down: true, tile: null, dish: null });
+      let ticks = 0;
+      while (playerIn(world, partner).hp === 0 && ticks < 100) {
+        world = run(world, 1 / TICK_HZ);
+        ticks += 1;
+      }
+      return { world, ticks, up: playerIn(world, partner) };
+    }
+    /** A slug's lunge lands on the partner. */
+    const strike = (world: World): number => playerIn(hurtPlayers(world, [{ ...playerIn(world, partner), radius: 1, damage: 10, by: 9, angle: 0 }]), partner).hp;
+
+    test("a partner is up in seven tenths of the time, and for a second nothing can hurt them", () => {
+      const { world, ticks, up } = help(knacked(slot, "lendAHand"));
+
+      expect(ticks).toBe(REVIVE_SECONDS * 0.7 * TICK_HZ);
+      expect(up.hp).toBe(REVIVED_HP);
+      expect(strike(run(world, 0.95))).toBe(REVIVED_HP);
+      expect(strike(run(world, 1))).toBe(REVIVED_HP - 10);
+    });
+
+    test("with the medic belt the belt's shorter time counts, and its health and the knack's second both do", () => {
+      const { world, ticks, up } = help({ ...knacked(slot, "lendAHand"), ...belted });
+
+      expect(ticks).toBe(GEAR_EFFECTS.medic.seconds * TICK_HZ);
+      expect(up.hp).toBe(REVIVED_HP + GEAR_EFFECTS.medic.extraHp);
+      expect(strike(run(world, 0.95))).toBe(up.hp);
+    });
+
+    test("it is the helper's knack, not that of whoever is down", () => {
+      const { world, ticks } = help(knacked(partner, "lendAHand"));
+
+      expect(ticks).toBe(REVIVE_SECONDS * TICK_HZ);
+      expect(strike(world)).toBe(REVIVED_HP - 10);
     });
   });
 });
