@@ -110,7 +110,7 @@ const HYBRID_SAYS: Readonly<Record<HybridId, string>> = {
   skirmisher: `your first shot within ${skirmisher.seconds} s of a dodge does ${percent(skirmisher.damage)}% more damage`,
   runner: `a mend takes ${runner.repairSeconds} s, not ${WALL.repairSeconds}`,
   gunner: `heavy weapons wait ${plain(gunner.ticks / TICK_HZ)} s less between shots`,
-  mason: `your walls have ${mason.wallHp} more health and can be moved when damaged`,
+  mason: `your walls have ${mason.wallHp} more health, and you can move damaged ones`,
   snare: `your glue traps last ${snare.uses} uses longer and slowed pests take ${percent(snare.slowedDamage)}% more from your shots`,
 };
 
