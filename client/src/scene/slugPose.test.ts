@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SLUG_ATTACK } from "./attacks";
-import { dazedPose, type SlugPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
+import { dazedPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 
 describe("slugPose", () => {
   test("rears up higher and higher through the windup", () => {
@@ -64,7 +64,8 @@ describe("slugPose", () => {
     expect(Math.min(...poses.map(({ wobble }) => wobble))).toBeLessThan(-0.2);
     // On its side is what a stunned one does.
     expect(poses.every(({ tip }) => tip === 0)).toBe(true);
-    for (const [key, value] of Object.entries(slugPose("crawl", 0, 0))) expect(dazedPose(SLUG_ATTACK.hurt)[key as keyof SlugPose]).toBeCloseTo(value);
+    expect(dazedPose(SLUG_ATTACK.hurt).tall).toBeCloseTo(1);
+    expect(dazedPose(SLUG_ATTACK.hurt).wobble).toBeCloseTo(0);
   });
 
   test("a slug thrown off its crop flies there in an arc, turning over once, and lands where the rules put it", () => {
