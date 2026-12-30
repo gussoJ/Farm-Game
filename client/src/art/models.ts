@@ -2,7 +2,7 @@ import { type AnimationClip, type BufferGeometry, Float32BufferAttribute, Mesh, 
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Look } from "../../../shared/looks";
-import { type FarmerModel, farmerOf } from "./farmerParts";
+import { type FarmerModel, farmerOf, readBody } from "./farmerParts";
 import { propColor } from "./palette";
 import { paint } from "./toon";
 
@@ -58,10 +58,12 @@ const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene,
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
-  const [farmer, slug, crow, ...props] = await Promise.all(
-    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb"].map((file) => loader.loadAsync(file)),
+  // In the order of LOOKS.bodies.
+  const bodies = (await Promise.all(["farmer.glb", "farmwoman.glb"].map((file) => loader.loadAsync(file)))).map(readBody);
+  const [slug, crow, ...props] = await Promise.all(
+    ["slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!farmer || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
+  if (!slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
   const land = await loader.loadAsync("land.glb");
 
   const painted = new Map(
@@ -78,7 +80,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },
-    farmerOf: (look, dyes) => farmerOf(animated(farmer), look, dyes),
+    farmerOf: (look, dyes) => farmerOf(bodies, look, dyes),
     slug: animated(slug),
     crow: animated(crow),
     beetle: animated(beetle),
