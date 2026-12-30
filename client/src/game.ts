@@ -26,6 +26,7 @@ import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
+import { isLow } from "./ui/health";
 import { createHud } from "./ui/hud";
 
 /** How long the stamina bar blinks after a dodge it could not pay for, in milliseconds. */
@@ -43,6 +44,7 @@ const looks = (player: Player, farm: View) => {
     bigCan: farm.tech.bigCan > 0,
     fits: farm.outfit.fitted,
     worn: farm.outfit.worn,
+    skills: farm.skills,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     // A spring stock's throw flings the farmer back without a tumble.
     rolling: roll > 0 && !player.thrown,
@@ -380,7 +382,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
-    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, isLow: isLow(self.hp, body.hp) }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view : null);

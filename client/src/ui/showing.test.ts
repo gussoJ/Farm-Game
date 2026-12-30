@@ -24,9 +24,14 @@ describe("the crops in store", () => {
 
 describe("the partner", () => {
   test("is quiet while well, louder when hurt, loudest when down", () => {
-    expect(partnerVoice({ hp: PLAYER_MAX_HP })).toBe("calm");
-    expect(partnerVoice({ hp: PLAYER_MAX_HP * 0.3 })).toBe("hurt");
-    expect(partnerVoice({ hp: 0 })).toBe("down");
+    expect(partnerVoice({ hp: PLAYER_MAX_HP }, PLAYER_MAX_HP)).toBe("calm");
+    expect(partnerVoice({ hp: PLAYER_MAX_HP * 0.3 }, PLAYER_MAX_HP)).toBe("hurt");
+    expect(partnerVoice({ hp: 0 }, PLAYER_MAX_HP)).toBe("down");
+  });
+
+  test("is hurt by the share of their own health, which grows with their skills", () => {
+    expect(partnerVoice({ hp: 40 }, 100)).toBe("calm");
+    expect(partnerVoice({ hp: 40 }, 130)).toBe("hurt");
   });
 });
 
