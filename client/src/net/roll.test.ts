@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
 import { isCalm, puddlesOf } from "../../../shared/movement";
+import { bodyIn, EMPTY_TREE, type RankId } from "../../../shared/skills";
 import { solidsOf } from "../../../shared/structures";
 import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
 import { hurtPlayers } from "../../../shared/past";
@@ -53,10 +54,10 @@ function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offse
   for (let now = 0; now < totalMs; now += FRAME_MS) {
     sentAt = now;
     for (const each of [walker, alone]) {
-      // As the game does every frame: running is free by day, puddles slow, and the boots are the seat's own.
+      // As the game does every frame: running is free by day, puddles slow, and the body is the seat's own.
       each.calm(isCalm(server.farm));
       each.wet(puddlesOf(server.farm.patches));
-      each.boots(server.farm.outfit.worn.boots);
+      each.body(bodyIn(server.farm));
       each.frame(now, solids);
     }
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
@@ -246,6 +247,46 @@ describe("boots, predicted at 80 ms ping with jitter", () => {
     expect(error(muddy.path)).toBeLessThan(1e-6);
     expect(slowed.server.x).toBeLessThan(plain.server.x - 0.3);
     expect(muddy.server.x).toBeCloseTo(plain.server.x, 6);
+  });
+});
+
+describe("the ranks of agility, predicted at 80 ms ping with jitter", () => {
+  const outfit = (boots: GearId | null) => ({ ...NO_OUTFIT, worn: { boots, belt: null } });
+  const skills = (ranks: Partial<Record<RankId, number>>): Farm["skills"] => [{ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, ...ranks } }, EMPTY_TREE];
+  const DODGES = [0, 1, 2, 3, 4].flatMap((spring) => ([null, "light", "grippy", "muddy"] as const).map((boots) => [spring, boots] as const));
+
+  test.each(DODGES)("Spring at step %i with %s boots: both sides end every dodge on the same spot, with no correction", (spring, boots) => {
+    const farm = { outfit: outfit(boots), skills: skills({ spring }) };
+    const meters = ROLL_METERS + 0.15 * spring + (boots === "grippy" ? GEAR_EFFECTS.grippyDodge : 0);
+
+    for (const offset of [0, 13, 31]) {
+      const { path, server } = play([[100, "roll"]], 1500, { delay: jittery, offset, farm });
+      expect(error(path)).toBeLessThan(1e-6);
+      expect(server.z).toBeCloseTo(OPEN.z + meters);
+      expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 9);
+    }
+    // Two in a row, and out of the keys held.
+    const twice = play([[0, "roll"], [ROLL.recovery * TICK_MS + 5, "roll"], [600, RIGHT], [1400, STOP]], 2200, { delay: jittery, offset: 13, farm, from: { x: -3, z: -5.5 } });
+    expect(error(twice.path)).toBeLessThan(1e-6);
+    expect(twice.path.at(-1)?.drawn).toEqual({ x: twice.server.x, z: twice.server.z });
+  });
+
+  test("Stride and Wind at night: a longer sprint, with no more correction than without them", () => {
+    const run = (farm: Partial<Farm>) => play([[0, "shift"], [10, RIGHT], [3000, STOP]], 3500, { delay: jittery, offset: 7, from: { x: -11, z: -5 }, start: { stamina: 30 }, farm: { ...QUIET_NIGHT, ...farm } });
+    const plain = run({});
+    const strong = run({ skills: skills({ stride: 4, wind: 4 }) });
+
+    expect(error(strong.path)).toBeLessThan(1e-6);
+    expect(strong.path.at(-1)?.drawn.x).toBeCloseTo(strong.server.x, 3);
+    // Plain, 30 stamina lasts 1.9 s of the three; with Stride all of them.
+    expect(strong.server.x).toBeGreaterThan(plain.server.x + 1);
+  });
+
+  test("Wind: standing still, both sides fill the bar to 120 and no further", () => {
+    const { server, path } = play([], 1500, { delay: jittery, offset: 13, start: { stamina: 95 }, farm: { skills: skills({ wind: 4 }) } });
+
+    expect(server.stamina).toBe(120);
+    expect(error(path)).toBe(0);
   });
 });
 

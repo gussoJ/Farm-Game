@@ -1,5 +1,6 @@
 import type { Action } from "../../../shared/actions";
-import { type Boots, type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
+import { type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
+import type { Body } from "../../../shared/skills";
 import type { MoveInput, Player, Point } from "../../../shared/state";
 import { ROLL } from "../../../shared/tuning";
 import { createPrediction, type Predicted } from "./prediction";
@@ -101,8 +102,8 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       prediction.calm(now);
     },
 
-    boots(now: Boots): void {
-      prediction.boots(now);
+    body(now: Body): void {
+      prediction.body(now);
     },
 
     /** The player as last drawn. */
