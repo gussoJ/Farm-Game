@@ -27,14 +27,31 @@ describe("the play script's pair without a browser", () => {
   });
 
   it("carries each seat's skill tree through the night, with the body and the walls it makes", async () => {
-    const trees = [treeWith(PLANNED.tank), treeWith(PLANNED.dancer)] as const;
+    const skills = [treeWith(PLANNED.tank), treeWith(PLANNED.dancer)] as const;
 
-    const { farm, players } = nightWorld(20, 1, trees);
+    const { farm, players } = nightWorld(20, 1, { skills });
 
-    expect(farm.skills).toEqual(trees);
+    expect(farm.skills).toEqual(skills);
     expect(farm.tonight).toEqual(nightWorld(20, 1).farm.tonight);
-    expect(players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[130, 100], [100, 120]]);
-    expect(await playNight(18, 1, "average", trees)).not.toEqual(await playNight(18, 1, "average"));
+    expect(players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[110, 100], [100, 120]]);
+    expect(await playNight(18, 1, "average", { skills })).not.toEqual(await playNight(18, 1, "average"));
+  });
+
+  it("carries the Pink Wobbler in the hands that were given one, and fights with it", async () => {
+    const toys = [1, 0] as const;
+
+    const { weapons, second } = nightWorld(10, 1, { toys }).farm;
+
+    expect([weapons.wobbler, second.weapons.wobbler]).toEqual([1, 0]);
+    // A swarm, of which some always come close.
+    expect(await playNight(9, 3, "average", { toys })).not.toEqual(await playNight(9, 3, "average"));
+  });
+
+  it("counts the night's stars, of which a night with somebody down cannot have all", async () => {
+    const nights = [await playNight(2, 1, "average"), await playNight(18, 1, "clumsy"), await playNight(18, 3, "clumsy")];
+
+    expect(nights.some(({ stars }) => stars > 0)).toBe(true);
+    for (const { stars, downs } of nights) expect(stars).toBeLessThanOrEqual(downs > 0 ? 2 : 3);
   });
 
   it("puts up walls at dusk where the first wave comes in, once it has any", async () => {

@@ -1,6 +1,7 @@
 import { orderFor } from "../../shared/economy";
 import { RARES } from "../../shared/looks";
 import { leave } from "../../shared/rare";
+import { pointsOf } from "../../shared/skills";
 import type { DropKind, Farm, World } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
 
@@ -17,10 +18,15 @@ export function withFinds(farm: Farm, wanted: string): Farm {
   return { ...farm, found, second: { ...farm.second, found } };
 }
 
-/** A farm whose players both start with the Pink Wobbler at `level`, 0 for none. Local testing only, through DEV_DROP too. */
-export function withToys(farm: Farm, level: number): Farm {
-  const found = (weapons: Farm["weapons"]) => ({ ...weapons, wobbler: level });
-  return { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } };
+/** A farm whose players start with the Pink Wobbler at these levels, 0 for none. Local testing only, through DEV_DROP too, and DEV_TOY for the first player alone. */
+export function withToys(farm: Farm, first: number, second = first): Farm {
+  return { ...farm, weapons: { ...farm.weapons, wobbler: first }, second: { ...farm.second, weapons: { ...farm.second.weapons, wobbler: second } } };
+}
+
+/** A farm whose book proves this many skill points: what its nights do not, three-star nights make up. Local testing only, through DEV_POINTS. */
+export function withPoints(farm: Farm, points: number): Farm {
+  const missing = Math.max(0, points - pointsOf(farm.book));
+  return { ...farm, book: { ...farm.book, threeStarNights: farm.book.threeStarNights + missing } };
 }
 
 /** Up to three levels, one more every `every` days from `from`. */

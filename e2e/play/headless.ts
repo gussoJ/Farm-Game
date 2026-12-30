@@ -6,19 +6,21 @@
 // the partner, stay close to the partner, break off shooting to kick a stunned pest (it gets there too late), and tire, panic or
 // lose sight of a pest in the dark. It has its skill tree and all that this gives, but plays as if it had none: it keeps no
 // distance for Sharp, picks no weapon for its build, moves no walls and never waits for a Skirmisher's shot; and its ammunition
-// is set by the round, so a Handy harvest gives it no more.
+// is set by the round, so a Handy harvest gives it no more. With the Pink Wobbler it stands still to swing, which a person need not.
 import { type Action, applyAction } from "../../shared/actions";
+import { starsOf } from "../../shared/book";
 import { gone } from "../../shared/counting";
 import { routeTo } from "../../shared/route";
 import { planNight } from "../../shared/nights";
 import { stepWorld } from "../../shared/simulation";
 import { EMPTY_TREE } from "../../shared/skills";
 import { type View, viewOf } from "../../shared/snapshot";
+import { countTick, starCount } from "../../shared/stars";
 import { bodyOfSeat, distance, type Farm, type GameEvent, type MoveInput, newFarm, newPlayer, type NightKind, type Player, type Point, seatFarm, type Slot, type World } from "../../shared/state";
 import { PLAYER_SLOTS, TICK_HZ, WORKBENCH } from "../../shared/tuning";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { squareAt } from "../../shared/world";
-import { gearedFor } from "../../server/src/dev";
+import { gearedFor, withToys } from "../../server/src/dev";
 import { type Attack, createWatch, wayOutOf } from "./danger";
 import type { Hands } from "./hands";
 import { duskJob, nightJob, strafe, waitSpot } from "./night";
@@ -97,6 +99,8 @@ export interface NightResult {
   readonly health: number;
   /** Times a player went down. */
   readonly downs: number;
+  /** Stars earned, as the book counts them at dawn. */
+  readonly stars: number;
   readonly seconds: number;
 }
 
@@ -121,9 +125,16 @@ function withSpecials(world: World): World {
   return { ...PLAYER_SLOTS.reduce<World>(pick, atBench), players: world.players, events: [] };
 }
 
+/** What the two players of a pair bring beyond what every average pair has by that round. */
+export interface Brings {
+  readonly skills?: Farm["skills"];
+  /** Each one's level of the Pink Wobbler, which they swing at what comes close. */
+  readonly toys?: readonly [number, number];
+}
+
 /** Dusk on round `day`: the gear and the full field an average pair has by then, tonight planned, both players at the house, each with their skill tree. */
-export function nightWorld(day: number, seed: number, skills: Farm["skills"] = NO_POINTS): World {
-  const geared = { ...gearedFor(newFarm(seed), day), skills };
+export function nightWorld(day: number, seed: number, { skills = NO_POINTS, toys = [0, 0] }: Brings = {}): World {
+  const geared = { ...withToys(gearedFor(newFarm(seed), day), ...toys), skills };
   const [tonight, random] = planNight(geared);
   const farm = { ...geared, tonight, random, phase: "dusk" as const, secondsLeft: DUSK_LEFT };
   const players = [newPlayer(0, "Ann", bodyOfSeat(farm, 0)), newPlayer(1, "Bob", bodyOfSeat(farm, 1))].map((each) => ({ ...each, lag: LAG_TICKS, lagWanted: LAG_TICKS }));
@@ -266,9 +277,9 @@ export async function act(world: World, agent: Agent, tick: number): Promise<Wor
   return tick >= agent.free ? work(now, agent, me, tick) : now;
 }
 
-/** One whole night of round `day` on farm `seed`, fought by two players of this skill, each with their skill tree. */
-export async function playNight(day: number, seed: number, level: SkillLevel, trees: Farm["skills"] = NO_POINTS): Promise<NightResult> {
-  let world = nightWorld(day, seed, trees);
+/** One whole night of round `day` on farm `seed`, fought by two players of this skill, each with what they bring. */
+export async function playNight(day: number, seed: number, level: SkillLevel, brings?: Brings): Promise<NightResult> {
+  let world = nightWorld(day, seed, brings);
   const dice = createDice(seed * 100 + day);
   const agents = PLAYER_SLOTS.map((slot) => newAgent(slot, SKILLS[level], dice));
   const planted = world.farm.tiles.filter(({ crop }) => crop).length;
@@ -283,10 +294,16 @@ export async function playNight(day: number, seed: number, level: SkillLevel, tr
       walls = world.farm.structures.filter(({ kind }) => kind === "wall").length;
     }
     night = world.farm.tonight ?? night;
+    const before = world.farm;
+    world = { ...world, events: [] };
     for (const agent of agents) world = await act(world, agent, tick);
-    world = stepWorld({ ...world, events: [] }, 1 / TICK_HZ);
+    world = stepWorld(world, 1 / TICK_HZ);
+    // The book counts every tick, as on the server, and the night's stars are read off it.
+    world = { ...world, farm: countTick(before, world.events, world.farm) };
     seen.push(...world.events);
   }
   const health = seen.reduce((sum, event) => sum + (event.type === "hurt" ? event.damage : 0), 0);
-  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: gone(world.farm), trampled: world.farm.report.trampled, health, downs: seen.filter(({ type }) => type === "downed").length, seconds: (tick - began) / TICK_HZ };
+  const { lastNight } = world.farm.book;
+  const stars = lastNight ? starCount(starsOf(lastNight)) : 0;
+  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: gone(world.farm), trampled: world.farm.report.trampled, health, downs: seen.filter(({ type }) => type === "downed").length, stars, seconds: (tick - began) / TICK_HZ };
 }

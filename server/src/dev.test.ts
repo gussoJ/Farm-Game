@@ -5,7 +5,7 @@ import { pointsOf } from "../../shared/skills";
 import { newFarm } from "../../shared/state";
 import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { isTileOpen } from "../../shared/world";
-import { gearedFor, sureDrop, withFinds, withToys } from "./dev";
+import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
 
 describe("a sure drop, for trying it out", () => {
   const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
@@ -23,6 +23,12 @@ describe("a sure drop, for trying it out", () => {
     const { weapons, second } = withToys(newFarm(1), 2);
 
     expect([weapons.wobbler, second.weapons.wobbler]).toEqual([2, 2]);
+  });
+
+  it("can come in the first player's hands alone, for a pair in which one carries it", () => {
+    const { weapons, second } = withToys(newFarm(1), 1, 0);
+
+    expect([weapons.wobbler, second.weapons.wobbler]).toEqual([1, 0]);
   });
 
   it("can be a crate instead, beside a weapon that lies there, and chosen things can be found from the start", () => {
@@ -63,6 +69,12 @@ describe("a farm started on a later day", () => {
 
   it("has a skill point for every night before that day, so they can be tried", () => {
     expect(pointsOf(gearedFor(newFarm(1), 8).book)).toBe(7);
+  });
+
+  it("can have a book that proves as many skill points as asked for, and never fewer than its nights do", () => {
+    const farm = gearedFor(newFarm(1), 20);
+
+    expect([30, 0].map((points) => pointsOf(withPoints(farm, points).book))).toEqual([30, 19]);
   });
 
   it("asks for that day's order, not the first day's", () => {

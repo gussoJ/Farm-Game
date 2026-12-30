@@ -31,7 +31,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor, sureDrop, withFinds, withToys } from "./dev";
+import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -46,6 +46,10 @@ export interface Env extends Cloudflare.Env {
   readonly DEV_SEED?: string;
   /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
   readonly DEV_DROP?: string;
+  /** Local testing only: on new farms the first player alone starts with the Pink Wobbler at this level. */
+  readonly DEV_TOY?: string;
+  /** Local testing only: the book of new farms proves at least this many skill points. */
+  readonly DEV_POINTS?: string;
   /** Local testing only: every pest that dies leaves a crate with something to wear while none lies there, and on new farms both have found these: ids with commas between, "all", or nothing. */
   readonly DEV_WEAR?: string;
 }
@@ -234,9 +238,12 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    const geared = gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
-    const farm = this.env.DEV_WEAR === undefined ? geared : withFinds(geared, this.env.DEV_WEAR);
-    return this.env.DEV_DROP === undefined ? farm : withToys(farm, Number(this.env.DEV_DROP));
+    const { DEV_START_DAY, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
+    const geared = gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1));
+    const pointed = DEV_POINTS === undefined ? geared : withPoints(geared, Number(DEV_POINTS));
+    const farm = DEV_WEAR === undefined ? pointed : withFinds(pointed, DEV_WEAR);
+    if (DEV_TOY !== undefined) return withToys(farm, Number(DEV_TOY), 0);
+    return DEV_DROP === undefined ? farm : withToys(farm, Number(DEV_DROP));
   }
 
   private speedOf(phase: Phase): number {
