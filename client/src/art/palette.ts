@@ -113,7 +113,8 @@ export function farmerColor(piece: string, [, , , , skin, hair, topColor, trouse
     Band: PALETTE[HATS[top][1]],
     Ink: INK,
   };
-  const color = chosen[piece] ?? (PALETTE as Readonly<Record<string, number>>)[piece];
+  // A pest that sits on somebody keeps its own colors, written as on a web page.
+  const color = piece.startsWith("#") ? Number.parseInt(piece.slice(1), 16) : (chosen[piece] ?? (PALETTE as Readonly<Record<string, number>>)[piece]);
   if (color === undefined) throw new Error(`No color chosen for a farmer's ${piece}`);
   return color;
 }

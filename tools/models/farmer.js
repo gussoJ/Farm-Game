@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { POINTS_A_METER } from "../../client/src/art/farmerParts";
 import { loadGltf, meshesIn, named, pickClips } from "./pieces.js";
+import { lighter, worn } from "./worn.js";
 
 /** The bone each of these ends at. Along it a borrowed part is stretched, so a man's shorts reach a woman's knees. */
 const NEXT = { Hips: "Abdomen", Abdomen: "Torso", Torso: "Chest", UpperLegL: "LowerLegL", UpperLegR: "LowerLegR", LowerLegL: "FootL", LowerLegR: "FootR", UpperArmL: "LowerArmL", UpperArmR: "LowerArmR" };
@@ -127,16 +128,25 @@ function pack(pieces) {
   return { geometry: packed, materials: [...colors.keys()].map(shared), triangles: start / 3, points: found.size };
 }
 
-/** One mesh of a character, a piece for each material that has a color, moved onto this body. */
-async function skinned({ file, mesh: name, colors }, body, open) {
+/**
+ * One mesh of a character, a piece for each of its materials, moved onto this body. A material whose color is null is left off.
+ * `most` is the most triangles a material may keep, `grow` and `up` make a crown sit on other hair.
+ */
+async function skinned({ file, mesh: name, colors, most = {}, grow = 1, up = 0 }, body, open) {
   const { scene } = await open(file);
   const meshes = meshesIn(scene).filter((mesh) => mesh.name === name || mesh.parent?.name === name);
   if (meshes.length === 0) throw new Error(`${file} has no ${name}`);
-  return meshes.map((mesh) => {
-    const color = colors[mesh.material.name];
-    if (!color) throw new Error(`No color chosen for ${mesh.material.name} of ${name}`);
-    return { color, geometry: fit(mesh.geometry.clone(), mesh.skeleton, body) };
+  const pieces = meshes.map(async (mesh) => {
+    const material = mesh.material.name;
+    const color = colors[material];
+    if (color === undefined) throw new Error(`No color chosen for ${material} of ${name}`);
+    if (color === null) return [];
+    const geometry = fit(most[material] ? await lighter(mesh.geometry, most[material]) : mesh.geometry.clone(), mesh.skeleton, body);
+    geometry.computeBoundingBox();
+    const { x, y, z } = geometry.boundingBox.getCenter(new THREE.Vector3());
+    return [{ color, geometry: geometry.translate(-x, -y, -z).scale(grow, grow, grow).translate(x, y + up, z) }];
   });
+  return (await Promise.all(pieces)).flat();
 }
 
 /** How fast the ground must pass under a looping clip for the planted foot to stay still, in meters per second. */
@@ -188,7 +198,7 @@ export async function farmer({ skeleton: file, shooter, clips, pace, strides, pa
   held.bind(skeleton, new THREE.Matrix4());
 
   for (const { name, pieces } of parts) {
-    const whole = pack((await Promise.all(pieces.map((each) => skinned(each, skeleton, open)))).flat());
+    const whole = pack((await Promise.all(pieces.map((each) => (each.bone ? worn(each, skeleton) : skinned(each, skeleton, open))))).flat());
     const mesh = new THREE.Mesh(whole.geometry, whole.materials);
     mesh.name = name;
     scene.add(mesh);

@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { beforeAll, expect, test } from "vitest";
 import { DEFAULT_LOOKS, type Look, LOOKS } from "../../../shared/looks";
 import { type FarmerBody, faceNormals, farmerOf, piecesOf, readBody } from "./farmerParts";
+import { farmerColor } from "./palette";
 
 const FILES = ["farmer.glb", "farmwoman.glb"].map((name) => new URL(`../../public/assets/models/${name}`, import.meta.url));
 /** PHASE16.md, section 8: what the farmer's file may weigh with both bodies, and the most triangles one farmer may have. */
@@ -35,10 +36,14 @@ test("two triangles around the same corner are one face with one normal, and oth
   for (const normals of [face, apart]) expect(new Vector3().fromArray(normals).length()).toBeCloseTo(1, 5);
 });
 
-test("every row of every list is a part of its body's file", () => {
+test("every row of every list is a part of its body's file, in colors the palette knows", () => {
   LOOKS.bodies.forEach(({ heads, tops, trousers }, index) => {
     for (const [list, rows] of Object.entries({ head: heads, top: tops, trousers })) {
-      for (const { id } of rows) expect(bodies[index]?.pieces(`${list}-${id}`).length, `${list}-${id}`).toBeGreaterThan(0);
+      for (const { id } of rows) {
+        const pieces = bodies[index]?.pieces(`${list}-${id}`) ?? [];
+        expect(pieces.length, `${list}-${id}`).toBeGreaterThan(0);
+        for (const { color } of pieces) expect(farmerColor(color, DEFAULT_LOOKS[0]), `${color} of ${list}-${id}`).toBeGreaterThanOrEqual(0);
+      }
     }
   });
 });
