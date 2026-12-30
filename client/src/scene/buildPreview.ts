@@ -38,9 +38,11 @@ export function wholeTurret(models: Models): BufferGeometry {
 function ghosts(models: Models): Readonly<Record<BuildSpot["item"], BufferGeometry>> {
   const part = partsOf(models);
   const corner = -TILE_SIZE * 0.41;
+  const turret = wholeTurret(models);
   return {
     wall: models.prop("WallWhole"),
-    turret: wholeTurret(models),
+    // Until each make has a model of its own, it is shown as the turret it stands as.
+    ...{ turret, mortarTurret: turret, boltThrower: turret, crowRattle: turret },
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
     thornbush: models.prop("Thornbush_3"),
     glueTrap: merge([models.prop("GlueTray"), models.prop("GlueGoo")]),

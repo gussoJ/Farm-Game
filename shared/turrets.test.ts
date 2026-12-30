@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 import { stepCombat } from "./combat";
 import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
-import { type CrowAct, distance, EMPTY_TILE, type Farm, type GameEvent, type Point, type Shot, type Slug, type Structure, type World } from "./state";
+import { type CrowAct, distance, EMPTY_TILE, type Farm, type GameEvent, NOTHING_FITTED, type Point, type Shot, type Slug, type Structure, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aSpitter, aStructure, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BOLT_THROWER, CROSSBOW, CROW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
+import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
 import { makeOf, TURRET_GUNS, type TurretMake } from "./turrets";
 
 const TICK = 1 / TICK_HZ;
@@ -146,7 +146,7 @@ describe("the scarecrow turret, as it is", () => {
 
     const [shot] = ofType(fight(night({ structures: [aTurret()], ...pests }), TICK), "turretShot");
 
-    expect(shot).toEqual({ type: "turretShot", turret: aTurret().id, ...post, angle: Math.PI / 2 });
+    expect(shot).toEqual({ type: "turretShot", turret: aTurret().id, ...post, angle: Math.PI / 2, distance: TURRET.range });
   });
 
   test("one shot takes 6 health, and a tenth of it through armor", () => {
@@ -435,5 +435,43 @@ describe("the crow rattle", () => {
     expect(after.farm.materials).toEqual(start.farm.materials);
     expect(after.shots).toEqual([]);
     expect(after.events.map(({ type }) => type)).toEqual(["rattled"]);
+  });
+});
+
+describe("what a picture and a sound are told", () => {
+  const tough = { hp: 5000, maxHp: 5000 } as const;
+  const shotOf = (farm: Partial<Farm>) => ofType(fight(night(farm), TICK), "turretShot");
+
+  test("a scarecrow turret's shot says where from, which way and how far, and names no make", () => {
+    const slugs = [aSlug({ ...east(-4), ...tough })];
+
+    expect(shotOf({ structures: [aTurret()], slugs })).toEqual([{ type: "turretShot", turret: aTurret().id, ...post, angle: Math.PI, distance: TURRET.range }]);
+    const grumpy = shotOf({ structures: [aTurret()], slugs: [aSlug({ ...east(-1), ...tough })], blueprints: ["grumpy"], fitted: { ...NOTHING_FITTED, turret: "grumpy" } });
+    expect(grumpy).toEqual([expect.objectContaining({ distance: BLUEPRINT_EFFECTS.grumpy.range })]);
+    expect(grumpy[0]).not.toHaveProperty("make");
+  });
+
+  test("a mortar turret's says its make and how far off its shell will burst", () => {
+    const slugs = Array.from({ length: 3 }, (_, index) => aSlug({ id: 10 + index, ...east(0, 6 + index * 0.5), ...tough }));
+    const start = night({ structures: [aTurret("mortar")], slugs });
+
+    const [shot] = ofType(fight(start, TICK), "turretShot");
+    const [burst] = ofType(fight(start, MORTAR.flightSeconds + 2 * TICK), "burst");
+
+    expect(shot).toMatchObject({ type: "turretShot", turret: aTurret().id, make: "mortar", ...post, angle: Math.PI / 2 });
+    expect(shot?.distance).toBeGreaterThanOrEqual(MORTAR_TURRET.nearest);
+    expect(burst).toMatchObject(near({ x: post.x + Math.cos(shot?.angle ?? 0) * (shot?.distance ?? 0), z: post.z + Math.sin(shot?.angle ?? 0) * (shot?.distance ?? 0) }));
+  });
+
+  test("a bolt thrower's says its make and flies as far as it sees", () => {
+    expect(shotOf({ structures: [aTurret("bolt")], spitters: [aSpitter({ ...east(5), ...tough })] })).toEqual([{ type: "turretShot", turret: aTurret().id, make: "bolt", ...post, angle: 0, distance: BOLT_THROWER.range }]);
+  });
+
+  test("a rattle sends nothing flying: it says that it clapped, where, and which crow it turned", () => {
+    const crow = aCrow({ x: 14, z: 12, act: "mark", target: 13 });
+
+    const after = fight(night({ structures: [aTurret("rattle")], crows: [crow] }), TICK);
+
+    expect(after.events).toEqual([{ type: "rattled", turret: aTurret().id, crow: crow.id, ...post }]);
   });
 });

@@ -1,13 +1,22 @@
 import { squareCenter, tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
 import { isMarked, tagged } from "./wounds";
-import { type CrowAct, distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type World } from "./state";
+import { type Buildable, type CrowAct, distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type TechId, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, TURRET } from "./tuning";
 
 /** What a turret is made to do: one job each. On a structure, a scarecrow turret leaves it out. */
 export type TurretMake = "scarecrow" | "mortar" | "bolt" | "rattle";
 
 export const makeOf = ({ make }: Pick<Structure, "make">): TurretMake => make ?? "scarecrow";
+
+/** What each make is held, bought and counted as: one name for the thing in hand and the tech that owns it. */
+export const TURRET_ITEMS = { scarecrow: "turret", mortar: "mortarTurret", bolt: "boltThrower", rattle: "crowRattle" } as const satisfies Readonly<Record<TurretMake, Buildable & TechId>>;
+export type TurretItem = (typeof TURRET_ITEMS)[TurretMake];
+
+const MAKES = Object.keys(TURRET_ITEMS) as readonly TurretMake[];
+
+/** The make this is held to set down, or null for anything that is no turret. */
+export const makeOfItem = (item: Buildable): TurretMake | null => MAKES.find((make) => TURRET_ITEMS[make] === item) ?? null;
 
 const [SHELL] = MORTAR.levels;
 const [BOLT] = CROSSBOW.levels;
@@ -44,6 +53,9 @@ function watch(farm: Farm, turret: Structure): Turn | null {
   return { farm: { ...farm, crows }, turret: { ...turret, cooldown: TURRET.cooldown }, shots: [], events: marked.events };
 }
 
+/** What a shot from a turret says, for its picture and its sound: which make, from where, which way and how far. */
+const firedFrom = ({ id, square, make }: Structure, angle: number, meters: number): GameEvent => ({ type: "turretShot", turret: id, ...(make && { make }), ...squareCenter(square), angle, distance: meters });
+
 /** A straight shot from a turret at the nearest of `targets` within `range` meters, flying that far. Null with none there. */
 function shootAt(farm: Farm, turret: Structure, targets: readonly Point[], gun: Gun, range: number, speed: number): Turn | null {
   const post = squareCenter(turret.square);
@@ -51,7 +63,7 @@ function shootAt(farm: Farm, turret: Structure, targets: readonly Point[], gun: 
   if (!target || distance(post, target) > range) return null;
   const angle = Math.atan2(target.z - post.z, target.x - post.x);
   const shot: Shot = { ...post, from: post, slot: null, gun, angle, speed, seconds: range / speed, struck: [] };
-  return { farm, turret: { ...turret, cooldown: gun.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
+  return { farm, turret: { ...turret, cooldown: gun.cooldown }, shots: [shot], events: [firedFrom(turret, angle, range)] };
 }
 
 /** Shoots the nearest slug, beetle or spitter it can see. Grumpy, it sees less far and its shots shove. */
@@ -89,7 +101,7 @@ function lob(farm: Farm, turret: Structure): Turn | null {
   const meters = distance(post, spot);
   const angle = Math.atan2(spot.z - post.z, spot.x - post.x);
   const shot: Shot = { ...post, from: post, slot: null, gun: SHELL_GUN, angle, speed: meters / MORTAR.flightSeconds, seconds: MORTAR.flightSeconds, struck: [] };
-  return { farm, turret: { ...turret, cooldown: SHELL_GUN.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
+  return { farm, turret: { ...turret, cooldown: SHELL_GUN.cooldown }, shots: [shot], events: [firedFrom(turret, angle, meters)] };
 }
 
 /** What a crow does between picking a crop and having it. */
@@ -117,7 +129,7 @@ const TURNS: Readonly<Record<TurretMake, (farm: Farm, turret: Structure) => Turn
   rattle: clap,
 };
 
-/** Each turret that is ready does its one thing. Crows are up to the players, unless the turrets are watchmen. */
+/** Each turret that is ready does the one thing its make is for. */
 export function fireTurrets(world: World, seconds: number): World {
   let { farm } = world;
   const shots: Shot[] = [];

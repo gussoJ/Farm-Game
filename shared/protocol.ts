@@ -77,7 +77,7 @@ const isOneOf =
   <T extends string>(names: Readonly<Record<T, unknown>>) =>
   (value: unknown): value is T =>
     typeof value === "string" && Object.hasOwn(names, value);
-const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true };
+const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true, mortarTurret: true, boltThrower: true, crowRattle: true };
 const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, blunderbuss: true, wall: true };
 const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, wobbler: true, ...BUILDABLES });
 const isBuildable = isOneOf(BUILDABLES);

@@ -109,9 +109,11 @@ const TAMP = { into: 0.1, sink: 0.1 } as const;
 /** What is carried lies this far above the wrist, in meters. */
 const PALM = 0.07;
 /** A small one of whatever is about to be built, carried like a dish. */
+/** Until each make has a model of its own, it is carried as the turret it stands as. */
+const SMALL_TURRET = { item: "Turret", scale: 0.24 } as const;
 export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; readonly scale: number }>> = {
   wall: { item: "WallWhole", scale: 0.4 },
-  turret: { item: "Turret", scale: 0.24 },
+  ...{ turret: SMALL_TURRET, mortarTurret: SMALL_TURRET, boltThrower: SMALL_TURRET, crowRattle: SMALL_TURRET },
   sprinkler: { item: "SprinklerHead", scale: 0.9 },
   glueTrap: { item: "GlueTray", scale: 0.4 },
   shellWall: { item: "ShellWall", scale: 0.4 },

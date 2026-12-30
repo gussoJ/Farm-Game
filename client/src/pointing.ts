@@ -11,9 +11,11 @@ const CROW_TOP = 1.6;
 const STEP = 0.2;
 const levelsUpTo = (height: number): readonly number[] => Array.from({ length: Math.floor(height / STEP) + 1 }, (_, index) => index * STEP);
 /** How tall each thing is, how wide around its middle, and how far that middle is from the square's, in meters. */
+/** Every make of turret stands on the same post. */
+const POST = { height: 1.8, radius: 0.5, offset: 0 } as const;
 const BODIES: Readonly<Record<Buildable, { readonly height: number; readonly radius: number; readonly offset: number }>> = {
   wall: { height: 0.8, radius: 0.65, offset: 0 },
-  turret: { height: 1.8, radius: 0.5, offset: 0 },
+  ...{ turret: POST, mortarTurret: POST, boltThrower: POST, crowRattle: POST },
   sprinkler: { height: 1.1, radius: 0.35, offset: -TILE_SIZE * 0.41 },
   glueTrap: { height: 0.2, radius: 0.6, offset: 0 },
   shellWall: { height: 0.8, radius: 0.65, offset: 0 },
