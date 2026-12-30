@@ -16,8 +16,8 @@ const MIDDLE = { beetle: 0.6, spitter: 0.55 } as const;
 const ABOVE = 1.2;
 /** A weak point's number is this much bigger again than a gold one. */
 const WEAK_SIZE = 1.45;
-/** How long the next shot glows in the barrel after a perfect dodge, in seconds, and glints a second. */
-const CHARGED = { seconds: 2, glints: 30 } as const;
+/** Glints a second out of the barrel while the next shot is doubled after a perfect dodge. */
+const GLINTS = 30;
 const PERFECT_HOLD = 0.15;
 const PUDDLE = { color: new Color(0x7fb34a), size: 1.9, strength: 0.7, life: 3 } as const;
 const PUSH = { hit: 1.4, kill: 2.2 } as const;
@@ -39,6 +39,12 @@ interface Tools {
   readonly ownSpot: () => Point | null;
 }
 
+/** A player, and whether the doubled shot of a perfect dodge is in their hands. */
+export interface Shooter {
+  readonly slot: Slot;
+  readonly empowered?: boolean;
+}
+
 type Struck = Extract<Phase2Event, { type: "struck" }>;
 type Felled = Extract<Phase2Event, { type: "felled" }>;
 
@@ -46,8 +52,8 @@ type Felled = Extract<Phase2Event, { type: "felled" }>;
 export function createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, hold, muzzle, enemyAt, ownSpot }: Tools) {
   const at = new Vector3();
   const push = new Vector3();
-  /** Seconds left of the glow in each player's barrel. */
-  const charged = new Map<Slot, number>();
+  /** Whose barrel glows. */
+  const charged = new Set<Slot>();
   /** Red rings that wait for the held breath to end. */
   let standing: { readonly spotOf: () => Point; readonly wait: number }[] = [];
 
@@ -121,7 +127,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
         case "perfectDodge":
           if (!own) return;
           hold(PERFECT_HOLD);
-          charged.set(event.slot, CHARGED.seconds);
+          charged.add(event.slot);
           return;
         case "finish":
           return;
@@ -153,20 +159,20 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
     fired(slot: Slot): void {
       charged.delete(slot);
     },
-    update(seconds: number): void {
+    /** `actors` say who still has the doubled shot: Steady keeps it longer, and Flow spends it on a dodge. */
+    update(seconds: number, actors: readonly Shooter[]): void {
       standing = standing.flatMap(({ spotOf, wait }) => {
         if (wait > seconds) return [{ spotOf, wait: wait - seconds }];
         const { x, z } = spotOf();
         glowing.emit(GLOWING.stood, at.set(x, 0.5, z));
         return [];
       });
-      for (const [slot, left] of charged) {
-        if (left <= 0) {
+      for (const slot of charged) {
+        if (!actors.some((each) => each.slot === slot && each.empowered)) {
           charged.delete(slot);
           continue;
         }
-        charged.set(slot, left - seconds);
-        if (Math.random() > CHARGED.glints * seconds) continue;
+        if (Math.random() > GLINTS * seconds) continue;
         muzzle(slot, at);
         glowing.emit(GLOWING.charged, at);
       }

@@ -5,7 +5,7 @@ import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
 import { createDecals, splat } from "../decals";
-import { createCombatEffects } from "./combat";
+import { createCombatEffects, type Shooter } from "./combat";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
 import { createFlights } from "./flights";
@@ -29,7 +29,7 @@ const CHOPS = 5;
 
 interface Moment {
   readonly seconds: number;
-  readonly actors: readonly (Downed & { readonly chopping: Pot | null })[];
+  readonly actors: readonly (Downed & Shooter & { readonly chopping: Pot | null })[];
   /** Slugs and crows. */
   readonly pests: readonly (Point & { readonly eating: boolean })[];
 }
@@ -119,7 +119,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
       rings.update(actors, seconds);
       shake.update(seconds);
       flashes.update(seconds);
-      combat.update(seconds);
+      combat.update(seconds, actors);
       for (const part of frozen) part.update(passed);
       return passed;
     },

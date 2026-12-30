@@ -80,7 +80,7 @@ const KNACK_SAYS: Readonly<Record<KnackId, string>> = {
   shortRows: `Pick ${shortRows.crops} ripe crops of a kind side by side at once, not ${ROW_LENGTH}.`,
   longPour: `One pour waters ${longPour.tiles} tiles in a line.`,
   trapper: "Lay glue traps at night.",
-  greenThumb: "One tile you water each morning grows a whole day at once.",
+  greenThumb: "The first tile you water each day grows a whole day at once.",
 };
 /** The card of a knack: what one can do with it. */
 export const knackSays = (id: KnackId): string => KNACK_SAYS[id];
