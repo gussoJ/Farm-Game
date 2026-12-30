@@ -568,6 +568,8 @@ export interface Farm {
   readonly book: Book;
   /** The first seat's skill tree, then the second's. On a farm turned by `seatFarm` the seat's own comes first. */
   readonly skills: readonly [Tree, Tree];
+  /** The seats whose Last stand is used up tonight, whoever sits there. Empty again at dawn. */
+  readonly stood: readonly Slot[];
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -813,8 +815,8 @@ export type GameEvent =
   | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
   /** A crow carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
-  /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. */
-  | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number } & Point)
+  /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. `stood`: Last stand kept them on their feet. */
+  | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number; readonly stood?: true } & Point)
   /** Dusk: what tonight brings, and where the first wave comes in. */
   | { readonly type: "nightKind"; readonly kind: NightKind; readonly from: readonly EntranceId[]; readonly elite?: EliteId }
   /** A beetle lowers its horn to charge along `angle`, fixed after BEETLE.lockSeconds. */
@@ -925,6 +927,7 @@ export const PHASE_4_START = {
 /** What a farm starts phase 16 with, and what an older save is given (version 8). A field this phase adds to the farm goes here and nowhere else. */
 export const PHASE_16_START = {
   skills: [EMPTY_TREE, EMPTY_TREE],
+  stood: [],
 } as const satisfies Partial<Farm>;
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];

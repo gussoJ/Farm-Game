@@ -1,7 +1,7 @@
 import { isSafe, rolledMeters, rollStage } from "./movement";
 import type { Body } from "./skills";
 import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type Struck, type World } from "./state";
-import { HIT, LAG, PERFECT, PLAYER_RADIUS, TICK_HZ } from "./tuning";
+import { HIT, LAG, PERFECT, PLAYER_RADIUS, SKILLS, TICK_HZ } from "./tuning";
 
 /**
  * Players see enemies a moment late. So a player's shots are judged against where enemies were on that player's screen,
@@ -37,8 +37,8 @@ export function noteSeen(world: World, slot: Slot, seen: number | undefined, tic
   return players === world.players ? world : { ...world, players };
 }
 
-function hurt(player: Player, hazard: Hazard, { thrown }: Body): Player {
-  const hp = Math.max(0, player.hp - hazard.damage);
+/** A player hit by this, with `hp` left. */
+function hurt(player: Player, hazard: Hazard, hp: number, { thrown }: Body): Player {
   const side = Math.sign(Math.cos(hazard.angle) * (player.z - hazard.z) - Math.sin(hazard.angle) * (player.x - hazard.x)) || 1;
   const along = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : hazard.angle;
   const angle = hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : along;
@@ -67,6 +67,7 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
   const past = [{ enemies: placesOf(world.farm), hazards }, ...(world.past ?? [])].slice(0, LAG.most + 1);
   const events: GameEvent[] = [];
   const struck: Struck[] = [];
+  let { stood } = world.farm;
   const players = mapChanged(world.players, (player) => {
     const now = past[lagTicks(player)]?.hazards ?? [];
     // An attack is over once its enemy hurts nothing for a tick, so that enemy's next one can hit again.
@@ -84,11 +85,15 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
     const hazard = seen.find((each) => distance(each, player) <= each.radius + PLAYER_RADIUS);
     if (!hazard || isSafe(player)) return player;
     const { slot, x, z } = player;
-    const after = hurt(player, hazard, body);
+    const left = Math.max(0, player.hp - hazard.damage);
+    const stands = left === 0 && body.knacks.lastStand && !stood.includes(slot);
+    if (stands) stood = [...stood, slot];
+    const after = hurt(player, hazard, stands ? SKILLS.knacks.lastStand.hp : left, body);
     struck.push({ slot, by: hazard.by });
-    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, x, z });
+    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, ...(stands && { stood: true }), x, z });
     if (after.hp === 0) events.push({ type: "downed", slot });
     return after;
   });
-  return { ...world, past, struck, players, events: events.length > 0 ? [...world.events, ...events] : world.events };
+  const farm = stood === world.farm.stood ? world.farm : { ...world.farm, stood };
+  return { ...world, farm, past, struck, players, events: events.length > 0 ? [...world.events, ...events] : world.events };
 }

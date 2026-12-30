@@ -208,8 +208,9 @@ describe.each([
     expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8 });
   });
 
-  test("has an empty tree for each seat", () => {
+  test("has an empty tree for each seat, and nobody's Last stand is used up", () => {
     expect(farm.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
+    expect(farm.stood).toEqual([]);
   });
 
   test("plays on, and reads back as it is once saved again", () => {

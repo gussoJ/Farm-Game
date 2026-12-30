@@ -114,6 +114,7 @@ export function endNight(world: World, cropsTrampled: number): World {
       order,
       special,
       takingSpecial: false,
+      stood: [],
       random,
     },
     players: world.players.map((player) => ({

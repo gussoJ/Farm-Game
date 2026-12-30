@@ -1,11 +1,14 @@
 // The knacks of agility and strength (docs/SKILLS.md, section 3), for either seat and never for the partner. Each test names the rule its knack bends.
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { NEW_NIGHT, starsOf } from "./book";
 import { EMPTY_TREE, type KnackId, KNACKS, type RankId, type Tree } from "./skills";
 import { hurtPlayers } from "./past";
-import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, seatFarm, type Slot, type World } from "./state";
+import { endNight } from "./phases";
+import { countTick } from "./stars";
+import { type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Player, seatFarm, type Slot, type World } from "./state";
 import { aBeetle, aSlug, aSpitter, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BEETLE, FINISH, GEAR_EFFECTS, HEAVY_WALK, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
+import { BEETLE, FINISH, GEAR_EFFECTS, HEAVY_WALK, HIT, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
 
 const tree = (knacks: Tree["knacks"], ranks: Partial<Record<RankId, number>> = {}): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 /** The farm's trees with these knacks in one seat, and none in the other. */
@@ -185,6 +188,64 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
     test("light boots multiply it, to 5.18 m/s, and with every knack there is nobody runs faster than those boots make anyone", () => {
       expect(pace({ ...knacked(slot, "strongBack"), ...booted }, "mortar")).toBeCloseTo(5.18, 2);
       expect(pace({ ...knacked(slot, ...KNACKS), ...booted }, "mortar", true)).toBeCloseTo(SPRINT_SPEED * GEAR_EFFECTS.lightSpeed, 9);
+    });
+  });
+
+  describe("Last stand, where a hit that takes the last health puts a player down", () => {
+    /** An attack of its own for each call lands on this seat's player, who is no longer safe from the one before. */
+    let attack = 100;
+    const struck = (world: World, damage: number, who: Slot = slot): World => {
+      const open = { ...world, events: [], players: world.players.map((each) => ({ ...each, safe: 0 })) };
+      return hurtPlayers(open, [{ ...playerIn(world, who), radius: 0.5, damage, by: (attack += 1), angle: 0 }]);
+    };
+    const hits = (world: World) => world.events.map(({ type }) => type);
+    const standing = (hp: number, trees: Pick<Farm, "skills"> = knacked(slot, "lastStand")) => nightFor(slot, { ...OPEN, hp }, trees);
+
+    test("the hit leaves 1 health and says so, and the next one that night puts the player down", () => {
+      const saved = struck(standing(30), 55);
+      const down = struck(saved, 55);
+
+      expect(own(saved)).toMatchObject({ hp: 1, safe: HIT.safeTicks });
+      expect(saved.events).toMatchObject([{ type: "hurt", slot, stood: true }]);
+      expect(own(down).hp).toBe(0);
+      expect(hits(down)).toEqual(["hurt", "downed"]);
+    });
+
+    test("a hit that takes less than the last health is any other hit and does not use it up", () => {
+      const hurt = struck(standing(30), 29);
+
+      expect(own(hurt).hp).toBe(1);
+      expect(hurt.events).not.toHaveProperty("0.stood");
+      expect(own(struck(hurt, 55)).hp).toBe(1);
+    });
+
+    test("it stays used up for that night whoever sits there next, and is there again the next night", () => {
+      const saved = struck(standing(30), 55);
+      const another = { ...saved, players: saved.players.map((each) => (each.slot === slot ? { ...newPlayer(slot, "Cy"), ...OPEN, hp: 20 } : each)) };
+      const morning = endNight(saved, 0);
+      const nextNight = { ...morning, farm: { ...morning.farm, ...QUIET_NIGHT } };
+
+      expect(own(struck(another, 55)).hp).toBe(0);
+      expect(own(struck({ ...nextNight, players: another.players }, 55)).hp).toBe(1);
+    });
+
+    test("it is the seat's own: without the knack or in the partner's seat nobody stands, and both seats can have one", () => {
+      const both = { skills: [tree(["lastStand"]), tree(["lastStand"])] } as const;
+      const one = struck(standing(30, both), 55);
+      const bothHurt = struck({ ...one, players: one.players.map((each) => (each.slot === partner ? { ...each, hp: 30 } : each)) }, 55, partner);
+
+      expect(own(struck(standing(30, knacked(partner, "lastStand")), 55)).hp).toBe(0);
+      expect(bothHurt.players.map(({ hp }) => hp)).toEqual([1, 1]);
+    });
+
+    test("a night it saved still earns the Standing star", () => {
+      const starOf = (world: World) => {
+        const night = { ...world.farm, book: { ...world.farm.book, night: { ...NEW_NIGHT, crops: 3 } } };
+        return starsOf(countTick(night, world.events, { ...night, stood: world.farm.stood }).book.night).standing.earned;
+      };
+
+      expect(starOf(struck(standing(30), 55))).toBe(true);
+      expect(starOf(struck(standing(30, knacked(partner, "lastStand")), 55))).toBe(false);
     });
   });
 });
