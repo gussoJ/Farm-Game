@@ -1113,6 +1113,135 @@ export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
 export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 12, floodFromPhase: 5 } as const;
 
+// --- Skills (phase 16) ---
+/**
+ * The skill tree: docs/SKILLS.md, sections 2 to 5. The keys of `ranks` and `knacks` stay in saves for good, and the `skills`
+ * message counts them in this order, so a new one goes last.
+ */
+export const SKILLS = {
+  /** Most steps of a rank, and points that one step and one knack cost. */
+  steps: 4,
+  cost: { step: 1, knack: 2 },
+  /** Plain numbers that grow. `step`: what each step adds or takes off, in the unit its line names. */
+  ranks: {
+    /** More stamina, on top of STAMINA.max. */
+    wind: { branch: "agility", step: 5 },
+    /** Meters a dodge goes farther. */
+    spring: { branch: "agility", step: 0.15 },
+    /** Stamina less that a second of sprinting costs at night, off STAMINA.sprint. */
+    stride: { branch: "agility", step: 1.5 },
+    /** More health, on top of PLAYER_MAX_HP. */
+    grit: { branch: "strength", step: 5 },
+    /** Share of poise more that this player's shots take. */
+    heavyHand: { branch: "strength", step: 0.08 },
+    /** More stamina from a finishing blow, on top of FINISH.stamina. */
+    secondWind: { branch: "strength", step: 3 },
+    /** Whole ticks each crafted weapon waits less between shots, by steps taken from none to four. Never part of a tick: the server fires only on whole ones. */
+    quickHands: { branch: "aim", ticks: { crossbow: [0, 1, 1, 1, 1], mortar: [0, 0, 1, 1, 2], blunderbuss: [0, 0, 0, 1, 2] } },
+    /** Seconds longer that the doubled shot after a perfect dodge keeps, on top of PERFECT.seconds. */
+    steady: { branch: "aim", step: 0.5 },
+    /** Added to WEAK_DAMAGE. */
+    keenEye: { branch: "aim", step: 0.1 },
+    /** Seconds less that chopping takes, off CHOP_SECONDS. */
+    sharpKnife: { branch: "craft", step: 0.25 },
+    /** Meters farther that planting, watering and picking reach, on top of TILE_REACH. */
+    longArm: { branch: "craft", step: 0.15 },
+    /** More health from one mend of a wall, on top of WALL.repairHp. */
+    mender: { branch: "craft", step: 2 },
+  },
+  /** What a player can newly do. `opens`: points the seat must have spent in the branch before it. */
+  knacks: {
+    /** Fires the Seed Shooter while sprinting. */
+    runAndGun: { branch: "agility", opens: 3 },
+    /** Dodges over the farm's own pumpkin and shell walls. */
+    vault: { branch: "agility", opens: 7 },
+    /** The doubled shot of a perfect dodge can pay for one dodge instead. */
+    flow: { branch: "agility", opens: 11 },
+    /** A dodge past a stunned pest, within FINISH.reach, kicks it on the way. */
+    sweep: { branch: "agility", opens: 15 },
+    /** Seconds to get a partner up, and seconds nothing can hurt them after. */
+    lendAHand: { branch: "strength", opens: 3, seconds: 1.4, safeSeconds: 1 },
+    /** No HEAVY_WALK. */
+    strongBack: { branch: "strength", opens: 7 },
+    /** Health left, once a night, by the hit that would put this player down. */
+    lastStand: { branch: "strength", opens: 11, hp: 1 },
+    /** Meters and poise of the shove a sprinting player gives a slug or a spitter, and seconds between two. */
+    shoulder: { branch: "strength", opens: 15, push: 1.5, poise: 6, everySeconds: 1 },
+    /** The weapon in hand is ready at the end of a dodge. */
+    tumbleLoad: { branch: "aim", opens: 3 },
+    /** Seconds a weak-point hit marks a pest, and what the partner's hits then do, as a share. */
+    spotter: { branch: "aim", opens: 7, seconds: 4, share: 1.2 },
+    /** The doubled shot after a perfect dodge goes through armor. */
+    sharpShot: { branch: "aim", opens: 11 },
+    /** Meters within which a shot that kills flies on to the nearest pest, and its share of the damage there. */
+    followThrough: { branch: "aim", opens: 15, reach: 3, share: 0.5 },
+    /** Ripe crops of a kind side by side that are picked at once. */
+    shortRows: { branch: "craft", opens: 3, crops: 2 },
+    /** Tiles in a line that one pour wets. */
+    longPour: { branch: "craft", opens: 7, tiles: 3 },
+    /** Lays glue traps at night. */
+    trapper: { branch: "craft", opens: 11 },
+    /** Tiles this player waters that grow a whole day at once, each morning. */
+    greenThumb: { branch: "craft", opens: 15, tiles: 1 },
+  },
+  /** Points in a branch that make a farmer lean that way, and devoted to it, which takes the leaning's place; points in each of two branches that make a hybrid. */
+  leanAt: 8,
+  devotedAt: 14,
+  hybridAt: 8,
+  /** Weapons by weight, for the builds: these are heavy, and every other is light. */
+  heavy: ["mortar", "blunderbuss"],
+  /** Meters from the shooter beyond which a pest is far, and within which it is near. */
+  far: 6,
+  near: 3,
+  /**
+   * What leaning to a branch, and being devoted to it, give and cost. `damage` and its kin are shares added together, not
+   * multiplied, before weapon level, weak point and stagger count as ever; `damage` alone is for every weapon. `dodge` is meters.
+   * The others are shares of the usual that multiply: `thrown` by hits and recoil, `wallHp` of walls this player places, `ammo` from
+   * their harvest, `kickStamina` of a finishing blow, `regain` of stamina, `cookSpeed` of their pots.
+   */
+  leanings: {
+    /** Light-footed. */
+    agility: { lightDamage: 0.1, thrown: 1.25 },
+    /** Sturdy. */
+    strength: { heavyDamage: 0.1, thrown: 0.75, dodge: -0.3 },
+    /** Sharp. */
+    aim: { farDamage: 0.1, nearDamage: -0.1 },
+    /** Handy. */
+    craft: { wallHp: 1.15, ammo: 1.25, damage: -0.05 },
+  },
+  devotions: {
+    /** Dancer. */
+    agility: { lightDamage: 0.2, thrown: 1.5, kickStamina: 2 },
+    /** Tank. `hp`: health more. */
+    strength: { heavyDamage: 0.2, thrown: 0.5, hp: 10, dodge: -0.6, regain: 0.85 },
+    /** Marksman. `staggeredDamage` stands in for POISE.staggeredDamage. */
+    aim: { farDamage: 0.2, nearDamage: -0.2, staggeredDamage: 1.75 },
+    /** Homesteader. */
+    craft: { wallHp: 1.3, ammo: 1.5, cookSpeed: 1.15, damage: -0.1 },
+  },
+  hybrids: {
+    /** Meters a kicked pest is thrown, and poise that every pest it lands on loses. */
+    brawler: { branches: ["agility", "strength"], push: 2, poise: 6 },
+    /** Seconds after a dodge within which the first shot does this share more. Its own factor, not added to the builds' damage. */
+    skirmisher: { branches: ["agility", "aim"], seconds: 1, damage: 0.25 },
+    /** Stands in for WALL.repairSeconds. */
+    runner: { branches: ["agility", "craft"], repairSeconds: 0.35 },
+    /** Ticks a heavy weapon waits less between shots, on top of Quick hands. */
+    gunner: { branches: ["strength", "aim"], ticks: 1 },
+    /** Health more of walls this player places, after `wallHp`. A damaged wall can be picked up and set down again as it is. */
+    mason: { branches: ["strength", "craft"], wallHp: 25 },
+    /** Uses more of glue traps this player lays, and the share more that their shots do to a slowed pest, added to the builds' damage. */
+    snare: { branches: ["aim", "craft"], uses: 2, slowedDamage: 0.15 },
+  },
+} as const;
+/**
+ * Where skill points come from, counted from the book: one a night for the first `fullNights`, then one every `lateNights` nights;
+ * one a three-star night; one for a first of these kinds.
+ */
+export const SKILL_POINTS = { fullNights: 20, lateNights: 2, firsts: ["beaten", "elite", "held", "stage"] } as const;
+/** Money each point taken back costs: `base` and `perRound` for every round, but never more than `most`. */
+export const RESPEC = { base: 5, perRound: 1, most: 30 } as const;
+
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */
 export const HEARTBEAT_MS = 5000;

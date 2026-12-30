@@ -1,6 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
+import { EMPTY_TREE, type Tree } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -497,7 +498,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 7;
+  readonly version: 8;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -571,6 +572,8 @@ export interface Farm {
   readonly rewards: number;
   /** What the farm has counted, met and bettered. See book.ts. */
   readonly book: Book;
+  /** The first seat's skill tree, then the second's. On a farm turned by `seatFarm` the seat's own comes first. */
+  readonly skills: readonly [Tree, Tree];
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -931,6 +934,10 @@ export const PHASE_4_START = {
   takingSpecial: false,
   rewards: 0,
 } as const satisfies Partial<Farm>;
+/** What a farm starts phase 16 with, and what an older save is given (version 8). A field this phase adds to the farm goes here and nowhere else. */
+export const PHASE_16_START = {
+  skills: [EMPTY_TREE, EMPTY_TREE],
+} as const satisfies Partial<Farm>;
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
 export const COLD_STOVES: readonly null[] = STOVES.map(() => null);
@@ -949,7 +956,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 7,
+    version: 8,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -990,6 +997,7 @@ function unfoundFarm(seed: number): Farm {
     bell: null,
     ...PHASE_4_START,
     book: NEW_BOOK,
+    ...PHASE_16_START,
     nextId: 1,
     random,
   };
@@ -1065,19 +1073,21 @@ export interface Kit {
   readonly outfit: Outfit;
 }
 
-type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit };
+/** `skills` may be missing: a client's view has none until the server sends them. */
+type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit; readonly skills?: Farm["skills"] };
 
 /**
- * The farm as one seat owns it: `weapons`, `byproducts`, `outfit` and `tech.bigCan` are that seat's. For the second seat the two kits
- * change places, so the same call turns a changed farm back. Only the inner objects move, so comparing them by identity still works.
+ * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `tech.bigCan` and the first of `skills` are that seat's. For the
+ * second seat the two kits and the two trees change places, so the same call turns a changed farm back. Only the inner objects move,
+ * so comparing them by identity still works; `second` and `skills` themselves are new each time.
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, outfit, tech, second } = farm;
+  const { weapons, byproducts, outfit, tech, second, skills } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
   const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit, ...(skills && { skills: [skills[1], skills[0]] }) };
 }
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */
