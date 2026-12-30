@@ -102,10 +102,14 @@ export function takeDrops(world: World): World {
   }, world);
 }
 
-/** At dawn a drop nobody walked over goes to whoever is nearest to it, of those who can use it: the last pest may have died far off or over the well. */
+/**
+ * At dawn a drop nobody walked over goes to whoever is nearest to it, of those who can use it: the last pest may have died far off or
+ * over the well. A pair that left during the wait after its last fall is not there to be near, so the first seat that can use it has it.
+ */
 export function shareOutDrops(world: World): World {
   return world.farm.finds.filter(isDrop).reduce((now, drop) => {
-    const heir = nearest(drop, now.players.filter(({ slot }) => canTake(now.farm, slot, drop)));
-    return heir ? give(now, heir.slot, drop, true) : now;
+    const isHeir = (slot: Slot) => canTake(now.farm, slot, drop);
+    const heir = nearest(drop, now.players.filter(({ slot }) => isHeir(slot)))?.slot ?? PLAYER_SLOTS.find(isHeir);
+    return heir === undefined ? now : give(now, heir, drop, true);
   }, world);
 }

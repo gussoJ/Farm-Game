@@ -807,7 +807,9 @@ export const SHOVE_STEP = 0.25;
 /** A player's hit on a thief at its crop: an eating slug or a pecking crow is thrown off, and its meal starts over. */
 export const STEALING = {
   /** Meters an eating slug is thrown, straight away from the shot, whatever hit it. Big, so it is easy to tell. */
-  knock: 1.5,
+  knock: 2.5,
+  /** Seconds from the hit until a thrown slug crawls on: it flies for almost half of one, then lies dazed. Not a stun: no kick, and no more damage. */
+  dazeSeconds: 1.4,
   /** Meters a pecking crow is thrown. */
   crowKnock: 2,
   /** Meters up a pecking crow is tossed as it is thrown. */
@@ -1107,6 +1109,8 @@ export const SIEGE_HP = 1.1;
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
+/** Seconds the night waits once the last player falls, with every pest standing down, so they can read what got them. Under QUIET_LIMIT_MS.running. */
+export const LAST_FALL_SECONDS = 2;
 
 // --- The book (phase 5) ---
 /** What a night's stars ask. Field: this share of the crops standing at nightfall may be lost, rounded down. Craft: this share of the players' own kills by boot or weak point. */

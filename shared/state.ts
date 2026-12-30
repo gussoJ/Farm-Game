@@ -239,7 +239,7 @@ export interface Slug extends Point, Afflicted {
   readonly hp: number;
   readonly maxHp: number;
   readonly act: SlugAct;
-  /** Seconds since this act began. */
+  /** Seconds since this act began. Below 0 at first for a thrown thief, so its "hurt" lasts as long as its daze. */
   readonly since: number;
   /** Which way it faces, or lunges. */
   readonly angle: number;
@@ -903,6 +903,8 @@ export interface World {
   readonly trail?: readonly (readonly Player[])[];
   /** Who shoved a pest with Shoulder in the last second, and ticks until they can again. Never saved or sent. See contact.ts. */
   readonly shouldered?: readonly { readonly slot: Slot; readonly ticks: number }[];
+  /** Seconds until the morning, once the last player fell. Never saved or sent. See lastFall.ts. */
+  readonly lastFall?: number;
 }
 
 /** An enemy's attack that has hit this player already. */

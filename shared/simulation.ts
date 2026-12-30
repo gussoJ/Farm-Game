@@ -7,7 +7,8 @@ import { touchPests } from "./contact";
 import { stepPickers } from "./harvest";
 import { stepKitchen } from "./kitchen";
 import { moveAll } from "./movement";
-import { endNight, startDayIfReady, stepClock } from "./phases";
+import { lastFall, stepLastFall } from "./lastFall";
+import { startDayIfReady, stepClock } from "./phases";
 import { stepCrows } from "./crows";
 import { stepWaves } from "./nights";
 import { hurtPlayers } from "./past";
@@ -16,7 +17,7 @@ import { rollDrops, takeDrops } from "./rare";
 import { stepSlugs } from "./slugs";
 import type { World } from "./state";
 import { solidsOf } from "./structures";
-import { BOTH_DOWN_CROPS_LOST, PLAYER_SLOTS } from "./tuning";
+import { PLAYER_SLOTS } from "./tuning";
 
 function stepNight(before: World, seconds: number): World {
   const world = touchPests(before);
@@ -30,6 +31,8 @@ function stepNight(before: World, seconds: number): World {
 /** Moves the whole farm forward. New events are added to `events`; the caller clears them once sent. */
 export function stepWorld(world: World, seconds: number): World {
   const moved = moveAll(world, seconds, solidsOf(world.farm));
+  // Decided already, so it ends for whoever is still here.
+  if (moved.lastFall !== undefined) return stepLastFall(moved, seconds);
   // No solo progress: with one player here they can walk around, but time stands still.
   if (moved.players.length < PLAYER_SLOTS.length) return moved;
   if (moved.farm.phase === "morning") return startDayIfReady(moved);
@@ -39,6 +42,6 @@ export function stepWorld(world: World, seconds: number): World {
   const struck = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
   // A drop lies there for a tick before anyone can have it, so it is always seen to fall.
   const fought = isNight ? rollDrops(takeDrops(struck), world.events.length) : struck;
-  if (fought.players.every((player) => player.hp === 0)) return endNight(fought, BOTH_DOWN_CROPS_LOST);
+  if (fought.players.every((player) => player.hp === 0)) return lastFall(fought);
   return stepClock(fought, seconds);
 }

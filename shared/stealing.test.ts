@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
-import { type Blow, strikeEnemy } from "./hits";
+import { type Blow, finishable, strikeEnemy } from "./hits";
 import { isInside } from "./movement";
 import { takings } from "./stealing";
 import { boxOf } from "./structures";
@@ -42,6 +42,36 @@ describe("a slug hit by a player while it eats", () => {
 
     expect(struck.farm.slugs[0]).toMatchObject({ x: crop.x + STEALING.knock, z: crop.z, meal: 0, act: "hurt" });
     expect(STEALING.knock).toBeGreaterThan(KNOCKBACK.bolt);
+    // Well over a tile, so it has a way to crawl before it can eat again.
+    expect(STEALING.knock).toBeGreaterThan(1.5 * TILE_SIZE);
+  });
+
+  test("lies dazed where it landed before it crawls on, and only as long as any hurt slug if it was not a thief", () => {
+    const thrown = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east()).farm;
+    const later = (seconds: number) => run(testWorld({ farm: thrown, one: away, two: away }), seconds).farm.slugs[0];
+
+    expect(STEALING.dazeSeconds).toBeGreaterThan(SLUG.hurtSeconds);
+    expect(later(STEALING.dazeSeconds - 0.1)).toMatchObject({ x: thrown.slugs[0]?.x, z: thrown.slugs[0]?.z, act: "hurt" });
+    expect(later(STEALING.dazeSeconds + 0.1)?.act).toBe("crawl");
+  });
+
+  test("is dazed, not stunned: it cannot be kicked, keeps its poise and takes no more damage than any slug", () => {
+    const thrown = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east()).farm;
+    const [slug] = thrown.slugs;
+    const again = strikeEnemy(thrown, players, 1, east());
+
+    expect(slug?.staggered ?? 0).toBe(0);
+    expect(slug && finishable(thrown, slug)).toBeNull();
+    expect(slug?.poise).toBe(strikeEnemy(farmWith({ slugs: [aSlug({ ...crop })] }), players, 1, east()).farm.slugs[0]?.poise);
+    expect(again).toMatchObject({ damage: SEED.damage, weak: false });
+  });
+
+  test("hit again while it lies there, it is not dazed anew, so nobody can hold it down with seeds", () => {
+    const thrown = strikeEnemy(farmWith({ slugs: [eater()] }), players, 1, east()).farm;
+    const waited = run(testWorld({ farm: thrown, one: away, two: away }), STEALING.dazeSeconds - 0.2);
+    const again = strikeEnemy(waited.farm, players, 1, east()).farm;
+
+    expect(run(testWorld({ farm: again, one: away, two: away }), 0.3).farm.slugs[0]?.act).toBe("crawl");
   });
 
   test("says which crop it was thrown off, so its ring can burst", () => {

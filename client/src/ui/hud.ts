@@ -103,11 +103,15 @@ type Options = Parameters<typeof createMorning>[0] & Parameters<typeof createSki
   readonly signal: AbortSignal;
 };
 
-function statusText({ status, partner }: HudState, downs: Downs): string {
+/** This player is down and nobody is up to help, so the night is over. */
+const isLastDown = ({ self, partner }: HudState): boolean => self.hp === 0 && !(partner && partner.hp > 0);
+
+function statusText(state: HudState, downs: Downs): string {
+  const { status, partner } = state;
   switch (status) {
     case "connected":
       if (!partner) return "Waiting for your partner";
-      return partner.hp === 0 ? downs.toPartner(partner) : `${partner.name} is here`;
+      return partner.hp === 0 ? downs.toPartner(partner, isLastDown(state)) : `${partner.name} is here`;
     case "idle":
       return "Paused while you were away. Press any key to come back";
     case "replaced":
@@ -372,7 +376,7 @@ export function createHud(options: Options) {
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const instead = self.hp === 0 ? downs.toSelf(self) : isShopping ? "Close the shop" : null;
+      const instead = self.hp === 0 ? downs.toSelf(self, isLastDown(state)) : isShopping ? "Close the shop" : null;
       const prompt = instead !== null && state.prompt ? { ...state.prompt, text: instead } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
       const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;

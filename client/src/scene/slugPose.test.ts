@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SLUG_ATTACK } from "./attacks";
-import { slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
+import { dazedPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 
 describe("slugPose", () => {
   test("rears up higher and higher through the windup", () => {
@@ -54,6 +54,18 @@ describe("slugPose", () => {
     expect(early.wobble).not.toBeCloseTo(late.wobble);
     expect(stunnedPose(0).tip).toBe(0);
     for (const act of ["crawl", "eat", "windup", "lunge", "recover", "hurt", "retreat", "leave"] as const) expect(slugPose(act, 0.3, 0.5).tip).toBe(0);
+  });
+
+  test("a thrown slug lies low and shakes its head, and is itself again as it crawls on", () => {
+    const poses = [-0.2, -0.12, -0.04, 0.04].map(dazedPose);
+
+    for (const pose of poses) expect(pose.tall).toBeLessThan(0.9);
+    expect(Math.max(...poses.map(({ wobble }) => wobble))).toBeGreaterThan(0.2);
+    expect(Math.min(...poses.map(({ wobble }) => wobble))).toBeLessThan(-0.2);
+    // On its side is what a stunned one does.
+    expect(poses.every(({ tip }) => tip === 0)).toBe(true);
+    expect(dazedPose(SLUG_ATTACK.hurt).tall).toBeCloseTo(1);
+    expect(dazedPose(SLUG_ATTACK.hurt).wobble).toBeCloseTo(0);
   });
 
   test("a slug thrown off its crop flies there in an arc, turning over once, and lands where the rules put it", () => {

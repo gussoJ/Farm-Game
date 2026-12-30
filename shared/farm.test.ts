@@ -14,6 +14,7 @@ import {
   FARM_HALF_SIZE,
   FREE_SEEDS,
   DAY_ONE_SLUGS,
+  LAST_FALL_SECONDS,
   NIGHT_BASE_SLUGS,
   NIGHT_SECONDS,
   PLAYER_MAX_HP,
@@ -403,7 +404,7 @@ describe("going down and getting back up", () => {
     const planted = tiles(...Array.from({ length: 6 }, (_, index) => [index, young] as [number, Tile]));
     const before = world({ farm: { ...night, tiles: planted }, one: { hp: 0 }, two: { hp: 0 } });
 
-    const after = run(before, 0.1);
+    const after = run(before, LAST_FALL_SECONDS + 0.1);
 
     expect(after.farm).toMatchObject({ phase: "morning", day: 2 });
     expect(after.farm.tiles.filter((tile) => tile.crop).length).toBe(6 - BOTH_DOWN_CROPS_LOST);

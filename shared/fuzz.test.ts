@@ -52,6 +52,8 @@ const SEEDS = 78;
 const STICKY_FARM = 121;
 /** This many of the farms are played once more by a pair that owns the Pink Wobbler and swings it, with ranks and knacks, so the two meet. */
 const TOY_FARMS = 4;
+/** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
+const CHOPPING_FARM = 18;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -453,7 +455,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 });
 
 test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
-  const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, { skilled: true }).seen]).flat());
+  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM];
+  const seen = new Set(farms.flatMap((seed) => [...play(seed, { skilled: true }).seen]));
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
   expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));

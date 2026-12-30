@@ -6,7 +6,7 @@ import { type AnimatedModel, merge, type Models, skinnedIn } from "../art/models
 import { PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Decals } from "./decals";
-import { slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
+import { dazedPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 import { stunFlash } from "./stunned";
 
 /** Roughly 1.5 m long. */
@@ -242,7 +242,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       strain += (Number(state.stuck === true) - strain) * (1 - Math.exp(-SAUCE.rate * seconds));
       pulling += seconds;
       if (state.act !== act) [act, since] = [state.act, state.since];
-      else since += seconds;
+      // Stunned, its act waits, as in the rules.
+      else if (stunned === null) since += seconds;
       face(state, seconds);
       last = { x: state.x, z: state.z };
       creep(meters, seconds);
@@ -250,7 +251,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       bite.weight += (Number(act === "eat") - bite.weight) * ease;
       walk.weight = 1 - bite.weight;
       stunned = (state.staggered ?? 0) > 0 ? POISE.stagger - (state.staggered ?? 0) : null;
-      const wanted = stunned === null ? slugPose(act, since, pace) : stunnedPose(stunned);
+      const isDazed = thrown !== null && thrown.age >= THROW.seconds && act === "hurt";
+      const wanted = stunned !== null ? stunnedPose(stunned) : isDazed ? dazedPose(since) : slugPose(act, since, pace);
       const follow = 1 - Math.exp(-POSE_RATE * seconds);
       for (const key of POSE_KEYS) pose[key] += (wanted[key] - pose[key]) * follow;
     },
@@ -262,7 +264,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-KNOCKBACK_RATE * seconds);
       burp = Math.max(0, burp - seconds);
       if (thrown) thrown.age += seconds;
-      if (thrown && thrown.age >= THROW.seconds) thrown = null;
+      // Landed, it is still the thrown one while it lies there dazed. A dead one never gets up, so it only has to be down.
+      if (thrown && thrown.age >= THROW.seconds && (act !== "hurt" || dying !== null)) thrown = null;
       // One that dies in the air splats when it is down.
       if (dying !== null && !thrown) dying = Math.max(0, dying - seconds);
       if (leaving !== null) leaving = Math.max(0, leaving - seconds);

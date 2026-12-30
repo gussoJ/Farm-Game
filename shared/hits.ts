@@ -138,7 +138,9 @@ function reaction(slug: Slug, { gun, angle, slot }: Blow): Slug {
   // Off to one side, so it comes back another way.
   if (shy) return become(slug, "retreat", { angle: angle + (slug.id % 2 === 0 ? 1 : -1) * SLUG.retreatTurn });
   // Turrets alone cannot keep a slug from its meal; that takes a player.
-  return slug.act === "eat" && slot !== null ? become(slug, "hurt") : slug;
+  if (slug.act !== "eat" || slot === null) return slug;
+  // Dazed: hurt for longer, by starting before nothing. An act of its own would be a new thing in the save.
+  return { ...become(slug, "hurt"), since: SLUG.hurtSeconds - STEALING.dazeSeconds };
 }
 
 /** Whoever shot it stands higher on its list for a while. See targets.ts. */

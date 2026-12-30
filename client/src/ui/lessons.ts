@@ -152,7 +152,7 @@ const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "delive
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
   if (view.phase === "morning") return null;
-  if (self.hp === 0) return learned.has("ping") ? null : line("ping", "F", "Call your partner for help");
+  if (self.hp === 0) return learned.has("ping") || view.players.every(({ hp }) => hp === 0) ? null : line("ping", "F", "Call your partner for help");
   const open = PRIORITY.filter((lesson) => !learned.has(lesson) && view.day >= (FROM_DAY[lesson] ?? 1));
   const fitting = isInAFight(view, self) ? IN_A_FIGHT : view.phase === "night" ? AT_NIGHT : PRIORITY;
   const allowed = view.players.length < PLAYER_SLOTS.length ? open.filter((lesson) => lesson === "walk") : open.filter((lesson) => fitting.includes(lesson));

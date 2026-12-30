@@ -8,7 +8,7 @@ import { stepWorld } from "./simulation";
 import { EMPTY_TREE } from "./skills";
 import type { Farm, Find, GameEvent, Night, Player, World } from "./state";
 import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { DUSK_SECONDS, RARE_DROP, TICK_HZ } from "./tuning";
+import { DUSK_SECONDS, LAST_FALL_SECONDS, RARE_DROP, TICK_HZ } from "./tuning";
 
 const TICK = 1 / TICK_HZ;
 const AWAY = { x: 11, z: 11 } as const;
@@ -222,11 +222,19 @@ describe("what lies there", () => {
   test("goes to someone even when both went down", () => {
     const fallen = inNight({ finds: [drop], slugs: [aSlug({ x: 11, z: 9 })] }, { x: 1, z: -4, hp: 0 }, { ...AWAY, hp: 0 });
 
-    const dawn = stepWorld(fallen, TICK);
+    const dawn = run(fallen, LAST_FALL_SECONDS + 0.1);
 
     expect(dawn.farm.phase).toBe("morning");
     expect(dawn.farm.weapons.wobbler).toBe(1);
     expect(playerIn(dawn, 0).hp).toBeGreaterThan(0);
+  });
+
+  test("is not lost when both have gone before the morning comes: a seat that can use it has it", () => {
+    const { farm, ...rest } = inNight({ finds: [drop], weapons: owns(3) });
+
+    const dawn = endNight({ ...rest, farm: { ...farm, second: { ...farm.second, weapons: owns(0) } }, players: [] }, 0);
+
+    expect([dawn.farm.weapons.wobbler, dawn.farm.second.weapons.wobbler]).toEqual([3, 1]);
   });
 });
 

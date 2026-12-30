@@ -87,6 +87,42 @@ test("two stunned pests each have a ring and stars of their own", () => {
   expect(marks.filter(({ kind }) => kind === "star")).toHaveLength(6);
 });
 
+describe("several stunned pests lying together", () => {
+  /** Four at a gate, a meter apart. The third is the nearest to someone coming from the right. */
+  const heap = [{ ...pest, x: 1 }, { ...pest, x: 2, z: 4 }, { ...pest, x: 3 }, { ...pest, x: 2, z: 2 }];
+  const of = (marks: ReturnType<typeof stunMarks>, kind: string) => marks.filter((mark) => mark.kind === kind);
+
+  test("only the one to kick has the ring and the boot; each other has small stars, so it still reads as stunned", () => {
+    const marks = stunMarks(heap, runner(6), 0);
+    const sizes = [...new Set(of(marks, "star").map(({ size }) => size))].sort();
+
+    expect(of(marks, "ring").map(({ x }) => x)).toEqual([3]);
+    expect(of(marks, "boot").map(({ x }) => x)).toEqual([3]);
+    expect(of(marks, "star")).toHaveLength(12);
+    expect(sizes).toHaveLength(2);
+    expect(of(marks, "star").filter(({ size }) => size === sizes[1])).toHaveLength(3);
+  });
+
+  test("standing among them, only that one's marks turn gold, as the prompt is only its", () => {
+    const marks = stunMarks(heap, runner(4), 0);
+
+    expect(of(marks, "ring")).toEqual([expect.objectContaining({ x: 3, gold: true })]);
+    expect(of(marks, "star").filter(({ gold }) => gold)).toHaveLength(3);
+  });
+
+  test("with nobody near enough to kick, the heap still has one ring, on the same pest wherever this player walks", () => {
+    const rings = [null, runner(40), runner(-40), runner(2, 60)].map((self) => of(stunMarks(heap, self, 0), "ring").map(({ x }) => x));
+
+    expect(rings).toEqual([[1], [1], [1], [1]]);
+  });
+
+  test("one lying apart from the heap keeps a ring of its own", () => {
+    const apart = { ...pest, x: 3 + FINISH.reach * 2 + 0.5 };
+
+    expect(of(stunMarks([...heap, apart], runner(2.8), 0), "ring").map(({ x }) => x)).toEqual([3, apart.x]);
+  });
+});
+
 test("whatever the boot can finish is stunned: a staggered slug, beetle or spitter, and a beetle on its back", () => {
   const slug = { id: 1, x: 1, z: 1, staggered: POISE.stagger / 2, temper: "greedy" as const };
   const calm = { id: 2, x: 2, z: 2, temper: "bold" as const };
