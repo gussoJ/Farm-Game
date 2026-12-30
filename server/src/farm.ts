@@ -28,7 +28,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor } from "./dev";
+import { gearedFor, sureDrop } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -41,6 +41,8 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
   readonly DEV_START_DAY?: string;
   readonly DEV_SEED?: string;
+  /** Local testing only: any value makes every pest that dies leave the Pink Wobbler while none lies there. */
+  readonly DEV_DROP?: string;
 }
 
 interface Save {
@@ -201,7 +203,8 @@ export class FarmServer extends Server<Env> {
     if (!this.world) return;
     this.tickCount += 1;
     const phase = this.world.farm.phase;
-    this.change(this.fastForward(stepWorld(this.world, 1 / TICK_HZ)));
+    const stepped = stepWorld(this.world, 1 / TICK_HZ);
+    this.change(this.fastForward(this.env.DEV_DROP ? sureDrop(stepped) : stepped));
     if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
   }
 

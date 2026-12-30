@@ -38,7 +38,7 @@ export function rollDrops(world: World, from: number): World {
 }
 
 /** Puts a drop where a pest died. */
-function leave({ farm, events, ...rest }: World, kind: DropKind, { x, z }: Point): World {
+export function leave({ farm, events, ...rest }: World, kind: DropKind, { x, z }: Point): World {
   const find: Drop = { id: farm.nextId, kind, crop: "carrot", x, z };
   return { ...rest, farm: { ...farm, finds: [...farm.finds, find], nextId: farm.nextId + 1 }, events: [...events, { type: "rareDropped", drop: kind, x, z }] };
 }

@@ -1,6 +1,14 @@
 import { orderFor } from "../../shared/economy";
-import type { Farm } from "../../shared/state";
+import { isDrop, leave } from "../../shared/rare";
+import type { Farm, World } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
+
+/** Every pest that dies at night leaves the Pink Wobbler while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP. */
+export function sureDrop(world: World): World {
+  const died = world.events.find((event) => event.type === "killed");
+  if (!died || !("x" in died) || world.farm.phase !== "night" || world.farm.finds.some(isDrop)) return world;
+  return leave(world, "wobbler", died);
+}
 
 /** Up to three levels, one more every `every` days from `from`. */
 const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));

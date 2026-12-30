@@ -1,8 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { orderFor } from "../../shared/economy";
 import { newFarm } from "../../shared/state";
+import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { isTileOpen } from "../../shared/world";
-import { gearedFor } from "./dev";
+import { gearedFor, sureDrop } from "./dev";
+
+describe("a sure drop, for trying it out", () => {
+  const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
+  const night = testWorld({ farm: QUIET_NIGHT });
+
+  it("lies where the next pest dies, and no second one while it lies there", () => {
+    const first = sureDrop({ ...night, events: [killed] });
+
+    expect(first.farm.finds).toMatchObject([{ kind: "wobbler", x: 3, z: 4 }]);
+    expect(first.events.at(-1)).toMatchObject({ type: "rareDropped" });
+    expect(sureDrop({ ...first, events: [killed] }).farm.finds).toHaveLength(1);
+  });
+
+  it("needs a pest to die, at night", () => {
+    const day = { ...testWorld(), events: [killed] };
+
+    expect(sureDrop(night)).toBe(night);
+    expect(sureDrop(day)).toBe(day);
+  });
+});
 
 describe("a farm started on a later day", () => {
   it("is left alone on day 1", () => {
