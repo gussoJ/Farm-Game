@@ -2,6 +2,7 @@ import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
 import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
+import { dawnAfterFall } from "../../shared/lastFall";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -242,7 +243,10 @@ export class FarmServer extends Server<Env> {
   private save(): void {
     if (!this.world) return;
     this.savedAt = Date.now();
-    const save: Save = { farm: this.world.farm, seats: this.seats };
+    // Between the last fall and the morning, the morning is saved, or leaving just then would undo what the fall costs.
+    const dawn = dawnAfterFall(this.world);
+    const { farm } = dawn ? counted(this.world, dawn) : this.world;
+    const save: Save = { farm, seats: this.seats };
     this.ctx.storage.put(SAVE_KEY, save).catch((error: unknown) => {
       console.error("Could not save the farm", error);
     });

@@ -47,6 +47,17 @@ describe("what got a player who is down", () => {
     expect(downs.toSelf(ANN)).toBe("A spitter got you. Your partner can help you up");
   });
 
+  test("with nobody left to help, the words say only what got each of them", () => {
+    const downs = createDowns();
+    const view = viewWith({ slugs: [aSlug({ id: 1 })], crows: [aCrow({ id: 2 })] });
+    for (const event of [hurt(1), hurt(2, 1)]) downs.react(event, view);
+
+    expect(downs.toSelf(ANN, true)).toBe("A slug got you");
+    expect(downs.toPartner(BOB, true)).toBe("A crow got Bob");
+    expect(createDowns().toSelf(ANN, true)).toBe("You are down");
+    expect(createDowns().toPartner(BOB, true)).toBe("Bob is down");
+  });
+
   test("not known, as after a reload, the old words stand", () => {
     const downs = createDowns();
 

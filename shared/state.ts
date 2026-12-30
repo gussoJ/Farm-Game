@@ -845,6 +845,8 @@ export interface World {
   readonly struck?: readonly Struck[];
   /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
   readonly trail?: readonly (readonly Player[])[];
+  /** Seconds until the morning, once the last player fell. Never saved or sent. See lastFall.ts. */
+  readonly lastFall?: number;
 }
 
 /** An enemy's attack that has hit this player already. */

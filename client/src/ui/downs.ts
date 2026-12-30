@@ -12,13 +12,13 @@ const NAMES: Readonly<Record<EnemyKind, string>> = {
   queen: "The Magpie Queen",
 };
 
-/** What a player who is down reads. `who` is null when nothing is known of what got them. */
-export const downWords = (who: string | null): string => `${who ? `${who} got you` : "You are down"}. Your partner can help you up`;
+/** What a player who is down reads. `who` is null when nothing is known of what got them, and `isLast` when nobody is up to help. */
+export const downWords = (who: string | null, isLast = false): string => `${who ? `${who} got you` : "You are down"}${isLast ? "" : ". Your partner can help you up"}`;
 
 export interface Downs {
   readonly react: (event: GameEvent, view: View) => void;
-  readonly toSelf: (self: Pick<Player, "slot">) => string;
-  readonly toPartner: (partner: Pick<Player, "slot" | "name">) => string;
+  readonly toSelf: (self: Pick<Player, "slot">, isLast?: boolean) => string;
+  readonly toPartner: (partner: Pick<Player, "slot" | "name">, isLast?: boolean) => string;
 }
 
 /** Remembers what hurt each player last. */
@@ -34,10 +34,10 @@ export function createDowns(): Downs {
       if (kind) culprits.set(event.slot, NAMES[kind]);
       else culprits.delete(event.slot);
     },
-    toSelf: ({ slot }) => downWords(culprits.get(slot) ?? null),
-    toPartner({ slot, name }) {
+    toSelf: ({ slot }, isLast) => downWords(culprits.get(slot) ?? null, isLast),
+    toPartner({ slot, name }, isLast = false) {
       const who = culprits.get(slot);
-      return `${who ? `${who} got ${name}` : `${name} is down`}! Go and help`;
+      return `${who ? `${who} got ${name}` : `${name} is down`}${isLast ? "" : "! Go and help"}`;
     },
   };
 }

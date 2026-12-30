@@ -112,6 +112,8 @@ describe("dusk and night", () => {
   test("a downed player only learns to call for help", () => {
     expect(lesson({ learned: everything(["ping", "plant"]), self: { hp: 0 } })).toMatchObject({ lesson: "ping", key: "F" });
     expect(lesson({ learned: everything(["plant"]), self: { hp: 0 } })).toBeNull();
+    // With the partner down too there is nobody to call.
+    expect(lesson({ learned: everything(["ping", "plant"]), self: { hp: 0 }, partner: { hp: 0 } })).toBeNull();
   });
 
   test("teaches placing what the farm has built but not placed", () => {

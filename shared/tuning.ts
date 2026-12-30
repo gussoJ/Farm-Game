@@ -1074,6 +1074,8 @@ export const SIEGE_HP = 1.1;
 export const SLUG_SPACING = 0.9;
 /** Extra crops lost when both players are down, but never more than half of what is left. */
 export const BOTH_DOWN_CROPS_LOST = 3;
+/** Seconds the night waits once the last player falls, with every pest standing down, so they can read what got them. Under QUIET_LIMIT_MS.running. */
+export const LAST_FALL_SECONDS = 2;
 
 // --- The book (phase 5) ---
 /** What a night's stars ask. Field: this share of the crops standing at nightfall may be lost, rounded down. Craft: this share of the players' own kills by boot or weak point. */
