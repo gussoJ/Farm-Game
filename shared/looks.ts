@@ -30,11 +30,11 @@ const MAN: Body = {
   name: "Man",
   heads: [
     ...[free("farmer", "Straw hat"), free("worker", "Hard hat"), free("punk", "Mohawk"), free("adventurer", "Long hair and beard")],
-    ...[free("beach", "Beach hair"), free("casual", "Short hair"), free("hoodie", "Messy hair"), free("suit", "Side parting")],
+    ...[free("beach", "Spiky hair"), free("casual", "Short hair"), free("hoodie", "Curly hair"), free("suit", "Side parting")],
   ],
   tops: [
-    ...[free("farmer", "Shirt and bib"), free("worker", "Safety vest"), free("punk", "Leather vest"), free("adventurer", "Camp shirt")],
-    ...[free("beach", "Bare chest"), free("casual", "T-shirt"), free("hoodie", "Hoodie"), free("suit", "Suit and tie")],
+    ...[free("farmer", "Shirt and bib"), free("worker", "Safety vest"), free("punk", "Open vest"), free("adventurer", "Open shirt")],
+    ...[free("beach", "Tank top"), free("casual", "T-shirt"), free("hoodie", "Hoodie"), free("suit", "Suit and tie")],
   ],
   trousers: [
     ...[free("farmer", "Dungarees"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Cargo trousers")],
