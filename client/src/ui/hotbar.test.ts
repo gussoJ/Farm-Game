@@ -50,6 +50,15 @@ test("each weapon shows its own stock, and the Seed Shooter none", () => {
   expect(ammoIn("mortar", byproducts)).toEqual([{ crop: "tomato", count: 0 }]);
 });
 
+test("the Pink Wobbler comes after the weapons a pair makes, and has no ammunition to show or to name", () => {
+  const view = viewWith({ weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 2 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2, mushroom: 0 } });
+
+  expect(slotView("weapon", "shooter", null, view)).toEqual({ shown: "shooter", others: ["wobbler"] });
+  expect(ammoOf("wobbler")).toEqual([]);
+  expect(ammoIn("wobbler", view.byproducts)).toEqual([]);
+  expect(labelFor("wobbler", view)).toBe("Pink Wobbler, level 2. Hits everything close in front");
+});
+
 test("labels say the level, the ammo and how much is left", () => {
   const view = viewWith({ weapons: { crossbow: 2, mortar: 0, blunderbuss: 0 }, byproducts: { carrot: 7, tomato: 1, pumpkin: 2, mushroom: 0 }, walls: 1, structures: [aStructure()] });
 

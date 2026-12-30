@@ -7,6 +7,8 @@ import { CARRIED, createHeld, FIT_ITEMS, isCrafted, isHeldItem } from "./held";
 import { advance, type Hop, hopFrom, hopMatrix, LANDED } from "./hop";
 import { DISH_ITEMS, type ItemKind, type Items } from "./items";
 import { type Pose, READY } from "./reload";
+import type { SwingPose } from "./swing";
+import { createToyInHand } from "./toy";
 
 /** Everything here is measured from the chest, in meters: to the farmer's left, up, and ahead. */
 type Offset = readonly [left: number, up: number, ahead: number];
@@ -53,9 +55,13 @@ export interface HandsState {
   readonly facing: number;
   /** The blueprint each weapon holds. Missing means none. */
   readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
+  /** How far the Pink Wobbler is through its swing. Missing means at rest. */
+  readonly swing?: SwingPose;
 }
 
-type Grip = "dish" | "can" | "bag" | "chop" | "help" | "weapon" | "crawl" | "none";
+type Grip = "dish" | "can" | "bag" | "chop" | "help" | "weapon" | "toy" | "crawl" | "none";
+/** The toy's own drawing takes all its pieces; its foot stands for it here. */
+const TOY: ItemKind = "Wobbler1";
 
 function gripFor({ tool, downed, carrying, chopping, helping, emptyHanded }: HandsState): Grip {
   if (downed) return "crawl";
@@ -63,6 +69,7 @@ function gripFor({ tool, downed, carrying, chopping, helping, emptyHanded }: Han
   if (carrying) return "dish";
   if (chopping) return "chop";
   if (isCrafted(tool)) return "weapon";
+  if (tool === "wobbler") return "toy";
   // Something to build is carried like a dish.
   if (isBuildable(tool)) return emptyHanded ? "none" : "dish";
   return tool === "can" ? "can" : tool === "seeds" ? "bag" : "none";
@@ -75,6 +82,7 @@ function itemFor(grip: Grip, { carrying, tool, bigCan }: HandsState): ItemKind |
   if (grip === "can") return bigCan ? "BigWateringCan" : "WateringCan";
   if (grip === "bag") return "SeedBag";
   if (grip === "chop") return "Knife";
+  if (grip === "toy") return TOY;
   if (grip === "weapon") return tool === "mortar" ? "Mortar" : (tool as string) === "blunderbuss" ? "Blunderbuss" : "Crossbow";
   if (grip !== "dish") return null;
   if (carrying) return DISH_ITEMS[carrying.dish][carrying.cooked ? "cooked" : "chopped"];
@@ -125,6 +133,8 @@ export function createHands(root: Object3D) {
   const locate = ([left, up, ahead]: Offset, into: Vector3): Vector3 =>
     into.set(middle.x + left * Math.cos(yaw) + ahead * Math.sin(yaw), middle.y + up, middle.z - left * Math.sin(yaw) + ahead * Math.cos(yaw));
   const held = createHeld(locate);
+  const toy = createToyInHand(locate);
+  let toyLevel = 1;
   const canOf = (item: ItemKind | null) => (item === "BigWateringCan" ? BIG_CAN : CAN);
   /** How high the knife is, from 0 on the board to 1. */
   const raised = () => Math.abs(Math.sin(clock * Math.PI * CHOP.perSecond));
@@ -182,6 +192,8 @@ export function createHands(root: Object3D) {
 
     /** Puts the end of a big weapon into `target`. */
     muzzle: held.muzzle,
+    /** Puts the end of the Pink Wobbler into `target`. */
+    tip: toy.tip,
 
     /** Where the dish is, or would be. */
     at: (): Vector3 => locate(dishAt(), point),
@@ -204,11 +216,13 @@ export function createHands(root: Object3D) {
 
       const ease = 1 - Math.exp(-ARM_RATE * seconds);
       lift += (Math.min(1, Math.max(0, -Math.cos(yaw) * 1.4 - 0.1)) - lift) * ease;
-      const uses = { left: grip !== "none" && grip !== "can", right: grip !== "none" && (grip !== "bag" || work > 0) };
+      const uses = { left: grip !== "none" && grip !== "can" && grip !== "toy", right: grip !== "none" && (grip !== "bag" || work > 0) };
       weight.left += (Number(uses.left) - weight.left) * ease;
       weight.right += (Number(uses.right) - weight.right) * ease;
       flat += (Number(grip === "crawl") - flat) * ease;
       aimArms(grip, state, pose);
+      if (grip === "toy") toy.aim(yaw, wanted.right, seconds, state.swing);
+      toyLevel = state.weapons.wobbler ?? 1;
       const share = regrip * regrip * (3 - 2 * regrip);
       for (const side of ["left", "right"] as const) {
         if (share < 1) wanted[side].lerp(there.copy(from[side]).add(middle), 1 - share);
@@ -261,7 +275,8 @@ export function createHands(root: Object3D) {
         // Down flat on the food, and up with the tip first.
         turn.setFromEuler(euler.set(0.12 - raised() * CHOP.tip, yaw, 0, "YXZ"));
         items.draw(shown, matrix.compose(arms.right.wrist(spot), turn, point.setScalar(CHOP.scale * size)));
-      } else if (isHeldItem(shown)) held.draw(items, shown, size, fit);
+      } else if (shown === TOY) toy.draw(items, arms.right.wrist(spot), toyLevel, size);
+      else if (isHeldItem(shown)) held.draw(items, shown, size, fit);
       else if (isFood(shown)) items.draw(shown, hopMatrix(hop, locate(dishAt(), spot), yaw, DISH.scale));
       else {
         const { scale } = Object.values(CARRIED).find(({ item }) => item === shown) ?? CARRIED.wall;
@@ -280,6 +295,7 @@ export function createHands(root: Object3D) {
       regrip = 1;
       flat = 0;
       grip = "none";
+      toy.reset();
     },
   };
 }

@@ -63,6 +63,28 @@ test("a new weapon is news for the one who made it, since it is theirs alone; a 
   expect(newsFor({ ...crafted, recipe: "wall" }, viewWith(), 1)).toBeNull();
 });
 
+describe("the Pink Wobbler", () => {
+  const at = { x: 0, z: 0 } as const;
+  const found = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: false, ...at } as const;
+
+  test("falling is news for both, with what to do about it", () => {
+    const news = { title: "A pest dropped something rare!", detail: "Walk over it before dawn to have it.", party: false };
+
+    expect([0, 1].map((self) => newsFor({ type: "rareDropped", drop: "wobbler", ...at }, viewWith(), self as 0 | 1))).toEqual([news, news]);
+  });
+
+  test("found, tells its finder how to use it and the partner whose it is", () => {
+    expect(newsFor(found, viewWith(), 0)).toEqual({ title: "You found the Pink Wobbler!", detail: "It is yours. Press 3 to hold it, and swing it at whatever is close.", party: true });
+    expect(newsFor(found, viewWith(), 1)).toEqual({ title: "One found the Pink Wobbler!", detail: "Only One can swing it.", party: false });
+  });
+
+  test("found again, says what the level brings", () => {
+    expect(newsFor({ ...found, level: 2 }, viewWith(), 0)).toEqual({ title: "Pink Wobbler, level 2", detail: "Hits harder.", party: true });
+    expect(newsFor({ ...found, level: 3 }, viewWith(), 0)?.detail).toBe("Swings faster and hits harder.");
+    expect(newsFor({ ...found, level: 3 }, viewWith(), 1)).toEqual({ title: "One found another Pink Wobbler", detail: "Theirs is level 3 now.", party: false });
+  });
+});
+
 test("everything else stays quiet", () => {
   expect(newsFor({ type: "done", stove: 0 }, viewWith(), 0)).toBeNull();
 });

@@ -299,7 +299,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pictured) scene.reactPhase2(pictured);
   }
 
-  /** The player's own shot, shown at once: the server fires the same, and its copies are not shown again. Twin bolts and triple shells are several. */
+  /** The player's own shot or swing, shown at once: the server does the same, and its copies are not shown again. Twin bolts and triple shells are several. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     const own = client.view();
     if (!isWeapon(tool) || !own) return;
@@ -309,7 +309,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
     for (const event of events) {
       early.fired(event, now);
-      ownShots.add(event, now, flightDistance(tool, aimDistance, own));
+      if (event.type === "shot") ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
     // The server throws the shooter back by the same rule, so the step is shown now and its word takes over.

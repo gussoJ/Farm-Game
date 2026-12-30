@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { type Book, NEW_BOOK } from "../../../shared/book";
 import { UNLOCKS } from "../../../shared/unlocks";
 import { BOOK_PAGE, ELITE_REWARD } from "../../../shared/tuning";
-import { entriesOf, NEXT_SHOWN, openedBy, type Row } from "./bookPages";
+import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, type Row } from "./bookPages";
 
 const book = (more: Partial<Book>): Book => ({ ...NEW_BOOK, ...more });
 const named = (entries: ReturnType<typeof entriesOf>, name: string) => entries.find((each) => each.name === name);
@@ -91,6 +91,25 @@ describe("what the book shows of things not met", () => {
       "Opened by buying a Quick Stove",
       "Opened by buying Light Boots",
     ]);
+  });
+});
+
+describe("the thing that only drops", () => {
+  test("is a grey shape from the first day, and no row of the unlock table", () => {
+    expect(rareEntry(book({}))).toEqual({ icon: "wobbler", name: null, lines: [], stamp: null, opened: null });
+    expect(UNLOCKS.some(({ id }) => id.endsWith(".wobbler"))).toBe(false);
+    expect(existsSync("client/public/assets/icons/wobbler.png")).toBe(true);
+  });
+
+  test("has its page once either player has found one, and is news on that page's tab", () => {
+    expect(rareEntry(book({ firsts: { "weapon.wobbler": 9 } }))).toEqual({
+      icon: "wobbler",
+      name: "Pink Wobbler",
+      lines: ["Swing it, and it hits everything close in front.", "Another makes its finder's better, up to level 3.", "First found on day 9"],
+      stamp: null,
+      opened: null,
+    });
+    expect(PAGE_FIRSTS.get("weapon.wobbler")).toBe("field");
   });
 });
 

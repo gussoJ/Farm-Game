@@ -13,6 +13,7 @@ import { type HeldWeapon, isCrafted } from "./held";
 import type { ItemKind, Items } from "./items";
 import { createOverlay } from "./overlay";
 import { blowOf, createReload, type Kit, type Pose, READY, waitOf } from "./reload";
+import { createSwing, RESTING, type SwingPose } from "./swing";
 import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
@@ -38,6 +39,8 @@ const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
 const SLIDE = { above: 0.148, back: 0.1 } as const;
 /** How far the body leans into its weapon while loading it, in radians. */
 const HEAVE = 0.4;
+/** What a swing does to the body: how far it leans in and how far it twists after the toy, in radians, and how far it sinks. */
+const SWUNG = { lean: 0.32, twist: 0.42, sink: 0.35 } as const;
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -200,6 +203,9 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
 
   const hands = createHands(root);
   const reload = createReload();
+  const swing = createSwing();
+  /** How far the Pink Wobbler is through its swing. */
+  let swung: SwingPose = RESTING;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   /** How far the weapon in hand is through its shot and reload, how far that shot rocks the body, and what decides how long it takes. */
   let pose: Pose = READY;
@@ -240,9 +246,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE + swung.force * SWUNG.lean;
+    // Nothing at rest on the right, and all of it once the toy has gone over to the left.
+    const twist = ((1 - swung.across) / 2) * SWUNG.twist;
     for (const half of [bones.waist, bones.back]) {
-      half.turn(UP, legs / 2);
+      half.turn(UP, legs / 2 + twist / 2);
       half.turn(side, lean / 2);
     }
     bones.head.add(PRONE.look, prone);
@@ -276,7 +284,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     const body = stage ? "Roll" : running ? gait : kneeling ? "Kneel" : "Idle";
     const fade = stage ? ROLL_FADE.in : playing.lower === "Roll" ? ROLL_FADE.out : FADE_SECONDS;
     play("lower", body, fade);
-    play("upper", aiming && !stage ? "Idle_Gun_Pointing" : body, fade);
+    // A gun is pointed with both arms. The toy takes one, and the other swings with the walk.
+    play("upper", aiming && !stage && tool !== "wobbler" ? "Idle_Gun_Pointing" : body, fade);
     const pace = speed / (STRIDE_SPEED[gait] * BODY_SCALE);
     const frozen = stage?.clipTime ?? (body === "Kneel" ? KNEEL : null);
     for (const layer of ["lower", "upper"] as const) {
@@ -294,13 +303,20 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     root,
     hands,
     /** A shot just left: the weapon is thrown, and then loaded again for as long as it waits before the next. */
-    kick(weapon: HeldWeapon | "shooter"): void {
+    kick(weapon: HeldWeapon | "shooter" | "wobbler"): void {
       const wait = waitOf(weapon, kit);
+      if (weapon === "wobbler") {
+        swing.start(wait);
+        squash = Math.max(squash, SWUNG.sink);
+        return;
+      }
       reload.start(weapon, wait);
       const blow = blowOf(weapon, wait);
       ({ rock } = blow);
       squash = Math.max(squash, blow.sink);
     },
+    /** Which side the swing under way came from: 1 for the right, -1 for the left. */
+    swungFrom: swing.side,
     /** Smoke still coming out of the weapon in hand, from 0 to 1. */
     smoke: (): number => (root.visible ? pose.smoke : 0),
     /** Flashes and flinches, and drops whatever the hands were loading. */
@@ -324,6 +340,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     muzzle(target: Vector3): number {
       if (isCrafted(tool) && root.visible) {
         hands.muzzle(target);
+        return facing;
+      }
+      if (tool === "wobbler" && root.visible) {
+        hands.tip(target);
         return facing;
       }
       const [cos, sin] = [Math.cos(facing), Math.sin(facing)];
@@ -385,11 +405,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       // A roll or a fall takes the hands off the weapon, and what they were doing ends there.
       if (!aiming) reload.cut();
       pose = reload.step(seconds, tool, calm.matches);
+      if (!aiming || tool !== "wobbler") swing.cut();
+      swung = swing.step(seconds);
       choose({ aiming, moving, kneeling: helping !== null }, seconds);
       hands.release();
       animate(seconds);
       // Both hands are on the ground in a roll.
-      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool }, source, seconds, pose);
+      hands.update({ ...state, facing, stroke, swing: swung, tool: rolling ? "shooter" : tool }, source, seconds, pose);
     },
     reset(): void {
       hands.reset();

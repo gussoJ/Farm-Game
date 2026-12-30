@@ -204,6 +204,18 @@ describe("shooting", () => {
     expect(early.confirm(seed, 680)).toBe(false);
   });
 
+  test("a swing the trigger showed takes the server's own as its answer, and undoes nothing else waiting for one", () => {
+    const { early, view, self } = start({ slugs: [], weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 1 } }, { tool: "wobbler" });
+    const swung = { type: "swung", slot: 0, x: 0, z: 0, angle: 0 } as const;
+    early.fired(swung, 0);
+
+    expect(early.apply(view, self, 10).players.find(({ slot }) => slot === 0)?.firing).toBe(true);
+    expect(early.confirm(seed, 40)).toBe(false);
+    expect(early.confirm({ ...swung, slot: 1 }, 40)).toBe(false);
+    expect(early.confirm({ ...swung, x: 0.1, angle: 0.2 }, 80)).toBe(true);
+    expect(early.confirm(swung, 530)).toBe(false);
+  });
+
   test("an empty weapon still says so at once", () => {
     const out = start({ byproducts: NO_CROPS, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } }, { tool: "crossbow" });
 

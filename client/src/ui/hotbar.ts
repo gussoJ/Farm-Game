@@ -30,9 +30,11 @@ export function slotView(slot: ToolSlot, held: Tool, last: Tool | null, view: Vi
   return { shown, others: [...tools.slice(at + 1), ...tools.slice(0, Math.max(0, at))] };
 }
 
+const neverRunsOut = (weapon: Weapon): boolean => ammoFor(weapon, NO_CROPS) === Infinity;
+
 /** The byproducts a weapon can shoot. Asks the real rule, so the two cannot disagree. */
 export function ammoOf(weapon: Weapon): readonly CropId[] {
-  return weapon === "shooter" ? [] : CROP_IDS.filter((crop) => ammoFor(weapon, { ...NO_CROPS, [crop]: 1 }) > 0);
+  return neverRunsOut(weapon) ? [] : CROP_IDS.filter((crop) => ammoFor(weapon, { ...NO_CROPS, [crop]: 1 }) > 0);
 }
 
 interface Stock {
@@ -63,6 +65,7 @@ function leftOf(tool: Tool, view: View): number {
 
 export function labelFor(tool: Tool, view: View): string {
   if (tool === "shooter") return `${WEAPON_NAMES[tool]}. Never runs out`;
+  if (tool === "wobbler") return `${WEAPON_NAMES[tool]}, level ${view.weapons.wobbler ?? 0}. Hits everything close in front`;
   if (isWeapon(tool)) return `${WEAPON_NAMES[tool]}, level ${view.weapons[tool]}. Shoots ${ammoName(tool)}, ${leftOf(tool, view)} left`;
   return isBuildable(tool) ? `${BUILD_NAMES[tool]}, ${leftOf(tool, view)} to place` : "";
 }
@@ -161,8 +164,8 @@ function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpt
     picture.hidden = tool === null;
     if (tool) picture.src = iconOf(tool);
   });
-  // The Seed Shooter has no stock of its own, so beside the others it only shows that it takes theirs.
-  const countOf = (tool: Tool, view: View) => (tool === "shooter" && leftOf(tool, view) > 0 ? null : leftOf(tool, view));
+  // A weapon that never runs out has no stock to count.
+  const countOf = (tool: Tool, view: View) => (isWeapon(tool) && neverRunsOut(tool) ? null : leftOf(tool, view));
   let last: Tool | null = null;
   return (view: View, held: Tool): void => {
     if (slotOf(held) === slot) last = held;

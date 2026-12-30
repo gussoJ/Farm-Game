@@ -21,6 +21,15 @@ export interface News {
   readonly party: boolean;
 }
 
+/** A drop is its finder's alone, so the partner reads whose it is and not how to use it. */
+function foundNews({ slot, drop, level }: Extract<GameEvent, { type: "rareFound" }>, { players }: View, self: Slot): News {
+  const thing = WEAPON_NAMES[drop];
+  const finder = players.find((each) => each.slot === slot)?.name ?? "Your partner";
+  if (slot !== self) return level > 1 ? { title: `${finder} found another ${thing}`, detail: `Theirs is level ${level} now.`, party: false } : { title: `${finder} found the ${thing}!`, detail: `Only ${finder} can swing it.`, party: false };
+  if (level > 1) return { title: `${thing}, level ${level}`, detail: capital(`${betterWith(drop, level)}.`), party: true };
+  return { title: `You found the ${thing}!`, detail: "It is yours. Press 3 to hold it, and swing it at whatever is close.", party: true };
+}
+
 /** The few moments worth stopping a player for. `view` already includes what the event changed. */
 export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
   switch (event.type) {
@@ -47,6 +56,10 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: capital(`${betterWith(event.recipe, event.level)}.`), party: false };
       return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
+    case "rareDropped":
+      return { title: "A pest dropped something rare!", detail: "Walk over it before dawn to have it.", party: false };
+    case "rareFound":
+      return foundNews(event, view, self);
     case "boughtLand":
       return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
     case "gifted":

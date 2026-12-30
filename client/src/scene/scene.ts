@@ -1,7 +1,8 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
+import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
+import { isDrop } from "../../../shared/rare";
 import { takings } from "../../../shared/stealing";
 import { solidsOf } from "../../../shared/structures";
 import { spread } from "../../../shared/weapons";
@@ -30,6 +31,7 @@ import { createGates } from "./gates";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
+import { createLying } from "./lying";
 import { createOmens } from "./omens";
 import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
@@ -40,6 +42,7 @@ import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStunned, stunnedOf } from "./stunned";
 import { createStructures } from "./structures";
+import { createSwooshes } from "./swoosh";
 import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
@@ -147,7 +150,7 @@ const RICOCHET_HEIGHT = 0.6;
 /** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 /** The blunderbuss's fan of seeds is drawn by `blunderbuss`; one of its shots that comes here is a slug shot's ball. */
-const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
+const SHOTS: Readonly<Record<WeaponHolder, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -220,6 +223,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
   const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const lying = createLying();
+  const swooshes = createSwooshes((slot) => farmers[slot].root.position);
   const hands = (slot: Slot, target: Vector3) => target.copy(farmers[slot].hands.at());
   const muzzle = (slot: Slot, target: Vector3) => farmers[slot].muzzle(target);
   const effects = createEffects({
@@ -271,7 +276,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let lastPhase: Phase | null = null;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh);
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
   for (const { farmer } of people) {
     farmer.root.visible = false;
     stage.add(farmer.root);
@@ -303,6 +308,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.combat.fired(event.slot);
         if (event.weapon === "shooter") farmers[event.slot].gesture("Gun_Shoot");
         farmers[event.slot].kick(event.weapon);
+        break;
+      case "swung":
+        effects.combat.fired(event.slot);
+        farmers[event.slot].kick("wobbler");
+        swooshes.show(event.slot, event.angle, farmers[event.slot].swungFrom());
         break;
       case "hit":
       case "killed":
@@ -550,7 +560,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings, stunned]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings, stunned, lying, swooshes]) part.reset();
       shadows.clear();
       showLand(HOME_ONLY, true);
       stage.enterTitle();
@@ -632,6 +642,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
+      lying.update(kitchen.items, (frame.finds ?? []).filter(isDrop), seconds, calm.matches);
+      swooshes.update(seconds);
       field.update(frame.tiles, frame.highlight, seconds, land);
       stoves.forEach((pot, index) => {
         const stove = KITCHEN.stoves[index];

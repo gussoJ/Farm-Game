@@ -320,6 +320,27 @@
   }
 }
 
+/* What a pest dropped and nobody walked over, and who has it now. */
+#left-over {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* As for the best above: never squeezed to nothing. */
+  min-height: auto;
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--gold);
+}
+#left-over[hidden] {
+  display: none;
+}
+#left-over img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
 /* A low window, a laptop's included: the column draws together, and the two headings that only repeat what stands under them step back. */
 @media (max-height: 60em) {
   #ledger {

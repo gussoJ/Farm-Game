@@ -4,7 +4,7 @@ import { EMPTY_TILE, type Farm, NO_CROPS } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY } from "../../../shared/tuning";
 import { NEW_BOOK } from "../../../shared/book";
-import { bestFell, crowsSoon, dishSoon, fieldsNow } from "./morning";
+import { bestFell, crowsSoon, dishSoon, fieldsNow, leftOver } from "./morning";
 
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { phase: "morning", crops: NO_CROPS, ...farm } }), 0);
 const lastTomatoDay = DISH_FROM_DAY.sauce - CROPS.tomato.days;
@@ -40,6 +40,16 @@ test("the fields get one line, only when some soil is tired", () => {
   expect(fieldsNow(viewWith({ tiles: [tired, tired, tired, EMPTY_TILE] }))).toBe("3 tiles are tired");
   expect(fieldsNow(viewWith({ tiles: [tired, EMPTY_TILE] }))).toBe("1 tile is tired");
   expect(fieldsNow(viewWith({ tiles: [EMPTY_TILE] }))).toBeNull();
+});
+
+test("a drop nobody walked over is told in the morning, with who got it", () => {
+  const { players } = viewWith();
+  const found = { type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
+
+  expect(leftOver(found, players, 0)).toBe("A Pink Wobbler was left in the field. Two got it.");
+  expect(leftOver(found, players, 1)).toBe("A Pink Wobbler was left in the field. You got it: press 3 to hold it.");
+  expect(leftOver({ ...found, level: 2 }, players, 1)).toBe("A Pink Wobbler was left in the field. You got it: yours is level 2 now.");
+  expect(leftOver(null, players, 0)).toBeNull();
 });
 
 describe("a best that fell", () => {

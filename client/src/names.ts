@@ -47,6 +47,7 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   crossbow: "Carrot Crossbow",
   mortar: "Tomato Mortar",
   blunderbuss: "Pumpkin Blunderbuss",
+  wobbler: "Pink Wobbler",
 };
 
 export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {

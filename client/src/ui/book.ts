@@ -1,7 +1,7 @@
 // Draws the farm's book: three tabs on one cream page of the notice board.
 import type { Book } from "../../../shared/book";
 import type { View } from "../../../shared/snapshot";
-import { type Entry, entriesOf, type PageKind } from "./bookPages";
+import { type Entry, entriesOf, type PageKind, RARE_WORDS, rareEntry } from "./bookPages";
 import { bestLines, farmLines, starsLastNight } from "./bookWords";
 import { icon } from "./draw";
 import { element } from "./elements";
@@ -76,6 +76,11 @@ export function createBook() {
     const coming = entries.filter(({ name }) => name === null);
     part(id).replaceChildren(...entries.filter(({ name }) => name !== null).map(entryItem), ...(coming.length > 0 ? [comingItem(coming, notYet)] : []));
   };
+  /** The thing that only drops stands by itself: first once it is found, and until then a shape under everything else. */
+  const addRare = (list: HTMLElement, rare: Entry): void => {
+    if (rare.name === null) list.append(comingItem([rare], RARE_WORDS));
+    else list.prepend(entryItem(rare));
+  };
   let drawn: Book | null = null;
   let drawnDay = 0;
   createTabs("#book-tabs", () => {
@@ -94,5 +99,6 @@ export function createBook() {
     fill("crops", ["crop"], { book, day }, "Not grown yet");
     fill("dishes", ["dish"], { book, day }, "Not sold yet");
     fill("owned", ["blueprint", "gear"], { book, day }, "Not bought yet");
+    addRare(part("owned"), rareEntry(book));
   };
 }

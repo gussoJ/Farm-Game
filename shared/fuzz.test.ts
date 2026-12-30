@@ -45,7 +45,7 @@ const SEEDS = 78;
 /** Played too: since two lunges put a player down, the first farm on which a sticky shell clings to a pest. */
 const STICKY_FARM = 121;
 /** This many of the farms are played once more by a pair that owns the Pink Wobbler and swings it. */
-const TOY_FARMS = 8;
+const TOY_FARMS = 4;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;

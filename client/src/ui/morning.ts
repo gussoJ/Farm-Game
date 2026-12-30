@@ -3,7 +3,7 @@ import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
-import { countCrops, CROP_NAMES, DISH_NAMES } from "../names";
+import { countCrops, CROP_NAMES, DISH_NAMES, WEAPON_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
 import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
@@ -79,6 +79,17 @@ export function bestFell({ book, day }: Pick<View, "book" | "day">): string | nu
   return name && best ? `New best: ${BEST_LINES[name](best)}.` : null;
 }
 
+type Found = Extract<GameEvent, { type: "rareFound" }>;
+
+/** What lay in the field until dawn, and who has it now. */
+export function leftOver(found: Found | null, players: View["players"], self: Slot): string | null {
+  if (!found) return null;
+  const { slot, drop, level } = found;
+  const mine = level > 1 ? `yours is level ${level} now` : "press 3 to hold it";
+  const who = slot === self ? `You got it: ${mine}.` : `${players.find((each) => each.slot === slot)?.name ?? "Your partner"} got it.`;
+  return `A ${WEAPON_NAMES[drop]} was left in the field. ${who}`;
+}
+
 /** A line of news that is only there while it has something to say. */
 function createNotice(selector: string) {
   const sign = element(selector, HTMLElement);
@@ -148,6 +159,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawFields = createNotice("#fields-now");
   const drawReach = createNotice("#reach");
   const drawBest = createNotice("#best-fell");
+  const drawLeft = createNotice("#left-over");
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
@@ -157,6 +169,8 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawWho = createWho();
   const shop = createShop(shopping);
   let isReady = false;
+  /** What went to somebody at dawn, until the day begins. */
+  let left: Found | null = null;
   ready.addEventListener("click", () => {
     onReady(!isReady);
   });
@@ -170,10 +184,15 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     /** Notes what tomorrow's tip may be about. */
     react: (event: GameEvent, self: Slot): void => {
       tip.react(event, self);
+      if (event.type === "rareFound" && event.left) left = event;
     },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";
-      if (sign.hidden) return;
+      if (sign.hidden) {
+        left = null;
+        return;
+      }
+      drawLeft(leftOver(left, view.players, self.slot));
       isReady = self.ready;
       setText(title, `Day ${view.day}`);
       drawStars(view);
