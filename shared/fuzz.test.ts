@@ -7,7 +7,7 @@ import { encode, parseClientMessage } from "./protocol";
 import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
-import { RANKS, type Tree } from "./skills";
+import { KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
 import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
@@ -292,10 +292,10 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
   return { ...rest, farm: left === farm.secondsLeft ? farm : { ...farm, secondsLeft: left } };
 }
 
-/** Any number of steps in each rank. */
-const randomTree = (dice: Dice): Tree => ({ ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"], knacks: [] });
+/** Any number of steps in each rank, and about half the knacks, from a stream of their own. */
+const randomTree = (dice: Dice, knacks: Dice): Tree => ({ ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"], knacks: KNACKS.filter(() => knacks.chance(0.5)) });
 
-/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks. */
+/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks and knacks. */
 function play(seed: number, skilled = false): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
@@ -304,7 +304,8 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
   const picks = createDice(seed * 1_299_709);
   let world = randomWorld(dice, kits);
   const trees = createDice(seed * 15_485_863);
-  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)] } };
+  const knacks = createDice(seed * 32_452_843);
+  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees, knacks), randomTree(trees, knacks)] } };
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -387,7 +388,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
-test("a dozen farms whose players have ranks survive it too, and nobody has more health or breath than their own body allows", { timeout: 120_000 }, () => {
+test("a dozen farms whose players have ranks and knacks survive it too, and nobody has more health or breath than their own body allows", { timeout: 120_000 }, () => {
   const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, true).seen]).flat());
 
   // Kicks and revives are too rare for a dozen farms; ranks.test.ts has them.
