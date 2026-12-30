@@ -655,12 +655,19 @@ export const GLUE_TRAP = { cost: { slime: 3 }, uses: 6, slowSeconds: 3, reach: 0
 export const SHELL_WALL = { cost: { shell: 3 }, hp: 200 } as const;
 
 // --- Tech tier 1, bought with money in the morning ---
-/** `price`: money for one. `limit`: the most a farm can own. */
+/**
+ * `price`: money for one. `limit`: the most a farm can own. `fromDay`: the round it is first sold.
+ * `material` and `count`: what the first one also costs, as a blueprint does.
+ */
 export const TECH = {
   bigCan: { price: 200, limit: 1 },
   quickStove: { price: 375, limit: 1 },
   sprinkler: { price: 500, limit: 2 },
   turret: { price: 375, limit: 2 },
+  // The three kinds of turret phase 17 sells. Not sold until their prices are in: limit 0.
+  mortarTurret: { price: 500, limit: 0, fromDay: 11, material: "slime", count: 3 },
+  boltThrower: { price: 450, limit: 0, fromDay: 14, material: "shell", count: 3 },
+  crowRattle: { price: 275, limit: 0, fromDay: 18, material: "feathers", count: 3 },
 } as const;
 /** How many times more water the Big Watering Can holds. */
 export const BIG_CAN_FACTOR = 2;

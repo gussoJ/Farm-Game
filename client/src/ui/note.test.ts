@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter, tileCenter } from "../../../shared/field";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { viewOf } from "../../../shared/snapshot";
-import { type Buildable, type Farm, NO_CROPS, type Player, type Structure } from "../../../shared/state";
+import { type Buildable, type Farm, NO_CROPS, type Player, type Structure, NO_TECH } from "../../../shared/state";
 import { canPickUp, canPlace } from "../../../shared/structures";
 import { aStructure, playerIn, testWorld, treeIn, treeWith } from "../../../shared/testWorld";
 import { GRID, WALL, WELL } from "../../../shared/tuning";
@@ -11,7 +11,7 @@ import { createHintFade, noteFor } from "./note";
 const free = squareAt({ x: -11.2, z: 6.3 }) ?? -1;
 const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
 const soil = squareAt(tileCenter(0)) ?? -1;
-const stock = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
+const stock = { walls: 2, tech: { ...NO_TECH, sprinkler: 1, turret: 1 } };
 const trap = { gadgets: { glueTrap: 1, shellWall: 1 } };
 const trapper: Pick<Farm, "skills"> = { skills: [{ ...EMPTY_TREE, knacks: ["trapper"] }, EMPTY_TREE] };
 

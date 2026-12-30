@@ -54,6 +54,9 @@ export const DOES: Readonly<Record<TechId, string>> = {
   quickStove: `Stoves ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
   sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} each morning.`,
   turret: "Shoots slugs, not crows.",
+  mortarTurret: "Shells three or more pests that crowd together. Not one alone, and not up close.",
+  boltThrower: "Shoots beetles and spitters through their armor. Not slugs, not crows.",
+  crowRattle: "Scares off a crow that has picked a crop. Hurts nothing.",
 };
 
 export interface Upgrade {

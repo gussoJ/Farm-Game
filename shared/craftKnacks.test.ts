@@ -5,7 +5,7 @@ import { squareAt, squareCenter } from "./field";
 import { upgradeFarm } from "./migrate";
 import { SAVED_IN_P5 } from "./savedInP5";
 import { EMPTY_TREE, type KnackId } from "./skills";
-import { type Buildable, EMPTY_TILE, type Farm, type GameEvent, type Player, type Slot, type Tile, type World } from "./state";
+import { type Buildable, EMPTY_TILE, type Farm, type GameEvent, type Player, type Slot, type Tile, type World, NO_TECH } from "./state";
 import { bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CAN_USES, CROPS, TILE_SIZE } from "./tuning";
 import { tileCenter } from "./world";
@@ -85,7 +85,7 @@ describe.each(SEATS)("in seat %i", (slot) => {
   describe("Trapper bends: only walls can be placed at night", () => {
     const SQUARE = squareAt({ x: 0, z: -3 }) ?? 0;
     const spot = squareCenter(SQUARE);
-    const stock: Partial<Farm> = { walls: 1, gadgets: { glueTrap: 1, shellWall: 1 }, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
+    const stock: Partial<Farm> = { walls: 1, gadgets: { glueTrap: 1, shellWall: 1 }, tech: { ...NO_TECH, sprinkler: 1, turret: 1 } };
     const put = (item: Buildable, skills: Pick<Farm, "skills">, phase: Partial<Farm> = QUIET_NIGHT) =>
       applyAction(worldFor(slot, { x: spot.x + TILE_SIZE, z: spot.z }, { ...stock, ...skills, ...phase }), slot, { type: "place", item, square: SQUARE });
 

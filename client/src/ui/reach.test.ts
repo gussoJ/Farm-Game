@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm } from "../../../shared/state";
+import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { EVERY_LAND } from "../../../shared/world";
 import { BLUEPRINTS, GEAR, LAND, TECH } from "../../../shared/tuning";
@@ -19,7 +19,7 @@ describe("the morning's line about what is within reach", () => {
   });
 
   test("moves on to the shop once all the land is bought, and falls silent when nothing is left to save for", () => {
-    const tech = { bigCan: 1, quickStove: 1, sprinkler: 2, turret: 2 };
+    const tech = { ...NO_TECH, bigCan: 1, quickStove: 1, sprinkler: 2, turret: 2 };
 
     expect(reachLine(viewWith({ money: TECH.bigCan.price - 5, land: EVERY_LAND }))).toBe("5 more and the Big Watering Can is yours.");
     expect(reachLine(viewWith({ money: 9999, land: EVERY_LAND, tech }))).toBeNull();

@@ -76,6 +76,9 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   quickStove: "Quick Stove",
   sprinkler: BUILD_NAMES.sprinkler,
   turret: BUILD_NAMES.turret,
+  mortarTurret: "Mortar Turret",
+  boltThrower: "Bolt Thrower",
+  crowRattle: "Crow Rattle",
 };
 
 export const LAND_NAMES: Readonly<Record<LandId, string>> = {

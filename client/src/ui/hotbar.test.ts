@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import type { Farm } from "../../../shared/state";
+import { type Farm, NO_TECH } from "../../../shared/state";
 import { aStructure, testWorld } from "../../../shared/testWorld";
 import { ammoIn, ammoOf, labelFor, slotView } from "./hotbar";
 
-const tech = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
+const tech = NO_TECH;
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm }), 0);
 
 describe("what a key shows", () => {

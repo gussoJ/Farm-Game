@@ -510,7 +510,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 8;
+  readonly version: 9;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -986,6 +986,10 @@ export const PHASE_16_START = {
   chipped: [],
   found: [],
 } as const satisfies Partial<Farm>;
+/** The three kinds of turret phase 17 sells, which every older save is given none of (version 9). */
+export const NO_NEW_TURRETS = { mortarTurret: 0, boltThrower: 0, crowRattle: 0 } as const satisfies Partial<Farm["tech"]>;
+/** Nothing bought with money yet. */
+export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
 export const COLD_STOVES: readonly null[] = STOVES.map(() => null);
@@ -1004,7 +1008,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 8,
+    version: 9,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -1026,7 +1030,7 @@ function unfoundFarm(seed: number): Farm {
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
     second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [] },
-    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
+    tech: NO_TECH,
     walls: 0,
     structures: [],
     thorns: [],

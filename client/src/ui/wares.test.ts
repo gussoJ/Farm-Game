@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_OUTFIT, NOTHING_FITTED, type Outfit, seatFarm } from "../../../shared/state";
+import { type Farm, NO_OUTFIT, NOTHING_FITTED, type Outfit, seatFarm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { BLUEPRINTS, GEAR } from "../../../shared/tuning";
 import { blueprintOffer, gearOffer, holdersOnShelf } from "./wares";
@@ -72,5 +72,5 @@ describe("boots and belts", () => {
 
 test("blueprints are on the shelf only for what the player or the farm has to fit them to", () => {
   expect(holdersOnShelf(viewWith())).toEqual(["shooter", "kitchen", "field"]);
-  expect(holdersOnShelf(viewWith({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 2 }, tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 1 } }))).toEqual(["shooter", "crossbow", "blunderbuss", "turret", "kitchen", "field"]);
+  expect(holdersOnShelf(viewWith({ weapons: { crossbow: 1, mortar: 0, blunderbuss: 2 }, tech: { ...NO_TECH, turret: 1 } }))).toEqual(["shooter", "crossbow", "blunderbuss", "turret", "kitchen", "field"]);
 });

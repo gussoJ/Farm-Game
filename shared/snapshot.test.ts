@@ -6,7 +6,7 @@ import { encode } from "./protocol";
 import { stepWorld } from "./simulation";
 import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World, NO_TECH } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
 
@@ -151,7 +151,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
       second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1, outfit: NO_OUTFIT },
-      tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
+      tech: { ...NO_TECH, bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
       tonight: { kind: "swarm", waves: [], next: 1, countdown: 0 },
