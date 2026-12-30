@@ -5,7 +5,7 @@ import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId, NO_TECH } from "./state";
 import { heatPot, nextPrice, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, WARNING_SECONDS, WELL } from "./tuning";
+import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, TURRET_CEILING, TURRET_PURSE, WARNING_SECONDS, WELL } from "./tuning";
 
 const none = NO_TECH;
 const IDS = Object.keys(TECH) as TechId[];
@@ -42,6 +42,38 @@ describe("what the next one costs", () => {
     expect([nextPrice("bigCan", 0), nextPrice("quickStove", 0)]).toEqual([TECH.bigCan.price, TECH.quickStove.price]);
     // The second seat's can is asked for while the first seat's is counted.
     expect(nextPrice("bigCan", 1)).toBe(TECH.bigCan.price);
+  });
+});
+
+// docs/PHASE17.md, section 1: the rule for prices. No farm is refused a turret, so the prices alone keep it under what the game can carry.
+describe("the prices against the ceiling", () => {
+  const TURRETS = ["turret", "mortarTurret", "boltThrower", "crowRattle"] as const;
+  /** How many of each a farm ends with that spends this much on turrets, always on the cheapest next one. */
+  const boughtWith = (purse: number) => {
+    let [left, owned] = [purse, { turret: 0, mortarTurret: 0, boltThrower: 0, crowRattle: 0 }];
+    // No more turns than coins, so a price that is no number ends the sum and does not hang it.
+    for (let turn = 0; turn < purse; turn += 1) {
+      const cheapest = TURRETS.reduce((best, each) => (nextPrice(each, owned[each]) < nextPrice(best, owned[best]) ? each : best));
+      const price = nextPrice(cheapest, owned[cheapest]);
+      if (!(price <= left)) return owned;
+      [left, owned] = [left - price, { ...owned, [cheapest]: owned[cheapest] + 1 }];
+    }
+    return owned;
+  };
+  const count = (owned: Readonly<Record<string, number>>) => Object.values(owned).reduce((sum, each) => sum + each, 0);
+
+  test("a farm that puts 30,000 into turrets, always the cheapest next, ends with 39", () => {
+    expect(TURRET_PURSE).toBe(30_000);
+    expect(boughtWith(TURRET_PURSE)).toEqual({ turret: 11, mortarTurret: 8, boltThrower: 8, crowRattle: 12 });
+    expect(count(boughtWith(TURRET_PURSE))).toBe(39);
+  });
+
+  test("and that is no more than the ceiling", () => {
+    expect(count(boughtWith(TURRET_PURSE))).toBeLessThanOrEqual(TURRET_CEILING);
+  });
+
+  test("twice the money buys 16 more, not twice as many", () => {
+    expect(count(boughtWith(TURRET_PURSE * 2))).toBe(55);
   });
 });
 

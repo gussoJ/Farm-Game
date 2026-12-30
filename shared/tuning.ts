@@ -679,6 +679,13 @@ export const TECH = {
 export const PRICE_RISE = 1.15;
 /** Such a price is rounded to this many coins. */
 export const PRICE_STEP = 5;
+/** Money a careful pair has put into turrets by round 40: a guess, from about 700 a round on its home plots. */
+export const TURRET_PURSE = 30_000;
+/**
+ * The most turrets of all kinds the server's tick, the snapshot and the frame carry, of the 20, 40 and 80 that phase 17 measures.
+ * The prices must keep a farm that spends TURRET_PURSE under it: 40 until that measuring says otherwise.
+ */
+export const TURRET_CEILING = 40;
 /** How many times more water the Big Watering Can holds. */
 export const BIG_CAN_FACTOR = 2;
 /** How many times faster the Quick Stove cooks. A finished dish still waits as long as ever. */
