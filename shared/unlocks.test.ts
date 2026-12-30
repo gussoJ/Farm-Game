@@ -27,14 +27,22 @@ test("three new things within three days are found, shop stock and what phases 1
   expect(floodFrom([row(4), row(5), row(6, { phase: 4 })])).toBeNull();
 });
 
-test("every row has a name of its own, a day from 1 to the last day and a phase from 1 to 4 for now", () => {
+test("the skill tree is one row, met on round 2 when the first point comes, and its knacks are none", () => {
+  const rows = UNLOCKS.filter(({ kind }) => kind === "skill");
+
+  expect(rows).toEqual([{ id: "skill.tree", kind: "skill", day: 2, phase: 16 }]);
+  expect(isMet(rows[0] as Unlock, NEW_BOOK, 1)).toBe(false);
+  expect(isMet(rows[0] as Unlock, NEW_BOOK, 2)).toBe(true);
+});
+
+test("every row has a name of its own, a day from 1 to the last day and the number of a phase that is built", () => {
   const ids = UNLOCKS.map(({ id }) => id);
 
   expect(new Set(ids).size).toBe(ids.length);
   for (const { id, kind, day, phase } of UNLOCKS) {
     expect(id.startsWith(`${kind}.`), id).toBe(true);
     expect(day >= 1 && day <= UNLOCK_PACE.lastDay, id).toBe(true);
-    expect(phase >= 1 && phase <= 4, id).toBe(true);
+    expect([1, 2, 3, 4, 16], id).toContain(phase);
   }
 });
 
