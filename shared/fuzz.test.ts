@@ -297,6 +297,13 @@ function withToys(world: World, toys: Dice): World {
   return { ...world, farm: { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } } };
 }
 
+/** A Pink Wobbler lies somewhere on the farm from nightfall on: too few pests die here for one to drop by itself. */
+function withDrop(world: World, toys: Dice): World {
+  const { farm } = world;
+  const drop = { id: farm.nextId, kind: "wobbler", crop: "carrot", ...tileCenter(toys.below(12)) } as const;
+  return { ...world, farm: { ...farm, finds: [...farm.finds, drop], nextId: farm.nextId + 1 } };
+}
+
 /** Plays several days of two players doing random things, checking everything on the way. */
 function play(seed: number, hasToys = false): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
@@ -338,6 +345,7 @@ function play(seed: number, hasToys = false): { readonly world: World; readonly 
     const stepped = stepWorld(world, 1 / TICK_HZ);
     // The book counts and the stars pay as on the server, which does both for every tick it publishes.
     world = { ...stepped, farm: countTick(before.farm, stepped.events, stepped.farm) };
+    if (hasToys && before.farm.phase !== "night" && world.farm.phase === "night") world = withDrop(world, toys);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
@@ -388,7 +396,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
+  // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
