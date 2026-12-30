@@ -77,7 +77,7 @@ describe("a hit on a beetle", () => {
   test("a shot that goes whole through armor breaks pieces off the shell and shows its number", () => {
     const { combat, emitted, numbers } = staged();
 
-    combat.react({ ...hit, damage: 18, through: true } as Phase2Event, true);
+    combat.react({ ...hit, damage: 18, through: true }, true);
 
     expect(emitted).toEqual(["shell", "clink", "impact"]);
     expect(numbers).toEqual([18]);
