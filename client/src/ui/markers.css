@@ -91,6 +91,17 @@
   margin-top: -6px;
 }
 
+/* To what a pest dropped: larger than an enemy's, and pink, so nobody runs the other way. */
+.rare svg {
+  width: 56px;
+  height: 56px;
+  fill: #e0567a;
+}
+.rare img {
+  width: 60px;
+  height: 60px;
+}
+
 /* Where the night stands: a small sign of its own, because somebody may walk behind it. */
 #night-note {
   width: max-content;

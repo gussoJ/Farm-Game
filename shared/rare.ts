@@ -24,8 +24,9 @@ export const chanceEach = (perNight: number, pests: number): number => (pests > 
 const rollOf = (random: number, id: number, salt: number): number => nextRandom(random ^ Math.imul(id, SPREAD) ^ salt)[0];
 
 const levelOf = ({ weapons }: { readonly weapons: WeaponLevels }): number => weapons.wobbler ?? 0;
-/** Whether another one would still make this seat's better. */
-const canBetter = (farm: Farm, slot: Slot): boolean => levelOf(seatFarm(farm, slot)) < WOBBLER.levels.length;
+/** Whether another one would still make a seat's better. Pass the farm as that seat sees it. */
+export const isWanted = (own: { readonly weapons: WeaponLevels }): boolean => levelOf(own) < WOBBLER.levels.length;
+const canBetter = (farm: Farm, slot: Slot): boolean => isWanted(seatFarm(farm, slot));
 
 /** Every pest that died since the event at `from` rolls once, whoever or whatever killed it, and may leave the weapon where it died. */
 export function rollDrops(world: World, from: number): World {

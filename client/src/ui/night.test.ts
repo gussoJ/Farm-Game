@@ -6,7 +6,7 @@ import { stepWorld } from "../../../shared/simulation";
 import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { ALL_ENTRANCES } from "../../../shared/world";
-import { lastEnemies, nightNews, toPointAt, waveLine } from "./night";
+import { dropsUnseen, lastEnemies, nightNews, toPointAt, waveLine } from "./night";
 
 const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "night", secondsLeft: 20, ...farm } }), 0);
 
@@ -109,6 +109,24 @@ describe("arrows to thieves", () => {
     const view = viewWith({ slugs: [aSlug({ id: 1, x: 9 })], crows: [aCrow({ id: 30, x: -9, act: "peck", target: 5 })] });
 
     expect(toPointAt(view, here, undefined, () => false).map(({ id, thief }) => [id, thief === true])).toEqual([[30, true], [1, false]]);
+  });
+});
+
+describe("the arrow to what a pest dropped", () => {
+  const drop = { id: 40, kind: "wobbler", crop: "carrot", x: -12, z: 0 } as const;
+  const never = () => false;
+
+  test("points at one that lies out of view, for as long as it would still make this player's better", () => {
+    const level = (wobbler: number) => viewWith({ phase: "night", finds: [drop], weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler } });
+
+    expect(dropsUnseen(level(0), never)).toEqual([drop]);
+    expect(dropsUnseen(level(2), never)).toEqual([drop]);
+    expect(dropsUnseen(level(3), never)).toEqual([]);
+    expect(dropsUnseen(level(0), () => true)).toEqual([]);
+  });
+
+  test("is not for the finds of the day", () => {
+    expect(dropsUnseen(viewWith({ phase: "day", finds: [{ ...drop, kind: "branch" }] }), never)).toEqual([]);
   });
 });
 
