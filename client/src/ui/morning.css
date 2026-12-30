@@ -774,8 +774,11 @@
 .buy button:disabled {
   box-shadow: none;
 }
+/* As wide as the others, and wider only for a price of five figures. */
 #upgrades .buy button {
-  width: 4.5rem;
+  width: auto;
+  min-width: 4.5rem;
+  padding-inline: 6px;
 }
 #upgrades .full button {
   color: var(--ink);

@@ -67,6 +67,11 @@ describe("a farm upgrade", () => {
     expect(upgradeFor(viewWith({ money: 1000, tech: { ...none, quickStove: 1 } }), "quickStove")).toMatchObject({ canBuy: false, isFull: true, owned: "1 of 1" });
   });
 
+  test("the can's button reads as the play script looks for it", () => {
+    // e2e/play/day.ts finds the button by this very label.
+    expect(upgradeFor(viewWith({ money: TECH.bigCan.price }), "bigCan").label).toBe(`Buy the Big Watering Can for ${TECH.bigCan.price}`);
+  });
+
   test("says out loud why it cannot be bought", () => {
     expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe(`Buy the Big Watering Can for ${TECH.bigCan.price}. Not enough money`);
     expect(upgradeFor(viewWith({ money: 0, tech: { ...none, sprinkler: 2 } }), "sprinkler").label).toBe("Buy another Sprinkler for 575. Not enough money");
