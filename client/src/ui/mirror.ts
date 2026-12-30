@@ -40,9 +40,11 @@ export function canSeeOneself(phase: Phase, { look }: Pick<Player, "look">): boo
 /** The notice board's page "Mirror". It stands open or closed as `update` says, and gives its glass while it is open. */
 export function createMirror(side: MirrorSide) {
   const visit = createVisit(side);
-  const panel = createLookPanel(element("#mirror-look", HTMLElement), visit.tryOn);
-  const dark = element("#mirror-dark", HTMLElement);
   const choices = element("#mirror-look", HTMLElement);
+  const panel = createLookPanel(choices, (look) => {
+    visit.tryOn(look);
+  });
+  const dark = element("#mirror-dark", HTMLElement);
   const tab = element("#mirror-tab", HTMLButtonElement);
   let isOpen = false;
   return {

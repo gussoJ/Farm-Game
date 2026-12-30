@@ -257,12 +257,13 @@ export function createStage(canvas: HTMLCanvasElement) {
     add: (...objects: Object3D[]) => scene.add(...objects),
     /** Lanterns at the ways in of this land, and the camera's limits at its fence. */
     setLand,
-    /** Builds the shaders of everything in the scene, hidden or not, so nothing stutters when it first shows. */
-    prepare(): void {
+    /** Builds the shaders of everything in the scene, hidden or not, and of the small scene for `drawInto`, so nothing stutters when it first shows. */
+    prepare(small: Scene, eye: PerspectiveCamera): void {
       // Shaders depend on what they draw into.
       renderer.setRenderTarget(composer.readBuffer);
       renderer.compile(scene, camera);
       renderer.setRenderTarget(null);
+      renderer.compile(small, eye);
     },
 
     /**
