@@ -207,6 +207,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     case "found":
       return FOUND[event.kind];
+    case "rareDropped":
+      return event.drop === "ribbonCrate" ? "crateDropped" : "rareDropped";
     case "madeGadget":
       return "madeKit";
     case "gained":

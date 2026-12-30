@@ -33,10 +33,21 @@ interface Lying {
   readonly wobble: Wobble;
 }
 
-/** How each kind of drop is drawn, from a matrix that points it up. A second kind adds its own. */
+/** The crate's pale boards need less of it, or they blaze in the first light. */
+const GLEAM = new Color(1.3, 1.2, 1.3);
+/** A crate is stiff: of the shiver that bends the rod it only rocks this much, in shares of the bend. */
+const ROCK = 0.22;
+/** Turns what stands upright by itself, as a crate does, up again. */
+const STANDING = new Matrix4().makeRotationX(Math.PI / 2);
+const rocked = new Matrix4();
+
+/** How each kind of drop is drawn, from a matrix that points it up. */
 const DRAWN: Readonly<Record<DropKind, (items: Items, foot: Matrix4, bend: number) => void>> = {
   wobbler: (items, foot, bend) => {
     drawToy(items, foot, bend, 0, SHINE);
+  },
+  ribbonCrate: (items, foot, bend) => {
+    items.draw("RibbonCrate", foot.multiply(STANDING).multiply(rocked.makeRotationZ(bend * ROCK)), GLEAM);
   },
 };
 

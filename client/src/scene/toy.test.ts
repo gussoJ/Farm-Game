@@ -104,6 +104,23 @@ describe("lying where a pest died", () => {
     expect(Math.max(...heights(5, true).slice(60).map(({ y }) => y))).toBe(0);
   });
 
+  test("a crate hops the same way, and stands on its floor", () => {
+    const lying = createLying();
+    const up = new Vector3();
+    const { items } = counter();
+    const seen: { readonly kind: ItemKind; readonly y: number }[] = [];
+    Object.assign(items, { draw: (kind: ItemKind, matrix: Matrix4) => {
+      up.setFromMatrixColumn(matrix, 1).normalize();
+      seen.push({ kind, y: matrix.elements[13] });
+    } });
+
+    for (let frame = 0; frame < 60; frame += 1) lying.update(items, [{ ...drop, kind: "ribbonCrate" }], FRAME, false);
+
+    expect(new Set(seen.map(({ kind }) => kind))).toEqual(new Set(["RibbonCrate"]));
+    expect(Math.max(...seen.map(({ y }) => y))).toBeGreaterThan(1.2);
+    expect(up.y).toBeGreaterThan(0.97);
+  });
+
   test("is gone with its rings once somebody has it", () => {
     const lying = createLying();
     const { drawn, items } = counter();

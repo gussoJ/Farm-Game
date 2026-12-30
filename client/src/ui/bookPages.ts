@@ -1,10 +1,11 @@
 // The book's entries: what the unlock table lists, as a page for each thing met and a shape for the next few that are not.
 import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../../../shared/book";
+import type { RareId } from "../../../shared/looks";
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
 import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
 import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
 import { MATERIAL_OF } from "../../../shared/workshop";
-import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
+import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, RARE_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
 import { capital, ELITE_ICONS, times } from "./bookWords";
 import { BLUEPRINT_DOES, GEAR_DOES } from "./does";
 import { MEETINGS } from "./lessons";
@@ -138,6 +139,7 @@ const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.
   weapon: (weapon) => `making a ${WEAPON_NAMES[weapon as CraftedWeapon]}`,
   tech: (tech) => `buying a ${TECH_NAMES[tech as TechId]}`,
   gear: (gear) => `buying ${GEAR_NAMES[gear as GearId]}`,
+  found: (thing) => `finding the ${RARE_NAMES[thing as RareId]}`,
 };
 
 export function openedBy(first: FirstName): string {

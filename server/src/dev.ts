@@ -1,13 +1,20 @@
 import { orderFor } from "../../shared/economy";
-import { isDrop, leave } from "../../shared/rare";
-import type { Farm, World } from "../../shared/state";
+import { RARES } from "../../shared/looks";
+import { leave } from "../../shared/rare";
+import type { DropKind, Farm, World } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
 
-/** Every pest that dies at night leaves the Pink Wobbler while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP. */
-export function sureDrop(world: World): World {
+/** Every pest that dies at night leaves one of these while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP and DEV_WEAR. */
+export function sureDrop(world: World, kind: DropKind = "wobbler"): World {
   const died = world.events.find((event) => event.type === "killed");
-  if (!died || !("x" in died) || world.farm.phase !== "night" || world.farm.finds.some(isDrop)) return world;
-  return leave(world, "wobbler", died);
+  if (!died || !("x" in died) || world.farm.phase !== "night" || world.farm.finds.some((find) => find.kind === kind)) return world;
+  return leave(world, kind, died);
+}
+
+/** A farm on which both seats have found these rare things to wear: their ids with commas between, or "all". Local testing only, through DEV_WEAR too. */
+export function withFinds(farm: Farm, wanted: string): Farm {
+  const found = RARES.filter((id) => wanted === "all" || wanted.split(",").includes(id));
+  return { ...farm, found, second: { ...farm.second, found } };
 }
 
 /** A farm whose players both start with the Pink Wobbler at `level`, 0 for none. Local testing only, through DEV_DROP too. */

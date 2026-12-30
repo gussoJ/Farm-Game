@@ -29,7 +29,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor, sureDrop, withToys } from "./dev";
+import { gearedFor, sureDrop, withFinds, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -44,6 +44,8 @@ export interface Env extends Cloudflare.Env {
   readonly DEV_SEED?: string;
   /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
   readonly DEV_DROP?: string;
+  /** Local testing only: every pest that dies leaves a crate with something to wear while none lies there, and on new farms both have found these: ids with commas between, "all", or nothing. */
+  readonly DEV_WEAR?: string;
 }
 
 interface Save {
@@ -205,7 +207,8 @@ export class FarmServer extends Server<Env> {
     this.tickCount += 1;
     const phase = this.world.farm.phase;
     const stepped = stepWorld(this.world, 1 / TICK_HZ);
-    this.change(this.fastForward(this.env.DEV_DROP === undefined ? stepped : sureDrop(stepped)));
+    const armed = this.env.DEV_DROP === undefined ? stepped : sureDrop(stepped);
+    this.change(this.fastForward(this.env.DEV_WEAR === undefined ? armed : sureDrop(armed, "ribbonCrate")));
     if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
   }
 
@@ -225,7 +228,8 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    const farm = gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const geared = gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const farm = this.env.DEV_WEAR === undefined ? geared : withFinds(geared, this.env.DEV_WEAR);
     return this.env.DEV_DROP === undefined ? farm : withToys(farm, Number(this.env.DEV_DROP));
   }
 

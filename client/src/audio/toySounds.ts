@@ -19,6 +19,13 @@ const toot = (pitch: number, at: number, hold: number, gain = 1): readonly Layer
     { wave: "triangle", pitch: pitch * part, at, attack: 0.012, hold, fall: 0.18, gain: gain * 0.5 },
   ]);
 
+/** A rubber chicken squeezed: a nasal voice that is pushed up, cracks, and sags as the air runs out. */
+const squawk = (pitch: number, at: number, hold: number, fall: number, gain = 1): readonly Layer[] =>
+  [{ at: 1250, q: 2.4, share: 1 }, { at: 2300, q: 3, share: 0.45 }].map(({ at: center, q, share }): Layer => ({
+    ...{ wave: "saw", pitch: [pitch * 0.55, pitch, pitch * 1.12, pitch * 0.96, pitch * 0.7, pitch * 0.42], at, attack: 0.02, hold, fall },
+    ...{ gain: gain * share, filter: { type: "band", at: center, q }, vibrato: { hertz: 27, depth: 0.045 } },
+  }));
+
 /** Checks a table without losing the names in it. */
 const named = <Name extends string>(table: Readonly<Record<Name, Sound>>) => table;
 
@@ -49,6 +56,19 @@ export const TOY_SOUNDS = named({
       ...toot(698, 0.27, 0.34),
       boing(165, 0.74, 0.7, 1.5),
       ...squeak(1250, 0.78, 0.09, 0.5),
+    ],
+  },
+  crateDropped: {
+    note: "A rubber chicken stepped on, twice: a short bwak and a long one that runs out of air, and a box lands on the grass.",
+    level: -22,
+    voices: 1,
+    carries: true,
+    source: [
+      ...squawk(560, 0, 0.03, 0.08, 0.8),
+      ...squawk(720, 0.17, 0.22, 0.5),
+      { wave: "noise", at: 0.17, attack: 0.05, hold: 0.25, fall: 0.35, gain: 0.12, filter: { type: "high", at: 3200, q: 0.7 } },
+      { wave: "sine", pitch: [150, 90], at: 0.62, fall: 0.12, gain: 1.1 },
+      { wave: "noise", at: 0.62, fall: 0.05, gain: 0.35, filter: { type: "band", at: 900, q: 1 } },
     ],
   },
   rareFound: {

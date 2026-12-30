@@ -505,6 +505,11 @@ export const RARE_DROP = {
   /** How close a player's middle must come to have what lies there, in meters. */
   reach: 0.9,
 } as const;
+/** The crates with something silly to wear. Whoever comes as close as to the weapon opens one. */
+export const RARE_WEAR = {
+  /** Chance that a night brings one if every pest dies, whatever the night's size: about one night in 33. */
+  perNight: 0.03,
+} as const;
 /** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */
 export const CHOICE_LEVEL = 2;
 /** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */

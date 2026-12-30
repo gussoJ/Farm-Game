@@ -13,6 +13,7 @@ export function bareFarm(): Farm {
 function armBoth(farm: Farm, { weapons, byproducts, tech, outfit, second }: Partial<Farm>): Farm {
   if (second) return farm;
   const kit = {
+    ...farm.second,
     weapons: weapons ?? farm.second.weapons,
     byproducts: byproducts ?? farm.second.byproducts,
     bigCan: tech?.bigCan ?? farm.second.bigCan,

@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
-import { BUILD_NAMES, LAND_NAMES, WEAPON_NAMES } from "../names";
+import { BUILD_NAMES, LAND_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
 import { betterWith } from "./better";
 import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
@@ -22,9 +22,15 @@ export interface News {
 }
 
 /** A drop is its finder's alone, so the partner reads whose it is and not how to use it. */
-function foundNews({ slot, drop, level }: Extract<GameEvent, { type: "rareFound" }>, { players }: View, self: Slot): News {
-  const thing = WEAPON_NAMES[drop];
+function foundNews(event: Extract<GameEvent, { type: "rareFound" }>, { players }: View, self: Slot): News {
+  const { slot, drop } = event;
   const finder = players.find((each) => each.slot === slot)?.name ?? "Your partner";
+  if (drop === "ribbonCrate") {
+    const isOwn = slot === self;
+    return { title: `${finder} found the ${RARE_NAMES[event.thing]}.`, detail: `Only ${finder} can wear it.${isOwn ? " The mirror on the notice board has it." : ""}`, party: isOwn };
+  }
+  const { level } = event;
+  const thing = WEAPON_NAMES[drop];
   if (slot !== self) return level > 1 ? { title: `${finder} found another ${thing}`, detail: `Theirs is level ${level} now.`, party: false } : { title: `${finder} found the ${thing}!`, detail: `Only ${finder} can swing it.`, party: false };
   if (level > 1) return { title: `${thing}, level ${level}`, detail: capital(`${betterWith(drop, level)}.`), party: true };
   return { title: `You found the ${thing}!`, detail: "It is yours. Press 3 to hold it, and swing it at whatever is close.", party: true };
@@ -57,6 +63,7 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
     case "rareDropped":
+      if (event.drop === "ribbonCrate") return { title: "A pest left a crate with a pink ribbon!", detail: "Walk over it to open it, or be the nearest to it at dawn.", party: false };
       return { title: "A pest dropped something rare!", detail: "Walk over it, or be the nearest to it at dawn.", party: false };
     case "rareFound":
       // What was left until dawn has a line of its own on the morning's sign, right under this one.

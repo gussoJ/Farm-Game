@@ -1,4 +1,5 @@
 // What the farm remembers: counters, firsts and bests. Every name in here stays in every save for good.
+import type { RareId } from "./looks";
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "./state";
 import { BEST_NEWS, BOOK_PAGE, STARS } from "./tuning";
 
@@ -57,7 +58,9 @@ export type FirstName =
   /** The Pink Wobbler's is the day either player first had one. */
   | `weapon.${CraftedWeapon | "wobbler"}`
   | `tech.${TechId}`
-  | `gear.${GearId}`;
+  | `gear.${GearId}`
+  /** The day either player first found this rare thing to wear. For its page only: it pays no skill point. */
+  | `found.${RareId}`;
 /** The farm day each first happened. */
 export type Firsts = Readonly<Partial<Record<FirstName, number>>>;
 

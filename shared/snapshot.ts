@@ -69,6 +69,7 @@ type Header = Pick<
   | "fine"
   | "compost"
   | "branches"
+  | "found"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -149,7 +150,7 @@ function header(farm: Farm): Header {
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches },
+    ...{ fine, compost, branches, found: farm.found },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -180,7 +181,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "found"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
@@ -188,7 +189,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
   const { second: was } = before;
   const { second: now } = after;
-  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit;
+  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit || was.found !== now.found;
   const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }

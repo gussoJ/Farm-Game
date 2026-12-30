@@ -47,7 +47,7 @@ describe("a farm saved in phase 3", () => {
   });
 
   test("keeps the second seat's own weapons, ammunition and can, with no blueprints or gear yet", () => {
-    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [] });
   });
 
   test("keeps its pie cooking, and the barn's stove is cold", () => {
@@ -82,7 +82,7 @@ describe("a farm saved at night by the live game, phase 3", () => {
 
   test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
     expect(farm).toMatchObject({ weapons: old.weapons, byproducts: { ...old.byproducts, mushroom: 0 }, tech: old.tech, blueprints: [] });
-    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [] });
     expect(farm.outfit).toEqual(NO_OUTFIT);
   });
 
@@ -207,7 +207,18 @@ describe.each([
 
   test("opens as version 8 with everything it had, its book included, and what phase 16 adds empty", () => {
     const { weapons, second } = saved;
-    expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8, weapons: { ...weapons, wobbler: 0 }, second: { ...second, weapons: { ...second.weapons, wobbler: 0 } } });
+    expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8, weapons: { ...weapons, wobbler: 0 }, second: { ...second, weapons: { ...second.weapons, wobbler: 0 }, found: [] } });
+  });
+
+  test("has an empty list for each seat where the rare things it finds to wear go", () => {
+    expect([farm.found, farm.second.found]).toEqual([[], []]);
+  });
+
+  test("keeps a crate that lies on the farm, and what each seat has found", () => {
+    const crate = { id: 61, kind: "ribbonCrate", crop: "carrot", x: 3, z: 4 } as const;
+    const found: Farm = { ...farm, finds: [crate], found: ["pegLeg"], second: { ...farm.second, found: ["plunger", "pegLeg"] } };
+
+    expect(upgradeFarm(JSON.parse(JSON.stringify(found)))).toEqual(found);
   });
 
   test("has a zero for each seat where the Pink Wobbler's level goes, and still counts the night it is in", () => {

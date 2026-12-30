@@ -3,7 +3,7 @@ import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
-import { countCrops, CROP_NAMES, DISH_NAMES, WEAPON_NAMES } from "../names";
+import { countCrops, CROP_NAMES, DISH_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
 import { onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
@@ -82,12 +82,15 @@ export function bestFell({ book, day }: Pick<View, "book" | "day">): string | nu
 type Found = Extract<GameEvent, { type: "rareFound" }>;
 
 /** What lay in the field until dawn, and who has it now. */
-export function leftOver(found: Found | null, players: View["players"], self: Slot): string | null {
-  if (!found) return null;
-  const { slot, drop, level } = found;
-  const mine = level > 1 ? `yours is level ${level} now` : "press 3 to hold it";
-  const who = slot === self ? `You got it: ${mine}.` : `${players.find((each) => each.slot === slot)?.name ?? "Your partner"} got it.`;
-  return `A ${WEAPON_NAMES[drop]} was left in the field. ${who}`;
+export function leftOver(found: readonly Found[], players: View["players"], self: Slot): string | null {
+  const said = found.map((event) => {
+    const { slot, drop } = event;
+    const who = slot === self ? "You" : (players.find((each) => each.slot === slot)?.name ?? "Your partner");
+    if (drop === "ribbonCrate") return `A crate was left in the field. ${who} got it: the ${RARE_NAMES[event.thing]}.`;
+    const mine = event.level > 1 ? `yours is level ${event.level} now` : "press 3 to hold it";
+    return `A ${WEAPON_NAMES[drop]} was left in the field. ${who} got it${slot === self ? `: ${mine}` : ""}.`;
+  });
+  return said.length > 0 ? said.join(" ") : null;
 }
 
 /** A line of news that is only there while it has something to say. */
@@ -170,7 +173,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const shop = createShop(shopping);
   let isReady = false;
   /** What went to somebody at dawn, until the day begins. */
-  let left: Found | null = null;
+  let left: readonly Found[] = [];
   ready.addEventListener("click", () => {
     onReady(!isReady);
   });
@@ -184,12 +187,12 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     /** Notes what tomorrow's tip may be about. */
     react: (event: GameEvent, self: Slot): void => {
       tip.react(event, self);
-      if (event.type === "rareFound" && event.left) left = event;
+      if (event.type === "rareFound" && event.left) left = [...left, event];
     },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";
       if (sign.hidden) {
-        left = null;
+        left = [];
         return;
       }
       drawLeft(leftOver(left, view.players, self.slot));

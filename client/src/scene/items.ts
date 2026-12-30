@@ -24,8 +24,9 @@ const BATCHED = [
   ...(["Stove", "CuttingBoard", "Counter"] as const),
   // The held weapons in the pieces that move when they are fired and loaded.
   ...(["CrossbowFrame", "CrossbowString", "BlunderbussStock", "BlunderbussBarrel"] as const),
-  // The Pink Wobbler, in the pieces it bends by.
+  // The Pink Wobbler, in the pieces it bends by, and the crate with something to wear.
   ...TOY_PIECES,
+  "RibbonCrate",
 ] as const;
 export type ItemKind = (typeof KINDS)[number] | (typeof BATCHED)[number];
 /** Room for this many batched things at first. */

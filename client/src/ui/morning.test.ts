@@ -46,10 +46,20 @@ test("a drop nobody walked over is told in the morning, with who got it", () => 
   const { players } = viewWith();
   const found = { type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
 
-  expect(leftOver(found, players, 0)).toBe("A Pink Wobbler was left in the field. Two got it.");
-  expect(leftOver(found, players, 1)).toBe("A Pink Wobbler was left in the field. You got it: press 3 to hold it.");
-  expect(leftOver({ ...found, level: 2 }, players, 1)).toBe("A Pink Wobbler was left in the field. You got it: yours is level 2 now.");
-  expect(leftOver(null, players, 0)).toBeNull();
+  expect(leftOver([found], players, 0)).toBe("A Pink Wobbler was left in the field. Two got it.");
+  expect(leftOver([found], players, 1)).toBe("A Pink Wobbler was left in the field. You got it: press 3 to hold it.");
+  expect(leftOver([{ ...found, level: 2 }], players, 1)).toBe("A Pink Wobbler was left in the field. You got it: yours is level 2 now.");
+  expect(leftOver([], players, 0)).toBeNull();
+});
+
+test("a crate nobody opened is told with what was in it, after the weapon if both were left", () => {
+  const { players } = viewWith();
+  const found = { type: "rareFound", slot: 1, drop: "ribbonCrate", thing: "chickenSuit", left: true, x: 0, z: 0 } as const;
+  const weapon = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
+
+  expect(leftOver([found], players, 0)).toBe("A crate was left in the field. Two got it: the chicken suit.");
+  expect(leftOver([found], players, 1)).toBe("A crate was left in the field. You got it: the chicken suit.");
+  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it. A crate was left in the field. You got it: the chicken suit.");
 });
 
 describe("a best that fell", () => {

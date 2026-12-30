@@ -1,7 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
-import { DEFAULT_LOOKS, type Look } from "./looks";
+import { DEFAULT_LOOKS, type Look, type RareId } from "./looks";
 import { EMPTY_TREE, type Tree } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
@@ -178,7 +178,7 @@ export interface Thorn {
 
 export type FindKind = "branch" | "mushrooms" | "crate";
 /** What a dying pest may leave, rarely. Nobody presses E for it: whoever walks over it has it. See rare.ts. */
-export type DropKind = "wobbler";
+export type DropKind = "wobbler" | "ribbonCrate";
 
 /** Something lying on the farm: today's finds by day, what pests dropped by night. A lost crate holds seeds of `crop`. */
 export interface Find extends Point {
@@ -530,6 +530,8 @@ export interface Farm {
   readonly tiles: readonly Tile[];
   /** The first seat's own level of each weapon it made or found. 0 means none yet. */
   readonly weapons: WeaponLevels;
+  /** The rare things to wear that the first seat found, for that seat alone. Left out means none yet. */
+  readonly found?: readonly RareId[];
   /** The second seat's own. Kept by seat, so whoever sits there next has it. */
   readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
@@ -772,7 +774,9 @@ export type GameEvent =
   /** A dying pest left something rare, here. */
   | ({ readonly type: "rareDropped"; readonly drop: DropKind } & Point)
   /** `slot` has it now, at `level`. `left`: nobody walked over it by dawn, so it went to whoever stood nearest. */
-  | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: DropKind; readonly level: number; readonly left: boolean } & Point)
+  | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: "wobbler"; readonly level: number; readonly left: boolean } & Point)
+  /** The same for a crate: `thing` was in it, and `slot` alone can wear it. */
+  | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: "ribbonCrate"; readonly thing: RareId; readonly left: boolean } & Point)
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
@@ -940,6 +944,7 @@ export const PHASE_4_START = {
 /** What a farm starts phase 16 with, and what an older save is given (version 8). A field this phase adds to the farm goes here and nowhere else. */
 export const PHASE_16_START = {
   skills: [EMPTY_TREE, EMPTY_TREE],
+  found: [],
 } as const satisfies Partial<Farm>;
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
@@ -980,7 +985,7 @@ function unfoundFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [] },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],
@@ -1075,6 +1080,8 @@ export interface Kit {
   /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
   readonly bigCan: number;
   readonly outfit: Outfit;
+  /** Rare things to wear, in the order they were found. Left out means none yet. */
+  readonly found?: readonly RareId[];
 }
 
 /** `skills` may be missing: a client's view has none until the server sends them. */
@@ -1087,11 +1094,11 @@ type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, num
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, outfit, tech, second, skills } = farm;
+  const { weapons, byproducts, outfit, tech, found, second, skills } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
-  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit, ...(skills && { skills: [skills[1], skills[0]] }) };
+  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit, found };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, found: second.found, tech: swapped, second: kit, ...(skills && { skills: [skills[1], skills[0]] }) };
 }
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */

@@ -104,6 +104,12 @@ describe("the Pink Wobbler", () => {
     expect(first({ type: "rareDropped", drop: "wobbler", x: 12, z: -12 }, far)).toMatchObject({ name: "rareDropped", gain: 1 });
     expect(first({ type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: false, x: 12, z: -12 }, far)).toMatchObject({ name: "rareFound", gain: 1 });
   });
+
+  test("a crate squawks as it falls, so nobody takes it for the weapon, and is heard as far", () => {
+    const far = { ...ears, self: { x: -12, z: 12 } };
+
+    expect(first({ type: "rareDropped", drop: "ribbonCrate", x: 12, z: -12 }, far)).toMatchObject({ name: "crateDropped", gain: 1 });
+  });
 });
 
 test("a ping is never faint, and one about danger sounds different", () => {

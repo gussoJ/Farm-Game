@@ -297,11 +297,11 @@ function withToys(world: World, toys: Dice): World {
   return { ...world, farm: { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } } };
 }
 
-/** A Pink Wobbler lies somewhere on the farm from nightfall on: too few pests die here for one to drop by itself. */
+/** A Pink Wobbler and a crate lie somewhere on the farm from nightfall on: too few pests die here for one to drop by itself. */
 function withDrop(world: World, toys: Dice): World {
   const { farm } = world;
-  const drop = { id: farm.nextId, kind: "wobbler", crop: "carrot", ...tileCenter(toys.below(12)) } as const;
-  return { ...world, farm: { ...farm, finds: [...farm.finds, drop], nextId: farm.nextId + 1 } };
+  const drops = (["wobbler", "ribbonCrate"] as const).map((kind, index) => ({ id: farm.nextId + index, kind, crop: "carrot" as const, ...tileCenter(toys.below(12)) }));
+  return { ...world, farm: { ...farm, finds: [...farm.finds, ...drops], nextId: farm.nextId + drops.length } };
 }
 
 /** Plays several days of two players doing random things, checking everything on the way. */

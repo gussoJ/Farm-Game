@@ -214,7 +214,7 @@ type FarmV6 = Omit<FarmV7, "version" | "book"> & { readonly version: 6 };
  */
 function fromV7(old: FarmV7): Farm {
   const { weapons, second } = old;
-  return { ...old, ...PHASE_16_START, version: 8, weapons: withNoToy(weapons), second: { ...second, weapons: withNoToy(second.weapons) } };
+  return { ...old, ...PHASE_16_START, version: 8, weapons: withNoToy(weapons), second: { ...second, weapons: withNoToy(second.weapons), found: PHASE_16_START.found } };
 }
 
 /** Nobody has found the Pink Wobbler yet. */

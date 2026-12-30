@@ -125,6 +125,13 @@ describe("the arrow to what a pest dropped", () => {
     expect(dropsUnseen(level(0), () => true)).toEqual([]);
   });
 
+  test("points at a crate for everybody, because anybody may open it", () => {
+    const crate = { ...drop, id: 41, kind: "ribbonCrate" } as const;
+    const best = viewWith({ phase: "night", finds: [drop, crate], weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 3 } });
+
+    expect(dropsUnseen(best, never)).toEqual([crate]);
+  });
+
   test("is not for the finds of the day", () => {
     expect(dropsUnseen(viewWith({ phase: "day", finds: [{ ...drop, kind: "branch" }] }), never)).toEqual([]);
   });

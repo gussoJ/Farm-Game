@@ -5,6 +5,13 @@ import type { Slot } from "./state";
 /** Eight places in the lists below, always in this order. It can grow at its end: whoever reads a look skips what they do not know. */
 export type Look = readonly [body: number, head: number, top: number, trousers: number, skin: number, hair: number, topColor: number, trousersColor: number];
 
+/** The silly things to wear that only come out of crates pests leave. Each seat has its own, kept by these names in every save for good. */
+export const RARES = [
+  ...(["chickenSuit", "gimpSuit", "figLeaf", "fallenTrousers", "tomatoBikini"] as const),
+  ...(["unicornHorn", "pegLeg", "plunger", "haloWings", "underpantsHat", "whoopee"] as const),
+] as const;
+export type RareId = (typeof RARES)[number];
+
 /** One row of a list: a name for the code, and the words a player reads. */
 export interface Choice {
   readonly id: string;

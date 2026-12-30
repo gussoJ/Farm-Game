@@ -1,3 +1,4 @@
+import type { RareId } from "../../shared/looks";
 import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
@@ -48,6 +49,12 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   mortar: "Tomato Mortar",
   blunderbuss: "Pumpkin Blunderbuss",
   wobbler: "Pink Wobbler",
+};
+
+/** The rare things to wear, as they are written after "the". */
+export const RARE_NAMES: Readonly<Record<RareId, string>> = {
+  ...{ chickenSuit: "chicken suit", gimpSuit: "gimp suit", figLeaf: "fig leaf", fallenTrousers: "fallen trousers", tomatoBikini: "tomato bikini" },
+  ...{ unicornHorn: "unicorn horn", pegLeg: "pink peg leg", plunger: "plunger", haloWings: "halo and wings", underpantsHat: "underpants hat", whoopee: "whoopee cushion" },
 };
 
 export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
