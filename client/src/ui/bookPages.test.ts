@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { type Book, NEW_BOOK } from "../../../shared/book";
+import { RARES } from "../../../shared/looks";
 import { UNLOCKS } from "../../../shared/unlocks";
 import { BOOK_PAGE, ELITE_REWARD } from "../../../shared/tuning";
-import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, type Row } from "./bookPages";
+import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, rareThings, type Row } from "./bookPages";
 
 const book = (more: Partial<Book>): Book => ({ ...NEW_BOOK, ...more });
 const named = (entries: ReturnType<typeof entriesOf>, name: string) => entries.find((each) => each.name === name);
@@ -110,6 +111,26 @@ describe("the thing that only drops", () => {
       opened: null,
     });
     expect(PAGE_FIRSTS.get("weapon.wobbler")).toBe("field");
+  });
+});
+
+describe("the rare things to wear", () => {
+  test("stand in the book once either player found them, by name and picture, in the order of their finding", () => {
+    const things = rareThings(book({ firsts: { "found.pegLeg": 7, "beaten.slug": 7, "found.chickenSuit": 12 } }));
+
+    expect(things).toEqual([
+      { icon: "wobbler", name: "Pink peg leg", lines: ["First found on day 7"], stamp: null, opened: null },
+      { icon: "crate", name: "Chicken suit", lines: ["First found on day 12"], stamp: null, opened: null },
+    ]);
+    for (const { icon } of things) expect(existsSync(`client/public/assets/icons/${icon}.png`)).toBe(true);
+    expect(rareThings(book({}))).toEqual([]);
+  });
+
+  test("are no rows of the unlock table, and each is news on that tab the first time", () => {
+    for (const id of RARES) {
+      expect(UNLOCKS.some((row) => row.first === `found.${id}` || row.id.endsWith(`.${id}`))).toBe(false);
+      expect(PAGE_FIRSTS.get(`found.${id}`)).toBe("field");
+    }
   });
 });
 

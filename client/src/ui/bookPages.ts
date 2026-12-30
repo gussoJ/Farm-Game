@@ -1,6 +1,6 @@
 // The book's entries: what the unlock table lists, as a page for each thing met and a shape for the next few that are not.
 import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../../../shared/book";
-import type { RareId } from "../../../shared/looks";
+import { type RareId, RARES } from "../../../shared/looks";
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
 import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
 import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
@@ -120,10 +120,20 @@ export function rareEntry({ firsts }: Pick<Book, "firsts">): Entry {
   return { ...entry, name: WEAPON_NAMES.wobbler, lines };
 }
 
+/** The rare things to wear that either player has found, in the order they were. No row of the unlock table, for the same reason. */
+export function rareThings({ firsts }: Pick<Book, "firsts">): readonly Entry[] {
+  return Object.entries(firsts).flatMap(([first, day]) => {
+    const id = RARES.find((each) => first === `found.${each}`);
+    // Only the peg leg has a picture of its own yet, the toy it is; the others show the crate they came in.
+    return id ? [{ icon: id === "pegLeg" ? "wobbler" : "crate", name: capital(RARE_NAMES[id]), lines: [`First found on day ${day}`], stamp: null, opened: null }] : [];
+  });
+}
+
 /** The firsts that bring a page to the book, each with the tab its page stands on. A first for anything else is no news in it. */
 export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map<string, BookTab>([
   ...UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [[first, TAB_OF[kind as PageKind]] as const] : [])),
   [RARE_FIRST, "field"],
+  ...RARES.map((id) => [`found.${id}`, "field"] as const),
 ]);
 
 /** What the pair did to open something, said to whoever has not done it yet. */

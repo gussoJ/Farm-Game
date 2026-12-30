@@ -131,6 +131,11 @@ describe("the morning's Book button", () => {
     expect(news({ firsts: { "land.west": 4 } })).toBe(true);
   });
 
+  test("has news on the morning after a rare thing to wear was first found, on Field and kitchen", () => {
+    expect(news({ firsts: { "found.chickenSuit": 4 } })).toBe(true);
+    expect(bookNewsTab({ day: 5, book: { ...NEW_BOOK, firsts: { "found.chickenSuit": 4 } } })).toBe("field");
+  });
+
   test("has none when the book only holds older days", () => {
     expect(news({ bests: { van: { value: 300, day: 3, was: 250 } }, firsts: { "beaten.slug": 1 } })).toBe(false);
     expect(news({})).toBe(false);

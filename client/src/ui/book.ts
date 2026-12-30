@@ -1,7 +1,8 @@
 // Draws the farm's book: three tabs on one cream page of the notice board.
 import type { Book } from "../../../shared/book";
+import { RARES } from "../../../shared/looks";
 import type { View } from "../../../shared/snapshot";
-import { type Entry, entriesOf, type PageKind, RARE_WORDS, rareEntry } from "./bookPages";
+import { type Entry, entriesOf, type PageKind, RARE_WORDS, rareEntry, rareThings } from "./bookPages";
 import { bestLines, farmLines, starsLastNight } from "./bookWords";
 import { icon } from "./draw";
 import { element } from "./elements";
@@ -68,6 +69,15 @@ function comingItem(coming: readonly Entry[], words: string): HTMLElement {
   return item;
 }
 
+/** One grey question mark for however many rare things are left: the book does not say how many, nor what. */
+function unknownItem(): HTMLElement {
+  const item = make("li", "", "coming");
+  const mark = make("span", "?", "unknown");
+  mark.ariaHidden = "true";
+  item.append(mark, make("p", RARE_WORDS));
+  return item;
+}
+
 /** The book's three tabs. Drawn again only when the book or the day is another: the book comes with each change of phase. */
 export function createBook() {
   const part = (id: string) => element(`#book-${id}`, HTMLElement);
@@ -100,5 +110,7 @@ export function createBook() {
     fill("dishes", ["dish"], { book, day }, "Not sold yet");
     fill("owned", ["blueprint", "gear"], { book, day }, "Not bought yet");
     addRare(part("owned"), rareEntry(book));
+    const things = rareThings(book);
+    part("rare").replaceChildren(...things.map(entryItem), ...(things.length < RARES.length ? [unknownItem()] : []));
   };
 }
