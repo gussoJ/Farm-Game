@@ -119,6 +119,10 @@ export function lookWords(look: Look): string {
 export function createLookPanel(root: HTMLElement, onChange: (look: Look) => void) {
   const glass = make("canvas", "glass");
   glass.role = "img";
+  new ResizeObserver(() => {
+    glass.width = Math.round(glass.clientWidth * devicePixelRatio);
+    glass.height = Math.round(glass.clientHeight * devicePixelRatio);
+  }).observe(glass);
   let look: Look | null = null;
   let firsts: Firsts = {};
   /** What each body wore last, so trying the other one on loses nothing. */

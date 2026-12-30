@@ -1,4 +1,5 @@
 import type { Action } from "../../shared/actions";
+import { type Look, lookOf } from "../../shared/looks";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
@@ -10,6 +11,7 @@ import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
+import { saveLook } from "./identity";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
@@ -50,6 +52,7 @@ const looks = (player: Player, farm: View) => {
     sprinting: isSprinting(player),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
+    look: lookOf(player),
     downed: hp === 0,
     // The helper is the partner, whose own things are the other seat's.
     revive: revive / reviveTime(seatFarm(farm, 1)),
@@ -91,6 +94,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let started = false;
   let partnerBefore: Player | undefined;
   let toolBefore: Tool | null = null;
+  /** Tried on at the mirror, and shown over the look the server last told until it tells another. */
+  let tried: { readonly look: Look; readonly over: Look | undefined } | null = null;
   /** When a dodge was last refused for want of stamina. */
   let tiredAt = -Infinity;
   const feels = createPain();
@@ -209,6 +214,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       },
       onMakeGadget: (gadget) => {
         act({ type: "makeGadget", gadget });
+      },
+      atMirror: {
+        onTry: (look) => {
+          // Kept at once, so even a connection lost at the mirror brings it along on joining again.
+          saveLook(look);
+          tried = { look, over: client.self()?.look };
+        },
+        onWear: (look) => {
+          act({ type: "look", look });
+        },
       },
     });
     if (withBot) startBot(code, signal);
@@ -360,7 +375,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
     // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
     if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
-    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
+    const look = tried?.over === self.look && tried ? tried.look : lookOf(self);
+    const glass = hud?.glass();
+    if (glass) scene.drawGlass(glass, look, seconds);
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, look, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       // The view holds this player's own kit; with the kits changed over it is the partner's.
       actors.push({ ...partnerPose, ...looks(partner, seatFarm(view, 1)) });

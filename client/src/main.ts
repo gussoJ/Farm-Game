@@ -12,6 +12,7 @@ import { element, setText } from "./ui/elements";
 import { createLobby, type Entry } from "./ui/lobby";
 import "./ui/screens.css";
 import { createSettingsScreen } from "./ui/settingsScreen";
+import { createTitleLook } from "./ui/titleLook";
 
 /** Remembers, for this tab only, which farm was open, so a reload goes straight back in. */
 const PLAYING_KEY = "farm-playing";
@@ -23,10 +24,15 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
   let farm = "";
   const drawTitle = (now: number) => {
     if (!onTitle) return;
-    scene.renderTitle(prefersCalm() ? 0 : now, Math.max(0, now - last) / 1000);
+    const seconds = Math.max(0, now - last) / 1000;
+    const looks = titleLook.looks();
+    const glass = titleLook.glass();
+    if (glass) scene.drawGlass(glass, looks[0], seconds);
+    scene.renderTitle(prefersCalm() ? 0 : now, seconds, looks, glass !== null);
     last = now;
     requestAnimationFrame(drawTitle);
   };
+  const titleLook = createTitleLook();
   const lobby = createLobby(enter);
   const settingsScreen = createSettingsScreen({ settings, onToggle: (open) => game?.setPaused(open), onLeave: leave });
   createCredits();
@@ -78,6 +84,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
     closeScreens();
     settingsScreen.setFarm(null);
     scene.enterTitle();
+    titleLook.refresh();
     onTitle = true;
     last = performance.now();
     requestAnimationFrame(drawTitle);

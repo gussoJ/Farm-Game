@@ -86,6 +86,9 @@ export const LOOKS = {
 /** The carrot farmer on seat one and the blueberry farmer on seat two, as they were before anybody could choose. */
 export const DEFAULT_LOOKS: Readonly<Record<Slot, Look>> = { 0: [0, 0, 0, 0, 1, 0, 0, 6], 1: [0, 0, 0, 0, 1, 0, 5, 8] };
 
+/** What a player wears. A server from before looks tells none, and there everybody is their seat's farmer. */
+export const lookOf = ({ look, slot }: { readonly look?: Look; readonly slot: Slot }): Look => look ?? DEFAULT_LOOKS[slot];
+
 /** The body a look has. */
 export const bodyIn = ([body]: Look): Body => LOOKS.bodies[body] ?? MAN;
 
