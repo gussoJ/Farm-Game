@@ -112,10 +112,19 @@ Every number below is in `shared/tuning.ts`.
 
 **Danger**
 
-* **Only the first of section 1's four moves is in.** The bold share rises by 0.05 a round (`BOLD_RISE`) and the last wave sends two more a round at the players (`FINAL_BOLD`), both from round 5 to 17. With it the simulated average pair loses about 160 health on an ordinary night (the band is 100 to 200) and has someone down on 26% of nights at rounds 9 to 11 and on 49% at rounds 18 to 20 (the band is one in five and one in three). So the band is met on health and passed on downs, and the order of section 1 says to stop. `HIT.safeTicks`, `FINISH.hp`, `SLUG.lungeDamage` and `CROW.diveDamage` stay as they were.
-* The same simulated pair lost about 130 a night on the release the owner found immortal. It stands still while it shoots and a person does not, so it says which way danger moved and not how a night feels. The owner's play decides whether moves (2) to (4) follow.
-* `HIT.safeTicks` cannot shrink until a hit remembers who made it: a leap lasts longer than 6 ticks and would hit twice (a test in `shared/past.test.ts` holds this).
-* The band is measured by `e2e/play/band.test.ts` on a pair without a browser (`e2e/play/headless.ts`). An ordinary night there is one without an elite. Round 20's line is not met and is marked as failing, not loosened.
+* **All four moves of section 1 are in, at their most** (2026-12-29): hunters rise from round 5 to 17 (`BOLD_RISE`, `FINAL_BOLD`), the safe time after a hit is 0.3 s (`HIT.safeTicks` 6), a finishing blow gives 5 health (`FINISH.hp`), a lunge takes 55 and a dive 30. Each is a commit of its own and can be taken back alone.
+* **Danger was measured on the wrong pair at first.** The simulated pair stood still while it shot and read 160 health a night. The critic measured a pair that keeps moving, as a person does: 77, no more than on phase 5, which the owner called immortal. The average pair of `e2e/play/headless.ts` and of the play script now strafes, backs off and notices each attack once.
+* **What the moving average pair reads** (200 farms, ordinary nights; phase 5's rules, then today's): health lost a night over rounds 5 to 20, 86 and 83; someone down at rounds 9 to 11, 17% and 22.5% of nights; at rounds 18 to 20, 30% and 34%. So **the band is met for going down and missed for health** (it asks 100 to 200). The harder shoves and quicker guns make the pair stronger, and the four moves win that back. The health line of `e2e/play/band.test.ts` is marked as failing, not loosened.
+* **Why, and what would help.** It depends on the kind of night: pincer 173 health, hunt 85, raid 81, swarm 43, siege 28, and 37% of nights cost nothing at all. A lunge of 65 would read 100 only on paper. The lever is the gentle kinds of night, and a slug that leaps at a player through a wall or a fence between them (it is stopped, and the pair behind a walled gate loses nothing). Both are for the owner to decide after playing.
+* **Two lunges put a fresh player down** (55; at 49 they do not). A clumsy pair is down on 45% of all nights from round 5 to 12, inside the limit of every second night, and on 51% of ordinary ones. If it feels too sudden, 49 is the number to go back to.
+* A hit remembers whose attack it was, so one attack never hits the same player twice. It is neither saved nor sent.
+* Crops trampled when both are down and those the Queen takes are counted now. The average pair loses 3.6 crops a night over the first ten rounds (the band is 2 to 5).
+
+**Seen and felt, from the critic**
+
+* **Every pest was drawn facing right** until this phase (`client/src/game.ts` gave every enemy the angle 0), so a beetle's lane could point away from its charge. They now face, and warn, the way they go.
+* Whoever goes down reads what got them, and so does the partner. A hit taken shows a red edge on the side it came from. The bench and the level-up sign say what a level makes better, worked out from the numbers.
+* The boot stands only over the nearest stunned pest this player can still reach before it wakes. A thrown thief's damage number and stun marks wait until it lands.
 
 **Stealing and knockback**
 
@@ -132,6 +141,10 @@ Every number below is in `shared/tuning.ts`.
 
 **Known and left**
 
+* **When the second player falls, the morning's board covers the screen within about 0.1 s,** so that player cannot read what got them. Holding the night for a second or two would mend it.
+* **A slug hit at its crop is thrown one tile and is often eating again a second later.** Farther, or lying dazed for a moment, would read better.
+* Several stunned pests close together are a tangle of rings, stars and numbers, and a first-time hint card can lie over them.
+* On about one walled night in sixty a spitter stands idle outside a closed gate for 6 to 18 s: it waits for slugs to open it, and the harder shoves keep throwing them off. Smallest rule: a rested spitter that a wall holds spits from where it stands.
 * A turn made just after a blunderbuss shot can still pull the player back a little on a slow line.
 * The blunderbuss's level 3 is only 0.05 s quicker than its level 2.
 * The crossbow's string and the Seed Shooter's slide are small from the game's height.
