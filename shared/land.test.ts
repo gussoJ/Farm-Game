@@ -67,8 +67,10 @@ describe("the fence and the ways in follow the land", () => {
   test("nobody is pushed out between two pieces of closed land at a corner of the farm", () => {
     const solids = solidsOf({ structures: [], land: NO_LAND });
 
-    for (const by of [{ x: 0.02, z: 0.2 }, { x: 0.2, z: 0.02 }, { x: 0.2, z: 0.2 }]) {
-      expect(isOpen(slide({ x: 17.99, z: 14.99 }, by, solids), NO_LAND)).toBe(true);
+    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+      for (const by of [{ x: 0.02, z: 0.2 }, { x: 0.2, z: 0.02 }, { x: 0.2, z: 0.2 }]) {
+        expect(isOpen(slide({ x: 17.99 * x, z: 14.99 * z }, { x: by.x * x, z: by.z * z }, solids), NO_LAND)).toBe(true);
+      }
     }
   });
 });

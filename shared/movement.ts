@@ -69,14 +69,20 @@ export function isInside({ x, z }: Point, box: Box, margin: number): boolean {
   return Math.abs(x - box.x) < box.halfWidth + margin && Math.abs(z - box.z) < box.halfDepth + margin;
 }
 
+/** A hair inside the edge a step was cut off at, in meters. Right on it, where two zones meet, neither is in the way, and a push into a corner of the farm left players standing outside it. */
+const HAIR = 1e-9;
+const cutOff = (to: number, kept: number): number => kept + Math.sign(kept - to) * HAIR;
+
 /**
  * Where a step of `by` meters ends. It stops exactly where it touches something.
  * Each axis is tried alone, which lets a player slide along a wall and round a corner instead of sticking.
  */
 export function slide(from: Point, by: Point, solids: readonly Box[] = HOME_SOLIDS): Point {
   if (by.x === 0 && by.z === 0) return from;
+  const to = { x: from.x + by.x, z: from.z + by.z };
   // Players never leave the land: the ways in are for enemies. Land not bought is in `solids` (closedLand).
-  const wanted = clampToOpen({ x: from.x + by.x, z: from.z + by.z }, EVERY_LAND);
+  const kept = clampToOpen(to, EVERY_LAND);
+  const wanted = { x: cutOff(to.x, kept.x), z: cutOff(to.z, kept.z) };
   // Someone already inside something may always walk out of it, but not into anything else.
   const around = solids.filter((box) => !isInside(from, box, PLAYER_RADIUS));
   const gap = PLAYER_RADIUS + CONTACT_GAP;
