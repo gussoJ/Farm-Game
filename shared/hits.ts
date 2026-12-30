@@ -229,12 +229,13 @@ export function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(en
   return { ...farm, slugs: mapChanged(slugs, each("slug")), crows: mapChanged(crows, each("crow")), beetles: mapChanged(beetles, each("beetle")), spitters: mapChanged(spitters, each("spitter")) };
 }
 
-/** What a barbed bolt or a marker seed leaves on the enemy, if it lived. */
+/** What a barbed bolt, a marker seed or a Spotter's hit on a weak point leaves on the enemy, if it lived. */
 function wounded(struck: Struck, id: number, { gun, slot }: Blow): Struck {
-  if (!gun.bleeds && !gun.marks) return struck;
+  const marks = gun.marks === true || (gun.spots === true && struck.weak);
+  if (!gun.bleeds && !marks) return struck;
   const events: GameEvent[] = [];
   const farm = withEnemy(struck.farm, id, (enemy, kind) => {
-    const left = afflict(struck.farm, kind, enemy, gun, slot);
+    const left = afflict(struck.farm, kind, enemy, { ...gun, marks }, slot);
     events.push(...left.events);
     return left.enemy;
   });

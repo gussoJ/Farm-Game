@@ -74,9 +74,9 @@ function refitted(gun: Gun, weapon: Weapon, farm: Arsenal): Gun {
 export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const gun = madeGun(weapon, farm);
   if (!gun) return null;
-  const { poise, weak, ticksLess } = bodyIn(farm);
+  const { poise, weak, ticksLess, knacks } = bodyIn(farm);
   const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
-  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak };
+  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, ...(knacks.spotter && { spots: true }) };
 }
 
 /** The same in anyone's hands. */

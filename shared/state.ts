@@ -661,6 +661,8 @@ export interface Gun {
   readonly bleeds?: boolean;
   readonly marks?: boolean;
   readonly sticks?: boolean;
+  /** Spotter: what it hits on a weak point is marked. */
+  readonly spots?: boolean;
 }
 
 export interface Shot extends Point {
