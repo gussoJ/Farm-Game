@@ -7,9 +7,10 @@ import { encode, parseClientMessage } from "./protocol";
 import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
+import { RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
-import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
+import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
 import { canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
 import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
@@ -26,8 +27,8 @@ import {
   KITCHEN,
   MOST_BEETLES,
   MOST_SPITTERS,
-  PLAYER_MAX_HP,
   PLAYER_SPEED,
+  SKILLS,
   SOIL,
   TECH,
   TICK_HZ,
@@ -221,7 +222,10 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
-    "a player has odd health or water": players.every(({ slot, hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(seatFarm(farm, slot))),
+    "a player has odd health, breath or water": players.every(({ slot, hp, stamina, water }) => {
+      const body = bodyOfSeat(farm, slot);
+      return hp >= 0 && hp <= body.hp && stamina >= 0 && stamina <= body.stamina && water >= 0 && water <= canSize(seatFarm(farm, slot));
+    }),
     "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !WORLD_OBSTACLES.some((box) => isInside(enemy, box, 0))),
     "someone left the farm":
       players.every((each) => isOpen(each, farm.land)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
@@ -288,14 +292,19 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
   return { ...rest, farm: left === farm.secondsLeft ? farm : { ...farm, secondsLeft: left } };
 }
 
-/** Plays several days of two players doing random things, checking everything on the way. */
-function play(seed: number): { readonly world: World; readonly seen: ReadonlySet<string> } {
+/** Any number of steps in each rank. */
+const randomTree = (dice: Dice): Tree => ({ ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"], knacks: [] });
+
+/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks. */
+function play(seed: number, skilled = false): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
   // And one more for the free pick at the workbench, for the same reason.
   const picks = createDice(seed * 1_299_709);
   let world = randomWorld(dice, kits);
+  const trees = createDice(seed * 15_485_863);
+  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)] } };
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -376,6 +385,13 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
+});
+
+test("a dozen farms whose players have ranks survive it too, and nobody has more health or breath than their own body allows", { timeout: 120_000 }, () => {
+  const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, true).seen]).flat());
+
+  // Kicks and revives are too rare for a dozen farms; ranks.test.ts has them.
+  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired"]));
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {
