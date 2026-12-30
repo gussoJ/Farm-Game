@@ -54,17 +54,17 @@ function unpackNormals(geometry: BufferGeometry): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 4 MB in total. */
+/** Loads every model the farm needs. About 11 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
-  // In the order of LOOKS.bodies.
-  const bodies = (await Promise.all(["farmer.glb", "farmwoman.glb"].map((file) => loader.loadAsync(file)))).map(readBody);
-  const [slug, crow, ...props] = await Promise.all(
-    ["slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb"].map((file) => loader.loadAsync(file)),
+  const [man, woman, slug, crow, ...props] = await Promise.all(
+    ["farmer.glb", "farmwoman.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
+  if (!man || !woman || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
   const land = await loader.loadAsync("land.glb");
+  // In the order of LOOKS.bodies.
+  const bodies = [man, woman].map(readBody);
 
   const painted = new Map(
     [...props, land]
