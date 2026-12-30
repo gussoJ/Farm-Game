@@ -63,6 +63,11 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       glowing.emit(GLOWING.clink, at, push.multiplyScalar(-0.6));
       return;
     }
+    // A shoulder in the side shoves and hurts nothing: dust, and no number.
+    if (event.damage === 0) {
+      puffs.emit(PUFFS.scuff, at, push);
+      return;
+    }
     solid.emit(event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
     glowing.emit(event.weak ? GLOWING.weak : GLOWING.impact, at);
     numbers.add(event.damage, at.setY(ABOVE), event.weak, event.weak ? WEAK_SIZE : 1);
@@ -122,6 +127,11 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
     /** A ring of light at a perfect dodge. Everyone sees the ring; only the dodger's screen holds still. */
     halo(spot: Point): void {
       glowing.emit(GLOWING.halo, at.set(spot.x, 0.5, spot.z));
+    },
+    /** Last stand: the perfect dodge's ring in red for everyone, and the same held breath for whoever still stands. */
+    stood(spot: Point, own: boolean): void {
+      glowing.emit(GLOWING.stood, at.set(spot.x, 0.5, spot.z));
+      if (own) hold(PERFECT_HOLD);
     },
     /** The blunderbuss goes off: a cloud of seed dust in a cone, and a big kick for the one who fired. */
     blunderbuss(slot: Slot, own: boolean): void {

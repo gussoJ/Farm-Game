@@ -20,6 +20,7 @@ import { createCrows, type CrowState } from "./crows";
 import { createDecals, puddle } from "./decals";
 import { createEffects } from "./effects/effects";
 import { createPain } from "./effects/feel";
+import { liftOver, type Mover } from "./effects/knacks";
 import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
@@ -46,7 +47,6 @@ import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
 import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
-import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench, isBenchWeapon } from "./workbench";
 
@@ -62,6 +62,9 @@ export interface Actor extends Omit<FarmerState, "helping"> {
   readonly safe: boolean;
   /** The boots and belt this player wears. Missing means none. */
   readonly worn?: Worn;
+  /** The knacks this player's seat has, and whether the doubled shot of a perfect dodge is in hand. */
+  readonly knacks?: Mover["knacks"];
+  readonly empowered?: boolean;
 }
 
 /**
@@ -214,10 +217,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const cropRings = createCropRings((at) => {
     effects.popped(at);
   });
-  const scuff = (spot: Point, kind: KickedUp) => {
-    effects.scuff(spot, kind);
-  };
-  const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
+  const farmerOf = (slot: Slot): Farmer =>
+    createFarmer(models.farmer, slot, (spot, kind) => {
+      effects.scuff(spot, kind, effects.knacks.isFlowing(slot));
+    });
+  const farmers: Readonly<Record<Slot, Farmer>> = { 0: farmerOf(0), 1: farmerOf(1) };
   const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hands = (slot: Slot, target: Vector3) => target.copy(farmers[slot].hands.at());
@@ -352,6 +356,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "revived":
         farmers[event.slot].cheer();
+        effects.knacks.revived(event.slot);
+        break;
+      case "hurt":
+        if (event.stood) effects.combat.stood(farmers[event.slot].root.position, event.slot === self);
         break;
       case "planted":
         bonds.planted(event.tile);
@@ -600,7 +608,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (!known) continue;
         const helping = helpedBy(known, frame.actors);
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
-        const actor = { ...known, ...step.update(known, spot, seconds) };
+        const actor = { ...known, ...step.update(known, spot, seconds), lift: liftOver(known, frame.structures) };
         actors.push(actor);
         farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
@@ -637,6 +645,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const stove = KITCHEN.stoves[index];
         if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
       });
+      effects.knacks.update(actors, frame.structures, seconds);
       const passed = effects.update({ seconds, actors, pests });
       aloft.update(passed);
       slugs.update(stuckIn(frame.slugs, frame.structures), passed);

@@ -9,6 +9,7 @@ import { createCombatEffects } from "./combat";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
 import { createFlights } from "./flights";
+import { createKnackSigns } from "./knacks";
 import { createMuzzleFlashes } from "./muzzle";
 import { createNumbers } from "./numbers";
 import { createParticles } from "./particles";
@@ -103,10 +104,12 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
     hitStop.start(seconds);
   };
   const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, ownSpot, hold });
+  const knacks = createKnackSigns({ solid, puffs, glowing, spent: (slot) => { combat.fired(slot); } });
 
   return {
     ...reactions,
     combat,
+    knacks,
     group,
     /** Moves everything on. Returns how much time the slugs should see, which is none during a hit-stop. */
     update({ seconds, actors, pests }: Moment): number {

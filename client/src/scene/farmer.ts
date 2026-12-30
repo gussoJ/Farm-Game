@@ -87,6 +87,8 @@ export interface FarmerState extends Omit<HandsState, "stroke" | "facing"> {
   readonly sprinting?: boolean;
   /** Flung back by a spring stock: slides upright, rocked back on the heels. */
   readonly thrown?: boolean;
+  /** Meters off the ground, over a wall in a dodge with Vault. Missing means none. */
+  readonly lift?: number;
 }
 
 function half(clip: AnimationClip, layer: Layer): AnimationClip {
@@ -133,7 +135,7 @@ const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from
 /** What the feet kick up: dust where a roll begins and ends, small puffs while sprinting, and a bright trail while a roll is safe. */
 export type KickedUp = "scuff" | "dust" | "trail";
 
-export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point, kind: KickedUp) => void) {
+export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point & { readonly lift?: number }, kind: KickedUp) => void) {
   const root = clone(model.root);
   const isShooter = (material: string) => material.startsWith("Shooter_");
   const originals = skinnedIn(root);
@@ -378,7 +380,7 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       prone += (Number(downed) - prone) * (1 - Math.exp(-PRONE.rate * seconds));
       if (moving && downed) stroke += (speed * seconds * Math.PI * 2) / STROKE_METERS;
       const back = PRONE.middle * BODY_SCALE * prone;
-      root.position.set(x - Math.cos(facing) * back, PRONE.lift * prone, z - Math.sin(facing) * back);
+      root.position.set(x - Math.cos(facing) * back, PRONE.lift * prone + (state.lift ?? 0), z - Math.sin(facing) * back);
       // The model looks along +z. The rules measure angles from +x.
       root.rotation.set(PRONE.lean * prone, Math.PI / 2 - facing, 0);
       shooter.visible = aiming && tool === "shooter";

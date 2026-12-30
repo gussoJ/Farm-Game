@@ -136,6 +136,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     const crow = event.enemy === "crow" ? crowAt(event.id) : null;
     if (crow) at.copy(crow);
     else above(event, SLUG_MIDDLE);
+    // A shoulder in the side shoves and hurts nothing: dust, and no number.
+    if (event.damage === 0) {
+      puffs.emit(PUFFS.scuff, at, push);
+      return;
+    }
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
@@ -404,9 +409,9 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       solid.emit(SOLID.chips, hands(slot, at));
       if (own) shake.add(SHAKES.hurt);
     },
-    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt. */
-    scuff(spot: Point, kind: KickedUp): void {
-      if (kind === "trail") glowing.emit(GLOWING.dodge, above(spot, DODGE_HEIGHT));
+    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt: `golden` for one a doubled shot paid for. */
+    scuff(spot: Point & { readonly lift?: number }, kind: KickedUp, golden = false): void {
+      if (kind === "trail") glowing.emit(golden ? GLOWING.flow : GLOWING.dodge, above(spot, DODGE_HEIGHT + (spot.lift ?? 0)));
       else puffs.emit(kind === "dust" ? SPRINT_DUST : PUFFS.scuff, above(spot, SOIL));
     },
     /** Straw and wood chips where a shot hit a tree, a rock, the hay or the workbench. */

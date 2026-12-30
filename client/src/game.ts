@@ -38,7 +38,10 @@ const SEEN_MOVE = 0.002;
 /** Everything about a player that shows, except where they are. `farm` is the farm as that player owns it. */
 const looks = (player: Player, farm: View) => {
   const { slot, tool, hp, revive, carrying, chopping, roll } = player;
+  const body = bodyIn(farm);
   return {
+    knacks: body.knacks,
+    empowered: player.empowered > 0,
     weapons: farm.weapons,
     bigCan: farm.tech.bigCan > 0,
     fits: farm.outfit.fitted,
@@ -48,7 +51,7 @@ const looks = (player: Player, farm: View) => {
     rolling: roll > 0 && !player.thrown,
     thrown: roll > 0 && player.thrown,
     dodge: rollStage(player),
-    sprinting: isSprinting(player, bodyIn(farm)),
+    sprinting: isSprinting(player, body),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
     downed: hp === 0,
