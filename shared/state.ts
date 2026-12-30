@@ -56,7 +56,9 @@ export type DishCounts = Readonly<Record<DishId, number>>;
 export type Phase = "morning" | "day" | "dusk" | "night";
 /** Weapons a farm must craft before anyone can use them. */
 export type CraftedWeapon = "crossbow" | "mortar" | "blunderbuss";
-export type Weapon = "shooter" | CraftedWeapon;
+export type Weapon = "shooter" | CraftedWeapon | "wobbler";
+/** A seat's level of each weapon it can own, 0 for none. The Pink Wobbler only drops from pests: left out means never found. */
+export type WeaponLevels = Readonly<Record<CraftedWeapon, number>> & { readonly wobbler?: number };
 /** What can be made at the workbench. */
 export type Recipe = CraftedWeapon | "wall";
 export type TechId = keyof typeof TECH;
@@ -173,11 +175,13 @@ export interface Thorn {
 }
 
 export type FindKind = "branch" | "mushrooms" | "crate";
+/** What a dying pest may leave, rarely. Nobody presses E for it: whoever walks over it has it. See rare.ts. */
+export type DropKind = "wobbler";
 
-/** Something lying on the farm today. A lost crate holds seeds of `crop`. */
+/** Something lying on the farm: today's finds by day, what pests dropped by night. A lost crate holds seeds of `crop`. */
 export interface Find extends Point {
   readonly id: number;
-  readonly kind: FindKind;
+  readonly kind: FindKind | DropKind;
   readonly crop: CropId;
 }
 
@@ -522,8 +526,8 @@ export interface Farm {
   readonly crateBonus: number;
   readonly stoves: readonly (Pot | null)[];
   readonly tiles: readonly Tile[];
-  /** The first seat's own level of each crafted weapon. 0 means not made yet. */
-  readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  /** The first seat's own level of each weapon it made or found. 0 means none yet. */
+  readonly weapons: WeaponLevels;
   /** The second seat's own. Kept by seat, so whoever sits there next has it. */
   readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
@@ -532,7 +536,7 @@ export interface Farm {
   readonly walls: number;
   readonly structures: readonly Structure[];
   readonly thorns: readonly Thorn[];
-  /** What lies on the farm today. Placed at dawn, gone by dusk. */
+  /** What lies on the farm: finds placed at dawn and gone by dusk, and at night what pests dropped. */
   readonly finds: readonly Find[];
   readonly pickers: readonly Picker[];
   readonly slugs: readonly Slug[];
@@ -658,6 +662,8 @@ export interface Gun {
   readonly bleeds?: boolean;
   readonly marks?: boolean;
   readonly sticks?: boolean;
+  /** Swung by hand: nothing flies, and everything within `reach` meters and `arc` radians in front is hit at once. */
+  readonly swing?: { readonly reach: number; readonly arc: number };
 }
 
 export interface Shot extends Point {
@@ -754,7 +760,13 @@ export type GameEvent =
   /** `id` is a slug, crow, slot, stove or tile, depending on `kind`. Null for the crate and for plain places. */
   | ({ readonly type: "pinged"; readonly slot: Slot; readonly kind: PingKind; readonly id: number | null } & Point)
   /** `distance` is how far it flies if nothing stops it. For the mortar, that is where it bursts. */
-  | ({ readonly type: "shot"; readonly slot: Slot; readonly weapon: Weapon; readonly angle: number; readonly distance: number } & Point)
+  | ({ readonly type: "shot"; readonly slot: Slot; readonly weapon: Exclude<Weapon, "wobbler">; readonly angle: number; readonly distance: number } & Point)
+  /** A player swung the Pink Wobbler along `angle`. What it met says "hit" or "killed", as for a shot. */
+  | ({ readonly type: "swung"; readonly slot: Slot; readonly angle: number } & Point)
+  /** A dying pest left something rare, here. */
+  | ({ readonly type: "rareDropped"; readonly drop: DropKind } & Point)
+  /** `slot` has it now, at `level`. `left`: nobody walked over it by dawn, so it went to whoever stood nearest. */
+  | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: DropKind; readonly level: number; readonly left: boolean } & Point)
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
@@ -1046,7 +1058,7 @@ export function nearest<T extends Point>(from: Point, options: readonly T[]): T 
 
 /** What one seat owns and does not share: its weapons, their ammunition, its watering can, and its weapon blueprints and gear. */
 export interface Kit {
-  readonly weapons: Readonly<Record<CraftedWeapon, number>>;
+  readonly weapons: WeaponLevels;
   readonly byproducts: CropCounts;
   /** 1 once this seat has bought the Big Watering Can. The first seat's is `tech.bigCan`. */
   readonly bigCan: number;

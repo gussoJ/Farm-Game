@@ -54,7 +54,8 @@ export type FirstName =
   | `land.${LandId}`
   | `blueprint.${BlueprintId}`
   | `built.${Buildable}`
-  | `weapon.${CraftedWeapon}`
+  /** The Pink Wobbler's is the day either player first had one. */
+  | `weapon.${CraftedWeapon | "wobbler"}`
   | `tech.${TechId}`
   | `gear.${GearId}`;
 /** The farm day each first happened. */

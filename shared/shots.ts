@@ -3,7 +3,7 @@ import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
-import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Player, type Point, type Shot, type World } from "./state";
+import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, nearest, type Player, type Point, type Shot, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, KNOCKBACK, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
@@ -130,6 +130,8 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
   // The clinging shell sits on its host, so the push comes from the shooter instead.
   const centre = id === shot.stuckTo ? from : shot;
   const outward = (middle: Point) => Math.atan2(z - middle.z, x - middle.x);
+  // A swing sweeps, so each thing it meets goes straight away from whoever swung.
+  if (gun.swing) return { angle: outward(from) };
   if (gun.splash > 0) {
     // Its own host gets the edge's shove: thrown the middle's 2 m, the next shell in the air would miss it.
     const share = id === shot.stuckTo ? 1 : Math.min(1, distance(shot, { x, z }) / gun.splash);
@@ -197,9 +199,17 @@ function ride(tick: Tick, flown: Flown, shot: Shot): Flown {
   return riding.seconds > LANDED ? { ...flown, shots: [...flown.shots, riding] } : burst(tick, flown, riding, targets);
 }
 
-/** Moves one shot along, and does what it does to whatever it meets. */
+/** Everyone a swing meets: within its reach and its arc, and of the crows only one in its dive. */
+function inSwing({ crows }: Farm, { angle, from }: Shot, { reach, arc }: NonNullable<Gun["swing"]>, targets: readonly Target[]): readonly Target[] {
+  const isAloft = (id: number) => crows.some((crow) => crow.id === id && crow.act !== "dive");
+  return targets.filter(({ id, x, z }) => distance(from, { x, z }) <= reach && Math.cos(Math.atan2(z - from.z, x - from.x) - angle) >= Math.cos(arc / 2) && !isAloft(id));
+}
+
+/** Moves one shot along, and does what it does to whatever it meets. A swing goes nowhere: it is over at once. */
 function fly(tick: Tick, flown: Flown, shot: Shot): Flown {
   if (shot.stuckTo !== undefined) return ride(tick, flown, shot);
+  const { swing } = shot.gun;
+  if (swing) return strikeAll(tick, flown, shot, inSwing(flown.farm, shot, swing, targetsOf(flown.farm, shot, tick.sight(shot.slot))));
   const { slot, gun, angle, speed } = shot;
   const time = Math.min(shot.seconds, tick.seconds);
   const wanted = { x: shot.x + Math.cos(angle) * speed * time, z: shot.z + Math.sin(angle) * speed * time };

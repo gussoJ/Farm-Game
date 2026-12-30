@@ -9,6 +9,7 @@ import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
 import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
+import { rollDrops } from "./rare";
 import {
   type Buildable,
   type DishId,
@@ -147,7 +148,8 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
   const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
-  return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
+  // The boot kills between two ticks, so what dies by it rolls here.
+  return rollDrops(changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event), world.events.length);
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {

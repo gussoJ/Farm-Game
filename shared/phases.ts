@@ -5,6 +5,7 @@ import { placeFinds } from "./finds";
 import { dawnLand } from "./land";
 import { specialFor } from "./orders";
 import { growThorns } from "./plants";
+import { shareOutDrops } from "./rare";
 import { cleared, dawnTiles } from "./soil";
 import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
@@ -81,7 +82,8 @@ function trample(farm: Farm, count: number): Farm {
 }
 
 /** Dawn. The farm is never lost: a bad night only costs crops. */
-export function endNight(world: World, cropsTrampled: number): World {
+export function endNight(night: World, cropsTrampled: number): World {
+  const world = shareOutDrops(night);
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);

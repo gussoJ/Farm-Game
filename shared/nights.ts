@@ -250,6 +250,11 @@ export function countOf(wave: Wave): { readonly ground: number; readonly crows: 
   return { ground, crows };
 }
 
+/** Everyone a night's plan brings, squads and the elite included. The waves stay in the plan as they come, so it is the same number all night. */
+export function pestsOf({ waves }: Pick<Night, "waves">): number {
+  return waves.map(countOf).reduce((sum, { ground, crows }) => sum + ground + crows, 0);
+}
+
 /** Brings in the next wave and starts the wait for the one after it. */
 function sendWave(moved: Moved, night: Night): Moved {
   const wave = night.waves[night.next];
