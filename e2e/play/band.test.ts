@@ -4,6 +4,8 @@
 // together they read what 200 farms read. A change to danger is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
+import type { Tree } from "../../shared/skills";
+import { PLANNED, treeWith } from "../../shared/testWorld";
 import { type NightResult, playNight } from "./headless";
 import type { SkillLevel } from "./options";
 
@@ -17,8 +19,12 @@ const FULL_BAR = 100;
 
 /** Nights on these rounds, or on all twenty when there is time for many farms. */
 async function nightsOf(level: SkillLevel, few: readonly number[]): Promise<readonly NightResult[]> {
+  return playedOn(MANY > 0 ? upTo(20) : few, level);
+}
+
+async function playedOn(days: readonly number[], level: SkillLevel, ...trees: readonly [Tree, Tree][]): Promise<readonly NightResult[]> {
   const nights: NightResult[] = [];
-  for (const day of MANY > 0 ? upTo(20) : few) for (const seed of FARMS) nights.push(await playNight(day, seed, level));
+  for (const day of days) for (const seed of FARMS) for (const each of trees.length > 0 ? trees : [undefined]) nights.push(await playNight(day, seed, level, each));
   return nights;
 }
 
@@ -60,6 +66,28 @@ describe("an average pair, which keeps moving while it shoots", () => {
   test("loses 2 to 5 crops a night over the first ten rounds", () => {
     expect(cropsLost(rounds(nights, 1, 10))).toBeGreaterThanOrEqual(2);
     expect(cropsLost(rounds(nights, 1, 10))).toBeLessThanOrEqual(5);
+  });
+});
+
+/**
+ * The tank and the dancer of docs/SKILLS.md, section 6, in either seat, on ordinary nights around round 20. 150 farms read health 98
+ * against 95 without points, someone down on 21% of nights against 32%, and 7.4 crops lost against 8.1. The same trees before builds
+ * gave and cost anything read 104, 22% and 8.2: what makes nights easier is the ranks and the knacks, not the builds.
+ */
+describe("an average pair of a tank and a dancer around round 20", () => {
+  let nights: readonly NightResult[] = [];
+  beforeAll(async () => {
+    const [tank, dancer] = [treeWith(PLANNED.tank), treeWith(PLANNED.dancer)];
+    nights = await playedOn([18, 19], "average", [tank, dancer], [dancer, tank]);
+  }, SLOW);
+
+  test("still has someone down now and then, no more often than a pair without points may", () => {
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.1);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.45);
+  });
+
+  test("still loses most of a health bar between them", () => {
+    expect(mean(nights.map(({ health }) => health))).toBeGreaterThanOrEqual(0.7 * FULL_BAR);
   });
 });
 
