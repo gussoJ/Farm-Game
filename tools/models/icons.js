@@ -8,14 +8,15 @@ import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
 import { shapes } from "./iconShapes.js";
+import { rareIcons } from "./rareIcons.js";
 import { wholeToy } from "./toy.js";
 
 const SIZE = 160;
 const EDGE = 6;
 const CREAM = "#fff0d2";
 
-/** Draws a geometry or a whole object. */
-function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0 }) {
+/** Draws a geometry or a whole object. `frame` is the middle and half the width of what shows, where all of it would be too much. */
+function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0, frame }) {
   const scene = new THREE.Scene();
   const mesh = new THREE.Group().add(subject.isBufferGeometry ? new THREE.Mesh(subject, toonMaterial()) : subject);
   mesh.rotation.set(tilt, turn, roll, "ZXY");
@@ -29,9 +30,9 @@ function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0 }) {
   box.min.y += height * bottom;
   const size = box.getSize(new THREE.Vector3());
   const middle = box.getCenter(new THREE.Vector3());
-  const half = (Math.max(size.x, size.y) / 2) * 1.14;
+  const [x, y, half] = frame ?? [middle.x, middle.y, (Math.max(size.x, size.y) / 2) * 1.14];
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.01, 100);
-  camera.position.set(middle.x, middle.y, middle.z + 50);
+  camera.position.set(x, y, middle.z + 50);
   renderer.render(scene, camera);
 }
 
@@ -280,7 +281,8 @@ const FITTINGS = [
 ];
 
 window.drawIcons = async (folder) => {
-  const models = await loadModels(`/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`);
+  const from = `/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`;
+  const models = await loadModels(from);
   const { geometry: shooter } = models.farmerOf(DEFAULT_LOOKS[0]).shooter;
   for (const key of ["skinIndex", "skinWeight"]) shooter.deleteAttribute(key);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -329,6 +331,7 @@ window.drawIcons = async (folder) => {
     ...Object.fromEntries(BOOTS_AND_BELTS.map(([name, model]) => [name, [models.prop(model), { tilt: 0.5, turn: 0.6, roll: 0 }]])),
     ...Object.fromEntries(FITTINGS.map(([name, model, tilt]) => [`fit-${name}`, [models.prop(model), { tilt, turn: 1.1, roll: 0.2 }]])),
     ...Object.fromEntries(SPECIAL.customers.map((name, index) => [customerFile(name), [customer(models.farmerOf(DEFAULT_LOOKS[0], CUSTOMER_CLOTHES[index])),{ tilt: 0.15, turn: 0.4, roll: 0, top: 1.22, bottom: 0.5 }]])),
+    ...(await rareIcons(from, models, customer)),
   };
   const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {
