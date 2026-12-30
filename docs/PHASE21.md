@@ -139,11 +139,15 @@ Every number below is in `shared/tuning.ts`.
 * Damage came down where a quicker wait killed more than a fifth quicker than in phase 5: the crossbow's bolt does 12.5 at level 3 (it was 14), the mortar's 14.5 at level 2 (it was 16), and the blunderbuss's level 3 keeps level 2's 36 a pull and waits 0.9 s, not 0.8 s.
 * A free pick is read from the save, not stored: a weapon at level 2 or 3 whose seat owns neither special is owed one. The shop sells neither until the pick is made. The sign has no close button; walking away hides it and it comes back.
 
+**The patch of 2026-12-30** (from the second critic's points)
+
+* When nobody is left standing, the night waits 2 s (`LAST_FALL_SECONDS`) with everything that attacks standing still, so both players read what got them. The costs are as before, and a save made in those seconds is already the coming morning.
+* A slug hit at its crop is thrown 2.5 m (`STEALING.knock`, it was 1.5) and lies dazed, 1.4 s from the hit (`STEALING.dazeSeconds`), before it crawls on. Dazed is not stunned. In 32 simulated nights the thrown slugs that ate again within 1.5 s went from a third to none; crops and health lost did not change over 200 farms.
+* Of stunned pests lying together only the nearest that can be kicked has the ring and the boot, the others small stars. A new pest's card stands in the top left corner.
+
 **Known and left**
 
-* **When the second player falls, the morning's board covers the screen within about 0.1 s,** so that player cannot read what got them. Holding the night for a second or two would mend it.
-* **A slug hit at its crop is thrown one tile and is often eating again a second later.** Farther, or lying dazed for a moment, would read better.
-* Several stunned pests close together are a tangle of rings, stars and numbers, and a first-time hint card can lie over them.
+* In a heap of stunned pests the ring can jump to another one once the nearest cannot be reached any more; a second first-time card takes the first one's place without a slide.
 * On about one walled night in sixty a spitter stands idle outside a closed gate for 6 to 18 s: it waits for slugs to open it, and the harder shoves keep throwing them off. Smallest rule: a rested spitter that a wall holds spits from where it stands.
 * A turn made just after a blunderbuss shot can still pull the player back a little on a slow line.
 * The blunderbuss's level 3 is only 0.05 s quicker than its level 2.
