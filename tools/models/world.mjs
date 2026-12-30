@@ -22,6 +22,24 @@ function sheet(color, size, [x, y, z], roll = 0) {
 const stone = (size, at, lean) => ({ from: "Rock_1", colors: { Rock: "Rock" }, size, at, lean });
 const reed = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "DarkGreen" }, size, at, lean });
 
+/**
+ * A round mirror in a sun of carrots, facing along z. `tilt` is how far its glass leans up to whoever looks down on the farm: 90
+ * would stand upright.
+ */
+function mirror([x, y, z], tilt) {
+  const [up, out] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+  /** A place on its face: some meters aside and up along the glass, and before it. */
+  const on = (aside, along, before) => [x + aside, y + along * out + before * up, z - along * up + before * out];
+  const rays = Array.from({ length: 11 }, (_, index) => (index / 11) * Math.PI * 2 + 0.2);
+  return [
+    ...rays.map((turn) => carrot([0.15, 0.3, 0.15], on(Math.cos(turn) * 0.24, Math.sin(turn) * 0.24, 0), [tilt, (turn * 180) / Math.PI, -90])),
+    disc("Wood", 0.6, 0.07, on(0, 0, 0.02), [tilt, 0, 0]),
+    disc("Glass", 0.48, 0.04, on(0, 0, 0.07), [tilt, 0, 0]),
+    // Two streaks of light, which say that it is a glass.
+    ...[[-0.05, 0.3, 0.06], [0.06, 0.2, 0.025]].map(([aside, length, wide]) => plank("White", [length, 0.012, wide], on(aside, 0.02, 0.11), [tilt, 52, 0])),
+  ];
+}
+
 export const world = {
   // The farm's small scenes, all low or thin, so they never look like cover.
   // A chopping block with the axe in it, as people leave it.
@@ -121,6 +139,8 @@ export const world = {
     ...sheet("Red", [0.46, 0.6, 0.04], [0.62, 1.04, 0.05], -2),
     ...sheet("Cream", [0.36, 0.5, 0.03], [0.63, 1.09, 0.08], -2),
     ...[[-0.72, 1.58], [-0.1, 1.67], [-0.22, 1.18]].map(([x, y]) => disc("Red", 0.06, 0.03, [x, y, 0.06], [90, 0, 0])),
+    // The mirror hangs before the west post, a little outside the planks, where a reader does not stand in its way.
+    ...mirror([-1.36, 1.24, 0.2], 68),
   ],
   // Two round bales with a third on top: cover in the middle of the farm, 2 by 1 meters.
   HayBales: [

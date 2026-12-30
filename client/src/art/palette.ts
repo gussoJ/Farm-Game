@@ -65,8 +65,12 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
 /** Between the ground and the leaves, so tufts look like part of the lawn. */
 const TUFT = 0x7fb04c;
 
+/** A mirror holds the morning sky, paler than anything else on the farm. The same on the notice board's post and in the page it opens. */
+export const GLASS = 0xcfe6e4;
+
 export function propColor(model: string, material: string): number {
   if (model === "Grass_Short") return TUFT;
+  if (material === "Glass") return GLASS;
   const color = PROP_COLORS[material];
   if (!color) throw new Error(`No palette color chosen for material ${material}`);
   return PALETTE[color];
