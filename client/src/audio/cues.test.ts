@@ -80,6 +80,32 @@ test("every weapon, and every kind of enemy, sounds like itself", () => {
   expect([first({ ...hit, enemy: "slug", weak: true }).name, first({ ...hit, enemy: "slug", armored: true }).name]).toEqual(["weakHit", "clink"]);
 });
 
+describe("the Pink Wobbler", () => {
+  const swung = { type: "swung", slot: 0, x: 0, z: 0, angle: 0 } as const;
+  const hit = { type: "hit", id: 1, enemy: "slug", slot: 0, damage: 10, poise: 6, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  test("whooshes when it is swung, and nothing is loaded after", () => {
+    expect(cuesFor(swung, ears, 0.45).map(({ name }) => name)).toEqual(["swung"]);
+  });
+
+  test("squeaks on top of every hit and kill by whoever holds it, and of nobody else's", () => {
+    const holding = { ...ears, toys: [0] as const };
+
+    expect(cuesFor(hit, holding).map(({ name }) => name)).toEqual(["hit", "squeak"]);
+    expect(cuesFor({ ...hit, type: "killed" }, holding).map(({ name }) => name)).toEqual(["killed", "squeak"]);
+    expect(cuesFor({ ...hit, slot: 1 }, holding).map(({ name }) => name)).toEqual(["hit"]);
+    expect(cuesFor({ ...hit, slot: null }, holding).map(({ name }) => name)).toEqual(["hit"]);
+    expect(names(hit)).toEqual(["hit"]);
+  });
+
+  test("is heard falling from anywhere on the farm, by both players", () => {
+    const far = { ...ears, self: { x: -12, z: 12 } };
+
+    expect(first({ type: "rareDropped", drop: "wobbler", x: 12, z: -12 }, far)).toMatchObject({ name: "rareDropped", gain: 1 });
+    expect(first({ type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: false, x: 12, z: -12 }, far)).toMatchObject({ name: "rareFound", gain: 1 });
+  });
+});
+
 test("a ping is never faint, and one about danger sounds different", () => {
   const ping = { type: "pinged", slot: 1, id: null, x: 12, z: -12 } as const;
 

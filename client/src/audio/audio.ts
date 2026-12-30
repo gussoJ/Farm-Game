@@ -68,9 +68,10 @@ export function createAudio(settings: SettingsStore) {
     /** Plays what just happened on the farm. `reload` is how long a shot's weapon takes until its next, in seconds, so its reload is heard for exactly that long. */
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[], reload = 0): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
+      const toys = players.filter(({ tool }) => tool === "wobbler").map((each) => each.slot);
       if (event.type === "harvested") pick = inTurn(pick, performance.now());
       const later = event.type === "harvested" && pick ? pick.turn * ROW_NOTE_STEP : 0;
-      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed }, reload)) player.play(name, placement, wait + later);
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed, toys }, reload)) player.play(name, placement, wait + later);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
