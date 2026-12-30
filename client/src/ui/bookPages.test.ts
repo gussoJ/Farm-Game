@@ -4,6 +4,7 @@ import { type Book, NEW_BOOK } from "../../../shared/book";
 import { RARES } from "../../../shared/looks";
 import { UNLOCKS } from "../../../shared/unlocks";
 import { BOOK_PAGE, ELITE_REWARD } from "../../../shared/tuning";
+import { DROP_ICONS } from "../names";
 import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, rareThings, type Row } from "./bookPages";
 
 const book = (more: Partial<Book>): Book => ({ ...NEW_BOOK, ...more });
@@ -119,11 +120,19 @@ describe("the rare things to wear", () => {
     const things = rareThings(book({ firsts: { "found.pegLeg": 7, "beaten.slug": 7, "found.chickenSuit": 12 } }));
 
     expect(things).toEqual([
-      { icon: "wobbler", name: "Pink peg leg", lines: ["First found on day 7"], stamp: null, opened: null },
-      { icon: "crate", name: "Chicken suit", lines: ["First found on day 12"], stamp: null, opened: null },
+      { icon: "pegLeg", name: "Pink peg leg", lines: ["First found on day 7"], stamp: null, opened: null },
+      { icon: "chickenSuit", name: "Chicken suit", lines: ["First found on day 12"], stamp: null, opened: null },
     ]);
-    for (const { icon } of things) expect(existsSync(`client/public/assets/icons/${icon}.png`)).toBe(true);
     expect(rareThings(book({}))).toEqual([]);
+  });
+
+  test("have a picture each, and so has the crate they come in: none borrows the ordinary crate's or the Pink Wobbler's", () => {
+    const things = rareThings(book({ firsts: Object.fromEntries(RARES.map((id, day) => [`found.${id}`, day + 1])) }));
+    const icons = [...things.map(({ icon }) => icon), DROP_ICONS.ribbonCrate];
+
+    expect(new Set(icons).size).toBe(RARES.length + 1);
+    expect(icons.filter((icon) => icon === "crate" || icon === "wobbler")).toEqual([]);
+    for (const icon of icons) expect(existsSync(`client/public/assets/icons/${icon}.png`), icon).toBe(true);
   });
 
   test("are no rows of the unlock table, and each is news on that tab the first time", () => {

@@ -94,14 +94,14 @@ describe("a crate with a ribbon", () => {
   const found = { type: "rareFound", slot: 0, drop: "ribbonCrate", thing: "chickenSuit", left: false, ...at } as const;
 
   test("is news for both when it falls, and nobody takes it for the weapon", () => {
-    const news = { title: "A pest left a crate with a pink ribbon!", detail: "Walk over it to open it, or be the nearest to it at dawn.", party: false };
+    const news = { title: "A pest left a crate with a pink ribbon!", detail: "Walk over it to open it, or be the nearest to it at dawn.", party: false, icon: "ribbonCrate" };
 
     expect([0, 1].map((self) => newsFor({ type: "rareDropped", drop: "ribbonCrate", ...at }, viewWith(), self as 0 | 1))).toEqual([news, news]);
   });
 
   test("opened, tells both what was in it and whose alone it is, and its finder where to put it on", () => {
-    expect(newsFor(found, viewWith(), 0)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it. The mirror on the notice board has it.", party: true });
-    expect(newsFor(found, viewWith(), 1)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it.", party: false });
+    expect(newsFor(found, viewWith(), 0)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it. The mirror on the notice board has it.", party: true, icon: "chickenSuit" });
+    expect(newsFor(found, viewWith(), 1)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it.", party: false, icon: "chickenSuit" });
   });
 
   test("shared out at dawn is told by the morning's own line", () => {
