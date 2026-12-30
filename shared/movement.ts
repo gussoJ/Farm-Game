@@ -1,4 +1,4 @@
-import { clampToOpen, EVERY_LAND, HOME_SOLIDS } from "./world";
+import { clampToOpen, EVERY_LAND, HOME_SOLIDS, isOpen } from "./world";
 import { type Body, bodyIn, isHeavy, ROLL_METERS, USUAL_BODY } from "./skills";
 import { bodyOfSeat, distance, type Farm, type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
 import {
@@ -94,7 +94,8 @@ export function slide(from: Point, by: Point, solids: readonly Box[] = HOME_SOLI
     if (!isInside({ x, z: reached }, box, PLAYER_RADIUS)) return reached;
     return box.z + Math.sign(from.z - box.z) * (box.halfDepth + gap);
   }, wanted.z);
-  return { x, z };
+  // Cut back by a wall, a step round a corner of the land may end beyond it: then the way along the edge is left, or none.
+  return [{ x, z }, { x, z: from.z }, from].find((spot) => isOpen(spot, EVERY_LAND)) ?? { x, z };
 }
 
 /** Where a walk of `seconds` at an even `speed` ends. */

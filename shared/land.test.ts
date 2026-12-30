@@ -3,9 +3,9 @@ import { applyAction } from "./actions";
 import { endNight } from "./phases";
 import { routeTo } from "./route";
 import { EMPTY_TILE, type Farm, newFarm, NO_LAND } from "./state";
-import { playerIn, run, testWorld } from "./testWorld";
+import { aStructure, playerIn, run, testWorld } from "./testWorld";
 import { BARN, CHOP_SECONDS, CLEARING, KITCHEN, LAND, WINDMILL_COMPOST } from "./tuning";
-import { closedLand, entrancesFor, EVERY_LAND, fenceFor, isOpen, PLOTS, tileCenter, zoneOfTile } from "./world";
+import { closedLand, entrancesFor, EVERY_LAND, fenceFor, isOpen, PLOTS, squareAt, tileCenter, zoneOfTile } from "./world";
 import { solidsOf } from "./structures";
 import { slide, walk } from "./movement";
 
@@ -72,6 +72,24 @@ describe("the fence and the ways in follow the land", () => {
         expect(isOpen(slide({ x: 17.99 * x, z: 14.99 * z }, { x: by.x * x, z: by.z * z }, solids), NO_LAND)).toBe(true);
       }
     }
+  });
+
+  test("nobody is pushed out past a wall that stands in a corner between bought land and closed land", () => {
+    const land = { ...NO_LAND, west: true };
+    const wall = aStructure({ square: squareAt({ x: -17.5, z: 14.7 }) ?? -1 });
+
+    const after = slide({ x: -18.5876, z: 14.9999 }, { x: 0.36, z: 0.36 }, solidsOf({ structures: [wall], land }));
+
+    expect(isOpen(after, land)).toBe(true);
+    // It still slides along the edge as far as the wall lets it.
+    expect(after.x).toBeCloseTo(-18.551, 3);
+  });
+
+  test("nor round the same corner from its other side", () => {
+    const land = { ...NO_LAND, west: true, south: true };
+    const wall = aStructure({ square: squareAt({ x: -18.9, z: 14.7 }) ?? -1 });
+
+    expect(isOpen(slide({ x: -17.9, z: 15.76 }, { x: -0.3, z: -0.71 }, solidsOf({ structures: [wall], land })), land)).toBe(true);
   });
 });
 
