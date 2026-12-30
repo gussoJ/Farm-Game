@@ -7,15 +7,16 @@ import { encode, parseClientMessage } from "./protocol";
 import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
-import { RANKS, type Tree } from "./skills";
+import { KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
-import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
-import { canPickUp, inStock, solidsOf } from "./structures";
+import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type World } from "./state";
+import { boxOf, canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
-import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
+import { EVERY_LAND, isBuildableGround, isOpen, LAND_IDS, SQUARE_COUNT, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
 import { specialFor } from "./orders";
 import {
+  BUILD_CLEARANCE,
   COMPOST_HEAP,
   CROPS,
   CROSSBOW,
@@ -25,14 +26,18 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
+  MAX_WALLS,
   MOST_BEETLES,
   MOST_SPITTERS,
+  PLAYER_RADIUS,
   PLAYER_SPEED,
   SKILLS,
   SOIL,
+  SPAWN_Z,
   TECH,
   TICK_HZ,
   VAN_ARRIVES,
+  WALL,
   WELL,
   WORKBENCH,
   BARN,
@@ -208,6 +213,9 @@ function everyNumber(value: unknown): readonly number[] {
   return typeof value === "object" && value !== null ? Object.values(value).flatMap(everyNumber) : [];
 }
 
+/** Where a wall is, only a dodge with Vault may be. */
+const isOnWall = (player: Player, { structures }: Farm): boolean => structures.some((each) => each.kind === "wall" && isInside(player, boxOf(each), PLAYER_RADIUS));
+
 /** Everything that must be true of any farm at any time. Returns what is wrong. */
 function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.second, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
@@ -229,6 +237,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !WORLD_OBSTACLES.some((box) => isInside(enemy, box, 0))),
     "someone left the farm":
       players.every((each) => isOpen(each, farm.land)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "someone is left on a wall": players.every((each) => each.roll > 0 || !isOnWall(each, farm)),
     "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
     "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
     "a seat holds or wears what it does not own": [farm.outfit, farm.second.outfit].every(isOwnedOutfit),
@@ -292,10 +301,28 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
   return { ...rest, farm: left === farm.secondsLeft ? farm : { ...farm, secondsLeft: left } };
 }
 
-/** Any number of steps in each rank. */
-const randomTree = (dice: Dice): Tree => ({ ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"], knacks: [] });
+/** Any number of steps in each rank, and each knack or not. */
+const randomTree = (dice: Dice): Tree => ({
+  ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"],
+  knacks: KNACKS.filter(() => dice.chance(0.5)),
+});
 
-/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks. */
+/** Walls scattered over the farm for Vault to go over, clear of where players start. */
+function scatteredWalls(dice: Dice, { land }: Farm): readonly Structure[] {
+  const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE, land) && Math.hypot(squareCenter(square).x, squareCenter(square).z - SPAWN_Z) > 3);
+  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: WALL.hp, cooldown: 0 }));
+}
+
+/** What the knacks did in this tick, by names no event has. */
+function knacksSeen({ farm, players, events }: World): readonly string[] {
+  const seen: Readonly<Record<string, boolean>> = {
+    vaulted: players.some((each) => each.roll > 0 && isOnWall(each, farm)),
+    shoved: events.some((event) => event.type === "hit" && event.damage === 0),
+  };
+  return Object.keys(seen).filter((name) => seen[name]);
+}
+
+/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks and knacks, and their moves are timed and often a sprint. */
 function play(seed: number, skilled = false): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
@@ -304,7 +331,9 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
   const picks = createDice(seed * 1_299_709);
   let world = randomWorld(dice, kits);
   const trees = createDice(seed * 15_485_863);
-  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)] } };
+  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
+  /** What a client says of a move or dodge on top: Shift, and when it began. */
+  const timed = () => (skilled ? { sprint: trees.chance(0.7), after: trees.below(8) } : {});
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -322,8 +351,10 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
       const goal = urgent(world, player) ?? goals[slot] ?? WELL;
       const toward = (gap: number) => (Math.abs(gap) < 0.6 ? 0 : gap > 0 ? 1 : -1);
       const said: unknown[] = [];
-      if (tick % 5 === slot) said.push({ type: "move", x: toward(goal.x - player.x), z: toward(goal.z - player.z), seq: tick });
+      const way = { x: toward(goal.x - player.x), z: toward(goal.z - player.z) };
+      if (tick % 5 === slot) said.push({ type: "move", ...way, seq: tick, ...timed() });
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
+      if (skilled && trees.chance(0.03)) said.push({ type: "roll", ...way, seq: tick, ...timed() });
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
@@ -341,7 +372,7 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = [...problemsOf(world), ...bookProblems(world, beaten)];
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
-    for (const event of world.events) seen.add(event.type);
+    for (const name of [...world.events.map(({ type }) => type), ...knacksSeen(world)]) seen.add(name);
 
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, JSON.parse(encode({ type: "snapshot", ...snapshot })) as Snapshot);
@@ -387,11 +418,11 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
-test("a dozen farms whose players have ranks survive it too, and nobody has more health or breath than their own body allows", { timeout: 120_000 }, () => {
+test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
   const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, true).seen]).flat());
 
-  // Kicks and revives are too rare for a dozen farms; ranks.test.ts has them.
-  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired"]));
+  // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
+  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved"]));
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

@@ -4,11 +4,12 @@ import { squareAt, squareCenter } from "../../../shared/field";
 import { EMPTY_TREE, type KnackId } from "../../../shared/skills";
 import { type Farm, type GearId, NO_OUTFIT } from "../../../shared/state";
 import { aStructure, QUIET_NIGHT } from "../../../shared/testWorld";
-import { PLAYER_RADIUS, ROLL, SPRINT_SPEED, TILE_SIZE } from "../../../shared/tuning";
+import { PLAYER_RADIUS, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ, TILE_SIZE } from "../../../shared/tuning";
 import { error, even, jittery, type Key, OPEN, play, RIGHT, STOP, TICK_MS } from "./testPlay";
 
 const DOWN = { x: 0, z: 1 } as const;
 const UP = { x: 0, z: -1 } as const;
+const LEFT = { x: -1, z: 0 } as const;
 
 const skills = (...knacks: KnackId[]): Pick<Farm, "skills"> => ({ skills: [{ ...EMPTY_TREE, knacks }, EMPTY_TREE] });
 /** Every weapon, with ammunition, or an empty one would be changed for the Seed Shooter. */
@@ -16,6 +17,30 @@ const ARMED: Partial<Farm> = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1
 const OFFSETS = [13, 31, 47];
 const BOOTS: readonly (GearId | null)[] = [null, "light", "grippy", "muddy"];
 const wearing = (boots: GearId | null): Pick<Farm, "outfit"> => ({ outfit: { ...NO_OUTFIT, worn: { boots, belt: null } } });
+
+describe("every knack of agility and strength on and off, with every pair of boots, at 80 ms ping with jitter", () => {
+  const MOVES: readonly KnackId[] = ["runAndGun", "vault", "flow", "sweep", "lendAHand", "strongBack", "lastStand", "shoulder"];
+  const trees: readonly (readonly [string, readonly KnackId[]])[] = [["no knack", []], ...MOVES.map((id) => [id, [id]] as const), ["all eight", MOVES]];
+  /** Runs, dodges at a wall and back, dodges twice in a row and stops, with a mortar in hand and a doubled shot ready. */
+  const keys: readonly Key[] = [[0, "shift"], [20, RIGHT], [700, "roll"], [1300, LEFT], [1350, "roll"], [1350 + ROLL.recovery * TICK_MS + 10, "roll"], [2500, DOWN], [2600, "unshift"], [2900, STOP]];
+  const square = squareAt({ x: 0, z: -4 }) ?? -1;
+  const { x, z } = squareCenter(square);
+
+  test.each(trees.flatMap(([name, knacks]) => BOOTS.map((boots) => [name, boots, knacks] as const)))("%s, %s boots: both sides end every move on the same spot, with no correction", (_name, boots, knacks) => {
+    for (const offset of OFFSETS) {
+      // Far enough off that the first dodge starts beside the wall in light boots as in none.
+      const from = { x: x - 6.2, z };
+      const { path, server, rolled } = play(keys, 3600, { delay: jittery, offset, from, structures: [aStructure({ square })], start: { tool: "mortar", empowered: 2 }, farm: { ...QUIET_NIGHT, ...ARMED, ...skills(...knacks), ...wearing(boots) } });
+
+      expect(rolled).toBeGreaterThan(1);
+      // Parts of a tick are kept in millionths, and a grippy dodge covers more than a millionth of a meter in one.
+      expect(error(path)).toBeLessThan(1e-5);
+      expect(path.at(-1)?.drawn).toEqual({ x: server.x, z: server.z });
+      // The client is up to two ticks further on, and the bar is filling.
+      expect(Math.abs((path.at(-1)?.stamina ?? 0) - server.stamina)).toBeLessThan((2 * STAMINA.regain) / TICK_HZ + 1e-9);
+    }
+  });
+});
 
 describe("Run and gun, predicted at 80 ms ping with jitter", () => {
   const keys: readonly Key[] = [[0, "shift"], [10, RIGHT], [600, "fire"], [1500, "cease"], [2400, STOP]];
