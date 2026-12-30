@@ -16,7 +16,8 @@ import {
   type World,
 } from "./state";
 import { blockedAlong } from "./shots";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TIMING } from "./tuning";
+import { bodyIn } from "./skills";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TICK_HZ, TIMING } from "./tuning";
 import { fittedTo } from "./workshop";
 
 /** Less cooldown than this, in seconds, is a rounding leftover. */
@@ -25,9 +26,9 @@ const DIRECT = { pierces: false, splash: 0, slowSeconds: 0 } as const;
 const STRAIGHT = { shooter: SHOOTER, crossbow: CROSSBOW, blunderbuss: BLUNDERBUSS } as const;
 /** The only byproduct each crafted weapon takes. The Seed Shooter never runs out. */
 export const AMMO: Readonly<Record<CraftedWeapon, CropId>> = { crossbow: "carrot", mortar: "tomato", blunderbuss: "pumpkin" };
-/** What decides how a weapon shoots: the seat's level of it, and the blueprint the seat fitted to it. Pass `seatFarm(farm, slot)`. */
+/** What decides how a weapon shoots: the seat's level of it, the blueprint the seat fitted to it, and the seat's skills. Pass `seatFarm(farm, slot)`. */
 type Arsenal = Pick<Farm, "weapons"> & Fittings;
-type Fittings = Pick<Farm, "fitted" | "outfit">;
+type Fittings = Pick<Farm, "fitted" | "outfit"> & Partial<Pick<Farm, "skills">>;
 type ShotEvent = Extract<GameEvent, { type: "shot" }>;
 /** Who shoots, from where, and at what. */
 type Aim = Pick<Player, "slot" | "x" | "z" | "angle" | "aimDistance">;
@@ -69,8 +70,17 @@ function refitted(gun: Gun, weapon: Weapon, farm: Arsenal): Gun {
   }
 }
 
-/** How a weapon shoots at the farm's current level and with the blueprint it holds, or null if nobody has crafted it. */
+/** How a weapon shoots at the farm's current level, with the blueprint it holds and in this seat's hands, or null if nobody has crafted it. */
 export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
+  const gun = madeGun(weapon, farm);
+  if (!gun) return null;
+  const { poise, weak, ticksLess } = bodyIn(farm);
+  const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
+  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak };
+}
+
+/** The same in anyone's hands. */
+function madeGun(weapon: Weapon, farm: Arsenal): Gun | null {
   if (weapon === "shooter") return refitted({ ...DIRECT, ...SHOOTER }, weapon, farm);
   const { poise, armored } = weapon === "crossbow" ? CROSSBOW : weapon === "mortar" ? MORTAR : BLUNDERBUSS;
   const level = (weapon === "crossbow" ? CROSSBOW : weapon === "mortar" ? MORTAR : BLUNDERBUSS).levels[farm.weapons[weapon] - 1];
@@ -163,7 +173,7 @@ function shotsFrom(farm: Arsenal, player: Player, weapon: Weapon, gun: Gun): rea
 /** Meters a shot throws its shooter back. The Seed Shooter has none, and a spring stock's own move throws instead. */
 export function recoilOf(farm: Fittings, weapon: Weapon): number {
   if (weapon === "shooter" || isSprung(farm, weapon)) return 0;
-  return { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[weapon].kick;
+  return { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[weapon].kick * bodyIn(farm).thrown;
 }
 
 /** The step back from a shot along `angle`, as a knock: the server adds it, and the client shows its own at once. */

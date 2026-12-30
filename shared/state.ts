@@ -1,7 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
-import { EMPTY_TREE, type Tree } from "./skills";
+import { type Body, bodyIn, EMPTY_TREE, type Tree } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -647,6 +647,8 @@ export interface Gun {
   readonly poise?: number;
   /** Share of its damage and poise that gets through armor. Left out means all of it. */
   readonly armored?: number;
+  /** What it does on a weak point, as a multiple. Left out means WEAK_DAMAGE. */
+  readonly weak?: number;
   /** Meters a bolt that kills flies on to the next enemy. Left out means it does not. */
   readonly ricochet?: number;
   /** Seconds the pulp of a burst lies on the ground and slows. Left out means none. */
@@ -1077,6 +1079,9 @@ export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
   return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit, ...(skills && { skills: [skills[1], skills[0]] }) };
 }
+
+/** The body of the player in this seat, on a farm turned to nobody. */
+export const bodyOfSeat = (farm: Farm, slot: Slot): Body => bodyIn(seatFarm(farm, slot));
 
 /** Runs a rule as one seat: inside it `weapons` and `byproducts` are that seat's own. Gives the same world back if nothing changed. */
 export function asSeat(world: World, slot: Slot, rule: (seated: World) => World): World {

@@ -1,7 +1,21 @@
 // The skill tree: docs/SKILLS.md. What a seat has bought, and what follows from that alone.
 import type { Book } from "./book";
-import type { CraftedWeapon } from "./state";
-import { PLAYER_MAX_HP, SKILL_POINTS, SKILLS } from "./tuning";
+import type { CraftedWeapon, Outfit } from "./state";
+import {
+  CHOP_SECONDS,
+  FINISH,
+  GEAR_EFFECTS,
+  HEAVY_WALK,
+  PERFECT,
+  PLAYER_MAX_HP,
+  ROLL,
+  SKILL_POINTS,
+  SKILLS,
+  STAMINA,
+  TILE_REACH,
+  WALL,
+  WEAK_DAMAGE,
+} from "./tuning";
 
 export type Branch = keyof typeof SKILLS.leanings;
 export type RankId = keyof typeof SKILLS.ranks;
@@ -34,8 +48,8 @@ export interface Build {
 }
 
 /**
- * What one seat's body can do, its boots, belt, ranks and build worked in: what `bodyOf(outfit, tree)` is to give. Client and server
- * read the same one, so both end a move on the same spot. What a build does to a shot stays in SKILLS, found through `build`.
+ * What one seat's body can do, its boots, belt and ranks worked in: what `bodyOf(outfit, tree)` gives. Client and server read the
+ * same one, so both end a move on the same spot. What a build does to a shot stays in SKILLS, found through `build`.
  */
 export interface Body {
   /** Most health and most stamina. */
@@ -57,7 +71,17 @@ export interface Body {
   readonly reach: number;
   /** Poise its shots take, as a share of the weapon's. */
   readonly poise: number;
-  /** How far hits and recoil throw it, as a share of the usual. */
+  /** Damage its shots do on a weak point, as a multiple. */
+  readonly weak: number;
+  /** Seconds that the doubled shot after a perfect dodge keeps. */
+  readonly empowered: number;
+  /** Stamina a finishing blow gives. */
+  readonly kickStamina: number;
+  /** How fast it chops, as a multiple of the usual. */
+  readonly chop: number;
+  /** Health one mend gives a wall. */
+  readonly mend: number;
+  /** How far hits and recoil throw it, as a share of the usual. Only builds change it. */
   readonly thrown: number;
   readonly knacks: Readonly<Record<KnackId, boolean>>;
   readonly build: Build;
@@ -116,6 +140,58 @@ export function mostHpOf(tree: Tree): number {
   const tank = buildOf(tree).devoted.includes("strength") ? SKILLS.devotions.strength.hp : 0;
   return PLAYER_MAX_HP + tree.ranks.grit * SKILLS.ranks.grit.step + tank;
 }
+
+/** Meters of a plain dodge. */
+export const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
+
+function barefootOf(tree: Tree): Body {
+  const { ranks } = tree;
+  const { wind, spring, stride, heavyHand, secondWind, quickHands, steady, keenEye, sharpKnife, longArm, mender } = SKILLS.ranks;
+  const less = (weapon: CraftedWeapon): number => quickHands.ticks[weapon][ranks.quickHands] ?? 0;
+  return {
+    hp: mostHpOf(tree),
+    stamina: STAMINA.max + ranks.wind * wind.step,
+    regain: STAMINA.regain,
+    sprintCost: STAMINA.sprint - ranks.stride * stride.step,
+    dodge: ROLL_METERS + ranks.spring * spring.step,
+    speed: 1,
+    heavyWalk: HEAVY_WALK,
+    wades: false,
+    ticksLess: { crossbow: less("crossbow"), mortar: less("mortar"), blunderbuss: less("blunderbuss") },
+    reach: TILE_REACH + ranks.longArm * longArm.step,
+    poise: 1 + ranks.heavyHand * heavyHand.step,
+    weak: WEAK_DAMAGE + ranks.keenEye * keenEye.step,
+    empowered: PERFECT.seconds + ranks.steady * steady.step,
+    kickStamina: FINISH.stamina + ranks.secondWind * secondWind.step,
+    chop: CHOP_SECONDS / (CHOP_SECONDS - ranks.sharpKnife * sharpKnife.step),
+    mend: WALL.repairHp + ranks.mender * mender.step,
+    thrown: 1,
+    knacks: Object.fromEntries(KNACKS.map((id) => [id, tree.knacks.includes(id)])) as Body["knacks"],
+    build: buildOf(tree),
+  };
+}
+
+/** What each tree makes of a body without boots or belt. Rules ask every tick, and a tree is never changed in place. */
+const barefoot = new WeakMap<Tree, Body>();
+
+/** The body of a seat with this outfit and this tree. A rank is worked in first, then the boots and the belt. */
+export function bodyOf({ worn: { boots, belt } }: Pick<Outfit, "worn">, tree: Tree): Body {
+  const body = barefoot.get(tree) ?? barefootOf(tree);
+  barefoot.set(tree, body);
+  return {
+    ...body,
+    dodge: body.dodge + (boots === "grippy" ? GEAR_EFFECTS.grippyDodge : 0),
+    speed: boots === "light" ? GEAR_EFFECTS.lightSpeed : 1,
+    wades: boots === "muddy",
+    chop: body.chop * (belt === "chef" ? GEAR_EFFECTS.chefSpeed : 1),
+  };
+}
+
+/** The body of someone with no points, boots or belt. */
+export const USUAL_BODY: Body = bodyOf({ worn: { boots: null, belt: null } }, EMPTY_TREE);
+
+/** The body of the seat this farm is turned to: pass `seatFarm(farm, slot)`, as for `fittedTo`. `skills` may be missing: a client's view has none until the server sends them. */
+export const bodyIn = ({ outfit, skills }: { readonly outfit: Pick<Outfit, "worn">; readonly skills?: readonly [Tree, Tree] }): Body => bodyOf(outfit, skills?.[0] ?? EMPTY_TREE);
 
 /** How wide and tall the farmer is drawn, as shares of the usual. Only the picture: the space a player takes up never changes. */
 export function shapeOf(tree: Tree): { readonly wide: number; readonly tall: number } {
