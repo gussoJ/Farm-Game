@@ -8,7 +8,7 @@
 }
 .look {
   display: grid;
-  grid-template-columns: minmax(7rem, 5fr) minmax(0, 9fr);
+  grid-template-columns: minmax(7.5rem, 3fr) minmax(0, 8fr);
   gap: 12px 18px;
 }
 .glass-side {
