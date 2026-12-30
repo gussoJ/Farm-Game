@@ -819,7 +819,7 @@ export const CROW = {
   diveSpeed: 10,
   /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
   diveRadius: 0.7,
-  diveDamage: 25,
+  diveDamage: 30,
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */
