@@ -37,6 +37,10 @@
   #stoves {
     grid-area: 3 / 2;
   }
+  #meeting {
+    grid-area: 3 / 1;
+    justify-self: start;
+  }
   #farm,
   #purse,
   #settled {

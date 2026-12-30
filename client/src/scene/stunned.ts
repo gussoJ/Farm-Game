@@ -37,8 +37,8 @@ export interface StunMark extends Point {
 const ABOVE = { slug: 1.05, beetle: 1.75, ironback: 2.55, spitter: 1.8 } as const;
 /** Just above the furrows. */
 const RING_HEIGHT = 0.21;
-/** Three stars over the head: how wide their circle is, how often they go round a second, their size, how fast each turns, and how far they bob. */
-const STARS = { count: 3, radius: 0.45, rounds: 0.8, size: 0.52, spin: 2.2, bob: 0.05 } as const;
+/** Three stars over the head: how wide their circle is, how often they go round a second, their size, how fast each turns, how far they bob, and how much of that size and width is left of them beside a pest with a ring. */
+const STARS = { count: 3, radius: 0.45, rounds: 0.8, size: 0.52, spin: 2.2, bob: 0.05, small: 0.7 } as const;
 /** Seconds it takes to see the boot mark and set off. Without them it would show for a kick that comes too late. */
 const NOTICE_SECONDS = 0.3;
 /** The boot mark: how far over the stars, its size, and its bob. */
@@ -79,17 +79,29 @@ export function kickable(stunned: readonly Stunned[], self: Runner | null, solid
   return nearest(self, stunned.filter(canHave));
 }
 
-/** What to draw for each stunned pest: a ring as wide as the boot reaches, three stars going round, and a boot mark over the one `self` can run to. In reach, the prompt says it. */
+/** The pests with a ring and full stars: the one to kick, and each that lies too far from those for its ring to touch theirs. */
+function standingOut(stunned: readonly Stunned[], next: Stunned | undefined): readonly Stunned[] {
+  return [...(next ? [next] : []), ...stunned].reduce<readonly Stunned[]>((chosen, pest) => (chosen.some((each) => distance(each, pest) < FINISH.reach * 2) ? chosen : [...chosen, pest]), []);
+}
+
+/**
+ * What to draw for each stunned pest: a ring as wide as the boot reaches, three stars going round, and a boot mark over the one
+ * `self` can run to. In reach, the prompt says it. One that lies close to another with all that has only small stars.
+ */
 export function stunMarks(stunned: readonly Stunned[], self: Runner | null, clock: number, solids: readonly Box[] = []): readonly StunMark[] {
   const next = kickable(stunned, self, solids);
+  const full = standingOut(stunned, next);
   return stunned.flatMap((pest) => {
     const { x, z, left, above } = pest;
-    const gold = self !== null && distance(self, { x, z }) <= FINISH.reach;
+    const isFull = full.includes(pest);
+    const gold = isFull && self !== null && distance(self, { x, z }) <= FINISH.reach;
+    const scale = isFull ? 1 : STARS.small;
     const stars = Array.from({ length: STARS.count }, (_, index): StunMark => {
       const round = (clock * STARS.rounds + index / STARS.count) * Math.PI * 2;
       const y = above + Math.sin(round * 2) * STARS.bob;
-      return { kind: "star", x: x + Math.cos(round) * STARS.radius, y, z: z + Math.sin(round) * STARS.radius, size: STARS.size, look: clock * STARS.spin + index, gold };
+      return { kind: "star", x: x + Math.cos(round) * STARS.radius * scale, y, z: z + Math.sin(round) * STARS.radius * scale, size: STARS.size * scale, look: clock * STARS.spin + index, gold };
     });
+    if (!isFull) return stars;
     const ring: StunMark = { kind: "ring", x, y: RING_HEIGHT, z, size: FINISH.reach * 2, look: left, gold };
     const boot: StunMark = { kind: "boot", x, y: above + BOOT.up + Math.abs(Math.sin(clock * BOOT.rate)) * BOOT.bob, z, size: BOOT.size, look: 0, gold };
     return pest === next && !gold ? [ring, ...stars, boot] : [ring, ...stars];
