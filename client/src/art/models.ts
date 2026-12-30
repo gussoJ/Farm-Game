@@ -1,8 +1,10 @@
 import { type AnimationClip, type BufferGeometry, Float32BufferAttribute, Mesh, type Object3D, SkinnedMesh } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { paint } from "./toon";
+import type { Look } from "../../../shared/looks";
+import { type FarmerModel, farmerOf } from "./farmerParts";
 import { propColor } from "./palette";
+import { paint } from "./toon";
 
 export interface AnimatedModel {
   readonly root: Object3D;
@@ -12,7 +14,8 @@ export interface AnimatedModel {
 export interface Models {
   /** A single painted geometry per prop, ready for instancing. */
   readonly prop: (name: string) => BufferGeometry;
-  readonly farmer: AnimatedModel;
+  /** A new farmer for a look, merged and painted. `dyes` paints pieces in colors no player can choose. */
+  readonly farmerOf: (look: Look, dyes?: Readonly<Record<string, number>>) => FarmerModel;
   readonly slug: AnimatedModel;
   readonly crow: AnimatedModel;
   readonly beetle: AnimatedModel;
@@ -75,7 +78,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },
-    farmer: animated(farmer),
+    farmerOf: (look, dyes) => farmerOf(animated(farmer), look, dyes),
     slug: animated(slug),
     crow: animated(crow),
     beetle: animated(beetle),

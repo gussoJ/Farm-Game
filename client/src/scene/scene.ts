@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
+import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { takings } from "../../../shared/stealing";
@@ -217,8 +218,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const scuff = (spot: Point, kind: KickedUp) => {
     effects.scuff(spot, kind);
   };
-  const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
-  const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
+  const farmers: Record<Slot, Farmer> = { 0: createFarmer(models.farmerOf(DEFAULT_LOOKS[0]), scuff), 1: createFarmer(models.farmerOf(DEFAULT_LOOKS[1]), scuff) };
+  const people = PLAYER_SLOTS.map((slot) => ({ slot, feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hands = (slot: Slot, target: Vector3) => target.copy(farmers[slot].hands.at());
   const muzzle = (slot: Slot, target: Vector3) => farmers[slot].muzzle(target);
@@ -272,9 +273,19 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh);
-  for (const { farmer } of people) {
-    farmer.root.visible = false;
+  for (const { root } of Object.values(farmers)) {
+    root.visible = false;
+    stage.add(root);
+  }
+  /** Puts other clothes, or another body, on a farmer, who stays where they are. Costs a few milliseconds, so only when the look changed. */
+  function wear(slot: Slot, look: Look): void {
+    const before = farmers[slot];
+    const farmer = createFarmer(models.farmerOf(look), scuff);
+    farmer.root.visible = before.root.visible;
+    farmer.root.position.copy(before.root.position);
+    before.dispose();
     stage.add(farmer.root);
+    farmers[slot] = farmer;
   }
   const suggested = stage.suggestedQuality();
   if (suggested) settings.suggest({ quality: suggested });
@@ -529,10 +540,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       stage.leaveTitle();
     },
     screenAt: stage.screenAt,
+    wear,
 
     /** Clears away the farm that was just left, so the title has the stage to itself. */
     enterTitle(): void {
-      for (const { farmer } of people) farmer.root.visible = false;
+      for (const { root } of Object.values(farmers)) root.visible = false;
       for (const pest of [slugs, crows]) {
         // Whoever is still here leaves first, and then is gone.
         pest.update([], CLEAR_SECONDS);
@@ -590,7 +602,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.scuff(impact, "scuff");
       }
       kitchen.begin(seconds);
-      for (const { slot, farmer, feels, step } of people) {
+      for (const { slot, feels, step } of people) {
+        const farmer = farmers[slot];
         const known = frame.actors.find((each) => each.slot === slot);
         if (known && !farmer.root.visible) {
           farmer.reset();

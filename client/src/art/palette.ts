@@ -1,4 +1,5 @@
-import type { Phase, Slot } from "../../../shared/state";
+import { type Look, LOOKS } from "../../../shared/looks";
+import type { Phase } from "../../../shared/state";
 
 /** The game's twelve colors. Everything on screen uses these, so every pack looks like one game. */
 export const PALETTE = {
@@ -19,7 +20,7 @@ export const PALETTE = {
 type PaletteColor = keyof typeof PALETTE;
 
 /** Skin and near-black details are the only colors outside the twelve. */
-const SKIN = 0xf0b78c;
+const SKINS: Readonly<Record<(typeof LOOKS.skins)[number]["id"], number>> = { fair: 0xffd8bd, peach: 0xf0b78c, tan: 0xd6955f, bronze: 0xb57443, brown: 0x8c5638, deep: 0x5e3b2c };
 const INK = 0x3a2b2b;
 
 /** Which palette color each material in the Quaternius files becomes. */
@@ -71,23 +72,43 @@ export function propColor(model: string, material: string): number {
   return PALETTE[color];
 }
 
-/** Player one is the carrot farmer, player two the blueberry farmer. Seen from above, hat and shirt matter most. */
-const OUTFITS: Readonly<Record<Slot, Readonly<Record<string, number>>>> = {
-  0: { Brown: PALETTE.carrot, LightBlue: PALETTE.slate, Beige: PALETTE.gold, Red: PALETTE.red, Brown2: PALETTE.mud },
-  1: { Brown: PALETTE.blue, LightBlue: PALETTE.wood, Beige: PALETTE.cream, Red: PALETTE.blue, Brown2: PALETTE.mud },
-};
-const FARMER_COLORS: Readonly<Record<string, number>> = {
-  Skin: SKIN,
-  Eyebrows: INK,
-  Eye: INK,
-  Shooter_DarkBrown: PALETTE.wood,
-  Shooter_Grey: PALETTE.gold,
-  Shooter_Black: PALETTE.red,
+type Clothes = (typeof LOOKS.topColors)[number]["id"];
+type Hair = (typeof LOOKS.hairs)[number]["id"];
+
+/** Every color a player can choose for clothes and hair, by its name in the lists. */
+const DYES: Readonly<Record<Clothes | Hair, number>> = { ...PALETTE, ink: INK };
+
+/** The straw hat and its band go with the top, so hat and shirt read as one farmer from above. */
+const HATS: Readonly<Record<Clothes, readonly [hat: PaletteColor, band: PaletteColor]>> = {
+  carrot: ["gold", "red"],
+  red: ["gold", "red"],
+  gold: ["cream", "carrot"],
+  leaf: ["gold", "pine"],
+  pine: ["gold", "leaf"],
+  blue: ["cream", "blue"],
+  slate: ["cream", "slate"],
+  cream: ["gold", "blue"],
+  wood: ["cream", "wood"],
+  mud: ["gold", "mud"],
 };
 
-export function farmerColor(material: string, slot: Slot): number {
-  const color = OUTFITS[slot][material] ?? FARMER_COLORS[material];
-  if (color === undefined) throw new Error(`No outfit color chosen for material ${material}`);
+/**
+ * The color of one piece of a farmer. The files name each piece by what decides its color: a choice of the look (Skin, Hair, Top,
+ * Trousers), the straw hat that goes with the top (Hat, Band), near-black (Ink), or a color of the palette that never changes.
+ */
+export function farmerColor(piece: string, [, , , , skin, hair, topColor, trousersColor]: Look): number {
+  const top = LOOKS.topColors[topColor]?.id ?? "carrot";
+  const chosen: Readonly<Record<string, number>> = {
+    Skin: SKINS[LOOKS.skins[skin]?.id ?? "peach"],
+    Hair: DYES[LOOKS.hairs[hair]?.id ?? "ink"],
+    Top: DYES[top],
+    Trousers: DYES[LOOKS.trousersColors[trousersColor]?.id ?? "slate"],
+    Hat: PALETTE[HATS[top][0]],
+    Band: PALETTE[HATS[top][1]],
+    Ink: INK,
+  };
+  const color = chosen[piece] ?? (PALETTE as Readonly<Record<string, number>>)[piece];
+  if (color === undefined) throw new Error(`No color chosen for a farmer's ${piece}`);
   return color;
 }
 

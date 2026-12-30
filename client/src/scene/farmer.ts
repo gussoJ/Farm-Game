@@ -1,11 +1,8 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { distance, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
+import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
+import { distance, type GearId, type Point, type Tool, type Worn } from "../../../shared/state";
 import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
-import { farmerColor } from "../art/palette";
-import { paint, toonMaterial } from "../art/toon";
+import type { FarmerModel } from "../art/farmerParts";
 import { type Gait, gaitFor, legTurn, wrap } from "./gait";
 import { createGestures } from "./gestures";
 import { createHands, type HandsState } from "./hands";
@@ -94,22 +91,6 @@ function half(clip: AnimationClip, layer: Layer): AnimationClip {
   return new AnimationClip(`${clip.name}:${layer}`, clip.duration, tracks);
 }
 
-/** Joins a character's dozen pieces into one painted mesh on the same skeleton. */
-function assemble(root: Object3D, slot: Slot, wanted: (material: string) => boolean): SkinnedMesh<BufferGeometry, MeshToonMaterial> {
-  const parts = skinnedIn(root).filter((mesh) => wanted(materialName(mesh)));
-  const [first] = parts;
-  if (!first) throw new Error("The farmer model has no parts");
-  const geometry = merge(parts.map((mesh) => paint(mesh.geometry.clone(), farmerColor(materialName(mesh), slot))));
-  const mesh = new SkinnedMesh(geometry, toonMaterial());
-  first.parent?.add(mesh);
-  mesh.bind(first.skeleton, first.bindMatrix);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  // The limits used to skip off-screen objects ignore the animation, so they would be wrong.
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 /** The same gun with its slide all the way back, as a shape to blend toward. The barrel lies along x there, pointing away from the hand. */
 function slideOf(gun: BufferGeometry): BufferAttribute {
   const position = gun.getAttribute("position");
@@ -133,13 +114,9 @@ const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from
 /** What the feet kick up: dust where a roll begins and ends, small puffs while sprinting, and a bright trail while a roll is safe. */
 export type KickedUp = "scuff" | "dust" | "trail";
 
-export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point, kind: KickedUp) => void) {
-  const root = clone(model.root);
-  const isShooter = (material: string) => material.startsWith("Shooter_");
-  const originals = skinnedIn(root);
-  const body = assemble(root, slot, (material) => !isShooter(material));
-  const shooter = assemble(root, slot, isShooter);
-  for (const mesh of originals) mesh.removeFromParent();
+/** `model` is this farmer's own, from `models.farmerOf`. Another look needs another farmer. */
+export function createFarmer(model: FarmerModel, scuff: (at: Point, kind: KickedUp) => void) {
+  const { root, body, shooter } = model;
   // Grows around the grip, so it stays in the hand.
   shooter.geometry.computeBoundingBox();
   const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
@@ -358,6 +335,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
         speed += (pace - speed) * Math.min(1, seconds * 20);
         if (gap > 0.001) heading = Math.atan2(dz, dx);
       }
+      // Whoever just came, or just changed clothes, already looks where they aim.
+      if (!last) facing = heading = angle;
       last = { x, z };
       const moving = speed > STILL_SPEED;
       const { started, ended } = tumble.update(state.rolling && !downed, pace, seconds);
@@ -405,8 +384,12 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       tumble.reset();
     },
     dispose(): void {
-      body.geometry.dispose();
-      shooter.geometry.dispose();
+      root.removeFromParent();
+      body.skeleton.dispose();
+      for (const mesh of [body, shooter]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
     },
   };
 }
