@@ -117,8 +117,6 @@ export const STAGE_SHARES = { third: 0.5, second: 0.25, watering: 0.5 } as const
 export const FIELD_CENTER = { x: 0, z: 3.5 } as const;
 /** The building grid covers the whole world. Square c, r has its middle at ((c - 22.5) * 1.4, (r - 19.5) * 1.4). */
 export const GRID = { columns: 46, rows: 40 } as const;
-/** Most walls standing at once. */
-export const MAX_WALLS = 60;
 /** Nothing can be built closer than this to the kitchen, the crate, the well or the workbench, in meters. */
 export const BUILD_CLEARANCE = 1;
 /** How far a player can build, repair or pick something up, in meters to the middle of the square. */
@@ -656,19 +654,25 @@ export const SHELL_WALL = { cost: { shell: 3 }, hp: 200 } as const;
 
 // --- Tech tier 1, bought with money in the morning ---
 /**
- * `price`: money for one. `limit`: the most a farm can own. `fromDay`: the round it is first sold.
+ * `price`: money for one. `limit`: the most a farm can own. Without a limit a farm is never refused one more: each one after
+ * the first `free` costs PRICE_RISE times the one before. `fromDay`: the round it is first sold.
  * `material` and `count`: what the first one also costs, as a blueprint does.
  */
 export const TECH = {
   bigCan: { price: 200, limit: 1 },
   quickStove: { price: 375, limit: 1 },
-  sprinkler: { price: 500, limit: 2 },
-  turret: { price: 375, limit: 2 },
-  // The three kinds of turret phase 17 sells. Not sold until their prices are in: limit 0.
-  mortarTurret: { price: 500, limit: 0, fromDay: 11, material: "slime", count: 3 },
-  boltThrower: { price: 450, limit: 0, fromDay: 14, material: "shell", count: 3 },
-  crowRattle: { price: 275, limit: 0, fromDay: 18, material: "feathers", count: 3 },
+  // The second of these two still costs what it did while two were the most.
+  sprinkler: { price: 500, free: 1 },
+  turret: { price: 375, free: 1 },
+  // The first is paid in what its prey leaves: packs of slugs, beetles, crows.
+  mortarTurret: { price: 500, fromDay: 11, material: "slime", count: 3 },
+  boltThrower: { price: 450, fromDay: 14, material: "shell", count: 3 },
+  crowRattle: { price: 275, fromDay: 18, material: "feathers", count: 3 },
 } as const;
+/** How many times dearer each next one is, of what a farm can own any number of. */
+export const PRICE_RISE = 1.15;
+/** Such a price is rounded to this many coins. */
+export const PRICE_STEP = 5;
 /** How many times more water the Big Watering Can holds. */
 export const BIG_CAN_FACTOR = 2;
 /** How many times faster the Quick Stove cooks. A finished dish still waits as long as ever. */

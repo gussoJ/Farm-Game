@@ -1,6 +1,7 @@
 import type { RareId } from "../../shared/looks";
 import type { Branch, HybridId, KnackId, RankId } from "../../shared/skills";
 import type { BlueprintId, Buildable, CropCounts, CropId, DishId, DropKind, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import { limitOf, ownedOf } from "../../shared/tech";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -80,6 +81,12 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   boltThrower: "Bolt Thrower",
   crowRattle: "Crow Rattle",
 };
+
+/** "the" for the one can or stove a farm has, "a" for the first of what it can have any number of, and "another" after that. */
+export function techArticle(tech: Readonly<Partial<Record<TechId, number>>>, id: TechId): "the" | "a" | "another" {
+  if (limitOf(id) === 1) return "the";
+  return ownedOf(tech, id) > 0 ? "another" : "a";
+}
 
 export const LAND_NAMES: Readonly<Record<LandId, string>> = {
   south: "South Paddock",

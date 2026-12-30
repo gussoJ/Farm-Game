@@ -1,9 +1,9 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Material, SeedId, Slot, TechId } from "../../../shared/state";
-import { canBuyTech } from "../../../shared/tech";
+import { canBuyTech, isSold, limitOf, nextMaterial, nextPrice, ownedOf, soldFrom } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
-import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
+import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
 import { SOLD_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, play, shirt } from "./draw";
 import { element, setText } from "./elements";
@@ -37,14 +37,14 @@ export function addPurchase(list: readonly Purchase[], { slot, what, count }: Pu
 }
 
 /** For example "5 carrot seeds" or "a Sprinkler". */
-export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
+export function purchaseWords({ what, count }: Omit<Purchase, "slot">, tech: Readonly<Partial<Record<TechId, number>>> = {}): string {
   if (what in CROPS) return `${count} ${CROP_NAMES[what as CropId].one} ${count === 1 ? "seed" : "seeds"}`;
   if (what in DEFENSES) return `${count} ${what} ${count === 1 ? "seed" : "seeds"}`;
   if (what in BLUEPRINTS) return `the ${BLUEPRINT_NAMES[what as BlueprintId]} blueprint`;
   if (what in GEAR) return `the ${GEAR_NAMES[what as GearId]}`;
-  const tech = what as TechId;
-  if (count > 1) return `${count} ${TECH_NAMES[tech]}s`;
-  return `${TECH[tech].limit === 1 ? "the" : "a"} ${TECH_NAMES[tech]}`;
+  const id = what as TechId;
+  if (count > 1) return `${count} ${TECH_NAMES[id]}s`;
+  return `${techArticle(tech, id)} ${TECH_NAMES[id]}`;
 }
 
 const SPRINKLED = SPRINKLER_REACH * 2 + 1;
@@ -59,24 +59,60 @@ export const DOES: Readonly<Record<TechId, string>> = {
   crowRattle: "Scares off a crow that has picked a crop. Hurts nothing.",
 };
 
+/** The picture of each, from the icons the game has. The three new kinds borrow their weapon's or their prey's until their own are drawn. */
+export const PICTURES: Readonly<Record<TechId, string>> = {
+  bigCan: "bigCan",
+  quickStove: "quickStove",
+  sprinkler: "sprinkler",
+  turret: "turret",
+  mortarTurret: "mortar",
+  boltThrower: "crossbow",
+  crowRattle: "crow",
+};
+
 export interface Upgrade {
-  /** How many of how many, for example "1 of 2". */
+  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. */
   readonly owned: string;
-  /** The farm has as many as it can. */
+  /** Money for the next one. */
+  readonly price: number;
+  /** What the first of a kind also costs. Null: money alone. */
+  readonly also: { readonly material: Material; readonly count: number } | null;
+  /** The farm has the one it can have. Never true of anything built. */
   readonly isFull: boolean;
+  /** The server counts this kind. One a release behind does not, and would not understand an order for it. */
+  readonly isKnown: boolean;
+  /** On sale today. */
+  readonly isSold: boolean;
+  /** The day it is first sold. */
+  readonly soldFrom: number;
   readonly canBuy: boolean;
   /** For screen readers. */
   readonly label: string;
 }
 
+/** Why the offer cannot be taken, for a screen reader: the money first, then the material. */
+function lacking(view: View, price: number, also: Upgrade["also"]): string {
+  if (view.money < price) return ". Not enough money";
+  return also && view.materials[also.material] < also.count ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
+}
+
 export function upgradeFor(view: View, tech: TechId): Upgrade {
-  const { limit, price } = TECH[tech];
-  const have = view.tech[tech];
-  const isFull = have >= limit;
-  const canBuy = canBuyTech(view, tech);
-  const offer = `Buy ${purchaseWords({ what: tech, count: 1 })} for ${price}${canBuy ? "" : ". Not enough money"}`;
-  const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : offer;
-  return { owned: `${have} of ${limit}`, isFull, canBuy, label };
+  const have = ownedOf(view.tech, tech);
+  const limit = limitOf(tech);
+  const [price, also] = [nextPrice(tech, have), nextMaterial(tech, have)];
+  const isFull = limit !== null && have >= limit;
+  const isOnSale = isSold(view, tech);
+  const cost = `${price}${also ? ` and ${also.count} ${MATERIAL_NAMES[also.material]}` : ""}`;
+  const offer = `Buy ${purchaseWords({ what: tech, count: 1 }, view.tech)} for ${cost}${lacking(view, price, also)}`;
+  const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : isOnSale ? offer : `${TECH_NAMES[tech]}: sold from day ${soldFrom(tech)}`;
+  return {
+    owned: limit === null ? `You have ${have}.` : `${have} of ${limit}`,
+    ...{ price, also, isFull, label },
+    isKnown: tech in view.tech,
+    isSold: isOnSale,
+    soldFrom: soldFrom(tech),
+    canBuy: canBuyTech(view, tech),
+  };
 }
 
 /** What each plant that guards the field does, in one honest line. */
@@ -133,10 +169,15 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
   const button = element("button", HTMLButtonElement, row);
   const words = element(".words", HTMLElement, row);
   const owned = element(".owned", HTMLElement, row);
-  element("img", HTMLImageElement, row).src = iconOf(tech);
+  const cost = element(".cost", HTMLElement, row);
+  // What the first of a kind also costs, under its price.
+  const [also, alsoIcon, alsoCount] = [document.createElement("span"), new Image(), document.createElement("span")];
+  also.className = "price also";
+  also.append(alsoIcon, alsoCount);
+  button.append(also);
+  element("img", HTMLImageElement, row).src = iconOf(PICTURES[tech]);
   setText(element(".tech-name", HTMLElement, row), TECH_NAMES[tech]);
   setText(element(".does", HTMLElement, row), DOES[tech]);
-  setText(element(".cost", HTMLElement, row), String(TECH[tech].price));
   button.addEventListener("click", () => {
     onBuy(tech);
   });
@@ -145,9 +186,18 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
   /** `short`: coins missing, if this is the one thing the shop marks. */
   return (view: View, short: number | null): void => {
     const now = upgradeFor(view, tech);
-    setText(owned, now.owned);
-    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${short} more`);
+    if (row.hidden === now.isKnown) row.hidden = !now.isKnown;
+    setText(owned, now.isSold ? now.owned : "");
+    setText(cost, String(now.price));
+    setText(words, now.isFull ? "Owned" : !now.isSold ? `Day ${now.soldFrom}` : short === null ? "Buy" : `${short} more`);
+    if (also.hidden !== (now.also === null)) also.hidden = now.also === null;
+    if (now.also) {
+      const src = iconOf(now.also.material);
+      if (!alsoIcon.src.endsWith(src)) alsoIcon.src = src;
+      setText(alsoCount, String(now.also.count));
+    }
     row.classList.toggle("full", now.isFull);
+    row.classList.toggle("unsold", !now.isSold);
     row.classList.toggle("next", short !== null);
     if (button.disabled === now.canBuy) button.disabled = !now.canBuy;
     if (button.ariaLabel !== now.label) button.ariaLabel = now.label;

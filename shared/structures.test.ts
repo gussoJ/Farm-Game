@@ -6,7 +6,7 @@ import { stepWorld } from "./simulation";
 import { type Buildable, distance, type Farm, type Player, type World, NO_TECH } from "./state";
 import { freeSpot, inStock, solidsOf } from "./structures";
 import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { GRID, KITCHEN, MAX_WALLS, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
+import { GRID, KITCHEN, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
 
 const squareOn = (x: number, z: number) => {
   const square = squareAt({ x, z });
@@ -63,12 +63,26 @@ describe("building", () => {
     ["the square is no number", builder(), NaN],
     ["the well is less than a meter away", builder({}, { x: WELL.x + 2, z: WELL.z }), squareOn(WELL.x + 1.9, WELL.z)],
     ["it is outside the fence", builder({}, { x: 17.9, z: 0 }), squareOn(19.5, 0)],
-    [
-      "60 walls stand already",
-      builder({ structures: Array.from({ length: MAX_WALLS }, (_, index) => aStructure({ id: 100 + index, square: index })) }),
-    ],
   ])("nothing is built when %s", (_why, before, square = SQUARE) => {
     expect(applyAction(before, 0, place("wall", square))).toBe(before);
+  });
+
+  test.each([60, 200])("one more wall goes up when %i stand already: none is refused for its number", (standing) => {
+    const before = builder({ structures: Array.from({ length: standing }, (_, index) => aStructure({ id: 100 + index, square: index })) });
+
+    expect(applyAction(before, 0, place("wall")).farm.structures).toHaveLength(standing + 1);
+  });
+
+  test.each(["turret", "sprinkler"] as const)("the thirtieth %s goes from stock onto its square as the first did", (item) => {
+    const square = item === "sprinkler" ? squareOn(tileCenter(12).x, tileCenter(12).z) : SQUARE;
+    const at = squareCenter(square);
+    const standing = Array.from({ length: 29 }, (_, index) => aStructure({ id: 100 + index, kind: item, square: index }));
+    const before = testWorld({ farm: { tech: { ...NO_TECH, [item]: 30 }, structures: standing }, one: { x: at.x + TILE_SIZE, z: at.z }, two: away });
+
+    const after = applyAction(before, 0, place(item, square));
+
+    expect(after.farm.structures).toHaveLength(30);
+    expect(inStock(after.farm, item)).toBe(0);
   });
 
   test("a wall can be put up in the middle of a night, a turret cannot", () => {
