@@ -488,6 +488,8 @@ export interface Report {
   readonly vanComes: number | null;
   /** Seconds into the day when the van took the order and drove off. Null until then. */
   readonly vanLeaves: number | null;
+  /** The seats that have used their Green thumb today. Left out: none, as in every save from before it. */
+  readonly greenThumbs?: readonly Slot[];
 }
 
 /** Everything that is saved. */
@@ -663,6 +665,9 @@ export interface Gun {
   readonly bleeds?: boolean;
   readonly marks?: boolean;
   readonly sticks?: boolean;
+  /** Spotter: what it hits on a weak point is marked. Follow through: its first kill sends it on once, weaker. */
+  readonly spots?: boolean;
+  readonly follows?: boolean;
 }
 
 export interface Shot extends Point {
@@ -689,7 +694,9 @@ export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place
 
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
-  | { readonly type: "planted" | "watered"; readonly slot: Slot; readonly tile: number }
+  | { readonly type: "planted"; readonly slot: Slot; readonly tile: number }
+  /** `grew`: with Green thumb it grew a whole day at once. */
+  | { readonly type: "watered"; readonly slot: Slot; readonly tile: number; readonly grew?: boolean }
   | { readonly type: "boughtLand"; readonly slot: Slot; readonly land: LandId }
   /** An overgrown tile is clear. `seeds`: what turned up, if anything. */
   | { readonly type: "clearedTile"; readonly slot: Slot; readonly tile: number; readonly seeds: CropId | null }
@@ -779,6 +786,8 @@ export type GameEvent =
       readonly weak: boolean;
       /** Armor stopped most of it: sparks, a clink and no number. */
       readonly armored: boolean;
+      /** It went whole through armor that stops other shots: pieces of shell fly. */
+      readonly through?: boolean;
     } & Point)
   /** An enemy ran out of poise and is staggered for POISE.stagger seconds. */
   | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)
@@ -794,8 +803,8 @@ export type GameEvent =
   | ({ readonly type: "thrown"; readonly slot: Slot; readonly angle: number; readonly meters: number } & Point)
   /** A dodge that began just before something would have hit. Shown on that player's screen only. */
   | { readonly type: "perfectDodge"; readonly slot: Slot }
-  /** A crossbow bolt killed and flies on from `from` to `to`. */
-  | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point } & Point)
+  /** A shot killed and flies on from `from` to `to`: a crossbow bolt, or with Follow through a `seed` of any other weapon. */
+  | ({ readonly type: "ricochet"; readonly from: Point; readonly to: Point; readonly seed?: boolean } & Point)
   | { readonly type: "eaten"; readonly tile: number }
   /** A slug rears up. It lunges `meters` along `angle` after `seconds`; see SLUG and LEAP for when the angle is fixed. */
   | ({ readonly type: "windup"; readonly id: number; readonly angle: number; readonly meters: number; readonly seconds: number } & Point)

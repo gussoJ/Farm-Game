@@ -234,6 +234,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "watered":
         solid.emit(SOLID.splash, at);
         pour(hands(event.slot, from), at);
+        if (!event.grew) break;
+        // Green thumb: the crop shoots up in a burst of leaves and light.
+        solid.emit(SOLID.leaves, at);
+        glowing.emit(GLOWING.revived, at);
         break;
       case "harvested":
         pick(event, own);
@@ -422,6 +426,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Something arrived in someone's hands. */
     twinkle: (spot: Vector3): void => {
       glowing.emit(GLOWING.twinkle, spot);
+    },
+    /** The weapon came out of a dodge loaded. */
+    loaded: (spot: Vector3): void => {
+      glowing.emit(GLOWING.ready, spot);
     },
     /** Bits of pumpkin fly while a wall is chewed. */
     chew: (spot: Point, seconds: number): void => {

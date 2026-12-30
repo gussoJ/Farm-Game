@@ -1,7 +1,7 @@
 import { squareCenter, tileAt } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import type { Buildable, Player, Recipe, Slot, Tool } from "../../../shared/state";
-import { canPickUp, canPlace, inStock } from "../../../shared/structures";
+import { canBuildNow, canPickUp, canPlace, inStock } from "../../../shared/structures";
 import { PLAYER_SLOTS, WALL } from "../../../shared/tuning";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import type { BuildSpot } from "../controls";
@@ -28,7 +28,7 @@ function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot
   const standing = view.structures.find((each) => each.square === square);
   const isOnSoil = tileAt(squareCenter(square)) !== null;
   if (standing && canPickUp(world, closer, square)) return "Too far away. Walk closer";
-  if (view.phase === "night" && (standing?.kind ?? item) !== "wall") return "Only walls can be moved at night";
+  if (!canBuildNow(view, standing?.kind ?? item)) return "Only walls can be moved at night";
   if (inStock(view, item) === 0) return "None left to place. Click one to move it";
   if (canPlace(world, closer, item, square)) return "Too far away. Walk closer";
   if (item === "sprinkler") return "Sprinklers go on the field";

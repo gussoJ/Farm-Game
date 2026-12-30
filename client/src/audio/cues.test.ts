@@ -165,6 +165,11 @@ test("fine crops sparkle, and each surprise has its own sound", () => {
   expect(names(picked(0, { surprise: "golden", quality: "golden" }))).toEqual(["harvested", "pickGolden"]);
 });
 
+test("a tile that Green thumb makes grow sparkles over the pour, and no other watered tile does", () => {
+  expect(names({ type: "watered", slot: 0, tile: 4, grew: true })).toEqual(["watered", "pickFine"]);
+  expect(names({ type: "watered", slot: 0, tile: 5 })).toEqual(["watered"]);
+});
+
 test("each find sounds like what it is", () => {
   expect(names({ type: "found", slot: 0, kind: "branch", x: 0, z: 0 })).toEqual(["foundBranch"]);
   expect(names({ type: "found", slot: 0, kind: "mushrooms", x: 0, z: 0 })).toEqual(["foundMushrooms"]);

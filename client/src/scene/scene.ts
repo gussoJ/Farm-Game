@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ, TURRET } from "../../../shared/tuning";
 import { takings } from "../../../shared/stealing";
 import { solidsOf } from "../../../shared/structures";
 import { spread } from "../../../shared/weapons";
@@ -121,6 +121,8 @@ export interface Frame {
 
 /** Seconds between swings at the weeds of a tile being cleared. */
 const SWING_SECONDS = 0.42;
+/** Seconds from the start of a dodge that loads the weapon until it glints: the dodge, and the moment the hands take to come back to it. */
+const GLINT_WAIT = ROLL.ticks / TICK_HZ + 0.25;
 
 /** Slugs slowed while on a glue trap are stuck in it. */
 function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[]): readonly SlugState[] {
@@ -251,6 +253,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   });
   /** Seconds until each farmer clearing a tile swings again. */
   const swings: Record<Slot, number> = { 0: 0, 1: 0 };
+  /** Seconds until each farmer's weapon glints. 0 or less: nothing to come. */
+  const glints: Record<Slot, number> = { 0: 0, 1: 0 };
   const workbench = createWorkbench(models, { hands, onTaken: effects.twinkle });
   const barrel = new Vector3();
   const pests: (Point & { readonly eating: boolean })[] = [];
@@ -432,7 +436,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "ricochet": {
         const angle = Math.atan2(event.to.z - event.from.z, event.to.x - event.from.x);
         barrel.set(event.from.x, RICOCHET_HEIGHT, event.from.z);
-        shots.add("bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
+        shots.add(event.seed ? "seed" : "bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
         break;
       }
       default:
@@ -503,6 +507,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     if (!clearing.some((each) => each.slot === slot) || swings[slot] > 0) return;
     swings[slot] = SWING_SECONDS;
     farmers[slot].gesture("Interact");
+  }
+
+  /** The glint of a weapon that a dodge loaded, when its time has come. */
+  function glint(slot: Slot, seconds: number): void {
+    if (glints[slot] <= 0) return;
+    glints[slot] -= seconds;
+    if (glints[slot] > 0) return;
+    muzzle(slot, barrel);
+    effects.loaded(barrel);
   }
 
   /** Where a slug or crow is drawn right now. */
@@ -584,6 +597,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     reactPhase2,
     blunderbuss,
+    /** Tumble load: the dodge that just began loads the weapon, whose barrel glints once it is back in the hands. */
+    loaded(slot: Slot): void {
+      glints[slot] = GLINT_WAIT;
+    },
 
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
@@ -619,6 +636,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
           effects.smoulder(barrel, smoke, seconds);
         }
         swing(slot, frame.clearing ?? [], seconds);
+        glint(slot, seconds);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
         if (!feels(actor.hp, seconds)) continue;

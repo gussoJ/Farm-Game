@@ -7,7 +7,7 @@ import { wears } from "./workshop";
 import { bodyIn, type Turned } from "./skills";
 import { cleared, qualityOf } from "./soil";
 import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Point, type Slot, type World } from "./state";
-import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL } from "./tuning";
+import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SKILLS, SOIL } from "./tuning";
 import { tileCenter } from "./world";
 
 /** Whether this seat's player plants, waters and picks a tile from here. Inside an action the farm is the acting seat's; elsewhere pass `seatFarm(farm, slot)`. */
@@ -24,7 +24,7 @@ export function ripeInReach({ farm }: World, player: Player, pointed: number | n
   return nearest(player, ripe)?.index ?? null;
 }
 
-/** The tile and the ripe crops of its kind beside it in its plot row, if they make a row; else the tile alone. */
+/** The tile and the ripe crops of its kind beside it in its plot row, if they make a row; else the tile alone. With Short rows, two are one. The farm is the picker's seat's. */
 export function rowOf(world: World, tile: number): readonly number[] {
   const { tiles } = world.farm;
   const crop = tiles[tile]?.crop;
@@ -35,7 +35,8 @@ export function rowOf(world: World, tile: number): readonly number[] {
   };
   const run = Array.from({ length: PLOT_COLUMNS }, (_, offset) => start + offset).filter(same);
   const linked = run.filter((index) => Array.from({ length: Math.abs(index - tile) + 1 }, (_, step) => Math.min(index, tile) + step).every(same));
-  return linked.length >= ROW_LENGTH ? linked : [tile];
+  const least = bodyIn(world.farm).knacks.shortRows ? SKILLS.knacks.shortRows.crops : ROW_LENGTH;
+  return linked.length >= least ? linked : [tile];
 }
 
 /** One ripe tile comes up. `note` is its place in the picker's streak. */

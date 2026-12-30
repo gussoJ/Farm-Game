@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter, tileCenter } from "../../../shared/field";
+import { EMPTY_TREE } from "../../../shared/skills";
 import { viewOf } from "../../../shared/snapshot";
 import { type Buildable, type Farm, NO_CROPS, type Player } from "../../../shared/state";
 import { canPickUp, canPlace } from "../../../shared/structures";
@@ -11,6 +12,8 @@ const free = squareAt({ x: -11.2, z: 6.3 }) ?? -1;
 const nextToIt = { x: squareCenter(free).x + 1.5, z: squareCenter(free).z };
 const soil = squareAt(tileCenter(0)) ?? -1;
 const stock = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 1 } };
+const trap = { gadgets: { glueTrap: 1, shellWall: 1 } };
+const trapper: Pick<Farm, "skills"> = { skills: [{ ...EMPTY_TREE, knacks: ["trapper"] }, EMPTY_TREE] };
 
 function note(item: Buildable, square: number, { farm = {}, self = {}, partner = {}, alone = false }: { farm?: Partial<Farm>; self?: Partial<Player>; partner?: Partial<Player>; alone?: boolean } = {}) {
   const full = testWorld({ farm: { ...stock, ...farm }, one: { ...nextToIt, ...self }, two: { x: 8, z: 8, ...partner } });
@@ -31,6 +34,10 @@ describe("with something to build in hand", () => {
     expect(note("wall", free, { farm: { structures } })).toMatchObject({ kind: "click", text: "Pick up the Scarecrow Turret" });
   });
 
+  test("tells a Trapper at night that a click lays the trap", () => {
+    expect(note("glueTrap", free, { farm: { phase: "night", ...trap, ...trapper } })).toMatchObject({ kind: "click", text: "Place the Glue Trap", left: 1 });
+  });
+
   test("warns that a damaged wall falls apart", () => {
     const structures = [aStructure({ square: free, hp: WALL.hp - 1 })];
     expect(note("wall", free, { farm: { structures } })).toMatchObject({ kind: "click", text: "Tear down the damaged wall. Nothing is left of it" });
@@ -47,6 +54,9 @@ describe("with something to build in hand", () => {
     ["nothing left", () => note("wall", free, { farm: { walls: 0 } }), "None left to place. Click one to move it"],
     ["a turret at night", () => note("turret", free, { farm: { phase: "night" } }), "Only walls can be moved at night"],
     ["without a partner", () => note("wall", free, { alone: true }), "Building waits for your partner"],
+    ["a glue trap at night", () => note("glueTrap", free, { farm: { phase: "night", ...trap } }), "Only walls can be moved at night"],
+    ["a Trapper's glue trap out of reach at night", () => note("glueTrap", free, { self: { x: 8, z: -2 }, farm: { phase: "night", ...trap, ...trapper } }), "Too far away. Walk closer"],
+    ["a shell wall out of reach at night", () => note("shellWall", free, { self: { x: 8, z: -2 }, farm: { phase: "night", ...trap } }), "Too far away. Walk closer"],
   ])("explains a click that does nothing: %s", (_, ask, text) => {
     expect(ask()).toMatchObject({ kind: "hint", text });
   });

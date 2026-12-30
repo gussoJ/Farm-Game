@@ -204,8 +204,10 @@ export const CROPS = {
   /** Wild: never sold, comes back by itself on the woodland's beds. */
   mushroom: { days: 2, byproduct: 2, seedPrice: 0 },
 } as const;
-/** Pours per full can. Each pour waters the tile pointed at and the one behind it. */
+/** Pours per full can. */
 export const CAN_USES = 10;
+/** Tiles in a line that one pour waters: the one pointed at and the one behind it. */
+export const POUR_TILES = 2;
 /** Carrot seeds on a new farm. */
 export const START_SEEDS = 12;
 /** Tomato seeds on a new farm, so carrots can be planted beside the neighbor they like from day 1. */

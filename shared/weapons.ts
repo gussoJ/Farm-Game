@@ -16,7 +16,7 @@ import {
   type World,
 } from "./state";
 import { blockedAlong } from "./shots";
-import { bodyIn } from "./skills";
+import { type Body, bodyIn } from "./skills";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TICK_HZ, TIMING } from "./tuning";
 import { fittedTo } from "./workshop";
 
@@ -74,9 +74,9 @@ function refitted(gun: Gun, weapon: Weapon, farm: Arsenal): Gun {
 export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const gun = madeGun(weapon, farm);
   if (!gun) return null;
-  const { poise, weak, ticksLess } = bodyIn(farm);
+  const { poise, weak, ticksLess, knacks } = bodyIn(farm);
   const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
-  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak };
+  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
 }
 
 /** The same in anyone's hands. */
@@ -190,8 +190,11 @@ function fired(player: Player, weapon: Weapon, gun: Gun, farm: Fittings): Player
   return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, knock };
 }
 
-const empower = (gun: Gun, player: Player): Gun =>
-  player.empowered > 0 ? { ...gun, damage: gun.damage * PERFECT.power, poise: (gun.poise ?? 0) * PERFECT.power } : gun;
+/** The shot after a perfect dodge does double, and with Sharp shot armor does not stop it. */
+function empower(gun: Gun, { empowered }: Player, own: Farm): Gun {
+  if (empowered <= 0) return gun;
+  return { ...gun, damage: gun.damage * PERFECT.power, poise: (gun.poise ?? 0) * PERFECT.power, ...(bodyIn(own).knacks.sharpShot && { armored: 1 }) };
+}
 
 interface Volley {
   readonly farm: Farm;
@@ -211,20 +214,23 @@ function fire(own: Farm, player: Player): Volley | null {
   return {
     farm: byproducts === own.byproducts ? own : { ...own, byproducts },
     player: fired({ ...player, tool: next }, weapon, gun, own),
-    shots: shotsFrom(own, player, weapon, empower(gun, player)),
+    shots: shotsFrom(own, player, weapon, empower(gun, player, own)),
     events: [...shotEvents(own, player, weapon), ...empty],
   };
 }
+
+/** Tumble load: the weapon in hand is made ready during a dodge. A spring stock's throw is no dodge. The client's own trigger asks this too. */
+export const loadsInDodge = ({ roll, thrown }: Pick<Player, "roll" | "thrown">, { knacks }: Pick<Body, "knacks">): boolean => knacks.tumbleLoad && roll > 0 && !thrown;
 
 export function pullTriggers(world: World, seconds: number): World {
   let { farm } = world;
   const shots: Shot[] = [];
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
-    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
-    const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
-    const empowered = Math.max(0, player.empowered - seconds);
     const own = seatFarm(farm, player.slot);
+    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
+    const cooldown = player.cooldown - seconds < READY || loadsInDodge(player, bodyIn(own)) ? 0 : player.cooldown - seconds;
+    const empowered = Math.max(0, player.empowered - seconds);
     const weapon = isWeapon(player.tool) ? handOver(player.tool, own.byproducts) : player.tool;
     // The dry click tells the player why the Seed Shooter is suddenly in their hands.
     if (weapon !== player.tool) events.push({ type: "empty", slot: player.slot });

@@ -105,6 +105,8 @@ export interface Struck {
   readonly poise: number;
   readonly weak: boolean;
   readonly armored: boolean;
+  /** It went whole through armor that stops other shots. Left out: it did not. */
+  readonly through?: boolean;
 }
 
 /** Bolts push harder than seeds. A grumpy turret's shot shoves as far as it says, and a hit that knows its place as far as that says. */
@@ -192,7 +194,8 @@ const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen
 /** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
 function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
   const { damage, poise, spot } = weigh(farm, "beetle", beetle, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const isThrough = spot === "plain" && beetleSpot(beetle, blow.angle) === "armor";
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(isThrough && { through: true }) };
   const hp = beetle.hp - damage;
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
   const moved = provoked(farm, { ...beetle, hp, slowed: Math.max(beetle.slowed, blow.gun.slowSeconds) }, blow.slot);
@@ -229,12 +232,13 @@ export function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(en
   return { ...farm, slugs: mapChanged(slugs, each("slug")), crows: mapChanged(crows, each("crow")), beetles: mapChanged(beetles, each("beetle")), spitters: mapChanged(spitters, each("spitter")) };
 }
 
-/** What a barbed bolt or a marker seed leaves on the enemy, if it lived. */
+/** What a barbed bolt, a marker seed or a Spotter's hit on a weak point leaves on the enemy, if it lived. */
 function wounded(struck: Struck, id: number, { gun, slot }: Blow): Struck {
-  if (!gun.bleeds && !gun.marks) return struck;
+  const marks = gun.marks === true || (gun.spots === true && struck.weak);
+  if (!gun.bleeds && !marks) return struck;
   const events: GameEvent[] = [];
   const farm = withEnemy(struck.farm, id, (enemy, kind) => {
-    const left = afflict(struck.farm, kind, enemy, gun, slot);
+    const left = afflict(struck.farm, kind, enemy, { ...gun, marks }, slot);
     events.push(...left.events);
     return left.enemy;
   });
