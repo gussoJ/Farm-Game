@@ -576,6 +576,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     reactPhase2,
     blunderbuss,
+    /** Tumble load: the weapon comes out of a dodge ready, and its barrel glints. */
+    loaded(slot: Slot): void {
+      muzzle(slot, barrel);
+      effects.twinkle(barrel);
+    },
 
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;

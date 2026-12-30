@@ -94,6 +94,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   /** The farm as the last message left it. */
   let viewBefore: View | null = null;
   let toolBefore: Tool | null = null;
+  /** The dodge under way has loaded the weapon in hand. */
+  let isLoaded = false;
   /** When a dodge was last refused for want of stamina. */
   let tiredAt = -Infinity;
   const feels = createPain();
@@ -357,6 +359,11 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const pointing = controls.update(view, self, at, now);
     if (toolBefore !== null && pointing.tool !== toolBefore) audio.ui("switched");
     toolBefore = pointing.tool;
+    // Tumble load: heard while the dodge lasts, and the barrel glints as it ends.
+    if (pointing.loaded) audio.ui("reloaded");
+    isLoaded ||= pointing.loaded;
+    if (isLoaded && self.roll === 0) scene.loaded(self.slot);
+    isLoaded &&= self.roll > 0;
     if (feels(self.hp, seconds) && self.hp > 0) audio.ui("bitten");
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);

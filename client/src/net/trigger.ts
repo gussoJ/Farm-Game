@@ -25,6 +25,12 @@ export function createTrigger() {
     forget(): void {
       waiting = false;
     },
+    /** Makes the weapon ready now, as Tumble load does in a dodge. True if it was still being loaded. */
+    load(now: number): boolean {
+      const wasLoading = readyAt > now;
+      readyAt = -Infinity;
+      return wasLoading;
+    },
     /** Call once a frame. Returns true when a shot goes off. `canFire` is false while dodging, downed, out of ammo and so on. */
     frame(now: number, canFire: boolean, cooldown: number): boolean {
       if (!held && !waiting) return false;

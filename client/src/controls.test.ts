@@ -377,6 +377,35 @@ describe("on the farm", () => {
     expect(frame(1020).fired).toBe(true);
   });
 
+  const loaded = { ...armed, byproducts: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } };
+
+  test("with Tumble load a weapon still being loaded is ready when a dodge ends, and says once that the dodge loaded it", () => {
+    const { controls, frame, click } = play({}, loaded);
+    const skills = [{ ...EMPTY_TREE, knacks: ["tumbleLoad"] as const }, EMPTY_TREE] as const;
+    controls.pick("crossbow");
+    click();
+    expect(frame(1000, { skills }).fired).toBe(true);
+
+    expect([1100, 1120].map((now) => frame(now, { skills }, { roll: 3 }).loaded)).toEqual([true, false]);
+    vi.stubGlobal("performance", { now: () => 1130 });
+    click();
+    expect(frame(1140, { skills })).toMatchObject({ fired: true, loaded: false });
+  });
+
+  test("without it, or thrown back by a spring stock, the weapon goes on waiting after a dodge", () => {
+    const { controls, frame, click } = play({}, loaded);
+    controls.pick("crossbow");
+    click();
+    expect(frame(1000).fired).toBe(true);
+    expect(frame(1100, {}, { roll: 3 }).loaded).toBe(false);
+    const skills = [{ ...EMPTY_TREE, knacks: ["tumbleLoad"] as const }, EMPTY_TREE] as const;
+    expect(frame(1100, { skills }, { roll: 3, thrown: true }).loaded).toBe(false);
+
+    vi.stubGlobal("performance", { now: () => 1130 });
+    click();
+    expect(frame(1140).fired).toBe(false);
+  });
+
   test("a click waiting for a dodge to end is dropped by switching weapons, as the server drops it", () => {
     const { controls, frame, click } = play();
     controls.pick("crossbow");

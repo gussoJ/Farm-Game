@@ -16,7 +16,7 @@ import {
   type World,
 } from "./state";
 import { blockedAlong } from "./shots";
-import { bodyIn } from "./skills";
+import { type Body, bodyIn } from "./skills";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TICK_HZ, TIMING } from "./tuning";
 import { fittedTo } from "./workshop";
 
@@ -216,15 +216,18 @@ function fire(own: Farm, player: Player): Volley | null {
   };
 }
 
+/** Tumble load: the weapon in hand is made ready during a dodge. A spring stock's throw is no dodge. The client's own trigger asks this too. */
+export const loadsInDodge = ({ roll, thrown }: Pick<Player, "roll" | "thrown">, { knacks }: Pick<Body, "knacks">): boolean => knacks.tumbleLoad && roll > 0 && !thrown;
+
 export function pullTriggers(world: World, seconds: number): World {
   let { farm } = world;
   const shots: Shot[] = [];
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
-    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
-    const cooldown = player.cooldown - seconds < READY ? 0 : player.cooldown - seconds;
-    const empowered = Math.max(0, player.empowered - seconds);
     const own = seatFarm(farm, player.slot);
+    // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
+    const cooldown = player.cooldown - seconds < READY || loadsInDodge(player, bodyIn(own)) ? 0 : player.cooldown - seconds;
+    const empowered = Math.max(0, player.empowered - seconds);
     const weapon = isWeapon(player.tool) ? handOver(player.tool, own.byproducts) : player.tool;
     // The dry click tells the player why the Seed Shooter is suddenly in their hands.
     if (weapon !== player.tool) events.push({ type: "empty", slot: player.slot });

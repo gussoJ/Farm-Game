@@ -2,6 +2,7 @@ import { type Action, type Interaction, interactionFor } from "../../shared/acti
 import { isAtWorkbench } from "../../shared/crafting";
 import { squareAt, tileAt, tileCenter } from "../../shared/field";
 import { ripeInReach } from "../../shared/harvest";
+import { bodyIn } from "../../shared/skills";
 import type { View } from "../../shared/snapshot";
 import {
   type BlueprintId,
@@ -18,7 +19,7 @@ import {
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
 import { AIM_HZ, PLAYER_SLOTS, TICK_HZ } from "../../shared/tuning";
-import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
+import { ammoFor, gunOf, handOver, isWeapon, loadsInDodge } from "../../shared/weapons";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { worldOf, wouldWork } from "./net/farmClient";
 import { isOnButton, isTyping } from "./input";
@@ -83,6 +84,8 @@ export interface Pointing {
   readonly build: BuildSpot | null;
   /** The player's own shot went off this frame, as the server will fire it too. */
   readonly fired: boolean;
+  /** Tumble load: the dodge that just began loaded the weapon in hand, which had some waiting left. */
+  readonly loaded: boolean;
 }
 
 /** A weapon's two specials, and the one being looked at: looking is one step and taking another, so nothing is taken by accident. */
@@ -410,6 +413,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       if (thorn && pressed && thorn.click === "place") send({ type: "sowThorn", square: thorn.square });
       if (built && working) useBuildSpot(built, pressed, now);
       let fired = false;
+      const loaded = loadsInDodge(self, bodyIn(view)) && trigger.load(now) && isWeapon(tool);
       if (isWeapon(tool)) {
         // Pulled before the server knows the new weapon, the trigger would be let go by it: kept for the frame it is told.
         if (working && toolDue) clicked ||= pressed;
@@ -464,7 +468,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const target = use ?? (canCraft ? ({ kind: "craft" } as const) : null);
       // While a special is owed, E is its sign's button's: the bench says nothing of crafting.
       const prompt = now < tooFarUntil ? TOO_FAR : owed ? null : promptFor(view, self, interact.tile, dish, craft);
-      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, choice, build, prompt, fired };
+      return { aim, angle, tool, crop, recipe, highlight, hovered, target, craft, choice, build, prompt, fired, loaded };
     },
   };
 }
