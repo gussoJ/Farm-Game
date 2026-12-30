@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { stepWorld } from "../../shared/simulation";
-import { seatFarm, type World } from "../../shared/state";
+import { distance, seatFarm, type World } from "../../shared/state";
 import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { PLAYER_MAX_HP, PLAYER_SLOTS, SLUG, TICK_HZ } from "../../shared/tuning";
 import { owedChoices } from "../../shared/workshop";
 import { act, newAgent, nightWorld, playNight } from "./headless";
-import { SKILLS } from "./options";
+import { type SkillLevel, SKILLS } from "./options";
 
 describe("the play script's pair without a browser", () => {
   it("comes to a night of round 8 with a full field and the free special of every weapon it made to level 2", () => {
@@ -31,6 +31,14 @@ describe("the play script's pair without a browser", () => {
     expect((await playNight(8, 1, "average")).walls).toBeGreaterThanOrEqual(3);
   });
 
+  it("counts the crops trampled when both are down, apart and in the sum", async () => {
+    // Late rounds, which put a clumsy pair on the ground together more often than not.
+    const nights = [await playNight(17, 3, "clumsy"), await playNight(18, 1, "clumsy"), await playNight(18, 3, "clumsy")];
+
+    expect(nights.some(({ trampled }) => trampled > 0)).toBe(true);
+    for (const { crops, trampled } of nights) expect(crops).toBeGreaterThanOrEqual(trampled);
+  });
+
   /** A slug rearing up at the first player from two meters, in a night that brings nothing else. */
   const rearing = (): World => testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ x: 2, z: 0, act: "windup", angle: Math.PI, lunges: true })] }, one: { x: 0, z: 0 }, two: { x: 20, z: 20 } });
 
@@ -48,5 +56,26 @@ describe("the play script's pair without a browser", () => {
 
   it("is hit by a lunge it does not notice", async () => {
     expect(await healthAfter(0)).toBe(PLAYER_MAX_HP - SLUG.lungeDamage);
+  });
+
+  /** How far the first player walks in two seconds of shooting at a slug that stays where it is. */
+  async function walkedShooting(level: SkillLevel): Promise<number> {
+    const agent = newAgent(0, SKILLS[level], () => 0.5);
+    let world: World = testWorld({ farm: { ...QUIET_NIGHT, slugs: [aSlug({ x: 6, z: 0, hp: 10_000, act: "eat" })] }, one: { x: 0, z: 0, tool: "shooter" }, two: { x: 20, z: 20 } });
+    let meters = 0;
+    let shots = 0;
+    for (let tick = 0; tick < 2 * TICK_HZ; tick += 1) {
+      const before = playerIn(world, 0);
+      world = stepWorld({ ...(await act(world, agent, tick)), events: [] }, 1 / TICK_HZ);
+      meters += distance(before, playerIn(world, 0));
+      shots += world.events.filter(({ type }) => type === "shot").length;
+    }
+    expect(shots).toBeGreaterThan(2);
+    return meters;
+  }
+
+  it("keeps an average player walking while it shoots, and a clumsy one standing", async () => {
+    expect(await walkedShooting("average")).toBeGreaterThan(5);
+    expect(await walkedShooting("clumsy")).toBeLessThan(0.5);
   });
 });

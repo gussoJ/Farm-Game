@@ -33,8 +33,8 @@ export const HIT = {
   knockShare: 0.5,
   /** Less knockback left than this, in meters, is pushed at once. */
   knockEnd: 0.03,
-  /** Ticks after a hit in which nothing else can hit. Half a second. */
-  safeTicks: 10,
+  /** Ticks after a hit in which nothing else can hit. 0.3 seconds. A longer attack still hits only once: past.ts. */
+  safeTicks: 6,
 } as const;
 /** Lag compensation: how many ticks late a player sees enemies. */
 export const LAG = {
@@ -673,7 +673,7 @@ export const FINISH = {
   /** Seconds nothing can hurt the player who strikes it. */
   seconds: 0.4,
   /** Health the player gets back. */
-  hp: 10,
+  hp: 5,
   /** Stamina the player gets back. */
   stamina: 25,
   /** Ammo for each crafted weapon the farm owns. */
@@ -742,8 +742,8 @@ export const SLUG = {
   lungeSeconds: 0.35,
   /** Reach of a lunge around the slug, in meters. */
   lungeRadius: 0.6,
-  /** Health a lunge takes from a player. */
-  lungeDamage: 45,
+  /** Health a lunge takes from a player. From 50 on, two put a fresh player down. */
+  lungeDamage: 55,
   /** Health a lunge takes from a wall. */
   wallDamage: 16,
   /** Seconds it lies flat after a lunge. The time to punish it. */
@@ -819,7 +819,7 @@ export const CROW = {
   diveSpeed: 10,
   /** Reach of the dive's low end around the crow, in meters, and the health it takes from whoever stands there. */
   diveRadius: 0.7,
-  diveDamage: 25,
+  diveDamage: 30,
   /** Seconds at the end of the dive when it is low enough to hurt. */
   diveLowSeconds: 0.35,
   /** Seconds it pecks before it has the crop out of the ground. */

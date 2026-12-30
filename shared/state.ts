@@ -841,8 +841,16 @@ export interface World {
   readonly events: readonly GameEvent[];
   /** The last few ticks, newest first, for judging fairly what each player saw. Never saved or sent. See past.ts. */
   readonly past?: readonly Moment[];
+  /** Who was hit by whose attack, for as long as that attack goes on, so it never hits them twice. Never saved or sent. See past.ts. */
+  readonly struck?: readonly Struck[];
   /** Each player's last few ticks, newest first, so a move that arrived late can start when it really began. See movement.ts. */
   readonly trail?: readonly (readonly Player[])[];
+}
+
+/** An enemy's attack that has hit this player already. */
+export interface Struck {
+  readonly slot: Slot;
+  readonly by: number;
 }
 
 /** One tick as players will see it a moment later. */

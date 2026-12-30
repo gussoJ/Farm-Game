@@ -1,20 +1,25 @@
 // The play script's pair without a browser: its night jobs, its dodges and its skill levels, played tick by tick on the
-// shared rules, so twenty rounds on many farms take a minute. Its eyes keep looking while its hands shoot, as a person's do.
+// shared rules, so twenty rounds on many farms take minutes. Its eyes keep looking while its hands shoot, as a person's do,
+// and an average or good player walks round what hunts it with the trigger down. A clumsy one stands still to shoot.
 // It comes to every dusk with the farm an average pair has by that round, and puts up its walls as the play script does.
+// What a person does that this player does not: sprint out of a crowd, put a wall or an oak between, lead pests to a turret or to
+// the partner, stay close to the partner, break off shooting to kick a stunned pest (it gets there too late), and tire, panic or
+// lose sight of a pest in the dark.
 import { type Action, applyAction } from "../../shared/actions";
+import { gone } from "../../shared/counting";
 import { routeTo } from "../../shared/route";
 import { planNight } from "../../shared/nights";
 import { stepWorld } from "../../shared/simulation";
-import { viewOf } from "../../shared/snapshot";
+import { type View, viewOf } from "../../shared/snapshot";
 import { distance, type GameEvent, type MoveInput, newFarm, newPlayer, type NightKind, type Player, type Point, seatFarm, type Slot, type World } from "../../shared/state";
 import { PLAYER_SLOTS, TICK_HZ, WORKBENCH } from "../../shared/tuning";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { squareAt } from "../../shared/world";
 import { gearedFor } from "../../server/src/dev";
-import { escape } from "./danger";
+import { type Attack, createWatch, wayOutOf } from "./danger";
 import type { Hands } from "./hands";
-import { duskJob, nightJob, waitSpot } from "./night";
-import { createDice, type Skill, type SkillLevel, SKILLS } from "./options";
+import { duskJob, nightJob, strafe, waitSpot } from "./night";
+import { createDice, type Skill, type SkillLevel, SKILLS, SWEEP_SECONDS, TURNS } from "./options";
 
 /** Ticks between two looks for danger: the play script's tenth of a second. */
 const LOOK_TICKS = 2;
@@ -26,6 +31,8 @@ const ROLL_STAMINA = 30;
 const AIM_TICKS = 3;
 const TOOL_TICKS = 5;
 const REST_TICKS = 4;
+/** Ticks between two corrections of the aim and the way walked while holding the trigger. */
+const TRACK_TICKS = 4;
 /** How long a key is held when the job does not say, in ms. */
 const KEY_MS = 60;
 /** Ticks between two looks for work when there is none. */
@@ -46,7 +53,7 @@ const STILL: MoveInput = { x: 0, z: 0 };
 /** Something an agent has decided to do at a later tick. */
 interface Planned {
   readonly at: number;
-  readonly make: () => Action;
+  readonly make: (now: World) => readonly Action[];
 }
 
 /** One simulated player. Its fields change as it plays, like the play script's own notes. */
@@ -54,6 +61,11 @@ export interface Agent {
   readonly slot: Slot;
   readonly skill: Skill;
   readonly dice: () => number;
+  /** Its eye for danger, and the attacks it knew of at the last look. */
+  readonly watch: ReturnType<typeof createWatch>;
+  known: readonly Attack[];
+  /** Which way round it walks while shooting. */
+  side: 1 | -1;
   seq: number;
   /** The tick from which the hands may start something new. */
   free: number;
@@ -73,9 +85,11 @@ export interface NightResult {
   readonly planted: number;
   /** Walls standing when night fell. */
   readonly walls: number;
-  /** Crops eaten or carried off. */
+  /** Crops eaten, carried off or trampled, as the morning's report has them. */
   readonly crops: number;
-  /** Health both players lost, added up. */
+  /** Those of them trampled because both were down. */
+  readonly trampled: number;
+  /** Health both players lost, added up blow by blow as in the play script's log: a blow that downs someone counts in full. */
   readonly health: number;
   /** Times a player went down. */
   readonly downs: number;
@@ -87,7 +101,7 @@ const axis = (gap: number) => (Math.abs(gap) < 0.25 ? 0 : gap > 0 ? 1 : -1);
 const toward = (from: Point, to: Point): MoveInput => ({ x: axis(to.x - from.x), z: axis(to.z - from.z) });
 const reaction = ({ skill, dice }: Agent) => ticksOf(skill.reaction[0] + dice() * (skill.reaction[1] - skill.reaction[0]));
 
-export const newAgent = (slot: Slot, skill: Skill, dice: () => number): Agent => ({ slot, skill, dice, seq: 1, free: 0, dodged: 0, job: "", planned: [], walls: new Map() });
+export const newAgent = (slot: Slot, skill: Skill, dice: () => number): Agent => ({ slot, skill, dice, watch: createWatch(skill, dice), known: [], side: 1, seq: 1, free: 0, dodged: 0, job: "", planned: [], walls: new Map() });
 
 /** A step or a roll, numbered when it is made so later ones always count higher. */
 function step(agent: Agent, way: MoveInput, roll = false): Action {
@@ -112,16 +126,41 @@ export function nightWorld(day: number, seed: number): World {
   return withSpecials({ farm, players, shots: [], events: [] });
 }
 
-/** Sees what is about to hit and plans the step or roll out of it, after a reaction. The hands wait until it is done. */
-function watch(world: World, agent: Agent, me: Player, tick: number): void {
-  if (tick % LOOK_TICKS !== 0 || tick < agent.dodged) return;
-  const way = escape(viewOf(world, tick), me);
-  if (!way || agent.dice() > agent.skill.notices) return;
-  const wait = reaction(agent);
+/** Looks for danger, and steps or rolls out of what it knows is about to hit. The hands wait until that is done. */
+function watch(world: World, agent: Agent, me: Player, tick: number): World {
+  if (tick % LOOK_TICKS !== 0) return world;
+  agent.known = agent.watch(viewOf(world, tick));
+  const way = wayOutOf(agent.known, me);
+  if (!way || tick < agent.dodged) return world;
   const rolls = agent.dice() < agent.skill.rolls && me.stamina > ROLL_STAMINA;
-  agent.planned.push({ at: tick + wait, make: () => step(agent, way, rolls) }, { at: tick + wait + DODGE_TICKS, make: () => step(agent, STILL) });
-  agent.dodged = tick + wait + DODGE_TICKS + 1;
+  agent.planned.push({ at: tick + DODGE_TICKS, make: () => [step(agent, STILL)] });
+  agent.dodged = tick + DODGE_TICKS + 1;
   agent.free = Math.max(agent.free, agent.dodged);
+  return applyAction(world, agent.slot, step(agent, way, rolls));
+}
+
+function aimAt({ skill, dice }: Agent, me: Player, spot: Point): Action {
+  const spread = () => (dice() + dice() + dice() - 1.5) * skill.aimError;
+  const at = { x: spot.x + spread(), z: spot.z + spread() };
+  return { type: "aim", angle: Math.atan2(at.z - me.z, at.x - me.x), distance: distance(me, at) };
+}
+
+/** Something to keep the aim on, for as long as it is there. */
+type Follow = (view: View) => Point | undefined;
+
+/** A moving player with the trigger down: goes round what hunts them with the aim on `follow`, until it is gone or `left` ticks are over. */
+function sweep(world: World, agent: Agent, tick: number, left: number, follow: Follow): readonly Action[] {
+  const view = viewOf(world, tick);
+  const me = world.players.find(({ slot }) => slot === agent.slot);
+  const spot = follow(view);
+  if (!me || me.hp === 0 || !spot || left <= 0) {
+    agent.free = Math.max(tick + REST_TICKS, agent.dodged);
+    return [{ type: "shoot", down: false }];
+  }
+  const at = tick + TRACK_TICKS;
+  agent.planned.push({ at, make: (then) => sweep(then, agent, at, left - TRACK_TICKS, follow) });
+  const isDodging = tick < agent.dodged;
+  return [aimAt(agent, me, spot), ...(isDodging ? [] : [step(agent, strafe(view, me, spot, agent.side, agent.known))])];
 }
 
 /** The play script's hands on the rules: a tool is in hand at once, a shot or a key is pressed now and let go later. */
@@ -132,11 +171,11 @@ function handsOn(start: World, agent: Agent, tick: number) {
     world = applyAction(world, agent.slot, action);
   };
   const mine = () => world.players.find(({ slot }) => slot === agent.slot);
-  const later = (ticks: number, action: Action) => agent.planned.push({ at: tick + ticks, make: () => action });
-  const spread = () => (agent.dice() + agent.dice() + agent.dice() - 1.5) * agent.skill.aimError;
+  const later = (ticks: number, action: Action) => agent.planned.push({ at: tick + ticks, make: () => [action] });
   const nothing = () => Promise.resolve();
   const hands: Hands = {
-    reaction: nothing, stop: nothing, walk: nothing, aim: nothing,
+    reaction: nothing, stop: nothing, walk: nothing, aim: nothing, rest: nothing,
+    danger: () => null,
     walkTo: () => Promise.resolve(false),
     choose: () => Promise.resolve(false),
     checkBlocked: () => undefined,
@@ -154,12 +193,18 @@ function handsOn(start: World, agent: Agent, tick: number) {
       }
       return Promise.resolve(mine()?.tool === tool);
     },
-    fire: (spot, holdMs) => {
+    fire: (spot, holdMs, follow) => {
       const me = mine();
       if (!me) return nothing();
-      const at = { x: spot.x + spread(), z: spot.z + spread() };
-      send({ type: "aim", angle: Math.atan2(at.z - me.z, at.x - me.x), distance: distance(me, at) });
       later(AIM_TICKS, { type: "shoot", down: true });
+      if (agent.skill.strafes && follow) {
+        if (agent.dice() < TURNS) agent.side = agent.side === 1 ? -1 : 1;
+        const ticks = AIM_TICKS + ticksOf(SWEEP_SECONDS);
+        sweep(world, agent, tick, ticks, follow).forEach(send);
+        busy += ticks + TRACK_TICKS;
+        return nothing();
+      }
+      send(aimAt(agent, me, spot));
       later(AIM_TICKS + ticksOf(holdMs / 1000), { type: "shoot", down: false });
       busy += AIM_TICKS + ticksOf(holdMs / 1000);
       return nothing();
@@ -210,14 +255,12 @@ async function work(world: World, agent: Agent, me: Player, tick: number): Promi
 export async function act(world: World, agent: Agent, tick: number): Promise<World> {
   const due = agent.planned.filter(({ at }) => at <= tick);
   agent.planned = agent.planned.filter(({ at }) => at > tick);
-  const now = due.reduce((each, { make }) => applyAction(each, agent.slot, make()), world);
-  const me = now.players.find(({ slot }) => slot === agent.slot);
-  if (!me || me.hp === 0) return now;
-  watch(now, agent, me, tick);
+  const done = due.reduce((each, { make }) => make(each).reduce((next, action) => applyAction(next, agent.slot, action), each), world);
+  const me = done.players.find(({ slot }) => slot === agent.slot);
+  if (!me || me.hp === 0) return done;
+  const now = watch(done, agent, me, tick);
   return tick >= agent.free ? work(now, agent, me, tick) : now;
 }
-
-const count = (events: readonly GameEvent[], ...types: readonly GameEvent["type"][]) => events.filter(({ type }) => types.includes(type)).length;
 
 /** One whole night of round `day` on farm `seed`, fought by two players of this skill. */
 export async function playNight(day: number, seed: number, level: SkillLevel): Promise<NightResult> {
@@ -241,5 +284,5 @@ export async function playNight(day: number, seed: number, level: SkillLevel): P
     seen.push(...world.events);
   }
   const health = seen.reduce((sum, event) => sum + (event.type === "hurt" ? event.damage : 0), 0);
-  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: count(seen, "eaten", "escaped"), health, downs: count(seen, "downed"), seconds: (tick - began) / TICK_HZ };
+  return { day, kind: night?.kind ?? "swarm", elite: night?.elite !== undefined, planted, walls, crops: gone(world.farm), trampled: world.farm.report.trampled, health, downs: seen.filter(({ type }) => type === "downed").length, seconds: (tick - began) / TICK_HZ };
 }

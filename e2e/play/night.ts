@@ -1,9 +1,12 @@
 // What the player does at dusk and at night: walls at the ways in, then the most urgent enemy.
 import type { View } from "../../shared/snapshot";
-import { distance, type EnemyKind, nearest, type Player, type Point, type Weapon } from "../../shared/state";
+import { isInside } from "../../shared/movement";
+import { distance, type EnemyKind, type MoveInput, nearest, type Player, type Point, type Weapon } from "../../shared/state";
+import { solidsOf } from "../../shared/structures";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
-import { clampToOpen, entranceById, isBuildableGround, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, REVIVE_REACH, REVIVE_SECONDS } from "../../shared/tuning";
+import { clampToOpen, entranceById, isBuildableGround, isOpen, squareAt, squareCenter, type EntranceId } from "../../shared/world";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { type Attack, wayOutOf } from "./danger";
 import type { Job } from "./day";
 
 /** How far inside a way in the player waits, and builds, in meters. */
@@ -13,6 +16,10 @@ const WALLS_PER_WAY = 3;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
+/** A player who keeps moving backs off from a hunter closer than this, in meters: where a slug rears up for a lunge. */
+const KEEP_AWAY = SLUG.reach;
+/** How far ahead it looks for something in its way, in meters. */
+const LOOK_AHEAD = 0.8;
 /** How far in from a wall's square the player stands to build it, in meters: in reach with half a meter to spare, and off the square it would block. */
 const BUILD_FROM = 2;
 
@@ -67,7 +74,7 @@ export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => b
 function enemiesOf(view: View): readonly Enemy[] {
   return [
     ...view.slugs.filter(({ full }) => !full).map((each) => ({ ...each, kind: "slug" as const })),
-    ...view.crows.filter(({ full }) => !full).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
+    ...view.crows.filter(({ full, loot }) => !full || loot !== null).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
     ...view.beetles.map((each) => ({ ...each, kind: "beetle" as const })),
     ...view.spitters.map((each) => ({ ...each, kind: "spitter" as const })),
   ];
@@ -107,6 +114,31 @@ function standFor(me: Player, enemy: Point, range: number): Point {
   return clampToOpen({ x: me.x + (enemy.x - me.x) * share, z: me.z + (enemy.z - me.z) * share });
 }
 
+/** The closest of the eight ways a player can walk. */
+const eighth = ({ x, z }: Point): MoveInput => {
+  const axis = (value: number) => (Math.abs(value) < 0.38 ? 0 : value > 0 ? 1 : -1);
+  return { x: axis(x), z: axis(z) };
+};
+
+/**
+ * The keys held while shooting: round whatever hunts this player, backing off when it is close, and out of the attacks they
+ * know of. `side`: which way round, 1 or -1, unless something is in the way.
+ */
+export function strafe(view: View, me: Player, target: Point, side: 1 | -1, known: readonly Attack[]): MoveInput {
+  const from = nearest(me, enemiesOf(view).filter(({ foe }) => foe === me.slot)) ?? target;
+  const gap = distance(me, from) || 1;
+  const away = { x: (me.x - from.x) / gap, z: (me.z - from.z) / gap };
+  const back = gap < KEEP_AWAY ? 1 : 0;
+  const solids = solidsOf(view);
+  const isFree = ({ x, z }: MoveInput) => {
+    const ahead = { x: me.x + x * LOOK_AHEAD, z: me.z + z * LOOK_AHEAD };
+    return isOpen(ahead) && !solids.some((box) => isInside(ahead, box, PLAYER_RADIUS)) && !wayOutOf(known, ahead);
+  };
+  const round = [side, -side].map((each) => eighth({ x: away.x * back - away.z * each, z: away.z * back + away.x * each }));
+  // Cornered on both sides: back to the middle of the farm.
+  return round.find(isFree) ?? eighth({ x: -me.x / 10, z: -me.z / 10 });
+}
+
 /** E is held this much longer than a revive takes, in milliseconds, since letting go early starts it over. */
 const REVIVE_SPARE_MS = 300;
 
@@ -128,7 +160,7 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
     near: 0.8,
     act: async (hands, now) => {
       const still = find(now, target);
-      if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350);
+      if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350, (later) => find(later, target));
     },
   };
 }

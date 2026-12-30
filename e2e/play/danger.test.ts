@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { View } from "../../shared/snapshot";
-import { escape } from "./danger";
+import { aSlug } from "../../shared/testWorld";
+import { LEAP, TICK_HZ } from "../../shared/tuning";
+import { createWatch, escape, wayOutOf } from "./danger";
+import { SKILLS } from "./options";
 
 const view = (more: Partial<View>) => ({ slugs: [], crows: [], beetles: [], lobs: [], ...more }) as unknown as View;
 
@@ -23,5 +26,53 @@ describe("play dangers", () => {
     const beetles = [{ id: 1, x: 0, z: 0, act: "raise", angle: 0 }];
 
     expect(escape(view({ beetles } as unknown as Partial<View>), { x: 0, z: 1.5 })).toEqual({ x: 0, z: 1 });
+  });
+
+  it("sees a bold slug's leap over its whole length, not only a lunge's", () => {
+    const slugs = [aSlug({ x: 0, z: 0, act: "windup", angle: 0, temper: "bold" })];
+
+    expect(escape(view({ slugs }), { x: LEAP.meters, z: 0.2 })).toEqual({ x: 0, z: 1 });
+  });
+});
+
+describe("a player's eye for danger", () => {
+  const SELF = { x: 2, z: 0.2 };
+  const rearing = (tick: number, id = 1) => view({ tick, slugs: [aSlug({ id, x: 0, z: 0, act: "windup", angle: 0 })] });
+  const skill = { ...SKILLS.average, notices: 0.8 };
+  /** The ticks of a windup at which this player knows of it. */
+  const knownAt = (dice: () => number, ticks = 14) => {
+    const watch = createWatch(skill, dice);
+    return Array.from({ length: ticks }, (_, tick) => tick).filter((tick) => wayOutOf(watch(rearing(tick)), SELF));
+  };
+
+  it("knows of an attack a reaction after it was first seen", () => {
+    expect(knownAt(() => 0)[0]).toBe(skill.reaction[0] * TICK_HZ);
+  });
+
+  it("misses an attack once and for all, however often it looks", () => {
+    const rolls = [0.9, 0, 0, 0, 0, 0, 0];
+
+    expect(knownAt(() => rolls.shift() ?? 0)).toEqual([]);
+  });
+
+  it("gives the same enemy's next attack a new chance", () => {
+    const rolls = [0.9, 0, 0, 0];
+    const watch = createWatch(skill, () => rolls.shift() ?? 0);
+    watch(rearing(0));
+
+    watch(rearing(100));
+
+    expect(watch(rearing(108))).toHaveLength(1);
+  });
+
+  it("watches an attack meant for someone else, so nobody walks into it", () => {
+    const watch = createWatch(skill, () => 0);
+    const elsewhere = { x: 2, z: 5 };
+    watch(rearing(0));
+
+    const known = watch(rearing(8));
+
+    expect(wayOutOf(known, elsewhere)).toBeNull();
+    expect(wayOutOf(known, SELF)).not.toBeNull();
   });
 });
