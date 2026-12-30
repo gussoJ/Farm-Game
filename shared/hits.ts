@@ -53,7 +53,7 @@ const SPOTS: { readonly [Kind in EnemyKind]: (enemy: Poised, angle: number) => S
 };
 
 /** How much of a blow gets through where it lands. */
-const shareAt = (spot: Spot, gun: Gun): number => (spot === "weak" ? WEAK_DAMAGE : spot === "armor" ? (gun.armored ?? 1) : 1);
+const shareAt = (spot: Spot, gun: Gun): number => (spot === "weak" ? (gun.weak ?? WEAK_DAMAGE) :spot === "armor" ? (gun.armored ?? 1) : 1);
 
 interface Weighed {
   readonly damage: number;

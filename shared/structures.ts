@@ -1,5 +1,6 @@
 import { squareCenter } from "./field";
 import { type Box, isInside } from "./movement";
+import { bodyIn } from "./skills";
 import {
   type Buildable,
   distance,
@@ -169,7 +170,7 @@ export function stepRepairs(world: World, seconds: number): World {
     if (!wall || player.hp === 0 || own.byproducts.pumpkin < cost || !canRepair(wall, player)) return { ...player, repairing: null };
     const progress = before + seconds;
     if (progress < WALL.repairSeconds) return { ...player, repairing: { wall: id, seconds: progress } };
-    const mended = { ...wall, hp: Math.min(fullHp(wall), wall.hp + WALL.repairHp) };
+    const mended = { ...wall, hp: Math.min(fullHp(wall), wall.hp + bodyIn(own).mend) };
     const spent = { ...own, byproducts: { ...own.byproducts, pumpkin: own.byproducts.pumpkin - cost } };
     farm = { ...seatFarm(spent, player.slot), structures: farm.structures.map((each) => (each === wall ? mended : each)) };
     events.push({ type: "repaired", slot: player.slot, square: wall.square });

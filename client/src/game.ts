@@ -3,6 +3,7 @@ import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved, walkingSpeed } from "../../shared/movement";
+import { bodyIn } from "../../shared/skills";
 import { inStock, solidsOf } from "../../shared/structures";
 import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
 import { flightDistance, gunOf, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
@@ -337,7 +338,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
     walker.calm(isCalm(view));
-    walker.boots(view.outfit.worn.boots);
+    const body = bodyIn(view);
+    walker.body(body);
     const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, thrown, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge, and whether a spring stock threw it.
@@ -388,7 +390,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
-      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, view.outfit.worn.boots),
+      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, body),
       actors,
       slugs: view.slugs.map((slug) => ({ ...slug, ...spotOf(slug), slowed: slug.slowed > 0 })),
       crows: view.crows.map((crow) => ({ ...crow, ...spotOf(crow), slowed: crow.slowed > 0 })),

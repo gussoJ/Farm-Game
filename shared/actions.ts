@@ -3,12 +3,13 @@ import { craft } from "./crafting";
 import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
 import { doFarm, type FarmInteraction, farmInteraction, sow } from "./farming";
-import { isThirsty, tileCenter } from "./field";
-import { stopPicking } from "./harvest";
+import { isThirsty } from "./field";
+import { reachesTile, stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
 import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
+import { bodyIn } from "./skills";
 import {
   type Buildable,
   type DishId,
@@ -39,7 +40,7 @@ import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
 import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
+import { FINISH, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
@@ -103,13 +104,9 @@ function changePlayer(world: World, player: Player, change: Partial<Player>, ...
   return { ...world, players, events: [...world.events, ...events] };
 }
 
-function canReach(player: Player, tile: number): boolean {
-  return distance(player, tileCenter(tile)) <= TILE_REACH;
-}
-
 /** One pour waters the tile pointed at and the one behind it, seen from the player. */
 function water(world: World, player: Player, index: number): World {
-  if (player.water === 0 || !canReach(player, index)) return world;
+  if (player.water === 0 || !reachesTile(world.farm, player, index)) return world;
   const wetted = [index, tileBehind(player, index)].filter((each): each is number => each !== null && isThirsty(world.farm.tiles[each]));
   if (wetted.length === 0) return world;
   const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
@@ -144,9 +141,10 @@ function finish(world: World, player: Player, enemy: EnemyKind, id: number): Wor
   // A beetle with more health than the boot takes gets up again, and the book counts what this says.
   const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
   const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
+  const body = bodyIn(world.farm);
   const change = {
-    hp: Math.min(PLAYER_MAX_HP, player.hp + FINISH.hp),
-    stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
+    hp: Math.min(body.hp, player.hp + FINISH.hp),
+    stamina: Math.min(body.stamina, player.stamina + body.kickStamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
   const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);

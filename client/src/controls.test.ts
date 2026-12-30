@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { squareAt, squareCenter } from "../../shared/field";
+import { squareAt, squareCenter, tileCenter } from "../../shared/field";
+import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_OUTFIT, type Player } from "../../shared/state";
-import { playerIn, testWorld } from "../../shared/testWorld";
-import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
+import { bareFarm, playerIn, testWorld } from "../../shared/testWorld";
+import { CROPS, MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -99,6 +100,17 @@ describe("on the farm", () => {
     frame();
 
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "interact", down: true }));
+  });
+
+  test("the ripe crop pointed at comes before a nearer one as far off as Long arm reaches: 3 m, not 2.4", () => {
+    const [near, far] = [4, 5];
+    const tiles = bareFarm().tiles.map((tile, index) => (index === near || index === far ? { ...tile, crop: "carrot" as const, grown: CROPS.carrot.days } : tile));
+    const longArm = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, longArm: 4 } };
+    const { frame, point } = play({ x: tileCenter(far).x - 2.9, z: tileCenter(far).z }, { tiles });
+    point(tileCenter(far));
+
+    expect(frame().target).toEqual({ kind: "harvest", tile: near });
+    expect(frame(1000, { skills: [longArm, EMPTY_TREE] }).target).toEqual({ kind: "harvest", tile: far });
   });
 
   test("pressing 3 again moves on to the next weapon, and 4 takes out something to build", () => {

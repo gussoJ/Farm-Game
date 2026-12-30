@@ -1,8 +1,8 @@
 import { bleedOut, settleHits } from "./hits";
 import { flyShots } from "./shots";
-import { distance, type Farm, type GameEvent, mapChanged, type Player, seatFarm, type Slot, type World } from "./state";
+import { bodyOfSeat, distance, type Farm, type GameEvent, mapChanged, type Player, seatFarm, type Slot, type World } from "./state";
 import { stepRepairs } from "./structures";
-import { GEAR_EFFECTS, PLAYER_MAX_HP, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP } from "./tuning";
+import { GEAR_EFFECTS, REVIVE_REACH, REVIVE_SECONDS, REVIVED_HP } from "./tuning";
 import { fireTurrets } from "./turrets";
 import { pullTriggers } from "./weapons";
 import { wears } from "./workshop";
@@ -22,7 +22,7 @@ function revive(world: World, seconds: number): World {
     if (progress < reviveTime(seatFarm(world.farm, helper.slot))) return { ...player, revive: progress };
     events.push({ type: "revived", slot: player.slot });
     const extra = isMedic(world.farm, helper.slot) ? GEAR_EFFECTS.medic.extraHp : 0;
-    return { ...player, revive: 0, hp: Math.min(REVIVED_HP + extra, PLAYER_MAX_HP) };
+    return { ...player, revive: 0, hp: Math.min(REVIVED_HP + extra, bodyOfSeat(world.farm, player.slot).hp) };
   });
   return players === world.players ? world : { ...world, players, events: [...world.events, ...events] };
 }

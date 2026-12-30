@@ -1,6 +1,7 @@
 import { type Action, type Interaction, interactionFor } from "../../shared/actions";
 import { isAtWorkbench } from "../../shared/crafting";
-import { isReady, squareAt, tileAt, tileCenter } from "../../shared/field";
+import { squareAt, tileAt, tileCenter } from "../../shared/field";
+import { ripeInReach } from "../../shared/harvest";
 import type { View } from "../../shared/snapshot";
 import {
   type BlueprintId,
@@ -8,7 +9,6 @@ import {
   type CraftedWeapon,
   type DishId,
   distance,
-  nearest,
   type Player,
   type Point,
   type Recipe,
@@ -17,7 +17,7 @@ import {
   type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
-import { AIM_HZ, PLAYER_SLOTS, TICK_HZ, TILE_REACH } from "../../shared/tuning";
+import { AIM_HZ, PLAYER_SLOTS, TICK_HZ } from "../../shared/tuning";
 import { ammoFor, gunOf, handOver, isWeapon } from "../../shared/weapons";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { worldOf, wouldWork } from "./net/farmClient";
@@ -277,14 +277,6 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     send(use);
   }
 
-  /** The ripe crop the interact key should take: the one pointed at, or else the closest. */
-  function ripeTile(view: View, at: Point, hovered: number | null): number | null {
-    const ripe = view.tiles
-      .flatMap((tile, index) => (isReady(tile) ? [{ ...tileCenter(index), index }] : []))
-      .filter((each) => distance(at, each) <= TILE_REACH);
-    return (ripe.find(({ index }) => index === hovered) ?? nearest(at, ripe))?.index ?? null;
-  }
-
   /** What a click would do with the thing in hand, at the square under the pointer. */
   function buildSpot(view: View, self: Player, pointed: PointedAt): (BuildSpot & { readonly item: Buildable }) | null {
     const ground = pointed(0);
@@ -446,7 +438,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       if (wasChopping && !self.chopping) chosenDish = null;
       wasChopping = self.chopping !== null;
       dish = chosenDish ?? suggestDish(view);
-      const interact = { type: "interact", down: true, tile: ripeTile(view, at, hovered), dish } as const;
+      const interact = { type: "interact", down: true, tile: ripeInReach(worldOf(view), { ...self, ...at }, hovered), dish } as const;
       const offered = wouldWork(view, self, interact);
       if (interactWanted && offered) {
         send(interact);

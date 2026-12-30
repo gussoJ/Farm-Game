@@ -5,6 +5,7 @@ import { reviveTime } from "../../shared/combat";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { boardsOf, hasCropsFor } from "../../shared/kitchen";
 import { canBuyLand } from "../../shared/land";
+import { bodyIn } from "../../shared/skills";
 import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, type Find, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
@@ -56,9 +57,10 @@ export function isAtBoard(view: View, player: Player): boolean {
 }
 
 /** What it still takes to make the wall whole again. Each seed mends a bit of it. */
-function describeRepair({ structures, byproducts }: View, { repairing }: Player, id: number): Prompt {
+function describeRepair(view: View, { repairing }: Player, id: number): Prompt {
+  const { structures, byproducts } = view;
   const damage = WALL.hp - (structures.find((each) => each.id === id)?.hp ?? WALL.hp);
-  const seeds = Math.ceil(damage / WALL.repairHp);
+  const seeds = Math.ceil(damage / bodyIn(view).mend);
   return {
     text: `Mend the wall for ${seeds} pumpkin ${seeds === 1 ? "seed" : "seeds"}`,
     hold: true,

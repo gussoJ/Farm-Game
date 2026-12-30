@@ -1,4 +1,5 @@
-import { advance, type Boots, type Box, type Move, type Puddle, stepTick } from "../../../shared/movement";
+import { advance, type Box, type Move, type Puddle, stepTick } from "../../../shared/movement";
+import { type Body, USUAL_BODY } from "../../../shared/skills";
 import type { Player, Point, QueuedMove } from "../../../shared/state";
 import { TICK_HZ, TIMING } from "../../../shared/tuning";
 
@@ -33,14 +34,14 @@ function isOvertaken(server: Player, plans: readonly Move[]): boolean {
   return server.roll === 0 && server.queued.length === 0 && late > 0 && late <= TIMING.most;
 }
 
-/** What the ground and the feet do to every step: puddles, whether running is free, and the boots. */
+/** What the ground and the body do to every step: puddles, whether running is free, and what boots and skills make of the player. */
 interface Footing {
   readonly puddles: readonly Puddle[];
   readonly calm: boolean;
-  readonly boots: Boots;
+  readonly body: Body;
 }
 
-const advanceOn = (player: Player, ticks: number, solids: readonly Box[], { puddles, calm, boots }: Footing) => advance(player, ticks, solids, puddles, calm, boots);
+const advanceOn = (player: Player, ticks: number, solids: readonly Box[], { puddles, calm, body }: Footing) => advance(player, ticks, solids, puddles, calm, body);
 
 /** Goes on from `first` with a push added, for `more` ticks. */
 function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, solids: readonly Box[], split: number, footing: Footing) {
@@ -67,7 +68,7 @@ export function createPrediction(start: Player, startedAt: number) {
   let largest = 0;
   /** Our own shot's push, until the server's word carries it. */
   let kicked: { readonly by: Point; readonly at: number } | null = null;
-  let footing: Footing = { puddles: [], calm: false, boots: null };
+  let footing: Footing = { puddles: [], calm: false, body: USUAL_BODY };
 
   /** Plays everything from the server's word up to `now`. `left` is the part of a tick since the last whole one. */
   function replay(now: number, solids: readonly Box[]) {
@@ -85,7 +86,7 @@ export function createPrediction(start: Player, startedAt: number) {
 
   function draw(now: number, solids: readonly Box[]): Predicted {
     const { state, left } = replay(now, solids);
-    return { state, drawn: lerp(state, stepTick(state, solids, footing.puddles, footing.calm, footing.boots), left) };
+    return { state, drawn: lerp(state, stepTick(state, solids, footing.puddles, footing.calm, footing.body), left) };
   }
 
   return {
@@ -116,9 +117,9 @@ export function createPrediction(start: Player, startedAt: number) {
       footing = { ...footing, calm: now };
     },
 
-    /** The boots this seat wears, which the server walks and dodges with too. */
-    boots(now: Boots): void {
-      footing = { ...footing, boots: now };
+    /** What this seat's boots and skills make of the player, which the server walks and dodges with too. */
+    body(now: Body): void {
+      footing = { ...footing, body: now };
     },
 
     /** Takes the server's word. The drawing keeps its place and drifts to the new one. */

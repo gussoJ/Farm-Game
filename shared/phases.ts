@@ -6,7 +6,7 @@ import { dawnLand } from "./land";
 import { specialFor } from "./orders";
 import { growThorns } from "./plants";
 import { cleared, dawnTiles } from "./soil";
-import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
+import { bodyOfSeat, COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
   CROWS_FROM_DAY,
@@ -24,7 +24,6 @@ import {
   NIGHT_MIN_ENEMIES,
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
-  PLAYER_MAX_HP,
   SLUG,
 } from "./tuning";
 
@@ -119,7 +118,7 @@ export function endNight(world: World, cropsTrampled: number): World {
     },
     players: world.players.map((player) => ({
       ...player,
-      hp: PLAYER_MAX_HP,
+      hp: bodyOfSeat(farm, player.slot).hp,
       revive: 0,
       reviving: false,
       repairing: null,

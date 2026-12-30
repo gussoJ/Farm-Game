@@ -16,9 +16,9 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
-import { emptyUnpaid, fullOf } from "../../shared/spending";
+import { emptyUnpaid } from "../../shared/spending";
 import { countTick } from "../../shared/stars";
-import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
+import { bodyOfSeat, type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
   DAY_SECONDS,
@@ -160,8 +160,8 @@ export class FarmServer extends Server<Env> {
 
     const world = this.world ?? { farm: this.newDevFarm(), players: [], shots: [], events: [] };
     // The tree is the seat's, and the seat may have changed hands or trees since this player was here.
-    const full = fullOf(world.farm.skills[slot]);
-    const known = this.away.get(token) ?? { ...newPlayer(slot, name), ...full };
+    const full = bodyOfSeat(world.farm, slot);
+    const known = this.away.get(token) ?? newPlayer(slot, name, full);
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
     const player: Player = { ...known, x, z, slot, name, hp: Math.min(known.hp, full.hp), stamina: Math.min(known.stamina, full.stamina) };
     this.away.delete(token);
