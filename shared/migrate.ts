@@ -213,8 +213,12 @@ type FarmV6 = Omit<FarmV7, "version" | "book"> & { readonly version: 6 };
  * A field of the farm goes into PHASE_16_START. One that each seat has for itself also goes into `second`, here.
  */
 function fromV7(old: FarmV7): Farm {
-  return { ...old, ...PHASE_16_START, version: 8 };
+  const { weapons, second } = old;
+  return { ...old, ...PHASE_16_START, version: 8, weapons: withNoToy(weapons), second: { ...second, weapons: withNoToy(second.weapons) } };
 }
+
+/** Nobody has found the Pink Wobbler yet. */
+const withNoToy = (weapons: Farm["weapons"]): Farm["weapons"] => ({ ...weapons, wobbler: 0 });
 
 /** The farm without the ranks and knacks the game no longer knows. */
 function withKnownSkills(farm: Farm): Farm {

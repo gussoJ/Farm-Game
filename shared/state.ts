@@ -976,8 +976,8 @@ function unfoundFarm(seed: number): Farm {
     tiles: Array.from({ length: TILE_COUNT }, (_, index) =>
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
-    weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT },
+    weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT },
     tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
     walls: 0,
     structures: [],

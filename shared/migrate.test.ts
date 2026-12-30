@@ -12,6 +12,7 @@ import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "./savedInP4";
 import { SAVED_IN_P5, SAVED_IN_P5_AT_NIGHT } from "./savedInP5";
 import { NEW_BOOK, NEW_NIGHT, starsOf } from "./book";
 import { count } from "./counting";
+import { pestsOf } from "./nights";
 import { stepWorld } from "./simulation";
 import { EMPTY_TREE } from "./skills";
 import { type Buildable, type CropCounts, type Farm, EMPTY_TILE, newFarm, NO_CROPS, NO_FINE, NO_OUTFIT, PHASE_16_START, PHASE_4_START } from "./state";
@@ -46,7 +47,7 @@ describe("a farm saved in phase 3", () => {
   });
 
   test("keeps the second seat's own weapons, ammunition and can, with no blueprints or gear yet", () => {
-    expect(farm.second).toEqual({ ...old.second, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
   });
 
   test("keeps its pie cooking, and the barn's stove is cold", () => {
@@ -81,7 +82,7 @@ describe("a farm saved at night by the live game, phase 3", () => {
 
   test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
     expect(farm).toMatchObject({ weapons: old.weapons, byproducts: { ...old.byproducts, mushroom: 0 }, tech: old.tech, blueprints: [] });
-    expect(farm.second).toEqual({ ...old.second, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT });
     expect(farm.outfit).toEqual(NO_OUTFIT);
   });
 
@@ -205,7 +206,20 @@ describe.each([
   const farm = upgradeFarm(saved);
 
   test("opens as version 8 with everything it had, its book included, and what phase 16 adds empty", () => {
-    expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8 });
+    const { weapons, second } = saved;
+    expect(farm).toEqual({ ...saved, ...PHASE_16_START, version: 8, weapons: { ...weapons, wobbler: 0 }, second: { ...second, weapons: { ...second.weapons, wobbler: 0 } } });
+  });
+
+  test("has a zero for each seat where the Pink Wobbler's level goes, and still counts the night it is in", () => {
+    expect([farm.weapons.wobbler, farm.second.weapons.wobbler]).toEqual([0, 0]);
+    expect(farm.tonight && pestsOf(farm.tonight)).toBe(3);
+  });
+
+  test("keeps a Pink Wobbler that lies on the farm, and the level a seat has of it", () => {
+    const drop = { id: 60, kind: "wobbler", crop: "carrot", x: 3, z: 4 } as const;
+    const found: Farm = { ...farm, finds: [drop], weapons: { ...farm.weapons, wobbler: 2 } };
+
+    expect(upgradeFarm(JSON.parse(JSON.stringify(found)))).toEqual(found);
   });
 
   test("has an empty tree for each seat", () => {
@@ -422,7 +436,7 @@ describe("weapons and ammunition saved as the whole farm's", () => {
     const farm = upgradeFarm(saved);
 
     expect(farm.version).toBe(8);
-    expect(farm.weapons).toEqual({ blunderbuss: 0, ...saved.weapons });
+    expect(farm.weapons).toEqual({ blunderbuss: 0, ...saved.weapons, wobbler: 0 });
     expect(farm.second.weapons).toEqual(farm.weapons);
     expect(farm.tech).toEqual(saved.tech);
     expect(farm.second.bigCan).toBe(saved.tech.bigCan);
