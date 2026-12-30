@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stepWorld } from "../../shared/simulation";
 import { distance, seatFarm, type World } from "../../shared/state";
-import { aSlug, playerIn, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
+import { aSlug, PLANNED, playerIn, QUIET_NIGHT, testWorld, treeWith } from "../../shared/testWorld";
 import { PLAYER_MAX_HP, PLAYER_SLOTS, SLUG, TICK_HZ } from "../../shared/tuning";
 import { owedChoices } from "../../shared/workshop";
 import { act, newAgent, nightWorld, playNight } from "./headless";
@@ -24,6 +24,17 @@ describe("the play script's pair without a browser", () => {
     expect(night.seconds).toBeGreaterThan(30);
     expect(night.crops).toBeLessThanOrEqual(night.planted);
     expect(await playNight(2, 1, "average")).toEqual(night);
+  });
+
+  it("carries each seat's skill tree through the night, with the body and the walls it makes", async () => {
+    const trees = [treeWith(PLANNED.tank), treeWith(PLANNED.dancer)] as const;
+
+    const { farm, players } = nightWorld(20, 1, trees);
+
+    expect(farm.skills).toEqual(trees);
+    expect(farm.tonight).toEqual(nightWorld(20, 1).farm.tonight);
+    expect(players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[130, 100], [100, 120]]);
+    expect(await playNight(18, 1, "average", trees)).not.toEqual(await playNight(18, 1, "average"));
   });
 
   it("puts up walls at dusk where the first wave comes in, once it has any", async () => {

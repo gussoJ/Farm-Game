@@ -36,6 +36,7 @@ function isSame(a: GameEvent | undefined, b: GameEvent): boolean {
   if (a?.type !== b.type) return false;
   if ("slot" in a && "slot" in b && a.slot !== b.slot) return false;
   if ("stove" in a && "stove" in b && a.stove !== b.stove) return false;
+  if ("enemy" in a && "enemy" in b && a.id !== b.id) return false;
   return !("tile" in a && "tile" in b) || a.tile === b.tile;
 }
 

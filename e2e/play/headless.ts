@@ -4,14 +4,17 @@
 // It comes to every dusk with the farm an average pair has by that round, and puts up its walls as the play script does.
 // What a person does that this player does not: sprint out of a crowd, put a wall or an oak between, lead pests to a turret or to
 // the partner, stay close to the partner, break off shooting to kick a stunned pest (it gets there too late), and tire, panic or
-// lose sight of a pest in the dark.
+// lose sight of a pest in the dark. It has its skill tree and all that this gives, but plays as if it had none: it keeps no
+// distance for Sharp, picks no weapon for its build, moves no walls and never waits for a Skirmisher's shot; and its ammunition
+// is set by the round, so a Handy harvest gives it no more.
 import { type Action, applyAction } from "../../shared/actions";
 import { gone } from "../../shared/counting";
 import { routeTo } from "../../shared/route";
 import { planNight } from "../../shared/nights";
 import { stepWorld } from "../../shared/simulation";
+import { EMPTY_TREE } from "../../shared/skills";
 import { type View, viewOf } from "../../shared/snapshot";
-import { distance, type GameEvent, type MoveInput, newFarm, newPlayer, type NightKind, type Player, type Point, seatFarm, type Slot, type World } from "../../shared/state";
+import { bodyOfSeat, distance, type Farm, type GameEvent, type MoveInput, newFarm, newPlayer, type NightKind, type Player, type Point, seatFarm, type Slot, type World } from "../../shared/state";
 import { PLAYER_SLOTS, TICK_HZ, WORKBENCH } from "../../shared/tuning";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { squareAt } from "../../shared/world";
@@ -49,6 +52,7 @@ const LONGEST_SECONDS = 400;
  */
 const LAG_TICKS = 3;
 const STILL: MoveInput = { x: 0, z: 0 };
+const NO_POINTS: Farm["skills"] = [EMPTY_TREE, EMPTY_TREE];
 
 /** Something an agent has decided to do at a later tick. */
 interface Planned {
@@ -117,12 +121,12 @@ function withSpecials(world: World): World {
   return { ...PLAYER_SLOTS.reduce<World>(pick, atBench), players: world.players, events: [] };
 }
 
-/** Dusk on round `day`: the gear and the full field an average pair has by then, tonight planned, both players at the house. */
-export function nightWorld(day: number, seed: number): World {
-  const geared = gearedFor(newFarm(seed), day);
+/** Dusk on round `day`: the gear and the full field an average pair has by then, tonight planned, both players at the house, each with their skill tree. */
+export function nightWorld(day: number, seed: number, skills: Farm["skills"] = NO_POINTS): World {
+  const geared = { ...gearedFor(newFarm(seed), day), skills };
   const [tonight, random] = planNight(geared);
   const farm = { ...geared, tonight, random, phase: "dusk" as const, secondsLeft: DUSK_LEFT };
-  const players = [newPlayer(0, "Ann"), newPlayer(1, "Bob")].map((each) => ({ ...each, lag: LAG_TICKS, lagWanted: LAG_TICKS }));
+  const players = [newPlayer(0, "Ann", bodyOfSeat(farm, 0)), newPlayer(1, "Bob", bodyOfSeat(farm, 1))].map((each) => ({ ...each, lag: LAG_TICKS, lagWanted: LAG_TICKS }));
   return withSpecials({ farm, players, shots: [], events: [] });
 }
 
@@ -262,9 +266,9 @@ export async function act(world: World, agent: Agent, tick: number): Promise<Wor
   return tick >= agent.free ? work(now, agent, me, tick) : now;
 }
 
-/** One whole night of round `day` on farm `seed`, fought by two players of this skill. */
-export async function playNight(day: number, seed: number, level: SkillLevel): Promise<NightResult> {
-  let world = nightWorld(day, seed);
+/** One whole night of round `day` on farm `seed`, fought by two players of this skill, each with their skill tree. */
+export async function playNight(day: number, seed: number, level: SkillLevel, trees: Farm["skills"] = NO_POINTS): Promise<NightResult> {
+  let world = nightWorld(day, seed, trees);
   const dice = createDice(seed * 100 + day);
   const agents = PLAYER_SLOTS.map((slot) => newAgent(slot, SKILLS[level], dice));
   const planted = world.farm.tiles.filter(({ crop }) => crop).length;
