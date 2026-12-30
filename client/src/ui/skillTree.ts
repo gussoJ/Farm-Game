@@ -180,6 +180,9 @@ export function createTree(panel: HTMLElement, { onChoose, onRead }: TreeSide) {
     setStop(id);
     onRead(id);
   });
+  panel.addEventListener("focusout", ({ relatedTarget }) => {
+    if (!skillAt(relatedTarget)) onRead(null);
+  });
 
   return {
     focused,

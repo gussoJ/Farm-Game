@@ -15,7 +15,7 @@ describe("the morning's line", () => {
 
   test("says that all are spent, and when the first one comes", () => {
     expect(leftSays(0, 9)).toBe("All points spent");
-    expect(leftSays(0, 0)).toBe("The first point comes tomorrow");
+    expect(leftSays(0, 0)).toBe("First point tomorrow");
   });
 });
 

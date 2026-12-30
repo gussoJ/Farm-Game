@@ -20,7 +20,7 @@ export const unbroken = (words: string): string => words.replace(/(\d) (m|s)\b/g
 
 /** The end of the morning's one line about skills. */
 export function leftSays(left: number, points: number): string {
-  if (points === 0) return "The first point comes tomorrow";
+  if (points === 0) return "First point tomorrow";
   if (left <= 0) return "All points spent";
   return `${left} skill ${left === 1 ? "point" : "points"} to spend`;
 }

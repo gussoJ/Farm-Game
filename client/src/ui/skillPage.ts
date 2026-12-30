@@ -36,7 +36,11 @@ const TAKE_BACK = new Set(["Backspace", "Delete", "Minus", "NumpadSubtract"]);
 const PRESS = new Set(["Enter", "NumpadEnter", "Space"]);
 const SHAKE_MS = 260;
 const SHAKE: Keyframe[] = [0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px 0` }));
-const HOW = "Click a seed or a plate to spend points. Click it again to take them back.";
+/** How it works, for whoever opened the page with the mouse and for whoever did with a key. */
+const HOW = {
+  mouse: "Click a seed or a plate to spend points. Click it again to take them back.",
+  keys: "Tab goes to the tree and the arrow keys walk it. Enter spends points, Backspace takes them back.",
+} as const;
 
 /** The name of a skill and what it does, or would do next. */
 function cardOf(id: SkillId, tree: Tree, seat: Seat): { readonly title: string; readonly says: string } {
@@ -156,6 +160,7 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
   let state: SkillState | null = null;
   let isOpen = false;
   let isOwn = true;
+  let how: string = HOW.mouse;
   let draft = EMPTY_TREE;
   /** The tree sent last and the one it was to replace, until the server tells of another. */
   let sent: { readonly tree: Tree; readonly over: Tree } | null = null;
@@ -207,8 +212,10 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     else change(id, ({ points }) => (isRank(id) ? withSteps(draft, id, draft.ranks[id] - 1, points) : draft.knacks.includes(id) ? withKnack(draft, id, points) : { tree: null, why: "There is nothing to take back." }));
   }
 
-  function open(): void {
+  function open({ detail }: MouseEvent): void {
     if (!state?.skills) return;
+    // A click made by a key counts no presses of the mouse.
+    how = detail === 0 ? HOW.keys : HOW.mouse;
     // A day that began under an open page would lose the draft.
     if (state.self.ready) onReady(false);
     draft = startFrom(state.skills.own, sent);
@@ -290,7 +297,7 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     own.draw(skills.own, draft);
     partners.draw(skills.partners, skills.partners);
     picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree);
-    const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? HOW : notYours() };
+    const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? how : notYours() };
     dock.drawCard(refusal ? { ...card, says: refusal } : card, refusal !== null);
     const end = closing(now, skills);
     setText(dock.price, priceSays(end, view.money));

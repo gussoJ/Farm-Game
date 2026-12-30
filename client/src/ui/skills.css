@@ -93,6 +93,8 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* What an arrow key goes to comes to rest above the foot, not behind it. */
+  scroll-padding-block: 1rem 9rem;
   scrollbar-width: thin;
   scrollbar-color: var(--enamel-lit) transparent;
 }
