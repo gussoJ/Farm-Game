@@ -513,6 +513,22 @@ describe("skill points", () => {
     expect(inside().players.map(({ hp }) => hp)).toEqual([100, 120]);
   });
 
+  test("both players hear of a new tree at once, by itself and in no event, since a client one release older knows neither", async () => {
+    const [ann, bob] = await open(4);
+    const heardBefore = [ann, bob].map((each) => snapshots(each).length);
+
+    say(ann, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+
+    for (const [index, each] of [ann, bob].entries()) {
+      const heard = snapshots(each).slice(heardBefore[index]);
+      expect(heard).toHaveLength(1);
+      expect(heard[0]).toEqual({ type: "snapshot", tick: expect.any(Number) as number, slow: { skills: [grit(4), EMPTY_TREE] }, players: [{ slot: 0, hp: 120 }] });
+    }
+    leave(bob);
+    expect(join("bob", false).received[0]).toMatchObject({ type: "welcome", view: { skills: [grit(4), EMPTY_TREE] } });
+  });
+
   test("a tree the farm has no points for is refused, and the player stays connected", async () => {
     const [ann] = await open(3);
 
