@@ -131,20 +131,23 @@ export function isSafe({ hp, roll, safe, thrown }: Pick<Player, "hp" | "roll" | 
   return hp === 0 || safe > 0 || (stage >= ROLL.safe.from && stage <= last);
 }
 
-export function canRoll({ hp, roll, stamina }: Player): boolean {
-  return hp > 0 && roll === 0 && stamina >= ROLL.cost - ROLL.leniency;
+/** With Flow, the doubled shot of a perfect dodge pays for the next dodge. */
+const isFlowing = ({ empowered }: Player, { knacks }: Body): boolean => knacks.flow && empowered > 0;
+
+export function canRoll(player: Player, body: Body = USUAL_BODY): boolean {
+  return player.hp > 0 && player.roll === 0 && (player.stamina >= ROLL.cost - ROLL.leniency || isFlowing(player, body));
 }
 
-function begin(player: Player, { seq, x, z, roll, sprint, thrown }: Move): Player {
+function begin(player: Player, { seq, x, z, roll, sprint, thrown }: Move, body: Body): Player {
   const sprinting = sprint ?? player.sprinting;
   if (!roll) return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0 };
   // The shot that throws was paid for when it arrived: the throw costs no breath, and only a downed player stays put.
   if (thrown) return player.hp > 0 ? { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, thrown } : { ...player, sprinting, moveSeq: seq, moveTicks: 0 };
   // Refused for want of breath: the number still counts, so the client sees where it really went.
-  if (!canRoll(player)) return { ...player, sprinting, moveSeq: seq, moveTicks: 0 };
-  const stamina = Math.max(0, player.stamina - ROLL.cost);
+  if (!canRoll(player, body)) return { ...player, sprinting, moveSeq: seq, moveTicks: 0 };
+  const paid = isFlowing(player, body) ? { empowered: 0 } : { stamina: Math.max(0, player.stamina - ROLL.cost), rest: STAMINA.rest };
   // A throw cut off by leaving is still marked; this dodge is a whole one.
-  return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, thrown: false, stamina, rest: STAMINA.rest };
+  return { ...player, input: { x, z }, sprinting, moveSeq: seq, moveTicks: 0, roll: 1, thrown: false, ...paid };
 }
 
 /** The latest moment a waiting move may name: TIMING.most ticks past the earliest it could start behind the move before it. */
@@ -164,8 +167,8 @@ function enqueue(player: Player, { seq, x, z, roll, sprint, after, thrown }: Mov
 }
 
 /** Starts a move or dodge at once, or once the dodge under way and the moves already waiting allow. */
-export function takeMove(player: Player, move: Move): Player {
-  return player.roll > 0 || player.queued.length > 0 ? enqueue(player, move) : begin(player, move);
+export function takeMove(player: Player, move: Move, body: Body = USUAL_BODY): Player {
+  return player.roll > 0 || player.queued.length > 0 ? enqueue(player, move) : begin(player, move, body);
 }
 
 /** Speeds up or slows down toward `wanted`, by no more than a tick allows. */
@@ -289,7 +292,7 @@ function startWaiting(player: Player, due: number, solids: readonly Box[], puddl
   // The part of a push this part of the tick used is spent, or a key pressed mid-push would push further.
   const pushed = knockStep(player);
   const knock = { x: player.knock.x - pushed.x * due, z: player.knock.z - pushed.z * due };
-  return begin({ ...player, x, z, knock, queued: rest }, next);
+  return begin({ ...player, x, z, knock, queued: rest }, next, body);
 }
 
 /** Parts of a tick are kept in millionths, so sums like a third plus two thirds come out whole on both sides. */
@@ -363,12 +366,13 @@ function startLate(world: World, player: Player, move: Move & { readonly after: 
   // Moves arrive through actions, where the farm is already this seat's.
   const step = (from: Player) => stepPlayer(from, solids, puddlesOf(world.farm.patches), isCalm(world.farm), bodyIn(world.farm));
   for (let tick = 0; tick <= index; tick += 1) ways.unshift(step(ways[0] ?? player));
-  const [now, ...before] = ways;
+  const [now = player, ...before] = ways;
   const rewritten = trail.map((players, at) => {
     const then = before[at];
     return at > index || !then ? players : players.map((each) => (each.slot === player.slot ? { ...each, ...movementOf(then) } : each));
   });
-  return { player: { ...player, ...movementOf(now ?? player) }, trail: rewritten };
+  // A dodge may have used the doubled shot up. What was in hand back then is not restored, or a shot fired since would give it back.
+  return { player: { ...player, ...movementOf(now), empowered: now.empowered }, trail: rewritten };
 }
 
 /**
@@ -384,12 +388,13 @@ export function arrive(world: World, player: Player, move: Move, solids: readonl
 function timed(world: World, player: Player, move: Move, solids: readonly Box[]): Replayed {
   const { after } = move;
   const trail = world.trail ?? [];
-  if (after === undefined || player.roll > 0 || player.queued.length > 0) return { player: takeMove(player, move), trail };
+  const body = bodyIn(world.farm);
+  if (after === undefined || player.roll > 0 || player.queued.length > 0) return { player: takeMove(player, move, body), trail };
   const late = player.moveTicks - after;
   // Resting its ticks may go uncounted, and it ends the same whenever it ends.
-  if (late <= 0 && isStill(player) && player.stamina === bodyIn(world.farm).stamina) return { player: begin(player, move), trail };
+  if (late <= 0 && isStill(player) && player.stamina === body.stamina) return { player: begin(player, move, body), trail };
   if (late <= 0) return { player: enqueue(player, move), trail };
-  return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move), trail };
+  return (late <= TIMING.most && startLate(world, player, { ...move, after }, solids)) || { player: begin(player, move, body), trail };
 }
 
 const isUnpushed = ({ knock }: Player): boolean => knock.x === 0 && knock.z === 0;

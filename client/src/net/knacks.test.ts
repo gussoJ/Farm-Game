@@ -5,13 +5,13 @@ import { EMPTY_TREE, type KnackId } from "../../../shared/skills";
 import { type Farm, type GearId, NO_OUTFIT } from "../../../shared/state";
 import { aStructure, QUIET_NIGHT } from "../../../shared/testWorld";
 import { PLAYER_RADIUS, ROLL, SPRINT_SPEED, TILE_SIZE } from "../../../shared/tuning";
-import { error, jittery, type Key, OPEN, play, RIGHT, STOP, TICK_MS } from "./testPlay";
+import { error, even, jittery, type Key, OPEN, play, RIGHT, STOP, TICK_MS } from "./testPlay";
 
 const DOWN = { x: 0, z: 1 } as const;
 const UP = { x: 0, z: -1 } as const;
 
 const skills = (...knacks: KnackId[]): Pick<Farm, "skills"> => ({ skills: [{ ...EMPTY_TREE, knacks }, EMPTY_TREE] });
-const OFFSETS = [0, 13, 31];
+const OFFSETS = [13, 31, 47];
 const BOOTS: readonly (GearId | null)[] = [null, "light", "grippy", "muddy"];
 const wearing = (boots: GearId | null): Pick<Farm, "outfit"> => ({ outfit: { ...NO_OUTFIT, worn: { boots, belt: null } } });
 
@@ -28,6 +28,42 @@ describe("Run and gun, predicted at 80 ms ping with jitter", () => {
       expect(server.x + 11).toBeGreaterThan(SPRINT_SPEED * 2.3);
       expect(events.filter(({ type }) => type === "shot").length).toBeGreaterThan(2);
       expect(error(sprint(skills(), offset).path)).toBeGreaterThan(0.05);
+    }
+  });
+});
+
+describe("Flow, predicted", () => {
+  const RECOVERING = ROLL.recovery * TICK_MS + 15;
+
+  test("a dodge pressed once the client knows of the doubled shot is free on both sides at once, and needs no correction", () => {
+    for (const offset of OFFSETS) {
+      const { path, server, rolled, answers } = play([[100, "roll"]], 1500, { delay: jittery, offset, start: { empowered: 2, stamina: 5, rest: 10 }, farm: { ...QUIET_NIGHT, ...skills("flow") } });
+
+      expect(answers).toEqual(["rolled", "rolled"]);
+      expect(rolled).toBe(1);
+      expect(Math.min(...path.map(({ stamina }) => stamina))).toBe(5);
+      expect(error(path)).toBeLessThan(1e-6);
+      expect(server.empowered).toBe(0);
+    }
+  });
+
+  test("one pressed before the client has heard of the doubled shot is predicted as paid, and only its stamina is corrected", () => {
+    for (const offset of OFFSETS) {
+      // Half a second there and back: the first dodge is perfect at 430 ms on the server, and the second is pressed long before that is heard.
+      const keys: readonly Key[] = [[100, "roll"], [100 + RECOVERING, "roll"]];
+      const played = (trees: Pick<Farm, "skills">) => play(keys, 2500, { delay: even(260), offset, hitAt: 430, farm: { ...QUIET_NIGHT, ...trees } });
+      const flowing = played(skills("flow"));
+      const paying = played(skills());
+
+      expect(flowing.events.filter(({ type }) => type === "perfectDodge")).toHaveLength(1);
+      expect(flowing.rolled).toBe(2);
+      // Both dodges go where they were drawn from the start.
+      expect(error(flowing.path)).toBeLessThan(1e-6);
+      expect(flowing.path.at(-1)?.drawn.z).toBeCloseTo(flowing.server.z, 9);
+      // The bar falls as if it had been paid, by as much as without the knack, and then comes right.
+      const lowest = (path: typeof flowing.path) => Math.min(...path.map(({ stamina }) => stamina));
+      expect(lowest(flowing.path)).toBe(lowest(paying.path));
+      expect(flowing.path.at(-1)?.stamina).toBe(flowing.server.stamina);
     }
   });
 });
