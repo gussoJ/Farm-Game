@@ -673,7 +673,7 @@ export const FINISH = {
   /** Seconds nothing can hurt the player who strikes it. */
   seconds: 0.4,
   /** Health the player gets back. */
-  hp: 10,
+  hp: 5,
   /** Stamina the player gets back. */
   stamina: 25,
   /** Ammo for each crafted weapon the farm owns. */
