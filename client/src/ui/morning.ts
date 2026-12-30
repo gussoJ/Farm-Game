@@ -3,9 +3,9 @@ import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
-import { countCrops, CROP_NAMES, DISH_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
+import { countCrops, CROP_NAMES, DISH_NAMES, DROP_ICONS, RARE_NAMES, WEAPON_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
-import { onChange, shirt } from "./draw";
+import { iconOf, onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
 import { createMorningTip } from "./morningTip";
 import { createOrderChoice } from "./orderChoice";
@@ -163,6 +163,7 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawReach = createNotice("#reach");
   const drawBest = createNotice("#best-fell");
   const drawLeft = createNotice("#left-over");
+  const leftPicture = element("#left-over img", HTMLImageElement);
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
@@ -187,7 +188,10 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     /** Notes what tomorrow's tip may be about. */
     react: (event: GameEvent, self: Slot): void => {
       tip.react(event, self);
-      if (event.type === "rareFound" && event.left) left = [...left, event];
+      if (event.type !== "rareFound" || !event.left) return;
+      // One picture for the line: of what it tells first.
+      if (left.length === 0) leftPicture.src = iconOf(DROP_ICONS[event.drop]);
+      left = [...left, event];
     },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";

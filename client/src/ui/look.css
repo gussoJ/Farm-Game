@@ -179,6 +179,23 @@
   }
 }
 
+/* In a low window the rows close up, so that whoever has found an extra still sees all of them at once. */
+@media (height < 44rem) {
+  #mirror-look .rows {
+    gap: 4px;
+  }
+  #mirror-look .row:has(.stepper):not(:first-child) {
+    margin-top: 2px;
+  }
+  #mirror-look .step,
+  #mirror-look .bodies button {
+    min-height: 1.875rem;
+  }
+  #mirror-rare {
+    margin-top: 4px;
+  }
+}
+
 /* On the title the sign takes the place of the name and the farm's code, and leaves the two farmers in sight. */
 #title.choosing h1,
 #title.choosing ~ #menu {

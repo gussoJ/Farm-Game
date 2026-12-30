@@ -1,8 +1,9 @@
 import { type Drop, isDrop, isWanted } from "../../../shared/rare";
 import type { NightView, View } from "../../../shared/snapshot";
 import { entranceById, type EntranceId } from "../../../shared/world";
+import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
-import { distance, type DropKind, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
+import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { CROW, SLUG } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -127,9 +128,6 @@ export function toPointAt(view: View, self: Point, partner: Point | undefined, i
 export function dropsUnseen(view: View, isInView: (spot: Point) => boolean): readonly Drop[] {
   return view.finds.filter(isDrop).filter((drop) => (drop.kind === "ribbonCrate" || isWanted(view)) && !isInView(drop));
 }
-
-/** The arrow's picture of what lies there. */
-const DROP_ICONS: Readonly<Record<DropKind, string>> = { wobbler: "wobbler", ribbonCrate: "crate" };
 
 /** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
 function lineFor(view: View): WaveLine | null {

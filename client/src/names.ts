@@ -1,5 +1,5 @@
 import type { RareId } from "../../shared/looks";
-import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import type { BlueprintId, Buildable, CropCounts, CropId, DishId, DropKind, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -50,6 +50,9 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   blunderbuss: "Pumpkin Blunderbuss",
   wobbler: "Pink Wobbler",
 };
+
+/** The icon of each thing a pest may drop. The crate with the ribbon has none of its own yet and shows the other crate's. */
+export const DROP_ICONS: Readonly<Record<DropKind, string>> = { wobbler: "wobbler", ribbonCrate: "crate" };
 
 /** The rare things to wear, as they are written after "the". */
 export const RARE_NAMES: Readonly<Record<RareId, string>> = {
