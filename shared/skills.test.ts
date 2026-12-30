@@ -1,10 +1,15 @@
 // The skill tree: docs/SKILLS.md, and docs/PHASE16.md section 1.
 import { describe, expect, test } from "vitest";
+import { applyAction } from "./actions";
 import { NEW_BOOK } from "./book";
-import { type Branch, BRANCHES, buildOf, costOf, EMPTY_TREE, KNACKS, legalTree, mostHpOf, pointsOf, type RankId, RANKS, shapeOf, spentIn, type Tree } from "./skills";
-import { asSeat, type CraftedWeapon, newFarm, seatFarm } from "./state";
-import { PLANNED, testWorld, treeWith as spend } from "./testWorld";
-import { BLUNDERBUSS, CROSSBOW, MORTAR, SKILLS, TICK_HZ } from "./tuning";
+import { isSafe, walkingSpeed } from "./movement";
+import { hurtPlayers } from "./past";
+import { type Body, bodyOf, type Branch, BRANCHES, buildOf, costOf, EMPTY_TREE, KNACKS, legalTree, mostHpOf, pointsOf, type RankId, RANKS, shapeOf, spentIn, type Tree } from "./skills";
+import { asSeat, type CraftedWeapon, type GearId, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
+import { cornersIn, cornerTrees, treesIn } from "./testTrees";
+import { PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeWith as spend } from "./testWorld";
+import { BLUNDERBUSS, CROSSBOW, MORTAR, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ } from "./tuning";
+import { gunOf } from "./weapons";
 
 const tree = (ranks: Partial<Record<RankId, number>> = {}, knacks: Tree["knacks"] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 const knacksOf = (branch: Branch) => KNACKS.filter((id) => SKILLS.knacks[id].branch === branch);
@@ -154,6 +159,111 @@ describe("a legal tree", () => {
     expect(legalTree({ ranks: tree({ wind: 4 }).ranks, knacks: ["moonwalk"] } as unknown as Tree, all)).toBe(false);
     expect(legalTree({ ranks: { ...EMPTY_TREE.ranks, juggling: 1 }, knacks: [] } as Tree, all)).toBe(false);
     expect(legalTree({ ranks: { wind: 1 }, knacks: [] } as unknown as Tree, all)).toBe(false);
+  });
+});
+
+/**
+ * There are far too many legal trees to try one by one, so these try the corners. What a branch does to a number of the body
+ * comes from two things alone: the steps of its ranks, each of which moves a number one way only, and whether its points make
+ * the seat lean, be devoted or neither. So within a branch the most and the least of every number stand where each rank is empty or
+ * full, which the first test checks against every legal tree of each branch. What the four branches do to a number is then added or
+ * multiplied, and a hybrid asks only whether two branches lean, so the most and the least of all trees stand where all four branches
+ * are at a corner, and those are few enough to try with every pair of boots and belt.
+ */
+describe("the ceilings, whatever the build", () => {
+  /** Every number of a body, in order. */
+  const numbersOf = ({ knacks: _, build: __, ...body }: Body): readonly number[] => Object.values(body).flatMap((value) => (typeof value === "object" ? (Object.values(value) as number[]) : [Number(value)]));
+  /** The least and the most of each number over these trees. */
+  function rangeOf(trees: readonly Tree[]) {
+    const all = trees.map((each) => numbersOf(bodyOf(NO_OUTFIT, each)));
+    return (all[0] ?? []).map((_, place) => {
+      const values = all.map((numbers) => numbers[place] ?? NaN);
+      return [Math.min(...values), Math.max(...values)];
+    });
+  }
+  const BOOTS = [null, "light", "grippy", "muddy"] as const;
+  const BELTS = [null, "medic", "ammo", "chef", "builder"] as const;
+  const wearing = (boots: GearId | null, belt: GearId | null = null) => ({ worn: { boots, belt } });
+  const bodies = cornerTrees().flatMap((each) => BOOTS.flatMap((boots) => BELTS.map((belt) => ({ boots, body: bodyOf(wearing(boots, belt), each) }))));
+  const most = (read: (body: Body) => number) => bodies.reduce((highest, { body }) => Math.max(highest, read(body)), -Infinity);
+  const least = (read: (body: Body) => number) => -most((body) => -read(body));
+
+  test.each(BRANCHES)("no legal tree of %s has a number beyond those at its corners", (branch) => {
+    const [every, corners] = [treesIn(branch), cornersIn(branch)];
+
+    expect(every.length).toBeGreaterThan(500);
+    expect(new Set(corners.flatMap((each) => [...buildOf(each).leaning.map(() => "leaning"), ...buildOf(each).devoted.map(() => "devoted")]))).toEqual(new Set(["leaning", "devoted"]));
+    expect(rangeOf(every)).toEqual(rangeOf(corners));
+  });
+
+  test("the corners are legal, and as many as four branches with all boots and belts make", () => {
+    const corners = BRANCHES.reduce((count, branch) => count * cornersIn(branch).length, 1);
+
+    expect(bodies).toHaveLength(corners * BOOTS.length * BELTS.length);
+    expect(cornerTrees().every((each) => legalTree(each, 80))).toBe(true);
+  });
+
+  test("health is at most 130, and three lunges still put anyone down", () => {
+    expect(most(({ hp }) => hp)).toBe(130);
+    expect(3 * SLUG.lungeDamage).toBeGreaterThanOrEqual(most(({ hp }) => hp));
+  });
+
+  test("a full bar is three dodges and never four, and it never fills faster than anyone's", () => {
+    expect(most(({ stamina }) => stamina)).toBe(120);
+    expect(most(({ stamina }) => stamina)).toBeLessThan(4 * ROLL.cost - ROLL.leniency);
+    expect(least(({ stamina }) => stamina)).toBeGreaterThanOrEqual(3 * ROLL.cost - ROLL.leniency);
+    expect(most(({ regain }) => regain)).toBe(STAMINA.regain);
+  });
+
+  test("a dodge is at most 5.3 m and at least 3.3", () => {
+    expect(most(({ dodge }) => dodge)).toBeCloseTo(5.3, 9);
+    expect(least(({ dodge }) => dodge)).toBeCloseTo(3.3, 9);
+  });
+
+  test("no skill adds speed on foot, whatever is in hand", () => {
+    const player = { ...newPlayer(0, "Ann"), input: { x: 1, z: 0 } } as const;
+    for (const tool of ["shooter", "crossbow", "mortar", "blunderbuss", "can"] as const) {
+      for (const sprinting of [true, false]) {
+        const faster = bodies.filter(({ body, boots }) => walkingSpeed({ ...player, tool, sprinting }, body) > walkingSpeed({ ...player, tool: "can", sprinting }, bodyOf(wearing(boots), EMPTY_TREE)));
+        expect(faster).toEqual([]);
+      }
+    }
+  });
+
+  test("one bolt never staggers a healthy slug, at any level and with any blueprint", () => {
+    // Only Heavy hand changes poise, so a full strength takes the most there is.
+    const strongest = spend({ strength: 20 });
+    const bolts = [1, 2, 3].flatMap((crossbow) => ([null, "twinBolts", "barbed"] as const).map((id) => {
+      const outfit = { ...NO_OUTFIT, fitted: { ...NO_OUTFIT.fitted, crossbow: id } };
+      return gunOf("crossbow", { ...newFarm(1), weapons: { crossbow, mortar: 0, blunderbuss: 0 }, outfit, skills: [strongest, EMPTY_TREE] })?.poise ?? Infinity;
+    }));
+
+    expect(most(({ poise }) => poise)).toBe(bodyOf(NO_OUTFIT, strongest).poise);
+    expect(Math.max(...bolts)).toBeCloseTo(11.88, 9);
+    expect(Math.max(...bolts)).toBeLessThan(POISE.most.slug);
+  });
+
+  test("the most a build adds to one shot is half, and the least it leaves is 0.7 of it", () => {
+    const shares = ({ damage }: Body) => [damage.light, damage.heavy].flatMap((always) => [damage.far, damage.near, 0].flatMap((reach) => [damage.slowed, 0].map((slowed) => always + reach + slowed)));
+
+    expect(most((body) => Math.max(...shares(body)))).toBeCloseTo(0.5, 9);
+    expect(least((body) => Math.min(...shares(body)))).toBeCloseTo(-0.3, 9);
+  });
+
+  test("no build touches a dodge's safe time, its length in time, its cost or the perfect dodge's window", () => {
+    const one = { x: 0, z: -2.5, roll: 0 };
+    /** What a dodge of this tree is, tick by tick: safe or not, and perfect or not if something would have hit just then. */
+    function dodge(own: Tree) {
+      const start = applyAction(testWorld({ farm: { ...QUIET_NIGHT, skills: [own, EMPTY_TREE] }, one: { ...one, stamina: 100 }, two: { x: 11, z: 11 } }), 0, { type: "roll", x: 1, z: 0, seq: 1 });
+      const ticks = Array.from({ length: ROLL.ticks + 1 }, (_, tick) => run(start, (tick + 1) / TICK_HZ));
+      const met = (world: World) => hurtPlayers(world, [{ ...playerIn(world, 0), radius: 0.1, damage: 1, by: 9, angle: 0 }]).events.at(-1)?.type;
+      return { cost: 100 - playerIn(start, 0).stamina, rolling: ticks.map((world) => playerIn(world, 0).roll), safe: ticks.map((world) => isSafe(playerIn(world, 0))), met: ticks.map(met) };
+    }
+    const usual = dodge(EMPTY_TREE);
+
+    expect(usual.met).toContain("perfectDodge");
+    for (const branch of BRANCHES) for (const each of cornersIn(branch)) expect(dodge(each)).toEqual(usual);
+    expect(dodge(spend({ agility: 20, strength: 20, aim: 20, craft: 20 }))).toEqual(usual);
   });
 });
 

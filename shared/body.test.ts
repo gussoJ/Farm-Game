@@ -1,8 +1,8 @@
 // What a seat's boots, belt and ranks make of its body: docs/SKILLS.md section 2, and the table of docs/PHASE16.md section 3.
 import { describe, expect, test } from "vitest";
-import { type Body, bodyOf, type Branch, buildOf, EMPTY_TREE, KNACKS, legalTree, type RankId, RANKS, type Tree, USUAL_BODY } from "./skills";
+import { type Body, bodyOf, buildOf, EMPTY_TREE, KNACKS, type RankId, type Tree, USUAL_BODY } from "./skills";
 import { bodyOfSeat, type GearId, newFarm, NO_OUTFIT, type Outfit } from "./state";
-import { CHOP_SECONDS, CROSSBOW, FINISH, GEAR_EFFECTS, GLUE_TRAP, HEAVY_WALK, PERFECT, PLAYER_MAX_HP, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ, TILE_REACH, WALL, WEAK_DAMAGE } from "./tuning";
+import { CHOP_SECONDS, CROSSBOW, FINISH, GLUE_TRAP, HEAVY_WALK, PERFECT, PLAYER_MAX_HP, POISE, ROLL, STAMINA, TICK_HZ, TILE_REACH, WALL, WEAK_DAMAGE } from "./tuning";
 import { gunOf } from "./weapons";
 
 const tree = (ranks: Partial<Record<RankId, number>> = {}, knacks: Tree["knacks"] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
@@ -105,31 +105,6 @@ describe("boots and belts with ranks", () => {
     expect([bodyOf(wearing("light"), every).speed, bodyOf(wearing("muddy"), every).wades]).toEqual([1.08, true]);
     expect([bodyOf(NO_OUTFIT, every).speed, bodyOf(NO_OUTFIT, every).wades]).toEqual([1, false]);
   });
-});
-
-// docs/SKILLS.md, section 7. Only agility and strength reach a body's own numbers today; whoever builds the leanings and
-// devotions finds them checked here too, with the least a dodge may be.
-test("no legal tree, with any boots, breaks a ceiling: 130 health and three lunges down, three dodges a bar, 5.3 m a dodge, no speed, no slug staggered by one bolt", () => {
-  const ways = (branch: Branch): readonly Tree[] =>
-    RANKS.filter((id) => SKILLS.ranks[id].branch === branch).reduce<readonly Tree[]>(
-      (trees, id) => trees.flatMap((each) => [0, 4].map((steps) => ({ ...each, ranks: { ...each.ranks, [id]: steps } }))),
-      [0, 1, 2, 3, 4].map((count) => tree({}, KNACKS.filter((id) => SKILLS.knacks[id].branch === branch).slice(0, count))),
-    );
-  const both = ways("agility").flatMap((one) => ways("strength").map((other): Tree => {
-    const ranks = RANKS.map((id) => [id, one.ranks[id] + other.ranks[id]]);
-    return { ranks: Object.fromEntries(ranks) as Tree["ranks"], knacks: [...one.knacks, ...other.knacks] };
-  }));
-  const bodies = both.filter((each) => legalTree(each, 80)).flatMap((each) => ([null, "light", "grippy", "muddy"] as const).map((boots) => bodyOf(wearing(boots), each)));
-  const most = (read: (body: Body) => number) => Math.max(...bodies.map(read));
-
-  expect(bodies.length).toBeGreaterThan(1000);
-  expect(most(({ hp }) => hp)).toBe(130);
-  expect(3 * SLUG.lungeDamage).toBeGreaterThanOrEqual(130);
-  expect(most(({ stamina }) => stamina)).toBeLessThan(4 * ROLL.cost - ROLL.leniency);
-  expect(most(({ dodge }) => dodge)).toBeCloseTo(5.3, 9);
-  expect(Math.min(...bodies.map(({ dodge }) => dodge))).toBeGreaterThan(3.3 - 1e-9);
-  expect(most(({ speed }) => speed)).toBe(GEAR_EFFECTS.lightSpeed);
-  expect(most(({ poise }) => poise) * CROSSBOW.poise).toBeLessThan(POISE.most.slug);
 });
 
 test("a body says yes or no for each knack, and what build its points add up to", () => {
