@@ -67,8 +67,8 @@ describe("the Pink Wobbler", () => {
   const at = { x: 0, z: 0 } as const;
   const found = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: false, ...at } as const;
 
-  test("falling is news for both, with what to do about it", () => {
-    const news = { title: "A pest dropped something rare!", detail: "Walk over it before dawn to have it.", party: false };
+  test("falling is news for both, with the two ways to have it: it may lie beyond the fence, where nobody can walk", () => {
+    const news = { title: "A pest dropped something rare!", detail: "Walk over it, or be the nearest to it at dawn.", party: false };
 
     expect([0, 1].map((self) => newsFor({ type: "rareDropped", drop: "wobbler", ...at }, viewWith(), self as 0 | 1))).toEqual([news, news]);
   });
