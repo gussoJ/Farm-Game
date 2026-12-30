@@ -33,9 +33,10 @@ export function createGlass(models: Models) {
   let farmer: Farmer | null = null;
   let worn = "";
   let clock = 0;
-  /** How high the farmer is with everything on, and how high the glass shows by now, both in meters. */
+  /** How high the farmer is with everything on and how far it reaches to a side, and half the height the glass shows by now. In meters. */
   let tall = 0;
-  let shown = 0;
+  let reach = 0;
+  let half = 0;
 
   const stand = (seconds: number, isCalm: boolean): void => {
     const turn = isCalm ? STILL : Math.sin((clock / SWAY.seconds) * Math.PI * 2) * SWAY.turn;
@@ -54,11 +55,13 @@ export function createGlass(models: Models) {
         farmer = createFarmer(models.farmerOf(look), () => undefined);
         scene.add(farmer.root);
         stand(0, isCalm);
-        tall = box.setFromObject(farmer.root, true).max.y;
+        box.setFromObject(farmer.root, true);
+        tall = box.max.y;
+        reach = Math.max(-box.min.x, box.max.x);
       }
       stand(seconds, isCalm);
-      shown = shown === 0 || isCalm ? tall : shown + (tall - shown) * (1 - Math.exp(-STEP_BACK * seconds));
-      const half = (shown + ROOM.over + ROOM.under) / 2;
+      const wanted = Math.max((tall + ROOM.over + ROOM.under) / 2, reach / shape);
+      half = half === 0 || isCalm ? wanted : half + (wanted - half) * (1 - Math.exp(-STEP_BACK * seconds));
       const middle = half - ROOM.under;
       eye.aspect = shape;
       eye.position.set(0, middle + EYE.above, half / Math.tan(MathUtils.degToRad(EYE.angle / 2)));

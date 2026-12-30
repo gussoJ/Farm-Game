@@ -553,7 +553,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     /** Draws the farmer in the mirror into its glass. Before the farm's own frame, which goes over the corner this one is drawn in. */
     drawGlass(into: HTMLCanvasElement, look: Look, seconds: number): void {
-      glass.update(look, into.width / Math.max(1, into.height), calm.matches, seconds);
+      // Just opened, its page may not have been laid out yet.
+      if (into.width === 0 || into.height === 0) return;
+      glass.update(look, into.width / into.height, calm.matches, seconds);
       stage.drawInto(into, glass.scene, glass.eye);
     },
 
