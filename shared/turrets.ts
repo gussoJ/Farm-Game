@@ -1,10 +1,25 @@
 import { squareCenter } from "./field";
 import { isMarked, tagged } from "./wounds";
 import { distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Shot, type Structure, type World } from "./state";
-import { BLUEPRINT_EFFECTS, TURRET } from "./tuning";
+import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, TURRET } from "./tuning";
 
+/** What a turret is made to do: one job each. On a structure, a scarecrow turret leaves it out. */
+export type TurretMake = "scarecrow" | "mortar" | "bolt" | "rattle";
+
+export const makeOf = ({ make }: Pick<Structure, "make">): TurretMake => make ?? "scarecrow";
+
+const [SHELL] = MORTAR.levels;
+const [BOLT] = CROSSBOW.levels;
+/** No turret staggers, and a new make shoves no harder than a seed: throwing a pest off its meal or out of a pack stays with the players. */
+const MILD = { poise: TURRET.poise, push: KNOCKBACK.seed } as const;
 const TURRET_GUN: Gun = { pierces: false, splash: 0, slowSeconds: 0, ...TURRET };
 const GRUMPY_GUN: Gun = { ...TURRET_GUN, push: BLUEPRINT_EFFECTS.grumpy.push };
+const SHELL_GUN: Gun = { damage: SHELL.damage, cooldown: MORTAR_TURRET.cooldown, pierces: false, splash: SHELL.splash, slowSeconds: SHELL.slowSeconds, armored: MORTAR.armored, ...MILD };
+const BOLT_GUN: Gun = { damage: BOLT.damage, cooldown: BOLT_THROWER.cooldown, pierces: true, splash: 0, slowSeconds: 0, armored: BOLT_THROWER.armored, ...MILD };
+/** A clap is a hit that hurts and shoves nothing, so a crow takes it as it takes any hit. */
+const CLAP: Gun = { damage: 0, cooldown: CROW_RATTLE.cooldown, pierces: false, splash: 0, slowSeconds: 0, poise: TURRET.poise, push: 0 };
+/** How each make's shot behaves, before a blueprint: the weapon it is made from at level 1, firing half as fast. */
+export const TURRET_GUNS: Readonly<Record<TurretMake, Gun>> = { scarecrow: TURRET_GUN, mortar: SHELL_GUN, bolt: BOLT_GUN, rattle: CLAP };
 
 /** What one turret did this tick. */
 interface Turn {

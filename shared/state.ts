@@ -3,6 +3,7 @@ import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
 import { DEFAULT_LOOKS, type Look, type RareId } from "./looks";
 import { type Body, bodyIn, type DamageShares, EMPTY_TREE, type Tree, USUAL_BODY } from "./skills";
+import type { TurretMake } from "./turrets";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -450,6 +451,8 @@ export interface Structure {
   readonly shell?: boolean;
   /** Most health of a wall, or most uses of a glue trap, that the build of whoever set it down made better. Left out means a plain one. */
   readonly most?: number;
+  /** What a turret is made to do: a turret in every way, with a job of its own. Left out means a scarecrow turret. */
+  readonly make?: Exclude<TurretMake, "scarecrow">;
 }
 
 /** A damaged wall that a Mason picked up. It waits in stock, and is set down again no better than it was. */

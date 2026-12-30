@@ -154,6 +154,8 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
   const outward = (middle: Point) => Math.atan2(z - middle.z, x - middle.x);
   // A swing sweeps, so each thing it meets goes straight away from whoever swung.
   if (gun.swing) return { angle: outward(from) };
+  // A turret's shell says how far it shoves, the same all over its burst.
+  if (gun.splash > 0 && gun.push !== undefined) return { angle: outward(centre) };
   if (gun.splash > 0) {
     // Its own host gets the edge's shove: thrown the middle's 2 m, the next shell in the air would miss it.
     const share = id === shot.stuckTo ? 1 : Math.min(1, distance(shot, { x, z }) / gun.splash);

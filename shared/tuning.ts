@@ -685,6 +685,28 @@ export const TURRET = {
   /** Half the width of its post, which players cannot walk through, in meters. */
   halfWidth: 0.3,
 } as const;
+/** The other makes of turret fire this many times slower than the weapon each is made from, as the Scarecrow Turret does to the Seed Shooter. */
+export const TURRET_SLOWER = 2;
+/** The mortar turret, against packs: a level 1 mortar shell lobbed where most ground enemies stand. Like every turret it staggers and throws nothing. */
+export const MORTAR_TURRET = {
+  /** Seconds between shells. */
+  cooldown: MORTAR.levels[0].cooldown * TURRET_SLOWER,
+  /** Farthest landing spot, in meters: the mortar's. */
+  range: MORTAR.range,
+  /** Nearest landing spot, in meters: closer than this it cannot aim. */
+  nearest: 3,
+  /** Ground enemies one burst must catch, or it holds its fire. */
+  pack: 3,
+} as const;
+/** The bolt thrower, against what stops turrets: a level 1 crossbow bolt at the nearest beetle or spitter. */
+export const BOLT_THROWER = {
+  /** Seconds between bolts. */
+  cooldown: CROSSBOW.levels[0].cooldown * TURRET_SLOWER,
+  /** How far it sees and a bolt flies, in meters: the crossbow's, and further than a spitter spits. */
+  range: CROSSBOW.range,
+  /** Share that gets through armor: all of it, as a slug shot's. */
+  armored: 1,
+} as const;
 
 // --- Stagger and finishing blows ---
 export const POISE = {
@@ -867,6 +889,13 @@ export const CROW = {
   tries: 2,
   /** How far outside the farm it appears and goes, in meters. */
   hideDistance: 4,
+} as const;
+/** The crow rattle: its clap scares off the crow that marked a crop near it, as a hit would. It hurts nothing. */
+export const CROW_RATTLE = {
+  /** How far from its post the marked crop may be, in meters: as far as the Scarecrow Turret sees. */
+  range: TURRET.range,
+  /** Seconds between claps: as long as a scared crow stays away, so one rattle holds off one crow. */
+  cooldown: CROW.fleeSeconds,
 } as const;
 
 export const BEETLE = {
