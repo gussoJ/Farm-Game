@@ -155,7 +155,7 @@ function barefootOf(tree: Tree): Body {
     sprintCost: STAMINA.sprint - ranks.stride * stride.step,
     dodge: ROLL_METERS + ranks.spring * spring.step,
     speed: 1,
-    heavyWalk: HEAVY_WALK,
+    heavyWalk: tree.knacks.includes("strongBack") ? 1 : HEAVY_WALK,
     wades: false,
     ticksLess: { crossbow: less("crossbow"), mortar: less("mortar"), blunderbuss: less("blunderbuss") },
     reach: TILE_REACH + ranks.longArm * longArm.step,

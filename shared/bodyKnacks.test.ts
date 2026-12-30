@@ -1,11 +1,11 @@
 // The knacks of agility and strength (docs/SKILLS.md, section 3), for either seat and never for the partner. Each test names the rule its knack bends.
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
-import { EMPTY_TREE, type KnackId, type RankId, type Tree } from "./skills";
+import { EMPTY_TREE, type KnackId, KNACKS, type RankId, type Tree } from "./skills";
 import { hurtPlayers } from "./past";
 import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, seatFarm, type Slot, type World } from "./state";
 import { aBeetle, aSlug, aSpitter, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BEETLE, FINISH, GEAR_EFFECTS, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
+import { BEETLE, FINISH, GEAR_EFFECTS, HEAVY_WALK, PLAYER_SPEED, REVIVE_SECONDS, REVIVED_HP, ROLL, SPRINT_SPEED, STAMINA, TICK_HZ } from "./tuning";
 
 const tree = (knacks: Tree["knacks"], ranks: Partial<Record<RankId, number>> = {}): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 /** The farm's trees with these knacks in one seat, and none in the other. */
@@ -158,6 +158,29 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
 
       expect(ticks).toBe(REVIVE_SECONDS * TICK_HZ);
       expect(strike(world)).toBe(REVIVED_HP - 10);
+    });
+  });
+
+  describe("Strong back, where the mortar and the blunderbuss slow the walk by HEAVY_WALK", () => {
+    const light = { ...NO_OUTFIT, worn: { boots: "light" as const, belt: null } };
+    const booted = slot === 0 ? { outfit: light } : { outfit: NO_OUTFIT, second: { ...newFarm(1).second, outfit: light } };
+    /** Meters a second this seat's player goes east with this in hand. */
+    const pace = (farm: Partial<Farm>, tool: Player["tool"], sprinting = false): number => {
+      const start = nightFor(slot, { x: -6, z: -4, tool, sprinting, input: { x: 1, z: 0 } }, farm);
+      return own(run(start, 0.5)).velocity.x;
+    };
+
+    test("the walk and the sprint go on at full speed with either, and no faster than with empty hands", () => {
+      for (const tool of ["mortar", "blunderbuss", "seeds"] as const) {
+        expect(pace(knacked(slot, "strongBack"), tool)).toBeCloseTo(PLAYER_SPEED, 9);
+        expect(pace(knacked(slot, "strongBack"), tool, true)).toBeCloseTo(SPRINT_SPEED, 9);
+      }
+      expect(pace(knacked(partner, "strongBack"), "mortar")).toBeCloseTo(PLAYER_SPEED * HEAVY_WALK, 9);
+    });
+
+    test("light boots multiply it, to 5.18 m/s, and with every knack there is nobody runs faster than those boots make anyone", () => {
+      expect(pace({ ...knacked(slot, "strongBack"), ...booted }, "mortar")).toBeCloseTo(5.18, 2);
+      expect(pace({ ...knacked(slot, ...KNACKS), ...booted }, "mortar", true)).toBeCloseTo(SPRINT_SPEED * GEAR_EFFECTS.lightSpeed, 9);
     });
   });
 });
