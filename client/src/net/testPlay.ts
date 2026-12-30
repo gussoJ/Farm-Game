@@ -7,6 +7,7 @@ import type { Farm, MoveInput, Player, Point, Structure, World } from "../../../
 import { solidsOf } from "../../../shared/structures";
 import { playerIn, run, testWorld } from "../../../shared/testWorld";
 import { TICK_HZ } from "../../../shared/tuning";
+import { isWeapon, recoil } from "../../../shared/weapons";
 import { createWalker, type RollAnswer } from "./walker";
 
 export const FRAME_MS = 1000 / 60;
@@ -17,8 +18,8 @@ export const OPEN = { x: 2.5, z: -5 } as const;
 /** Where a spring stock is aimed in these tests: up the screen, so it throws the shooter down it. */
 const SPRING_AIM = -Math.PI / 2;
 
-/** "fire" and "cease" press and let go of the trigger, which the client's prediction never hears of. */
-export type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift" | "fire" | "cease"];
+/** "fire" and "cease" press and let go of the trigger, which the client's prediction never hears of. "shot" taps it, and the client shows its own recoil at once, as the game does. */
+export type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift" | "fire" | "cease" | "shot"];
 
 export interface Options {
   readonly from?: Point;
@@ -63,6 +64,13 @@ export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay
     for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
       if (key === "fire" || key === "cease") {
         send({ type: "shoot", down: key === "fire" });
+        continue;
+      }
+      if (key === "shot") {
+        const { tool, angle } = playerIn(server, 0);
+        if (isWeapon(tool)) for (const each of [walker, alone]) each.kick(recoil(server.farm, tool, angle), now);
+        send({ type: "shoot", down: true });
+        send({ type: "shoot", down: false });
         continue;
       }
       for (const each of [walker, alone]) {
