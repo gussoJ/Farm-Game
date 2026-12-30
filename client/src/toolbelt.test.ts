@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../shared/snapshot";
-import type { Farm } from "../../shared/state";
+import { type Farm, NO_TECH } from "../../shared/state";
 import { testWorld } from "../../shared/testWorld";
 import { nextTool, slotOf } from "./toolbelt";
 
@@ -34,7 +34,7 @@ describe("the weapon key", () => {
 
 describe("the build key", () => {
   test("offers only what is in stock", () => {
-    const stocked = view({ walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 1, turret: 0 } });
+    const stocked = view({ walls: 2, tech: { ...NO_TECH, sprinkler: 1 } });
 
     expect(nextTool("build", "can", null, stocked)).toBe("wall");
     expect(nextTool("build", "wall", "wall", stocked)).toBe("sprinkler");

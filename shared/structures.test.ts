@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
 import { isInside } from "./movement";
 import { stepWorld } from "./simulation";
-import { type Buildable, distance, type Farm, type Player, type World } from "./state";
+import { type Buildable, distance, type Farm, type Player, type World, NO_TECH } from "./state";
 import { freeSpot, inStock, solidsOf } from "./structures";
 import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { GRID, KITCHEN, MAX_WALLS, PLAYER_RADIUS, SLUG, TICK_HZ, TILE_SIZE, TURRET, WALL, WELL } from "./tuning";
@@ -18,7 +18,7 @@ const SQUARE = squareOn(0, -3);
 const spot = squareCenter(SQUARE);
 const beside = { x: spot.x + TILE_SIZE, z: spot.z };
 const away = { x: 11, z: 11 };
-const owning: Partial<Farm> = { walls: 2, tech: { bigCan: 0, quickStove: 0, sprinkler: 2, turret: 2 } };
+const owning: Partial<Farm> = { walls: 2, tech: { ...NO_TECH, sprinkler: 2, turret: 2 } };
 const place = (item: Buildable, square = SQUARE) => ({ type: "place", item, square }) as const;
 const builder = (farm: Partial<Farm> = {}, one: Partial<Player> = {}) =>
   testWorld({ farm: { ...owning, ...farm }, one: { ...beside, ...one }, two: away });

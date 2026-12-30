@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
 import { stoveStage } from "./kitchen";
-import { EMPTY_TILE, type TechId } from "./state";
+import { EMPTY_TILE, type TechId, NO_TECH } from "./state";
 import { heatPot, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
 import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, WARNING_SECONDS, WELL } from "./tuning";
 
-const none = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 };
+const none = NO_TECH;
 const IDS = Object.keys(TECH) as TechId[];
 const morning = (money: number, tech = none) => testWorld({ farm: { phase: "morning", secondsLeft: 0, money, tech } });
 
