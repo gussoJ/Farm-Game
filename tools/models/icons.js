@@ -5,7 +5,9 @@ import { SPECIAL } from "../../shared/tuning";
 import { farmerColor, PALETTE } from "../../client/src/art/palette";
 import { loadModels, materialName, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
+import { TOY_PIECES } from "../../client/src/art/toy";
 import { shapes } from "./iconShapes.js";
+import { wholeToy } from "./toy.js";
 
 const SIZE = 160;
 const EDGE = 6;
@@ -309,6 +311,8 @@ window.drawIcons = async (folder) => {
     ...shapes(models),
     mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
     blunderbuss: [models.prop("Blunderbuss"), { tilt: 0.35, turn: 1.1, roll: 0.3 }],
+    // Bent as if just waved, or it would be a plain rod.
+    wobbler: [wholeToy(TOY_PIECES.map((name) => models.prop(name)), 0.7), { tilt: 0.25, turn: 1.15, roll: 0.75 }],
     beetle: [monster(models.beetle, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],

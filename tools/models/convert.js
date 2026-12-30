@@ -8,6 +8,7 @@ import { shapeBeetle } from "./beetle.js";
 import { magpieColor, shapeMagpie } from "./magpie.js";
 import { shapeSlug } from "./slug.js";
 import { shapeSpitter } from "./spitter.js";
+import { toyPieces } from "./toy.js";
 
 /** The FBX files are in centimeters. The game uses meters. */
 const FBX_SCALE = 0.01;
@@ -300,6 +301,11 @@ async function build(job) {
   if (job.kind === "crow") return crow(job);
   if (job.kind === "magpie") return magpie(job);
   const scene = new THREE.Scene();
+  if (job.kind === "toy") {
+    const pieces = toyPieces(job.shape);
+    for (const { name, parts } of pieces) scene.add(assemble(name, parts));
+    return { scene, animations: [], notes: [`${pieces.length} pieces`] };
+  }
   for (const model of job.models) scene.add(await (model.pieces ? kit(model) : prop(model)));
   return { scene, animations: [], notes: [`${job.models.length} models`] };
 }

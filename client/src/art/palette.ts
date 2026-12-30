@@ -64,8 +64,17 @@ const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
 /** Between the ground and the leaves, so tufts look like part of the lawn. */
 const TUFT = 0x7fb04c;
 
+/** The Pink Wobbler is in the one pink there is, the slugs' own, from its dark foot to the light along its back. */
+function toyColor(material: string): number | undefined {
+  if (material === "ToyPink") return SLUG_COLORS.body;
+  if (material === "ToyDark") return SLUG_COLORS.saddle;
+  return material === "ToyLight" ? SLUG_COLORS.foot : undefined;
+}
+
 export function propColor(model: string, material: string): number {
   if (model === "Grass_Short") return TUFT;
+  const toy = toyColor(material);
+  if (toy !== undefined) return toy;
   const color = PROP_COLORS[material];
   if (!color) throw new Error(`No palette color chosen for material ${material}`);
   return PALETTE[color];
