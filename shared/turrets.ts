@@ -29,6 +29,9 @@ interface Turn {
   readonly events: readonly GameEvent[];
 }
 
+/** Everything a turret can find on the ground. */
+const groundOf = ({ slugs, beetles, spitters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters];
+
 /** The watchman hurts nothing: it marks the nearest crow it can see that is not marked yet, however high it flies. */
 function watch(farm: Farm, turret: Structure): Turn | null {
   const post = squareCenter(turret.square);
@@ -40,20 +43,25 @@ function watch(farm: Farm, turret: Structure): Turn | null {
   return { farm: { ...farm, crows }, turret: { ...turret, cooldown: TURRET.cooldown }, shots: [], events: marked.events };
 }
 
+/** A straight shot from a turret at the nearest of `targets` within `range` meters, flying that far. Null with none there. */
+function shootAt(farm: Farm, turret: Structure, targets: readonly Point[], gun: Gun, range: number, speed: number): Turn | null {
+  const post = squareCenter(turret.square);
+  const target = nearest(post, targets);
+  if (!target || distance(post, target) > range) return null;
+  const angle = Math.atan2(target.z - post.z, target.x - post.x);
+  const shot: Shot = { ...post, from: post, slot: null, gun, angle, speed, seconds: range / speed, struck: [] };
+  return { farm, turret: { ...turret, cooldown: gun.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
+}
+
 /** Shoots the nearest slug, beetle or spitter it can see. Grumpy, it sees less far and its shots shove. */
 function shoot(farm: Farm, turret: Structure): Turn | null {
   const isGrumpy = farm.fitted.turret === "grumpy";
-  const range = isGrumpy ? BLUEPRINT_EFFECTS.grumpy.range : TURRET.range;
-  const post = squareCenter(turret.square);
-  const target = nearest(post, [...farm.slugs, ...farm.beetles, ...farm.spitters]);
-  if (!target || distance(post, target) > range) return null;
-  const angle = Math.atan2(target.z - post.z, target.x - post.x);
-  const shot: Shot = { ...post, from: post, slot: null, gun: isGrumpy ? GRUMPY_GUN : TURRET_GUN, angle, speed: TURRET.speed, seconds: range / TURRET.speed, struck: [] };
-  return { farm, turret: { ...turret, cooldown: TURRET.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
+  return shootAt(farm, turret, groundOf(farm), isGrumpy ? GRUMPY_GUN : TURRET_GUN, isGrumpy ? BLUEPRINT_EFFECTS.grumpy.range : TURRET.range, TURRET.speed);
 }
 
-/** Everything a turret can find on the ground. */
-const groundOf = ({ slugs, beetles, spitters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters];
+/** The bolt thrower has eyes only for what stops turrets: the nearest beetle or spitter. Whatever stands in the bolt's way is hit all the same. */
+const throwBolt = (farm: Farm, turret: Structure): Turn | null =>
+  shootAt(farm, turret, [...farm.beetles, ...farm.spitters], BOLT_GUN, BOLT_THROWER.range, CROSSBOW.speed);
 
 /**
  * Where a shell catches most: on the ground enemy with the most others inside one burst, among those it can reach.
@@ -87,7 +95,7 @@ function lob(farm: Farm, turret: Structure): Turn | null {
 const TURNS: Readonly<Record<TurretMake, (farm: Farm, turret: Structure) => Turn | null>> = {
   scarecrow: (farm, turret) => (farm.fitted.turret === "watchman" ? watch(farm, turret) : shoot(farm, turret)),
   mortar: lob,
-  bolt: () => null,
+  bolt: throwBolt,
   rattle: () => null,
 };
 

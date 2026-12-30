@@ -5,7 +5,7 @@ import { squareAt, squareCenter, tileAt } from "./field";
 import { strikeEnemy } from "./hits";
 import { distance, type Farm, type GameEvent, type Point, type Shot, type Slug, type Structure, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aSpitter, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { CROSSBOW, CROW, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET } from "./tuning";
+import { BOLT_THROWER, CROSSBOW, CROW, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
 import { makeOf, TURRET_GUNS, type TurretMake } from "./turrets";
 
 const TICK = 1 / TICK_HZ;
@@ -276,5 +276,74 @@ describe("the mortar turret", () => {
     const after = fight(guarded({ crows, slugs: pack(east(6)) }), landed);
     expect(ofType(after, "hit").map(({ enemy }) => enemy)).toEqual(["slug", "slug", "slug"]);
     expect(after.farm.crows).toEqual(crows);
+  });
+});
+
+describe("the bolt thrower", () => {
+  const [bolt] = CROSSBOW.levels;
+  const thrower = aTurret("bolt");
+  const guarded = (farm: Partial<Farm>): World => night({ structures: [thrower], ...farm });
+  const tough = { hp: 5000, maxHp: 5000 } as const;
+
+  test("aims only at what stops turrets: the nearest beetle or spitter, whatever else is nearer", () => {
+    const pests = { slugs: [aSlug({ ...east(2) })], beetles: [aBeetle({ ...east(0, 8) })], spitters: [aSpitter({ ...east(-5) })] };
+
+    const [shot] = ofType(fight(guarded(pests), TICK), "turretShot");
+
+    expect(shot?.angle).toBeCloseTo(Math.PI);
+    expect(ofType(fight(guarded({ ...pests, spitters: [] }), TICK), "turretShot")[0]?.angle).toBeCloseTo(Math.PI / 2);
+  });
+
+  test("one bolt is a level 1 crossbow bolt that goes on through everything in its way, and does double to a beetle from behind", () => {
+    const inLine = { slugs: [aSlug({ id: 10, ...east(3), ...tough })], spitters: [aSpitter({ id: 11, ...east(5), ...tough })], beetles: [aBeetle({ id: 12, ...east(8), angle: 0, ...tough })] };
+
+    const after = fight(guarded(inLine), 0.6);
+
+    expect(ofType(after, "hit").map(({ id, damage, slot }) => [id, damage, slot])).toEqual([[10, bolt.damage, null], [11, bolt.damage, null], [12, bolt.damage * WEAK_DAMAGE, null]]);
+  });
+
+  test("armor does not count: a beetle's shell from the front takes the whole bolt, where a scarecrow's seed loses nine tenths", () => {
+    const beetle = aBeetle({ ...east(6), angle: Math.PI });
+
+    const after = fight(guarded({ beetles: [beetle] }), 0.5);
+
+    expect(ofType(after, "hit")).toEqual([expect.objectContaining({ enemy: "beetle", damage: bolt.damage, armored: false, through: true, weak: false })]);
+    expect(after.farm.beetles[0]?.hp).toBe(beetle.hp - bolt.damage);
+  });
+
+  test("reaches 12 m, past where a spitter spits from, and no further", () => {
+    const shotsAt = (meters: number) => ofType(fight(guarded({ spitters: [aSpitter({ ...east(meters) })] }), TICK), "turretShot");
+
+    expect(BOLT_THROWER.range).toBeGreaterThan(SPITTER.spitRange);
+    expect(shotsAt(SPITTER.spitRange)).toHaveLength(1);
+    expect(shotsAt(BOLT_THROWER.range - 0.1)).toHaveLength(1);
+    expect(shotsAt(BOLT_THROWER.range + 0.1)).toEqual([]);
+    const far = fight(guarded({ spitters: [aSpitter({ ...east(BOLT_THROWER.range - 0.1), ...tough })] }), 1);
+    expect(ofType(far, "hit")).toHaveLength(1);
+  });
+
+  test("waits 1.3 s between bolts", () => {
+    const start = guarded({ beetles: [aBeetle({ ...east(6), ...tough })] });
+
+    expect(ofType(fight(start, BOLT_THROWER.cooldown - 2 * TICK), "turretShot")).toHaveLength(1);
+    expect(ofType(fight(start, timeFor(3, BOLT_THROWER.cooldown)), "turretShot")).toHaveLength(3);
+  });
+
+  test("cannot aim at slugs or crows: with only those about, it stands still", () => {
+    const others = { slugs: [aSlug({ ...east(3) }), aSlug({ id: 20, ...east(-4) })], crows: [aCrow({ ...east(2), height: CROW.markHeight, act: "mark" })] };
+
+    const after = fight(guarded(others), BOLT_THROWER.cooldown * 3);
+
+    expect(ofType(after, "turretShot")).toEqual([]);
+    expect(after.shots).toEqual([]);
+  });
+
+  test("cannot hit crows: one flying low through its line of fire is not touched", () => {
+    const crow = aCrow({ ...east(3), height: CROW.markHeight, act: "mark" });
+
+    const after = fight(guarded({ crows: [crow], spitters: [aSpitter({ ...east(6), ...tough })] }), 0.5);
+
+    expect(ofType(after, "hit").map(({ enemy }) => enemy)).toEqual(["spitter"]);
+    expect(after.farm.crows).toEqual([crow]);
   });
 });
