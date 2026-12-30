@@ -190,8 +190,11 @@ function fired(player: Player, weapon: Weapon, gun: Gun, farm: Fittings): Player
   return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, knock };
 }
 
-const empower = (gun: Gun, player: Player): Gun =>
-  player.empowered > 0 ? { ...gun, damage: gun.damage * PERFECT.power, poise: (gun.poise ?? 0) * PERFECT.power } : gun;
+/** The shot after a perfect dodge does double, and with Sharp shot armor does not stop it. */
+function empower(gun: Gun, { empowered }: Player, own: Farm): Gun {
+  if (empowered <= 0) return gun;
+  return { ...gun, damage: gun.damage * PERFECT.power, poise: (gun.poise ?? 0) * PERFECT.power, ...(bodyIn(own).knacks.sharpShot && { armored: 1 }) };
+}
 
 interface Volley {
   readonly farm: Farm;
@@ -211,7 +214,7 @@ function fire(own: Farm, player: Player): Volley | null {
   return {
     farm: byproducts === own.byproducts ? own : { ...own, byproducts },
     player: fired({ ...player, tool: next }, weapon, gun, own),
-    shots: shotsFrom(own, player, weapon, empower(gun, player)),
+    shots: shotsFrom(own, player, weapon, empower(gun, player, own)),
     events: [...shotEvents(own, player, weapon), ...empty],
   };
 }

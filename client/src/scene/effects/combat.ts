@@ -55,7 +55,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
   };
   const toward = (angle: number, speed: number) => push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(speed);
 
-  /** A shot off armor clinks and sparks with no number; a weak point gets a big gold one and a rich burst. */
+  /** A shot off armor clinks and sparks with no number; one that goes through breaks pieces off it; a weak point gets a big gold number and a rich burst. */
   function struck(event: Struck): void {
     middleOf(event.enemy, event.id, event);
     toward(event.angle, PUSH.hit);
@@ -63,7 +63,8 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       glowing.emit(GLOWING.clink, at, push.multiplyScalar(-0.6));
       return;
     }
-    solid.emit(event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    solid.emit(event.through ? SOLID.shell : event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    if (event.through) glowing.emit(GLOWING.clink, at);
     glowing.emit(event.weak ? GLOWING.weak : GLOWING.impact, at);
     numbers.add(event.damage, at.setY(ABOVE), event.weak, event.weak ? WEAK_SIZE : 1);
   }

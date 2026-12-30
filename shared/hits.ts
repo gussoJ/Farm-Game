@@ -105,6 +105,8 @@ export interface Struck {
   readonly poise: number;
   readonly weak: boolean;
   readonly armored: boolean;
+  /** It went whole through armor that stops other shots. Left out: it did not. */
+  readonly through?: boolean;
 }
 
 /** Bolts push harder than seeds. A grumpy turret's shot shoves as far as it says, and a hit that knows its place as far as that says. */
@@ -192,7 +194,8 @@ const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen
 /** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
 function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
   const { damage, poise, spot } = weigh(farm, "beetle", beetle, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const isThrough = spot === "plain" && beetleSpot(beetle, blow.angle) === "armor";
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(isThrough && { through: true }) };
   const hp = beetle.hp - damage;
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
   const moved = provoked(farm, { ...beetle, hp, slowed: Math.max(beetle.slowed, blow.gun.slowSeconds) }, blow.slot);

@@ -779,6 +779,8 @@ export type GameEvent =
       readonly weak: boolean;
       /** Armor stopped most of it: sparks, a clink and no number. */
       readonly armored: boolean;
+      /** It went whole through armor that stops other shots: pieces of shell fly. */
+      readonly through?: boolean;
     } & Point)
   /** An enemy ran out of poise and is staggered for POISE.stagger seconds. */
   | ({ readonly type: "staggered"; readonly enemy: EnemyKind; readonly id: number } & Point)

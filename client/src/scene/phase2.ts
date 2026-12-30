@@ -63,9 +63,9 @@ export function phase2Of(view: Pick<View, "beetles" | "spitters" | "lobs" | "pat
   };
 }
 
-/** What happened, as far as the pictures care. `weak` is a hit on a weak point, `armored` one that did nothing. */
+/** What happened, as far as the pictures care. `weak` is a hit on a weak point, `armored` one that did nothing, `through` one that armor did not stop. */
 export type Phase2Event =
-  | ({ readonly type: "struck"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean } & Point)
+  | ({ readonly type: "struck"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean; readonly through: boolean } & Point)
   | ({ readonly type: "felled"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly angle: number; readonly finished: boolean } & Point)
   | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" }>;
 
@@ -81,7 +81,7 @@ export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2E
       const { enemy, id, angle, x, z } = event;
       // Any blow ends the boot's claim: a beetle it left standing dies later like any other.
       const finished = finishing.delete(id);
-      if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored };
+      if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored, through: event.through === true };
       return { type: "felled", enemy, id, angle, x, z, finished };
     }
     case "finish":

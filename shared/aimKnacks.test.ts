@@ -4,8 +4,8 @@ import { applyAction } from "./actions";
 import { stepCombat } from "./combat";
 import { EMPTY_TREE, type KnackId } from "./skills";
 import { type Farm, type GameEvent, NO_OUTFIT, type Player, type Slot, type Slug, type World } from "./state";
-import { aSlug, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BLUEPRINT_EFFECTS, ROLL, SHOOTER, SKILLS, TICK_HZ, WEAK_DAMAGE } from "./tuning";
+import { aBeetle, aSlug, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { BLUEPRINT_EFFECTS, CROSSBOW, PERFECT, ROLL, SHOOTER, SKILLS, TICK_HZ, WEAK_DAMAGE } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
 const AMMO = { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 } as const;
@@ -23,7 +23,7 @@ const nightFor = (slot: Slot, player: Partial<Player>, farm: Partial<Farm>, leve
   const own = { ...HERE, ...player };
   return testWorld({ farm: armed, ...(slot === 0 ? { one: own, two: FAR } : { one: FAR, two: own }) });
 };
-const ofType = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is Extract<GameEvent, { type: T }> => event.type === type);
+const ofType = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is GameEvent & { readonly type: T } => event.type === type);
 const tap = (world: World, slot: Slot) => applyAction(applyAction(world, slot, { type: "shoot", down: true }), slot, { type: "shoot", down: false });
 
 /** Only the fight goes on: shots fly and marks run out, while pests stand where they are. */
@@ -102,6 +102,34 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(damageBy(twice, partner)).toBeCloseTo(WEAK_SEED * 1.2, 9);
       // Four seconds from the first hit its mark is over, and the second's is not.
       expect(damageBy(fight(twice, 2), partner)).toBeCloseTo(WEAK_SEED * 1.2, 9);
+    });
+  });
+
+  describe("Sharp shot bends: armor lets a tenth of a seed and three tenths of a bolt through", () => {
+    const slugShot = { ...NO_OUTFIT, blueprints: ["slugShot"], fitted: { ...NO_OUTFIT.fitted, blunderbuss: "slugShot" } } as const;
+    /** One shot into the front of a beetle three meters off, by a player whose next shot is doubled or not. */
+    function intoArmor(tool: "shooter" | "crossbow" | "blunderbuss", skills: Partial<Farm>, empowered: number, outfit: Partial<Farm> = {}) {
+      const beetles = [aBeetle({ x: 3, z: HERE.z, angle: Math.PI, hp: 500, maxHp: 500 })];
+      return ofType(fight(tap(nightFor(slot, { tool, empowered }, { beetles, ...outfit, ...skills }), slot), 0.4), "hit")[0];
+    }
+
+    test.each([["shooter", SHOOTER], ["crossbow", { ...CROSSBOW.levels[0], poise: CROSSBOW.poise }]] as const)("the doubled shot of a %s goes through armor whole, poise too, and says so", (tool, { damage, poise }) => {
+      expect(intoArmor(tool, knowing(slot, "sharpShot"), 1)).toMatchObject({ damage: damage * PERFECT.power, poise: poise * PERFECT.power, armored: false, weak: false, through: true });
+    });
+
+    test("without the dodge, without the knack or with only the partner knowing it, armor stops as much as ever", () => {
+      const { damage } = CROSSBOW.levels[0];
+
+      expect(intoArmor("crossbow", knowing(slot, "sharpShot"), 0)).toMatchObject({ damage: damage * CROSSBOW.armored, armored: true });
+      expect(intoArmor("crossbow", {}, 1)?.damage).toBeCloseTo(damage * CROSSBOW.armored * PERFECT.power, 9);
+      expect(intoArmor("crossbow", knowing(partner, "sharpShot"), 1)?.damage).toBeCloseTo(damage * CROSSBOW.armored * PERFECT.power, 9);
+    });
+
+    test("with the slug shot, which goes through armor already, it changes nothing", () => {
+      const ball = intoArmor("blunderbuss", {}, 1, { outfit: slugShot });
+
+      expect(ball).toMatchObject({ damage: 7 * 4 * BLUEPRINT_EFFECTS.slugShotShare * PERFECT.power, armored: false });
+      expect(intoArmor("blunderbuss", knowing(slot, "sharpShot"), 1, { outfit: slugShot })).toEqual(ball);
     });
   });
 });
