@@ -1,3 +1,4 @@
+import type { LOOKS } from "../../../shared/looks";
 import type { Phase, Slot } from "../../../shared/state";
 
 /** The game's twelve colors. Everything on screen uses these, so every pack looks like one game. */
@@ -21,6 +22,14 @@ type PaletteColor = keyof typeof PALETTE;
 /** Skin and near-black details are the only colors outside the twelve. */
 const SKIN = 0xf0b78c;
 const INK = 0x3a2b2b;
+
+type LookRow = "skins" | "hairs" | "topColors" | "trousersColors";
+/** What each color row of LOOKS is painted with, by its id: the palette, the ink, and five skins beside the farmers' own. */
+export const LOOK_COLORS: Readonly<Record<(typeof LOOKS)[LookRow][number]["id"], number>> = {
+  ...PALETTE,
+  ink: INK,
+  ...{ fair: 0xf9d5b3, peach: SKIN, tan: 0xd9995f, bronze: 0xb87445, brown: 0x8b5031, deep: 0x5c3524 },
+};
 
 /** Which palette color each material in the Quaternius files becomes. */
 const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
