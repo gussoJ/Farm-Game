@@ -63,8 +63,8 @@ describe("spending", () => {
     const stronger = spend(before, 1, tree({ grit: 4, wind: 2 }));
     const weaker = spend(stronger, 1, tree({ grit: 1 }));
 
-    expect(playerIn(stronger, 1)).toMatchObject({ hp: PLAYER_MAX_HP + 20, stamina: STAMINA.max + 10 });
-    expect(playerIn(weaker, 1)).toMatchObject({ hp: PLAYER_MAX_HP + 5, stamina: STAMINA.max });
+    expect(playerIn(stronger, 1)).toMatchObject({ hp: PLAYER_MAX_HP + 8, stamina: STAMINA.max + 10 });
+    expect(playerIn(weaker, 1)).toMatchObject({ hp: PLAYER_MAX_HP + 2, stamina: STAMINA.max });
     expect(playerIn(stronger, 0)).toBe(playerIn(before, 0));
   });
 });

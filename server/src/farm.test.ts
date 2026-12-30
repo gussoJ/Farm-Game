@@ -357,7 +357,7 @@ test("whoever sits down is as healthy and rested as their own seat's skills allo
   const [welcome] = join("bob", false).received;
 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
-  expect(welcome.view.players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[100, 100], [120, 110]]);
+  expect(welcome.view.players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[100, 100], [108, 110]]);
 });
 
 test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
@@ -571,7 +571,7 @@ describe("skill points", () => {
     join("ann", false);
     const [welcome] = join("cat", false).received;
     expect(welcome).toMatchObject({ slot: 1 });
-    expect(inside().players.map(({ hp }) => hp)).toEqual([100, 120]);
+    expect(inside().players.map(({ hp }) => hp)).toEqual([100, 108]);
   });
 
   test("both players hear of a new tree at once, by itself and in no event, since a client one release older knows neither", async () => {
@@ -584,7 +584,7 @@ describe("skill points", () => {
     for (const [index, each] of [ann, bob].entries()) {
       const heard = snapshots(each).slice(heardBefore[index]);
       expect(heard).toHaveLength(1);
-      expect(heard[0]).toEqual({ type: "snapshot", tick: expect.any(Number) as number, slow: { skills: [grit(4), EMPTY_TREE] }, players: [{ slot: 0, hp: 120 }] });
+      expect(heard[0]).toEqual({ type: "snapshot", tick: expect.any(Number) as number, slow: { skills: [grit(4), EMPTY_TREE] }, players: [{ slot: 0, hp: 108 }] });
     }
     leave(bob);
     expect(join("bob", false).received[0]).toMatchObject({ type: "welcome", view: { skills: [grit(4), EMPTY_TREE] } });
@@ -603,7 +603,7 @@ describe("skill points", () => {
   test("someone who comes back to a seat that can have less health since then has no more than that", async () => {
     const [ann] = await open(4, { skills: [grit(4), EMPTY_TREE] });
     const hpOfFirst = () => inside().players.find(({ slot }) => slot === 0)?.hp;
-    expect(hpOfFirst()).toBe(120);
+    expect(hpOfFirst()).toBe(108);
     leave(ann);
     const cat = join("cat", false);
     say(cat, skillsMessage(EMPTY_TREE));

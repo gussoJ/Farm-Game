@@ -39,8 +39,8 @@ describe("what a build does to a body", () => {
   test.each([
     ["Light-footed", { agility: LEANING }, { thrown: 1.25 }],
     ["Dancer", { agility: DEVOTED }, { thrown: 1.5 }],
-    ["Sturdy", { strength: LEANING }, { thrown: 0.75, hp: 120 }],
-    ["Tank", { strength: DEVOTED }, { thrown: 0.5, hp: 130, regain: STAMINA.regain * 0.85 }],
+    ["Sturdy", { strength: LEANING }, { thrown: 0.75, hp: 108 }],
+    ["Tank", { strength: DEVOTED }, { thrown: 0.5, hp: 110, regain: STAMINA.regain * 0.85 }],
     ["Sharp", { aim: LEANING }, {}],
     ["Marksman", { aim: DEVOTED }, {}],
     ["Handy", { craft: LEANING }, {}],

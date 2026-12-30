@@ -31,7 +31,7 @@ describe("each rank", () => {
     ["wind", "most stamina", ({ stamina }) => stamina, 100, 120],
     ["spring", "meters of a dodge", ({ dodge }) => dodge, 3.9, 4.5],
     ["stride", "stamina a second of sprinting", ({ sprintCost }) => sprintCost, 16, 10],
-    ["grit", "most health", ({ hp }) => hp, 100, 120],
+    ["grit", "most health", ({ hp }) => hp, 100, 108],
     ["heavyHand", "poise a bolt takes", ({ poise }) => CROSSBOW.poise * poise, 9, 11.88],
     ["secondWind", "stamina of a finishing blow", ({ kickStamina }) => kickStamina, 25, 37],
     ["steady", "seconds the doubled shot keeps", ({ empowered }) => empowered, 2, 4],
@@ -120,5 +120,5 @@ test("a body says yes or no for each knack, and what build its points add up to"
 test("each seat has a body of its own, from its own boots and tree", () => {
   const farm = { ...newFarm(1), outfit: wearing("light"), skills: [tree({ wind: 4 }), tree({ grit: 4 })] } as const;
 
-  expect([bodyOfSeat(farm, 0), bodyOfSeat(farm, 1)].map(({ speed, stamina, hp }) => [speed, stamina, hp])).toEqual([[1.08, 120, 100], [1, 100, 120]]);
+  expect([bodyOfSeat(farm, 0), bodyOfSeat(farm, 1)].map(({ speed, stamina, hp }) => [speed, stamina, hp])).toEqual([[1.08, 120, 100], [1, 100, 108]]);
 });

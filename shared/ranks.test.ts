@@ -108,28 +108,28 @@ describe.each(SEATS)("in seat %i", (slot) => {
 
     expect(kicked({ secondWind: 4 }, slot, { stamina: 10 }).stamina).toBe(47);
     expect(kicked({ secondWind: 4 }, partner, { stamina: 10 }).stamina).toBe(10 + FINISH.stamina);
-    expect(kicked({ wind: 4, secondWind: 4, grit: 4 }, slot, { stamina: 100, hp: 118 })).toMatchObject({ stamina: 120, hp: 120 });
+    expect(kicked({ wind: 4, secondWind: 4, grit: 4 }, slot, { stamina: 100, hp: 106 })).toMatchObject({ stamina: 120, hp: 108 });
     expect(kicked({ grit: 4 }, partner, { hp: 98 }).hp).toBe(100);
   });
 
-  test("Grit fills up to 120 at dawn and from mushrooms, and leaves what a partner's help gives back as it is", () => {
+  test("Grit fills up to 108 at dawn and from mushrooms, and leaves what a partner's help gives back as it is", () => {
     const gritty = skilled(slot, { grit: 4 });
 
     const dawn = endNight(worldFor(slot, { hp: 3 }, { ...QUIET_NIGHT, ...gritty }), 0);
     const finds = [{ id: 9, kind: "mushrooms", crop: "carrot", ...OPEN }] as const;
-    const eaten = applyAction(worldFor(slot, { ...OPEN, hp: 110 }, { finds, ...gritty }), slot, HOLD);
+    const eaten = applyAction(worldFor(slot, { ...OPEN, hp: 105 }, { finds, ...gritty }), slot, HOLD);
     const down = worldFor(slot, { ...OPEN, hp: 0 }, { ...QUIET_NIGHT, ...gritty });
     const beside = { ...down, players: down.players.map((each) => ({ ...each, ...OPEN })) };
 
-    expect([own(dawn).hp, playerIn(dawn, partner).hp]).toEqual([120, 100]);
-    expect(own(eaten).hp).toBe(120);
+    expect([own(dawn).hp, playerIn(dawn, partner).hp]).toEqual([108, 100]);
+    expect(own(eaten).hp).toBe(108);
     expect(own(run(applyAction(beside, partner, HOLD), REVIVE_SECONDS + 0.1)).hp).toBe(REVIVED_HP);
   });
 
   test("whoever sits down has the seat's own health and breath from the start", () => {
     const farm = { ...newFarm(1), ...skilled(slot, { grit: 4, wind: 4 }) };
 
-    expect(newPlayer(slot, "Ann", bodyOfSeat(farm, slot))).toMatchObject({ hp: 120, stamina: 120 });
+    expect(newPlayer(slot, "Ann", bodyOfSeat(farm, slot))).toMatchObject({ hp: 108, stamina: 120 });
     expect(newPlayer(partner, "Bob", bodyOfSeat(farm, partner))).toEqual(newPlayer(partner, "Bob"));
   });
 

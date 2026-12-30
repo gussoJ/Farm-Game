@@ -17,7 +17,7 @@ const knacksOf = (branch: Branch) => KNACKS.filter((id) => SKILLS.knacks[id].bra
 test("the names stand in the order the saves and the skills message count on", () => {
   expect(RANKS).toEqual(["wind", "spring", "stride", "grit", "heavyHand", "secondWind", "quickHands", "steady", "keenEye", "sharpKnife", "longArm", "mender"]);
   expect(KNACKS).toEqual([
-    ...["runAndGun", "vault", "flow", "sweep", "lendAHand", "strongBack", "lastStand", "shoulder"],
+    ...["runAndGun", "vault", "flow", "sweep", "lendAHand", "strongBack", "shoulder", "lastStand"],
     ...["tumbleLoad", "spotter", "sharpShot", "followThrough", "shortRows", "longPour", "trapper", "greenThumb"],
   ]);
 });
@@ -115,8 +115,8 @@ test.each([
   expect(shape.tall).toBeCloseTo(tall, 9);
 });
 
-test("Grit gives five health a step, and the Tank ten more", () => {
-  expect([tree(), tree({ grit: 4 }), spend({ strength: 14 })].map(mostHpOf)).toEqual([100, 120, 130]);
+test("Grit gives two health a step, and the Tank two more", () => {
+  expect([tree(), tree({ grit: 4 }), spend({ strength: 14 })].map(mostHpOf)).toEqual([100, 108, 110]);
 });
 
 describe("a legal tree", () => {
@@ -203,9 +203,9 @@ describe("the ceilings, whatever the build", () => {
     expect(cornerTrees().every((each) => legalTree(each, 80))).toBe(true);
   });
 
-  test("health is at most 130, and three lunges still put anyone down", () => {
-    expect(most(({ hp }) => hp)).toBe(130);
-    expect(3 * SLUG.lungeDamage).toBeGreaterThanOrEqual(most(({ hp }) => hp));
+  test("health is at most 110, and two lunges still put anyone down", () => {
+    expect(most(({ hp }) => hp)).toBe(110);
+    expect(2 * SLUG.lungeDamage).toBeGreaterThanOrEqual(most(({ hp }) => hp));
   });
 
   test("a full bar is three dodges and never four, and it never fills faster than anyone's", () => {

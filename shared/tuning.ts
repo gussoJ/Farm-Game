@@ -1141,8 +1141,8 @@ export const SKILLS = {
     spring: { branch: "agility", step: 0.15 },
     /** Stamina less that a second of sprinting costs at night, off STAMINA.sprint. */
     stride: { branch: "agility", step: 1.5 },
-    /** More health, on top of PLAYER_MAX_HP. */
-    grit: { branch: "strength", step: 5 },
+    /** More health, on top of PLAYER_MAX_HP. With a Tank's no more than two lunges take, or whoever has it hardly ever goes down: at 5 a pair with 30 points was down on 1 night in 20 around round 20, not 1 in 3. */
+    grit: { branch: "strength", step: 2 },
     /** Share of poise more that this player's shots take. */
     heavyHand: { branch: "strength", step: 0.08 },
     /** More stamina from a finishing blow, on top of FINISH.stamina. */
@@ -1174,10 +1174,10 @@ export const SKILLS = {
     lendAHand: { branch: "strength", opens: 3, seconds: 1.4, safeSeconds: 1 },
     /** No HEAVY_WALK. */
     strongBack: { branch: "strength", opens: 7 },
-    /** Health left, once a night, by the hit that would put this player down. */
-    lastStand: { branch: "strength", opens: 11, hp: 1 },
     /** Meters and poise of the shove a sprinting player gives a slug or a spitter, and seconds between two. */
-    shoulder: { branch: "strength", opens: 15, push: 1.5, poise: 6, everySeconds: 1 },
+    shoulder: { branch: "strength", opens: 11, push: 1.5, poise: 6, everySeconds: 1 },
+    /** Health left, once a night, by the hit that would put this player down. The last to open, because in both seats it halves the nights on which someone goes down. */
+    lastStand: { branch: "strength", opens: 15, hp: 1 },
     /** The weapon in hand is ready at the end of a dodge. */
     tumbleLoad: { branch: "aim", opens: 3 },
     /** Seconds a weak-point hit marks a pest, and what the partner's hits then do, as a share. */
@@ -1224,7 +1224,7 @@ export const SKILLS = {
     /** Dancer. */
     agility: { lightDamage: 0.2, thrown: 1.5, kickStamina: 2 },
     /** Tank. `hp`: health more. */
-    strength: { heavyDamage: 0.2, thrown: 0.5, hp: 10, dodge: -0.6, regain: 0.85 },
+    strength: { heavyDamage: 0.2, thrown: 0.5, hp: 2, dodge: -0.6, regain: 0.85 },
     /** Marksman. `staggeredDamage` stands in for POISE.staggeredDamage. */
     aim: { farDamage: 0.2, nearDamage: -0.2, staggeredDamage: 1.75 },
     /** Homesteader. */

@@ -23,7 +23,7 @@ describe("the card of a rank", () => {
   test("gives the plain number of the next step beside today's", () => {
     expect(rankSays("spring", EMPTY_TREE, bare)).toBe("Dodge 4.05 m, not 3.9.");
     expect(rankSays("wind", tree({ wind: 1 }), bare)).toBe("Stamina 110, not 105.");
-    expect(rankSays("grit", EMPTY_TREE, bare)).toBe("Health 105, not 100.");
+    expect(rankSays("grit", EMPTY_TREE, bare)).toBe("Health 102, not 100.");
     expect(rankSays("sharpKnife", EMPTY_TREE, bare)).toBe("Chopping takes 2.75 s, not 3.");
     expect(rankSays("heavyHand", EMPTY_TREE, bare)).toBe("Your shots stagger pests 8% harder.");
     expect(rankSays("heavyHand", tree({ heavyHand: 1 }), bare)).toBe("Your shots stagger pests 16% harder, not 8%.");
@@ -87,7 +87,7 @@ describe("the build", () => {
 
     expect(leaning.gives).toBe("Light weapons do 10% more damage.");
     expect(leaning.costs).toBe("Hits and recoil throw you 25% farther.");
-    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 10 more health. Hits and recoil throw you 50% less far.");
+    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 2 more health. Hits and recoil throw you 50% less far.");
     expect(tank.costs).toBe("Your dodge is 0.6 m shorter. Your stamina comes back 15% slower.");
   });
 
@@ -131,8 +131,8 @@ describe("the build that is coming", () => {
 
 test("the body's change is told in plain shares, and what makes it when there is none", () => {
   expect(shapeSays(EMPTY_TREE)).toBe("Health makes you wider, agility taller.");
-  expect(shapeSays(tree({ grit: 4 }))).toBe("20% wider");
-  expect(shapeSays(tree({ grit: 4, wind: 4, spring: 4, stride: 4 }))).toBe("9% taller, 20% wider");
+  expect(shapeSays(tree({ grit: 4 }))).toBe("24% wider");
+  expect(shapeSays(tree({ grit: 4, wind: 4, spring: 4, stride: 4 }))).toBe("9% taller, 24% wider");
 });
 
 test("a branch's vine reaches each knack's plate at the very point that opens it", () => {

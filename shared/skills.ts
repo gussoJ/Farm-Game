@@ -31,7 +31,7 @@ export const KNACKS = Object.keys(SKILLS.knacks) as readonly KnackId[];
 const HYBRIDS = Object.keys(SKILLS.hybrids) as readonly HybridId[];
 
 /** How much wider each point of health over the usual draws a farmer, and how much taller each point in agility. For the picture only. */
-const WIDER = 0.01;
+const WIDER = 0.03;
 const TALLER = 0.0075;
 
 /** What a seat has bought. Saved for each seat (version 8). */
