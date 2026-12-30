@@ -297,6 +297,18 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   expect(welcome.view.tiles[2]?.crop).toBe("carrot");
 });
 
+test("whoever sits down is as healthy and rested as their own seat's skills allow", async () => {
+  const strong = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: 4, wind: 2 } };
+  saved.set("save", { farm: { ...newFarm(1), skills: [EMPTY_TREE, strong] }, seats: {} });
+  farm = await boot();
+
+  join("ann", false);
+  const [welcome] = join("bob", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[100, 100], [120, 110]]);
+});
+
 test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
   const grip = { slot: 0, holding: true, wait: 0, streak: 2, since: 0.1, queued: 3 } as const;
   saved.set("save", { farm: { ...newFarm(1), phase: "day", secondsLeft: 100, pickers: [grip] }, seats: {} });

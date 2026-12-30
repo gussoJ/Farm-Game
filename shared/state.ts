@@ -1,7 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
-import { type Body, bodyIn, EMPTY_TREE, type Tree } from "./skills";
+import { type Body, bodyIn, EMPTY_TREE, type Tree, USUAL_BODY } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -15,12 +15,10 @@ import {
   type DISHES,
   type GEAR,
   type LAND,
-  PLAYER_MAX_HP,
   type PLAYER_SLOTS,
   KITCHEN,
   SPAWN_X,
   SPAWN_Z,
-  STAMINA,
   START_AMMO,
   START_CARROTS,
   START_MONEY,
@@ -590,7 +588,7 @@ export interface Player extends Point {
   readonly velocity: Point;
   /** Shift is held. It only makes the player faster while walking with stamina left, and not while firing or downed. */
   readonly sprinting: boolean;
-  /** From 0 to STAMINA.max. Sprinting and dodging spend it. */
+  /** From 0 to the most the seat's body has. Sprinting and dodging spend it. */
   readonly stamina: number;
   /** Ticks until stamina starts coming back. */
   readonly rest: number;
@@ -993,7 +991,8 @@ function unfoundFarm(seed: number): Farm {
   };
 }
 
-export function newPlayer(slot: Slot, name: string): Player {
+/** Someone who sits down, as healthy and rested as the seat's body can be: pass `bodyOfSeat(farm, slot)`. */
+export function newPlayer(slot: Slot, name: string, { hp, stamina }: Pick<Body, "hp" | "stamina"> = USUAL_BODY): Player {
   return {
     slot,
     name,
@@ -1006,7 +1005,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     moveTicks: 0,
     velocity: { x: 0, z: 0 },
     sprinting: false,
-    stamina: STAMINA.max,
+    stamina,
     rest: 0,
     roll: 0,
     thrown: false,
@@ -1018,7 +1017,7 @@ export function newPlayer(slot: Slot, name: string): Player {
     phase: 0,
     empowered: 0,
     tool: "seeds",
-    hp: PLAYER_MAX_HP,
+    hp,
     revive: 0,
     reviving: false,
     carrying: null,

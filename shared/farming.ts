@@ -1,12 +1,13 @@
 // What players do in the field besides picking and watering: sowing seeds and compost, the compost heap,
 // pulling up defensive plants, and the things that lie about by day.
 import { isReady } from "./field";
-import { ripeInReach, startPicking } from "./harvest";
+import { reachesTile, ripeInReach, startPicking } from "./harvest";
 import { isSowable, overgrownInReach, startClearing } from "./land";
+import { bodyIn } from "./skills";
 import { cleared, ripen } from "./soil";
 import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
-import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH } from "./tuning";
-import { squareCenter, tileCenter } from "./world";
+import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SOIL } from "./tuning";
+import { squareCenter } from "./world";
 
 /** What E does in the field, after helping a partner, the kitchen, the well and the bell. */
 export type FarmInteraction =
@@ -19,10 +20,6 @@ export type FarmInteraction =
 
 const isCrop = (seed: SeedId): seed is CropId => seed in CROPS;
 
-function tileInReach(player: Player, tile: number): boolean {
-  return distance(player, tileCenter(tile)) <= TILE_REACH;
-}
-
 function changeTile(farm: Farm, index: number, tile: Tile): Farm {
   return { ...farm, tiles: farm.tiles.map((each, at) => (at === index ? tile : each)) };
 }
@@ -30,7 +27,7 @@ function changeTile(farm: Farm, index: number, tile: Tile): Farm {
 /** Seeds or compost on a tile. Seeds need a bare tile; compost goes on any tile once a day. */
 export function sow(world: World, player: Player, index: number, what: Sowable): World {
   const tile = world.farm.tiles[index];
-  if (!tile || !tileInReach(player, index)) return world;
+  if (!tile || !reachesTile(world.farm, player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
   // Mushrooms grow only in the woodland's beds, which tend themselves.
@@ -102,7 +99,7 @@ function take(world: World, player: Player, id: number): World {
   if (!find) return world;
   const finds = farm.finds.filter((each) => each !== find);
   const event: GameEvent = { type: "found", slot: player.slot, kind: find.kind, x: find.x, z: find.z };
-  const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(PLAYER_MAX_HP, each.hp + FINDS.heal) } : each));
+  const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(bodyIn(farm).hp, each.hp + FINDS.heal) } : each));
   const seeds = { ...farm.seeds, [find.crop]: farm.seeds[find.crop] + FINDS.crateSeeds };
   const changes: Partial<Farm> = find.kind === "branch" ? { branches: farm.branches + 1 } : find.kind === "crate" ? { seeds } : {};
   return {
@@ -140,7 +137,7 @@ export function farmInteraction(world: World, player: Player, pointed: number | 
   const ripe = ripeInReach(world, player, pointed);
   if (ripe !== null) return { kind: "harvest", tile: ripe };
   const guarded = pointed === null ? undefined : farm.tiles[pointed];
-  if (pointed !== null && guarded?.guard && tileInReach(player, pointed)) return { kind: "uproot", tile: pointed };
+  if (pointed !== null && guarded?.guard && reachesTile(farm, player, pointed)) return { kind: "uproot", tile: pointed };
   const overgrown = overgrownInReach(world, player, pointed);
   if (overgrown !== null) return { kind: "clear", tile: overgrown };
   const wall = farm.branches > 0 && farm.phase !== "morning" ? damagedWallInReach(farm, player) : null;

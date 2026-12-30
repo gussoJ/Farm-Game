@@ -1,14 +1,17 @@
 // What each rank of docs/SKILLS.md, section 2, does on the farm, for either seat and never for the partner.
 import { describe, expect, test } from "vitest";
-import { applyAction } from "./actions";
+import { type Action, applyAction } from "./actions";
+import { squareAt, tileCenter } from "./field";
 import { isSafe } from "./movement";
 import { hurtPlayers } from "./past";
+import { endNight } from "./phases";
 import { EMPTY_TREE, type RankId, type Tree } from "./skills";
-import type { Farm, GameEvent, Player, Slot, World } from "./state";
-import { aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { CROSSBOW, PERFECT, PLAYER_RADIUS, POISE, ROLL, SHOOTER, STAMINA, TICK_HZ, WEAK_DAMAGE } from "./tuning";
+import { bodyOfSeat, EMPTY_TILE, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Player, type Slot, type Tile, type World } from "./state";
+import { aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { CROPS, CROSSBOW, FINISH, KITCHEN, PERFECT, PLAYER_RADIUS, POISE, REVIVE_SECONDS, REVIVED_HP, ROLL, SHOOTER, STAMINA, TICK_HZ, WALL, WEAK_DAMAGE } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
+const HOLD = { type: "interact", down: true, tile: null, dish: null } as const;
 const tree = (ranks: Partial<Record<RankId, number>>): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks: [] });
 /** The farm's trees with these ranks in one seat, and none in the other. */
 const skilled = (slot: Slot, ranks: Partial<Record<RankId, number>>): Pick<Farm, "skills"> => ({ skills: slot === 0 ? [tree(ranks), EMPTY_TREE] : [EMPTY_TREE, tree(ranks)] });
@@ -95,5 +98,94 @@ describe.each(SEATS)("in seat %i", (slot) => {
 
     expect(dodged({ steady: 4, wind: 4 }, slot)).toMatchObject({ empowered: 4, stamina: 120 });
     expect(dodged({ steady: 4 }, partner).empowered).toBe(PERFECT.seconds);
+  });
+
+  test("Second wind's kick gives 37 stamina, up to a full bar, and Grit's no more health than the player can have", () => {
+    const kicked = (ranks: Partial<Record<RankId, number>>, whose: Slot, before: Partial<Player>) => {
+      const world = worldFor(slot, { ...OPEN, ...before }, { ...QUIET_NIGHT, ...skilled(whose, ranks), slugs: [aSlug({ ...OPEN, staggered: 1 })] });
+      return own(applyAction(world, slot, HOLD));
+    };
+
+    expect(kicked({ secondWind: 4 }, slot, { stamina: 10 }).stamina).toBe(47);
+    expect(kicked({ secondWind: 4 }, partner, { stamina: 10 }).stamina).toBe(10 + FINISH.stamina);
+    expect(kicked({ wind: 4, secondWind: 4, grit: 4 }, slot, { stamina: 100, hp: 118 })).toMatchObject({ stamina: 120, hp: 120 });
+    expect(kicked({ grit: 4 }, partner, { hp: 98 }).hp).toBe(100);
+  });
+
+  test("Grit fills up to 120 at dawn and from mushrooms, and leaves what a partner's help gives back as it is", () => {
+    const gritty = skilled(slot, { grit: 4 });
+
+    const dawn = endNight(worldFor(slot, { hp: 3 }, { ...QUIET_NIGHT, ...gritty }), 0);
+    const finds = [{ id: 9, kind: "mushrooms", crop: "carrot", ...OPEN }] as const;
+    const eaten = applyAction(worldFor(slot, { ...OPEN, hp: 110 }, { finds, ...gritty }), slot, HOLD);
+    const down = worldFor(slot, { ...OPEN, hp: 0 }, { ...QUIET_NIGHT, ...gritty });
+    const beside = { ...down, players: down.players.map((each) => ({ ...each, ...OPEN })) };
+
+    expect([own(dawn).hp, playerIn(dawn, partner).hp]).toEqual([120, 100]);
+    expect(own(eaten).hp).toBe(120);
+    expect(own(run(applyAction(beside, partner, HOLD), REVIVE_SECONDS + 0.1)).hp).toBe(REVIVED_HP);
+  });
+
+  test("whoever sits down has the seat's own health and breath from the start", () => {
+    const farm = { ...newFarm(1), ...skilled(slot, { grit: 4, wind: 4 }) };
+
+    expect(newPlayer(slot, "Ann", bodyOfSeat(farm, slot))).toMatchObject({ hp: 120, stamina: 120 });
+    expect(newPlayer(partner, "Bob", bodyOfSeat(farm, partner))).toEqual(newPlayer(partner, "Bob"));
+  });
+
+  test("Sharp knife chops a dish in 2 seconds, not 3, and in 1 with the chef belt", () => {
+    const chopping = (farm: Partial<Farm>) => worldFor(slot, { ...KITCHEN.board, chopping: { dish: "soup", seconds: 0 } }, { crops: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 }, ...farm });
+    const isDone = (farm: Partial<Farm>, seconds: number) => own(run(chopping(farm), seconds)).carrying !== null;
+    const sharp = skilled(slot, { sharpKnife: 4 });
+    const belt = { ...NO_OUTFIT, worn: { boots: null, belt: "chef" as const } };
+    const belted = slot === 0 ? { outfit: belt } : { outfit: NO_OUTFIT, second: { ...newFarm(1).second, outfit: belt } };
+
+    expect([isDone(sharp, 1.9), isDone(sharp, 2.1)]).toEqual([false, true]);
+    expect([isDone({ ...sharp, ...belted }, 0.9), isDone({ ...sharp, ...belted }, 1.1)]).toEqual([false, true]);
+    expect([isDone(skilled(partner, { sharpKnife: 4 }), 2.9), isDone(skilled(partner, { sharpKnife: 4 }), 3.1)]).toEqual([false, true]);
+  });
+
+  test("Long arm plants, waters and picks from 3 m, and no farther", () => {
+    const tile = 5;
+    const { x, z } = tileCenter(tile);
+    const ripe = { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days } as const;
+    const tileAs = (each: Tile) => ({ tiles: newFarm(1).tiles.map((_, index) => (index === tile ? each : EMPTY_TILE)) });
+    // West of the tile, so nothing nearer is in reach.
+    const from = (meters: number, farm: Partial<Farm>) => worldFor(slot, { x: x - meters, z }, farm);
+    const works = (meters: number, trees: Pick<Farm, "skills">) => {
+      const does = (each: Tile, action: Action) => {
+        const world = from(meters, { ...trees, ...tileAs(each), seeds: { ...newFarm(1).seeds, carrot: 3 } });
+        return applyAction(world, slot, action).farm.tiles[tile] !== world.farm.tiles[tile];
+      };
+      return [
+        does(EMPTY_TILE, { type: "use", tool: "seeds", tile, crop: "carrot" }),
+        does({ ...ripe, grown: 0 }, { type: "use", tool: "can", tile }),
+        does(ripe, { ...HOLD, tile }),
+      ];
+    };
+    const long = skilled(slot, { longArm: 4 });
+
+    expect([works(2.39, long), works(2.99, long), works(3.01, long)]).toEqual([[true, true, true], [true, true, true], [false, false, false]]);
+    expect([works(2.39, skilled(partner, { longArm: 4 })), works(2.41, skilled(partner, { longArm: 4 }))]).toEqual([[true, true, true], [false, false, false]]);
+  });
+
+  test("Long arm goes on picking from 3 m while E is held", () => {
+    // Two crops of a kind, one behind the other in their plot: 2.4 and 2.8 m from the player.
+    const near = tileCenter(5);
+    const ripe = { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days } as const;
+    const tiles = newFarm(1).tiles.map((_, index) => (index === 5 || index === 1 ? ripe : EMPTY_TILE));
+    const picked = (trees: Pick<Farm, "skills">) => run(applyAction(worldFor(slot, { x: near.x - 2.39, z: near.z }, { ...trees, tiles }), slot, { ...HOLD, tile: 5 }), 1).farm.report.harvested;
+
+    expect([picked(skilled(slot, { longArm: 4 })), picked(skilled(partner, { longArm: 4 }))]).toEqual([2, 1]);
+  });
+
+  test("Mender gives a wall 18 health for one seed, not 10", () => {
+    const square = squareAt({ x: 1.5, z: -2.5 }) ?? -1;
+    const mending = (trees: Pick<Farm, "skills">) => {
+      const world = worldFor(slot, OPEN, { ...trees, structures: [aStructure({ square, hp: 20 })], byproducts: { carrot: 0, tomato: 0, pumpkin: 5, mushroom: 0 } });
+      return run(applyAction(world, slot, HOLD), WALL.repairSeconds + 0.1).farm.structures[0]?.hp;
+    };
+
+    expect([mending(skilled(slot, { mender: 4 })), mending(skilled(partner, { mender: 4 }))]).toEqual([38, 30]);
   });
 });
