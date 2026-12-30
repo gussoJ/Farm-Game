@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { type Body, bodyOf, type Branch, buildOf, EMPTY_TREE, KNACKS, legalTree, type RankId, RANKS, type Tree, USUAL_BODY } from "./skills";
 import { bodyOfSeat, type GearId, newFarm, NO_OUTFIT, type Outfit } from "./state";
-import { CHOP_SECONDS, CROSSBOW, FINISH, GEAR_EFFECTS, HEAVY_WALK, PERFECT, PLAYER_MAX_HP, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ, TILE_REACH, WALL, WEAK_DAMAGE } from "./tuning";
+import { CHOP_SECONDS, CROSSBOW, FINISH, GEAR_EFFECTS, GLUE_TRAP, HEAVY_WALK, PERFECT, PLAYER_MAX_HP, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ, TILE_REACH, WALL, WEAK_DAMAGE } from "./tuning";
 import { gunOf } from "./weapons";
 
 const tree = (ranks: Partial<Record<RankId, number>> = {}, knacks: Tree["knacks"] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
@@ -16,6 +16,8 @@ describe("a body with no points", () => {
       ...{ dodge: ROLL.steps.reduce((sum, step) => sum + step, 0), speed: 1, heavyWalk: HEAVY_WALK, wades: false },
       ...{ ticksLess: { crossbow: 0, mortar: 0, blunderbuss: 0 }, poise: 1, weak: WEAK_DAMAGE, empowered: PERFECT.seconds },
       ...{ kickStamina: FINISH.stamina, thrown: 1, reach: TILE_REACH, chop: 1, mend: WALL.repairHp },
+      ...{ damage: { light: 0, heavy: 0, far: 0, near: 0, slowed: 0 }, staggered: POISE.staggeredDamage, repairSeconds: WALL.repairSeconds },
+      ...{ wallHp: 1, wallMore: 0, trapUses: GLUE_TRAP.uses, ammo: 1, cookSpeed: 1 },
       knacks: Object.fromEntries(KNACKS.map((id) => [id, false])),
       build: { devoted: [], leaning: [], hybrids: [] },
     });
@@ -47,20 +49,29 @@ describe("each rank", () => {
     expect(changed).toHaveLength(1);
   });
 
-  // docs/SKILLS.md, section 2: seconds between shots after no step, one, two, three and four. Gunner's rows go under these.
-  test.each<["crossbow" | "mortar" | "blunderbuss", number, readonly number[]]>([
-    ["crossbow", 1, [0.65, 0.6, 0.6, 0.6, 0.6]],
-    ["crossbow", 2, [0.55, 0.5, 0.5, 0.5, 0.5]],
-    ["crossbow", 3, [0.45, 0.4, 0.4, 0.4, 0.4]],
-    ["mortar", 1, [1.4, 1.4, 1.35, 1.35, 1.3]],
-    ["mortar", 2, [1.2, 1.2, 1.15, 1.15, 1.1]],
-    ["mortar", 3, [1, 1, 0.95, 0.95, 0.9]],
-    ["blunderbuss", 1, [1.1, 1.1, 1.1, 1.05, 1]],
-    ["blunderbuss", 2, [0.95, 0.95, 0.95, 0.9, 0.85]],
-    ["blunderbuss", 3, [0.9, 0.9, 0.9, 0.85, 0.8]],
-  ])("quickHands: the %s at level %i waits %j seconds, always a whole number of ticks", (weapon, level, seconds) => {
+  /** Eight points in strength and in aim without Quick hands: a Gunner. */
+  const GUNNER = { grit: 4, heavyHand: 4, steady: 4, keenEye: 4 } as const;
+  // docs/SKILLS.md, section 2: seconds between shots after no step, one, two, three and four.
+  test.each<["crossbow" | "mortar" | "blunderbuss", number, "" | " with Gunner", readonly number[]]>([
+    ["crossbow", 1, "", [0.65, 0.6, 0.6, 0.6, 0.6]],
+    ["crossbow", 2, "", [0.55, 0.5, 0.5, 0.5, 0.5]],
+    ["crossbow", 3, "", [0.45, 0.4, 0.4, 0.4, 0.4]],
+    ["mortar", 1, "", [1.4, 1.4, 1.35, 1.35, 1.3]],
+    ["mortar", 2, "", [1.2, 1.2, 1.15, 1.15, 1.1]],
+    ["mortar", 3, "", [1, 1, 0.95, 0.95, 0.9]],
+    ["blunderbuss", 1, "", [1.1, 1.1, 1.1, 1.05, 1]],
+    ["blunderbuss", 2, "", [0.95, 0.95, 0.95, 0.9, 0.85]],
+    ["blunderbuss", 3, "", [0.9, 0.9, 0.9, 0.85, 0.8]],
+    ["crossbow", 1, " with Gunner", [0.65, 0.6, 0.6, 0.6, 0.6]],
+    ["mortar", 1, " with Gunner", [1.35, 1.35, 1.3, 1.3, 1.25]],
+    ["mortar", 2, " with Gunner", [1.15, 1.15, 1.1, 1.1, 1.05]],
+    ["mortar", 3, " with Gunner", [0.95, 0.95, 0.9, 0.9, 0.85]],
+    ["blunderbuss", 1, " with Gunner", [1.05, 1.05, 1.05, 1, 0.95]],
+    ["blunderbuss", 2, " with Gunner", [0.9, 0.9, 0.9, 0.85, 0.8]],
+    ["blunderbuss", 3, " with Gunner", [0.85, 0.85, 0.85, 0.8, 0.75]],
+  ])("quickHands: the %s at level %i%s waits %j seconds, always a whole number of ticks", (weapon, level, hybrid, seconds) => {
     const waits = [0, 1, 2, 3, 4].map((quickHands) => {
-      const farm = { ...newFarm(1), weapons: { crossbow: level, mortar: level, blunderbuss: level }, skills: [tree({ quickHands }), EMPTY_TREE] } as const;
+      const farm = { ...newFarm(1), weapons: { crossbow: level, mortar: level, blunderbuss: level }, skills: [tree({ ...(hybrid && GUNNER), quickHands }), EMPTY_TREE] } as const;
       return gunOf(weapon, farm)?.cooldown ?? 0;
     });
 

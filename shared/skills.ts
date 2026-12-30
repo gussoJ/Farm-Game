@@ -1,13 +1,15 @@
 // The skill tree: docs/SKILLS.md. What a seat has bought, and what follows from that alone.
 import type { Book } from "./book";
-import type { CraftedWeapon, Outfit } from "./state";
+import type { CraftedWeapon, Outfit, Tool, Weapon } from "./state";
 import {
   CHOP_SECONDS,
   FINISH,
   GEAR_EFFECTS,
+  GLUE_TRAP,
   HEAVY_WALK,
   PERFECT,
   PLAYER_MAX_HP,
+  POISE,
   ROLL,
   SKILL_POINTS,
   SKILLS,
@@ -48,8 +50,8 @@ export interface Build {
 }
 
 /**
- * What one seat's body can do, its boots, belt and ranks worked in: what `bodyOf(outfit, tree)` gives. Client and server read the
- * same one, so both end a move on the same spot. What a build does to a shot stays in SKILLS, found through `build`.
+ * What one seat's body can do, its boots, belt, ranks and build worked in: what `bodyOf(outfit, tree)` gives. Client and server
+ * read the same one, so both end a move on the same spot.
  */
 export interface Body {
   /** Most health and most stamina. */
@@ -81,11 +83,44 @@ export interface Body {
   readonly chop: number;
   /** Health one mend gives a wall. */
   readonly mend: number;
-  /** How far hits and recoil throw it, as a share of the usual. Only builds change it. */
+  /** How far hits and recoil throw it, as a share of the usual. Only builds change this and all that follows. */
   readonly thrown: number;
+  readonly damage: DamageShares;
+  /** Damage its shots do to a stunned pest, as a multiple. */
+  readonly staggered: number;
+  /** Seconds one mend takes. */
+  readonly repairSeconds: number;
+  /** Health of the walls it sets down, as a share of the usual, and health more on top. */
+  readonly wallHp: number;
+  readonly wallMore: number;
+  /** Uses of the glue traps it lays. */
+  readonly trapUses: number;
+  /** Byproducts from its harvest, and how fast its pots cook, as shares of the usual. */
+  readonly ammo: number;
+  readonly cookSpeed: number;
   readonly knacks: Readonly<Record<KnackId, boolean>>;
   readonly build: Build;
 }
+
+/** Shares of damage that a build adds to a shot, or takes off: those that fit the shot are summed, and the sum counts once. Never poise. */
+export interface DamageShares {
+  readonly light: number;
+  readonly heavy: number;
+  /** Beyond SKILLS.far meters, within SKILLS.near, and on a slowed pest. */
+  readonly far: number;
+  readonly near: number;
+  readonly slowed: number;
+}
+
+/** Everything a row of SKILLS.leanings and SKILLS.devotions can say. */
+export type BuildRow = Partial<Record<"lightDamage" | "heavyDamage" | "farDamage" | "nearDamage" | "damage" | "thrown" | "kickStamina" | "hp" | "dodge" | "regain" | "staggeredDamage" | "wallHp" | "ammo" | "cookSpeed", number>>;
+
+/** The rows of a build, its devotions first. */
+export const rowsOf = ({ devoted, leaning }: Pick<Build, "devoted" | "leaning">): readonly BuildRow[] => [...devoted.map((branch) => SKILLS.devotions[branch]), ...leaning.map((branch) => SKILLS.leanings[branch])];
+
+const WEIGHT: Readonly<Record<Weapon, "light" | "heavy">> = SKILLS.weight;
+/** Whether this is one of the heavy weapons, which some builds hit harder with and which slow the walk. */
+export const isHeavy = (tool: Tool): boolean => tool in WEIGHT && WEIGHT[tool as Weapon] === "heavy";
 
 export const EMPTY_TREE: Tree = {
   ranks: { wind: 0, spring: 0, stride: 0, grit: 0, heavyHand: 0, secondWind: 0, quickHands: 0, steady: 0, keenEye: 0, sharpKnife: 0, longArm: 0, mender: 0 },
@@ -147,13 +182,19 @@ export const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
 function barefootOf(tree: Tree): Body {
   const { ranks } = tree;
   const { wind, spring, stride, heavyHand, secondWind, quickHands, steady, keenEye, sharpKnife, longArm, mender } = SKILLS.ranks;
-  const less = (weapon: CraftedWeapon): number => quickHands.ticks[weapon][ranks.quickHands] ?? 0;
+  const { gunner, mason, runner, snare } = SKILLS.hybrids;
+  const build = buildOf(tree);
+  const rows = rowsOf(build);
+  const sum = (field: keyof BuildRow): number => rows.reduce((all, row) => all + (row[field] ?? 0), 0);
+  const product = (field: keyof BuildRow): number => rows.reduce((all, row) => all * (row[field] ?? 1), 1);
+  const has = (hybrid: HybridId): boolean => build.hybrids.includes(hybrid);
+  const less = (weapon: CraftedWeapon): number => (quickHands.ticks[weapon][ranks.quickHands] ?? 0) + (has("gunner") && isHeavy(weapon) ? gunner.ticks : 0);
   return {
     hp: mostHpOf(tree),
     stamina: STAMINA.max + ranks.wind * wind.step,
-    regain: STAMINA.regain,
+    regain: STAMINA.regain * product("regain"),
     sprintCost: STAMINA.sprint - ranks.stride * stride.step,
-    dodge: ROLL_METERS + ranks.spring * spring.step,
+    dodge: ROLL_METERS + ranks.spring * spring.step + sum("dodge"),
     speed: 1,
     heavyWalk: tree.knacks.includes("strongBack") ? 1 : HEAVY_WALK,
     wades: false,
@@ -162,12 +203,20 @@ function barefootOf(tree: Tree): Body {
     poise: 1 + ranks.heavyHand * heavyHand.step,
     weak: WEAK_DAMAGE + ranks.keenEye * keenEye.step,
     empowered: PERFECT.seconds + ranks.steady * steady.step,
-    kickStamina: FINISH.stamina + ranks.secondWind * secondWind.step,
+    kickStamina: (FINISH.stamina + ranks.secondWind * secondWind.step) * product("kickStamina"),
     chop: CHOP_SECONDS / (CHOP_SECONDS - ranks.sharpKnife * sharpKnife.step),
     mend: WALL.repairHp + ranks.mender * mender.step,
-    thrown: 1,
+    thrown: product("thrown"),
+    damage: { light: sum("lightDamage") + sum("damage"), heavy: sum("heavyDamage") + sum("damage"), far: sum("farDamage"), near: sum("nearDamage"), slowed: has("snare") ? snare.slowedDamage : 0 },
+    staggered: rows.find((row) => row.staggeredDamage)?.staggeredDamage ?? POISE.staggeredDamage,
+    repairSeconds: has("runner") ? runner.repairSeconds : WALL.repairSeconds,
+    wallHp: product("wallHp"),
+    wallMore: has("mason") ? mason.wallHp : 0,
+    trapUses: GLUE_TRAP.uses + (has("snare") ? snare.uses : 0),
+    ammo: product("ammo"),
+    cookSpeed: product("cookSpeed"),
     knacks: Object.fromEntries(KNACKS.map((id) => [id, tree.knacks.includes(id)])) as Body["knacks"],
-    build: buildOf(tree),
+    build,
   };
 }
 

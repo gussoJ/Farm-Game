@@ -3,7 +3,7 @@
 // Shoulder as a hit without a number, Last stand as a ring in combat.ts.
 import { Vector3 } from "three";
 import { squareCenter } from "../../../../shared/field";
-import type { Body } from "../../../../shared/skills";
+import { type Body, isHeavy } from "../../../../shared/skills";
 import { distance, type Point, type Slot, type Structure, type Tool } from "../../../../shared/state";
 import { PLAYER_RADIUS, TILE_SIZE } from "../../../../shared/tuning";
 import { GLOWING, PUFFS, SOLID } from "./bursts";
@@ -85,8 +85,8 @@ export function createKnackWatch() {
     const flowing = starts ? knacks?.flow === true && was.mover.empowered === true : rolling && was?.flowing === true;
     if (starts && flowing) signs.push({ kind: "flowed", slot, x, z });
     const step = was ? distance(was.mover, mover) : 0;
-    const isHeavy = knacks?.strongBack === true && (tool === "mortar" || tool === "blunderbuss") && !rolling && !sprinting && !mover.downed;
-    const walked = isHeavy && step < TREAD.jump ? (was?.walked ?? 0) + step : 0;
+    const isTreading = knacks?.strongBack === true && isHeavy(tool) && !rolling && !sprinting && !mover.downed;
+    const walked = isTreading && step < TREAD.jump ? (was?.walked ?? 0) + step : 0;
     const trod = walked >= TREAD.meters;
     if (trod) signs.push({ kind: "trod", slot, x, z });
     if (!mover.safe || mover.downed) helped.delete(slot);

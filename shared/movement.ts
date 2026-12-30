@@ -1,5 +1,5 @@
 import { clampToOpen, EVERY_LAND, HOME_SOLIDS } from "./world";
-import { type Body, bodyIn, ROLL_METERS, USUAL_BODY } from "./skills";
+import { type Body, bodyIn, isHeavy, ROLL_METERS, USUAL_BODY } from "./skills";
 import { bodyOfSeat, distance, type Farm, type GameEvent, mapChanged, type MoveInput, type Player, type Point, type QueuedMove, type World } from "./state";
 import {
   CONTACT_GAP,
@@ -113,7 +113,7 @@ export function isSprinting({ sprinting, stamina, firing, chopping, hp, roll, in
 
 export function walkingSpeed(player: Player, body: Body = USUAL_BODY): number {
   if (player.hp === 0) return DOWNED_SPEED;
-  const heavy = player.tool === "mortar" || player.tool === "blunderbuss" ? body.heavyWalk : 1;
+  const heavy = isHeavy(player.tool) ? body.heavyWalk : 1;
   return (isSprinting(player, body) ? SPRINT_SPEED : PLAYER_SPEED) * heavy * body.speed;
 }
 

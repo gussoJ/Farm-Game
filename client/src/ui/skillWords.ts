@@ -1,5 +1,5 @@
 // What the skill page says. Every number comes from the rules: the body a tree makes, and the rows of SKILLS.
-import { type Body, bodyOf, type Branch, BRANCHES, type Build, buildOf, type HybridId, type KnackId, KNACKS, type RankId, RANKS, shapeOf, spentIn, type Tree } from "../../../shared/skills";
+import { type Body, bodyOf, type Branch, BRANCHES, buildOf, type BuildRow as Row, type HybridId, type KnackId, KNACKS, type RankId, RANKS, rowsOf, shapeOf, spentIn, type Tree } from "../../../shared/skills";
 import type { CraftedWeapon, Farm } from "../../../shared/state";
 import { CHOP_SECONDS, POISE, REVIVE_SECONDS, ROW_LENGTH, SKILLS, TICK_HZ, WALL } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
@@ -85,8 +85,6 @@ const KNACK_SAYS: Readonly<Record<KnackId, string>> = {
 /** The card of a knack: what one can do with it. */
 export const knackSays = (id: KnackId): string => KNACK_SAYS[id];
 
-/** Everything a row of SKILLS can say of a build. */
-type Row = Partial<Record<"lightDamage" | "heavyDamage" | "farDamage" | "nearDamage" | "damage" | "thrown" | "kickStamina" | "hp" | "dodge" | "regain" | "staggeredDamage" | "wallHp" | "ammo" | "cookSpeed", number>>;
 const damage = (what: string, share: number, where = ""): string => `${what} do ${percent(share)}% ${share > 0 ? "more" : "less"} damage${where}`;
 
 /** What each number of a row means to a player, in the order it is told. */
@@ -108,7 +106,7 @@ const ROW_SAYS: Readonly<Record<keyof Row, (value: number) => string>> = {
 };
 const { brawler, skirmisher, runner, gunner, mason, snare } = SKILLS.hybrids;
 const HYBRID_SAYS: Readonly<Record<HybridId, string>> = {
-  brawler: `a pest you kick flies ${brawler.push} m and staggers those it lands on`,
+  brawler: `a pest you kick flies ${brawler.push} m, and those it lands on are easier to stun`,
   skirmisher: `your first shot within ${skirmisher.seconds} s of a dodge does ${percent(skirmisher.damage)}% more damage`,
   runner: `a mend takes ${runner.repairSeconds} s, not ${WALL.repairSeconds}`,
   gunner: `heavy weapons wait ${plain(gunner.ticks / TICK_HZ)} s less between shots`,
@@ -129,8 +127,6 @@ function told(rows: readonly Row[], hybrids: readonly HybridId[]): { readonly gi
   const of = (cost: boolean): readonly string[] => lines.filter((line) => line.isCost === cost).map(({ says }) => says);
   return { gives: sentences([...of(false), ...hybrids.map((id) => HYBRID_SAYS[id])]), costs: sentences(of(true)) };
 }
-
-const rowsOf = ({ devoted, leaning }: Pick<Build, "devoted" | "leaning">): readonly Row[] => [...devoted.map((branch) => SKILLS.devotions[branch]), ...leaning.map((branch) => SKILLS.leanings[branch])];
 
 /** The name of a tree's build, its devotions first, and all that it gives and costs. Empty while there is none. */
 export function buildSays(tree: Tree): { readonly name: string; readonly hybrids: string; readonly gives: string; readonly costs: string } {

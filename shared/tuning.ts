@@ -1164,8 +1164,8 @@ export const SKILLS = {
   leanAt: 8,
   devotedAt: 14,
   hybridAt: 8,
-  /** Weapons by weight, for the builds: these are heavy, and every other is light. */
-  heavy: ["mortar", "blunderbuss"],
+  /** Every weapon by its weight, for the builds. A new weapon is one more row. */
+  weight: { shooter: "light", crossbow: "light", mortar: "heavy", blunderbuss: "heavy" },
   /** Meters from the shooter beyond which a pest is far, and within which it is near. */
   far: 6,
   near: 3,

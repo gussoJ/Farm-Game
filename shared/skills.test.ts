@@ -3,22 +3,11 @@ import { describe, expect, test } from "vitest";
 import { NEW_BOOK } from "./book";
 import { type Branch, BRANCHES, buildOf, costOf, EMPTY_TREE, KNACKS, legalTree, mostHpOf, pointsOf, type RankId, RANKS, shapeOf, spentIn, type Tree } from "./skills";
 import { asSeat, type CraftedWeapon, newFarm, seatFarm } from "./state";
-import { testWorld } from "./testWorld";
+import { PLANNED, testWorld, treeWith as spend } from "./testWorld";
 import { BLUNDERBUSS, CROSSBOW, MORTAR, SKILLS, TICK_HZ } from "./tuning";
 
 const tree = (ranks: Partial<Record<RankId, number>> = {}, knacks: Tree["knacks"] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
-const ranksOf = (branch: Branch) => RANKS.filter((id) => SKILLS.ranks[id].branch === branch);
 const knacksOf = (branch: Branch) => KNACKS.filter((id) => SKILLS.knacks[id].branch === branch);
-
-/** A legal tree with this many points in each branch: its ranks from the left, and as few knacks as that leaves. */
-function spend(points: Partial<Record<Branch, number>>): Tree {
-  return BRANCHES.reduce((sum, branch) => {
-    const all = points[branch] ?? 0;
-    const knacks = Math.max(0, Math.ceil((all - 12) / 2));
-    const steps = ranksOf(branch).map((id, index) => [id, Math.min(4, Math.max(0, all - 2 * knacks - 4 * index))] as const);
-    return { ranks: { ...sum.ranks, ...Object.fromEntries(steps) }, knacks: [...sum.knacks, ...knacksOf(branch).slice(0, knacks)] };
-  }, EMPTY_TREE);
-}
 
 test("the names stand in the order the saves and the skills message count on", () => {
   expect(RANKS).toEqual(["wind", "spring", "stride", "grit", "heavyHand", "secondWind", "quickHands", "steady", "keenEye", "sharpKnife", "longArm", "mender"]);
@@ -101,11 +90,11 @@ describe("what a build is", () => {
   });
 
   test("the five builds of the plan are what it says they are", () => {
-    expect(buildOf(spend({ agility: 20, aim: 8 }))).toEqual({ devoted: ["agility"], leaning: ["aim"], hybrids: ["skirmisher"] });
-    expect(buildOf(spend({ strength: 20, craft: 8 }))).toEqual({ devoted: ["strength"], leaning: ["craft"], hybrids: ["mason"] });
-    expect(buildOf(spend({ strength: 14, aim: 14 }))).toEqual({ devoted: ["strength", "aim"], leaning: [], hybrids: ["gunner"] });
-    expect(buildOf(spend({ craft: 20, strength: 8 }))).toEqual({ devoted: ["craft"], leaning: ["strength"], hybrids: ["mason"] });
-    expect(buildOf(spend({ agility: 8, strength: 8, aim: 8, craft: 7 }))).toEqual({ devoted: [], leaning: ["agility", "strength", "aim"], hybrids: ["brawler", "skirmisher", "gunner"] });
+    expect(buildOf(spend(PLANNED.dancer))).toEqual({ devoted: ["agility"], leaning: ["aim"], hybrids: ["skirmisher"] });
+    expect(buildOf(spend(PLANNED.tank))).toEqual({ devoted: ["strength"], leaning: ["craft"], hybrids: ["mason"] });
+    expect(buildOf(spend(PLANNED.gunner))).toEqual({ devoted: ["strength", "aim"], leaning: [], hybrids: ["gunner"] });
+    expect(buildOf(spend(PLANNED.homesteader))).toEqual({ devoted: ["craft"], leaning: ["strength"], hybrids: ["mason"] });
+    expect(buildOf(spend(PLANNED.allRounder))).toEqual({ devoted: [], leaning: ["agility", "strength", "aim"], hybrids: ["brawler", "skirmisher", "gunner"] });
   });
 });
 
