@@ -54,7 +54,7 @@
 
 .rows {
   display: grid;
-  align-content: center;
+  align-content: space-between;
   gap: 8px;
 }
 .row {
@@ -134,36 +134,54 @@
   grid-template-columns: 1fr 1fr;
   gap: 4px;
 }
+.look .bodies button {
+  font-size: 0.9375rem;
+}
 .look .bodies button[aria-checked="true"] {
   color: var(--ink);
   background: var(--cream);
 }
 
-/* Ten in a row would be too small to hit. */
+/* In a small window ten beside a name would be too small to hit, so the dyes take the whole line, which has no name in sight. */
 @container (width < 29rem) {
   .swatches {
-    grid-template-columns: repeat(5, minmax(0, 1.75rem));
+    grid-template-columns: repeat(10, 1.5rem);
+  }
+  .row:has(.unseen) > :last-child {
+    grid-column: 1 / -1;
   }
 }
-/* The room of a narrow window, or of a big text size: the glass goes above what it shows. */
+/* With big text the names go above, the dyes break in two, and the glass stays in sight while the rest is scrolled. */
 @container (width < 23rem) {
-  .look,
-  .row {
+  .look {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  .row,
+  .bodies {
     grid-template-columns: minmax(0, 1fr);
   }
   .row > :last-child {
     grid-column: 1;
   }
+  .swatches {
+    grid-template-columns: repeat(6, minmax(0, 1.75rem));
+  }
+  .glass-side {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
 }
 
 /* On the title the sign takes the place of the name and the farm's code, and leaves the two farmers in sight. */
-#title.choosing h1 {
+#title.choosing h1,
+#title.choosing ~ #menu {
   display: none;
 }
 #title-look {
   display: grid;
   gap: 16px;
-  width: min(38rem, 100%);
+  width: min(100%, clamp(31rem, 48vw, 38rem));
   max-height: calc(100dvh - 48px);
   padding: 24px;
   overflow: auto;
