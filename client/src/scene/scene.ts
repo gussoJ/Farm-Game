@@ -359,7 +359,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.knacks.revived(event.slot);
         break;
       case "hurt":
-        if (event.stood) effects.combat.stood(farmers[event.slot].root.position, event.slot === self);
+        if (event.stood) effects.combat.stood(() => farmers[event.slot].root.position, event.slot === self);
         break;
       case "planted":
         bonds.planted(event.tile);

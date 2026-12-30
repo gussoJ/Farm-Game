@@ -97,7 +97,7 @@ export const GLOWING = {
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
   dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
   /** The same streaks in the gold of a doubled shot, behind a dodge that the shot paid for. */
-  flow: { colors: glow(PALETTE.gold, PALETTE.carrot, PALETTE.gold), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.08, life: 0.26, gravity: 0, kind: "streak" },
+  flow: { colors: glow(PALETTE.gold, PALETTE.carrot, PALETTE.gold), count: 3, from: 0.3, out: 0.25, up: 0.4, size: 0.1, life: 0.32, gravity: 0, kind: "streak" },
   /** Rising round someone just helped up, for as long as nothing can hurt them. */
   guarded: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.75, out: 0.1, up: 1.9, size: 0.06, life: 0.55, gravity: 0, kind: "streak" },
   /** Off something lying on the farm, so it is seen from afar. */
@@ -111,7 +111,8 @@ export const GLOWING = {
   weak: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.cream, PALETTE.carrot), count: 22, from: 0.2, out: 4, up: 3.4, size: 0.06, life: 0.38, gravity: 5, kind: "streak" },
   halo: { colors: glow(PALETTE.cream, PALETTE.blue, PALETTE.cream), count: 30, from: 0, out: 6.5, up: 0, size: 0.07, life: 0.26, gravity: 0, kind: "streak" },
   /** The same ring in red, when Last stand keeps someone on their feet. */
-  stood: { colors: glow(PALETTE.red, PALETTE.red, PALETTE.carrot), count: 34, from: 0, out: 5.5, up: 0, size: 0.1, life: 0.42, gravity: 0, kind: "streak" },
+  // Hardly brighter than the palette's red: any more of it turns orange.
+  stood: { colors: tint(PALETTE.red, PALETTE.red).map((color) => color.multiplyScalar(1.15)), count: 40, from: 0.1, out: 6, up: 0, size: 0.11, life: 0.4, gravity: 0, kind: "streak" },
   charged: { colors: glow(PALETTE.gold, PALETTE.cream), count: 1, from: 0.08, out: 0.3, up: 0.5, size: 0.05, life: 0.18, gravity: 0, kind: "streak" },
   stars: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.4, out: 0.6, up: 1.2, size: 0.07, life: 0.6, gravity: 1, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;

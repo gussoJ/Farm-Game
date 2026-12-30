@@ -169,6 +169,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
     case "shot":
       return SHOTS[event.weapon];
     case "hit":
+      // A shoulder in its side: the soft wet thump of an armful on the heap.
+      if (event.damage === 0) return "composted";
       if (event.armored) return "clink";
       if (event.weak) return "weakHit";
       return event.enemy === "crow" ? "crowHit" : "hit";
@@ -211,8 +213,11 @@ const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spi
 function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
   if (event.type === "crashed" && event.flipped) return { name: "flipped", wait: FLIP_WAIT };
   if (event.type === "slammed") return { name: "opened", wait: FLIP_WAIT };
+  if (event.type === "hurt" && event.stood) return { name: "perfectDodge", wait: STOOD_WAIT };
   return null;
 }
+/** Seconds after the hit that Last stand took: when the red ring goes out. */
+const STOOD_WAIT = 0.15;
 /** Seconds after a crash before it lands on its back, or after a slam before its belly opens. */
 const FLIP_WAIT = 0.3;
 

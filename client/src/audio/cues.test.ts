@@ -19,6 +19,20 @@ test("your own actions are at full volume wherever they land", () => {
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 
+test("a hit that Last stand took the edge off is a hit, and then the shimmer of a perfect dodge", () => {
+  const hurt = { type: "hurt", slot: 0, by: 4, damage: 55, angle: 0, x: 0, z: 0 } as const;
+
+  expect(names(hurt)).toEqual(["hurt"]);
+  expect(names({ ...hurt, stood: true })).toEqual(["hurt", "perfectDodge"]);
+});
+
+test("a shoulder in a slug's side is a soft thump and no hit", () => {
+  const shove = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 0, poise: 6, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  expect(names(shove)).toEqual(["composted"]);
+  expect(names({ ...shove, damage: 8 })).toEqual(["hit"]);
+});
+
 test("the partner's actions come from where the partner is, and never match your own", () => {
   const far = first({ type: "empty", slot: 1 });
   const close = first({ type: "empty", slot: 1 }, { ...ears, partner: ears.self });

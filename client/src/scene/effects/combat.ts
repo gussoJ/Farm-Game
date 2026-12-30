@@ -48,6 +48,8 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
   const push = new Vector3();
   /** Seconds left of the glow in each player's barrel. */
   const charged = new Map<Slot, number>();
+  /** Red rings that wait for the held breath to end. */
+  let standing: { readonly spotOf: () => Point; readonly wait: number }[] = [];
 
   const middleOf = (enemy: "beetle" | "spitter", id: number, fallback: Point): Vector3 => {
     const { x, z } = enemyAt(enemy, id) ?? fallback;
@@ -128,10 +130,10 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
     halo(spot: Point): void {
       glowing.emit(GLOWING.halo, at.set(spot.x, 0.5, spot.z));
     },
-    /** Last stand: the perfect dodge's ring in red for everyone, and the same held breath for whoever still stands. */
-    stood(spot: Point, own: boolean): void {
-      glowing.emit(GLOWING.stood, at.set(spot.x, 0.5, spot.z));
+    /** Last stand: the same held breath for whoever still stands, and then the perfect dodge's ring in red, for everyone. `spotOf` is where that farmer is by then, since the blow threw them. */
+    stood(spotOf: () => Point, own: boolean): void {
       if (own) hold(PERFECT_HOLD);
+      standing.push({ spotOf, wait: PERFECT_HOLD });
     },
     /** The blunderbuss goes off: a cloud of seed dust in a cone, and a big kick for the one who fired. */
     blunderbuss(slot: Slot, own: boolean): void {
@@ -151,6 +153,12 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       charged.delete(slot);
     },
     update(seconds: number): void {
+      standing = standing.flatMap(({ spotOf, wait }) => {
+        if (wait > seconds) return [{ spotOf, wait: wait - seconds }];
+        const { x, z } = spotOf();
+        glowing.emit(GLOWING.stood, at.set(x, 0.5, z));
+        return [];
+      });
       for (const [slot, left] of charged) {
         if (left <= 0) {
           charged.delete(slot);
