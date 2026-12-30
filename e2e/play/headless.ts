@@ -89,7 +89,7 @@ export interface NightResult {
   readonly crops: number;
   /** Those of them trampled because both were down. */
   readonly trampled: number;
-  /** Health both players lost, added up. */
+  /** Health both players lost, added up blow by blow as in the play script's log: a blow that downs someone counts in full. */
   readonly health: number;
   /** Times a player went down. */
   readonly downs: number;
