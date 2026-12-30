@@ -243,7 +243,7 @@ describe.each(SEATS)("in seat %i", (slot) => {
 
     test("up close every seed of the blunderbuss does less, those too that find the pest after the first has thrown it", () => {
       // Steady enough that no seed stuns it.
-      const slugs = [aSlug({ x: 2, z: OPEN.z, hp: 5000, maxHp: 5000, poise: 1000 })];
+      const slugs = [aSlug({ x: 2, z: OPEN.z, hp: 5000, maxHp: 5000, poise: 1000, sinceHit: 0 })];
       const start = nightFor(slot, { ...OPEN, angle: 0, tool: "blunderbuss" }, { ...ARMED, ...treeIn(slot, treeWith({ aim: DEVOTED })), slugs });
 
       const hits = all(fight(tap(start, slot), 1), "hit");
