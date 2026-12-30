@@ -40,11 +40,10 @@ const fruit = {
   Tomato_4: { material: "Red", size: 2.6 },
   Pumpkin_4: { material: "Orange", size: 1.6 },
 };
-const kits = (models) => ({
-  kind: "props",
-  models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) })) })),
-});
-const worn = ({ gltf, ...piece }) => ({ ...piece, file: find(gltf) });
+const prop = ({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) });
+const kits = (models) => ({ kind: "props", models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(prop) })) });
+/** Cut from a character, or put together from props, or one of the pests this tool made before. */
+const worn = (each) => (each.gltf ? { ...each, file: find(each.gltf) } : each.pest ? { ...each, file: path.join(output, `${each.pest}.glb`) } : prop(each));
 const farmer = ({ skeleton, shooter, parts, ...body }) => ({
   ...{ kind: "farmer", ...body, skeleton: find(skeleton), shooter: worn(shooter) },
   parts: Object.entries(parts).map(([name, pieces]) => ({ name, pieces: pieces.map(worn) })),
@@ -59,7 +58,6 @@ const jobs = {
   "extras.glb": kits(extras),
   "world.glb": { kind: "props", models: [...worldProps.map((name) => ({ name, file: find(`FBX/${name}.fbx`) })), ...kits(world).models] },
   "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
-  ...Object.fromEntries(Object.entries(farmers).map(([name, body]) => [name, farmer(body)])),
   "slug.glb": {
     kind: "slug",
     file: find("Blob/glTF/PinkBlob.gltf"),
@@ -74,6 +72,8 @@ const jobs = {
   "beetle.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"] },
   "ironback.glb": { kind: "beetle", file: find("Blob/glTF/Mushnub.gltf"), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death", "Jump"], shape: { horn: 1.2, chipped: true, old: true } },
   "spitter.glb": { kind: "spitter", file: find("Big/glTF/Frog.gltf"), clips: ["Idle", "Walk", "Duck", "Punch", "HitReact", "Death"] },
+  // Last, because a slug and a crow sit on some of them.
+  ...Object.fromEntries(Object.entries(farmers).map(([name, body]) => [name, farmer(body)])),
 };
 
 const wanted = process.argv.slice(3);
