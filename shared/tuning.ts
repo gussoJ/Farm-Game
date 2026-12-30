@@ -521,10 +521,16 @@ export const SLOWED_SPEED = 0.45;
 
 // --- Pumpkin Walls ---
 export const WALL = {
-  /** Whole crops for one go at the workbench. */
-  cost: { pumpkin: 1 },
-  /** Walls one go at the workbench makes. */
-  perPumpkin: 3,
+  /**
+   * What one go at the workbench takes and makes, by how many pumpkin walls the farm has already, standing or in stock:
+   * three for a pumpkin, two from the 61st, one from the 121st, and two pumpkins for one from the 181st.
+   */
+  batches: [
+    { owned: 0, pumpkins: 1, walls: 3 },
+    { owned: 60, pumpkins: 1, walls: 2 },
+    { owned: 120, pumpkins: 1, walls: 1 },
+    { owned: 180, pumpkins: 2, walls: 1 },
+  ],
   hp: 100,
   /** Health one slug chews off each second. */
   chewDamage: 8,

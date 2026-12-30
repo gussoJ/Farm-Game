@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { craftCost } from "./crafting";
 import { type CraftedWeapon, NO_CROPS, NO_OUTFIT, type Player, type Recipe, total, type World } from "./state";
-import { aCrow, aSlug, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WALL, WORKBENCH } from "./tuning";
+import { wallsFor } from "./tech";
+import { aCrow, aSlug, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { BLUNDERBUSS, CROSSBOW, CROW, MORTAR, SHOOTER, SHOT_BUFFER, SLOWED_SPEED, SLUG, START_AMMO, WORKBENCH } from "./tuning";
 
 const atBench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
 const plenty = { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 };
@@ -38,9 +39,62 @@ describe("the workbench", () => {
   test("makes three walls from one pumpkin, on top of those that wait to be placed", () => {
     const after = applyAction(testWorld({ farm: { walls: 2, crops: { ...NO_CROPS, pumpkin: 1, mushroom: 0 } }, one: atBench }), 0, craft("wall"));
 
-    expect(WALL.perPumpkin).toBe(3);
-    expect(after.farm).toMatchObject({ walls: 2 + 3, crops: { pumpkin: 1 - WALL.cost.pumpkin, mushroom: 0 } });
+    expect(after.farm).toMatchObject({ walls: 2 + 3, crops: { pumpkin: 0, mushroom: 0 } });
     expect(applyAction(after, 0, craft("wall"))).toBe(after);
+  });
+
+  test.each([
+    [0, 1, 3],
+    [59, 1, 3],
+    [60, 1, 2],
+    [119, 1, 2],
+    [120, 1, 1],
+    [179, 1, 1],
+    [180, 2, 1],
+    [1000, 2, 1],
+  ])("a farm with %i pumpkin walls pays %i for %i more", (owned, pumpkins, walls) => {
+    expect(wallsFor(owned)).toEqual({ pumpkins, walls });
+  });
+
+  // docs/PHASE17.md, section 2: what the first 60, 120, 180 and 200 walls cost in all.
+  test("60 walls cost 20 pumpkins, 120 cost 50, 180 cost 110 and 200 cost 150", () => {
+    const pumpkins = 500;
+    let now = testWorld({ farm: { crops: { ...NO_CROPS, pumpkin: pumpkins } }, one: atBench });
+    const spentAt = new Map<number, number>();
+    while (now.farm.walls < 200) {
+      now = applyAction(now, 0, craft("wall"));
+      spentAt.set(now.farm.walls, pumpkins - now.farm.crops.pumpkin);
+    }
+
+    expect([60, 120, 180, 200].map((walls) => spentAt.get(walls))).toEqual([20, 50, 110, 150]);
+  });
+
+  test("walls are never refused for their number: the two hundred and first is made as well", () => {
+    const after = applyAction(testWorld({ farm: { walls: 200, crops: { ...NO_CROPS, pumpkin: 2 } }, one: atBench }), 0, craft("wall"));
+
+    expect(after.farm).toMatchObject({ walls: 201, crops: { pumpkin: 0 } });
+  });
+
+  test("from the 181st a wall costs two pumpkins, and one is not enough", () => {
+    const poor = testWorld({ farm: { walls: 180, crops: { ...NO_CROPS, pumpkin: 1 } }, one: atBench });
+
+    expect(craftCost(poor.farm, "wall")).toEqual({ ...NO_CROPS, pumpkin: 2 });
+    expect(applyAction(poor, 0, craft("wall"))).toBe(poor);
+  });
+
+  test("the price follows what the farm has now: a wall lost in the night makes the next ones cheaper again", () => {
+    const farm = (walls: number) => testWorld({ farm: { walls, crops: { ...NO_CROPS, pumpkin: 1 } }, one: atBench });
+
+    expect(applyAction(farm(60), 0, craft("wall")).farm.walls).toBe(60 + 2);
+    expect(applyAction(farm(59), 0, craft("wall")).farm.walls).toBe(59 + 3);
+  });
+
+  test("walls that stand count as those in stock do, and shell walls do not count", () => {
+    const standing = (shell: boolean) => Array.from({ length: 60 }, (_, index) => aStructure({ id: 100 + index, square: index, ...(shell && { shell }) }));
+    const farm = (shell: boolean) => testWorld({ farm: { walls: 0, structures: standing(shell), crops: { ...NO_CROPS, pumpkin: 1 } }, one: atBench });
+
+    expect(applyAction(farm(false), 0, craft("wall")).farm.walls).toBe(2);
+    expect(applyAction(farm(true), 0, craft("wall")).farm.walls).toBe(3);
   });
 
   test("two players cannot both spend the same crops", () => {

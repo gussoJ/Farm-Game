@@ -1,7 +1,7 @@
 import { isShopOpen } from "./economy";
 import { squareCenter, tileAt, tileCenter } from "./field";
 import type { Farm, GameEvent, Material, Pot, Slot, TechId, World } from "./state";
-import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, PRICE_RISE, PRICE_STEP, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, TILE_SIZE } from "./tuning";
+import { BIG_CAN_FACTOR, CAN_USES, COOK_SECONDS, PRICE_RISE, PRICE_STEP, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, TILE_SIZE, WALL } from "./tuning";
 
 type Owned = Pick<Farm, "tech">;
 
@@ -84,6 +84,20 @@ export function buyTech(world: World, slot: Slot, id: TechId): World {
     players: id === "bigCan" ? world.players.map((player) => (player.slot === slot ? { ...player, water: canSize(next) } : player)) : world.players,
     events: [...world.events, { type: "boughtTech", slot, tech: id }],
   };
+}
+
+/** What one go at the workbench takes and makes for a farm with this many pumpkin walls. Never refused: only dearer. */
+export function wallsFor(owned: number): { readonly pumpkins: number; readonly walls: number } {
+  const { pumpkins, walls } = WALL.batches.findLast((batch) => owned >= batch.owned) ?? WALL.batches[0];
+  return { pumpkins, walls };
+}
+
+/**
+ * The pumpkin walls a farm has now, standing or in stock, which is what the next ones are priced by: one lost in the night
+ * makes them cheaper again. Shell walls are paid in shell and do not count.
+ */
+export function pumpkinWalls({ walls, structures }: Pick<Farm, "walls" | "structures">): number {
+  return walls + structures.filter(({ kind, shell }) => kind === "wall" && !shell).length;
 }
 
 /** Waterings in a full can. */

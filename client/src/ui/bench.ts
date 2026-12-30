@@ -1,7 +1,8 @@
 import { canAfford, craftCost } from "../../../shared/crafting";
 import type { View } from "../../../shared/snapshot";
 import type { CraftedWeapon, CropId, Gadget, Material, Recipe } from "../../../shared/state";
-import { CHOICE_LEVEL, GLUE_TRAP, SHELL_WALL, WALL } from "../../../shared/tuning";
+import { pumpkinWalls, wallsFor } from "../../../shared/tech";
+import { CHOICE_LEVEL, GLUE_TRAP, SHELL_WALL } from "../../../shared/tuning";
 import { canMakeGadget, owedChoices } from "../../../shared/workshop";
 import { BUILD_NAMES, listCrops, MATERIAL_NAMES, RECIPE_NAMES } from "../names";
 import { GADGETS, RECIPES, takenFromOrder } from "../recipe";
@@ -54,8 +55,15 @@ function improvement(weapon: CraftedWeapon, level: number, picks: boolean): stri
   return `Level ${level + 1}: ${listed(changes)}.`;
 }
 
-function gainOf({ weapons, outfit }: View, recipe: Recipe): string {
-  if (recipe === "wall") return `${WALL.perPumpkin} walls from one pumpkin. Slugs have to chew through them. Crows fly over.`;
+/** What the next go at walls gives, by how many the farm has: "3 walls from one pumpkin", and later "1 wall from 2 pumpkins". */
+function wallsGain(view: View): string {
+  const { pumpkins, walls } = wallsFor(pumpkinWalls(view));
+  return `${walls} ${walls === 1 ? "wall" : "walls"} from ${pumpkins === 1 ? "one pumpkin" : `${pumpkins} pumpkins`}`;
+}
+
+function gainOf(view: View, recipe: Recipe): string {
+  const { weapons, outfit } = view;
+  if (recipe === "wall") return `${wallsGain(view)}. Slugs have to chew through them. Crows fly over.`;
   if (weapons[recipe] === 0) return firstLevel(recipe);
   // The level that brings the pick says so, unless buying one of the two has made the choice already.
   const picks = weapons[recipe] + 1 === CHOICE_LEVEL && owedChoices({ weapons: { ...weapons, [recipe]: CHOICE_LEVEL }, outfit }).includes(recipe);
