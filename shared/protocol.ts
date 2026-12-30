@@ -25,8 +25,11 @@ import {
 import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
 
 export type ClientMessage =
-  /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
-  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean }
+  /**
+   * Always first. The token is this browser's secret identity; `create` allows starting a new farm. The look is taken as it
+   * comes, because only the farm knows what is open on it (`cleanLook`), and a client from before looks sends none.
+   */
+  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean; readonly look?: unknown }
   /** The heartbeat, answered with a pong. A player's ping has the same type but carries a spot instead of a time. */
   | { readonly type: "ping"; readonly t: number }
   | Action;
@@ -197,12 +200,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
   if (typeof data !== "object" || data === null) return null;
   const { type, ...rest } = data as Record<string, unknown>;
-  const { token, create, t } = rest;
+  const { token, create, t, look } = rest;
   if (type === "join") {
     const name = cleanName(rest["name"]);
     const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
-    return validToken && name !== null && isFlag(create) ? { type, token, name, create } : null;
+    return validToken && name !== null && isFlag(create) ? { type, token, name, create, ...(look !== undefined && { look }) } : null;
   }
+  if (type === "look") return { type, look };
   if (type === "ping" && t !== undefined) return isNumber(t) ? { type, t } : null;
   return parseAction(type, rest);
 }

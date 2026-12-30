@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
+import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
 import { isDrop } from "../../../shared/rare";
@@ -28,6 +29,7 @@ import { createStep, spotAtBoard, spotBeside } from "./gait";
 import { createFarm4, type Marked } from "./farm4";
 import { createGarden } from "./garden";
 import { createGates } from "./gates";
+import { createGlass } from "./glass";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
@@ -55,6 +57,7 @@ import { createWorkbench, isBenchWeapon } from "./workbench";
 
 export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
+  readonly look: Look;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
   readonly revive: number;
@@ -164,6 +167,8 @@ const SHOW_STOVES = COLD_STOVES;
 const TITLE_WORK = {
   idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, emptyHanded: false, rolling: false },
   waterer: { x: -1.6, z: 0.9, angle: Math.PI },
+  /** From the waterer to where the title is seen from. */
+  toCamera: 0.85,
   carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
   from: { x: 0.6, z: -3.2 },
   to: { x: 4.4, z: -8.6 },
@@ -212,6 +217,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
+  const glass = createGlass(models);
   const telegraphs = createTelegraphs();
   const stunned = createStunned();
   const cropRings = createCropRings((at) => {
@@ -220,8 +226,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const scuff = (spot: Point, kind: KickedUp) => {
     effects.scuff(spot, kind);
   };
-  const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
-  const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
+  const farmers: Record<Slot, Farmer> = { 0: createFarmer(models.farmerOf(DEFAULT_LOOKS[0]), scuff), 1: createFarmer(models.farmerOf(DEFAULT_LOOKS[1]), scuff) };
+  const people = PLAYER_SLOTS.map((slot) => ({ slot, feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lying = createLying();
   const swooshes = createSwooshes((slot) => farmers[slot].root.position);
@@ -277,9 +283,22 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
-  for (const { farmer } of people) {
-    farmer.root.visible = false;
+  for (const { root } of Object.values(farmers)) {
+    root.visible = false;
+    stage.add(root);
+  }
+  const worn: Record<Slot, Look> = { ...DEFAULT_LOOKS };
+  /** Puts other clothes, or another body, on a farmer, who stays where they are. Costs a few milliseconds, so only when the look changed. */
+  function wear(slot: Slot, look: Look): void {
+    if (look === worn[slot] || String(look) === String(worn[slot])) return;
+    worn[slot] = look;
+    const before = farmers[slot];
+    const farmer = createFarmer(models.farmerOf(look), scuff);
+    farmer.root.visible = before.root.visible;
+    farmer.root.position.copy(before.root.position);
+    before.dispose();
     stage.add(farmer.root);
+    farmers[slot] = farmer;
   }
   const suggested = stage.suggestedQuality();
   if (suggested) settings.suggest({ quality: suggested });
@@ -386,10 +405,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
 
   /** On the title screen: one farmer waters a plot, the other carries soup to the kitchen and back. */
-  function showFarmersAtWork(now: number, seconds: number): void {
+  function showFarmersAtWork(now: number, seconds: number, isChoosing: boolean): void {
     const walked = (Math.sin(now / TITLE_WORK.walkMs) + 1) / 2;
     const shown = [
-      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z },
+      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z, ...(isChoosing && { angle: TITLE_WORK.toCamera }) },
       { ...TITLE_WORK.carrier, x: TITLE_WORK.from.x + (TITLE_WORK.to.x - TITLE_WORK.from.x) * walked, z: TITLE_WORK.from.z + (TITLE_WORK.to.z - TITLE_WORK.from.z) * walked, angle: Math.cos(now / TITLE_WORK.walkMs) > 0 ? TITLE_WORK.toward : TITLE_WORK.toward + Math.PI },
     ];
     shown.forEach((state, index) => {
@@ -397,7 +416,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       farmers[slot].root.visible = true;
       farmers[slot].update({ ...TITLE_WORK.idle, ...state }, () => hands(slot, new Vector3()), seconds);
     });
-    if (Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
+    if (!isChoosing && Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
   }
 
   /** Sends off the picture of a shot. */
@@ -540,9 +559,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
     screenAt: stage.screenAt,
 
+    /** Draws the farmer in the mirror into its glass. Before the farm's own frame, which goes over the corner this one is drawn in. */
+    drawGlass(into: HTMLCanvasElement, look: Look, seconds: number): void {
+      glass.update(look, into.width / Math.max(1, into.height), calm.matches, seconds);
+      stage.drawInto(into, glass.scene, glass.eye);
+    },
+
     /** Clears away the farm that was just left, so the title has the stage to itself. */
     enterTitle(): void {
-      for (const { farmer } of people) farmer.root.visible = false;
+      for (const { root } of Object.values(farmers)) root.visible = false;
       for (const pest of [slugs, crows]) {
         // Whoever is still here leaves first, and then is gone.
         pest.update([], CLEAR_SECONDS);
@@ -600,8 +625,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.scuff(impact, "scuff");
       }
       kitchen.begin(seconds);
-      for (const { slot, farmer, feels, step } of people) {
+      for (const { slot, feels, step } of people) {
         const known = frame.actors.find((each) => each.slot === slot);
+        if (known) wear(slot, known.look);
+        const farmer = farmers[slot];
         if (known && !farmer.root.visible) {
           farmer.reset();
           step.reset();
@@ -702,7 +729,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },
 
-    renderTitle(now: number, seconds: number): void {
+    /** `looks` are the player's own and their partner's to be. While a look is chosen, the farmer who wears it turns to be looked at. */
+    renderTitle(now: number, seconds: number, looks: Readonly<Record<Slot, Look>>, isChoosing: boolean): void {
       // Nothing has put a shadow patch yet on the first title, and an empty patch list draws them all at the farm's middle.
       shadows.clear();
       field.update(SHOW_TILES, null, seconds);
@@ -712,7 +740,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
       gates.update(false, 0, seconds);
-      showFarmersAtWork(now, seconds);
+      for (const slot of PLAYER_SLOTS) wear(slot, looks[slot]);
+      showFarmersAtWork(now, seconds, isChoosing);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });

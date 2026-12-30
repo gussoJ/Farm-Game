@@ -1,0 +1,134 @@
+// What a farmer looks like. A look belongs to the person: their browser keeps it, the farm never saves it.
+import type { FirstName, Firsts } from "./book";
+import type { Slot } from "./state";
+
+/** Eight places in the lists below, always in this order. It can grow at its end: whoever reads a look skips what they do not know. */
+export type Look = readonly [body: number, head: number, top: number, trousers: number, skin: number, hair: number, topColor: number, trousersColor: number];
+
+/** One row of a list: a name for the code, and the words a player reads. */
+export interface Choice {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** A piece of a farmer. An earned one names the first that opens it. */
+export interface Part extends Choice {
+  readonly first: FirstName | null;
+}
+
+/** A head, a top or trousers never go from one body to the other: the two are different skeletons. */
+export interface Body extends Choice {
+  readonly heads: readonly Part[];
+  readonly tops: readonly Part[];
+  readonly trousers: readonly Part[];
+}
+
+const free = (id: string, name: string): Part => ({ id, name, first: null });
+
+/** Funny things for both bodies, put together from models the game has. A row's id is its part's name in the farmer's files, which tools/models/wardrobe.mjs makes. */
+const FUNNY = {
+  heads: [free("pumpkin", "Pumpkin head"), free("pot", "Cooking pot"), free("slug", "Slug on the hat"), free("sack", "Scarecrow's sack"), free("king", "Crown")],
+  tops: [free("crow", "Crow on the shoulder"), free("king", "King's robe"), free("knight", "Knight's armor")],
+} as const;
+
+const MAN: Body = {
+  id: "man",
+  name: "Man",
+  heads: [
+    ...[free("farmer", "Straw hat"), free("worker", "Hard hat"), free("punk", "Mohawk"), free("adventurer", "Long hair and beard")],
+    ...[free("beach", "Spiky hair"), free("casual", "Ponytail"), free("hoodie", "Curly hair"), free("suit", "Side parting")],
+    ...FUNNY.heads,
+  ],
+  tops: [
+    ...[free("farmer", "Shirt and bib"), free("worker", "Safety vest"), free("punk", "Open vest"), free("adventurer", "Open shirt")],
+    ...[free("beach", "Tank top"), free("casual", "T-shirt"), free("hoodie", "Hoodie"), free("suit", "Suit and tie")],
+    ...FUNNY.tops,
+  ],
+  trousers: [
+    ...[free("farmer", "Dungarees"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Cargo trousers")],
+    ...[free("beach", "Beach shorts"), free("casual", "Jeans"), free("hoodie", "Shorts"), free("suit", "Suit trousers")],
+  ],
+};
+
+const WOMAN: Body = {
+  id: "woman",
+  name: "Woman",
+  heads: [
+    ...[free("casual", "Bob"), free("worker", "Hard hat"), free("punk", "Mohawk"), free("adventurer", "Cropped hair")],
+    ...[free("formal", "Tied-back hair"), free("soldier", "Long hair"), free("medieval", "Hood"), free("witch", "Witch's hat")],
+    ...[free("farmer", "Straw hat"), ...FUNNY.heads],
+  ],
+  tops: [
+    ...[free("casual", "T-shirt"), free("worker", "Safety vest"), free("punk", "Cropped jacket"), free("sciFi", "Padded jacket")],
+    ...[free("formal", "Summer top"), free("suit", "Suit jacket"), free("medieval", "Jerkin"), free("witch", "Witch's blouse")],
+    ...FUNNY.tops,
+  ],
+  trousers: [
+    ...[free("casual", "Trousers"), free("worker", "Work trousers"), free("punk", "Ripped jeans"), free("adventurer", "Shorts and boots")],
+    ...[free("formal", "Skirt"), free("suit", "Suit trousers"), free("medieval", "Baggy trousers"), free("witch", "Short skirt and boots")],
+    free("beach", "Beach shorts"),
+  ],
+};
+
+/** The palette without grass and soil, which a farmer would vanish on. */
+const CLOTHES = [
+  ...[{ id: "carrot", name: "Orange" }, { id: "red", name: "Red" }, { id: "gold", name: "Yellow" }, { id: "leaf", name: "Leaf green" }, { id: "pine", name: "Dark green" }],
+  ...[{ id: "blue", name: "Blue" }, { id: "slate", name: "Grey" }, { id: "cream", name: "Cream" }, { id: "wood", name: "Brown" }, { id: "mud", name: "Dark brown" }],
+] as const satisfies readonly Choice[];
+
+/**
+ * Everything there is to choose from. A look is places in these lists and lives in browsers, so rows are only ever added at the
+ * end. A color's id is its name in the client's palette.
+ */
+export const LOOKS = {
+  bodies: [MAN, WOMAN],
+  skins: [
+    ...[{ id: "fair", name: "Fair" }, { id: "peach", name: "Peach" }, { id: "tan", name: "Tan" }],
+    ...[{ id: "bronze", name: "Bronze" }, { id: "brown", name: "Brown" }, { id: "deep", name: "Deep brown" }],
+  ],
+  hairs: [
+    ...[{ id: "ink", name: "Black" }, { id: "mud", name: "Dark brown" }, { id: "wood", name: "Brown" }],
+    ...[{ id: "carrot", name: "Ginger" }, { id: "gold", name: "Blond" }, { id: "cream", name: "White" }],
+  ],
+  topColors: CLOTHES,
+  trousersColors: CLOTHES,
+} as const satisfies { readonly bodies: readonly [Body, Body] } & Readonly<Record<"skins" | "hairs" | "topColors" | "trousersColors", readonly Choice[]>>;
+
+/** The carrot farmer on seat one and the blueberry farmer on seat two, as they were before anybody could choose. */
+export const DEFAULT_LOOKS: Readonly<Record<Slot, Look>> = { 0: [0, 0, 0, 0, 1, 0, 0, 6], 1: [0, 0, 0, 0, 1, 0, 5, 8] };
+
+/** What a player wears. A server from before looks tells none, and there everybody is their seat's farmer. */
+export const lookOf = ({ look, slot }: { readonly look?: Look; readonly slot: Slot }): Look => look ?? DEFAULT_LOOKS[slot];
+
+/** The body a look has. */
+export const bodyIn = ([body]: Look): Body => LOOKS.bodies[body] ?? MAN;
+
+/** Whether a row may be chosen on a farm with these firsts. A body and a color need none. */
+export function isOpen({ first }: Partial<Part>, firsts: Firsts): boolean {
+  return !first || first in firsts;
+}
+
+/** An untrusted look, each number kept if it is in its list and open here. Any other becomes the seat's own default, so nobody is refused for a look. */
+export function cleanLook(value: unknown, slot: Slot, firsts: Firsts): Look {
+  const own = DEFAULT_LOOKS[slot];
+  if (!Array.isArray(value) || value.length < own.length) return own;
+  const [body, head, top, trousers, skin, hair, topColor, trousersColor] = value as readonly unknown[];
+  const pick = (place: unknown, rows: readonly Partial<Part>[], fallback: number): number => {
+    const row = Number.isSafeInteger(place) ? rows[Number(place)] : undefined;
+    return row && isOpen(row, firsts) ? Number(place) : fallback;
+  };
+  const chosen = pick(body, LOOKS.bodies, own[0]);
+  const { heads, tops, trousers: legs } = LOOKS.bodies[chosen] ?? MAN;
+  return [
+    chosen,
+    ...([pick(head, heads, own[1]), pick(top, tops, own[2]), pick(trousers, legs, own[3])] as const),
+    ...([pick(skin, LOOKS.skins, own[4]), pick(hair, LOOKS.hairs, own[5])] as const),
+    ...([pick(topColor, LOOKS.topColors, own[6]), pick(trousersColor, LOOKS.trousersColors, own[7])] as const),
+  ];
+}
+
+/** Whether two farmers would be mixed up from above, where the head, the top and its color are what shows. By name, because both bodies have a hard hat. */
+export function looksAlike(one: Look, other: Look): boolean {
+  const [a, b] = [bodyIn(one), bodyIn(other)];
+  return a.heads[one[1]]?.id === b.heads[other[1]]?.id && a.tops[one[2]]?.id === b.tops[other[2]]?.id && one[6] === other[6];
+}

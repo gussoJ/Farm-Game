@@ -1,8 +1,10 @@
 import { type AnimationClip, type BufferGeometry, Float32BufferAttribute, Mesh, type Object3D, SkinnedMesh } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { paint } from "./toon";
+import type { Look } from "../../../shared/looks";
+import { type FarmerModel, farmerOf, readBody } from "./farmerParts";
 import { propColor } from "./palette";
+import { paint } from "./toon";
 
 export interface AnimatedModel {
   readonly root: Object3D;
@@ -12,7 +14,8 @@ export interface AnimatedModel {
 export interface Models {
   /** A single painted geometry per prop, ready for instancing. */
   readonly prop: (name: string) => BufferGeometry;
-  readonly farmer: AnimatedModel;
+  /** A new farmer for a look, merged and painted. `dyes` paints pieces in colors no player can choose. */
+  readonly farmerOf: (look: Look, dyes?: Readonly<Record<string, number>>) => FarmerModel;
   readonly slug: AnimatedModel;
   readonly crow: AnimatedModel;
   readonly beetle: AnimatedModel;
@@ -51,15 +54,17 @@ function unpackNormals(geometry: BufferGeometry): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 4 MB in total. */
+/** Loads every model the farm needs. About 11 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
-  const [farmer, slug, crow, ...props] = await Promise.all(
-    ["farmer.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb", "wobbler.glb"].map((file) => loader.loadAsync(file)),
+  const [man, woman, slug, crow, ...props] = await Promise.all(
+    ["farmer.glb", "farmwoman.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb", "wobbler.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!farmer || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
+  if (!man || !woman || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
   const land = await loader.loadAsync("land.glb");
+  // In the order of LOOKS.bodies.
+  const bodies = [man, woman].map(readBody);
 
   const painted = new Map(
     [...props, land]
@@ -75,7 +80,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },
-    farmer: animated(farmer),
+    farmerOf: (look, dyes) => farmerOf(bodies, look, dyes),
     slug: animated(slug),
     crow: animated(crow),
     beetle: animated(beetle),

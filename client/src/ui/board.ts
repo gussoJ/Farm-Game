@@ -13,6 +13,7 @@ import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
 import { element, setText } from "./elements";
 import { isInAFight } from "./lessons";
+import { createMirror, type MirrorSide } from "./mirror";
 import { waveLine } from "./night";
 import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
@@ -206,15 +207,17 @@ function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => vo
 
 /**
  * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by, and the farm's book
- * as one more page. E opens and closes it; Esc, the close button, walking away or a fight close it. The farm goes on around it.
+ * and the mirror on its post as two more pages. E opens and closes it; Esc, the close button, walking away or a fight close it.
+ * The farm goes on around it.
  */
-export function createBoard(signal: AbortSignal) {
+export function createBoard(signal: AbortSignal, atMirror: MirrorSide) {
   const board = element("#board", HTMLElement);
   const morning = element("#morning", HTMLElement);
   const pages = element("#board-pages", HTMLElement);
   const title = element("#board-title", HTMLElement);
   const drawPanel = createPanel();
   const drawBook = createBook();
+  const mirror = createMirror(atMirror);
   const focus = createFocus(board);
   let page = "";
   createTabs("#board-pages", (id) => {
@@ -271,7 +274,7 @@ export function createBoard(signal: AbortSignal) {
     morning.inert = bookOnly;
   };
 
-  return (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
+  const update = (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
     canRead = canReadBoard(view, self);
     reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
@@ -284,8 +287,11 @@ export function createBoard(signal: AbortSignal) {
       morning.inert = false;
       focus.giveBack();
     }
+    // Also as the board closes: that is when the mirror hands over the look.
+    mirror.update(reading === "post" && page === "mirror-tab", view.phase, self, view.book.firsts);
     if (!reading) return;
     if (page === "book-tab") drawBook(view);
     else if (page === "today-tab") drawPanel(view, secondsLeft, notices);
   };
+  return { update, glass: mirror.glass };
 }

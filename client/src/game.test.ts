@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { DEFAULT_LOOKS, type Look } from "../../shared/looks";
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
@@ -11,10 +12,17 @@ import type { GameScene } from "./scene/scene";
 import { createTelegraphs } from "./scene/telegraph";
 import { fakeSockets, restoreSockets, sockets } from "./testSocket";
 import { fakeWindow } from "./testWindow";
+import type { MirrorSide } from "./ui/mirror";
 
 // The HUD and the F3 panel need a page. The game only needs them to be there.
 vi.mock("./ui/elements", () => ({ element: () => ({ cloneNode: () => ({}), replaceWith: () => undefined }) }));
-vi.mock("./ui/hud", () => ({ createHud: () => ({ update: () => undefined, react: () => undefined }) }));
+const hud = vi.hoisted((): { atMirror: MirrorSide | null } => ({ atMirror: null }));
+vi.mock("./ui/hud", () => ({
+  createHud: ({ atMirror }: { readonly atMirror: MirrorSide }) => {
+    hud.atMirror = atMirror;
+    return { update: () => undefined, react: () => undefined, glass: () => null };
+  },
+}));
 vi.mock("./ui/debugOverlay", () => ({ createDebugOverlay: () => ({ countFrame: () => undefined }) }));
 
 const FRAME_MS = 16;
@@ -70,6 +78,54 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
   const hear = (message: ServerMessage) => sockets.at(-1)?.hear(message);
   return { hear, keys, press, join, frames, sent, shots, swings, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
 }
+
+describe("looks", () => {
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9];
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    vi.stubGlobal("localStorage", { setItem: (key: string, value: string) => kept.set(key, value) });
+  });
+  const looksIn = (frame: Parameters<GameScene["render"]>[0] | undefined) => frame?.actors.map(({ look }) => look);
+
+  test("both farmers are drawn as the server says", () => {
+    const { hear, frame, frames } = play({ look: SUIT });
+    expect(looksIn(frame())).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+
+    hear({ type: "snapshot", tick: 1, players: [{ slot: 1, look: SUIT }] });
+    frames(32);
+
+    expect(looksIn(frame())).toEqual([SUIT, SUIT]);
+  });
+
+  test("a look tried on shows at once and is kept, and goes to the server only when chosen", () => {
+    const { frame, frames, sent } = play();
+    hud.atMirror?.onTry(SUIT);
+    frames(32);
+    expect(looksIn(frame())).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+    expect(kept.get("farm-look")).toBe(JSON.stringify(SUIT));
+    expect(sent().some(({ type }) => type === "look")).toBe(false);
+
+    hud.atMirror?.onWear(SUIT);
+
+    expect(sent().filter(({ type }) => type === "look")).toEqual([{ type: "look", look: SUIT }]);
+  });
+
+  test("the server's next word on the look counts more than what was tried on", () => {
+    const { hear, frame, frames } = play();
+    hud.atMirror?.onTry(SUIT);
+    hear({ type: "snapshot", tick: 1, players: [{ slot: 0, look: DEFAULT_LOOKS[1] }] });
+    frames(32);
+
+    expect(looksIn(frame())?.[0]).toEqual(DEFAULT_LOOKS[1]);
+  });
+
+  test("on a server from before looks both are today's farmers", () => {
+    const { frame } = play({ look: undefined });
+
+    expect(looksIn(frame())).toEqual([DEFAULT_LOOKS[0], DEFAULT_LOOKS[1]]);
+  });
+});
 
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();

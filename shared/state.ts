@@ -1,6 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
+import { DEFAULT_LOOKS, type Look } from "./looks";
 import { EMPTY_TREE, type Tree } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
@@ -582,6 +583,8 @@ export interface Farm {
 export interface Player extends Point {
   readonly slot: Slot;
   readonly name: string;
+  /** What they wear, from their own browser and never saved. Missing only from a server that is older than looks. */
+  readonly look?: Look;
   /** Aim direction in radians. 0 is +x, a quarter turn is +z. */
   readonly angle: number;
   /** Meters to the spot aimed at. Only the mortar needs it. */
@@ -1007,6 +1010,7 @@ export function newPlayer(slot: Slot, name: string): Player {
   return {
     slot,
     name,
+    look: DEFAULT_LOOKS[slot],
     x: SPAWN_X[slot],
     z: SPAWN_Z,
     angle: Math.PI / 2,

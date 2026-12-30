@@ -16,6 +16,7 @@ import { element, setText } from "./elements";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
 import { createHurtEdge } from "./hurtEdge";
+import type { MirrorSide } from "./mirror";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
@@ -91,6 +92,8 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onTakeSpecial: () => void;
   /** Buys land, once E has been held at its sign. */
   readonly onBuyLand: (land: LandId) => void;
+  /** Hears what is tried on and chosen at the notice board's mirror. */
+  readonly atMirror: MirrorSide;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
 };
@@ -293,7 +296,7 @@ export function createHud(options: Options) {
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
-  const drawBoard = createBoard(options.signal);
+  const board = createBoard(options.signal, options.atMirror);
   const holdLand = createLandHold(options.onBuyLand);
   const isEDown = createEKey(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
@@ -359,7 +362,10 @@ export function createHud(options: Options) {
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy: isBusy || isPicking }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
-      drawBoard(view, self, secondsLeft, notices);
+      board.update(view, self, secondsLeft, notices);
     },
+
+    /** The mirror's glass to draw this player's farmer in, while they stand before it. */
+    glass: board.glass,
   };
 }

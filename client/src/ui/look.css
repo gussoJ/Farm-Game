@@ -1,0 +1,208 @@
+/*
+ * Choosing how one looks: a mirror's glass in a wooden frame, and beside it what can be changed. The same on the title and on
+ * the notice board's page "Mirror".
+ */
+#title-mirror,
+#mirror-look {
+  container-type: inline-size;
+}
+.look {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 3fr) minmax(0, 8fr);
+  gap: 12px 18px;
+}
+.glass-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+/* Planed boards with a lit top edge, as the board's own planks. */
+.frame {
+  position: relative;
+  min-height: 12rem;
+  padding: 8px;
+  border-radius: 12px;
+  background: #8a5733;
+  box-shadow:
+    inset 0 2px 0 #a9713f,
+    0 3px 0 #5a3820;
+}
+.glass {
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  border-radius: 6px;
+}
+/* Two streaks of light across the glass, which is what says that it is one. */
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 6px;
+  background: linear-gradient(
+    115deg,
+    transparent 12%,
+    rgb(255 255 255 / 38%) 12% 20%,
+    transparent 20% 24%,
+    rgb(255 255 255 / 24%) 24% 27%,
+    transparent 27%
+  );
+  box-shadow: inset 0 3px 6px rgb(16 40 34 / 35%);
+  pointer-events: none;
+}
+
+.rows {
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+}
+.row-name {
+  font: 700 1rem/1.2 var(--lettering);
+}
+.row > :last-child {
+  grid-column: 2;
+}
+/* A piece and its color belong together, so the space is above the next piece. */
+.row:has(.stepper):not(:first-child) {
+  margin-top: 6px;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--enamel-deep);
+}
+.piece {
+  padding: 2px 4px;
+  font: 700 1.0625rem/1.15 var(--lettering);
+  text-align: center;
+  text-wrap: balance;
+}
+.look button {
+  min-height: 2.25rem;
+  padding: 0;
+}
+.step {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.step svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* One grid for every row, so the six skins stand over the first six of the ten dyes. */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+}
+.look .swatches button {
+  min-height: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paint);
+  /* Dark colors would sink into the pine without a rim. */
+  box-shadow: inset 0 0 0 2px rgb(255 240 210 / 35%);
+}
+.look .swatches button:hover {
+  background: var(--paint);
+  box-shadow: inset 0 0 0 2px var(--cream);
+}
+.look .swatches button[aria-checked="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--enamel),
+    0 0 0 3px var(--cream);
+}
+
+.bodies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.look .bodies button {
+  font-size: 0.9375rem;
+}
+.look .bodies button[aria-checked="true"] {
+  color: var(--ink);
+  background: var(--cream);
+}
+
+/* In a small window ten beside a name would be too small to hit, so the dyes take the whole line, which has no name in sight. */
+@container (width < 29rem) {
+  .swatches {
+    grid-template-columns: repeat(10, 1.5rem);
+  }
+  .row:has(.unseen) > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+/* With big text the names go above, the dyes break in two, and the glass stays in sight while the rest is scrolled. */
+@container (width < 23rem) {
+  .look {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  .row,
+  .bodies {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row > :last-child {
+    grid-column: 1;
+  }
+  .swatches {
+    grid-template-columns: repeat(6, minmax(0, 1.75rem));
+  }
+  .glass-side {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+
+/* On the title the sign takes the place of the name and the farm's code, and leaves the two farmers in sight. */
+#title.choosing h1,
+#title.choosing ~ #menu {
+  display: none;
+}
+#title-look {
+  display: grid;
+  gap: 16px;
+  width: min(100%, clamp(31rem, 48vw, 38rem));
+  max-height: calc(100dvh - 48px);
+  padding: 24px;
+  overflow: auto;
+  pointer-events: auto;
+}
+#title-look header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+#title-look h2 {
+  font-size: min(2.25rem, 12vw);
+}
+#title-look .frame {
+  min-height: 18rem;
+}
+
+/* At the post it is as wide as the book, ends short of whoever stands there, and above the stamina bar. */
+#board:has(#board-mirror:not([hidden])) {
+  width: min(36rem, calc(50vw - 3rem));
+  max-height: calc(100dvh - 228px);
+}

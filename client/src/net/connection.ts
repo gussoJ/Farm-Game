@@ -13,6 +13,8 @@ export type Status = "connecting" | "connected" | "full" | "idle" | "missing" | 
 export interface Identity {
   readonly token: string;
   readonly name: string;
+  /** The look the browser keeps. Left out, the seat's own. */
+  readonly look?: unknown;
 }
 
 interface Options {

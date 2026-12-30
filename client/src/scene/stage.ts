@@ -265,6 +265,28 @@ export function createStage(canvas: HTMLCanvasElement) {
       renderer.setRenderTarget(null);
     },
 
+    /**
+     * Draws a small scene of its own into another canvas. It passes through a corner of the game's canvas, so call it before the
+     * farm's own frame, which goes over that corner.
+     */
+    drawInto(into: HTMLCanvasElement, small: Scene, eye: PerspectiveCamera): void {
+      const paper = into.getContext("2d");
+      if (!paper || into.width === 0) return;
+      const { domElement: whole } = renderer;
+      // Twice as fine as it is shown, which smooths its edges.
+      const finer = Math.min(2, whole.width / into.width, whole.height / into.height);
+      const [width, height] = [Math.floor(into.width * finer), Math.floor(into.height * finer)];
+      renderer.setRenderTarget(null);
+      renderer.setViewport(0, 0, width / ratio, height / ratio);
+      renderer.setScissor(0, 0, width / ratio, height / ratio);
+      renderer.setScissorTest(true);
+      renderer.render(small, eye);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+      paper.imageSmoothingQuality = "high";
+      paper.drawImage(whole, 0, whole.height - height, width, height, 0, 0, into.width, into.height);
+    },
+
     /** Where a spot on the screen touches the ground, or is at some height above it. */
     groundAt: (clientX: number, clientY: number, height = 0): Point | null => {
       screen.set((clientX / window.innerWidth) * 2 - 1, 1 - (clientY / window.innerHeight) * 2);
