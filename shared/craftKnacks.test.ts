@@ -53,4 +53,30 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(tilesOf(pick(field([5, ripe("carrot")], [6, ripe("carrot")], [7, ripe("carrot")]), knowing(partner, "shortRows")), "harvested")).toEqual([5, 6, 7]);
     });
   });
+
+  describe("Long pour bends: a pour wets two", () => {
+    const pour = { type: "use", tool: "can", tile: 4 } as const;
+    const row = [4, 5, 6, 7].map((tile) => [tile, young()] as const);
+    /** Left of a plot row of four, so the row runs away from the player. */
+    const beside = { x: tileCenter(4).x - TILE_SIZE, z: tileCenter(4).z };
+    const watered = (skills: Pick<Farm, "skills">, placed = row) => applyAction(worldFor(slot, beside, { ...field(...placed), ...skills }), slot, pour);
+
+    test("one pour wets three tiles in a line, away from the player, for the water of one", () => {
+      const wet = watered(knowing(slot, "longPour"));
+
+      expect(tilesOf(wet, "watered")).toEqual([4, 5, 6]);
+      expect(wet.farm.tiles.slice(4, 8).map((tile) => tile.watered)).toEqual([true, true, true, false]);
+      expect(playerIn(wet, slot).water).toBe(CAN_USES - 1);
+    });
+
+    test("it skips what needs no water, and ends with the plot", () => {
+      expect(tilesOf(watered(knowing(slot, "longPour"), [[4, young()], [5, young({ watered: true })], [6, young()]]), "watered")).toEqual([4, 6]);
+      const last = applyAction(worldFor(slot, { x: tileCenter(5).x, z: tileCenter(5).z }, { ...field(...row), ...knowing(slot, "longPour") }), slot, { ...pour, tile: 6 });
+      expect(tilesOf(last, "watered")).toEqual([6, 7]);
+    });
+
+    test("with only the partner knowing it, a pour wets two", () => {
+      expect(tilesOf(watered(knowing(partner, "longPour")), "watered")).toEqual([4, 5]);
+    });
+  });
 });

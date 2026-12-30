@@ -40,7 +40,7 @@ import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
 import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
-import { FINISH, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, TICK_HZ, TIMING } from "./tuning";
+import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
 import { finishable, finishOff } from "./hits";
 
@@ -104,10 +104,17 @@ function changePlayer(world: World, player: Player, change: Partial<Player>, ...
   return { ...world, players, events: [...world.events, ...events] };
 }
 
-/** One pour waters the tile pointed at and the one behind it, seen from the player. */
+/** `count` tiles in a line from the one pointed at, away from the player, as far as the soil goes. */
+function lineFrom(player: Player, index: number, count: number): readonly number[] {
+  const next = count > 1 ? tileBehind(player, index) : null;
+  return next === null ? [index] : [index, ...lineFrom(player, next, count - 1)];
+}
+
+/** One pour waters the tile pointed at and the one behind it, seen from the player. With Long pour, one more behind that. */
 function water(world: World, player: Player, index: number): World {
   if (player.water === 0 || !reachesTile(world.farm, player, index)) return world;
-  const wetted = [index, tileBehind(player, index)].filter((each): each is number => each !== null && isThirsty(world.farm.tiles[each]));
+  const count = bodyIn(world.farm).knacks.longPour ? SKILLS.knacks.longPour.tiles : POUR_TILES;
+  const wetted = lineFrom(player, index, count).filter((each) => isThirsty(world.farm.tiles[each]));
   if (wetted.length === 0) return world;
   const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
   const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile }));
