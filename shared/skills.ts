@@ -190,14 +190,14 @@ export function bodyOf({ worn: { boots, belt } }: Pick<Outfit, "worn">, tree: Tr
 /** The body of someone with no points, boots or belt. */
 export const USUAL_BODY: Body = bodyOf({ worn: { boots: null, belt: null } }, EMPTY_TREE);
 
-/** What a farm turned to one seat, or a client's view of it, says of that seat's body. `skills` may be missing: a view has none until the server sends them. */
+/** What a farm turned to one seat, or a client's view of it, says of that seat's body. */
 export interface Turned {
   readonly outfit: Pick<Outfit, "worn">;
-  readonly skills?: readonly [Tree, Tree];
+  readonly skills: readonly [Tree, Tree];
 }
 
 /** The body of the seat this farm is turned to: pass `seatFarm(farm, slot)`, as for `fittedTo`. */
-export const bodyIn = ({ outfit, skills }: Turned): Body => bodyOf(outfit, skills?.[0] ?? EMPTY_TREE);
+export const bodyIn = ({ outfit, skills: [own] }: Turned): Body => bodyOf(outfit, own);
 
 /** How wide and tall the farmer is drawn, as shares of the usual. Only the picture: the space a player takes up never changes. */
 export function shapeOf(tree: Tree): { readonly wide: number; readonly tall: number } {

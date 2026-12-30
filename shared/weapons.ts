@@ -28,7 +28,7 @@ const STRAIGHT = { shooter: SHOOTER, crossbow: CROSSBOW, blunderbuss: BLUNDERBUS
 export const AMMO: Readonly<Record<CraftedWeapon, CropId>> = { crossbow: "carrot", mortar: "tomato", blunderbuss: "pumpkin" };
 /** What decides how a weapon shoots: the seat's level of it, the blueprint the seat fitted to it, and the seat's skills. Pass `seatFarm(farm, slot)`. */
 type Arsenal = Pick<Farm, "weapons"> & Fittings;
-type Fittings = Pick<Farm, "fitted" | "outfit"> & Partial<Pick<Farm, "skills">>;
+type Fittings = Pick<Farm, "fitted" | "outfit" | "skills">;
 type ShotEvent = Extract<GameEvent, { type: "shot" }>;
 /** Who shoots, from where, and at what. */
 type Aim = Pick<Player, "slot" | "x" | "z" | "angle" | "aimDistance">;

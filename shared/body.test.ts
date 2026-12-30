@@ -1,6 +1,6 @@
 // What a seat's boots, belt and ranks make of its body: docs/SKILLS.md section 2, and the table of docs/PHASE16.md section 3.
 import { describe, expect, test } from "vitest";
-import { type Body, bodyIn, bodyOf, type Branch, buildOf, EMPTY_TREE, KNACKS, legalTree, type RankId, RANKS, type Tree, USUAL_BODY } from "./skills";
+import { type Body, bodyOf, type Branch, buildOf, EMPTY_TREE, KNACKS, legalTree, type RankId, RANKS, type Tree, USUAL_BODY } from "./skills";
 import { bodyOfSeat, type GearId, newFarm, NO_OUTFIT, type Outfit } from "./state";
 import { CHOP_SECONDS, CROSSBOW, FINISH, GEAR_EFFECTS, HEAVY_WALK, PERFECT, PLAYER_MAX_HP, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ, TILE_REACH, WALL, WEAK_DAMAGE } from "./tuning";
 import { gunOf } from "./weapons";
@@ -135,8 +135,4 @@ test("each seat has a body of its own, from its own boots and tree", () => {
   const farm = { ...newFarm(1), outfit: wearing("light"), skills: [tree({ wind: 4 }), tree({ grit: 4 })] } as const;
 
   expect([bodyOfSeat(farm, 0), bodyOfSeat(farm, 1)].map(({ speed, stamina, hp }) => [speed, stamina, hp])).toEqual([[1.08, 120, 100], [1, 100, 120]]);
-});
-
-test("a view with no trees yet has the body of a seat with no points", () => {
-  expect(bodyIn({ outfit: wearing("grippy") })).toEqual(bodyOf(wearing("grippy"), EMPTY_TREE));
 });

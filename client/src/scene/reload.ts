@@ -1,4 +1,4 @@
-import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, type Tool, type Weapon } from "../../../shared/state";
+import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, PHASE_16_START, type Tool, type Weapon } from "../../../shared/state";
 import { SHOOTER } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 
@@ -139,7 +139,7 @@ export interface Kit {
 }
 
 /** Seconds between two shots of a weapon, as the rules have it for this kit. Read here and never written down, so a quicker weapon is seen to be quicker. */
-export function waitOf(weapon: Weapon, { weapons, fits, skills }: Kit): number {
+export function waitOf(weapon: Weapon, { weapons, fits, skills = PHASE_16_START.skills }: Kit): number {
   const outfit = { ...NO_OUTFIT, fitted: { ...NO_OUTFIT.fitted, ...fits } };
   return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit, skills })?.cooldown ?? 0;
 }

@@ -4,7 +4,7 @@ import { beetleHp } from "./beetles";
 import { stepCombat } from "./combat";
 import { movePlayers } from "./movement";
 import { slugHp } from "./phases";
-import { type BlueprintId, type Farm, NO_OUTFIT, NOTHING_FITTED, type Player, type Point, type Weapon, type World } from "./state";
+import { type BlueprintId, type Farm, NO_OUTFIT, type Player, type Point, type Weapon, type World } from "./state";
 import { aBeetle, aSlug, playerIn, QUIET_NIGHT, testWorld } from "./testWorld";
 import { BLUEPRINTS, BLUNDERBUSS, CROSSBOW, MORTAR, TICK_HZ } from "./tuning";
 import { flightDistance } from "./weapons";
@@ -83,7 +83,7 @@ const KITS: readonly Kit[] = (["crossbow", "mortar", "blunderbuss", "shooter"] a
   ...(Object.keys(BLUEPRINTS) as BlueprintId[]).filter((id) => BLUEPRINTS[id].holder === tool).map((blueprint) => ({ tool, blueprint })),
 ]);
 /** Meters a kit reaches: a blueprint that trades reach away pays for it here. */
-const reachOf = (kit: Kit) => flightDistance(kit.tool, MORTAR.range, { ...ARMS, fitted: NOTHING_FITTED, outfit: outfitFor(kit) });
+const reachOf = (kit: Kit) => flightDistance(kit.tool, MORTAR.range, { ...testWorld().farm, outfit: outfitFor(kit) });
 const seconds = (value: number) => (Number.isFinite(value) ? value.toFixed(2) : "never");
 
 const rowOf = (kit: Kit, level = 1) => ({
