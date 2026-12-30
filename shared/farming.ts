@@ -5,8 +5,8 @@ import { reachesTile, ripeInReach, startPicking } from "./harvest";
 import { isSowable, overgrownInReach, startClearing } from "./land";
 import { bodyIn } from "./skills";
 import { cleared, ripen } from "./soil";
-import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
-import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SOIL } from "./tuning";
+import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Slot, type Sowable, type Structure, type Tile, type World } from "./state";
+import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SKILLS, SOIL } from "./tuning";
 import { squareCenter } from "./world";
 
 /** What E does in the field, after helping a partner, the kitchen, the well and the bell. */
@@ -42,25 +42,35 @@ export function sow(world: World, player: Player, index: number, what: Sowable):
   };
 }
 
-/** Compost: richer soil, and half a day's growth for whatever is there. A crop it ripens is judged at once. */
+/** Whatever is on `tile` grows `days` at once, as far as it can. A crop that ripens is judged now. */
+function growNow(farm: Farm, index: number, tile: Tile, days: number): Farm {
+  const most = tile.crop ? CROPS[tile.crop].days : tile.guard ? DEFENSES[tile.guard.kind].days : 0;
+  const grown: Tile = { ...tile, grown: Math.min(most, tile.grown + days) };
+  const later = changeTile(farm, index, grown);
+  if (isReady(tile) || !isReady(grown)) return later;
+  const [judged, random] = ripen(later.tiles, index, farm.random, farm.fitted.field === "beehives");
+  return { ...changeTile(farm, index, judged), random };
+}
+
+/** Compost: richer soil, and half a day's growth for whatever is there. */
 function feed(world: World, player: Player, index: number, tile: Tile): World {
   const { farm } = world;
   if (farm.compost === 0 || tile.composted) return world;
-  const most = tile.crop ? CROPS[tile.crop].days : tile.guard ? DEFENSES[tile.guard.kind].days : 0;
-  const fed: Tile = {
-    ...tile,
-    soil: Math.min(SOIL.most, tile.soil + SOIL.compost),
-    grown: Math.min(most, tile.grown + COMPOST.growth),
-    composted: true,
-  };
-  const ripened = !isReady(tile) && isReady(fed);
-  const tiles = farm.tiles.map((each, at) => (at === index ? fed : each));
-  const [judged, random] = ripened ? ripen(tiles, index, farm.random, farm.fitted.field === "beehives") : [fed, farm.random];
+  const fed: Tile = { ...tile, soil: Math.min(SOIL.most, tile.soil + SOIL.compost), composted: true };
   return {
     ...world,
-    farm: { ...changeTile(farm, index, judged), compost: farm.compost - 1, random },
+    farm: { ...growNow(farm, index, fed, COMPOST.growth), compost: farm.compost - 1 },
     events: [...world.events, { type: "fed", slot: player.slot, tile: index }],
   };
+}
+
+/** Green thumb: once a day, the first tile this player waters grows a whole day at once. The very same farm if there is none left today. */
+export function greenThumb(farm: Farm, slot: Slot, index: number): Farm {
+  const tile = farm.tiles[index];
+  const used = farm.report.greenThumbs ?? [];
+  const isLeft = bodyIn(farm).knacks.greenThumb && used.filter((each) => each === slot).length < SKILLS.knacks.greenThumb.tiles;
+  if (!tile || !isLeft) return farm;
+  return { ...growNow(farm, index, tile, 1), report: { ...farm.report, greenThumbs: [...used, slot] } };
 }
 
 /** The kind of tops, vines or seeds there are most of, if enough for one compost. */

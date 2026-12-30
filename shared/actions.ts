@@ -2,7 +2,7 @@ import { canRing } from "./bell";
 import { craft } from "./crafting";
 import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
-import { doFarm, type FarmInteraction, farmInteraction, sow } from "./farming";
+import { doFarm, type FarmInteraction, farmInteraction, greenThumb, sow } from "./farming";
 import { isThirsty } from "./field";
 import { reachesTile, stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
@@ -115,10 +115,13 @@ function water(world: World, player: Player, index: number): World {
   if (player.water === 0 || !reachesTile(world.farm, player, index)) return world;
   const count = bodyIn(world.farm).knacks.longPour ? SKILLS.knacks.longPour.tiles : POUR_TILES;
   const wetted = lineFrom(player, index, count).filter((each) => isThirsty(world.farm.tiles[each]));
-  if (wetted.length === 0) return world;
+  const [first] = wetted;
+  if (first === undefined) return world;
   const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
-  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile }));
-  return changePlayer({ ...world, farm: { ...world.farm, tiles } }, player, { water: player.water - 1 }, ...events);
+  const wet = { ...world.farm, tiles };
+  const farm = greenThumb(wet, player.slot, first);
+  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile, ...(farm !== wet && tile === first && { grew: true }) }));
+  return changePlayer({ ...world, farm }, player, { water: player.water - 1 }, ...events);
 }
 
 /** What the interact key would do here. A finishing blow comes first, then helping a partner. */

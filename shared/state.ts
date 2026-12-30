@@ -488,6 +488,8 @@ export interface Report {
   readonly vanComes: number | null;
   /** Seconds into the day when the van took the order and drove off. Null until then. */
   readonly vanLeaves: number | null;
+  /** The seats that have used their Green thumb today. Left out: none, as in every save from before it. */
+  readonly greenThumbs?: readonly Slot[];
 }
 
 /** Everything that is saved. */
@@ -690,7 +692,9 @@ export type PingKind = "enemy" | "partner" | "stove" | "crate" | "crop" | "place
 
 /** Things worth a sound or an effect. Sent once, never saved. */
 export type GameEvent =
-  | { readonly type: "planted" | "watered"; readonly slot: Slot; readonly tile: number }
+  | { readonly type: "planted"; readonly slot: Slot; readonly tile: number }
+  /** `grew`: with Green thumb it grew a whole day at once. */
+  | { readonly type: "watered"; readonly slot: Slot; readonly tile: number; readonly grew?: boolean }
   | { readonly type: "boughtLand"; readonly slot: Slot; readonly land: LandId }
   /** An overgrown tile is clear. `seeds`: what turned up, if anything. */
   | { readonly type: "clearedTile"; readonly slot: Slot; readonly tile: number; readonly seeds: CropId | null }

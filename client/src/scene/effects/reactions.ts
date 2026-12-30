@@ -229,6 +229,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "watered":
         solid.emit(SOLID.splash, at);
         pour(hands(event.slot, from), at);
+        if (!event.grew) break;
+        // Green thumb: the crop shoots up in a burst of leaves.
+        solid.emit(SOLID.leaves, at.setY(SOIL));
+        glowing.emit(GLOWING.ready, at);
         break;
       case "harvested":
         pick(event, own);

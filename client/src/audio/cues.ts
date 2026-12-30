@@ -140,8 +140,9 @@ const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 /** How much faster each pick in a streak is played. */
 const pickPitch = (note: number): number => 2 ** ((SCALE[Math.min(note, SCALE.length - 1)] ?? 0) / 12);
 
-/** What plays on top of a pick: its surprise, or a sparkle for a fine crop. */
+/** What plays on top of a pick: its surprise, or a sparkle for a fine crop. The same sparkle goes over the pour that makes a crop grow at once. */
 function pickExtras(event: GameEvent, cue: Cue): readonly Cue[] {
+  if (event.type === "watered" && event.grew) return [{ ...cue, name: "pickFine" }];
   if (event.type !== "harvested") return [];
   const name = event.surprise ? SURPRISES[event.surprise] : event.quality === "normal" ? null : "pickFine";
   return name ? [{ ...cue, name }] : [];

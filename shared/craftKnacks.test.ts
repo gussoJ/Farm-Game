@@ -2,6 +2,8 @@
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { squareAt, squareCenter } from "./field";
+import { upgradeFarm } from "./migrate";
+import { SAVED_IN_P5 } from "./savedInP5";
 import { EMPTY_TREE, type KnackId } from "./skills";
 import { type Buildable, EMPTY_TILE, type Farm, type GameEvent, type Player, type Slot, type Tile, type World } from "./state";
 import { bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
@@ -111,4 +113,57 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(put("glueTrap", knowing(slot, "trapper"), { phase: "morning" }).farm.structures).toEqual([]);
     });
   });
+
+  describe("Green thumb bends: a crop grows a day each night", () => {
+    const beside = { x: tileCenter(4).x - TILE_SIZE, z: tileCenter(4).z };
+    const pumpkins = ([4, 5, 6, 7] as const).map((tile) => [tile, { ...EMPTY_TILE, crop: "pumpkin" }] as const);
+    const pour = (world: World, tile: number, who = slot) => applyAction({ ...world, players: world.players.map((each) => ({ ...each, ...beside, x: tileCenter(tile).x - TILE_SIZE })) }, who, { type: "use", tool: "can", tile });
+    const day = (skills: Pick<Farm, "skills">, placed: readonly (readonly [number, Tile])[] = pumpkins) => worldFor(slot, beside, { ...field(...placed), ...skills });
+    const grown = (world: World) => world.farm.tiles.slice(4, 8).map((tile) => tile.grown);
+
+    test("the first tile this player waters grows a whole day at once and is watered besides, and says so", () => {
+      const wet = pour(day(knowing(slot, "greenThumb")), 4);
+
+      expect(grown(wet)).toEqual([1, 0, 0, 0]);
+      expect(wet.farm.tiles[4]?.watered).toBe(true);
+      expect(ofType(wet, "watered")).toEqual([{ type: "watered", slot, tile: 4, grew: true }, { type: "watered", slot, tile: 5 }]);
+    });
+
+    test("once a morning: the next pour of the day only wets, however often the player leaves and comes back", () => {
+      const first = pour(day(knowing(slot, "greenThumb")), 4);
+      const again = pour({ ...first, players: worldFor(slot, beside, {}).players }, 6);
+
+      expect(grown(again)).toEqual([1, 0, 0, 0]);
+    });
+
+    test("the next morning it is there again", () => {
+      const spent = pour(day(knowing(slot, "greenThumb")), 4).farm;
+      const morning = worldFor(slot, { ...beside, ready: true }, { ...spent, phase: "morning", tiles: spent.tiles.map((tile) => ({ ...tile, watered: false })) });
+      const nextDay = run({ ...morning, players: morning.players.map((each) => ({ ...each, ready: true })) }, 0.05);
+
+      expect(nextDay.farm.phase).toBe("day");
+      expect(grown(pour(nextDay, 6))).toEqual([1, 0, 1, 0]);
+    });
+
+    test("a crop it ripens is judged at once, and one that is nearly grown never grows past ready", () => {
+      const wet = pour(day(knowing(slot, "greenThumb"), [[4, young({ grown: CROPS.carrot.days - 0.5 })]]), 4);
+
+      expect(wet.farm.tiles[4]).toMatchObject({ grown: CROPS.carrot.days });
+      expect(wet.farm.tiles[4]?.quality).not.toBeNull();
+    });
+
+    test("without it, or when the partner waters, nothing grows, and each seat has its own", () => {
+      expect(grown(pour(day(knowing(partner, "greenThumb")), 4))).toEqual([0, 0, 0, 0]);
+      const both = { skills: [knowing(0, "greenThumb").skills[0], knowing(1, "greenThumb").skills[1]] } as const;
+      expect(grown(pour(pour(day(both), 4), 6, partner))).toEqual([1, 0, 1, 0]);
+    });
+  });
+});
+
+test("a farm as the live game saved it by day, version 7, opens with nobody's Green thumb used, and a farm saved after a pour remembers it", () => {
+  const opened = upgradeFarm(JSON.parse(JSON.stringify(SAVED_IN_P5)));
+  expect(opened.report.greenThumbs).toBeUndefined();
+
+  const used = { ...opened, report: { ...opened.report, greenThumbs: [1] } };
+  expect(upgradeFarm(JSON.parse(JSON.stringify(used))).report.greenThumbs).toEqual([1]);
 });
