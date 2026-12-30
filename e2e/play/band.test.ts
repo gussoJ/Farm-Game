@@ -10,7 +10,7 @@ import type { SkillLevel } from "./options";
 const MANY = Number(process.env["BAND_FARMS"] ?? 0);
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
-const FARMS = MANY > 0 ? upTo(MANY) : [5, 30, 120, 140, 191];
+const FARMS = MANY > 0 ? upTo(MANY) : [16, 35, 76, 178, 195];
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
