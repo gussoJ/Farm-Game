@@ -12,10 +12,10 @@ export interface Sitter {
   readonly tree: Tree;
 }
 
-/** The top of the hat of a farmer without skill points, in meters. Measured on the model as it stands. */
+/** The top of the head of a farmer without skill points, in meters. Measured as it stands: both bodies in any hair and the straw hat are within 5 cm of it, and a tall hat goes on above the mark. */
 const HAT = 2.24;
-/** Meters from the bottom of the picture to its top. The tallest farmer fits, and it never changes, so that growing shows. */
-const HIGH = 2.95;
+/** Meters from the bottom of the picture to its top, as many tenths of it as the post has notches (ui/skills.css). The tallest farmer fits with nearly anything on the head, and it never changes, so that growing shows. */
+const HIGH = 3.5;
 /** Meters under the soles. */
 const UNDER = 0.13;
 /** A long lens, in degrees: from straight ahead, so a height in meters is the same share of the picture everywhere. */

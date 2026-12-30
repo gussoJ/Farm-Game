@@ -65,6 +65,8 @@ export function createGlass(models: Models) {
         farmer = createFarmer(models.farmerOf(look), () => undefined);
         scene.add(farmer.root);
         stand(tree, 0, isCalm);
+        // The body is stretched last of all, after its bones were placed, and would be measured stretched twice.
+        farmer.root.updateMatrixWorld(true);
         box.setFromObject(farmer.root, true);
         tall = box.max.y;
         reach = Math.max(-box.min.x, box.max.x);

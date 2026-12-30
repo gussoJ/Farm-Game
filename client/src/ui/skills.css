@@ -175,7 +175,7 @@
   inset: 3px 14px 3px auto;
   width: 22px;
   background:
-    repeating-linear-gradient(to top, transparent 0 calc(100% / 29.5 - 2px), #6b4531 calc(100% / 29.5 - 2px) calc(100% / 29.5)) left / 9px 100% no-repeat,
+    repeating-linear-gradient(to top, transparent 0 calc(100% / 35 - 2px), #6b4531 calc(100% / 35 - 2px) calc(100% / 35)) left / 9px 100% no-repeat,
     linear-gradient(to right, #a9713f, #8a5733 70%, #6b4531);
 }
 /* Each mark is a sheet as high as the post with its line at the foot, moved up by its share of the height. */
