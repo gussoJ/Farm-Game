@@ -14,8 +14,8 @@ interface Under {
   readonly without?: RegExp;
 }
 
-/** Black rubber: no color of the palette is as dark, and near-black ink has no light in it. */
-const RUBBER = "#2e2935";
+/** Black rubber, as light as black can be, so that nobody is lost in the dark corners of a night. No color of the palette is near it. */
+export const RUBBER = "#39323f";
 const FEET = /^(Foot|PT)/;
 const TRUNK = /^(Hips|Abdomen|Torso)$/;
 const inRubber = (part: string, ...colors: readonly string[]): Under => ({ part, colors: Object.fromEntries(colors.map((color) => [color, RUBBER])) });

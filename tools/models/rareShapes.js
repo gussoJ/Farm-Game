@@ -2,14 +2,14 @@
 // painted black, cream or in the skin tone, is in client/src/art/rareParts.ts, which puts both together.
 // Every function gets a sculptor, the body it shapes for and what that body wears underneath. Heights are from the ground, in meters.
 import * as THREE from "three";
+import { RUBBER } from "../../client/src/art/rareParts";
 import { TOY } from "../../client/src/art/toy";
 import { TOYS } from "./toy.js";
 
-/** Colors no part of the palette is: feathers in the shade, black rubber with its shine, steel, denim, and a tomato's inside. */
+/** Colors no part of the palette is: feathers in the shade, the shine on black rubber, straps, steel, denim, and a tomato's inside. */
 const SHADE = "#ecd9ae";
-const RUBBER = "#2e2935";
-const SHINE = "#7d7690";
-const STRAP = "#564e60";
+const SHINE = "#8b84a0";
+const STRAP = "#6a6175";
 const STEEL = "#c3c8d4";
 const DENIM = "#4d6fa3";
 const DENIM_DARK = "#3b5784";
