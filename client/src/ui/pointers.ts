@@ -38,6 +38,16 @@ function createPointer(template: string) {
   };
 }
 
+/** Arrows closer together than this lie on top of each other, in pixels. */
+const HEAP = 64;
+
+/** Without the arrows that would lie on an earlier one: two thieves at one field need one arrow. */
+export const apart = (looks: readonly PointerLook[]): readonly PointerLook[] =>
+  looks.reduce<readonly PointerLook[]>(
+    (kept, look) => (kept.some(({ pointer }) => Math.hypot(pointer.x - look.pointer.x, pointer.y - look.pointer.y) < HEAP) ? kept : [...kept, look]),
+    [],
+  );
+
 /** A fixed set of markers made from one template. Draws the ones asked for and hides the rest. */
 export function createPointers(template: string, most: number) {
   const pointers = Array.from({ length: most }, () => createPointer(template));

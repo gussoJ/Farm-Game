@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pointTo } from "./partnerArrow";
+import { edgeArrow, pointTo } from "./partnerArrow";
 
 test("no arrow while the partner is in view", () => {
   expect(pointTo({ x: 400, y: 300 }, 800, 600)).toBeNull();
@@ -61,5 +61,45 @@ describe("with signs on the screen", () => {
 
     expect(pointTo({ x: 400, y: 470 }, 800, 600, [empty])).toBeNull();
     expect(pointTo({ x: 400, y: 2000 }, 800, 600, [empty])?.y).toBeLessThan(empty.top);
+  });
+});
+
+describe("an arrow that has to be noticed", () => {
+  const clock = { left: 630, top: 16, right: 810, bottom: 114 };
+  const tools = { left: 554, top: 682, right: 886, bottom: 794 };
+  const signs = [clock, tools];
+  const place = (x: number, y: number) => edgeArrow({ x, y }, 1440, 810, signs);
+
+  test("sits at the window's edge, beside the clock and never below it", () => {
+    const { x, y } = place(720, -300);
+
+    expect(y).toBeLessThan(80);
+    expect(x < clock.left - 40 || x > clock.right + 40).toBe(true);
+  });
+
+  test("sits at the bottom edge, beside the tools and never above them", () => {
+    const { x, y } = place(700, 1200);
+
+    expect(y).toBeGreaterThan(730);
+    expect(x).toBeLessThan(tools.left - 40);
+  });
+
+  test("goes straight out to the side where nothing is in the way", () => {
+    expect(place(-500, 405)).toMatchObject({ y: 405, turn: 180 });
+  });
+
+  test("points from where it sits, so one pushed aside still points at the thief", () => {
+    const { x, y, turn } = place(720, -300);
+    const reach = Math.hypot(720 - x, -300 - y);
+
+    expect(x + Math.cos((turn * Math.PI) / 180) * reach).toBeCloseTo(720);
+    expect(y + Math.sin((turn * Math.PI) / 180) * reach).toBeCloseTo(-300);
+  });
+
+  test("points at one hidden under the tools from beside them", () => {
+    const { x, turn } = place(600, 740);
+
+    expect(x).toBeLessThan(tools.left);
+    expect(Math.abs(turn)).toBeLessThan(20);
   });
 });

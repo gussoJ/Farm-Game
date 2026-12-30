@@ -83,10 +83,18 @@ interface Shown {
   strong: boolean;
   size: number;
   age: number;
+  /** Whose hit it is, or null when that pest is never thrown. */
+  pest: number | null;
 }
 
-/** Small numbers that pop out of whatever was hit and float up. All of them are one draw. */
-export function createNumbers() {
+/** Scattered a little, so quick hits on one slug do not cover each other. */
+const scatter = (target: Vector3, { x, y, z }: Vector3): Vector3 => target.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.3);
+
+/**
+ * Small numbers that pop out of whatever was hit and float up. All of them are one draw. `landing` is where the number
+ * of a pest that is flying off its crop goes, or null for one that is not: a new number waits for it to land.
+ */
+export function createNumbers(landing: (pest: number) => Vector3 | null) {
   const geometry = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(DIGIT_WIDTH, 1);
   geometry.setIndex(quad.getIndex());
@@ -113,7 +121,7 @@ export function createNumbers() {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 10;
-  const pool = Array.from({ length: CAPACITY }, (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS }));
+  const pool = Array.from({ length: CAPACITY }, (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS, pest: null }));
   let next = 0;
 
   function place({ at, value, strong, size: scale, age }: Shown, first: number): number {
@@ -133,18 +141,22 @@ export function createNumbers() {
   return {
     mesh,
     /** Shows a whole number from 0 to 999. `strong` is gold, for the final blow or a weak point; `size` makes it bigger still. */
-    add(value: number, { x, y, z }: Vector3, strong: boolean, size = 1): void {
+    add(value: number, at: Vector3, strong: boolean, size = 1, pest: number | null = null): void {
       const shown = pool[next];
       next = (next + 1) % CAPACITY;
       if (!shown) return;
-      // Scattered a little, so quick hits on one slug do not cover each other.
-      shown.at.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.3);
-      Object.assign(shown, { value: Math.min(999, Math.round(value)), strong, size, age: 0 });
+      scatter(shown.at, at);
+      Object.assign(shown, { value: Math.min(999, Math.round(value)), strong, size, age: 0, pest });
     },
     update(seconds: number): void {
       let drawn = 0;
       for (const shown of pool) {
         if (shown.age >= LIFE_SECONDS) continue;
+        const spotToCome = shown.age === 0 && shown.pest !== null ? landing(shown.pest) : null;
+        if (spotToCome) {
+          scatter(shown.at, spotToCome);
+          continue;
+        }
         shown.age += seconds;
         if (shown.age < LIFE_SECONDS) drawn += place(shown, drawn);
       }

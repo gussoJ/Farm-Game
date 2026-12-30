@@ -1,5 +1,7 @@
 import { CanvasTexture, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
-import { distance, type Point, type Temper } from "../../../shared/state";
+import type { Box } from "../../../shared/movement";
+import { blockedAlong } from "../../../shared/shots";
+import { distance, nearest, type Point, type Temper } from "../../../shared/state";
 import { FINISH, POISE } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
 import { BEETLE_ATTACK, type Phase2State } from "./phase2";
@@ -9,8 +11,15 @@ import { TEMPER_LOOKS } from "./slugPose";
 export interface Stunned extends Point {
   /** Share of its stagger still to come, from 1 to 0. */
   readonly left: number;
+  /** The same in seconds. */
+  readonly seconds: number;
   /** Meters over the ground where its stars go round: just over its head. */
   readonly above: number;
+}
+
+/** This player on their feet, and how many meters a second they can run right now. */
+export interface Runner extends Point {
+  readonly pace: number;
 }
 
 /** One thing drawn for a stunned pest. `look` is what is left of the stagger for a ring, and how far a star has turned. */
@@ -30,7 +39,9 @@ const ABOVE = { slug: 1.05, beetle: 1.75, ironback: 2.55, spitter: 1.8 } as cons
 const RING_HEIGHT = 0.21;
 /** Three stars over the head: how wide their circle is, how often they go round a second, their size, how fast each turns, and how far they bob. */
 const STARS = { count: 3, radius: 0.45, rounds: 0.8, size: 0.52, spin: 2.2, bob: 0.05 } as const;
-/** The boot mark for whoever is out of reach: how far over the stars, its size, and its bob. */
+/** Seconds it takes to see the boot mark and set off. Without them it would show for a kick that comes too late. */
+const NOTICE_SECONDS = 0.3;
+/** The boot mark: how far over the stars, its size, and its bob. */
 const BOOT = { up: 0.65, size: 0.6, bob: 0.06, rate: 3.2 } as const;
 /** How a stunned pest flashes: times a second, and how dark it gets between. Slow enough to be safe to look at. */
 const FLASH = { perSecond: 2.5, low: 0.25 } as const;
@@ -49,18 +60,30 @@ export const stunFlash = (seconds: number): number => FLASH.low + (1 - FLASH.low
 
 /** Everything the boot can finish: staggered slugs, beetles and spitters, and a beetle on its back. */
 export function stunnedOf(slugs: readonly (Point & { readonly staggered?: number; readonly temper: Temper })[], { beetles, spitters }: Pick<Phase2State, "beetles" | "spitters">): readonly Stunned[] {
-  const reeling = slugs.flatMap(({ x, z, staggered = 0, temper }) => (staggered > 0 ? [{ x, z, left: clamp(staggered / POISE.stagger), above: ABOVE.slug * TEMPER_LOOKS[temper].size }] : []));
+  const reeling = slugs.flatMap(({ x, z, staggered = 0, temper }) => (staggered > 0 ? [{ x, z, left: clamp(staggered / POISE.stagger), seconds: staggered, above: ABOVE.slug * TEMPER_LOOKS[temper].size }] : []));
   const heavy = beetles.flatMap(({ x, z, act, since, elite }) => {
     const seconds = act === "staggered" ? BEETLE_ATTACK.stagger : act === "flipped" ? BEETLE_ATTACK.flipped : null;
-    return seconds === null ? [] : [{ x, z, left: clamp(1 - since / seconds), above: elite ? ABOVE.ironback : ABOVE.beetle }];
+    return seconds === null ? [] : [{ x, z, left: clamp(1 - since / seconds), seconds: seconds - since, above: elite ? ABOVE.ironback : ABOVE.beetle }];
   });
-  const spitting = spitters.flatMap(({ x, z, act, since }) => (act === "staggered" ? [{ x, z, left: clamp(1 - since / POISE.stagger), above: ABOVE.spitter }] : []));
+  const spitting = spitters.flatMap(({ x, z, act, since }) => (act === "staggered" ? [{ x, z, left: clamp(1 - since / POISE.stagger), seconds: POISE.stagger - since, above: ABOVE.spitter }] : []));
   return [...reeling, ...heavy, ...spitting];
 }
 
-/** What to draw for each stunned pest: a ring as wide as the boot reaches, three stars going round, and a boot mark unless `self` is in reach and has the prompt. */
-export function stunMarks(stunned: readonly Stunned[], self: Point | null, clock: number): readonly StunMark[] {
-  return stunned.flatMap(({ x, z, left, above }) => {
+/** The nearest stunned pest this player can kick, or can still run straight to before it wakes. */
+export function kickable(stunned: readonly Stunned[], self: Runner | null, solids: readonly Box[] = []): Stunned | undefined {
+  if (!self) return undefined;
+  const canHave = (pest: Stunned): boolean => {
+    const way = distance(self, pest) - FINISH.reach;
+    return way <= 0 || (way <= self.pace * (pest.seconds - NOTICE_SECONDS) && blockedAlong(self, pest, solids) === null);
+  };
+  return nearest(self, stunned.filter(canHave));
+}
+
+/** What to draw for each stunned pest: a ring as wide as the boot reaches, three stars going round, and a boot mark over the one `self` can run to. In reach, the prompt says it. */
+export function stunMarks(stunned: readonly Stunned[], self: Runner | null, clock: number, solids: readonly Box[] = []): readonly StunMark[] {
+  const next = kickable(stunned, self, solids);
+  return stunned.flatMap((pest) => {
+    const { x, z, left, above } = pest;
     const gold = self !== null && distance(self, { x, z }) <= FINISH.reach;
     const stars = Array.from({ length: STARS.count }, (_, index): StunMark => {
       const round = (clock * STARS.rounds + index / STARS.count) * Math.PI * 2;
@@ -69,7 +92,7 @@ export function stunMarks(stunned: readonly Stunned[], self: Point | null, clock
     });
     const ring: StunMark = { kind: "ring", x, y: RING_HEIGHT, z, size: FINISH.reach * 2, look: left, gold };
     const boot: StunMark = { kind: "boot", x, y: above + BOOT.up + Math.abs(Math.sin(clock * BOOT.rate)) * BOOT.bob, z, size: BOOT.size, look: 0, gold };
-    return gold ? [ring, ...stars] : [ring, ...stars, boot];
+    return pest === next && !gold ? [ring, ...stars, boot] : [ring, ...stars];
   });
 }
 
@@ -198,10 +221,10 @@ export function createStunned() {
 
   return {
     mesh,
-    /** `self` is this player while on their feet, or null. */
-    update(stunned: readonly Stunned[], self: Point | null, seconds: number): void {
+    /** `self` is this player while on their feet, or null. `solids` is what they cannot walk through. */
+    update(stunned: readonly Stunned[], self: Runner | null, solids: readonly Box[], seconds: number): void {
       uniforms.clock.value += seconds;
-      const marks = stunMarks(stunned, self, uniforms.clock.value).slice(0, CAPACITY);
+      const marks = stunMarks(stunned, self, uniforms.clock.value, solids).slice(0, CAPACITY);
       marks.forEach(({ kind, x, y, z, size: across, look, gold }, index) => {
         mesh.setMatrixAt(index, matrix.compose(at.set(x, y, z), kind === "ring" ? FLAT : FACING, size.set(across, across, 1)));
         looks.setXYZ(index, KINDS[kind], look, Number(gold));

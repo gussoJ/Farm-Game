@@ -25,9 +25,11 @@ function fieldWhy({ crops: stood, lost }: NightTally, allowed: number): string {
   return `${lost} of ${crops(stood)} lost. ${allowed > 0 ? `${allowed} at most.` : "None may be lost."}`;
 }
 
-function standingWhy(downs: number): string {
+/** Crops are only trampled when nobody is left standing, which ends the night: without these words the morning just comes. */
+function standingWhy(downs: number, trampled: number): string {
   if (downs === 0) return "Nobody went down.";
-  return downs === 1 ? "One of you went down." : `You went down ${downs} times.`;
+  const often = downs === 1 ? "One of you went down." : `You went down ${downs} times.`;
+  return trampled === 0 ? often : `${often} With nobody up, the night ended and ${crops(trampled)} ${trampled === 1 ? "was" : "were"} trampled.`;
 }
 
 function craftWhy({ byPlayers, skilled, swarm }: NightTally, earned: boolean, needed: number): string {
@@ -37,13 +39,13 @@ function craftWhy({ byPlayers, skilled, swarm }: NightTally, earned: boolean, ne
   return `${swarm ? "Slugs aside, " : ""}${skilled} of ${byPlayers} ${byPlayers === 1 ? "pest" : "pests"} finished or hit on a weak point.${earned ? "" : ` ${needed} needed.`}`;
 }
 
-/** The three stars in the order they are shown, each with its reason. */
-export function starLines(tally: NightTally): readonly StarLine[] {
+/** The three stars in the order they are shown, each with its reason. `trampled` counts the crops lost because nobody was left standing. */
+export function starLines(tally: NightTally, trampled = 0): readonly StarLine[] {
   const stars = starsOf(tally);
   const { field, standing, craft } = stars;
   const why: Readonly<Record<StarName, string>> = {
     field: fieldWhy(tally, field.allowed),
-    standing: standingWhy(standing.downs),
+    standing: standingWhy(standing.downs, trampled),
     craft: craftWhy(tally, craft.earned, craft.needed),
   };
   return STAR_NAMES.map((name) => ({ name, title: TITLES[name], earned: stars[name].earned, why: why[name] }));
@@ -67,10 +69,10 @@ export function createStars() {
   const rows = STAR_NAMES.map((name) => element(`[data-star="${name}"]`, HTMLElement, section));
 
   const draw = onChange<string>((json) => {
-    const tally = JSON.parse(json) as NightTally | null;
+    const [tally, trampled] = JSON.parse(json) as [NightTally | null, number];
     section.hidden = tally === null;
     if (!tally) return;
-    starLines(tally).forEach(({ earned, why }, index) => {
+    starLines(tally, trampled).forEach(({ earned, why }, index) => {
       const row = rows[index];
       if (!row) return;
       row.dataset["earned"] = String(earned);
@@ -83,8 +85,8 @@ export function createStars() {
     setText(element("span", HTMLElement, pay), paid.text);
     payIcon.src = iconOf(paid.icon);
   });
-  return ({ book }: Pick<View, "book">): void => {
+  return ({ book, report }: Pick<View, "book" | "report">): void => {
     // The sign is drawn every second, and the tally only changes at dawn.
-    draw(JSON.stringify(book.lastNight));
+    draw(JSON.stringify([book.lastNight, report.trampled]));
   };
 }

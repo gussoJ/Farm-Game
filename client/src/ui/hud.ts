@@ -10,6 +10,7 @@ import type { ToolSlot } from "../toolbelt";
 import { createBench, showsBench } from "./bench";
 import { createSpecialChoice } from "./specialChoice";
 import { createBoard } from "./board";
+import { createDowns, type Downs } from "./downs";
 import { onChange, play } from "./draw";
 import { element, setText } from "./elements";
 import { createHands } from "./hands";
@@ -20,7 +21,7 @@ import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
 import { addNotice, type Notice } from "./notices";
 import { createOrderCard } from "./orderCard";
-import { type Covered, createPartnerArrow, createSignMap, type Pointer, pointTo } from "./partnerArrow";
+import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointer, pointTo } from "./partnerArrow";
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
@@ -93,11 +94,11 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly signal: AbortSignal;
 };
 
-function statusText({ status, partner }: HudState): string {
+function statusText({ status, partner }: HudState, downs: Downs): string {
   switch (status) {
     case "connected":
       if (!partner) return "Waiting for your partner";
-      return partner.hp === 0 ? `${partner.name} is down! Go and help` : `${partner.name} is here`;
+      return partner.hp === 0 ? downs.toPartner(partner) : `${partner.name} is here`;
     case "idle":
       return "Paused while you were away. Press any key to come back";
     case "replaced":
@@ -142,7 +143,7 @@ function createInvite(code: string): void {
 }
 
 /** The partner's sign in the corner, or the way to invite one. */
-function createPartnerSign(code: string) {
+function createPartnerSign(code: string, downs: Downs) {
   const sign = element("#farm", HTMLElement);
   const status = element("#status", HTMLElement);
   const invite = element("#invite", HTMLElement);
@@ -158,7 +159,7 @@ function createPartnerSign(code: string) {
   /** `pointer` is null while the partner can be seen. */
   return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
-    setText(status, statusText(state));
+    setText(status, statusText(state, downs));
     sign.dataset["voice"] = partner ? partnerVoice(partner) : "calm";
     placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
@@ -255,11 +256,16 @@ function createLookout() {
   const signs = createSignMap(", #stoves.shown");
   /** Without the dials themselves, or they would hide the stoves and so never go away. */
   const signsBesideDials = createSignMap();
+  /** What an urgent arrow at the very edge has to keep clear of, other arrows too. It needs no whole bands kept free. */
+  const signsAtEdge = createSignMap(", #stoves.shown, #night-note.shown, #bottom, #partner-arrow, .ping");
   const arrowTo = (at: Pixel, around: readonly Covered[]) => pointTo(at, window.innerWidth, window.innerHeight, around);
   return {
     signs,
-    /** Null for a place in plain view. */
-    arrowTo: (at: Pixel) => arrowTo(at, signs()),
+    /** Null for a place in plain view. An urgent arrow stays at the window's edge. */
+    arrowTo: (at: Pixel, isUrgent = false) => {
+      const arrow = arrowTo(at, signs());
+      return arrow && isUrgent ? edgeArrow(at, window.innerWidth, window.innerHeight, signsAtEdge().filter(({ reserved }) => !reserved)) : arrow;
+    },
     seesStoves: (stoves: readonly number[], screenAt: HudState["screenAt"]) =>
       stoves.every((stove) => STOVES[stove] !== undefined && arrowTo(screenAt(STOVES[stove]), signsBesideDials()) === null),
   };
@@ -268,7 +274,8 @@ function createLookout() {
 export function createHud(options: Options) {
   const hud = element("#hud", HTMLElement);
   const lookout = createLookout();
-  const drawPartner = createPartnerSign(options.code);
+  const downs = createDowns();
+  const drawPartner = createPartnerSign(options.code, downs);
   const drawSky = createSky();
   const drawVote = createReadyVote(options.onReady, options.signal);
   const drawNight = createNight();
@@ -307,6 +314,7 @@ export function createHud(options: Options) {
       const purchase = purchaseOf(event);
       if (purchase) morning.bought(purchase, view.players);
       teacher.react(event, self);
+      downs.react(event, view);
       morning.react(event, self);
       pickCount.react(event, self);
       const item = newsFor(event, view, self);
@@ -320,7 +328,7 @@ export function createHud(options: Options) {
     update(state: HudState): void {
       const { view, self, partner, secondsLeft, screenAt } = state;
       const isMorning = view.phase === "morning";
-      const pointAt = (spot: Point) => (isMorning ? null : lookout.arrowTo(screenAt(spot)));
+      const pointAt = (spot: Point, isUrgent?: boolean) => (isMorning ? null : lookout.arrowTo(screenAt(spot), isUrgent));
       drawPhase(view.phase);
       const pingedBy = pings.update(view, screenAt, lookout.signs());
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
@@ -335,7 +343,8 @@ export function createHud(options: Options) {
       drawOrder(view, secondsLeft, isTabbed);
       // The same key closes the shop, so the sign says so while it is open.
       const isShopping = drawStall(view, self);
-      const prompt = isShopping && state.prompt ? { ...state.prompt, text: "Close the shop" } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
+      const instead = self.hp === 0 ? downs.toSelf(self) : isShopping ? "Close the shop" : null;
+      const prompt = instead !== null && state.prompt ? { ...state.prompt, text: instead } : holdLand(state.prompt, isEDown(), performance.now() / 1000);
       const isBusy = drawSigns({ ...state, prompt });
       const { tile } = state;
       // By day any tile tells its soil under the pointer; at night only while sowing, so a fight stays clear.

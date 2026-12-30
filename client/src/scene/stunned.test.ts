@@ -1,13 +1,14 @@
-import { expect, test } from "vitest";
-import { BEETLE, FINISH, POISE } from "../../../shared/tuning";
+import { describe, expect, test } from "vitest";
+import { BEETLE, FINISH, POISE, SPRINT_SPEED } from "../../../shared/tuning";
 import { NO_PHASE2 } from "./phase2";
-import { stunFlash, stunMarks, stunnedOf } from "./stunned";
+import { kickable, stunFlash, stunMarks, stunnedOf } from "./stunned";
 
-const pest = { x: 2, z: 3, left: 0.5, above: 1 };
+const pest = { x: 2, z: 3, left: 0.5, seconds: 0.9, above: 1 };
+const runner = (x: number, z = 3) => ({ x, z, pace: SPRINT_SPEED });
 const kinds = (marks: ReturnType<typeof stunMarks>) => marks.map(({ kind }) => kind);
 
-test("a stunned pest gets a ring as wide as the boot reaches, three stars, and a boot mark for whoever is out of reach", () => {
-  const marks = stunMarks([pest], { x: 9, z: 3 }, 0);
+test("a stunned pest gets a ring as wide as the boot reaches, three stars, and a boot mark for whoever can still run to it", () => {
+  const marks = stunMarks([pest], runner(6), 0);
   const [ring] = marks;
 
   expect(kinds(marks)).toEqual(["ring", "star", "star", "star", "boot"]);
@@ -15,14 +16,48 @@ test("a stunned pest gets a ring as wide as the boot reaches, three stars, and a
 });
 
 test("inside the ring it turns gold, and the boot mark gives way to the prompt", () => {
-  const marks = stunMarks([pest], { x: 2 + FINISH.reach - 0.1, z: 3 }, 0);
+  const marks = stunMarks([pest], runner(2 + FINISH.reach - 0.1), 0);
 
   expect(kinds(marks)).toEqual(["ring", "star", "star", "star"]);
   expect(marks.every(({ gold }) => gold)).toBe(true);
 });
 
-test("someone who is down, or not there, is in no pest's reach", () => {
-  expect(kinds(stunMarks([pest], null, 0))).toContain("boot");
+test("someone who is down, or not there, can kick nothing, so no boot is shown", () => {
+  expect(kinds(stunMarks([pest], null, 0))).toEqual(["ring", "star", "star", "star"]);
+});
+
+describe("which stunned pest the boot is shown over", () => {
+  /** As far off as a runner covers in the pest's last `seconds`, plus the reach of the kick. */
+  const asFarAs = (seconds: number) => pest.x + FINISH.reach + SPRINT_SPEED * seconds;
+
+  test("one that can be reached before it wakes, and none that cannot", () => {
+    expect(kickable([pest], runner(asFarAs(0.3)))).toBe(pest);
+    expect(kickable([pest], runner(asFarAs(0.95)))).toBeUndefined();
+  });
+
+  test("the time to see it and turn counts too, and so does a slow weapon in hand", () => {
+    expect(kickable([pest], runner(asFarAs(0.85)))).toBeUndefined();
+    expect(kickable([pest], { ...runner(asFarAs(0.5)), pace: SPRINT_SPEED / 2 })).toBeUndefined();
+  });
+
+  test("not one behind a wall, however near", () => {
+    const wall = { x: 4.5, z: 3, halfWidth: 0.7, halfDepth: 0.7 };
+
+    expect(kickable([pest], runner(6), [wall])).toBeUndefined();
+    expect(kickable([pest], runner(6), [{ ...wall, z: 6 }])).toBe(pest);
+    expect(kinds(stunMarks([pest], runner(6), 0, [wall]))).not.toContain("boot");
+  });
+
+  test("only the nearest of several, so their marks do not pile up", () => {
+    const near = { ...pest, x: 3 };
+    const marks = stunMarks([pest, near, { ...pest, z: 4 }], runner(6), 0);
+
+    expect(marks.filter(({ kind }) => kind === "boot").map(({ x }) => x)).toEqual([3]);
+  });
+
+  test("none while the nearest is already in reach, for that one has the prompt", () => {
+    expect(kinds(stunMarks([{ ...pest, x: 6.5 }, pest], runner(6), 0))).not.toContain("boot");
+  });
 });
 
 test("the ring drains as the stagger runs out", () => {
@@ -67,6 +102,7 @@ test("whatever the boot can finish is stunned: a staggered slug, beetle or spitt
 
   expect(stunned.map(({ x }) => x)).toEqual([1, 3, 4, 6]);
   expect(stunned.map(({ left }) => Math.round(left * 100))).toEqual([50, 25, 50, 100]);
+  expect(stunned.map(({ seconds }) => seconds)).toEqual([POISE.stagger / 2, POISE.stagger / 4, BEETLE.flippedSeconds / 2, POISE.stagger].map((each): unknown => expect.closeTo(each)));
   expect(stunned[2]?.above).toBeGreaterThan(stunned[1]?.above ?? 0);
 });
 

@@ -1,0 +1,43 @@
+// Says what got a player who is down, to them and to the partner who has to come.
+import type { View } from "../../../shared/snapshot";
+import type { GameEvent, Player, Slot } from "../../../shared/state";
+import { type EnemyKind, sightedEnemies } from "./lessons";
+
+const NAMES: Readonly<Record<EnemyKind, string>> = {
+  slug: "A slug",
+  crow: "A crow",
+  beetle: "A beetle",
+  spitter: "A spitter",
+  ironback: "Old Ironback",
+  queen: "The Magpie Queen",
+};
+
+/** What a player who is down reads. `who` is null when nothing is known of what got them. */
+export const downWords = (who: string | null): string => `${who ? `${who} got you` : "You are down"}. Your partner can help you up`;
+
+export interface Downs {
+  readonly react: (event: GameEvent, view: View) => void;
+  readonly toSelf: (self: Pick<Player, "slot">) => string;
+  readonly toPartner: (partner: Pick<Player, "slot" | "name">) => string;
+}
+
+/** Remembers what hurt each player last. */
+export function createDowns(): Downs {
+  const culprits = new Map<Slot, string>();
+  /** The dead, because a glob can land after its spitter is gone. */
+  const dead = new Map<number, EnemyKind>();
+  return {
+    react(event, view) {
+      if (event.type === "killed") dead.set(event.id, event.enemy);
+      if (event.type !== "hurt") return;
+      const kind = sightedEnemies(view).find(({ id }) => id === event.by)?.enemy ?? dead.get(event.by);
+      if (kind) culprits.set(event.slot, NAMES[kind]);
+      else culprits.delete(event.slot);
+    },
+    toSelf: ({ slot }) => downWords(culprits.get(slot) ?? null),
+    toPartner({ slot, name }) {
+      const who = culprits.get(slot);
+      return `${who ? `${who} got ${name}` : `${name} is down`}! Go and help`;
+    },
+  };
+}

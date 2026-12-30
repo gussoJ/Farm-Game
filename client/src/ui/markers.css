@@ -54,9 +54,6 @@
   }
 }
 /* An arrow to a pest taking a crop off the screen: the warning's red, beating like a call, in place of the ring that cannot be seen. */
-.enemy.danger svg {
-  fill: var(--danger);
-}
 .enemy.danger > * {
   animation: call 360ms ease-in-out infinite alternate;
 }
@@ -81,6 +78,17 @@
   width: 40px;
   height: 40px;
   margin-top: -2px;
+}
+.enemy.danger svg {
+  width: 64px;
+  height: 64px;
+  /* As strong a red as the crop's ring: the paler red of the signs is lost on the paths. */
+  fill: #f0452b;
+}
+.enemy.danger img {
+  width: 52px;
+  height: 52px;
+  margin-top: -6px;
 }
 
 /* Where the night stands: a small sign of its own, because somebody may walk behind it. */
