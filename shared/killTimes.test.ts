@@ -14,13 +14,15 @@ import { flightDistance, gunOf } from "./weapons";
 const TICK = 1 / TICK_HZ;
 const DAY = 8;
 /** Every weapon at one level, and more ammunition than any fight here needs. */
-const armsAt = (level: number) => ({ weapons: { crossbow: level, mortar: level, blunderbuss: level }, byproducts: { carrot: 99, tomato: 99, pumpkin: 99, mushroom: 0 } });
+const armsAt = (level: number) => ({ weapons: { crossbow: level, mortar: level, blunderbuss: level, wobbler: level }, byproducts: { carrot: 99, tomato: 99, pumpkin: 99, mushroom: 0 } });
 const ARMS = armsAt(1);
 /** The partner's kit never changes, so a row measures its own weapon only. */
 const PARTNER = { ...ARMS, bigCan: 0, outfit: NO_OUTFIT };
 /** Close enough for every weapon, the blunderbuss and a rapid Seed Shooter included. */
 const SPOT = { x: 0, z: -2.5 };
 const AWAY = 4;
+/** Up close for the blunderbuss: up to 1.2 m every seed of its cone lands. Past 1.4 m the outer ones miss a slug, and the Pink Wobbler can be the quicker one. */
+const CLOSE = 1;
 const LONGEST = 40;
 const TARGET = { x: SPOT.x + AWAY, z: SPOT.z };
 
@@ -62,13 +64,13 @@ function springOn(world: World, seq: number, spot: Point, middle: Point): World 
  * Seconds until everything in `target` is dead, with the trigger held and perfect aim, the shooters stepping after what
  * their hits push back, since nothing here walks; the partner adds a plain crossbow.
  */
-function killTime(kit: Kit, target: Target, withPartner: boolean, level = 1): number {
+function killTime(kit: Kit, target: Target, withPartner: boolean, level = 1, away = AWAY): number {
   const partner = withPartner ? { tool: "crossbow" as const, firing: true } : { x: -11, z: 11 };
   let world = testWorld({ farm: { ...QUIET_NIGHT, day: DAY, ...armsAt(level), outfit: outfitFor(kit), second: PARTNER, ...TARGETS[target] }, one: { ...SPOT, tool: kit.tool, firing: kit.blueprint !== "springStock" }, two: partner });
   const isSprung = kit.blueprint === "springStock";
   for (let tick = 1; tick <= LONGEST * TICK_HZ; tick += 1) {
     const middle = nearestTo(playerIn(world, 0), world.farm);
-    const spot = { x: middle.x - AWAY, z: middle.z };
+    const spot = { x: middle.x - away, z: middle.z };
     const stand = (each: Player) => (each.slot === 1 ? (withPartner ? { x: spot.x, z: spot.z + 1 } : each) : isSprung ? each : spot);
     world = { ...world, players: world.players.map((each) => ({ ...each, ...stand(each), ...aimAt({ ...each, ...stand(each) }, middle) })) };
     if (isSprung) world = springOn(world, tick, spot, middle);
@@ -182,7 +184,9 @@ const PESTS = {
 } as const;
 /** Beyond SKILLS.far, and within SKILLS.near but not so close that a level 3 blunderbuss stuns. */
 const PLACES = { far: 7, near: 2.5 } as const;
-const WEAPONS = ["shooter", "crossbow", "mortar", "blunderbuss"] as const;
+/** Within the Pink Wobbler's reach, which is all it ever hits. */
+const AT_ARMS_LENGTH = 1.5;
+const WEAPONS = ["shooter", "wobbler", "crossbow", "mortar", "blunderbuss"] as const;
 const LEVELS = [1, 2, 3] as const;
 
 interface Shooting {
@@ -206,7 +210,10 @@ function damageASecond(shooting: Shooting, pest: keyof typeof PESTS, tree: Tree,
 
 /** How many times the damage a second of a seat with no points this tree does, at best, over every level, pest and place. */
 function mostTimes(tool: Weapon, tree: Tree): number {
-  const cases = LEVELS.flatMap((level) => (Object.keys(PESTS) as (keyof typeof PESTS)[]).flatMap((pest) => Object.values(PLACES).map((away) => ({ shooting: { tool, level, away }, pest }))));
+  const isToy = tool === "wobbler";
+  // The toy does nothing to a beetle that faces it, with a build or without.
+  const pests = (Object.keys(PESTS) as (keyof typeof PESTS)[]).filter((pest) => !isToy || pest !== "beetle");
+  const cases = LEVELS.flatMap((level) => pests.flatMap((pest) => (isToy ? [AT_ARMS_LENGTH] : Object.values(PLACES)).map((away) => ({ shooting: { tool, level, away }, pest }))));
   return Math.max(...cases.map(({ shooting, pest }) => damageASecond(shooting, pest, tree) / damageASecond(shooting, pest, EMPTY_TREE)));
 }
 
@@ -252,6 +259,28 @@ describe("the builds the owner named, against a seat with no points and the same
 
     expect(Math.max(...most)).toBeCloseTo(1.8, 9);
     expect(damageASecond(shooting, "slug", fullest, 5) / damageASecond(shooting, "slug", EMPTY_TREE, 5)).toBeCloseTo(1.8, 9);
+  });
+});
+
+describe(`the Pink Wobbler against the blunderbuss, both from ${CLOSE} m on day 8 (seconds; a slug, a beetle, four slugs)`, () => {
+  const timesOf = (tool: Weapon, level: number) => (["slug", "beetle", "four"] as const).map((target) => killTime({ tool, blueprint: null }, target, false, level, CLOSE));
+
+  for (const level of [1, 2, 3]) {
+    const [toy, gun] = [timesOf("wobbler", level), timesOf("blunderbuss", level)];
+    test(`level ${level}: ${toy.map(seconds).join(", ")} | the blunderbuss ${gun.map(seconds).join(", ")}; a lone slug never dies sooner to the toy`, () => {
+      expect(toy[0]).toBeGreaterThanOrEqual(gun[0] ?? Infinity);
+    });
+  }
+
+  test("each level kills a lone slug sooner than the one before", () => {
+    const [first, second, third] = [1, 2, 3].map((level) => killTime({ tool: "wobbler", blueprint: null }, "slug", false, level, CLOSE));
+
+    expect(second).toBeLessThan(first ?? 0);
+    expect(third).toBeLessThan(second ?? 0);
+  });
+
+  test("a beetle that faces it is safe from it", () => {
+    expect(killTime({ tool: "wobbler", blueprint: null }, "beetle", false, 3, CLOSE)).toBe(Infinity);
   });
 });
 

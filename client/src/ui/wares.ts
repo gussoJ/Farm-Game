@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import { type BlueprintId, type GearId, type GearSlot, type Holder, isWeaponHolder, type Material } from "../../../shared/state";
+import { type BlueprintId, type GearId, type GearSlot, type Holder, isWeaponHolder, type Material, type WeaponHolder } from "../../../shared/state";
 import { BLUEPRINTS, GEAR } from "../../../shared/tuning";
 import { canBuyBlueprint, canBuyGear, fittedTo, owedChoices } from "../../../shared/workshop";
 import { BLUEPRINT_NAMES, GEAR_NAMES, HOLDER_NAMES, MATERIAL_NAMES } from "../names";
@@ -13,6 +13,8 @@ export const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];
 export const GEAR_IDS = Object.keys(GEAR) as readonly GearId[];
 /** The farm's own things, in the Farm tab. Weapons are in the Gear tab. */
 export const FARM_HOLDERS: readonly Holder[] = ["turret", "kitchen", "field"];
+/** The weapons a blueprint fits: all but the Pink Wobbler. */
+const PRINTED = WEAPONS.filter((weapon): weapon is WeaponHolder => weapon !== "wobbler");
 export const GEAR_SLOTS: readonly GearSlot[] = ["boots", "belt"];
 const GEAR_SLOT_NAMES: Readonly<Record<GearSlot, string>> = { boots: "Boots", belt: "Belt" };
 
@@ -68,7 +70,7 @@ export function gearOffer(view: View, id: GearId): Offer {
 
 /** What the farm has that can hold a blueprint: weapons it has made, a turret it owns, and always the kitchen and the fields. */
 export function holdersOnShelf(view: Pick<View, "weapons" | "tech">): readonly Holder[] {
-  const weapons = WEAPONS.filter((weapon) => weapon === "shooter" || view.weapons[weapon] > 0);
+  const weapons = PRINTED.filter((weapon) => weapon === "shooter" || view.weapons[weapon] > 0);
   return [...weapons, ...FARM_HOLDERS.filter((holder) => holder !== "turret" || view.tech.turret > 0)];
 }
 
@@ -188,7 +190,7 @@ export function createWares(options: WareOptions) {
   const shelf = (id: string) => element(`#${id}`, HTMLElement);
   const holders = [
     ...FARM_HOLDERS.map((holder) => createHolder(shelf("farm-prints"), holder, options)),
-    ...WEAPONS.map((weapon) => createHolder(shelf("weapon-prints"), weapon, options)),
+    ...PRINTED.map((weapon) => createHolder(shelf("weapon-prints"), weapon, options)),
   ];
   const slots = GEAR_SLOTS.map((gearSlot) => createGearSlot(shelf("wear"), gearSlot, options));
   return (view: View, next: string | null): void => {

@@ -50,6 +50,8 @@ import {
 const SEEDS = 78;
 /** Played too: since two lunges put a player down, the first farm on which a sticky shell clings to a pest. */
 const STICKY_FARM = 121;
+/** This many of the farms are played once more by a pair that owns the Pink Wobbler and swings it, with ranks and knacks, so the two meet. */
+const TOY_FARMS = 4;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -326,14 +328,37 @@ function knacksSeen({ farm, players, events }: World): readonly string[] {
   return Object.keys(seen).filter((name) => seen[name]);
 }
 
-/** Plays several days of two players doing random things, checking everything on the way. `skilled`: each seat has some ranks and knacks, and their moves are timed and often a sprint. */
-function play(seed: number, skilled = false): { readonly world: World; readonly seen: ReadonlySet<string> } {
+/** The same farm, whose seats have each found the Pink Wobbler up to twice. */
+function withToys(world: World, toys: Dice): World {
+  const { farm } = world;
+  const found = (weapons: Farm["weapons"]) => ({ ...weapons, wobbler: 1 + toys.below(2) });
+  return { ...world, farm: { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } } };
+}
+
+/** A Pink Wobbler and a crate lie somewhere on the farm from nightfall on: too few pests die here for one to drop by itself. */
+function withDrop(world: World, toys: Dice): World {
+  const { farm } = world;
+  const drops = (["wobbler", "ribbonCrate"] as const).map((kind, index) => ({ id: farm.nextId + index, kind, crop: "carrot" as const, ...tileCenter(toys.below(12)) }));
+  return { ...world, farm: { ...farm, finds: [...farm.finds, ...drops], nextId: farm.nextId + drops.length } };
+}
+
+interface Pair {
+  /** Each seat has some ranks and knacks, and their moves are timed and often a sprint. */
+  readonly skilled?: boolean;
+  /** Each seat owns the Pink Wobbler and swings it. */
+  readonly hasToys?: boolean;
+}
+
+/** Plays several days of two players doing random things, checking everything on the way. */
+function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
   // And one more for the free pick at the workbench, for the same reason.
   const picks = createDice(seed * 1_299_709);
-  let world = randomWorld(dice, kits);
+  const toys = createDice(seed * 15_485_863);
+  const start = randomWorld(dice, kits);
+  let world = hasToys ? withToys(start, toys) : start;
   const trees = createDice(seed * 15_485_863);
   if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
   /** What a client says of a move or dodge on top: Shift, and when it began. */
@@ -362,6 +387,7 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
+      if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -370,6 +396,7 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
     const stepped = stepWorld(world, 1 / TICK_HZ);
     // The book counts and the stars pay as on the server, which does both for every tick it publishes.
     world = { ...stepped, farm: countTick(before.farm, stepped.events, stepped.farm) };
+    if (hasToys && before.farm.phase !== "night" && world.farm.phase === "night") world = withDrop(world, toys);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
@@ -397,6 +424,7 @@ function play(seed: number, skilled = false): { readonly world: World; readonly 
 test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 480_000 }, () => {
   const seen = new Set<string>();
   for (const seed of [...Array.from({ length: SEEDS }, (_, index) => index + 1), STICKY_FARM]) for (const type of play(seed).seen) seen.add(type);
+  for (let seed = 1; seed <= TOY_FARMS; seed += 1) for (const type of play(seed, { hasToys: true, skilled: true }).seen) seen.add(type);
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
@@ -411,6 +439,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
+    swung: true, rareDropped: true, rareFound: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -418,12 +447,13 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
+  // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
 test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
-  const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, true).seen]).flat());
+  const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, { skilled: true }).seen]).flat());
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
   expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));

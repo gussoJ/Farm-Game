@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EMPTY_TREE } from "../../../shared/skills";
-import type { Weapon } from "../../../shared/state";
+import type { WeaponHolder as Weapon } from "../../../shared/state";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, SHOOTER } from "../../../shared/tuning";
 import { blowOf, createReload, cutShort, firing, poseOf, READY, reloading, waitOf, type Pose } from "./reload";
 

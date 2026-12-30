@@ -7,7 +7,7 @@ import { gunOf, handOver, isWeapon } from "../../shared/weapons";
 export const TOOL_SLOTS = ["seeds", "can", "weapon", "build"] as const;
 export type ToolSlot = (typeof TOOL_SLOTS)[number];
 
-export const WEAPONS: readonly Weapon[] = ["shooter", "crossbow", "mortar", "blunderbuss"];
+export const WEAPONS: readonly Weapon[] = ["shooter", "crossbow", "mortar", "blunderbuss", "wobbler"];
 export const BUILDABLES: readonly Buildable[] = ["wall", "turret", "sprinkler", "glueTrap", "shellWall"];
 
 export function isBuildable(tool: Tool): tool is Buildable {

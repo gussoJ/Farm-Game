@@ -1,3 +1,4 @@
+import type { ExtraId } from "../../../shared/looks";
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Phase, Player, Point, Pot, Slot } from "../../../shared/state";
 import type { SettingsStore } from "../settings";
@@ -9,6 +10,7 @@ import { createMusic } from "./music";
 import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
 import { LOOPS, type LoopName, type SoundName } from "./sounds";
+import { createWornSounds } from "./wornSounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
 const DUSK_BELL_WAIT = 1.4;
@@ -16,6 +18,8 @@ const DUSK_BELL_WAIT = 1.4;
 const HEARTBEAT_MS = 900;
 /** A row of crops picked together plays its notes one after another, this far apart, in seconds, not as one loud chord. */
 const ROW_NOTE_STEP = 0.08;
+/** The peg leg's squeak is the toy's own, softer than when it hits something. */
+const PEG = { gain: 0.45, pan: 0 } as const;
 
 /** What the night's sounds are made from. */
 type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs">;
@@ -47,6 +51,7 @@ export function createAudio(settings: SettingsStore) {
   const music = createMusic(settings);
   const player = createPlayer(settings, music.open);
   const step = createFootsteps();
+  const worn = createWornSounds();
   let self: Point = { x: 0, z: 0 };
   let partner: Point | null = null;
   let phase: Phase | null = null;
@@ -67,9 +72,10 @@ export function createAudio(settings: SettingsStore) {
     /** Plays what just happened on the farm. `reload` is how long a shot's weapon takes until its next, in seconds, so its reload is heard for exactly that long. */
     react(event: GameEvent, slot: Slot | undefined, players: readonly Player[], reload = 0): void {
       const downed = players.filter(({ hp }) => hp === 0).map((each) => each.slot);
+      const toys = players.filter(({ tool }) => tool === "wobbler").map((each) => each.slot);
       if (event.type === "harvested") pick = inTurn(pick, performance.now());
       const later = event.type === "harvested" && pick ? pick.turn * ROW_NOTE_STEP : 0;
-      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed }, reload)) player.play(name, placement, wait + later);
+      for (const { name, wait, ...placement } of cuesFor(event, { slot, self, partner, downed, toys, cushion: worn.goesOff(event, players, performance.now()) }, reload)) player.play(name, placement, wait + later);
     },
 
     /** Call whenever the phase is known. Plays only when it changes, so joining in the middle of a night is quiet. */
@@ -107,12 +113,13 @@ export function createAudio(settings: SettingsStore) {
       music.setPhase(null);
     },
 
-    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, a puff when your stamina runs out, and a heartbeat while badly hurt. */
-    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly isLow?: boolean }, other: Point | null): void {
+    /** Call every frame with where both players are. Also makes your footsteps, scuffed when you sprint, a peg leg's squeak, a puff when your stamina runs out, and a heartbeat while badly hurt. */
+    listenAt(you: Point & { readonly downed: boolean; readonly sprinting?: boolean; readonly stamina?: number; readonly isLow?: boolean; readonly extra?: ExtraId | null }, other: Point | null): void {
       self = you;
       partner = other;
       const landed = step(you);
       if (landed && !you.downed) player.play(landed);
+      if (landed && !you.downed && worn.squeaksAt(you.extra ?? null)) player.play("squeak", PEG);
       if (landed && you.sprinting && !you.downed) player.play("stepSprint");
       const winded = you.stamina !== undefined && you.stamina <= 0;
       if (winded && !wasWinded) player.play("winded");

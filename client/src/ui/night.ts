@@ -1,5 +1,7 @@
+import { type Drop, isDrop, isWanted } from "../../../shared/rare";
 import type { NightView, View } from "../../../shared/snapshot";
 import { entranceById, type EntranceId } from "../../../shared/world";
+import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { CROW, SLUG } from "../../../shared/tuning";
@@ -122,6 +124,11 @@ export function toPointAt(view: View, self: Point, partner: Point | undefined, i
   return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), thieves(view, isInView));
 }
 
+/** What pests dropped that `isInView` does not see: a crate, and the weapon while it would still make this player's better. The view is the player's own. */
+export function dropsUnseen(view: View, isInView: (spot: Point) => boolean): readonly Drop[] {
+  return view.finds.filter(isDrop).filter((drop) => (drop.kind === "ribbonCrate" || isWanted(view)) && !isInView(drop));
+}
+
 /** What the line under the clock says: the wave line, or how the night ends once every wave has come. */
 function lineFor(view: View): WaveLine | null {
   const news = nightNews(view);
@@ -138,6 +145,8 @@ export function createNight() {
   const arrow = element("#night-note .from svg", SVGElement);
   const said = element("#night-said", HTMLElement);
   const arrows = createPointers("#enemy-arrow", FEW);
+  // A weapon and a crate may lie there at once.
+  const toDrop = createPointers("#rare-arrow", 2);
   const marks = createPointers("#way-mark", MOST_WAYS);
   // Said once per change, because counting down every kill would talk over the fight.
   const say = onChange<string>((words) => {
@@ -161,7 +170,13 @@ export function createNight() {
       if (line.angle !== null) arrow.style.rotate = `${line.angle}deg`;
     }
     say(line?.loud ? `${line.text}. ${line.from ?? ""}` : "");
-    const marked = view.phase === "night" && self.hp > 0 ? toPointAt(view, self, partner, (spot) => pointAt(spot) === null) : [];
+    const isUp = view.phase === "night" && self.hp > 0;
+    const isInView = (spot: Point) => pointAt(spot) === null;
+    toDrop((isUp ? dropsUnseen(view, isInView) : []).flatMap((drop) => {
+      const pointer = pointAt(drop);
+      return pointer ? [{ pointer, icon: DROP_ICONS[drop.kind] }] : [];
+    }));
+    const marked = isUp ? toPointAt(view, self, partner, isInView) : [];
     arrows(apart(marked.flatMap(({ enemy, thief, ...spot }) => {
       const pointer = pointAt(spot, thief);
       return pointer ? [{ pointer, icon: enemy, danger: thief === true }] : [];

@@ -12,6 +12,7 @@ import { stepCrows } from "./crows";
 import { stepWaves } from "./nights";
 import { hurtPlayers } from "./past";
 import { stepPlants } from "./plants";
+import { rollDrops, takeDrops } from "./rare";
 import { stepSlugs } from "./slugs";
 import type { World } from "./state";
 import { solidsOf } from "./structures";
@@ -33,8 +34,11 @@ export function stepWorld(world: World, seconds: number): World {
   if (moved.players.length < PLAYER_SLOTS.length) return moved;
   if (moved.farm.phase === "morning") return startDayIfReady(moved);
 
-  const worked = moved.farm.phase === "night" ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
-  const fought = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
+  const isNight = moved.farm.phase === "night";
+  const worked = isNight ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
+  const struck = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
+  // A drop lies there for a tick before anyone can have it, so it is always seen to fall.
+  const fought = isNight ? rollDrops(takeDrops(struck), world.events.length) : struck;
   if (fought.players.every((player) => player.hp === 0)) return endNight(fought, BOTH_DOWN_CROPS_LOST);
   return stepClock(fought, seconds);
 }

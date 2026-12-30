@@ -17,6 +17,10 @@ export interface Ears {
   readonly partner: Point | null;
   /** Everyone who is down. */
   readonly downed: readonly Slot[];
+  /** Everyone with the Pink Wobbler in hand, whose hits squeak. Left out: nobody. */
+  readonly toys?: readonly Slot[];
+  /** The event sets somebody's whoopee cushion off. Left out: it does not. */
+  readonly cushion?: boolean;
 }
 
 export interface Cue extends Placement {
@@ -125,6 +129,9 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "tagged":
     case "stuck":
     case "thrown":
+    case "swung":
+    case "rareDropped":
+    case "rareFound":
       return event;
   }
 }
@@ -148,9 +155,17 @@ function pickExtras(event: GameEvent, cue: Cue): readonly Cue[] {
   return name ? [{ ...cue, name }] : [];
 }
 
-const SHOTS: Readonly<Record<Weapon, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
+/** A squeak on top of whatever the Pink Wobbler hits. */
+function squeakOf(event: GameEvent, cue: Cue, toys: Ears["toys"] = []): readonly Cue[] {
+  const isHit = (event.type === "hit" || event.type === "killed") && event.slot !== null && toys.includes(event.slot);
+  return isHit ? [{ ...cue, name: "squeak" }] : [];
+}
+
+/** The weapons that shoot. */
+type Gun = Exclude<Weapon, "wobbler">;
+const SHOTS: Readonly<Record<Gun, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
 /** What the hands are heard doing after each weapon's shot, and the wait each of those sounds was made for, in seconds. */
-export const RELOADS: Readonly<Record<Weapon, { readonly name: SoundName; readonly seconds: number }>> = {
+export const RELOADS: Readonly<Record<Gun, { readonly name: SoundName; readonly seconds: number }>> = {
   shooter: { name: "reloadShooter", seconds: 0.3 },
   crossbow: { name: "reloadCrossbow", seconds: 0.65 },
   mortar: { name: "reloadMortar", seconds: 1.4 },
@@ -197,6 +212,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.kind === "enemy" || downed.includes(event.slot) ? "pingedDanger" : "pinged";
     case "found":
       return FOUND[event.kind];
+    case "rareDropped":
+      return event.drop === "ribbonCrate" ? "crateDropped" : "rareDropped";
     case "madeGadget":
       return "madeKit";
     case "gained":
@@ -235,5 +252,5 @@ export function cuesFor(event: GameEvent, ears: Ears, wait = 0): readonly Cue[] 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   const follow = followOf(event);
-  return [cue, ...reloadOf(event, cue, wait), ...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  return [cue, ...squeakOf(event, cue, ears.toys), ...(ears.cushion ? [{ ...cue, name: "whoopee" as const }] : []), ...reloadOf(event, cue, wait),...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

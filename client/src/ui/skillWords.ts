@@ -3,6 +3,7 @@ import { type Body, bodyOf, type Branch, BRANCHES, buildOf, type BuildRow as Row
 import type { CraftedWeapon, Farm } from "../../../shared/state";
 import { CHOP_SECONDS, POISE, REVIVE_SECONDS, ROW_LENGTH, SKILLS, TICK_HZ, WALL } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
+import { CRAFTED } from "../../../shared/workshop";
 import { BRANCH_NAMES, DEVOTION_NAMES, HYBRID_NAMES, LEANING_NAMES, WEAPON_NAMES } from "../names";
 import { listed } from "./better";
 import { capital } from "./bookWords";
@@ -43,7 +44,7 @@ const RANK_SAYS: Readonly<Record<Exclude<RankId, "quickHands">, { readonly of: (
 const oneMore = (tree: Tree, id: RankId): Tree => ({ ...tree, ranks: { ...tree.ranks, [id]: tree.ranks[id] + 1 } });
 
 function quickHandsSays(tree: Tree, seat: Seat): string {
-  const owned = (Object.keys(seat.weapons) as CraftedWeapon[]).filter((weapon) => seat.weapons[weapon] > 0);
+  const owned = CRAFTED.filter((weapon) => seat.weapons[weapon] > 0);
   const waits = (weapon: CraftedWeapon, of: Tree): string => plain(gunOf(weapon, { ...seat, skills: [of, of] })?.cooldown ?? 0);
   if (owned.length === 0) return "Quicker shots with weapons from the workbench. You have none yet.";
   if (tree.ranks.quickHands >= SKILLS.steps) return `${owned.map((weapon) => `${WEAPON_NAMES[weapon]} ${waits(weapon, tree)} s`).join(", ")} between shots. ${AS_FAR}`;

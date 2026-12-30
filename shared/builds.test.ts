@@ -7,7 +7,8 @@ import { hurtPlayers } from "./past";
 import { type Body, bodyOf, EMPTY_TREE, isHeavy, type Tree } from "./skills";
 import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, type Slot, type Slug, type Weapon, type World } from "./state";
 import { aBeetle, aSlug, aSpitter, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
-import { BEETLE, BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, POISE, ROLL, SHOOTER, SLUG, STAMINA, TICK_HZ, TILE_SIZE, TURRET } from "./tuning";
+import { BEETLE, BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, POISE, ROLL, SHOOTER, SLUG, STAMINA, TICK_HZ, TILE_SIZE, TURRET, WOBBLER } from "./tuning";
+import { gunOf } from "./weapons";
 
 const SEATS: readonly Slot[] = [0, 1];
 const OPEN = { x: 0, z: -2.5 };
@@ -20,7 +21,7 @@ const bodyWith = (tree: Tree): Body => bodyOf(NO_OUTFIT, tree);
 const nightFor = (slot: Slot, player: Partial<Player>, farm: Partial<Farm>): World =>
   testWorld({ farm: { ...QUIET_NIGHT, ...farm }, ...(slot === 0 ? { one: player, two: FAR } : { one: FAR, two: player }) });
 const all = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is GameEvent & { readonly type: T } => event.type === type);
-const ARMED = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 } } as const;
+const ARMED = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1, wobbler: 1 }, byproducts: { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 } } as const;
 const tap = (world: World, slot: Slot): World => applyAction(applyAction(world, slot, { type: "shoot", down: true }), slot, { type: "shoot", down: false });
 /** Only the fight goes on, so everyone stands where they are but for what a hit does. */
 function fight(start: World, seconds: number): World {
@@ -29,8 +30,8 @@ function fight(start: World, seconds: number): World {
   return now;
 }
 
-test("weapons have a weight: the Seed Shooter and the crossbow are light, the mortar and the blunderbuss heavy", () => {
-  expect((["shooter", "crossbow", "mortar", "blunderbuss"] as const).filter(isHeavy)).toEqual(["mortar", "blunderbuss"]);
+test("weapons have a weight: the Seed Shooter, the crossbow and the Pink Wobbler are light, the mortar and the blunderbuss heavy", () => {
+  expect((["shooter", "wobbler", "crossbow", "mortar", "blunderbuss"] as const).filter(isHeavy)).toEqual(["mortar", "blunderbuss"]);
   expect((["seeds", "can", "wall"] as const).some(isHeavy)).toBe(false);
 });
 
@@ -167,7 +168,7 @@ describe.each(SEATS)("in seat %i", (slot) => {
   });
 
   describe("what a build does to a shot", () => {
-    const LEVEL_ONE = { shooter: SHOOTER.damage, crossbow: CROSSBOW.levels[0].damage, mortar: MORTAR.levels[0].damage, blunderbuss: BLUNDERBUSS.levels[0].damage } as const;
+    const LEVEL_ONE = { shooter: SHOOTER.damage, crossbow: CROSSBOW.levels[0].damage, mortar: MORTAR.levels[0].damage, blunderbuss: BLUNDERBUSS.levels[0].damage, wobbler: WOBBLER.levels[0].damage } as const;
     /** This seat's one shot at a tough slug this many meters off, as the first event of it says, over what the weapon does without a build. */
     function shot(weapon: Weapon, meters: number, tree: Tree, pest: Partial<Slug> = {}, whose: Slot = slot) {
       const slugs = [aSlug({ x: OPEN.x + meters, z: OPEN.z, hp: 5000, maxHp: 5000, ...pest })];
@@ -186,6 +187,25 @@ describe.each(SEATS)("in seat %i", (slot) => {
       expect(every(treeWith({ strength: DEVOTED }))).toEqual([1, 1, 1.2, 1.2]);
       expect(every(treeWith({ craft: LEANING }))).toEqual([0.95, 0.95, 0.95, 0.95]);
       expect(every(treeWith({ craft: DEVOTED }))).toEqual([0.9, 0.9, 0.9, 0.9]);
+    });
+
+    test("the Pink Wobbler is a light weapon that is only ever near, and Quick hands and Gunner leave its wait alone", () => {
+      const swung = (tree: Tree) => Number(shot("wobbler", 1.5, tree).times.toFixed(6));
+      const waitWith = (tree: Tree) => gunOf("wobbler", { ...newFarm(1), ...ARMED, skills: [tree, EMPTY_TREE] })?.cooldown;
+
+      expect([{}, { agility: LEANING }, { agility: DEVOTED }, { strength: DEVOTED }, { aim: DEVOTED }].map((points) => swung(treeWith(points)))).toEqual([1, 1.1, 1.2, 1, 0.8]);
+      expect(waitWith(treeWith({ strength: DEVOTED, aim: 20 }))).toBe(WOBBLER.levels[0].cooldown);
+      expect(stepBack("wobbler", treeIn(slot, treeWith({ agility: DEVOTED })))).toBe(0);
+    });
+
+    test("Follow through sends on what flies, and a swing does not", () => {
+      const slugs = [aSlug({ x: OPEN.x + 1.5, z: OPEN.z, hp: 1 }), aSlug({ id: 2, x: OPEN.x + 3.5, z: OPEN.z })];
+      const start = nightFor(slot, { ...OPEN, angle: 0, tool: "wobbler" }, { ...ARMED, ...treeIn(slot, treeWith({ aim: 20 })), slugs });
+
+      const after = fight(tap(start, slot), 1);
+
+      expect(all(after, "killed").map(({ id }) => id)).toEqual([slugs[0]?.id]);
+      expect([all(after, "ricochet"), all(after, "hit"), after.shots]).toEqual([[], [], []]);
     });
 
     test("Sharp and Marksman do more beyond 6 m, less within 3, and the same between", () => {

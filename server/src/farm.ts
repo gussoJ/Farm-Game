@@ -2,6 +2,7 @@ import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
 import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
+import { cleanLook } from "../../shared/looks";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -18,7 +19,7 @@ import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
 import { emptyUnpaid } from "../../shared/spending";
 import { countTick } from "../../shared/stars";
-import { bodyOfSeat, type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
+import { bodyOfSeat, type Farm, newFarm, newPlayer, type Phase, type Player, seatFarm, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
   DAY_SECONDS,
@@ -29,7 +30,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor } from "./dev";
+import { gearedFor, sureDrop, withFinds, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -42,6 +43,10 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
   readonly DEV_START_DAY?: string;
   readonly DEV_SEED?: string;
+  /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
+  readonly DEV_DROP?: string;
+  /** Local testing only: every pest that dies leaves a crate with something to wear while none lies there, and on new farms both have found these: ids with commas between, "all", or nothing. */
+  readonly DEV_WEAR?: string;
 }
 
 interface Save {
@@ -144,7 +149,7 @@ export class FarmServer extends Server<Env> {
     this.remove(connection.id);
   }
 
-  private join(connection: Connection, { token, name, create }: Extract<ClientMessage, { type: "join" }>): void {
+  private join(connection: Connection, { token, name, create, look }: Extract<ClientMessage, { type: "join" }>): void {
     if (!this.world && !create) {
       this.drop(connection.id, CLOSE_NO_FARM, "No farm has this code");
       return;
@@ -163,7 +168,9 @@ export class FarmServer extends Server<Env> {
     const full = bodyOfSeat(world.farm, slot);
     const known = this.away.get(token) ?? newPlayer(slot, name, full);
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
-    const player: Player = { ...known, x, z, slot, name, hp: Math.min(known.hp, full.hp), stamina: Math.min(known.stamina, full.stamina) };
+    const opened = { firsts: world.farm.book.firsts, found: seatFarm(world.farm, slot).found };
+    const fit = { hp: Math.min(known.hp, full.hp), stamina: Math.min(known.stamina, full.stamina) };
+    const player: Player = { ...known, ...fit, x, z, slot, name, look: cleanLook(look, slot, opened) };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
@@ -204,7 +211,9 @@ export class FarmServer extends Server<Env> {
     if (!this.world) return;
     this.tickCount += 1;
     const phase = this.world.farm.phase;
-    this.change(this.fastForward(stepWorld(this.world, 1 / TICK_HZ)));
+    const stepped = stepWorld(this.world, 1 / TICK_HZ);
+    const armed = this.env.DEV_DROP === undefined ? stepped : sureDrop(stepped);
+    this.change(this.fastForward(this.env.DEV_WEAR === undefined ? armed : sureDrop(armed, "ribbonCrate")));
     if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
   }
 
@@ -224,7 +233,9 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    return gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const geared = gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const farm = this.env.DEV_WEAR === undefined ? geared : withFinds(geared, this.env.DEV_WEAR);
+    return this.env.DEV_DROP === undefined ? farm : withToys(farm, Number(this.env.DEV_DROP));
   }
 
   private speedOf(phase: Phase): number {

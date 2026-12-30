@@ -13,7 +13,7 @@ describe("the workbench", () => {
   test("turns the farm's whole crops into a weapon for the player who made it, not for the partner", () => {
     const after = applyAction(testWorld({ farm: { crops: plenty }, one: atBench }), 0, craft("crossbow"));
 
-    expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0, blunderbuss: 0 });
+    expect(after.farm.weapons).toEqual({ crossbow: 1, mortar: 0, blunderbuss: 0, wobbler: 0 });
     expect(after.farm.crops).toEqual({ ...plenty, carrot: plenty.carrot - CROSSBOW.levels[0].cost.carrot });
     expect(after.events).toEqual([{ type: "crafted", slot: 0, recipe: "crossbow", level: 1 }]);
     expect(playerIn(applyAction(after, 0, { type: "tool", tool: "crossbow" }), 0).tool).toBe("crossbow");

@@ -107,7 +107,8 @@ describe("a farm the live game saved as version 7, with a level-3 crossbow, a le
   const farm = upgradeFarm(JSON.parse(JSON.stringify(live)));
 
   test("opens with everything it had, as version 8", () => {
-    expect(farm).toEqual({ ...live, ...PHASE_16_START, version: 8 });
+    const toEach = { weapons: { ...live.weapons, wobbler: 0 }, second: { ...live.second, weapons: { ...live.second.weapons, wobbler: 0 } } };
+    expect(farm).toEqual({ ...live, ...PHASE_16_START, version: 8, ...toEach });
   });
 
   test("is offered the pick for both weapons on the next visit to the workbench, and its partner for neither", () => {

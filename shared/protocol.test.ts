@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
+import { DEFAULT_LOOKS } from "./looks";
 import { cleanName, type ClientMessage, encode, isFarmCode, parseClientMessage } from "./protocol";
 import { KNACKS, legalTree, RANKS, type Tree } from "./skills";
 import { skillsMessage, treeOf } from "./spending";
-import { MAX_MESSAGE_LENGTH, SKILLS } from "./tuning";
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, SKILLS } from "./tuning";
 
 const token = "0b9f6a52-3c1e-4f43-9a51-7f2f6f0c8d11";
 
@@ -35,6 +36,19 @@ test.each<ClientMessage>([
   { type: "skills", r: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], k: [] },
 ])("accepts a well-formed $type message", (message) => {
   expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+});
+
+test("a look comes along with joining, or alone, and never turns anybody away", () => {
+  for (const look of [DEFAULT_LOOKS[0], [99, -1], "suit", null]) {
+    expect(parseClientMessage(JSON.stringify({ type: "join", token, name: "Gus", create: false, look }))).toEqual({ type: "join", token, name: "Gus", create: false, look });
+    expect(parseClientMessage(JSON.stringify({ type: "look", look }))).toEqual({ type: "look", look });
+  }
+  expect(parseClientMessage('{"type":"look"}')).toEqual({ type: "look" });
+});
+
+test("the longest name with the longest look still fits in a message, with room for a ninth number", () => {
+  const look = Array.from({ length: 9 }, () => 99);
+  expect(parseClientMessage(JSON.stringify({ type: "join", token, name: "W".repeat(MAX_NAME_LENGTH), create: false, look }))).not.toBeNull();
 });
 
 test("drops fields that are not part of the message", () => {

@@ -1,4 +1,5 @@
 import { Color, DirectionalLight, HemisphereLight, MathUtils, PerspectiveCamera, Scene } from "three";
+import type { Look } from "../../../shared/looks";
 import { shapeOf, type Tree } from "../../../shared/skills";
 import type { Slot } from "../../../shared/state";
 import type { Models } from "../art/models";
@@ -43,13 +44,16 @@ export function createPortrait(models: Models) {
   scene.add(sun, new HemisphereLight(morning.fill, morning.bounce, morning.fillStrength));
   const eye = new PerspectiveCamera(LENS, 1, 1, 40);
   eye.position.set(ASIDE, HIGH / 2 - UNDER, HIGH / 2 / Math.tan(MathUtils.degToRad(LENS / 2)));
-  const farmers = new Map<Slot, Farmer>();
+  const farmers = new Map<Slot, { readonly farmer: Farmer; readonly worn: string }>();
 
-  function farmerIn(slot: Slot): Farmer {
+  /** The farmer of a seat in these clothes. Others need another farmer. */
+  function farmerIn(slot: Slot, look: Look): Farmer {
     const known = farmers.get(slot);
-    if (known) return known;
-    const farmer = createFarmer(models.farmer, slot, () => undefined);
-    farmers.set(slot, farmer);
+    const worn = String(look);
+    if (known?.worn === worn) return known.farmer;
+    known?.farmer.dispose();
+    const farmer = createFarmer(models.farmerOf(look), () => undefined);
+    farmers.set(slot, { farmer, worn });
     scene.add(farmer.root);
     return farmer;
   }
@@ -57,10 +61,10 @@ export function createPortrait(models: Models) {
   return {
     scene,
     eye,
-    /** `shape` is the picture's width over its height. */
-    update({ slot, tree }: Sitter, shape: number, seconds: number): void {
-      const sitting = farmerIn(slot);
-      for (const farmer of farmers.values()) farmer.root.visible = farmer === sitting;
+    /** `look` is what the sitter has on, all of it loaded, and `shape` the picture's width over its height. */
+    update({ slot, tree }: Sitter, look: Look, shape: number, seconds: number): void {
+      const sitting = farmerIn(slot, look);
+      for (const { farmer } of farmers.values()) farmer.root.visible = farmer === sitting;
       sitting.update({ ...STANDING, angle: Math.PI / 2 - TURNED, skills: [tree, tree] }, () => eye.position, seconds);
       if (eye.aspect === shape) return;
       eye.aspect = shape;

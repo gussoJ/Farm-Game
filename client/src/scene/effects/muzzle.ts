@@ -18,7 +18,8 @@ interface FlashLook {
   readonly stays?: boolean;
 }
 
-type Flashing = Weapon | "blunderbuss";
+/** The weapons that shoot. A swing has a swoosh instead. */
+export type Flashing = Exclude<Weapon, "wobbler">;
 
 /** The Seed Shooter spits a small quick star, the crossbow snaps a pale line across its string, the mortar blooms wide and red, the blunderbuss roars a long gold fan. */
 const LOOKS: Readonly<Record<Flashing, FlashLook>> = {

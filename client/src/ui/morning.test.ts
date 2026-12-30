@@ -5,7 +5,7 @@ import { EMPTY_TILE, type Farm, NO_CROPS, seatFarm } from "../../../shared/state
 import { testWorld } from "../../../shared/testWorld";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY } from "../../../shared/tuning";
 import { NEW_BOOK } from "../../../shared/book";
-import { bestFell, crowsSoon, dishSoon, fieldsNow, skillsChanged } from "./morning";
+import { bestFell, crowsSoon, dishSoon, fieldsNow, leftOver, skillsChanged } from "./morning";
 
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { phase: "morning", crops: NO_CROPS, ...farm } }), 0);
 const lastTomatoDay = DISH_FROM_DAY.sauce - CROPS.tomato.days;
@@ -65,6 +65,26 @@ describe("skill trees that changed", () => {
     expect(skillsChanged(mine(EMPTY_TREE, grit(4), night), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
     expect(skillsChanged(mine(EMPTY_TREE, EMPTY_TREE, night), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
   });
+});
+
+test("a drop nobody walked over is told in the morning, with who got it", () => {
+  const { players } = viewWith();
+  const found = { type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
+
+  expect(leftOver([found], players, 0)).toBe("A Pink Wobbler was left in the field. Two got it.");
+  expect(leftOver([found], players, 1)).toBe("A Pink Wobbler was left in the field. You got it: press 3 to hold it.");
+  expect(leftOver([{ ...found, level: 2 }], players, 1)).toBe("A Pink Wobbler was left in the field. You got it: yours is level 2 now.");
+  expect(leftOver([], players, 0)).toBeNull();
+});
+
+test("a crate nobody opened is told with what was in it, after the weapon if both were left", () => {
+  const { players } = viewWith();
+  const found = { type: "rareFound", slot: 1, drop: "ribbonCrate", thing: "chickenSuit", left: true, x: 0, z: 0 } as const;
+  const weapon = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
+
+  expect(leftOver([found], players, 0)).toBe("A crate was left in the field. Two got it: the chicken suit.");
+  expect(leftOver([found], players, 1)).toBe("A crate was left in the field. You got it: the chicken suit.");
+  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it. A crate was left in the field. You got it: the chicken suit.");
 });
 
 describe("a best that fell", () => {

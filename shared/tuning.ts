@@ -481,6 +481,37 @@ export const BLUNDERBUSS = {
     { cost: { pumpkin: 4 }, damage: 4, cooldown: 0.9, seeds: 9, staggersWithin: 2 },
   ],
 } as const;
+/** The Pink Wobbler: a toy swung as a sword, the one weapon without a shot. It needs no ammunition, and only drops: see RARE_DROP. */
+export const WOBBLER = {
+  /** Meters to the middle of what it can hit, a little more than the boot. */
+  reach: 2,
+  /** Radians of one swing, half to either side of the aim: a quarter turn. */
+  arc: Math.PI / 2,
+  /** Poise removed per hit: half a slug's, so the second swing staggers and one never does. */
+  poise: 6,
+  /** Share that gets through armor: none. */
+  armored: 0,
+  /** Meters it shoves what it hits, as a burst does at its edge. */
+  shove: 0.6,
+  /** One entry per level, each a drop found. `damage`: health removed from everything in the swing. `cooldown`: seconds between swings. */
+  levels: [
+    { damage: 10, cooldown: 0.45 },
+    { damage: 13, cooldown: 0.45 },
+    { damage: 16, cooldown: 0.4 },
+  ],
+} as const;
+/** The weapon that only drops. */
+export const RARE_DROP = {
+  /** Chance that a night drops one if every pest dies, whatever the night's size: about one night in twenty. */
+  perNight: 0.05,
+  /** How close a player's middle must come to have what lies there, in meters. */
+  reach: 0.9,
+} as const;
+/** The crates with something silly to wear. Whoever comes as close as to the weapon opens one. */
+export const RARE_WEAR = {
+  /** Chance that a night brings one if every pest dies, whatever the night's size: about one night in 33. */
+  perNight: 0.03,
+} as const;
 /** The level at which a crafted weapon's maker picks one of its two specials at the workbench, free. */
 export const CHOICE_LEVEL = 2;
 /** Seconds a slug stays slowed after leaving a mortar's pulp, so it is slowed the whole time it is in it. */
@@ -1165,7 +1196,7 @@ export const SKILLS = {
   devotedAt: 14,
   hybridAt: 8,
   /** Every weapon by its weight, for the builds. A new weapon is one more row. */
-  weight: { shooter: "light", crossbow: "light", mortar: "heavy", blunderbuss: "heavy" },
+  weight: { shooter: "light", wobbler: "light", crossbow: "light", mortar: "heavy", blunderbuss: "heavy" },
   /** Meters from the shooter beyond which a pest is far, and within which it is near. */
   far: 6,
   near: 3,

@@ -10,6 +10,7 @@
 @import "./ui/tips.css";
 @import "./ui/book.css";
 @import "./ui/skills.css";
+@import "./ui/look.css";
 /* Last, because it undoes parts of the others. */
 @import "./ui/narrow.css";
 

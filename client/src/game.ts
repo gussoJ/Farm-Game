@@ -1,4 +1,5 @@
 import type { Action } from "../../shared/actions";
+import { extraOf, type Look, lookOf } from "../../shared/looks";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
@@ -11,6 +12,7 @@ import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
+import { foundAt, rememberFound, saveLook } from "./identity";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
@@ -56,6 +58,7 @@ const looks = (player: Player, farm: View) => {
     sprinting: isSprinting(player, body),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
+    look: lookOf(player),
     downed: hp === 0,
     // The helper is the partner, whose own things are the other seat's.
     revive: revive / reviveTime(seatFarm(farm, 1)),
@@ -99,6 +102,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   /** The farm as the last message left it. */
   let viewBefore: View | null = null;
   let toolBefore: Tool | null = null;
+  /** The rare things last heard of, as text. */
+  let foundBefore: string | null = null;
+  /** Tried on at the mirror, and shown over the look the server last told until it tells another. */
+  let tried: { readonly look: Look; readonly over: Look | undefined } | null = null;
   /** When a dodge was last refused for want of stamina. */
   let tiredAt = -Infinity;
   const feels = createPain();
@@ -222,6 +229,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onSkillSound: (sound) => {
         audio.ui(sound);
       },
+      atMirror: {
+        onTry: (look, kept) => {
+          // Kept at once, so even a connection lost at the mirror brings it along on joining again.
+          saveLook(kept);
+          tried = { look, over: client.self()?.look };
+        },
+        onWear: (look) => {
+          act({ type: "look", look });
+        },
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
@@ -235,8 +252,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     else if (!partnerBefore?.ready && now?.ready) audio.ui("ready");
   }
 
+  /** Keeps what this player's own seat has found here, so the title can offer it when this farm's code is typed. */
+  function keepFound(found: NonNullable<View["found"]>): void {
+    if (String(found) === foundBefore) return;
+    foundBefore = String(found);
+    if (String(foundAt(code)) !== foundBefore) rememberFound(code, found);
+  }
+
   function receive(view: View, joined: boolean): void {
     const now = performance.now();
+    keepFound(view.found ?? []);
     const self = client.self();
     const partner = client.partner();
     if (joined) {
@@ -313,7 +338,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pictured) scene.reactPhase2(pictured);
   }
 
-  /** The player's own shot, shown at once: the server fires the same, and its copies are not shown again. Twin bolts and triple shells are several. */
+  /** The player's own shot or swing, shown at once: the server does the same, and its copies are not shown again. Twin bolts and triple shells are several. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     const own = client.view();
     if (!isWeapon(tool) || !own) return;
@@ -323,7 +348,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
     for (const event of events) {
       early.fired(event, now);
-      ownShots.add(event, now, flightDistance(tool, aimDistance, own));
+      if (event.type === "shot") ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
     // The server throws the shooter back by the same rule, so the step is shown now and its word takes over.
@@ -379,7 +404,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
     // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
     if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
-    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
+    const look = tried?.over === self.look && tried ? tried.look : lookOf(self);
+    const glass = hud?.glass();
+    if (glass) scene.drawGlass(glass, look, seconds);
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, look, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       // The view holds this player's own kit; with the kits changed over it is the partner's.
       actors.push({ ...partnerPose, ...looks(partner, seatFarm(view, 1)) });
@@ -393,7 +421,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
-    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, isLow: isLow(self.hp, body.hp) }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, isLow: isLow(self.hp, body.hp), extra: extraOf(look) }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view : null);

@@ -3,6 +3,7 @@
 import { isReady } from "./field";
 import { reachesTile, ripeInReach, startPicking } from "./harvest";
 import { isSowable, overgrownInReach, startClearing } from "./land";
+import { isDrop, isDropKind } from "./rare";
 import { bodyIn } from "./skills";
 import { cleared, ripen } from "./soil";
 import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Slot, type Sowable, type Structure, type Tile, type World } from "./state";
@@ -106,7 +107,7 @@ function uproot(world: World, player: Player, index: number): World {
 function take(world: World, player: Player, id: number): World {
   const { farm } = world;
   const find = farm.finds.find((each) => each.id === id);
-  if (!find) return world;
+  if (!find || isDropKind(find.kind)) return world;
   const finds = farm.finds.filter((each) => each !== find);
   const event: GameEvent = { type: "found", slot: player.slot, kind: find.kind, x: find.x, z: find.z };
   const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(bodyIn(farm).hp, each.hp + FINDS.heal) } : each));
@@ -141,7 +142,7 @@ function damagedWallInReach({ structures }: Farm, player: Player): Structure | n
 /** What E would do in the field. A find underfoot first, then the heap, a ripe crop, a defensive plant pointed at, a wall to mend with a branch. */
 export function farmInteraction(world: World, player: Player, pointed: number | null): FarmInteraction | null {
   const { farm } = world;
-  const find = nearest(player, farm.finds.filter((each) => distance(player, each) <= FINDS.reach));
+  const find = nearest(player, farm.finds.filter((each) => !isDrop(each) && distance(player, each) <= FINDS.reach));
   if (find) return { kind: "find", id: find.id };
   if (distance(player, COMPOST_HEAP) <= COMPOST.reach && mostPlentiful(farm)) return { kind: "compost" };
   const ripe = ripeInReach(world, player, pointed);

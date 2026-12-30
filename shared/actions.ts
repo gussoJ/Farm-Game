@@ -7,8 +7,10 @@ import { isThirsty } from "./field";
 import { reachesTile, stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
+import { cleanLook } from "./looks";
 import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
+import { rollDrops } from "./rare";
 import { bodyIn } from "./skills";
 import {
   type Buildable,
@@ -87,7 +89,9 @@ export type Action =
   | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
   | { readonly type: "makeGadget"; readonly gadget: Gadget }
   /** The seat's whole skill tree as it shall be, in the morning. */
-  | SkillsMessage;
+  | SkillsMessage
+  /** What was chosen at the mirror, as it came: `cleanLook` says what the farm makes of it. */
+  | { readonly type: "look"; readonly look?: unknown };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
@@ -181,7 +185,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "clear":
       return doFarm(world, player, interaction);
     case "finish":
-      return finish(world, player, interaction.enemy, interaction.id);
+      // The key kills between two ticks, so what dies by it rolls here. A kick by Sweep is rolled for with the rest of its tick.
+      return rollDrops(finish(world, player, interaction.enemy, interaction.id), world.events.length);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;
@@ -304,6 +309,8 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return wear(world, slot, action.gearSlot, action.gear);
     case "skills":
       return takeSkills(world, slot, treeOf(action));
+    case "look":
+      return changePlayer(world, player, { look: cleanLook(action.look, slot, { firsts: world.farm.book.firsts, found: world.farm.found }) });
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

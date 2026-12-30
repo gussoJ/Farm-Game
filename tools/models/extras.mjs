@@ -111,6 +111,26 @@ const place = {
   MillBin: [...corners(0.5, 0.4).map(([x, z]) => post("Wood", [0.1, 0.6, 0.1], [x, 0, z])), ...[0.08, 0.3].flatMap((y) => [...[-0.42, 0.42].map((z) => plank("LightWood", [1.06, 0.12, 0.05], [0, y, z])), ...[-0.52, 0.52].map((x) => plank("LightWood", [0.86, 0.12, 0.05], [x, y, 0], [0, 90, 0]))]), pipe("Wood", "Grey", 0.26, 0.9, [0, 1.3, -0.6])],
 };
 
+/** One loop of a bow, standing up and out to its side. */
+const loop = (side) => tub("ToyPink", "ToyDark", [0.2, 0.09, 0.17], [side * 0.035, 0.45, -0.045], [90, 0, side * -32]);
+/** What a pest leaves with something silly to wear in it: a shut box, so that nobody takes it for a crate of seeds, under a fat pink bow. */
+const ribboned = {
+  RibbonCrate: [
+    ...[0, 0.12, 0.24].flatMap((y) => [
+      ...[-0.2, 0.2].map((z) => plank("White", [0.46, 0.115, 0.05], [0, y, z])),
+      ...[-0.2, 0.2].map((x) => plank("White", [0.4, 0.115, 0.05], [x, y, 0], [0, 90, 0])),
+    ]),
+    ...corners(0.215, 0.215).map(([x, z]) => post("LightWood", [0.06, 0.37, 0.06], [x, 0, z])),
+    ...[-0.155, 0, 0.155].map((z) => plank("White", [0.48, 0.05, 0.15], [0, 0.35, z])),
+    // Round the box both ways, a little proud of it.
+    ...[-0.235, 0.235].flatMap((off) => [post("ToyPink", [0.11, 0.4, 0.02], [0, 0, off]), post("ToyPink", [0.02, 0.4, 0.11], [off, 0, 0])]),
+    ...[0, 90].map((turn) => plank("ToyPink", [0.49, 0.02, 0.11], [0, 0.395, 0], [0, turn, 0])),
+    ...[-1, 1].map(loop),
+    ...[-1, 1].map((side) => plank("ToyPink", [0.24, 0.02, 0.07], [side * 0.13, 0.4, 0.12], [0, side * 48, side * -14])),
+    disc("ToyDark", 0.12, 0.09, [0, 0.41, 0]),
+  ],
+};
+
 export const extras = {
   Mushroom_1: [shroom("Mushroom_1", [0.26, 0.24, 0.26])],
   Mushroom_2: [shroom("Mushroom_2", [0.36, 0.36, 0.36])],
@@ -123,4 +143,5 @@ export const extras = {
   ...fittings,
   ...gear,
   ...place,
+  ...ribboned,
 };

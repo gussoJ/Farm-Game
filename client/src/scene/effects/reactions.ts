@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot, type Weapon } from "../../../../shared/state";
+import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
@@ -8,7 +8,7 @@ import type { KickedUp } from "../farmer";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
-import type { createMuzzleFlashes } from "./muzzle";
+import type { createMuzzleFlashes, Flashing } from "./muzzle";
 import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 import { felt, SHAKES } from "./shakes";
@@ -111,7 +111,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     solid.emit(SOLID.pour, start, push);
   }
 
-  function shoot(slot: Slot, weapon: Weapon, own: boolean): void {
+  function shoot(slot: Slot, weapon: Flashing, own: boolean): void {
     const angle = muzzle(slot, at);
     push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED);
     flashes.show(slot, weapon);
@@ -358,6 +358,14 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         break;
       case "gained":
         glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
+        break;
+      case "rareDropped":
+        glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
+        solid.emit(SOLID.confetti, at);
+        break;
+      case "rareFound":
+        solid.emit(SOLID.confetti, hands(event.slot, at));
+        glowing.emit(GLOWING.ready, at);
         break;
       case "glued":
         solid.emit(SOLID.glue, above(event, SOIL));

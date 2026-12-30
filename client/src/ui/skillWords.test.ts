@@ -52,6 +52,11 @@ describe("the card of quick hands", () => {
     expect(rankSays("quickHands", EMPTY_TREE, bare)).toBe("Quicker shots with weapons from the workbench. You have none yet.");
   });
 
+  test("does not count the Pink Wobbler, which nobody crafts and no step makes quicker", () => {
+    expect(rankSays("quickHands", EMPTY_TREE, { ...bare, weapons: { ...bare.weapons, wobbler: 1 } })).toBe("Quicker shots with weapons from the workbench. You have none yet.");
+    expect(rankSays("quickHands", tree({ quickHands: 4 }), { ...armed, weapons: { ...armed.weapons, wobbler: 1 } })).not.toContain("Wobbler");
+  });
+
   test("full, says what each weapon waits now", () => {
     expect(rankSays("quickHands", tree({ quickHands: 4 }), armed)).toBe("Carrot Crossbow 0.6 s, Tomato Mortar 1.1 s between shots. This is as far as it goes.");
   });

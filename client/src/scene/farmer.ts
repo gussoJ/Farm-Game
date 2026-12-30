@@ -1,12 +1,9 @@
-import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type MeshToonMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { type AnimationAction, AnimationClip, AnimationMixer, BufferAttribute, type BufferGeometry, Euler, LoopOnce, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import { shapeOf } from "../../../shared/skills";
-import { distance, type Farm, type GearId, type Point, type Slot, type Tool, type Worn } from "../../../shared/state";
+import { distance, type Farm, type GearId, type Point, type Tool, type Worn } from "../../../shared/state";
 import { BARN, KITCHEN, ROLL, TICK_HZ } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { type AnimatedModel, materialName, merge, skinnedIn } from "../art/models";
-import { farmerColor } from "../art/palette";
-import { paint, toonMaterial } from "../art/toon";
+import type { FarmerModel } from "../art/farmerParts";
 import { type Gait, gaitFor, legTurn, wrap } from "./gait";
 import { createGestures } from "./gestures";
 import { createGrowth, type Shape } from "./growth";
@@ -15,6 +12,7 @@ import { type HeldWeapon, isCrafted } from "./held";
 import type { ItemKind, Items } from "./items";
 import { createOverlay } from "./overlay";
 import { blowOf, createReload, type Kit, type Pose, READY, waitOf } from "./reload";
+import { createSwing, RESTING, type SwingPose } from "./swing";
 import { createTrail, createTumble } from "./tumble";
 
 /** Speed at which the feet of each run stand still on the ground, in meters per second at the model's own size. Measured on the soles, from heel to toe. */
@@ -40,6 +38,8 @@ const RECOIL = new Quaternion().setFromEuler(new Euler(-0.3, 0, 0.08));
 const SLIDE = { above: 0.148, back: 0.1 } as const;
 /** How far the body leans into its weapon while loading it, in radians. */
 const HEAVE = 0.4;
+/** What a swing does to the body: how far it leans in and how far it twists after the toy, in radians, and how far it sinks. */
+const SWUNG = { lean: 0.32, twist: 0.42, sink: 0.35 } as const;
 /** How long a bitten farmer flashes, how much a blow squashes them, and how quickly they spring back. */
 const FLASH_SECONDS = 0.16;
 const SQUASH = 0.14;
@@ -100,22 +100,6 @@ function half(clip: AnimationClip, layer: Layer): AnimationClip {
   return new AnimationClip(`${clip.name}:${layer}`, clip.duration, tracks);
 }
 
-/** Joins a character's dozen pieces into one painted mesh on the same skeleton. */
-function assemble(root: Object3D, slot: Slot, wanted: (material: string) => boolean): SkinnedMesh<BufferGeometry, MeshToonMaterial> {
-  const parts = skinnedIn(root).filter((mesh) => wanted(materialName(mesh)));
-  const [first] = parts;
-  if (!first) throw new Error("The farmer model has no parts");
-  const geometry = merge(parts.map((mesh) => paint(mesh.geometry.clone(), farmerColor(materialName(mesh), slot))));
-  const mesh = new SkinnedMesh(geometry, toonMaterial());
-  first.parent?.add(mesh);
-  mesh.bind(first.skeleton, first.bindMatrix);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  // The limits used to skip off-screen objects ignore the animation, so they would be wrong.
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 /** The same gun with its slide all the way back, as a shape to blend toward. The barrel lies along x there, pointing away from the hand. */
 function slideOf(gun: BufferGeometry): BufferAttribute {
   const position = gun.getAttribute("position");
@@ -129,8 +113,8 @@ const GEAR_ITEMS: Readonly<Record<GearId, ItemKind>> = {
   ...{ light: "BootLight", grippy: "BootGrippy", muddy: "BootMuddy" },
   ...{ medic: "BeltMedic", ammo: "BeltAmmo", chef: "BeltChef", builder: "BeltBuilder" },
 };
-/** Boots sit a little below the ankle bone, and the belt a little below the hips, in meters. */
-const WORN = { boots: -0.06, belt: -0.02 } as const;
+/** Boots sit a little below the ankle bones, and the belt below where the legs begin, which is where both bodies are widest. In meters. */
+const WORN = { boots: -0.06, belt: -0.1 } as const;
 
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
@@ -140,13 +124,9 @@ const toward = (from: Point, to: Point) => Math.atan2(to.z - from.z, to.x - from
 /** What the feet kick up: dust where a roll begins and ends, small puffs while sprinting, and a bright trail while a roll is safe. */
 export type KickedUp = "scuff" | "dust" | "trail";
 
-export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point & { readonly lift?: number }, kind: KickedUp) => void) {
-  const root = clone(model.root);
-  const isShooter = (material: string) => material.startsWith("Shooter_");
-  const originals = skinnedIn(root);
-  const body = assemble(root, slot, (material) => !isShooter(material));
-  const shooter = assemble(root, slot, isShooter);
-  for (const mesh of originals) mesh.removeFromParent();
+/** `model` is this farmer's own, from `models.farmerOf`. Another look needs another farmer. */
+export function createFarmer(model: FarmerModel, scuff: (at: Point & { readonly lift?: number }, kind: KickedUp) => void) {
+  const { root, body, shooter } = model;
   // Grows around the grip, so it stays in the hand.
   shooter.geometry.computeBoundingBox();
   const grip = shooter.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
@@ -161,9 +141,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     ...{ head: createOverlay(root, "Head"), arm: createOverlay(root, "LowerArmR") },
   };
   const moved = Object.values(bones);
-  const feet = ["FootL", "FootR"].flatMap((name) => root.getObjectByName(name) ?? []);
-  const hips = root.getObjectByName("Hips") ?? root;
-  const worn = { at: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
+  const [feet, thighs] = [model.hasLeftFoot ? ["FootL", "FootR"] : ["FootR"], ["UpperLegL", "UpperLegR"]].map((names) => names.flatMap((name) => root.getObjectByName(name) ?? [])) as [Object3D[], Object3D[]];
+  const worn = { at: new Vector3(), bone: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
   bones.head.bone.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);
   root.rotation.order = "YXZ";
@@ -207,6 +186,9 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
 
   const hands = createHands(root);
   const reload = createReload();
+  const swing = createSwing();
+  /** How far the Pink Wobbler is through its swing. */
+  let swung: SwingPose = RESTING;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   /** How far the weapon in hand is through its shot and reload, how far that shot rocks the body, and what decides how long it takes. */
   let pose: Pose = READY;
@@ -263,9 +245,11 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     // The legs turn toward where they run, and the back turns the rest of the body to where it aims.
     side.set(Math.sin(facing), 0, -Math.cos(facing));
     bones.legs.turn(UP, -legs);
-    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE;
+    const lean = bend + sprint * SPRINT.lean - stagger * STAGGER.lean - reel * THROWN.lean - pose.thrown * rock + pose.bend * HEAVE + swung.force * SWUNG.lean;
+    // Nothing at rest on the right, and all of it once the toy has gone over to the left.
+    const twist = ((1 - swung.across) / 2) * SWUNG.twist;
     for (const half of [bones.waist, bones.back]) {
-      half.turn(UP, legs / 2);
+      half.turn(UP, legs / 2 + twist / 2);
       half.turn(side, lean / 2);
     }
     bones.head.add(PRONE.look, prone);
@@ -299,7 +283,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     const body = stage ? "Roll" : running ? gait : kneeling ? "Kneel" : "Idle";
     const fade = stage ? ROLL_FADE.in : playing.lower === "Roll" ? ROLL_FADE.out : FADE_SECONDS;
     play("lower", body, fade);
-    play("upper", aiming && !stage ? "Idle_Gun_Pointing" : body, fade);
+    // A gun is pointed with both arms. The toy takes one, and the other swings with the walk.
+    play("upper", aiming && !stage && tool !== "wobbler" ? "Idle_Gun_Pointing" : body, fade);
     const pace = speed / (STRIDE_SPEED[gait] * BODY_SCALE * shape.wide);
     const frozen = stage?.clipTime ?? (body === "Kneel" ? KNEEL : null);
     for (const layer of ["lower", "upper"] as const) {
@@ -316,13 +301,20 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
   const usual = {
     root,
     /** A shot just left: the weapon is thrown, and then loaded again for as long as it waits before the next. */
-    kick(weapon: HeldWeapon | "shooter"): void {
+    kick(weapon: HeldWeapon | "shooter" | "wobbler"): void {
       const wait = waitOf(weapon, kit);
+      if (weapon === "wobbler") {
+        swing.start(wait);
+        squash = Math.max(squash, SWUNG.sink);
+        return;
+      }
       reload.start(weapon, wait);
       const blow = blowOf(weapon, wait);
       ({ rock } = blow);
       squash = Math.max(squash, blow.sink);
     },
+    /** Which side the swing under way came from: 1 for the right, -1 for the left. */
+    swungFrom: swing.side,
     /** Smoke still coming out of the weapon in hand, from 0 to 1. */
     smoke: (): number => (root.visible ? pose.smoke : 0),
     /** Flashes and flinches, and drops whatever the hands were loading. */
@@ -348,6 +340,10 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
         hands.muzzle(target);
         return facing;
       }
+      if (tool === "wobbler" && root.visible) {
+        hands.tip(target);
+        return facing;
+      }
       const [cos, sin] = [Math.cos(facing), Math.sin(facing)];
       const { x, z } = root.position;
       target.set(x + cos * MUZZLE.ahead - sin * MUZZLE.right, MUZZLE.up, z + sin * MUZZLE.ahead + cos * MUZZLE.right);
@@ -359,12 +355,15 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
     dress(items: Items, gear: Worn | undefined): void {
       if (!gear || !root.visible) return;
       root.getWorldQuaternion(worn.turn);
-      const put = (item: ItemKind, bone: Object3D, drop: number) => {
-        bone.getWorldPosition(worn.at).y += drop;
+      /** In the middle of some bones. */
+      const put = (item: ItemKind, bones: readonly Object3D[], drop: number) => {
+        worn.at.set(0, 0, 0);
+        for (const bone of bones) worn.at.addScaledVector(bone.getWorldPosition(worn.bone), 1 / bones.length);
+        worn.at.y += drop;
         items.draw(item, worn.matrix.compose(worn.at, worn.turn, worn.size));
       };
-      if (gear.boots) for (const foot of feet) put(GEAR_ITEMS[gear.boots], foot, WORN.boots);
-      if (gear.belt) put(GEAR_ITEMS[gear.belt], hips, WORN.belt);
+      if (gear.boots) for (const foot of feet) put(GEAR_ITEMS[gear.boots], [foot], WORN.boots);
+      if (gear.belt) put(GEAR_ITEMS[gear.belt], thighs, WORN.belt);
     },
     /** `source` is where food that appears in the hands came from. */
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
@@ -380,6 +379,8 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
         speed += (pace - speed) * Math.min(1, seconds * 20);
         if (gap > 0.001) heading = Math.atan2(dz, dx);
       }
+      // Whoever just came, or just changed clothes, already looks where they aim.
+      if (!last) facing = heading = angle;
       last = { x, z };
       const moving = speed > STILL_SPEED;
       const { started, ended } = tumble.update(state.rolling && !downed, pace, seconds);
@@ -408,11 +409,13 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       // A roll or a fall takes the hands off the weapon, and what they were doing ends there.
       if (!aiming) reload.cut();
       pose = reload.step(seconds, tool, calm.matches);
+      if (!aiming || tool !== "wobbler") swing.cut();
+      swung = swing.step(seconds);
       choose({ aiming, moving, kneeling: helping !== null }, seconds);
       hands.release();
       animate(seconds);
       // Both hands are on the ground in a roll.
-      hands.update({ ...state, facing, stroke, tool: rolling ? "shooter" : tool, shape }, source, seconds, pose);
+      hands.update({ ...state, facing, stroke, swing: swung, tool: rolling ? "shooter" : tool, shape }, source, seconds, pose);
       grow();
     },
     reset(): void {
@@ -430,8 +433,12 @@ export function createFarmer(model: AnimatedModel, slot: Slot, scuff: (at: Point
       tumble.reset();
     },
     dispose(): void {
-      body.geometry.dispose();
-      shooter.geometry.dispose();
+      root.removeFromParent();
+      body.skeleton.dispose();
+      for (const mesh of [body, shooter]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
     },
   };
 

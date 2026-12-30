@@ -5,9 +5,9 @@ import type { View } from "../../../shared/snapshot";
 import { respecPrice } from "../../../shared/spending";
 import type { CropId, DishId, GameEvent, Player, Slot } from "../../../shared/state";
 import { CROPS, CROWS_FROM_DAY, DISH_FROM_DAY, DISHES } from "../../../shared/tuning";
-import { countCrops, CROP_NAMES, DISH_NAMES } from "../names";
+import { countCrops, CROP_NAMES, DISH_NAMES, DROP_ICONS, RARE_NAMES, WEAPON_NAMES } from "../names";
 import { growsOnLandOwned } from "../recipe";
-import { onChange, shirt } from "./draw";
+import { iconOf, onChange, shirt } from "./draw";
 import { element, setText } from "./elements";
 import { createMorningTip } from "./morningTip";
 import { createOrderChoice } from "./orderChoice";
@@ -96,6 +96,20 @@ export function bestFell({ book, day }: Pick<View, "book" | "day">): string | nu
   return name && best ? `New best: ${BEST_LINES[name](best)}.` : null;
 }
 
+type Found = Extract<GameEvent, { type: "rareFound" }>;
+
+/** What lay in the field until dawn, and who has it now. */
+export function leftOver(found: readonly Found[], players: View["players"], self: Slot): string | null {
+  const said = found.map((event) => {
+    const { slot, drop } = event;
+    const who = slot === self ? "You" : (players.find((each) => each.slot === slot)?.name ?? "Your partner");
+    if (drop === "ribbonCrate") return `A crate was left in the field. ${who} got it: the ${RARE_NAMES[event.thing]}.`;
+    const mine = event.level > 1 ? `yours is level ${event.level} now` : "press 3 to hold it";
+    return `A ${WEAPON_NAMES[drop]} was left in the field. ${who} got it${slot === self ? `: ${mine}` : ""}.`;
+  });
+  return said.length > 0 ? said.join(" ") : null;
+}
+
 /** A line of news that is only there while it has something to say. */
 function createNotice(selector: string) {
   const sign = element(selector, HTMLElement);
@@ -166,6 +180,8 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawReach = createNotice("#reach");
   const drawSkills = createNotice("#skills-changed");
   const drawBest = createNotice("#best-fell");
+  const drawLeft = createNotice("#left-over");
+  const leftPicture = element("#left-over img", HTMLImageElement);
   const note = element("#ready-note", HTMLElement);
   const ready = element("#ready", HTMLButtonElement);
   const drawYesterday = createYesterday();
@@ -177,6 +193,8 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   let isReady = false;
   /** The last line about a changed tree, which stays up for its morning. */
   let skills: { readonly line: string; readonly day: number } | null = null;
+  /** What went to somebody at dawn, until the day begins. */
+  let left: readonly Found[] = [];
   ready.addEventListener("click", () => {
     onReady(!isReady);
   });
@@ -190,6 +208,10 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     /** Notes what tomorrow's tip may be about. */
     react: (event: GameEvent, self: Slot): void => {
       tip.react(event, self);
+      if (event.type !== "rareFound" || !event.left) return;
+      // One picture for the line: of what it tells first.
+      if (left.length === 0) leftPicture.src = iconOf(DROP_ICONS[event.drop]);
+      left = [...left, event];
     },
     /** Call with the farm before and after each message. */
     compare: (before: View, after: View, self: Slot): void => {
@@ -198,7 +220,11 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
     },
     update(view: View, self: Player, partner: Player | undefined): void {
       sign.hidden = view.phase !== "morning";
-      if (sign.hidden) return;
+      if (sign.hidden) {
+        left = [];
+        return;
+      }
+      drawLeft(leftOver(left, view.players, self.slot));
       isReady = self.ready;
       setText(title, `Day ${view.day}`);
       drawStars(view);

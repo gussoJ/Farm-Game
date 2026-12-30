@@ -32,6 +32,10 @@ interface Guess {
 const isBusy = (player: Player | undefined): boolean => player !== undefined && (player.chopping !== null || player.repairing !== null || player.reviving);
 const ownIn = ({ players }: { readonly players: readonly Player[] }, slot: Player["slot"]) => players.find((each) => each.slot === slot);
 
+/** What one pull of the trigger says: a shot, or a swing. */
+type Pull = Extract<GameEvent, { type: "shot" | "swung" }>;
+const isPull = (event: GameEvent): event is Pull => event.type === "shot" || event.type === "swung";
+
 function isSame(a: GameEvent | undefined, b: GameEvent): boolean {
   if (a?.type !== b.type) return false;
   if ("slot" in a && "slot" in b && a.slot !== b.slot) return false;
@@ -64,7 +68,7 @@ export function createEarly(ping: () => number | null = () => null) {
     return guesses.reduce((world, { action, event, at }) => {
       const next = applyAction(moveTo(world, self.slot, at), self.slot, action);
       // Something else happened there in the meantime, so the server's word counts.
-      return event.type === "shot" || isSame(next.events.at(-1), event) ? next : world;
+      return isPull(event) || isSame(next.events.at(-1), event) ? next : world;
     }, worldOf(seatFarm(view, self.slot)));
   }
 
@@ -91,8 +95,8 @@ export function createEarly(ping: () => number | null = () => null) {
       return foreseeAll(view, self, action, now).at(-1) ?? null;
     },
 
-    /** A shot the player's own trigger already showed. The server's copy of it is then not shown again. */
-    fired(event: Extract<GameEvent, { type: "shot" }>, now: number): void {
+    /** A shot or a swing the player's own trigger already showed. The server's copy of it is then not shown again. */
+    fired(event: Pull, now: number): void {
       forgetOld(now);
       guesses = [...guesses, { action: { type: "shoot", down: true }, event, pending: [event], at: { x: event.x, z: event.z }, madeAt: now }];
     },
