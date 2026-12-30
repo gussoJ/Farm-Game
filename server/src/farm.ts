@@ -2,6 +2,7 @@ import { type Connection, Server, type WSMessage } from "partyserver";
 import { applyAction } from "../../shared/actions";
 import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
+import { cleanLook } from "../../shared/looks";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -143,7 +144,7 @@ export class FarmServer extends Server<Env> {
     this.remove(connection.id);
   }
 
-  private join(connection: Connection, { token, name, create }: Extract<ClientMessage, { type: "join" }>): void {
+  private join(connection: Connection, { token, name, create, look }: Extract<ClientMessage, { type: "join" }>): void {
     if (!this.world && !create) {
       this.drop(connection.id, CLOSE_NO_FARM, "No farm has this code");
       return;
@@ -160,7 +161,7 @@ export class FarmServer extends Server<Env> {
     const world = this.world ?? { farm: this.newDevFarm(), players: [], shots: [], events: [] };
     const known = this.away.get(token) ?? newPlayer(slot, name);
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
-    const player: Player = { ...known, x, z, slot, name };
+    const player: Player = { ...known, x, z, slot, name, look: cleanLook(look, slot, world.farm.book.firsts) };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;

@@ -7,6 +7,7 @@ import { isThirsty, tileCenter } from "./field";
 import { stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
+import { cleanLook } from "./looks";
 import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
 import {
@@ -83,7 +84,9 @@ export type Action =
   | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "buyGear"; readonly gear: GearId }
   | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
-  | { readonly type: "makeGadget"; readonly gadget: Gadget };
+  | { readonly type: "makeGadget"; readonly gadget: Gadget }
+  /** What was chosen at the mirror, as it came: `cleanLook` says what the farm makes of it. */
+  | { readonly type: "look"; readonly look?: unknown };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
@@ -289,6 +292,8 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return buyGear(world, slot, action.gear);
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
+    case "look":
+      return changePlayer(world, player, { look: cleanLook(action.look, slot, world.farm.book.firsts) });
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

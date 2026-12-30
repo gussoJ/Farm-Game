@@ -19,6 +19,7 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
+import { DEFAULT_LOOKS, type Look } from "../../shared/looks";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { SAVED_IN_P1 } from "../../shared/savedInP1";
@@ -463,6 +464,66 @@ test("a player who joins gets the book in the welcome, whenever that is", async 
   const [welcome] = join("ann", false).received;
 
   expect(welcome).toMatchObject({ type: "welcome", view: { book: { nights: SAVED_IN_P4.day - 1, firsts: { "gear.medic": SAVED_IN_P4.day } } } });
+});
+
+describe("looks", () => {
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9];
+  const joinIn = (who: Who, look: unknown): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, look });
+    return connection;
+  };
+  const looksTold = (connection: FakeConnection) => {
+    const [first] = connection.received;
+    return first?.type === "welcome" ? first.view.players.map(({ look }) => look) : [];
+  };
+  const looksSent = (connection: FakeConnection) => snapshots(connection).flatMap(({ players }) => (players ?? []).flatMap(({ look }) => (look ? [look] : [])));
+
+  test("a player joins in the look their browser kept, and both see it", () => {
+    const ann = joinIn("ann", SUIT);
+    const bob = join("bob");
+
+    expect(looksTold(ann)).toEqual([SUIT]);
+    // Bob's client is from before looks and sent none, so he is the blueberry farmer.
+    expect(looksTold(bob)).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+    expect(looksSent(ann)).toEqual([DEFAULT_LOOKS[1]]);
+  });
+
+  test("nobody is refused for a look: what is not in the lists becomes the seat's own", () => {
+    const ann = joinIn("ann", "an emperor");
+    const bob = joinIn("bob", [0, 99, 7, -1, 4, 3, 1, 0.5]);
+    say(ann, { type: "look", look: { crown: true } });
+    vi.advanceTimersByTime(100);
+
+    expect([ann.closedWith, bob.closedWith]).toEqual([null, null]);
+    expect(looksTold(bob)).toEqual([DEFAULT_LOOKS[0], [0, 0, 7, 0, 4, 3, 1, DEFAULT_LOOKS[1][7]]]);
+  });
+
+  test("a look changed at the mirror reaches the partner once, at any hour, and the same look again is no news", () => {
+    const ann = join("ann");
+    const bob = join("bob");
+
+    say(ann, { type: "look", look: SUIT });
+    vi.advanceTimersByTime(100);
+    say(ann, { type: "look", look: SUIT });
+    vi.advanceTimersByTime(100);
+
+    expect(looksSent(bob)).toEqual([SUIT]);
+  });
+
+  test("whoever drops out comes back in the look their browser has now", () => {
+    leave(joinIn("ann", SUIT));
+
+    expect(looksTold(join("ann"))).toEqual([DEFAULT_LOOKS[0]]);
+    expect(looksTold(joinIn("bob", SUIT))).toEqual([DEFAULT_LOOKS[0], SUIT]);
+  });
+
+  test("the farm never saves a look", () => {
+    leave(joinIn("ann", SUIT));
+
+    expect(JSON.stringify(saved.get("save"))).not.toContain(JSON.stringify(SUIT));
+    expect(JSON.stringify(saved.get("save"))).not.toContain('"look"');
+  });
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
