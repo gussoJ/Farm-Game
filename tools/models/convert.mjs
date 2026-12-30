@@ -7,11 +7,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
+import { compact } from "./compact.mjs";
 import { defense } from "./defense.mjs";
 import { extras } from "./extras.mjs";
 import { garden } from "./garden.mjs";
 import { kitchen, tools, van } from "./kits.mjs";
 import { land } from "./land.mjs";
+import { farmers } from "./wardrobe.mjs";
 import { world, worldProps } from "./world.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +44,11 @@ const kits = (models) => ({
   kind: "props",
   models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) })) })),
 });
+const worn = ({ gltf, ...piece }) => ({ ...piece, file: find(gltf) });
+const farmer = ({ skeleton, shooter, parts, ...body }) => ({
+  ...{ kind: "farmer", ...body, skeleton: find(skeleton), shooter: worn(shooter) },
+  parts: Object.entries(parts).map(([name, pieces]) => ({ name, pieces: pieces.map(worn) })),
+});
 const jobs = {
   "kitchen.glb": kits(kitchen),
   "tools.glb": kits(tools),
@@ -52,13 +59,7 @@ const jobs = {
   "extras.glb": kits(extras),
   "world.glb": { kind: "props", models: [...worldProps.map((name) => ({ name, file: find(`FBX/${name}.fbx`) })), ...kits(world).models] },
   "props.glb": { kind: "props", models: props.map((name) => ({ name, file: find(`FBX/${name}.fbx`), fruit: fruit[name] })) },
-  "farmer.glb": {
-    kind: "farmer",
-    file: find("Individual Characters/glTF/Farmer.gltf"),
-    shooter: find("Individual Characters/glTF/Swat.gltf"),
-    clips: ["Idle", "Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun_Pointing", "Gun_Shoot", "Interact", "Death", "Roll", "HitRecieve", "Kick_Right"],
-    strides: ["Run", "Run_Back", "Run_Left", "Run_Right"],
-  },
+  ...Object.fromEntries(Object.entries(farmers).map(([name, body]) => [name, farmer(body)])),
   "slug.glb": {
     kind: "slug",
     file: find("Blob/glTF/PinkBlob.gltf"),
@@ -89,7 +90,8 @@ try {
   await mkdir(output, { recursive: true });
   for (const [name, job] of Object.entries(jobs).filter(([each]) => wanted.length === 0 || wanted.includes(each))) {
     const { data, notes } = await page.evaluate((each) => window.convert(each), job);
-    const bytes = Buffer.from(data, "base64");
+    const written = Buffer.from(data, "base64");
+    const bytes = job.kind === "farmer" ? compact(written) : written;
     await writeFile(path.join(output, name), bytes);
     console.log(`${name}  ${(bytes.length / 1024).toFixed(0)} KB`);
     for (const note of notes) console.log(`  ${note}`);

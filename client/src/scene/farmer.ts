@@ -104,8 +104,8 @@ const GEAR_ITEMS: Readonly<Record<GearId, ItemKind>> = {
   ...{ light: "BootLight", grippy: "BootGrippy", muddy: "BootMuddy" },
   ...{ medic: "BeltMedic", ammo: "BeltAmmo", chef: "BeltChef", builder: "BeltBuilder" },
 };
-/** Boots sit a little below the ankle bone, and the belt a little below the hips, in meters. */
-const WORN = { boots: -0.06, belt: -0.02 } as const;
+/** Boots sit a little below the ankle bones, and the belt below where the legs begin, which is where both bodies are widest. In meters. */
+const WORN = { boots: -0.06, belt: -0.1 } as const;
 
 const UP = new Vector3(0, 1, 0);
 const side = new Vector3();
@@ -131,9 +131,8 @@ export function createFarmer(model: FarmerModel, scuff: (at: Point, kind: Kicked
     ...{ head: createOverlay(root, "Head"), arm: createOverlay(root, "LowerArmR") },
   };
   const moved = Object.values(bones);
-  const feet = ["FootL", "FootR"].flatMap((name) => root.getObjectByName(name) ?? []);
-  const hips = root.getObjectByName("Hips") ?? root;
-  const worn = { at: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
+  const [feet, thighs] = [["FootL", "FootR"], ["UpperLegL", "UpperLegR"]].map((names) => names.flatMap((name) => root.getObjectByName(name) ?? [])) as [Object3D[], Object3D[]];
+  const worn = { at: new Vector3(), bone: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
   bones.head.bone.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);
   root.rotation.order = "YXZ";
@@ -314,12 +313,15 @@ export function createFarmer(model: FarmerModel, scuff: (at: Point, kind: Kicked
     dress(items: Items, gear: Worn | undefined): void {
       if (!gear || !root.visible) return;
       root.getWorldQuaternion(worn.turn);
-      const put = (item: ItemKind, bone: Object3D, drop: number) => {
-        bone.getWorldPosition(worn.at).y += drop;
+      /** In the middle of some bones. */
+      const put = (item: ItemKind, bones: readonly Object3D[], drop: number) => {
+        worn.at.set(0, 0, 0);
+        for (const bone of bones) worn.at.addScaledVector(bone.getWorldPosition(worn.bone), 1 / bones.length);
+        worn.at.y += drop;
         items.draw(item, worn.matrix.compose(worn.at, worn.turn, worn.size));
       };
-      if (gear.boots) for (const foot of feet) put(GEAR_ITEMS[gear.boots], foot, WORN.boots);
-      if (gear.belt) put(GEAR_ITEMS[gear.belt], hips, WORN.belt);
+      if (gear.boots) for (const foot of feet) put(GEAR_ITEMS[gear.boots], [foot], WORN.boots);
+      if (gear.belt) put(GEAR_ITEMS[gear.belt], thighs, WORN.belt);
     },
     /** `source` is where food that appears in the hands came from. */
     update(state: FarmerState, source: (cooked: boolean) => Vector3, seconds: number): void {
