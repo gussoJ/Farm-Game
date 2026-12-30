@@ -1093,6 +1093,9 @@ export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 
  * message counts them in this order, so a new one goes last.
  */
 export const SKILLS = {
+  /** Most steps of a rank, and points that one step and one knack cost. */
+  steps: 4,
+  cost: { step: 1, knack: 2 },
   /** Plain numbers that grow. `step`: what each step adds or takes off, in the unit its line names. */
   ranks: {
     /** More stamina, on top of STAMINA.max. */
@@ -1155,7 +1158,63 @@ export const SKILLS = {
     /** Tiles this player waters that grow a whole day at once, each morning. */
     greenThumb: { branch: "craft", opens: 15, tiles: 1 },
   },
+  /** Points in a branch that make a farmer lean that way, and devoted to it, which takes the leaning's place; points in each of two branches that make a hybrid. */
+  leanAt: 8,
+  devotedAt: 14,
+  hybridAt: 8,
+  /** Weapons by weight, for the builds: these are heavy, and every other is light. */
+  heavy: ["mortar", "blunderbuss"],
+  /** Meters from the shooter beyond which a pest is far, and within which it is near. */
+  far: 6,
+  near: 3,
+  /**
+   * What leaning to a branch, and being devoted to it, give and cost. `damage` and its kin are shares added together, not
+   * multiplied, before weapon level, weak point and stagger count as ever; `damage` alone is for every weapon. `dodge` is meters.
+   * The others are shares of the usual that multiply: `thrown` by hits and recoil, `wallHp` of walls this player places, `ammo` from
+   * their harvest, `kickStamina` of a finishing blow, `regain` of stamina, `cookSpeed` of their pots.
+   */
+  leanings: {
+    /** Light-footed. */
+    agility: { lightDamage: 0.1, thrown: 1.25 },
+    /** Sturdy. */
+    strength: { heavyDamage: 0.1, thrown: 0.75, dodge: -0.3 },
+    /** Sharp. */
+    aim: { farDamage: 0.1, nearDamage: -0.1 },
+    /** Handy. */
+    craft: { wallHp: 1.15, ammo: 1.25, damage: -0.05 },
+  },
+  devotions: {
+    /** Dancer. */
+    agility: { lightDamage: 0.2, thrown: 1.5, kickStamina: 2 },
+    /** Tank. `hp`: health more. */
+    strength: { heavyDamage: 0.2, thrown: 0.5, hp: 10, dodge: -0.6, regain: 0.85 },
+    /** Marksman. `staggeredDamage` stands in for POISE.staggeredDamage. */
+    aim: { farDamage: 0.2, nearDamage: -0.2, staggeredDamage: 1.75 },
+    /** Homesteader. */
+    craft: { wallHp: 1.3, ammo: 1.5, cookSpeed: 1.15, damage: -0.1 },
+  },
+  hybrids: {
+    /** Meters a kicked pest is thrown, and poise that every pest it lands on loses. */
+    brawler: { branches: ["agility", "strength"], push: 2, poise: 6 },
+    /** Seconds after a dodge within which the first shot does this share more. Its own factor, not added to the builds' damage. */
+    skirmisher: { branches: ["agility", "aim"], seconds: 1, damage: 0.25 },
+    /** Stands in for WALL.repairSeconds. */
+    runner: { branches: ["agility", "craft"], repairSeconds: 0.35 },
+    /** Ticks a heavy weapon waits less between shots, on top of Quick hands. */
+    gunner: { branches: ["strength", "aim"], ticks: 1 },
+    /** Health more of walls this player places, after `wallHp`. A damaged wall can be picked up and set down again as it is. */
+    mason: { branches: ["strength", "craft"], wallHp: 25 },
+    /** Uses more of glue traps this player lays, and the share more that their shots do to a slowed pest, added to the builds' damage. */
+    snare: { branches: ["aim", "craft"], uses: 2, slowedDamage: 0.15 },
+  },
 } as const;
+/**
+ * Where skill points come from, counted from the book: one a night for the first `fullNights`, then one every `lateNights` nights;
+ * one a three-star night; one for a first of these kinds.
+ */
+export const SKILL_POINTS = { fullNights: 20, lateNights: 2, firsts: ["beaten", "elite", "held", "stage"] } as const;
+/** Money each point taken back costs: `base` and `perRound` for every round, but never more than `most`. */
+export const RESPEC = { base: 5, perRound: 1, most: 30 } as const;
 
 // --- Network ---
 /** Milliseconds between heartbeats. Incoming messages count against the free plan, so never below 5000. */
