@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 6, phase 16 (the farmer, skills and looks), being built since 2026-12-29 by two workflows side by side,** `.handoff/workflows/build-phase-16-skills.js` (branches `b16-base` to `b16-builds`) and `build-phase-16-looks.js` (`b16-parts`, `b16-look`, `b16-drop`, `b16-rare`); then `join-phase-16.js` (`b16-all`) and `finish-phase-16.js` (`b16-final`), my own checks and the release as `phase-16`. Both halves are built (2026-12-30: `b16-builds` holds the skills, `b16-rare` the looks, the dropped weapon and the rare things); the join into `b16-all` (b5af321) is finished: 3035 unit tests pass, and the band for going down holds for pairs that spend points. Next: the icons, then `finish-phase-16.js`. The next steps, with the arguments of each script, are in the newest entry of `.handoff/LOCAL.md`. On 2026-12-30 the owner switched the session back to Fable. Phase 21 is live since 2026-12-29, its patch since 2026-12-30 (`phase-21` at 79e2d2f, save version 7); how it went is under step 6. The owner has not yet said how its danger feels: that answer decides whether the gentle nights change (section 8, point 12). Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21, 2026-12-26 and 2026-12-27 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 6, phase 16 (the farmer, skills and looks), being built since 2026-12-29 by two workflows side by side,** `.handoff/workflows/build-phase-16-skills.js` (branches `b16-base` to `b16-builds`) and `build-phase-16-looks.js` (`b16-parts`, `b16-look`, `b16-drop`, `b16-rare`); then `join-phase-16.js` (`b16-all`) and `finish-phase-16.js` (`b16-final`), my own checks and the release as `phase-16`. Both halves are built (2026-12-30: `b16-builds` holds the skills, `b16-rare` the looks, the dropped weapon and the rare things); the join into `b16-all` (b5af321) is finished and checked (types, lint, 3035 unit tests, build). **Running since 2026-12-30, 15:30, on Fable:** `finish-phase-16.js` (three readers of `b16-all` with the icons on `b16-icons` beside them, then the repair on `b16-repair`, the checks on `b16-final`, a critic), and beside it `build-phase-17.js` from `b16-all` (two builders at a time: `b17-prices`, `b17-turrets`, then `b17-measure`, `b17-models`, then `b17-join`). After them: my own checks, `phase-16` moved to `b16-final`, the release; then phase 17's readers. Run ids and arguments are in the newest entry of `.handoff/LOCAL.md`. Phase 21 is live since 2026-12-29, its patch since 2026-12-30 (`phase-21` at 79e2d2f, save version 7); how it went is under step 6. The owner has not yet said how its danger feels: that answer decides whether the gentle nights change (section 8, point 12). Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21, 2026-12-26 and 2026-12-27 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
 
 ## 0. How to use this file
 
@@ -34,7 +34,7 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 
 **This machine**
 
-* It is a small Mac (8 GB). At most three agents at a time. Unit tests: `npx vitest run --maxWorkers=2`. Every browser run goes through the helper script `withbrowser.sh`, which has two slots. Never run two end-to-end runs at once. Stop every program you start, and only those.
+* It is a small Mac (8 GB). It carries about six agents at a time, no more (measured on 2026-12-29: load 40 to 116, 2 GB of swap); whole test suites go through `withtests.sh` as browsers go through `withbrowser.sh`. Unit tests: `npx vitest run --maxWorkers=2`. Every browser run goes through the helper script `withbrowser.sh`, which has two slots. Never run two end-to-end runs at once. Stop every program you start, and only those.
 * With its lid closed on battery the Mac sleeps, and agents die with "ENOTFOUND". If that happens, do not start them again in a loop: tell the owner the Mac must stay open and plugged in.
 * A usage limit can cut an agent off at any moment. So every agent commits after each finished step, and work that was cut off is checked (types, tests, a read of the diff) before anyone builds on it.
 
@@ -57,16 +57,18 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 | `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
 | `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | was live until 2026-12-21; 83610ea plus the documents |
-| `phase-4` | phases 1 to 4, and the fixes of step 4f | **live now**, 240b46e plus the documents; 1570 unit tests |
+| `phase-4` | phases 1 to 4, and the fixes of step 4f | was live until 2026-12-27; 240b46e plus the documents |
 | `p4-garden` | step 4f, the fix for the vanishing thornbushes and what its readers found | merged into `phase-4`; leave it |
 | `p4-combat`, `p4-interface`, `p4-land` | the three parts of phase 4 | finished and merged into `phase-4`; leave them |
 | `p4-models` | pictures, sounds and icons of phase 4 | merged into `phase-4`; leave it |
+| `phase-5`, `phase-21` | the releases of 2026-12-27 and 2026-12-29 (with the patch of 2026-12-30) | `phase-21` is **live now** |
+| `b16-*`, `b17-*`, `b21-patch` | the pieces of phases 16 and 17 and of phase 21's patch, each made by one builder in a worktree the app gave it | see the "Now at" line; builders start with `isolation: 'worktree'` and make their own branch |
 | `roadmap` | every document | this branch |
 | everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
 
-**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 4 with the fixes of step 4f (`phase-4` at 240b46e, since 2026-12-26).
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 21 with its patch (`phase-21` at 79e2d2f, since 2026-12-30). `docs/PROGRESS.md` always names the live commit.
 
-**Saves:** live farms are version 6. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. The versions of the later phases follow the order they are built in; `docs/ROADMAP.md` lists them. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+**Saves:** live farms are version 7 (phases 5 and 21); phase 16 makes version 8 and phase 17 version 9. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. The versions of the later phases follow the order they are built in; `docs/ROADMAP.md` lists them. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
 
 **Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
 
