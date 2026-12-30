@@ -1,4 +1,5 @@
 import type { Action } from "./actions";
+import { KNACKS, RANKS } from "./skills";
 import type { Snapshot, View } from "./snapshot";
 import {
   type Axis,
@@ -22,7 +23,7 @@ import {
   type TechId,
   type Tool,
 } from "./state";
-import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
+import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, SKILLS, TECH } from "./tuning";
 
 export type ClientMessage =
   /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
@@ -92,6 +93,9 @@ const isDish = isOneOf<DishId>(NO_DISHES);
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+/** The steps of every rank, and places in the list of knacks, each at most once. Whether the seat may have them is the rules' to say. */
+const isSteps = (value: unknown): value is readonly number[] => Array.isArray(value) && value.length === RANKS.length && value.every((steps) => isWhole(steps) && steps <= SKILLS.steps);
+const isPlaces = (value: unknown): value is readonly number[] => Array.isArray(value) && value.every((place) => isWhole(place) && place < KNACKS.length) && new Set(value).size === value.length;
 
 /** More ticks than any move lasts in a day, so `after` cannot be absurd. */
 const MOST_AFTER = 1e7;
@@ -125,7 +129,7 @@ function parseSpring(fields: Record<string, unknown>): Action | null {
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget } = fields;
+  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget, r, k } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -181,6 +185,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isGearSlot(gearSlot) && (gear === null || isGear(gear)) ? { type, gearSlot, gear } : null;
     case "makeGadget":
       return isGadget(gadget) ? { type, gadget } : null;
+    case "skills":
+      return isSteps(r) && isPlaces(k) ? { type, r, k } : null;
     default:
       return null;
   }

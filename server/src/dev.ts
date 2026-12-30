@@ -23,6 +23,8 @@ export function gearedFor(farm: Farm, day: number): Farm {
   return {
     ...farm,
     day,
+    // Skill points are counted from these.
+    book: { ...farm.book, nights: day - 1 },
     order,
     random,
     money: farm.money + 25 * day,

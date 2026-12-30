@@ -1062,8 +1062,7 @@ export interface Kit {
   readonly outfit: Outfit;
 }
 
-/** `skills` may be missing: a client's view has none until the server sends them. */
-type Seated = Omit<Kit, "bigCan"> & { readonly tech: Readonly<Record<TechId, number>>; readonly second: Kit; readonly skills?: Farm["skills"] };
+type Seated = Omit<Kit, "bigCan"> & Pick<Farm, "tech" | "second" | "skills">;
 
 /**
  * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `tech.bigCan` and the first of `skills` are that seat's. For the
@@ -1076,7 +1075,7 @@ export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
   const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit, ...(skills && { skills: [skills[1], skills[0]] }) };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, tech: swapped, second: kit, skills: [skills[1], skills[0]] };
 }
 
 /** The body of the player in this seat, on a farm turned to nobody. */

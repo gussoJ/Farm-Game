@@ -327,6 +327,11 @@ export function createHud(options: Options) {
       if (item.party) purse.shower(news.sign);
     },
 
+    /** Notes what a new message changed that comes in no event. Both views are the player's own. */
+    compare(before: View, after: View, self: Slot): void {
+      morning.compare(before, after, self);
+    },
+
     /** Runs once a frame. Everything below touches the page only where a value changed. */
     update(state: HudState): void {
       const { view, self, partner, secondsLeft, screenAt } = state;
