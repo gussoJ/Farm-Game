@@ -163,11 +163,15 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
 
   describe("Strong back, where the mortar and the blunderbuss slow the walk by HEAVY_WALK", () => {
     const light = { ...NO_OUTFIT, worn: { boots: "light" as const, belt: null } };
-    const booted = slot === 0 ? { outfit: light } : { outfit: NO_OUTFIT, second: { ...newFarm(1).second, outfit: light } };
+    /** With ammunition, or an empty weapon would be changed for the Seed Shooter. */
+    const armed = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 } };
+    const booted = slot === 0 ? { outfit: light } : { outfit: NO_OUTFIT, second: { ...armed, bigCan: 0, outfit: light } };
     /** Meters a second this seat's player goes east with this in hand. */
     const pace = (farm: Partial<Farm>, tool: Player["tool"], sprinting = false): number => {
-      const start = nightFor(slot, { x: -6, z: -4, tool, sprinting, input: { x: 1, z: 0 } }, farm);
-      return own(run(start, 0.5)).velocity.x;
+      const start = nightFor(slot, { x: -6, z: -4, tool, sprinting, input: { x: 1, z: 0 } }, { ...armed, ...farm });
+      const after = own(run(start, 0.5));
+      expect(after.tool).toBe(tool);
+      return after.velocity.x;
     };
 
     test("the walk and the sprint go on at full speed with either, and no faster than with empty hands", () => {

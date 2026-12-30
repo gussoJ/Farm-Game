@@ -11,6 +11,8 @@ const DOWN = { x: 0, z: 1 } as const;
 const UP = { x: 0, z: -1 } as const;
 
 const skills = (...knacks: KnackId[]): Pick<Farm, "skills"> => ({ skills: [{ ...EMPTY_TREE, knacks }, EMPTY_TREE] });
+/** Every weapon, with ammunition, or an empty one would be changed for the Seed Shooter. */
+const ARMED: Partial<Farm> = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 } };
 const OFFSETS = [13, 31, 47];
 const BOOTS: readonly (GearId | null)[] = [null, "light", "grippy", "muddy"];
 const wearing = (boots: GearId | null): Pick<Farm, "outfit"> => ({ outfit: { ...NO_OUTFIT, worn: { boots, belt: null } } });
@@ -35,8 +37,9 @@ describe("Run and gun, predicted at 80 ms ping with jitter", () => {
 test.each(BOOTS)("Strong back in %s boots: walking and running with a mortar in hand needs no correction at 80 ms ping with jitter", (boots) => {
   const keys: readonly Key[] = [[0, RIGHT], [700, "shift"], [1600, "unshift"], [2000, STOP]];
   for (const offset of OFFSETS) {
-    const { path, server } = play(keys, 2600, { delay: jittery, offset, from: { x: -11, z: -5 }, start: { tool: "mortar" }, farm: { ...QUIET_NIGHT, ...skills("strongBack"), ...wearing(boots) } });
+    const { path, server } = play(keys, 2600, { delay: jittery, offset, from: { x: -11, z: -5 }, start: { tool: "mortar" }, farm: { ...QUIET_NIGHT, ...ARMED, ...skills("strongBack"), ...wearing(boots) } });
 
+    expect(server.tool).toBe("mortar");
     expect(error(path)).toBeLessThan(1e-6);
     expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 9);
   }
