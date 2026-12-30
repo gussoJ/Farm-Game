@@ -69,6 +69,7 @@ type Header = Pick<
   | "fine"
   | "compost"
   | "branches"
+  | "chipped"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -145,11 +146,11 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
-  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches } = farm;
+  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, chipped } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches },
+    ...{ fine, compost, branches, chipped },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -182,7 +183,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);

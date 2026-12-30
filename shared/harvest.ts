@@ -48,9 +48,9 @@ function pickOne(world: World, slot: Slot, tile: number, note: number): World {
   const quality = qualityOf(here);
   const count = surprise === "twin" ? 2 : 1;
   const extra = (note + 1) % PICK.extraEvery === 0 ? 1 : 0;
-  // The ammo belt gets half again from every harvest of whoever wears it.
-  const belt = wears(farm, "ammo") ? GEAR_EFFECTS.ammoShare : 1;
-  const byproduct = Math.round(CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) * belt) + extra;
+  // The ammo belt gets half again from every harvest of whoever wears it, and Handy and Homesteader get more as well.
+  const more = (wears(farm, "ammo") ? GEAR_EFFECTS.ammoShare : 1) * bodyIn(farm).ammo;
+  const byproduct = Math.round(CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) * more) + extra;
   const soil = here.last === crop ? Math.max(0, here.soil - SOIL.tired) : here.soil;
   const event: GameEvent = { type: "harvested", slot, tile, crop, quality, count, extra, note, surprise };
   return {

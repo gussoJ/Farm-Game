@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { squareAt, squareCenter, tileCenter } from "../../../shared/field";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { viewOf } from "../../../shared/snapshot";
-import { type Buildable, type Farm, NO_CROPS, type Player } from "../../../shared/state";
+import { type Buildable, type Farm, NO_CROPS, type Player, type Structure } from "../../../shared/state";
 import { canPickUp, canPlace } from "../../../shared/structures";
-import { aStructure, playerIn, testWorld } from "../../../shared/testWorld";
+import { aStructure, playerIn, testWorld, treeIn, treeWith } from "../../../shared/testWorld";
 import { GRID, WALL, WELL } from "../../../shared/tuning";
 import { createHintFade, noteFor } from "./note";
 
@@ -41,6 +41,19 @@ describe("with something to build in hand", () => {
   test("warns that a damaged wall falls apart", () => {
     const structures = [aStructure({ square: free, hp: WALL.hp - 1 })];
     expect(note("wall", free, { farm: { structures } })).toMatchObject({ kind: "click", text: "Tear down the damaged wall. Nothing is left of it" });
+  });
+
+  test("measures a wall against its own most health, a shell wall's or a Handy player's", () => {
+    const with_ = (wall: Partial<Structure>) => note("wall", free, { farm: { structures: [aStructure({ square: free, ...wall })] } })?.text;
+
+    expect([with_({ shell: true, hp: 150 }), with_({ hp: 110, most: 115 })]).toEqual(Array(2).fill("Tear down the damaged wall. Nothing is left of it"));
+    expect(with_({ hp: 115, most: 115 })).toBe("Pick up the Pumpkin Wall");
+  });
+
+  test("tells a Mason that a damaged wall can be moved, and stays damaged", () => {
+    const structures = [aStructure({ square: free, hp: 40 })];
+
+    expect(note("wall", free, { farm: { structures, ...treeIn(0, treeWith({ craft: 8, strength: 8 })) } })).toMatchObject({ kind: "click", text: "Pick up the damaged wall. It stays damaged" });
   });
 
   test.each([

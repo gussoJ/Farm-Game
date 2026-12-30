@@ -1,7 +1,7 @@
 import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { squareCenter } from "../../../shared/field";
-import type { Point, Structure } from "../../../shared/state";
-import { FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, GRID, TECH, TILE_SIZE } from "../../../shared/tuning";
+import { fullHp, type Point, type Structure } from "../../../shared/state";
+import { FIELD_COLUMNS, FIELD_ROWS, GRID, TECH, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
@@ -150,7 +150,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
     turn.setFromEuler(euler.set(shake * 1.2, thing.turn, shake));
     matrix.compose(place.set(at.x + shake, 0, at.z), turn, size.set(wide, tall, wide));
     if (thing.state.shell) items.draw(shellLook({ ...thing.state, hp }), matrix);
-    else draw(wallLook(hp), matrix);
+    else draw(wallLook(hp, fullHp(thing.state)), matrix);
   }
 
   /** Rails and a small pumpkin across the gap. They grow with the younger of the two walls. */
@@ -168,7 +168,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
   /** A tray of glue: less of it with each use, and a slow glisten. */
   function drawGlue(thing: Thing): void {
     const { wide, tall } = sizeOf(thing);
-    const left = GLUE.least + (1 - GLUE.least) * (thing.state.hp / GLUE_TRAP.uses);
+    const left = GLUE.least + (1 - GLUE.least) * (thing.state.hp / fullHp(thing.state));
     items.draw("GlueTray", matrix.compose(place.set(thing.at.x, 0, thing.at.z), turn.identity(), size.set(wide, tall, wide)));
     tint.setScalar(1 + (GLUE.shine - 1) * (0.5 + 0.5 * Math.sin(clock * GLUE.rate + thing.state.id)));
     items.draw("GlueGoo", matrix.compose(place, turn.setFromEuler(euler.set(0, thing.state.id, 0)), size.set(wide * left, tall, wide * left)), tint);

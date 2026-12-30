@@ -17,6 +17,7 @@ import {
   type World,
 } from "./state";
 import { noteDelivery } from "./orders";
+import { bodyIn } from "./skills";
 import { heatPot } from "./tech";
 import { BARN, BLUEPRINT_EFFECTS, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
 
@@ -109,7 +110,8 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
       // A big pot takes the crops for a second dish of the same kind, if there are any.
       const isBig = farm.fitted.kitchen === "bigPot" && hasCropsFor(farm.crops, carrying.dish);
       const second = isBig ? spendCrops(farm, carrying.dish) : null;
-      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}) };
+      const { cookSpeed: speed } = bodyIn(farm);
+      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}), ...(speed !== 1 && { speed }) };
       const store = second ? { crops: second.crops, fine: second.fine } : {};
       return finish({ carrying: null }, { ...store, stoves: replace(farm.stoves, use.stove, pot) }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
     }

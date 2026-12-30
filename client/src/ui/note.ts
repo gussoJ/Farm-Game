@@ -1,8 +1,8 @@
 import { squareCenter, tileAt } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
-import type { Buildable, Player, Recipe, Slot, Tool } from "../../../shared/state";
-import { canBuildNow, canPickUp, canPlace, inStock } from "../../../shared/structures";
-import { PLAYER_SLOTS, WALL } from "../../../shared/tuning";
+import { type Buildable, fullHp, type Player, type Recipe, type Slot, type Tool } from "../../../shared/state";
+import { canBuildNow, canMove, canPickUp, canPlace, inStock } from "../../../shared/structures";
+import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import type { BuildSpot } from "../controls";
 import { BUILD_NAMES, countCrops } from "../names";
@@ -48,8 +48,9 @@ function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | 
   const standing = view.structures.find((each) => each.square === spot.square);
   if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
   if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, item, spot), left };
-  const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
-  return { kind: "click", text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+  const isDamaged = standing.kind === "wall" && standing.hp < fullHp(standing);
+  if (!isDamaged) return { kind: "click", text: `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+  return { kind: "click", text: canMove(view, standing) ? "Pick up the damaged wall. It stays damaged" : "Tear down the damaged wall. Nothing is left of it", left };
 }
 
 /** Crafting may take what the order needs, but not without saying so first. */

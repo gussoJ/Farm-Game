@@ -13,10 +13,10 @@ const SHELL_LOOKS = { WallWhole: "ShellWall", WallCracked: "ShellWallCracked", W
 export type ShellLook = (typeof SHELL_LOOKS)[WallLook];
 
 /** A shell wall's own three looks, measured against its own health. */
-export const shellLook = (wall: Pick<Structure, "kind" | "shell" | "hp">): ShellLook => SHELL_LOOKS[wallLook(wall.hp, fullHp(wall))];
+export const shellLook = (wall: Pick<Structure, "kind" | "shell" | "hp" | "most">): ShellLook => SHELL_LOOKS[wallLook(wall.hp, fullHp(wall))];
 
 /** How any wall looks. */
-export const lookOf = (wall: Pick<Structure, "kind" | "shell" | "hp">): WallLook | ShellLook => (wall.shell ? shellLook(wall) : wallLook(wall.hp));
+export const lookOf = (wall: Pick<Structure, "kind" | "shell" | "hp" | "most">): WallLook | ShellLook => (wall.shell ? shellLook(wall) : wallLook(wall.hp, fullHp(wall)));
 
 type Wall = Pick<Structure, "kind" | "square" | "shell">;
 

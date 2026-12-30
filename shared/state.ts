@@ -443,10 +443,19 @@ export interface Structure {
   readonly cooldown: number;
   /** A shell wall: a wall in every way, with more health. Left out means an ordinary one. */
   readonly shell?: boolean;
+  /** Most health of a wall, or most uses of a glue trap, that the build of whoever set it down made better. Left out means a plain one. */
+  readonly most?: number;
 }
 
-/** Most health of a wall: a shell wall has more. A glue trap counts its uses as health. */
-export function fullHp({ kind, shell }: Pick<Structure, "kind" | "shell">): number {
+/** A damaged wall that a Mason picked up. It waits in stock, and is set down again no better than it was. */
+export interface Chipped {
+  readonly item: "wall" | "shellWall";
+  readonly hp: number;
+}
+
+/** Most health of a wall: a shell wall has more, and so has one set down by someone built for it. A glue trap counts its uses as health. */
+export function fullHp({ kind, shell, most }: Pick<Structure, "kind" | "shell" | "most">): number {
+  if (most !== undefined) return most;
   if (kind === "glueTrap") return GLUE_TRAP.uses;
   return kind === "wall" ? (shell ? SHELL_WALL.hp : WALL.hp) : 0;
 }
@@ -468,6 +477,8 @@ export interface Pot {
   readonly servings?: number;
   /** A big pot's second dish's bonus, from its own crops. `bonus` is the first's. */
   readonly nextBonus?: number;
+  /** How fast it cooks, as a share of the usual, by the build of whoever put it on. Left out means as usual. */
+  readonly speed?: number;
 }
 
 /** What happened since the day began. Shown in the morning. */
@@ -572,6 +583,8 @@ export interface Farm {
   readonly skills: readonly [Tree, Tree];
   /** The seats whose Last stand is used up tonight, whoever sits there. Empty again at dawn. */
   readonly stood: readonly Slot[];
+  /** The damaged ones among the walls in stock (`walls` and `gadgets.shellWall` count them too), the last one picked up last. */
+  readonly chipped: readonly Chipped[];
   readonly nextId: number;
   /** Random number state, saved so the same farm always plays out the same way. */
   readonly random: number;
@@ -947,6 +960,7 @@ export const PHASE_4_START = {
 export const PHASE_16_START = {
   skills: [EMPTY_TREE, EMPTY_TREE],
   stood: [],
+  chipped: [],
 } as const satisfies Partial<Farm>;
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];

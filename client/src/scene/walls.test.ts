@@ -13,6 +13,11 @@ describe("wallLook", () => {
     const shell = (hp: number) => lookOf({ kind: "wall", shell: true, hp });
     expect([SHELL_WALL.hp, SHELL_WALL.hp * 0.6, WALL.hp * 0.6].map(shell)).toEqual(["ShellWall", "ShellWallCracked", "ShellWallBroken"]);
   });
+
+  test("a wall that stands with more health is measured against that", () => {
+    const strong = (hp: number) => lookOf({ kind: "wall", hp, most: 150 });
+    expect([150, 90, 40].map(strong)).toEqual(["WallWhole", "WallCracked", "WallBroken"]);
+  });
 });
 
 describe("wallJoins", () => {

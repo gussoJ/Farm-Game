@@ -6,7 +6,7 @@ import { squareAt } from "./field";
 import { hurtPlayers } from "./past";
 import { type Body, bodyOf, EMPTY_TREE, isHeavy, type Tree } from "./skills";
 import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, type Slot, type Slug, type Weapon, type World } from "./state";
-import { aSlug, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeWith } from "./testWorld";
+import { aSlug, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
 import { BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, ROLL, SHOOTER, STAMINA, TICK_HZ, TURRET } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
@@ -16,8 +16,6 @@ const HOLD = { type: "interact", down: true, tile: null, dish: null } as const;
 const LEANING = 8;
 const DEVOTED = 14;
 const bodyWith = (tree: Tree): Body => bodyOf(NO_OUTFIT, tree);
-/** The farm's trees with this one in one seat, and none in the other. */
-const treeIn = (slot: Slot, tree: Tree): Pick<Farm, "skills"> => ({ skills: slot === 0 ? [tree, EMPTY_TREE] : [EMPTY_TREE, tree] });
 /** One seat's player as told, and the partner out of the way, in a night that brings nobody. */
 const nightFor = (slot: Slot, player: Partial<Player>, farm: Partial<Farm>): World =>
   testWorld({ farm: { ...QUIET_NIGHT, ...farm }, ...(slot === 0 ? { one: player, two: FAR } : { one: FAR, two: player }) });

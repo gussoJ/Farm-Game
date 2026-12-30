@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_LAND, NO_OUTFIT, type Outfit } from "../../shared/state";
-import { aSlug, aStructure, bareFarm, playerIn, testWorld } from "../../shared/testWorld";
+import { aSlug, aStructure, bareFarm, playerIn, testWorld, treeIn, treeWith } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
 import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, FINISH, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_BRINGS } from "./ui/does";
@@ -27,6 +27,13 @@ describe("next to a damaged wall", () => {
     const mender = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, mender: 4 } };
 
     expect(atWall(WALL.hp - 30, 47, nextToIt, { skills: [mender, EMPTY_TREE] })?.text).toBe("Mend the wall for 2 pumpkin seeds");
+  });
+
+  test("counts up to the wall's own most health, and a Runner's shorter mend", () => {
+    const strong = { structures: [aStructure({ square, hp: 100, most: 130 })] };
+    const world = testWorld({ farm: { phase: "night", ...strong, ...treeIn(0, treeWith({ agility: 8, craft: 8 }, ["mender"])), byproducts: { ...NO_CROPS, pumpkin: 9 } }, one: { ...nextToIt, repairing: { wall: 3, seconds: 0.175 } } });
+
+    expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")).toMatchObject({ text: "Mend the wall for 3 pumpkin seeds", progress: 0.5 });
   });
 
   test("says what is missing when there are none", () => {

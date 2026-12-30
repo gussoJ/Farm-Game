@@ -1,6 +1,6 @@
 import { stepWorld } from "./simulation";
 import { type Branch, BRANCHES, EMPTY_TREE, KNACKS, type RankId, RANKS, type Tree } from "./skills";
-import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
+import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slot, type Slug, type Structure, type World } from "./state";
 import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SKILLS, SLUG, TICK_HZ, WALL } from "./tuning";
 
 /** A farm with nothing planted and nothing lying about, so tests only meet the crops and finds they put there. */
@@ -57,6 +57,9 @@ export function treeWith(points: Partial<Record<Branch, number>>, without: reado
     return { ranks: { ...sum.ranks, ...Object.fromEntries(steps) }, knacks: [...sum.knacks, ...knacks] };
   }, EMPTY_TREE);
 }
+
+/** The farm's trees with this one in one seat, and none in the other. */
+export const treeIn = (slot: Slot, tree: Tree): Pick<Farm, "skills"> => ({ skills: slot === 0 ? [tree, EMPTY_TREE] : [EMPTY_TREE, tree] });
 
 /** The builds of docs/SKILLS.md, section 6, which the owner named. */
 export const PLANNED = {

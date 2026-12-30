@@ -230,6 +230,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
+    "more damaged walls in stock than walls": (["wall", "shellWall"] as const).every((item) => farm.chipped.filter((each) => each.item === item).length <= inStock(farm, item)) && farm.chipped.every(({ hp }) => hp > 0),
     "a player has odd health, breath or water": players.every(({ slot, hp, stamina, water }) => {
       const body = bodyOfSeat(farm, slot);
       return hp >= 0 && hp <= body.hp && stamina >= 0 && stamina <= body.stamina && water >= 0 && water <= canSize(seatFarm(farm, slot));
@@ -307,17 +308,20 @@ const randomTree = (dice: Dice): Tree => ({
   knacks: KNACKS.filter(() => dice.chance(0.5)),
 });
 
-/** Walls scattered over the farm for Vault to go over, clear of where players start. */
+/** Walls scattered over the farm for Vault to go over, clear of where players start. Every second one is damaged, for a Mason to move. */
 function scatteredWalls(dice: Dice, { land }: Farm): readonly Structure[] {
   const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE, land) && Math.hypot(squareCenter(square).x, squareCenter(square).z - SPAWN_Z) > 3);
-  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: WALL.hp, cooldown: 0 }));
+  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
 }
 
-/** What the knacks did in this tick, by names no event has. */
+/** What the knacks and builds did in this tick, by names no event has. */
 function knacksSeen({ farm, players, events }: World): readonly string[] {
   const seen: Readonly<Record<string, boolean>> = {
     vaulted: players.some((each) => each.roll > 0 && isOnWall(each, farm)),
     shoved: events.some((event) => event.type === "hit" && event.damage === 0),
+    strongWall: farm.structures.some(({ most }) => most !== undefined),
+    movedDamaged: farm.chipped.length > 0,
+    limber: players.some((each) => each.limber > 0),
   };
   return Object.keys(seen).filter((name) => seen[name]);
 }
@@ -422,7 +426,7 @@ test("a dozen farms whose players have ranks and knacks survive it too: nobody h
   const seen = new Set(Array.from({ length: 12 }, (_, index) => [...play(index + 1, true).seen]).flat());
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
-  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved"]));
+  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

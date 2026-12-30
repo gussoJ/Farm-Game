@@ -33,11 +33,11 @@ export function canSize({ tech }: Owned): number {
 }
 
 /**
- * A pot after more time on the stove. The Quick Stove makes the time until done pass faster, and nothing after it,
- * so COOK_SECONDS means "done" on every stove.
+ * A pot after more time on the stove. The Quick Stove and a Homesteader's hand make the time until done pass faster, and
+ * nothing after it, so COOK_SECONDS means "done" on every stove.
  */
 export function heatPot(pot: Pot, seconds: number, { tech }: Owned): Pot {
-  const speed = tech.quickStove > 0 ? QUICK_STOVE_SPEED : 1;
+  const speed = (tech.quickStove > 0 ? QUICK_STOVE_SPEED : 1) * (pot.speed ?? 1);
   const untilDone = Math.max(0, COOK_SECONDS - pot.seconds) / speed;
   const cooked = seconds <= untilDone ? seconds * speed : untilDone * speed + seconds - untilDone;
   return { ...pot, seconds: pot.seconds + cooked };
