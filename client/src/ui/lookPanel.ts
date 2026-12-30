@@ -1,10 +1,11 @@
-import type { Firsts } from "../../../shared/book";
-import { type Body, bodyIn, type Choice, type Look, LOOKS, type Part } from "../../../shared/looks";
+import { type Body, bodyIn, type Choice, extraOf, type Look, LOOKS, type Opened, type Part } from "../../../shared/looks";
 import { LOOK_COLORS } from "../art/palette";
 import { setText } from "./elements";
-import { inBody, nextOpen, withPlace } from "./lookChoice";
+import { hasChoice, inBody, nextOpen, withPlace } from "./lookChoice";
 
-type Pieces = "heads" | "tops" | "trousers";
+type Pieces = "heads" | "tops" | "trousers" | "extras";
+/** The rows of a list for whoever has this look. An extra goes on both bodies. */
+const rowsFor = (pieces: Pieces, look: Look): readonly Part[] => (pieces === "extras" ? LOOKS.extras : bodyIn(look)[pieces]);
 
 /** What the panel offers from top to bottom: the place each has in a look, and the list it comes from. */
 const ROWS = [
@@ -15,11 +16,12 @@ const ROWS = [
   { place: 6, label: "Top color", colors: LOOKS.topColors },
   { place: 3, label: "Trousers", pieces: "trousers" },
   { place: 7, label: "Trousers color", colors: LOOKS.trousersColors },
+  { place: 8, label: "Extra", pieces: "extras" },
 ] as const satisfies readonly ({ readonly place: number; readonly label: string } & ({ readonly pieces: Pieces } | { readonly colors: readonly Choice[] }))[];
 
 interface Control {
   readonly element: HTMLElement;
-  readonly show: (look: Look, firsts: Firsts) => void;
+  readonly show: (look: Look, opened: Opened) => void;
 }
 
 function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className: string, ...inside: readonly (Node | string)[]): HTMLElementTagNameMap[Tag] {
@@ -72,16 +74,16 @@ function arrow(label: string, step: 1 | -1): HTMLButtonElement {
   return button;
 }
 
-/** One piece at a time, with its name between two arrows. */
+/** One piece at a time, with its name between two arrows. Its whole row is gone while there is nothing to choose. */
 function stepper(label: string, rowsOf: (look: Look) => readonly Part[], place: number, onStep: (value: number) => void): Control {
   const name = make("output", "piece");
   const [back, on] = [arrow(`Last ${label.toLowerCase()}`, -1), arrow(`Next ${label.toLowerCase()}`, 1)];
   const element = make("div", "stepper", back, name, on);
   element.role = "group";
   element.ariaLabel = label;
-  let shown: { readonly look: Look; readonly firsts: Firsts } | null = null;
+  let shown: { readonly look: Look; readonly opened: Opened } | null = null;
   const go = (step: 1 | -1) => {
-    if (shown) onStep(nextOpen(rowsOf(shown.look), shown.look[place] ?? 0, step, shown.firsts));
+    if (shown) onStep(nextOpen(rowsOf(shown.look), shown.look[place] ?? 0, step, shown.opened));
   };
   back.addEventListener("click", () => {
     go(-1);
@@ -91,9 +93,10 @@ function stepper(label: string, rowsOf: (look: Look) => readonly Part[], place: 
   });
   return {
     element,
-    show(look, firsts) {
-      shown = { look, firsts };
+    show(look, opened) {
+      shown = { look, opened };
       setText(name, rowsOf(look)[look[place] ?? 0]?.name ?? "");
+      if (element.parentElement) element.parentElement.hidden = !hasChoice(rowsOf(look), opened);
     },
   };
 }
@@ -112,7 +115,8 @@ function swatches(label: string, colors: readonly Choice[], place: number, onPic
 /** The pieces a look is made of, in words, for whoever cannot see the glass. */
 export function lookWords(look: Look): string {
   const { heads, tops, trousers }: Body = bodyIn(look);
-  return [heads[look[1]], tops[look[2]], trousers[look[3]]].map((part) => part?.name ?? "").join(", ");
+  const extra = extraOf(look) === null ? [] : [LOOKS.extras[look[8]]];
+  return [heads[look[1]], tops[look[2]], trousers[look[3]], ...extra].map((part) => part?.name ?? "").join(", ");
 }
 
 /** A mirror's glass and everything one can change in it: the same on the title and at the notice board. `onChange` hears every look as it is chosen. */
@@ -124,13 +128,13 @@ export function createLookPanel(root: HTMLElement, onChange: (look: Look) => voi
     glass.height = Math.round(glass.clientHeight * devicePixelRatio);
   }).observe(glass);
   let look: Look | null = null;
-  let firsts: Firsts = {};
+  let opened: Opened = {};
   /** What each body wore last, so trying the other one on loses nothing. */
   const last = new Map<number, Look>();
 
   const change = (next: (now: Look) => Look) => {
     if (!look) return;
-    show(next(look), firsts);
+    show(next(look), opened);
     onChange(look);
   };
   const body = radios("Body", LOOKS.bodies, (button, { name }) => { setText(button, name); }, (value) => {
@@ -140,7 +144,7 @@ export function createLookPanel(root: HTMLElement, onChange: (look: Look) => voi
     const pick = (value: number) => {
       change((now) => withPlace(now, row.place, value));
     };
-    return "pieces" in row ? stepper(row.label, (now) => bodyIn(now)[row.pieces], row.place, pick) : swatches(row.label, row.colors, row.place, pick);
+    return "pieces" in row ? stepper(row.label, (now) => rowsFor(row.pieces, now), row.place, pick) : swatches(row.label, row.colors, row.place, pick);
   });
   const rows = controls.map(({ element }, index) => {
     const { label } = ROWS[index] ?? { label: "" };
@@ -152,12 +156,12 @@ export function createLookPanel(root: HTMLElement, onChange: (look: Look) => voi
   body.element.classList.add("bodies");
   root.replaceChildren(make("div", "look", make("div", "glass-side", make("div", "frame", glass), body.element), make("div", "rows", ...rows)));
 
-  function show(next: Look, open: Firsts): void {
+  function show(next: Look, here: Opened): void {
     look = next;
-    firsts = open;
+    opened = here;
     last.set(next[0], next);
     body.show(next[0]);
-    for (const each of controls) each.show(next, open);
+    for (const each of controls) each.show(next, here);
     glass.ariaLabel = `Your farmer: ${lookWords(next)}`;
   }
   return { glass, show };

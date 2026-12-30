@@ -88,7 +88,7 @@ function cornersOf(triangles, normalOf) {
 }
 
 /** Joins pieces into one small geometry with a group for each color. Points are whole numbers and shared by all colors. */
-function pack(pieces) {
+export function pack(pieces) {
   const found = new Map();
   const [position, skinIndex, skinWeight] = [[], [], []];
   const colors = new Map();

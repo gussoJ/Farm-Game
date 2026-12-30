@@ -134,7 +134,7 @@ export function createFarmer(model: FarmerModel, scuff: (at: Point, kind: Kicked
     ...{ head: createOverlay(root, "Head"), arm: createOverlay(root, "LowerArmR") },
   };
   const moved = Object.values(bones);
-  const [feet, thighs] = [["FootL", "FootR"], ["UpperLegL", "UpperLegR"]].map((names) => names.flatMap((name) => root.getObjectByName(name) ?? [])) as [Object3D[], Object3D[]];
+  const [feet, thighs] = [model.hasLeftFoot ? ["FootL", "FootR"] : ["FootR"], ["UpperLegL", "UpperLegR"]].map((names) => names.flatMap((name) => root.getObjectByName(name) ?? [])) as [Object3D[], Object3D[]];
   const worn = { at: new Vector3(), bone: new Vector3(), turn: new Quaternion(), size: new Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE), matrix: new Matrix4() };
   bones.head.bone.scale.setScalar(HEAD_SCALE);
   root.scale.setScalar(BODY_SCALE);

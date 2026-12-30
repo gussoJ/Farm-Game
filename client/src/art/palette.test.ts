@@ -26,7 +26,7 @@ test("every color a player can choose paints its own part and no other", () => {
 
 test("a straw hat never has the color of its own band", () => {
   LOOKS.topColors.forEach((_, row) => {
-    const look: Look = [0, 0, 0, 0, 1, 0, row, 6];
+    const look: Look = [0, 0, 0, 0, 1, 0, row, 6, 0];
     expect(farmerColor("Hat", look)).not.toBe(farmerColor("Band", look));
   });
 });

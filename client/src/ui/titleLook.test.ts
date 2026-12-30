@@ -8,10 +8,17 @@ test("before anybody chose, the title shows today's two farmers, the player's ow
 });
 
 test("the player's own farmer wears the look the browser kept", () => {
-  const suit: Look = [0, 7, 7, 7, 4, 3, 1, 9];
+  const suit: Look = [0, 7, 7, 7, 4, 3, 1, 9, 0];
 
   expect(titleLooks(suit, 0)).toEqual({ 0: suit, 1: DEFAULT_LOOKS[1] });
   expect(titleLooks("nonsense", 0)[0]).toEqual(DEFAULT_LOOKS[0]);
+});
+
+test("a rare thing shows on the title only for a farm where this player found it", () => {
+  const horned: Look = [0, 7, 7, 7, 4, 3, 1, 9, 1];
+
+  expect(titleLooks(horned, 0, ["unicornHorn"])[0]).toEqual(horned);
+  expect(titleLooks(horned, 0)[0]).toEqual([0, 7, 7, 7, 4, 3, 1, 9, 0]);
 });
 
 test("the farmer beside them never looks like them", () => {

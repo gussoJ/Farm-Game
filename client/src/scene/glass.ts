@@ -47,8 +47,9 @@ export function createGlass(models: Models) {
     scene,
     eye,
     /** `shape` is the glass's width over its height. */
-    update(look: Look, shape: number, isCalm: boolean, seconds: number): void {
+    update(chosen: Look, shape: number, isCalm: boolean, seconds: number): void {
       clock += seconds;
+      const look = models.wearable(chosen);
       if (String(look) !== worn) {
         worn = String(look);
         farmer?.dispose();

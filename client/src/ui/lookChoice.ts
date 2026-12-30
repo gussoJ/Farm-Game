@@ -1,6 +1,5 @@
 // What the choices at the mirror and on the title do to a look. Pure: the panel only shows it.
-import type { Firsts } from "../../../shared/book";
-import { bodyIn, isOpen, type Look, LOOKS, type Part } from "../../../shared/looks";
+import { bodyIn, isOpen, type Look, LOOKS, type Opened, type Part } from "../../../shared/looks";
 
 /** A look with one of its numbers changed. */
 export function withPlace(look: Look, place: number, value: number): Look {
@@ -25,8 +24,22 @@ export function inBody(look: Look, body: number, before: Look | null): Look {
   return [body, sameIn(heads, from.heads[look[1]]), sameIn(tops, from.tops[look[2]]), sameIn(trousers, from.trousers[look[3]]), ...colors];
 }
 
-/** The next row that is open on this farm, `step` 1 or -1 along, round the end if need be. */
-export function nextOpen(rows: readonly Part[], from: number, step: 1 | -1, firsts: Firsts): number {
+/**
+ * What the browser goes on keeping of a look chosen where not everything is open. `wished` is what it kept until now, `came` what this
+ * farm made of that, and `tried` what is worn now: only what was changed here is new, so a find from home is not lost to a new color.
+ */
+export function keptLook(wished: Look, came: Look, tried: Look): Look {
+  // The numbers of clothes mean other things on the other body.
+  const isOtherBody = tried[0] !== wished[0];
+  const next: readonly number[] = tried.map((value, place) => (value !== came[place] || (isOtherBody && place < 4) ? value : (wished[place] ?? value)));
+  return next as Look;
+}
+
+/** Whether there is more than one to choose from: before anything small was found, "Nothing" stands alone. */
+export const hasChoice = (rows: readonly Part[], opened: Opened): boolean => rows.filter((row) => isOpen(row, opened)).length > 1;
+
+/** The next row that is open here, `step` 1 or -1 along, round the end if need be. */
+export function nextOpen(rows: readonly Part[], from: number, step: 1 | -1, opened: Opened): number {
   const along = Array.from({ length: rows.length }, (_, index) => (from + step * (index + 1) + rows.length * 2) % rows.length);
-  return along.find((place) => rows[place] && isOpen(rows[place], firsts)) ?? from;
+  return along.find((place) => rows[place] && isOpen(rows[place], opened)) ?? from;
 }

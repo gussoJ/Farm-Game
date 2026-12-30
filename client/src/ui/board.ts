@@ -288,7 +288,7 @@ export function createBoard(signal: AbortSignal, atMirror: MirrorSide) {
       focus.giveBack();
     }
     // Also as the board closes: that is when the mirror hands over the look.
-    mirror.update(reading === "post" && page === "mirror-tab", view.phase, self, view.book.firsts);
+    mirror.update(reading === "post" && page === "mirror-tab", view.phase, self, { firsts: view.book.firsts, found: view.found });
     if (!reading) return;
     if (page === "book-tab") drawBook(view);
     else if (page === "today-tab") drawPanel(view, secondsLeft, notices);

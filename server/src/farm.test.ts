@@ -487,7 +487,7 @@ test("a player who joins gets the book in the welcome, whenever that is", async 
 });
 
 describe("looks", () => {
-  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9];
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9, 0];
   const joinIn = (who: Who, look: unknown): FakeConnection => {
     const connection = connect();
     say(connection, { type: "join", token: tokenOf(who), name: who, create: true, look });
@@ -516,7 +516,7 @@ describe("looks", () => {
     vi.advanceTimersByTime(100);
 
     expect([ann.closedWith, bob.closedWith]).toEqual([null, null]);
-    expect(looksTold(bob)).toEqual([DEFAULT_LOOKS[0], [0, 0, 7, 0, 4, 3, 1, DEFAULT_LOOKS[1][7]]]);
+    expect(looksTold(bob)).toEqual([DEFAULT_LOOKS[0], [0, 0, 7, 0, 4, 3, 1, DEFAULT_LOOKS[1][7], 0]]);
   });
 
   test("a look changed at the mirror reaches the partner once, at any hour, and the same look again is no news", () => {
@@ -536,6 +536,19 @@ describe("looks", () => {
 
     expect(looksTold(join("ann"))).toEqual([DEFAULT_LOOKS[0]]);
     expect(looksTold(joinIn("bob", SUIT))).toEqual([DEFAULT_LOOKS[0], SUIT]);
+  });
+
+  test("a rare thing is worn by the seat that found it, from a saved farm on, and the partner who sends the same is given none", async () => {
+    const fresh = newFarm(1);
+    saved.set("save", { farm: { ...fresh, second: { ...fresh.second, found: ["unicornHorn"] } }, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+    farm = await boot();
+    const horned: Look = [0, 7, 7, 7, 4, 3, 1, 9, 1];
+
+    joinIn("ann", horned);
+    const bob = joinIn("bob", horned);
+
+    expect(looksTold(bob)).toEqual([SUIT, horned]);
+    expect(bob.received[0]).toMatchObject({ view: { found: [], second: { found: ["unicornHorn"] } } });
   });
 
   test("the farm never saves a look", () => {

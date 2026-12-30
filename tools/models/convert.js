@@ -6,6 +6,7 @@ import { shapeBeetle } from "./beetle.js";
 import { farmer } from "./farmer.js";
 import { magpieColor, shapeMagpie } from "./magpie.js";
 import { loadGltf, meshesIn, named, partsOf, pickClips, piece } from "./pieces.js";
+import { rare } from "./rare.js";
 import { shapeSlug } from "./slug.js";
 import { shapeSpitter } from "./spitter.js";
 import { toyPieces } from "./toy.js";
@@ -155,6 +156,7 @@ async function build(job) {
   if (job.kind === "spitter") return spitter(job);
   if (job.kind === "beetle") return beetle(job);
   if (job.kind === "farmer") return farmer(job);
+  if (job.kind === "rare") return rare(job);
   if (job.kind === "slug") return slug(job);
   if (job.kind === "crow") return crow(job);
   if (job.kind === "magpie") return magpie(job);

@@ -84,7 +84,7 @@ function openTitle(canvas: HTMLCanvasElement, scene: GameScene, audio: GameAudio
     closeScreens();
     settingsScreen.setFarm(null);
     scene.enterTitle();
-    titleLook.refresh();
+    titleLook.refresh(farm);
     onTitle = true;
     last = performance.now();
     requestAnimationFrame(drawTitle);

@@ -73,6 +73,12 @@
   margin-top: 6px;
 }
 
+/* How many rare things this player has found: under everything one can choose, since it is where the rest of it comes from. */
+#mirror-rare {
+  margin-top: 10px;
+  text-align: center;
+}
+
 .stepper {
   display: grid;
   grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem;

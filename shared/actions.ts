@@ -295,7 +295,7 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
     case "look":
-      return changePlayer(world, player, { look: cleanLook(action.look, slot, world.farm.book.firsts) });
+      return changePlayer(world, player, { look: cleanLook(action.look, slot, { firsts: world.farm.book.firsts, found: world.farm.found }) });
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

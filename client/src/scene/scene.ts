@@ -289,7 +289,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
   const worn: Record<Slot, Look> = { ...DEFAULT_LOOKS };
   /** Puts other clothes, or another body, on a farmer, who stays where they are. Costs a few milliseconds, so only when the look changed. */
-  function wear(slot: Slot, look: Look): void {
+  function wear(slot: Slot, wanted: Look): void {
+    const look = models.wearable(wanted);
     if (look === worn[slot] || String(look) === String(worn[slot])) return;
     worn[slot] = look;
     const before = farmers[slot];

@@ -76,6 +76,13 @@ const jobs = {
   "spitter.glb": { kind: "spitter", file: find("Big/glTF/Frog.gltf"), clips: ["Idle", "Walk", "Duck", "Punch", "HitReact", "Death"] },
   // Last, because a slug and a crow sit on some of them.
   ...Object.fromEntries(Object.entries(farmers).map(([name, body]) => [name, farmer(body)])),
+  // After the farmers, whose measures it takes and whose bones it hangs on. `bust` is how high a bikini sits.
+  "rare.glb": {
+    kind: "rare",
+    bodies: [{ id: "man", file: path.join(output, "farmer.glb"), bust: 1.36 }, { id: "woman", file: path.join(output, "farmwoman.glb"), bust: 1.355 }],
+    crow: path.join(output, "crow.glb"),
+    wings: { triangles: 330, size: 0.9, lean: -48, raise: 34 },
+  },
 };
 
 const wanted = process.argv.slice(3);

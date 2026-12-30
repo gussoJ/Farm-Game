@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DEFAULT_LOOKS, type Look } from "../../shared/looks";
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
-import { viewOf } from "../../shared/snapshot";
+import { diff, viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
 import { aBeetle, aCrow, aSlug, aSpitter, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { FARM_HALF_SIZE, QUIET_LIMIT_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
@@ -80,11 +80,11 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
 }
 
 describe("looks", () => {
-  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9];
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9, 0];
   const kept = new Map<string, string>();
   beforeEach(() => {
     kept.clear();
-    vi.stubGlobal("localStorage", { setItem: (key: string, value: string) => kept.set(key, value) });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
   });
   const looksIn = (frame: Parameters<GameScene["render"]>[0] | undefined) => frame?.actors.map(({ look }) => look);
 
@@ -100,10 +100,11 @@ describe("looks", () => {
 
   test("a look tried on shows at once and is kept, and goes to the server only when chosen", () => {
     const { frame, frames, sent } = play();
-    hud.atMirror?.onTry(SUIT);
+    const horned: Look = [0, 7, 7, 7, 4, 3, 1, 9, 1];
+    hud.atMirror?.onTry(SUIT, horned);
     frames(32);
     expect(looksIn(frame())).toEqual([SUIT, DEFAULT_LOOKS[1]]);
-    expect(kept.get("farm-look")).toBe(JSON.stringify(SUIT));
+    expect(kept.get("farm-look")).toBe(JSON.stringify(horned));
     expect(sent().some(({ type }) => type === "look")).toBe(false);
 
     hud.atMirror?.onWear(SUIT);
@@ -113,11 +114,22 @@ describe("looks", () => {
 
   test("the server's next word on the look counts more than what was tried on", () => {
     const { hear, frame, frames } = play();
-    hud.atMirror?.onTry(SUIT);
+    hud.atMirror?.onTry(SUIT, SUIT);
     hear({ type: "snapshot", tick: 1, players: [{ slot: 0, look: DEFAULT_LOOKS[1] }] });
     frames(32);
 
     expect(looksIn(frame())?.[0]).toEqual(DEFAULT_LOOKS[1]);
+  });
+
+  test("what this seat finds is kept under the farm's code, for the title", () => {
+    const { hear, frames } = play();
+    expect(kept.has("farm-found")).toBe(false);
+    const { header } = diff(testWorld(), { ...testWorld(), farm: { ...testWorld().farm, found: ["plunger"], day: 9 } }, 1) ?? {};
+
+    hear({ type: "snapshot", tick: 1, ...(header && { header }) });
+    frames(32);
+
+    expect(Object.values(JSON.parse(kept.get("farm-found") ?? "{}") as object)).toEqual([["plunger"]]);
   });
 
   test("on a server from before looks both are today's farmers", () => {

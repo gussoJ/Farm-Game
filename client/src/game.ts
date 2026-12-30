@@ -11,7 +11,7 @@ import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
-import { saveLook } from "./identity";
+import { foundAt, rememberFound, saveLook } from "./identity";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
@@ -94,6 +94,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   let started = false;
   let partnerBefore: Player | undefined;
   let toolBefore: Tool | null = null;
+  /** The rare things last heard of, as text. */
+  let foundBefore: string | null = null;
   /** Tried on at the mirror, and shown over the look the server last told until it tells another. */
   let tried: { readonly look: Look; readonly over: Look | undefined } | null = null;
   /** When a dodge was last refused for want of stamina. */
@@ -216,9 +218,9 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
         act({ type: "makeGadget", gadget });
       },
       atMirror: {
-        onTry: (look) => {
+        onTry: (look, kept) => {
           // Kept at once, so even a connection lost at the mirror brings it along on joining again.
-          saveLook(look);
+          saveLook(kept);
           tried = { look, over: client.self()?.look };
         },
         onWear: (look) => {
@@ -238,8 +240,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     else if (!partnerBefore?.ready && now?.ready) audio.ui("ready");
   }
 
+  /** Keeps what this player's own seat has found here, so the title can offer it when this farm's code is typed. */
+  function keepFound(found: NonNullable<View["found"]>): void {
+    if (String(found) === foundBefore) return;
+    foundBefore = String(found);
+    if (String(foundAt(code)) !== foundBefore) rememberFound(code, found);
+  }
+
   function receive(view: View, joined: boolean): void {
     const now = performance.now();
+    keepFound(view.found ?? []);
     const self = client.self();
     const partner = client.partner();
     if (joined) {

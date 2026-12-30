@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { AnimationMixer, Bone, type BufferGeometry, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { beforeAll, expect, test } from "vitest";
-import { DEFAULT_LOOKS, type Look, LOOKS } from "../../../shared/looks";
+import { type Body, DEFAULT_LOOKS, type Look, LOOKS } from "../../../shared/looks";
 import { type FarmerBody, faceNormals, farmerOf, piecesOf, readBody } from "./farmerParts";
 import { farmerColor } from "./palette";
 
@@ -36,9 +36,12 @@ test("two triangles around the same corner are one face with one normal, and oth
   for (const normals of [face, apart]) expect(new Vector3().fromArray(normals).length()).toBeCloseTo(1, 5);
 });
 
+/** The rows cut from the packs. The rare ones have a file and tests of their own: rareParts.test.ts. */
+const cutFor = ({ heads, tops, trousers }: Body) => Object.entries({ head: heads, top: tops, trousers }).map(([list, rows]) => [list, rows.filter(({ rare }) => !rare)] as const);
+
 test("every row of every list is a part of its body's file, in colors the palette knows", () => {
-  LOOKS.bodies.forEach(({ heads, tops, trousers }, index) => {
-    for (const [list, rows] of Object.entries({ head: heads, top: tops, trousers })) {
+  LOOKS.bodies.forEach((body, index) => {
+    for (const [list, rows] of cutFor(body)) {
       for (const { id } of rows) {
         const pieces = bodies[index]?.pieces(`${list}-${id}`) ?? [];
         expect(pieces.length, `${list}-${id}`).toBeGreaterThan(0);
@@ -49,8 +52,8 @@ test("every row of every list is a part of its body's file, in colors the palett
 });
 
 test("no look is heavier than the plan allows, and both bodies fit its budget", () => {
-  const most = LOOKS.bodies.map(({ heads, tops, trousers }, index) => {
-    const heaviest = Object.entries({ head: heads, top: tops, trousers }).map(([list, rows]) =>
+  const most = LOOKS.bodies.map((body, index) => {
+    const heaviest = cutFor(body).map(([list, rows]) =>
       Math.max(...rows.map(({ id }) => (bodies[index]?.pieces(`${list}-${id}`) ?? []).reduce((sum, { geometry }) => sum + trianglesOf(geometry), 0))),
     );
     return heaviest.reduce((sum, each) => sum + each, 0);
@@ -70,12 +73,12 @@ test("both bodies have the same bones and the same clips, as long as each other,
 });
 
 test("a farmer is one mesh with everything it wears, whose points are wholly shared out among its bones", () => {
-  const looks: readonly Look[] = [DEFAULT_LOOKS[0], [1, 7, 6, 5, 4, 3, 2, 1]];
+  const looks: readonly Look[] = [DEFAULT_LOOKS[0], [1, 7, 6, 5, 4, 3, 2, 1, 0]];
   for (const look of looks) {
     const body = bodies[look[0]];
     if (!body) throw new Error("A body is missing");
 
-    const farmer = farmerOf(bodies, look);
+    const farmer = farmerOf({ bodies }, look);
 
     expect(trianglesOf(farmer.body.geometry)).toBe(piecesOf(body, look).reduce((sum, { geometry }) => sum + trianglesOf(geometry), 0));
     const { skinWeight, skinIndex } = farmer.body.geometry.attributes;
@@ -87,7 +90,7 @@ test("a farmer is one mesh with everything it wears, whose points are wholly sha
 });
 
 test("a new farmer has bones of its own, so two can wear one look and move apart", () => {
-  const [one, other] = [farmerOf(bodies, DEFAULT_LOOKS[0]), farmerOf(bodies, DEFAULT_LOOKS[0])];
+  const [one, other] = [farmerOf({ bodies }, DEFAULT_LOOKS[0]), farmerOf({ bodies }, DEFAULT_LOOKS[0])];
   const run = one.clips.find(({ name }) => name === "Run");
   if (!run) throw new Error("No clip called Run");
   const mixer = new AnimationMixer(one.root);

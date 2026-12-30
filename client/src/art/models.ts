@@ -1,9 +1,10 @@
 import { type AnimationClip, type BufferGeometry, Float32BufferAttribute, Mesh, type Object3D, SkinnedMesh } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Look } from "../../../shared/looks";
-import { type FarmerModel, farmerOf, readBody } from "./farmerParts";
+import { type Look, needsRare, plainLook } from "../../../shared/looks";
+import { type FarmerModel, farmerOf, readBody, readRare } from "./farmerParts";
 import { propColor } from "./palette";
+import type { RareShapes } from "./rareParts";
 import { paint } from "./toon";
 
 export interface AnimatedModel {
@@ -16,6 +17,8 @@ export interface Models {
   readonly prop: (name: string) => BufferGeometry;
   /** A new farmer for a look, merged and painted. `dyes` paints pieces in colors no player can choose. */
   readonly farmerOf: (look: Look, dyes?: Readonly<Record<string, number>>) => FarmerModel;
+  /** The look as it can be drawn now: without its rare things until their file is here, which is fetched the first time one is asked for. */
+  readonly wearable: (look: Look) => Look;
   readonly slug: AnimatedModel;
   readonly crow: AnimatedModel;
   readonly beetle: AnimatedModel;
@@ -54,7 +57,34 @@ function unpackNormals(geometry: BufferGeometry): BufferGeometry {
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
 
-/** Loads every model the farm needs. About 11 MB in total. */
+/** Milliseconds before a file that did not come is asked for again. */
+const RETRY_MS = 5000;
+
+/** The shapes of the rare things to wear, fetched once a look on the farm first needs one: most farms never do. */
+export function createRare(load: () => Promise<RareShapes>) {
+  let shapes: RareShapes | undefined;
+  let isComing = false;
+  return {
+    shapes: () => shapes,
+    /** Whether this look can be drawn whole now. If not, what it needs is on its way, and it is asked again every frame. */
+    isReadyFor(look: Look): boolean {
+      if (shapes || !needsRare(look)) return true;
+      if (isComing) return false;
+      isComing = true;
+      load().then((loaded) => {
+        shapes = loaded;
+      }).catch((error: unknown) => {
+        console.error("The rare things to wear could not be loaded", error);
+        setTimeout(() => {
+          isComing = false;
+        }, RETRY_MS);
+      });
+      return false;
+    },
+  };
+}
+
+/** Loads every model the farm needs but the rare things to wear. About 11 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
   const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
@@ -65,6 +95,7 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const land = await loader.loadAsync("land.glb");
   // In the order of LOOKS.bodies.
   const bodies = [man, woman].map(readBody);
+  const rare = createRare(async () => readRare(await loader.loadAsync("rare.glb")));
 
   const painted = new Map(
     [...props, land]
@@ -80,7 +111,8 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
       if (!geometry) throw new Error(`No model called ${name}`);
       return geometry;
     },
-    farmerOf: (look, dyes) => farmerOf(bodies, look, dyes),
+    farmerOf: (look, dyes) => farmerOf({ bodies, shapes: rare.shapes() }, look, dyes),
+    wearable: (look) => (rare.isReadyFor(look) ? look : plainLook(look)),
     slug: animated(slug),
     crow: animated(crow),
     beetle: animated(beetle),
