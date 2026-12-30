@@ -1,11 +1,11 @@
 // The four makes of turret, docs/PHASE17.md section 3, row by row: whom each aims at, what one shot does, and what it cannot do.
 import { describe, expect, test } from "vitest";
 import { stepCombat } from "./combat";
-import { squareAt, squareCenter, tileAt } from "./field";
+import { squareAt, squareCenter, tileAt, tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
-import { distance, type Farm, type GameEvent, type Point, type Shot, type Slug, type Structure, type World } from "./state";
-import { aBeetle, aCrow, aSlug, aSpitter, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { BOLT_THROWER, CROSSBOW, CROW, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
+import { type CrowAct, distance, EMPTY_TILE, type Farm, type GameEvent, type Point, type Shot, type Slug, type Structure, type World } from "./state";
+import { aBeetle, aCrow, aSlug, aSpitter, aStructure, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { BOLT_THROWER, CROSSBOW, CROW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET, WEAK_DAMAGE } from "./tuning";
 import { makeOf, TURRET_GUNS, type TurretMake } from "./turrets";
 
 const TICK = 1 / TICK_HZ;
@@ -345,5 +345,95 @@ describe("the bolt thrower", () => {
 
     expect(ofType(after, "hit").map(({ enemy }) => enemy)).toEqual(["spitter"]);
     expect(after.farm.crows).toEqual([crow]);
+  });
+});
+
+describe("the crow rattle", () => {
+  const rattle = aTurret("rattle");
+  /** A crop inside the rattle's reach, and one far outside it. */
+  const NEAR = 13;
+  const OUT = 40;
+  const planted = (...tiles: number[]): Pick<Farm, "tiles"> => ({ tiles: bareFarm().tiles.map((tile, index) => (tiles.includes(index) ? { ...EMPTY_TILE, crop: "carrot" as const } : tile)) });
+  const guarded = (farm: Partial<Farm>): World => night({ structures: [rattle], ...planted(NEAR, OUT), ...farm });
+  /** A crow high over the far end of the farm that has picked `tile`. */
+  const marking = (tile: number, changes: Partial<ReturnType<typeof aCrow>> = {}) => aCrow({ x: 14, z: 12, height: CROW.height, act: "mark", target: tile, last: tile, ...changes });
+
+  test("its reach is the scarecrow turret's and its wait a scared crow's time away, so one rattle holds off one crow", () => {
+    expect(distance(post, tileCenter(NEAR))).toBeLessThan(CROW_RATTLE.range);
+    expect(distance(post, tileCenter(OUT))).toBeGreaterThan(CROW_RATTLE.range);
+    expect(CROW_RATTLE).toEqual({ range: TURRET.range, cooldown: CROW.fleeSeconds });
+  });
+
+  test.each(["mark", "dive", "peck"] satisfies CrowAct[])("turns a crow in its %s at a crop within reach, however high and far off the crow itself is", (act) => {
+    const crow = marking(NEAR, { act });
+    expect(crow.height).toBeGreaterThan(CROW.reachHeight);
+
+    const after = fight(guarded({ crows: [crow] }), TICK);
+
+    expect(after.farm.crows).toEqual([expect.objectContaining({ id: crow.id, act: "flee", target: null, scares: 1, hp: crow.hp, x: crow.x, z: crow.z, height: crow.height })]);
+    expect(ofType(after, "rattled")).toEqual([{ type: "rattled", turret: rattle.id, crow: crow.id, ...post }]);
+  });
+
+  test("leaves alone a crow whose crop is out of its reach, even one right over it, and every crow that has no crop picked", () => {
+    const overhead = marking(OUT, { ...post, height: CROW.markHeight });
+    const idle = (["arrive", "circle", "flee", "leave"] satisfies CrowAct[]).map((act, index) => aCrow({ id: 70 + index, ...post, act }));
+    const carrying = aCrow({ id: 80, ...post, act: "carry", target: NEAR, loot: "carrot", full: true });
+
+    const after = fight(guarded({ crows: [overhead, ...idle, carrying] }), CROW_RATTLE.cooldown);
+
+    expect(ofType(after, "rattled")).toEqual([]);
+    expect(after.farm.crows).toEqual([overhead, ...idle, carrying]);
+  });
+
+  test("scares as a hit does: the crow stays away, comes back at most twice, and gives up on the third clap without ever taking a crop", () => {
+    const start = night({ structures: [rattle], ...planted(NEAR), crows: [aCrow({ x: 0, z: -CROW.circleRadius, act: "circle" })] });
+
+    const after = run(start, 90);
+
+    expect(ofType(after, "rattled")).toHaveLength(CROW.tries + 1);
+    expect(ofType(after, "marked")).toHaveLength(CROW.tries + 1);
+    expect([...ofType(after, "stole"), ...ofType(after, "dived")]).toEqual([]);
+    expect(after.farm.crows).toEqual([]);
+    expect(after.farm.tiles[NEAR]?.crop).toBe("carrot");
+    expect(after.farm.report.eaten).toBe(0);
+  });
+
+  test("cannot turn two crows at once: the second waits 5 s for the next clap", () => {
+    const crows = [marking(NEAR, { id: 90 }), marking(NEAR, { id: 91, x: -14 })];
+    const start = guarded({ crows });
+
+    const first = fight(start, CROW_RATTLE.cooldown - 2 * TICK);
+    const second = fight(start, timeFor(2, CROW_RATTLE.cooldown));
+
+    expect(first.farm.crows.map(({ act }) => act).toSorted()).toEqual(["flee", "mark"]);
+    expect(ofType(first, "rattled")).toHaveLength(1);
+    expect(second.farm.crows.map(({ act }) => act)).toEqual(["flee", "flee"]);
+  });
+
+  test("cannot turn the Magpie Queen, and wastes no clap on her", () => {
+    const queen = marking(NEAR, { id: 95, queen: true, marks: [NEAR], hp: 120 });
+    const crow = marking(NEAR, { id: 96, x: -14 });
+
+    const alone = fight(guarded({ crows: [queen] }), CROW_RATTLE.cooldown);
+    const both = fight(guarded({ crows: [queen, crow] }), TICK);
+
+    expect(ofType(alone, "rattled")).toEqual([]);
+    expect(alone.farm.crows).toEqual([queen]);
+    expect(ofType(both, "rattled")).toEqual([expect.objectContaining({ crow: crow.id })]);
+    expect(both.farm.crows[0]).toEqual(queen);
+  });
+
+  test("cannot hurt anything or earn feathers: a crow with one health left lives through every clap, and slugs at its foot are left alone", () => {
+    const frail = marking(NEAR, { hp: 1, act: "peck", height: 0 });
+    const slug = aSlug({ ...east(1) });
+    const start = guarded({ crows: [frail], slugs: [slug], beetles: [aBeetle({ ...east(-2) })] });
+
+    const after = fight(start, CROW_RATTLE.cooldown * 2);
+
+    expect(after.farm.crows[0]).toMatchObject({ hp: 1, act: "flee" });
+    expect(after.farm.slugs).toEqual([slug]);
+    expect(after.farm.materials).toEqual(start.farm.materials);
+    expect(after.shots).toEqual([]);
+    expect(after.events.map(({ type }) => type)).toEqual(["rattled"]);
   });
 });

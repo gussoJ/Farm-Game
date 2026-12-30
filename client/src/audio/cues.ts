@@ -56,6 +56,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "swelled":
     case "splashed":
     case "called":
+    case "rattled":
       return event;
     case "jammed":
       return null;

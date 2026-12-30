@@ -259,6 +259,11 @@ export const SOUNDS = named({
       { wave: "noise", fall: 0.05, gain: 0.7, filter: { type: "band", at: [2400, 1100], q: 1 } },
     ],
   },
+  rattled: {
+    note: "A wooden clapper swung hard: three dry clacks that send a crow off. Clear over a fight, never harsh.",
+    level: -28,
+    source: [...knock(620, 0), ...knock(700, 0.07, 0.9), ...knock(660, 0.14, 0.8)],
+  },
   crafted: {
     note: "Three taps of a hammer, and it is ready: a bright step up.",
     level: -22,

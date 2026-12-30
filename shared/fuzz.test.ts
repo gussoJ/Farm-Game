@@ -441,7 +441,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
-    swung: true, rareDropped: true, rareFound: true,
+    swung: true, rareDropped: true, rareFound: true, rattled: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -450,7 +450,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", ...notYet]);
+  // A rattle claps only when a crow picks a crop within 7 m of one, by day's end still standing there; turrets.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

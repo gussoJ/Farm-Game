@@ -811,6 +811,8 @@ export type GameEvent =
   /** The same for a crate: `thing` was in it, and `slot` alone can wear it. */
   | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: "ribbonCrate"; readonly thing: RareId; readonly left: boolean } & Point)
   | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
+  /** A crow rattle clapped, here, and `crow` turned from the crop it had picked. */
+  | ({ readonly type: "rattled"; readonly turret: number; readonly crow: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
   /** A shot stopped by an oak, a boulder or the hay, where it stopped. */

@@ -1,6 +1,7 @@
-import { squareCenter } from "./field";
+import { squareCenter, tileCenter } from "./field";
+import { strikeEnemy } from "./hits";
 import { isMarked, tagged } from "./wounds";
-import { distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type World } from "./state";
+import { type CrowAct, distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, TURRET } from "./tuning";
 
 /** What a turret is made to do: one job each. On a structure, a scarecrow turret leaves it out. */
@@ -91,12 +92,29 @@ function lob(farm: Farm, turret: Structure): Turn | null {
   return { farm, turret: { ...turret, cooldown: SHELL_GUN.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
 }
 
+/** What a crow does between picking a crop and having it. */
+const MARKING: ReadonlySet<CrowAct> = new Set(["mark", "dive", "peck"]);
+
+/**
+ * The rattle claps at one crow that has picked a crop near it, however high the crow flies: scared as by a hit, and not hurt.
+ * The Queen does not scare, so no clap is wasted on her.
+ */
+function clap(farm: Farm, turret: Structure): Turn | null {
+  const post = squareCenter(turret.square);
+  const marking = farm.crows.filter(({ queen, act, target }) => !queen && MARKING.has(act) && target !== null && distance(post, tileCenter(target)) <= CROW_RATTLE.range);
+  const crow = nearest(post, marking);
+  if (!crow) return null;
+  const struck = strikeEnemy(farm, [], crow.id, { gun: CLAP, angle: Math.atan2(crow.z - post.z, crow.x - post.x), slot: null });
+  const said: GameEvent = { type: "rattled", turret: turret.id, crow: crow.id, ...post };
+  return { farm: struck.farm, turret: { ...turret, cooldown: CLAP.cooldown }, shots: [], events: [said, ...struck.events] };
+}
+
 /** What a ready turret of each make does, or null with nothing to do. Only the scarecrow turrets hold a blueprint. */
 const TURNS: Readonly<Record<TurretMake, (farm: Farm, turret: Structure) => Turn | null>> = {
   scarecrow: (farm, turret) => (farm.fitted.turret === "watchman" ? watch(farm, turret) : shoot(farm, turret)),
   mortar: lob,
   bolt: throwBolt,
-  rattle: () => null,
+  rattle: clap,
 };
 
 /** Each turret that is ready does its one thing. Crows are up to the players, unless the turrets are watchmen. */
