@@ -1,10 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { EMPTY_TREE, type Tree } from "../../../shared/skills";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_DISHES, seatFarm } from "../../../shared/state";
+import { type Farm, NO_DISHES } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { LAND_BRINGS } from "./does";
-import { newsFor, skillNews } from "./news";
+import { newsFor } from "./news";
 
 const order = { soup: 1, sauce: 0, pie: 0, stew: 0, skillet: 0, feast: 0 };
 const viewWith = (farm: Partial<Farm> = {}) => viewOf(testWorld({ farm: { order, ...farm } }), 0);
@@ -62,30 +61,6 @@ test("a new weapon is news for the one who made it, since it is theirs alone; a 
   expect(newsFor({ ...crafted, recipe: "blunderbuss", level: 3 }, viewWith(), 1)?.detail).toBe("Reloads faster and staggers up close.");
   expect(newsFor(crafted, viewWith(), 0)).toBeNull();
   expect(newsFor({ ...crafted, recipe: "wall" }, viewWith(), 1)).toBeNull();
-});
-
-describe("skill trees that changed", () => {
-  const grit = (steps: number): Tree => ({ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: steps } });
-  /** Round 10 as the second seat's own client holds it. */
-  const mine = (own: Tree, partners: Tree, farm: Partial<Farm> = {}) => seatFarm(viewWith({ phase: "morning", day: 10, skills: [partners, own], ...farm }), 1);
-
-  test("a partner who took points back is named with the price, in one line", () => {
-    expect(skillNews(mine(EMPTY_TREE, grit(4)), mine(EMPTY_TREE, grit(1)), 1)).toMatchObject({ title: "One rebuilt their skills: 45", party: false });
-  });
-
-  test("a partner who only spends, and what the player did alone, are no news", () => {
-    expect(skillNews(mine(EMPTY_TREE, grit(1)), mine(EMPTY_TREE, grit(4)), 1)).toBeNull();
-    expect(skillNews(mine(grit(4), EMPTY_TREE), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
-    expect(skillNews(mine(grit(4), grit(2)), mine(grit(4), grit(2), { money: 3 }), 1)).toBeNull();
-  });
-
-  test("a tree that dawn emptied is said to its own player, and not as something the partner paid for", () => {
-    const night = { phase: "night" } as const;
-
-    expect(skillNews(mine(grit(4), EMPTY_TREE, night), mine(EMPTY_TREE, EMPTY_TREE), 1)).toMatchObject({ title: "Your skill points are free again" });
-    expect(skillNews(mine(EMPTY_TREE, grit(4), night), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
-    expect(skillNews(mine(EMPTY_TREE, EMPTY_TREE, night), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
-  });
 });
 
 test("everything else stays quiet", () => {
