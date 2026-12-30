@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
+import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
 import { aBeetle, aCrow, aSlug, aSpitter, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
@@ -14,7 +15,8 @@ import { fakeWindow } from "./testWindow";
 
 // The HUD and the F3 panel need a page. The game only needs them to be there.
 vi.mock("./ui/elements", () => ({ element: () => ({ cloneNode: () => ({}), replaceWith: () => undefined }) }));
-vi.mock("./ui/hud", () => ({ createHud: () => ({ update: () => undefined, react: () => undefined }) }));
+const compare = vi.hoisted(() => vi.fn());
+vi.mock("./ui/hud", () => ({ createHud: () => ({ update: () => undefined, react: () => undefined, compare }) }));
 vi.mock("./ui/debugOverlay", () => ({ createDebugOverlay: () => ({ countFrame: () => undefined }) }));
 
 const FRAME_MS = 16;
@@ -72,6 +74,17 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();
   expect(frame()?.land).toEqual(viewOf(testWorld(), 0).land);
+});
+
+test("the HUD is shown what each message changed, but not what a new connection did", () => {
+  const { hear, join } = play({}, { phase: "morning", money: 20 });
+  compare.mockClear();
+
+  hear({ type: "snapshot", tick: 1, slow: { skills: [EMPTY_TREE, EMPTY_TREE] } });
+  join();
+
+  expect(compare).toHaveBeenCalledTimes(1);
+  expect(compare).toHaveBeenCalledWith(expect.objectContaining({ tick: 0, money: 20 }), expect.objectContaining({ tick: 1, money: 20 }), 0);
 });
 
 describe("the way a pest faces", () => {

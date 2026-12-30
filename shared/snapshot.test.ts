@@ -1,12 +1,14 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { zoneOfTile } from "./world";
 import { type Action, applyAction } from "./actions";
 import { squareAt, tileCenter } from "./field";
+import { encode } from "./protocol";
 import { stepWorld } from "./simulation";
+import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
@@ -332,6 +334,46 @@ test("work by the second seat sends no header while its blueprints and gear stay
 
   expect(after.farm.tiles[5]?.watered).toBe(true);
   expect(diff(before, after, 1)?.header).toBeUndefined();
+});
+
+describe("the two skill trees", () => {
+  const windy = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, wind: 2 } };
+  const strong = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: 3 } };
+  const planted = start.farm.tiles.map((_, index) => (index === 5 ? { ...EMPTY_TILE, crop: "carrot" as const } : EMPTY_TILE));
+
+  test("come whole on joining, and never in the header", () => {
+    const world = testWorld({ farm: { skills: [windy, strong] } });
+
+    expect(viewOf(world, 0).skills).toEqual([windy, strong]);
+    expect(Object.keys(diff(start, { ...start, farm: { ...start.farm, money: 1 } }, 1)?.header ?? {})).not.toContain("skills");
+  });
+
+  test("are sent alone, both of them, when either seat's changes, and each seat finds its own first", () => {
+    const before = testWorld({ farm: { skills: [windy, EMPTY_TREE] } });
+    const after: World = { ...before, farm: { ...before.farm, skills: [windy, strong] } };
+
+    const snapshot = diff(before, after, 3);
+    const view = applySnapshot(viewOf(before, 0), snapshot ?? { tick: 3 });
+
+    expect(snapshot).toEqual({ tick: 3, slow: { skills: [windy, strong] } });
+    expect([seatFarm(view, 0).skills, seatFarm(view, 1).skills]).toEqual([[windy, strong], [strong, windy]]);
+  });
+
+  test("stay out of what an action of the second seat sends, though its farm is put together again each time", () => {
+    const before = testWorld({ farm: { tiles: planted, skills: [windy, strong] }, two: tileCenter(5) });
+
+    const after = applyAction(before, 1, { type: "use", tool: "can", tile: 5 });
+
+    expect(after.farm.tiles[5]?.watered).toBe(true);
+    expect(diff(before, after, 1)?.slow).toBeUndefined();
+  });
+
+  test("with everything bought take less than a thousand characters", () => {
+    const full = { ranks: Object.fromEntries(RANKS.map((id) => [id, SKILLS.steps])) as Tree["ranks"], knacks: KNACKS };
+    const after: World = { ...start, farm: { ...start.farm, skills: [full, full] } };
+
+    expect(encode({ type: "snapshot", ...(diff(start, after, 1) ?? { tick: 1 }) }).length).toBeLessThan(1000);
+  });
 });
 
 test("money still owed for the fine dishes in the crate reaches the client", () => {

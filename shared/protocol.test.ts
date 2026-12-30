@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
 import { cleanName, type ClientMessage, encode, isFarmCode, parseClientMessage } from "./protocol";
+import { KNACKS, legalTree, RANKS, type Tree } from "./skills";
+import { skillsMessage, treeOf } from "./spending";
+import { MAX_MESSAGE_LENGTH, SKILLS } from "./tuning";
 
 const token = "0b9f6a52-3c1e-4f43-9a51-7f2f6f0c8d11";
 
@@ -28,6 +31,8 @@ test.each<ClientMessage>([
   { type: "fit", holder: "crossbow", blueprint: "twinBolts" },
   { type: "fit", holder: "kitchen", blueprint: null },
   { type: "wear", gearSlot: "belt", gear: "chef" },
+  { type: "skills", r: [4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], k: [0, 15] },
+  { type: "skills", r: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], k: [] },
 ])("accepts a well-formed $type message", (message) => {
   expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
 });
@@ -80,10 +85,34 @@ test.each([
   ["a made-up token", '{"type":"join","token":"me","name":"Gus","create":true}'],
   ["a blank name", `{"type":"join","token":"${token}","name":"  ","create":true}`],
   ["a non-numeric time", '{"type":"ping","t":"now"}'],
+  ["skills with a rank too few", '{"type":"skills","r":[0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with a rank too many", '{"type":"skills","r":[0,0,0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with a fifth step", '{"type":"skills","r":[5,0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with a step below none", '{"type":"skills","r":[-1,0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with half a step", '{"type":"skills","r":[0.5,0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with a step that is text", '{"type":"skills","r":["1",0,0,0,0,0,0,0,0,0,0,0],"k":[]}'],
+  ["skills with ranks that are no list", '{"type":"skills","r":{"length":12},"k":[]}'],
+  ["skills without knacks", '{"type":"skills","r":[0,0,0,0,0,0,0,0,0,0,0,0]}'],
+  ["a knack beyond the last", '{"type":"skills","r":[0,0,0,0,0,0,0,0,0,0,0,0],"k":[16]}'],
+  ["a knack that is null", '{"type":"skills","r":[0,0,0,0,0,0,0,0,0,0,0,0],"k":[null]}'],
+  ["the same knack twice", '{"type":"skills","r":[4,0,0,0,0,0,0,0,0,0,0,0],"k":[0,0]}'],
   ["a binary frame", new ArrayBuffer(4)],
   ["an oversized message", `{"type":"ping","t":1,"pad":"${"x".repeat(2000)}"}`],
 ])("rejects %s", (_name, raw) => {
   expect(parseClientMessage(raw)).toBeNull();
+});
+
+test("the fullest legal tree fits in one message, and comes out whole", () => {
+  const ranks = Object.fromEntries(RANKS.map((id) => [id, SKILLS.steps])) as Tree["ranks"];
+  const fullest: Tree = { ranks, knacks: KNACKS };
+  expect(legalTree(fullest, 80)).toBe(true);
+
+  const sent = JSON.stringify(skillsMessage(fullest));
+
+  expect(sent.length).toBeLessThan(MAX_MESSAGE_LENGTH);
+  expect(JSON.stringify(fullest).length).toBeGreaterThan(MAX_MESSAGE_LENGTH);
+  const heard = parseClientMessage(sent);
+  expect(heard?.type === "skills" && treeOf(heard)).toEqual(fullest);
 });
 
 test("a heartbeat never turns into a ping on the map, whatever else it carries", () => {

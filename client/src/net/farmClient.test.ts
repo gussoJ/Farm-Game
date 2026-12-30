@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { NEW_BOOK } from "../../../shared/book";
 import { viewOf } from "../../../shared/snapshot";
-import { type Farm, NO_OUTFIT, type Outfit, seatFarm } from "../../../shared/state";
+import { EMPTY_TREE, type Tree } from "../../../shared/skills";
+import { skillsMessage } from "../../../shared/spending";
+import { type Farm, NO_OUTFIT, type Outfit, seatFarm, type Slot } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { fakeSockets, restoreSockets, sockets } from "../testSocket";
@@ -98,6 +100,72 @@ describe("without a connection", () => {
     sockets[0]?.hear({ type: "welcome", slot: 0, view: old as ReturnType<typeof view> });
 
     expect(client.view()?.book).toEqual(NEW_BOOK);
+  });
+
+  describe("skill trees", () => {
+    const ranks = (some: Partial<Tree["ranks"]>): Tree => ({ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, ...some } });
+    const [first, second] = [ranks({ wind: 1 }), ranks({ grit: 2 })];
+    const morning = { phase: "morning", day: 4, money: 20, book: { ...NEW_BOOK, nights: 3 }, skills: [first, second] } as const;
+    const enter = (slot: Slot, welcome: ReturnType<typeof view>) => {
+      fakeWindow();
+      const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+      sockets[0]?.accept();
+      sockets[0]?.hear({ type: "welcome", slot, view: welcome });
+      sockets[0]?.send.mockClear();
+      return client;
+    };
+
+    test.each([
+      [0, first, second],
+      [1, second, first],
+    ] as const)("seat %i finds its own tree, its partner's and the farm's points, and a change of either as it comes", (slot, own, partners) => {
+      const client = enter(slot, view(morning));
+      expect(client.skills()).toEqual({ own, partners, points: 3 });
+
+      sockets[0]?.hear({ type: "snapshot", tick: 2, slow: { skills: [EMPTY_TREE, EMPTY_TREE] } });
+
+      expect(client.skills()).toEqual({ own: EMPTY_TREE, partners: EMPTY_TREE, points: 3 });
+    });
+
+    test("a tree the rules allow is sent whole, once, and one they refuse or that changes nothing is not", () => {
+      const client = enter(1, view(morning));
+
+      expect(client.spend(ranks({ grit: 3 }))).toBe(true);
+      expect(client.spend(ranks({ grit: 4 }))).toBe(false);
+      expect(client.spend(second)).toBe(false);
+      // Two points back cost 18 on day 4, and the farm has 20.
+      expect(client.spend(EMPTY_TREE)).toBe(true);
+
+      expect(sockets[0]?.send.mock.calls.map(([sent]) => JSON.parse(String(sent)) as unknown)).toEqual([skillsMessage(ranks({ grit: 3 })), skillsMessage(EMPTY_TREE)]);
+    });
+
+    test("nothing is sent while the connection is lost", () => {
+      const client = enter(1, view(morning));
+      sockets[0]?.drop(1006);
+
+      expect(client.spend(ranks({ grit: 3 }))).toBe(false);
+    });
+
+    test("a server one release behind offers none, is sent none, and the farm still draws with two empty trees", () => {
+      const { skills: _, ...old } = view(morning);
+      const client = enter(1, old as ReturnType<typeof view>);
+
+      sockets[0]?.hear({ type: "snapshot", tick: 2, events: [{ type: "bought", slot: 0, crop: "carrot", count: 1 }] });
+
+      expect(client.skills()).toBeNull();
+      expect(client.spend(ranks({ grit: 1 }))).toBe(false);
+      expect(sockets[0]?.send).not.toHaveBeenCalled();
+      expect(client.view()?.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
+    });
+
+    test("once that server is the new one, joining again brings the trees", () => {
+      const { skills: _, ...old } = view(morning);
+      const client = enter(0, old as ReturnType<typeof view>);
+
+      sockets[0]?.hear({ type: "welcome", slot: 0, view: view(morning) });
+
+      expect(client.skills()).toEqual({ own: first, partners: second, points: 3 });
+    });
   });
 
   test("a thornbush sown and a find taken reach the view one at a time", () => {

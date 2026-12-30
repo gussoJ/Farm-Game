@@ -28,8 +28,10 @@ import { SAVED_IN_P5, SAVED_IN_P5_AT_NIGHT } from "../../shared/savedInP5";
 import { squareAt, tileCenter } from "../../shared/field";
 import { upgradeFarm } from "../../shared/migrate";
 import { isInside } from "../../shared/movement";
-import { EMPTY_TREE } from "../../shared/skills";
-import { newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
+import { NEW_BOOK } from "../../shared/book";
+import { EMPTY_TREE, type Tree } from "../../shared/skills";
+import { skillsMessage } from "../../shared/spending";
+import { type Farm, newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -495,6 +497,92 @@ test("a player who joins gets the book in the welcome, whenever that is", async 
   const [welcome] = join("ann", false).received;
 
   expect(welcome).toMatchObject({ type: "welcome", view: { book: { nights: SAVED_IN_P4.day - 1, firsts: { "gear.medic": SAVED_IN_P4.day } } } });
+});
+
+describe("skill points", () => {
+  const grit = (steps: number): Tree => ({ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: steps } });
+  const inside = () => (farm as unknown as { world: World }).world;
+  /** A farm on round 10 with this many points for each seat, and both players on it. */
+  async function open(points: number, changes: Partial<Farm> = {}): Promise<readonly [FakeConnection, FakeConnection]> {
+    saved.set("save", { farm: { ...newFarm(1), day: 10, money: 200, book: { ...NEW_BOOK, threeStarNights: points }, ...changes }, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+    farm = await boot();
+    return [join("ann", false), join("bob", false)];
+  }
+
+  test("are spent on the seat of whoever sent the tree, saved, and there for whoever sits there next", async () => {
+    const [ann, bob] = await open(4);
+
+    say(bob, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+    leave(ann);
+    leave(bob);
+
+    expect(saved.get("save")).toMatchObject({ farm: { money: 200, skills: [EMPTY_TREE, grit(4)] } });
+    farm = await boot();
+    join("ann", false);
+    const [welcome] = join("cat", false).received;
+    expect(welcome).toMatchObject({ slot: 1 });
+    expect(inside().players.map(({ hp }) => hp)).toEqual([100, 120]);
+  });
+
+  test("both players hear of a new tree at once, by itself and in no event, since a client one release older knows neither", async () => {
+    const [ann, bob] = await open(4);
+    const heardBefore = [ann, bob].map((each) => snapshots(each).length);
+
+    say(ann, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+
+    for (const [index, each] of [ann, bob].entries()) {
+      const heard = snapshots(each).slice(heardBefore[index]);
+      expect(heard).toHaveLength(1);
+      expect(heard[0]).toEqual({ type: "snapshot", tick: expect.any(Number) as number, slow: { skills: [grit(4), EMPTY_TREE] }, players: [{ slot: 0, hp: 120 }] });
+    }
+    leave(bob);
+    expect(join("bob", false).received[0]).toMatchObject({ type: "welcome", view: { skills: [grit(4), EMPTY_TREE] } });
+  });
+
+  test("a tree the farm has no points for is refused, and the player stays connected", async () => {
+    const [ann] = await open(3);
+
+    say(ann, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+
+    expect(inside().farm.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
+    expect(ann.closedWith).toBeNull();
+  });
+
+  test("someone who comes back to a seat that can have less health since then has no more than that", async () => {
+    const [ann] = await open(4, { skills: [grit(4), EMPTY_TREE] });
+    const hpOfFirst = () => inside().players.find(({ slot }) => slot === 0)?.hp;
+    expect(hpOfFirst()).toBe(120);
+    leave(ann);
+    const cat = join("cat", false);
+    say(cat, skillsMessage(EMPTY_TREE));
+    vi.advanceTimersByTime(100);
+    leave(cat);
+
+    join("ann", false);
+
+    expect(hpOfFirst()).toBe(100);
+  });
+
+  const lastSecond: Partial<Farm> = { phase: "night", secondsLeft: 1 };
+
+  test("dawn empties a tree that costs more than the farm has, for free", async () => {
+    const players = await open(1, { ...lastSecond, skills: [grit(4), grit(1)] });
+
+    wait(HEARTBEAT_MS, players);
+
+    expect(inside().farm).toMatchObject({ phase: "morning", money: 200, skills: [EMPTY_TREE, grit(1)] });
+  });
+
+  test("the night that just ended pays its point before dawn looks", async () => {
+    const players = await open(3, { ...lastSecond, skills: [grit(4), EMPTY_TREE] });
+
+    wait(HEARTBEAT_MS, players);
+
+    expect(inside().farm).toMatchObject({ phase: "morning", book: { nights: 1 }, skills: [grit(4), EMPTY_TREE] });
+  });
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
