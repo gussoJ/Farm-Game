@@ -16,8 +16,8 @@ import {
   type World,
 } from "./state";
 import { blockedAlong } from "./shots";
-import { type Body, bodyIn } from "./skills";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, TICK_HZ, TIMING } from "./tuning";
+import { type Body, bodyIn, isHeavy } from "./skills";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROSSBOW, MORTAR, PERFECT, ROLL, SHOOTER, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { fittedTo } from "./workshop";
 
 /** Less cooldown than this, in seconds, is a rounding leftover. */
@@ -74,9 +74,11 @@ function refitted(gun: Gun, weapon: Weapon, farm: Arsenal): Gun {
 export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const gun = madeGun(weapon, farm);
   if (!gun) return null;
-  const { poise, weak, ticksLess, knacks } = bodyIn(farm);
+  const { poise, weak, ticksLess, knacks, damage, staggered } = bodyIn(farm);
   const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
-  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
+  const { light, heavy, ...where } = damage;
+  const shares = { always: isHeavy(weapon) ? heavy : light, ...where };
+  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, shares, staggered, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
 }
 
 /** The same in anyone's hands. */
@@ -187,7 +189,18 @@ function fired(player: Player, weapon: Weapon, gun: Gun, farm: Fittings): Player
   const back = recoil(farm, weapon, player.angle);
   const knock = { x: player.knock.x + back.x, z: player.knock.z + back.z };
   // What came early is waited for now, so nobody shoots faster by sending shots early.
-  return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, knock };
+  return { ...player, tapped: false, cooldown: gun.cooldown + player.cooldown, empowered: 0, limber: 0, knock };
+}
+
+const { seconds: LIMBER_SECONDS, damage: LIMBER_DAMAGE } = SKILLS.hybrids.skirmisher;
+/** Skirmisher: the first shot after a dodge does more, as a factor of its own beside what a build adds up to. */
+const limbered = (gun: Gun, { limber }: Player): Gun => (limber > 0 ? { ...gun, damage: gun.damage * (1 + LIMBER_DAMAGE) } : gun);
+
+/** Seconds a Skirmisher's next shot still does more: full while they dodge, and then running out. A throw waiting behind the dodge says its spring stock has fired already. */
+function limberFor({ roll, thrown, queued, limber }: Player, seconds: number, { build }: Pick<Body, "build">): number {
+  const isDodging = roll > 0 && !thrown && !queued.some((move) => move.thrown);
+  if (isDodging && build.hybrids.includes("skirmisher")) return LIMBER_SECONDS + seconds;
+  return Math.max(0, limber - seconds);
 }
 
 /** The shot after a perfect dodge does double, and with Sharp shot armor does not stop it. */
@@ -214,7 +227,7 @@ function fire(own: Farm, player: Player): Volley | null {
   return {
     farm: byproducts === own.byproducts ? own : { ...own, byproducts },
     player: fired({ ...player, tool: next }, weapon, gun, own),
-    shots: shotsFrom(own, player, weapon, empower(gun, player, own)),
+    shots: shotsFrom(own, player, weapon, limbered(empower(gun, player, own), player)),
     events: [...shotEvents(own, player, weapon), ...empty],
   };
 }
@@ -228,14 +241,16 @@ export function pullTriggers(world: World, seconds: number): World {
   const events: GameEvent[] = [];
   const players = mapChanged(world.players, (player) => {
     const own = seatFarm(farm, player.slot);
+    const body = bodyIn(own);
     // A rounding leftover must not cost a whole tick, or the rhythm would slow down.
-    const cooldown = player.cooldown - seconds < READY || loadsInDodge(player, bodyIn(own)) ? 0 : player.cooldown - seconds;
+    const cooldown = player.cooldown - seconds < READY || loadsInDodge(player, body) ? 0 : player.cooldown - seconds;
     const empowered = Math.max(0, player.empowered - seconds);
+    const limber = limberFor(player, seconds, body);
     const weapon = isWeapon(player.tool) ? handOver(player.tool, own.byproducts) : player.tool;
     // The dry click tells the player why the Seed Shooter is suddenly in their hands.
     if (weapon !== player.tool) events.push({ type: "empty", slot: player.slot });
-    const isSame = cooldown === player.cooldown && empowered === player.empowered && weapon === player.tool;
-    const rested = isSame ? player : { ...player, tool: weapon, cooldown, empowered };
+    const isSame = cooldown === player.cooldown && empowered === player.empowered && limber === player.limber && weapon === player.tool;
+    const rested = isSame ? player : { ...player, tool: weapon, cooldown, empowered, limber };
     const isShooting = (player.firing || player.tapped) && cooldown === 0 && player.roll === 0 && !isSprung(own, weapon);
     const volley = isShooting ? fire(own, rested) : null;
     if (!volley) return rested;

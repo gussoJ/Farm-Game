@@ -2,7 +2,7 @@ import { along, knockedTo } from "./enemies";
 import { tileAt } from "./field";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, mapChanged, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
 import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
@@ -12,6 +12,8 @@ export interface Blow {
   readonly angle: number;
   readonly slot: Slot | null;
   readonly from?: Point;
+  /** Where its shooter stood, if it has flown on from a kill since. Left out: `from`. */
+  readonly origin?: Point;
   /** A sticky shell bursting on the enemy that carries it: it has no side to come from, and no armor in its way. */
   readonly inside?: boolean;
   /** Meters it shoves, where its place in a burst or a blast decides. Left out: by its gun. */
@@ -23,6 +25,7 @@ interface Poised extends Point, Wounded {
   readonly hp: number;
   readonly act: string;
   readonly angle: number;
+  readonly slowed: number;
   readonly poise?: number;
   readonly staggered?: number;
   readonly sinceHit?: number;
@@ -68,14 +71,22 @@ function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): S
   return spot === "armor" && (gun.armored ?? 1) >= 1 ? "plain" : spot;
 }
 
+/** What the shooter's build makes of a blow on this enemy: everything that fits is summed, and the sum counts once. */
+function buildShare({ gun: { shares }, from, origin = from }: Blow, enemy: Poised): number {
+  if (!shares || !origin) return 1;
+  const meters = distance(origin, enemy);
+  const reach = meters > SKILLS.far ? shares.far : meters < SKILLS.near ? shares.near : 0;
+  return 1 + shares.always + reach + (enemy.slowed > 0 ? shares.slowed : 0);
+}
+
 /** The damage and poise one blow takes off this enemy. */
 function weigh(farm: Farm, kind: EnemyKind, enemy: Poised, blow: Blow): Weighed {
   const { gun } = blow;
   const spot = spotOf(kind, enemy, blow);
-  const staggered = (enemy.staggered ?? 0) > 0 ? POISE.staggeredDamage : 1;
-  // A weak point doubles the damage, not the poise; armor takes off both.
+  const staggered = (enemy.staggered ?? 0) > 0 ? (gun.staggered ?? POISE.staggeredDamage) : 1;
+  // A weak point doubles the damage, not the poise; armor takes off both. A build never changes poise.
   const poise = (gun.poise ?? 0) * (spot === "armor" ? (gun.armored ?? 1) : 1);
-  return { damage: gun.damage * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
+  return { damage: gun.damage * buildShare(blow, enemy) * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
 }
 
 /** Poise after a blow, and whether it just staggered. Within `staggersWithin` of the shooter, any hit staggers at once. */

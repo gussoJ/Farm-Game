@@ -1,7 +1,7 @@
 import { type Book, NEW_BOOK } from "./book";
 import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
-import { type Body, bodyIn, EMPTY_TREE, type Tree, USUAL_BODY } from "./skills";
+import { type Body, bodyIn, type DamageShares, EMPTY_TREE, type Tree, USUAL_BODY } from "./skills";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -632,6 +632,8 @@ export interface Player extends Point {
   readonly ready: boolean;
   /** Seconds left in which the next shot does double damage and double poise, after a perfect dodge. */
   readonly empowered: number;
+  /** Seconds left in which a Skirmisher's next shot does more, after any dodge. Stays 0 for everyone else. */
+  readonly limber: number;
 }
 
 /** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
@@ -651,6 +653,10 @@ export interface Gun {
   readonly armored?: number;
   /** What it does on a weak point, as a multiple. Left out means WEAK_DAMAGE. */
   readonly weak?: number;
+  /** Shares of damage more or less by the shooter's build: `always`, and by where and how the pest stands. Those that fit are summed. Left out means none. */
+  readonly shares?: { readonly always: number } & Pick<DamageShares, "far" | "near" | "slowed">;
+  /** What it does to a stunned pest, as a multiple. Left out means POISE.staggeredDamage. */
+  readonly staggered?: number;
   /** Meters a bolt that kills flies on to the next enemy. Left out means it does not. */
   readonly ricochet?: number;
   /** Seconds the pulp of a burst lies on the ground and slows. Left out means none. */
@@ -683,6 +689,8 @@ export interface Shot extends Point {
   readonly seconds: number;
   /** Where it was fired from. */
   readonly from: Point;
+  /** Where its shooter stood, once it has flown on from a kill and `from` is there. Left out: `from`. */
+  readonly origin?: Point;
   /** Ids of enemies it already went through. */
   readonly struck: readonly number[];
   /** The enemy a sticky shell clings to; `seconds` is then its fuse. */
@@ -1030,6 +1038,7 @@ export function newPlayer(slot: Slot, name: string, { hp, stamina }: Pick<Body, 
     lagWanted: 0,
     phase: 0,
     empowered: 0,
+    limber: 0,
     tool: "seeds",
     hp,
     revive: 0,

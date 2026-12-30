@@ -1,11 +1,13 @@
 // What leaning, devotion and hybrids give and cost: docs/SKILLS.md, sections 4 and 5, row by row, for either seat and never for the partner.
 import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
+import { stepCombat } from "./combat";
+import { squareAt } from "./field";
 import { hurtPlayers } from "./past";
 import { type Body, bodyOf, EMPTY_TREE, isHeavy, type Tree } from "./skills";
-import { type Farm, type GameEvent, NO_OUTFIT, type Player, type Slot, type Weapon, type World } from "./state";
-import { aSlug, playerIn, QUIET_NIGHT, run, testWorld, treeWith } from "./testWorld";
-import { BLUNDERBUSS, FINISH, HIT, ROLL, STAMINA, TICK_HZ } from "./tuning";
+import { type Farm, type GameEvent, newFarm, NO_OUTFIT, type Player, type Slot, type Slug, type Weapon, type World } from "./state";
+import { aSlug, aStructure, PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeWith } from "./testWorld";
+import { BLUNDERBUSS, CROSSBOW, FINISH, HIT, MORTAR, ROLL, SHOOTER, STAMINA, TICK_HZ, TURRET } from "./tuning";
 
 const SEATS: readonly Slot[] = [0, 1];
 const OPEN = { x: 0, z: -2.5 };
@@ -21,6 +23,13 @@ const nightFor = (slot: Slot, player: Partial<Player>, farm: Partial<Farm>): Wor
   testWorld({ farm: { ...QUIET_NIGHT, ...farm }, ...(slot === 0 ? { one: player, two: FAR } : { one: FAR, two: player }) });
 const all = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is GameEvent & { readonly type: T } => event.type === type);
 const ARMED = { weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 50, tomato: 50, pumpkin: 50, mushroom: 0 } } as const;
+const tap = (world: World, slot: Slot): World => applyAction(applyAction(world, slot, { type: "shoot", down: true }), slot, { type: "shoot", down: false });
+/** Only the fight goes on, so everyone stands where they are but for what a hit does. */
+function fight(start: World, seconds: number): World {
+  let now = start;
+  for (let tick = 0; tick < Math.round(seconds * TICK_HZ); tick += 1) now = stepCombat(now, 1 / TICK_HZ);
+  return now;
+}
 
 test("weapons have a weight: the Seed Shooter and the crossbow are light, the mortar and the blunderbuss heavy", () => {
   expect((["shooter", "crossbow", "mortar", "blunderbuss"] as const).filter(isHeavy)).toEqual(["mortar", "blunderbuss"]);
@@ -109,6 +118,132 @@ describe.each(SEATS)("in seat %i", (slot) => {
 
     expect(afterOneSecond(treeIn(slot, treeWith({ strength: DEVOTED })))).toBeCloseTo(28.9, 6);
     expect(afterOneSecond(treeIn(partner, treeWith({ strength: DEVOTED })))).toBeCloseTo(STAMINA.regain, 6);
+  });
+
+  describe("what a build does to a shot", () => {
+    const LEVEL_ONE = { shooter: SHOOTER.damage, crossbow: CROSSBOW.levels[0].damage, mortar: MORTAR.levels[0].damage, blunderbuss: BLUNDERBUSS.levels[0].damage } as const;
+    /** This seat's one shot at a tough slug this many meters off, as the first event of it says, over what the weapon does without a build. */
+    function shot(weapon: Weapon, meters: number, tree: Tree, pest: Partial<Slug> = {}, whose: Slot = slot) {
+      const slugs = [aSlug({ x: OPEN.x + meters, z: OPEN.z, hp: 5000, maxHp: 5000, ...pest })];
+      const start = nightFor(slot, { ...OPEN, angle: 0, aimDistance: meters, tool: weapon }, { ...ARMED, ...treeIn(whose, tree), slugs });
+      const [hit] = all(fight(tap(start, slot), 1), "hit");
+      return { times: (hit?.damage ?? 0) / LEVEL_ONE[weapon], poise: hit?.poise };
+    }
+    const MIDDLING = 4;
+    const every = (tree: Tree, meters = MIDDLING) => (["shooter", "crossbow", "mortar", "blunderbuss"] as const).map((weapon) => Number(shot(weapon, meters, tree).times.toFixed(6)));
+
+    test("each leaning and devotion on each weapon, by its weight", () => {
+      expect(every(EMPTY_TREE)).toEqual([1, 1, 1, 1]);
+      expect(every(treeWith({ agility: LEANING }))).toEqual([1.1, 1.1, 1, 1]);
+      expect(every(treeWith({ agility: DEVOTED }))).toEqual([1.2, 1.2, 1, 1]);
+      expect(every(treeWith({ strength: LEANING }))).toEqual([1, 1, 1.1, 1.1]);
+      expect(every(treeWith({ strength: DEVOTED }))).toEqual([1, 1, 1.2, 1.2]);
+      expect(every(treeWith({ craft: LEANING }))).toEqual([0.95, 0.95, 0.95, 0.95]);
+      expect(every(treeWith({ craft: DEVOTED }))).toEqual([0.9, 0.9, 0.9, 0.9]);
+    });
+
+    test("Sharp and Marksman do more beyond 6 m, less within 3, and the same between", () => {
+      const at = (tree: Tree) => [2.9, 3.1, 5.9, 6.2].map((meters) => Number(shot("crossbow", meters, tree).times.toFixed(6)));
+
+      expect(at(treeWith({ aim: LEANING }))).toEqual([0.9, 1, 1, 1.1]);
+      expect(at(treeWith({ aim: DEVOTED }))).toEqual([0.8, 1, 1, 1.2]);
+      // A tomato that bursts far off was fired from here.
+      expect(shot("mortar", 7, treeWith({ aim: DEVOTED })).times).toBeCloseTo(1.2, 9);
+    });
+
+    test("a build's shares are added and never multiplied: Dancer and Sharp beyond 6 m do 30% more", () => {
+      expect(shot("crossbow", 7, treeWith(PLANNED.dancer)).times).toBeCloseTo(1.3, 9);
+      expect(shot("mortar", 4, treeWith(PLANNED.tank)).times).toBeCloseTo(1.15, 9);
+      expect(shot("mortar", 7, treeWith(PLANNED.gunner)).times).toBeCloseTo(1.4, 9);
+    });
+
+    test("a weak point and a stun multiply what a build makes of the shot, and Marksman's stun is 1.75 times", () => {
+      const dancer = treeWith({ agility: DEVOTED });
+
+      expect(shot("crossbow", MIDDLING, dancer, { act: "recover" }).times).toBeCloseTo(1.2 * 2, 9);
+      expect(shot("crossbow", MIDDLING, dancer, { act: "recover", staggered: 1.5 }).times).toBeCloseTo(1.2 * 2 * 1.5, 9);
+      expect(shot("crossbow", MIDDLING, treeWith({ aim: LEANING }), { staggered: 1.5 }).times).toBeCloseTo(1.5, 9);
+      expect(shot("crossbow", MIDDLING, treeWith({ aim: DEVOTED }), { staggered: 1.5 }).times).toBeCloseTo(1.75, 9);
+      expect(shot("crossbow", MIDDLING, treeWith({ aim: DEVOTED }), { staggered: 1.5 }, partner).times).toBeCloseTo(1.5, 9);
+    });
+
+    test("Snare's shots do 15% more to a slowed pest, less Handy's 5, and as ever to one that is not", () => {
+      const snare = treeWith({ aim: LEANING, craft: LEANING });
+
+      expect(shot("crossbow", MIDDLING, snare, { slowed: 2 }).times).toBeCloseTo(1.1, 9);
+      expect(shot("crossbow", MIDDLING, snare).times).toBeCloseTo(0.95, 9);
+      expect(shot("crossbow", MIDDLING, treeWith({ aim: LEANING, craft: LEANING - 1 }), { slowed: 2 }).times).toBeCloseTo(1, 9);
+      // The tomato's own slowing comes with its burst, too late for itself.
+      expect(shot("mortar", MIDDLING, snare).times).toBeCloseTo(0.95, 9);
+    });
+
+    test("no build touches poise, and the partner's build does nothing", () => {
+      const everything = treeWith({ agility: DEVOTED, strength: 4, aim: DEVOTED, craft: LEANING }, ["heavyHand"]);
+
+      expect(shot("crossbow", 7, everything).times).toBeCloseTo(1.35, 9);
+      expect(shot("crossbow", 7, everything).poise).toBe(CROSSBOW.poise);
+      expect(shot("crossbow", 7, everything, {}, partner).times).toBe(1);
+    });
+
+    test("how far a pest stands is counted from the shooter, also where a bolt flies on from a kill", () => {
+      const slugs = [aSlug({ id: 1, x: 7, z: OPEN.z, hp: 1 }), aSlug({ id: 2, x: 9, z: OPEN.z + 1, hp: 5000, maxHp: 5000 })];
+      const start = nightFor(slot, { ...OPEN, angle: 0, tool: "crossbow" }, { ...ARMED, weapons: { crossbow: 3, mortar: 0, blunderbuss: 0 }, ...treeIn(slot, treeWith({ aim: DEVOTED })), slugs });
+
+      const after = fight(tap(start, slot), 1);
+
+      expect(all(after, "ricochet")).toHaveLength(1);
+      expect(all(after, "hit").map(({ damage }) => damage / CROSSBOW.levels[2].damage)).toEqual([expect.closeTo(1.2, 9)]);
+    });
+
+    describe("Skirmisher", () => {
+      const skirmisher = treeWith({ agility: LEANING, aim: LEANING });
+      /** Damage of the shots fired with the trigger down from `wait` seconds after a dodge on, over the crossbow's own. */
+      function after(wait: number, tree: Tree, whose: Slot = slot, player: Partial<Player> = {}) {
+        // Neither far nor near, wherever it crawls meanwhile.
+        const slugs = [aSlug({ x: OPEN.x + 5, z: OPEN.z, hp: 5000, maxHp: 5000 })];
+        const start = nightFor(slot, { ...OPEN, angle: 0, tool: "crossbow", roll: ROLL.ticks - 1, input: { x: 1, z: 0 }, ...player }, { ...ARMED, ...treeIn(whose, tree), slugs });
+        // The dodge's last two ticks, and then the wait.
+        const rested = run(start, 2 / TICK_HZ + wait);
+        return all(fight(applyAction(rested, slot, { type: "shoot", down: true }), 1.2), "hit").map(({ damage }) => Number((damage / CROSSBOW.levels[0].damage).toFixed(6)));
+      }
+
+      test("the first shot within a second of a dodge does a quarter more on top of the build, and the second no more", () => {
+        expect(after(0, skirmisher).slice(0, 2)).toEqual([1.1 * 1.25, 1.1].map((times) => Number(times.toFixed(6))));
+        expect(after(0.9, skirmisher)[0]).toBeCloseTo(1.375, 6);
+      });
+
+      test("not after more than a second, not without the hybrid, and not for the partner", () => {
+        expect(after(1.05, skirmisher)[0]).toBeCloseTo(1.1, 6);
+        expect(after(0, treeWith({ agility: LEANING, aim: LEANING - 1 }))[0]).toBeCloseTo(1.1, 6);
+        expect(after(0, skirmisher, partner)[0]).toBe(1);
+      });
+
+      test("a spring stock's throw is no dodge", () => {
+        expect(after(0, skirmisher, slot, { thrown: true })[0]).toBeCloseTo(1.1, 6);
+      });
+
+      test("a spring stock's shot fired in a dodge's last ticks is the first one, and the next is as ever", () => {
+        const outfit = { ...NO_OUTFIT, blueprints: ["springStock"], fitted: { ...NO_OUTFIT.fitted, blunderbuss: "springStock" } } as const;
+        const kit = slot === 0 ? { outfit } : { outfit: NO_OUTFIT, second: { ...newFarm(1).second, ...ARMED, outfit } };
+        // On its eighth tick a dodge gives way to a throw, and the shot goes off at once.
+        const dodging = nightFor(slot, { ...OPEN, tool: "blunderbuss", roll: ROLL.recovery, limber: 1, input: { x: 1, z: 0 } }, { ...ARMED, ...kit, ...treeIn(slot, skirmisher) });
+
+        const fired = applyAction(dodging, slot, { type: "spring", seq: 5, angle: 0 });
+
+        expect(fired.shots[0]?.gun.damage).toBeCloseTo(LEVEL_ONE.blunderbuss * 1.25, 9);
+        expect(own(run(fired, 0.2)).limber).toBe(0);
+      });
+    });
+
+    test("a turret's shots know no build", () => {
+      const structures = [aStructure({ kind: "turret", hp: 0, square: squareAt({ x: 0, z: -4 }) ?? -1 })];
+      const slugs = [aSlug({ x: 5, z: -4, hp: 5000, maxHp: 5000 })];
+      const tree = treeWith({ agility: DEVOTED, strength: DEVOTED, aim: DEVOTED });
+
+      const after = fight(testWorld({ farm: { ...QUIET_NIGHT, structures, slugs, skills: [tree, tree] }, one: FAR, two: FAR }), 1);
+
+      expect(all(after, "hit")[0]?.damage).toBe(TURRET.damage);
+    });
   });
 
   test("a Tank dodges 3.3 m, in as many ticks and for as much stamina as anyone", () => {

@@ -87,7 +87,7 @@ function sendOn(farm: Farm, shot: Shot, kill: Target, reach: number, seen: Reado
   const angle = Math.atan2(next.z - from.z, next.x - from.x);
   // A little past the target, so it is not stopped short by rounding.
   const seconds = (distance(from, next) + next.radius) / shot.speed;
-  return { shot: { ...shot, ...from, from, angle, seconds }, to: { x: next.x, z: next.z } };
+  return { shot: { ...shot, ...from, from, origin: shot.origin ?? shot.from, angle, seconds }, to: { x: next.x, z: next.z } };
 }
 
 /** A level 3 bolt that killed flies on once from the kill, as strong as before. */
@@ -167,7 +167,7 @@ function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow:
   const { gun, slot } = shot;
   const { enemy, id, x, z } = target;
   const { angle, knock, blasts } = shoveOf(flown, shot, target);
-  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
+  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, origin: shot.origin, ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
   const { farm, damage, poise, weak, armored, through } = struck;
   const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
   const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, ...(through && { through }), angle, x, z };
