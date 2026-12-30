@@ -364,7 +364,7 @@
   left: 50%;
   display: grid;
   /* A picture, where the news has one, stands left of both lines. Without one its column is empty and takes no room. */
-  grid-template-columns: auto auto;
+  grid-template-columns: auto 1fr;
   justify-items: center;
   width: max-content;
   /* Stops short of the settings button beside the right column, even with big text. */
