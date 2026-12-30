@@ -1146,7 +1146,8 @@ export const BEST_NEWS = { runFrom: 3 } as const;
 /** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
 export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
-export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 12, floodFromPhase: 5 } as const;
+// The last day is the round the crow rattle is first sold, the latest thing the table lists.
+export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 18, floodFromPhase: 5 } as const;
 
 // --- Skills (phase 16) ---
 /**

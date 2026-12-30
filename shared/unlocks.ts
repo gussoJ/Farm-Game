@@ -4,6 +4,7 @@ import type { Book, FirstName } from "./book";
 import { DISH_IDS } from "./economy";
 import { FIRST_KINDS, KINDS } from "./nights";
 import type { EnemyKind } from "./state";
+import { soldFrom } from "./tech";
 import { BEETLE, BLUEPRINTS, CROWS_FROM_DAY, DEFENSES, DISH_FROM_DAY, DISH_NEEDS_LAND, ELITE_EVERY, GEAR, LAND, SPECIAL, SPITTER, SQUADS_FROM_DAY, TECH, UNLOCK_PACE } from "./tuning";
 
 export type UnlockKind =
@@ -59,7 +60,8 @@ export const UNLOCKS: readonly Unlock[] = [
   ...stock("plant", keys(DEFENSES), 3),
   ...stock("weapon", ["crossbow", "mortar"] as const, 1, (id) => `weapon.${id}`),
   ...stock("weapon", ["blunderbuss"] as const, 2, (id) => `weapon.${id}`),
-  ...stock("tech", keys(TECH), 1, (id) => `tech.${id}`),
+  // A kind of turret that is sold from a later round is met then at the earliest: phase 17 brought those.
+  ...keys(TECH).map((id): Unlock => ({ id: `tech.${id}`, kind: "tech", day: soldFrom(id), phase: soldFrom(id) > 1 ? 17 : 1, stock: true, first: `tech.${id}` })),
   ...stock("land", keys(LAND), 4, (id) => `land.${id}`),
   ...stock("blueprint", keys(BLUEPRINTS), 4, (id) => `blueprint.${id}`),
   ...stock("gear", keys(GEAR), 4, (id) => `gear.${id}`),

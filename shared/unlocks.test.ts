@@ -11,7 +11,7 @@ test("no six farm days in a row bring nothing new, up to the last day", () => {
 
 test("six days with nothing new are found, and where they start", () => {
   expect(quietFrom([row(1), row(8), row(12)])).toBe(2);
-  expect(quietFrom([row(1), row(7), row(12)])).toBeNull();
+  expect(quietFrom([row(1), row(7), row(12)], 12)).toBeNull();
   expect(quietFrom([row(1), row(6)])).toBe(7);
   expect(quietFrom([row(1), row(6), row(13)], 13)).toBe(7);
 });
@@ -42,8 +42,17 @@ test("every row has a name of its own, a day from 1 to the last day and the numb
   for (const { id, kind, day, phase } of UNLOCKS) {
     expect(id.startsWith(`${kind}.`), id).toBe(true);
     expect(day >= 1 && day <= UNLOCK_PACE.lastDay, id).toBe(true);
-    expect([1, 2, 3, 4, 16], id).toContain(phase);
+    expect([1, 2, 3, 4, 16, 17], id).toContain(phase);
   }
+});
+
+test("the three kinds of turret phase 17 sells are shop stock from the rounds the shop sells them, and what it always sold from the first", () => {
+  const tech = (name: string) => UNLOCKS.find(({ id }) => id === `tech.${name}`);
+
+  expect(tech("mortarTurret")).toEqual({ id: "tech.mortarTurret", kind: "tech", day: 11, phase: 17, stock: true, first: "tech.mortarTurret" });
+  expect(tech("boltThrower")).toMatchObject({ day: 14, phase: 17, stock: true });
+  expect(tech("crowRattle")).toMatchObject({ day: 18, phase: 17, stock: true });
+  expect(tech("turret")).toEqual({ id: "tech.turret", kind: "tech", day: 1, phase: 1, stock: true, first: "tech.turret" });
 });
 
 test("the table follows the rules' own days and lists what the shop sells as stock", () => {
