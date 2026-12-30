@@ -131,7 +131,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
 }
 
 /** The reward for a finishing blow: health, stamina, ammo for every crafted weapon, and a moment nothing can hurt. */
-function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
+export function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
   const { slot } = player;
   const { farm, events, damage, at } = finishOff(world.farm, id);
   const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);

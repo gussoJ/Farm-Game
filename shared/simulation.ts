@@ -3,6 +3,7 @@ import { stepLobs } from "./lobs";
 import { stepSpitters } from "./spitters";
 import { stepDay } from "./bell";
 import { stepCombat } from "./combat";
+import { touchPests } from "./contact";
 import { stepPickers } from "./harvest";
 import { stepKitchen } from "./kitchen";
 import { moveAll } from "./movement";
@@ -16,7 +17,8 @@ import type { World } from "./state";
 import { solidsOf } from "./structures";
 import { BOTH_DOWN_CROPS_LOST, PLAYER_SLOTS } from "./tuning";
 
-function stepNight(world: World, seconds: number): World {
+function stepNight(before: World, seconds: number): World {
+  const world = touchPests(before);
   const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
   const ground = stepSpitters(stepBeetles(stepSlugs(start, world.players, seconds), world.players, seconds), world.players, seconds);
   const thrown = stepLobs(ground, seconds);
