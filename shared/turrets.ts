@@ -1,6 +1,6 @@
 import { squareCenter } from "./field";
 import { isMarked, tagged } from "./wounds";
-import { distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Shot, type Structure, type World } from "./state";
+import { distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, TURRET } from "./tuning";
 
 /** What a turret is made to do: one job each. On a structure, a scarecrow turret leaves it out. */
@@ -52,6 +52,45 @@ function shoot(farm: Farm, turret: Structure): Turn | null {
   return { farm, turret: { ...turret, cooldown: TURRET.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
 }
 
+/** Everything a turret can find on the ground. */
+const groundOf = ({ slugs, beetles, spitters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters];
+
+/**
+ * Where a shell catches most: on the ground enemy with the most others inside one burst, among those it can reach.
+ * Null with fewer than a pack there, so one or two alone are never worth a shell.
+ */
+function packSpot(farm: Farm, post: Point): Point | null {
+  const { nearest: least, range, pack } = MORTAR_TURRET;
+  const ground = groundOf(farm);
+  let best: { readonly spot: Point; readonly caught: number } | null = null;
+  for (const spot of ground) {
+    const gap = distance(post, spot);
+    if (gap < least || gap > range) continue;
+    const caught = ground.filter((each) => distance(each, spot) <= SHELL.splash).length;
+    if (!best || caught > best.caught) best = { spot, caught };
+  }
+  return best && best.caught >= pack ? best.spot : null;
+}
+
+/** The mortar turret lobs a shell at where a pack stands now, so whatever is quick has moved on when it lands. */
+function lob(farm: Farm, turret: Structure): Turn | null {
+  const post = squareCenter(turret.square);
+  const spot = packSpot(farm, post);
+  if (!spot) return null;
+  const meters = distance(post, spot);
+  const angle = Math.atan2(spot.z - post.z, spot.x - post.x);
+  const shot: Shot = { ...post, from: post, slot: null, gun: SHELL_GUN, angle, speed: meters / MORTAR.flightSeconds, seconds: MORTAR.flightSeconds, struck: [] };
+  return { farm, turret: { ...turret, cooldown: SHELL_GUN.cooldown }, shots: [shot], events: [{ type: "turretShot", turret: turret.id, ...post, angle }] };
+}
+
+/** What a ready turret of each make does, or null with nothing to do. Only the scarecrow turrets hold a blueprint. */
+const TURNS: Readonly<Record<TurretMake, (farm: Farm, turret: Structure) => Turn | null>> = {
+  scarecrow: (farm, turret) => (farm.fitted.turret === "watchman" ? watch(farm, turret) : shoot(farm, turret)),
+  mortar: lob,
+  bolt: () => null,
+  rattle: () => null,
+};
+
 /** Each turret that is ready does its one thing. Crows are up to the players, unless the turrets are watchmen. */
 export function fireTurrets(world: World, seconds: number): World {
   let { farm } = world;
@@ -60,7 +99,7 @@ export function fireTurrets(world: World, seconds: number): World {
   const structures = mapChanged(farm.structures, (turret) => {
     if (turret.kind !== "turret") return turret;
     const cooldown = Math.max(0, turret.cooldown - seconds);
-    const turn = cooldown > 0 ? null : farm.fitted.turret === "watchman" ? watch(farm, turret) : shoot(farm, turret);
+    const turn = cooldown > 0 ? null : TURNS[makeOf(turret)](farm, turret);
     if (!turn) return cooldown === turret.cooldown ? turret : { ...turret, cooldown };
     ({ farm } = turn);
     shots.push(...turn.shots);

@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 import { stepCombat } from "./combat";
 import { squareAt, squareCenter, tileAt } from "./field";
 import { strikeEnemy } from "./hits";
-import { type Farm, type GameEvent, type Shot, type Structure, type World } from "./state";
+import { distance, type Farm, type GameEvent, type Point, type Shot, type Slug, type Structure, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aSpitter, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { CROSSBOW, CROW, KNOCKBACK, MORTAR, SHOOTER, SPITTER, TICK_HZ, TURRET } from "./tuning";
+import { CROSSBOW, CROW, KNOCKBACK, MORTAR, MORTAR_TURRET, SHOOTER, SLUG, SPITTER, TICK_HZ, TURRET } from "./tuning";
 import { makeOf, TURRET_GUNS, type TurretMake } from "./turrets";
 
 const TICK = 1 / TICK_HZ;
@@ -21,6 +21,8 @@ const aTurret = (make: TurretMake = "scarecrow", changes: Partial<Structure> = {
   aStructure({ kind: "turret", hp: 0, square: SQUARE, ...(make !== "scarecrow" && { make }), ...changes });
 /** A night that brings nobody, with both players out of the way. */
 const night = (farm: Partial<Farm>): World => testWorld({ farm: { ...QUIET_NIGHT, ...farm }, one: FAR, two: FAR });
+/** A spot, give or take what adding up a flight leaves. */
+const near = ({ x, z }: Point) => ({ x: expect.closeTo(x, 6) as number, z: expect.closeTo(z, 6) as number });
 const ofType = <T extends GameEvent["type"]>(world: World, type: T) => world.events.filter((event): event is Extract<GameEvent, { type: T }> => event.type === type);
 
 /** Only the fight goes on: turrets fire and shots fly, while enemies stand where they are. */
@@ -177,5 +179,102 @@ describe("the scarecrow turret, as it is", () => {
     const spitter = aSpitter({ ...east(SPITTER.spitRange) });
 
     expect(ofType(fight(night({ structures: [aTurret()], spitters: [spitter] }), 2), "turretShot")).toEqual([]);
+  });
+});
+
+describe("the mortar turret", () => {
+  const [shell] = MORTAR.levels;
+  const mortar = aTurret("mortar");
+  /** Slugs too tough to die, a column three abreast as they come in: `count` of them around `middle`. */
+  const pack = (middle: Point, count = 3, firstId = 10): readonly Slug[] =>
+    Array.from({ length: count }, (_, index) => aSlug({ id: firstId + index, x: middle.x + Math.floor(index / 3) * 0.9, z: middle.z + ((index % 3) - 1) * 0.9, hp: 5000, maxHp: 5000 }));
+  const guarded = (farm: Partial<Farm>): World => night({ structures: [mortar], ...farm });
+  const landed = MORTAR.flightSeconds + 2 * TICK;
+
+  test("lobs its shell at the spot where most ground enemies stand", () => {
+    const few = pack(east(-6), 3, 10);
+    const many = pack(east(0, 6), 5, 20);
+
+    const after = fight(guarded({ slugs: [...few, ...many] }), landed);
+
+    const [burst] = ofType(after, "burst");
+    expect(ofType(after, "burst")).toHaveLength(1);
+    expect(many.filter((slug) => burst && distance(slug, burst) <= shell.splash)).toHaveLength(5);
+    expect(ofType(after, "hit").map(({ id }) => id).toSorted()).toEqual(many.map(({ id }) => id));
+  });
+
+  test("counts beetles and spitters among them", () => {
+    const mixed = { slugs: [aSlug({ id: 10, ...east(6) })], beetles: [aBeetle({ id: 11, ...east(6, 1) })], spitters: [aSpitter({ id: 12, ...east(6, -1) })] };
+
+    expect(ofType(fight(guarded(mixed), TICK), "turretShot")).toHaveLength(1);
+  });
+
+  test("one shell is a level 1 mortar shell: 0.8 s in the air, then its damage to everything within its burst, slowed for 3 s, and 0.6 of it through armor", () => {
+    const slugs = pack(east(6));
+    const beetle = aBeetle({ id: 30, ...east(7), angle: Math.PI });
+    const outside = aSlug({ id: 31, ...east(6, shell.splash + SLUG.radius + 0.9 + 0.1), hp: 5000, maxHp: 5000 });
+    const start = guarded({ slugs: [...slugs, outside], beetles: [beetle] });
+
+    const early = fight(start, MORTAR.flightSeconds - TICK);
+    const after = fight(start, landed);
+
+    expect(ofType(early, "burst")).toEqual([]);
+    expect(ofType(after, "burst")).toEqual([{ type: "burst", slot: null, ...near(east(6)), radius: shell.splash }]);
+    const hits = ofType(after, "hit");
+    expect(hits.filter(({ enemy }) => enemy === "slug").map(({ id, damage, slot }) => [id, damage, slot])).toEqual(slugs.map(({ id }) => [id, shell.damage, null]));
+    expect(hits.filter(({ enemy }) => enemy === "beetle").map(({ damage, armored }) => [damage, armored])).toEqual([[shell.damage * MORTAR.armored, true]]);
+    expect(after.farm.slugs.map(({ slowed }) => slowed)).toEqual([shell.slowSeconds, shell.slowSeconds, shell.slowSeconds, 0]);
+  });
+
+  test("cannot hit one or two alone: it holds its fire until three stand inside one burst", () => {
+    const two = pack(east(6), 2);
+    const apart = [aSlug({ id: 40, ...east(-5) }), aSlug({ id: 41, ...east(-5, shell.splash + 0.2) }), aSlug({ id: 42, ...east(-5, -shell.splash - 0.2) })];
+
+    expect(ofType(fight(guarded({ slugs: two }), MORTAR_TURRET.cooldown * 2), "turretShot")).toEqual([]);
+    expect(ofType(fight(guarded({ slugs: [...two, ...apart] }), MORTAR_TURRET.cooldown * 2), "turretShot")).toEqual([]);
+    expect(ofType(fight(guarded({ slugs: pack(east(6), MORTAR_TURRET.pack) }), TICK), "turretShot")).toHaveLength(1);
+  });
+
+  test("reaches 10 m and no further", () => {
+    const shotsAt = (meters: number) => ofType(fight(guarded({ slugs: pack(east(meters)) }), TICK), "turretShot");
+
+    expect(shotsAt(MORTAR_TURRET.range - 1)).toHaveLength(1);
+    expect(shotsAt(MORTAR_TURRET.range + 0.1)).toEqual([]);
+  });
+
+  test("cannot hit anything nearer than 3 m: a pack at its foot is left alone, and its shell never lands closer", () => {
+    const atItsFoot = pack(east(MORTAR_TURRET.nearest - 1.2));
+    const straddling = [aSlug({ id: 50, ...east(MORTAR_TURRET.nearest - 0.5) }), aSlug({ id: 51, ...east(MORTAR_TURRET.nearest + 0.2) }), aSlug({ id: 52, ...east(MORTAR_TURRET.nearest - 0.2, 0.5) })];
+
+    expect(ofType(fight(guarded({ slugs: atItsFoot }), MORTAR_TURRET.cooldown * 2), "turretShot")).toEqual([]);
+    const [burst] = ofType(fight(guarded({ slugs: straddling.map((slug) => ({ ...slug, hp: 5000 })) }), landed), "burst");
+    expect(burst && distance(post, burst)).toBeGreaterThanOrEqual(MORTAR_TURRET.nearest);
+  });
+
+  test("waits 2.8 s between shells", () => {
+    const start = guarded({ slugs: pack(east(6)) });
+
+    expect(ofType(fight(start, MORTAR_TURRET.cooldown - 2 * TICK), "turretShot")).toHaveLength(1);
+    expect(ofType(fight(start, timeFor(2, MORTAR_TURRET.cooldown)), "turretShot")).toHaveLength(2);
+  });
+
+  test("cannot hit anything fast: the shell comes down where they stood when it left, and a pack that has moved on is missed", () => {
+    const fired = fight(guarded({ slugs: pack(east(6)) }), TICK);
+    const gone = { ...fired, farm: { ...fired.farm, slugs: fired.farm.slugs.map((slug) => ({ ...slug, z: slug.z + 2 * shell.splash + 1 })) } };
+
+    const after = fight(gone, landed);
+
+    expect(ofType(after, "burst")).toEqual([expect.objectContaining(near(east(6)))]);
+    expect(ofType(after, "hit")).toEqual([]);
+  });
+
+  test("cannot hit crows: three flying low together are not shot at, and one inside a burst is not touched", () => {
+    const low = (id: number, south: number) => aCrow({ id, ...east(6, south), height: 0.5, act: "peck" });
+    const crows = [low(60, 0), low(61, 0.5), low(62, -0.5)];
+
+    expect(ofType(fight(guarded({ crows }), MORTAR_TURRET.cooldown * 2), "turretShot")).toEqual([]);
+    const after = fight(guarded({ crows, slugs: pack(east(6)) }), landed);
+    expect(ofType(after, "hit").map(({ enemy }) => enemy)).toEqual(["slug", "slug", "slug"]);
+    expect(after.farm.crows).toEqual(crows);
   });
 });
