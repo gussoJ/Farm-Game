@@ -1,17 +1,19 @@
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from "three";
+import { Box3, Color, DirectionalLight, HemisphereLight, MathUtils, PerspectiveCamera, Scene } from "three";
 import type { Look } from "../../../shared/looks";
 import type { Models } from "../art/models";
-import { MOODS } from "../art/palette";
+import { GLASS, MOODS } from "../art/palette";
 import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 
-/** Seen from a little above, so a hat shows its crown as it does on the farm. In meters, for a farmer as tall as today's with a hat on. */
-const EYE = { x: 0, y: 1.75, z: 6.4, at: 1.12, angle: 24 } as const;
-/** The farmer turns this far to either side, in radians, once every so many seconds, so a pack or a braid is seen too. */
+/** The glass is seen through a long lens, in degrees, from this much above the farmer's middle, so a hat shows its crown as it does on the farm. */
+const EYE = { angle: 24, above: 0.62 } as const;
+/** Free glass over the highest point of a farmer and under the soles, in meters. */
+const ROOM = { over: 0.16, under: 0.14 } as const;
+/** How quickly the glass steps back for a taller hat, per second. */
+const STEP_BACK = 9;
+/** The farmer turns this far to either side, in radians, once every so many seconds, so the side of a head is seen too. */
 const SWAY = { turn: 0.55, seconds: 9 } as const;
 /** Standing still, a mirror shows the front and a little of the side. */
 const STILL = 0.32;
-/** Clear morning sky, the lightest thing a mirror on a farm could hold. */
-const BACKDROP = 0xcfe6e4;
 
 const STANDING: Omit<FarmerState, "angle"> = {
   ...{ x: 0, z: 0, tool: "wall", emptyHanded: true, rolling: false, downed: false },
@@ -21,36 +23,47 @@ const STANDING: Omit<FarmerState, "angle"> = {
 /** The farmer one sees in the mirror, in a small scene of its own: lit as by day, whatever the hour on the farm. */
 export function createGlass(models: Models) {
   const scene = new Scene();
-  scene.background = new Color(BACKDROP);
+  scene.background = new Color(GLASS);
   const { day } = MOODS;
   const sun = new DirectionalLight(day.sun, day.sunStrength);
   sun.position.set(-4, 7, 8);
   scene.add(sun, new HemisphereLight(day.fill, day.bounce, day.fillStrength));
   const eye = new PerspectiveCamera(EYE.angle, 1, 1, 20);
-  eye.position.set(EYE.x, EYE.y, EYE.z);
-  eye.lookAt(0, EYE.at, 0);
+  const box = new Box3();
   let farmer: Farmer | null = null;
   let worn = "";
   let clock = 0;
+  /** How high the farmer is with everything on, and how high the glass shows by now, both in meters. */
+  let tall = 0;
+  let shown = 0;
+
+  const stand = (seconds: number, isCalm: boolean): void => {
+    const turn = isCalm ? STILL : Math.sin((clock / SWAY.seconds) * Math.PI * 2) * SWAY.turn;
+    farmer?.update({ ...STANDING, angle: Math.PI / 2 - turn }, () => eye.position, seconds);
+  };
 
   return {
     scene,
     eye,
     /** `shape` is the glass's width over its height. */
     update(look: Look, shape: number, isCalm: boolean, seconds: number): void {
+      clock += seconds;
       if (String(look) !== worn) {
         worn = String(look);
         farmer?.dispose();
         farmer = createFarmer(models.farmerOf(look), () => undefined);
         scene.add(farmer.root);
+        stand(0, isCalm);
+        tall = box.setFromObject(farmer.root, true).max.y;
       }
-      if (eye.aspect !== shape) {
-        eye.aspect = shape;
-        eye.updateProjectionMatrix();
-      }
-      clock += seconds;
-      const turn = isCalm ? STILL : Math.sin((clock / SWAY.seconds) * Math.PI * 2) * SWAY.turn;
-      farmer?.update({ ...STANDING, angle: Math.PI / 2 - turn }, () => eye.position, seconds);
+      stand(seconds, isCalm);
+      shown = shown === 0 || isCalm ? tall : shown + (tall - shown) * (1 - Math.exp(-STEP_BACK * seconds));
+      const half = (shown + ROOM.over + ROOM.under) / 2;
+      const middle = half - ROOM.under;
+      eye.aspect = shape;
+      eye.position.set(0, middle + EYE.above, half / Math.tan(MathUtils.degToRad(EYE.angle / 2)));
+      eye.lookAt(0, middle, 0);
+      eye.updateProjectionMatrix();
     },
   };
 }
