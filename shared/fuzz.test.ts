@@ -340,8 +340,9 @@ function knacksSeen({ farm, players, events }: World): readonly string[] {
   return Object.keys(seen).filter((name) => seen[name]);
 }
 
-/** Which makes of turret were set down in this tick, each by a name no event has. */
-const makesSeen = ({ events }: World): readonly string[] => events.flatMap((event) => (event.type === "placed" ? [`placed.${event.item}`] : []));
+/** Which makes of turret were set down and which fired in this tick, each by a name no event has. */
+const makesSeen = ({ events }: World): readonly string[] =>
+  events.flatMap((event) => (event.type === "placed" ? [`placed.${event.item}`] : event.type === "turretShot" ? [`fired.${event.make ?? "scarecrow"}`] : []));
 
 /** The same farm, whose seats have each found the Pink Wobbler up to twice. */
 function withToys(world: World, toys: Dice): World {
@@ -470,7 +471,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
-  // A rattle claps only when a crow picks a crop within 7 m of one, by day's end still standing there; turrets.test.ts covers it.
+  // A rattle claps only on a farm that owns one: the farms with every make, below, hear it.
   const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
@@ -483,13 +484,11 @@ test("a dozen farms whose players have ranks and knacks survive it too: nobody h
   expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));
 });
 
-test("farms whose pair owns every make of turret survive it too, and every make is set down", { timeout: 120_000 }, () => {
+test("farms whose pair owns every make of turret survive it too: every make is set down and does its work", { timeout: 240_000 }, () => {
   const seen = new Set(Array.from({ length: MAKE_FARMS }, (_, index) => index + 1).flatMap((seed) => [...play(seed, { hasMakes: true }).seen]));
 
-  expect([...seen].filter((name) => name.startsWith("placed.") || name === "turretShot" || name === "rattled").toSorted()).toEqual(
-    expect.arrayContaining(MAKE_ITEMS.map((item) => `placed.${item}`)),
-  );
-  expect(seen).toContain("turretShot");
+  const expected = [...MAKE_ITEMS.map((item) => `placed.${item}`), "fired.scarecrow", "fired.mortar", "fired.bolt", "rattled"];
+  expect(expected.filter((name) => !seen.has(name))).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {
