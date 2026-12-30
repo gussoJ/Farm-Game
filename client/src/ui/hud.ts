@@ -17,7 +17,7 @@ import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
 import { createHurtEdge } from "./hurtEdge";
 import { createMorning } from "./morning";
-import { createNews, newsFor } from "./news";
+import { createNews, type News, newsFor, skillNews } from "./news";
 import { createNight } from "./night";
 import { createNote, noteFor } from "./note";
 import { addNotice, type Notice } from "./notices";
@@ -301,6 +301,12 @@ export function createHud(options: Options) {
   let isTabbed = false;
   // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
   let notices: readonly Notice[] = [];
+  const tell = (item: News | null, { day, phase }: View): void => {
+    if (!item) return;
+    news.show(item);
+    notices = addNotice(notices, { title: item.title, detail: item.detail, day, phase });
+    if (item.party) purse.shower(news.sign);
+  };
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -320,11 +326,12 @@ export function createHud(options: Options) {
       downs.react(event, view);
       morning.react(event, self);
       pickCount.react(event, self);
-      const item = newsFor(event, view, self);
-      if (!item) return;
-      news.show(item);
-      notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
-      if (item.party) purse.shower(news.sign);
+      tell(newsFor(event, view, self), view);
+    },
+
+    /** Says what a new message brought that came in no event. Both views are the player's own. */
+    compare(before: View, after: View, self: Slot): void {
+      tell(skillNews(before, after, self), after);
     },
 
     /** Runs once a frame. Everything below touches the page only where a value changed. */

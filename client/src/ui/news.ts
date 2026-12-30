@@ -1,4 +1,6 @@
+import { costOf } from "../../../shared/skills";
 import type { View } from "../../../shared/snapshot";
+import { respecPrice } from "../../../shared/spending";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
 import { BUILD_NAMES, LAND_NAMES, WEAPON_NAMES } from "../names";
@@ -56,6 +58,22 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
     default:
       return null;
   }
+}
+
+/**
+ * What a skill tree that changed between two messages is worth saying. Read off the trees, because a client one release older trips
+ * over an event it does not know. Both views are the player's own.
+ */
+export function skillNews(before: View, after: View, self: Slot): News | null {
+  // Players change their trees only in the morning, so any other time it was dawn that emptied one.
+  if (before.phase !== "morning") {
+    const isEmptied = costOf(before.skills[0]) > 0 && costOf(after.skills[0]) === 0;
+    return isEmptied ? { title: "Your skill points are free again", detail: "Skills changed in an update. Spend your points again, at no cost.", party: false } : null;
+  }
+  const paid = respecPrice(before.skills[1], after.skills[1], before.day);
+  if (paid === 0) return null;
+  const name = after.players.find(({ slot }) => slot !== self)?.name ?? "Your partner";
+  return { title: `${name} rebuilt their skills: ${paid}`, detail: "Taking points back is paid from the farm's money.", party: false };
 }
 
 export function createNews() {

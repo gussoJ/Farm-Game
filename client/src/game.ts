@@ -90,6 +90,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const finishing = new Set<number>();
   let started = false;
   let partnerBefore: Player | undefined;
+  /** The farm as the last message left it. */
+  let viewBefore: View | null = null;
   let toolBefore: Tool | null = null;
   /** When a dodge was last refused for want of stamina. */
   let tiredAt = -Infinity;
@@ -234,6 +236,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       walker = self ? createWalker(self, now, act) : null;
     }
     if (!joined) hearPartner(partner);
+    if (!joined && self && viewBefore) hud?.compare(viewBefore, view, self.slot);
+    viewBefore = view;
     partnerBefore = partner;
     audio.setPhase(view.phase);
     if (joined) clock.restart();
