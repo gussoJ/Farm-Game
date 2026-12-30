@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-27. Current stage: **phase 5 is live** on top of phases 1 to 4: the farm's book, three stars for a night, a tip each morning, a real notice board. Next: phase 21, fights that hit back, which is **built, read and repaired on `phase-21` (cd0e7d7) but not checked through or released: work is paused since 2026-12-27 at the owner's wish** until they pick up again. **What to do next, step by step: `docs/HANDOFF.md`, the section "Paused on 2026-12-27".**
+Last updated: 2026-12-29. Current stage: **phase 21 is live** on top of phases 1 to 5: fights that hit back. Next: phase 16, the farmer, skills and looks. **What to do next, step by step: `docs/HANDOFF.md`, its "Now at" line.**
 
 ## Done
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-27. Current stage: **phase 5 is live** on top of phases 1 
 * `CLAUDE.md`, `docs/PROGRESS.md` and `docs/IDEAS.md` created.
 * Step 0 questions answered (see Decisions).
 * M0, foundation: built, deployed and playtested. Pull request: https://github.com/gussoJ/Farm-Game/pull/1
-  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is phase 5, commit 7370d29 on `phase-5`, save version 7, since 2026-12-27.
+  * Live game: https://farm-game-62o.pages.dev (Cloudflare Pages). Game server: https://farm-game-server.fairlead-studios.workers.dev (Worker plus one Durable Object per farm). The live version is phase 21, commit 78304ec on `phase-21`, save version 7, since 2026-12-29.
   * Playtest, 2026-12-15: steady 60 FPS, ping 45 to 80 ms. Smoothness and rejoining after losing Wi-Fi were not reported either way.
 
 ## In progress: M1, core loop
@@ -116,6 +116,16 @@ On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRE
   * **Checks on the released code:** types, lint, 1781 unit tests, 15 end-to-end tests locally and 15 on the live site, build (346 kB of script gzipped), play runs from day 1 (two days) and day 5 (three days) twice each with no console errors, three real version 6 saves made by the phase 4 code opened by the phase 5 server (day 1, day 32 with land and bushes, and one cut in the middle of a night), and a farm made on live phase 4 that opened with its day, money and seeds. Three stars came on 3 of 10 played nights; the plan aims at about one in four.
   * **How it was built:** one workflow of eleven agents (count, stars, book and wishes in parallel after the counting base), then three rounds of repair, each read by fresh readers: a critic who played (nothing sent a pair to the book, no record to chase, the morning did not fit a laptop), three readers of code, screen and release, and two more of the last repair. About 70 commits.
   * **Not good yet:** in a window lower than 1280x720 the shop scrolls as one and its last notice is cut with no fade; choosing an order in a low window makes the slips jump; the book's new page carries no mark and can lie below the fold; on a swarm night the Craft star can hardly be earned; by day at the crate the Farm and Gear shelves' prices are cut at the panel's edge at 1280x720 (older than phase 5, from phase 4); the one-column sign at 640x360 shows almost nothing; no browser but Chromium was looked at, and Firefox shows no fades.
+* **Phase 21 is live** since 2026-12-29 (`phase-21` at 78304ec, save version 7 as before; pull request https://github.com/gussoJ/Farm-Game/pull/10). Fights that hit back, from the owner's play to round 12:
+  * **Stealing:** a ring fills over a crop that is being taken (a slug needs 5 s, a crow 0.9 s); a hit throws the thief off and it starts over; a thief off the screen has a red arrow at the edge.
+  * **Knockback and recoil:** every weapon shoves farther, the mortar scatters a pack, the blunderbuss throws its shooter back 1.5 m. The view shakes with the blunderbuss, a burst, a slam and a hit taken, with a switch in the settings.
+  * **Weapons:** all four are seen and heard firing and reloading for exactly their wait. Levels 2 and 3 shoot quicker; level 2 lets its maker pick one of two specials, free.
+  * **A stunned pest** tips over with stars, a ring as wide as the kick reaches and "E: Kick"; a boot stands over the nearest one that can still be reached in time.
+  * **Danger:** all four moves of the plan are in. More slugs hunt the players from round 5 on; a lunge takes 55 health, so two put a fresh player down.
+  * **A fault as old as the enemies, found by the critic and mended:** every pest was drawn facing right, so a beetle's red lane could point away from its charge. They now face, and warn, the way they go. Whoever goes down reads what got them.
+  * **Checks on the released code:** types, lint, 2064 unit tests (and one line marked as failing on purpose: the band for health lost), 15 end-to-end tests locally and 15 on the live site, build (355 kB of script gzipped), play runs from days 1, 5 and 8, two real version 7 saves made by phase 5's code (opened before the last repair, which touches no save code), and a farm made on live phase 5 that opened with its day, money and seeds.
+  * **How it was built:** the rules first, then what is seen, the hands and the levels side by side, then danger; three fresh readers and a repair; a critic who said no; a second repair in three parts; a second critic who passed two clauses of four and gave the other two a half.
+  * **Not good yet** (`docs/PHASE21.md`, section 10, has all of it): health lost is about 83 a night for a pair that keeps moving, against the 100 to 200 of the plan, and most of it falls on pincer nights; when the second player falls, the morning's board hides what got them; a slug thrown off a crop is often back a second later; several stunned pests together are a tangle.
 * **The roadmap is checked** (2026-12-26). Phases 5 to 21 are planned: the 24 problems of `docs/handoff/roadmap-review.json` are repaired, the owner's words of 2026-12-21 and 2026-12-26 are in (phases 16 to 21 and `docs/SKILLS.md`), four fresh readers went over all of it and what they found is mended. Nothing in the plans beyond phase 5 has been played or simulated.
 * **Phases 5 to 15** were first planned on 2026-12-18. The earlier phase 5 plan was rewritten to blend the guide in: its farm book comes first, as the guide's journal (phase 5); its nights, pests, machines, elites and events are phases 6, 8, 10, 11 and 12; the guide's goals, buildings, decor, seasons and long nights are phases 7, 9, 13, 14 and 15.
 * **Waiting for the owner:** the questions in `docs/ROADMAP.md`. Until they are answered, counting starts with phase 5 (save version 7), and phase 14 is not built.
