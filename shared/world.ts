@@ -1,7 +1,7 @@
 // The fixed world: zones, plots, the fence and its ways in, and what stands where. x runs east, z runs south, in meters.
 import type { Box } from "./movement";
 import type { LandId, Point } from "./state";
-import { GRID, LAND_OBSTACLES, type Obstacle, OBSTACLES, type ObstacleKind, PLAYER_RADIUS, PLOT_COLUMNS, PLOT_ROWS, TILE_COUNT, TILE_SIZE } from "./tuning";
+import { CONTACT_GAP, GRID, LAND_OBSTACLES, type Obstacle, OBSTACLES, type ObstacleKind, PLAYER_RADIUS, PLOT_COLUMNS, PLOT_ROWS, TILE_COUNT, TILE_SIZE } from "./tuning";
 
 export { OBSTACLES, type ObstacleKind } from "./tuning";
 
@@ -155,8 +155,8 @@ export function clampToOpen(point: Point, land: Owned = HOME_ONLY): Point {
  * so they stop at that edge, as they did when only the home farm was open.
  */
 export function closedLand(land: Owned): readonly Box[] {
-  // A player stops a contact gap inside the edge, so rounding never puts them across it.
-  const inset = PLAYER_RADIUS;
+  // It reaches half a contact gap over the edge, or a push into a corner of the farm would slip out along the line between two pieces.
+  const inset = PLAYER_RADIUS - CONTACT_GAP / 2;
   return ZONES.filter(({ id }) => !isOwned(id, land)).map(({ minX, maxX, minZ, maxZ }) => ({
     x: (minX + maxX) / 2,
     z: (minZ + maxZ) / 2,

@@ -5,9 +5,9 @@ import { routeTo } from "./route";
 import { EMPTY_TILE, type Farm, newFarm, NO_LAND } from "./state";
 import { playerIn, run, testWorld } from "./testWorld";
 import { BARN, CHOP_SECONDS, CLEARING, KITCHEN, LAND, WINDMILL_COMPOST } from "./tuning";
-import { closedLand, entrancesFor, EVERY_LAND, fenceFor, PLOTS, tileCenter, zoneOfTile } from "./world";
+import { closedLand, entrancesFor, EVERY_LAND, fenceFor, isOpen, PLOTS, tileCenter, zoneOfTile } from "./world";
 import { solidsOf } from "./structures";
-import { walk } from "./movement";
+import { slide, walk } from "./movement";
 
 const at = (point: { x: number; z: number }) => ({ x: point.x, z: point.z });
 const firstOf = (zone: string) => PLOTS.find((plot) => plot.zone === zone)?.first ?? -1;
@@ -62,6 +62,14 @@ describe("the fence and the ways in follow the land", () => {
     expect(walk({ x: 17, z: 0 }, east, 5, 1, solidsOf({ structures: [], land: owned })).x).toBeCloseTo(22, 1);
     expect(walk({ x: 17, z: 0 }, east, 5, 1, solidsOf({ structures: [], land: NO_LAND })).x).toBeCloseTo(18, 2);
     expect(closedLand(EVERY_LAND)).toEqual([]);
+  });
+
+  test("nobody is pushed out between two pieces of closed land at a corner of the farm", () => {
+    const solids = solidsOf({ structures: [], land: NO_LAND });
+
+    for (const by of [{ x: 0.02, z: 0.2 }, { x: 0.2, z: 0.02 }, { x: 0.2, z: 0.2 }]) {
+      expect(isOpen(slide({ x: 17.99, z: 14.99 }, by, solids), NO_LAND)).toBe(true);
+    }
   });
 });
 

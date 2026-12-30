@@ -24,6 +24,8 @@ import {
 export interface Box extends Point {
   readonly halfWidth: number;
   readonly halfDepth: number;
+  /** One of the farm's own walls, pumpkin or shell: the only thing a dodge with Vault passes over. */
+  readonly wall?: boolean;
 }
 
 /** A spitter's puddle, where walking covers only part of the way. */
@@ -185,6 +187,38 @@ function velocityOf(player: Player, body: Body): Point {
   return roll > 0 ? wanted : approach(player.velocity, wanted);
 }
 
+const isOverWall = (spot: Point, solids: readonly Box[]): boolean => solids.some((box) => box.wall === true && isInside(spot, box, PLAYER_RADIUS));
+
+/** In a dodge that Vault may carry over a wall. A spring stock's throw is no dodge. */
+const canVault = ({ roll, thrown }: Player, { knacks }: Body): boolean => knacks.vault && roll > 0 && !thrown;
+
+/** Over one of the farm's walls, where only a dodge with Vault carries anyone. */
+export const isVaulting = (player: Player, solids: readonly Box[], body: Body): boolean => canVault(player, body) && isOverWall(player, solids);
+
+/** Whether the dodge under way, from `spot` on and with `roll` as its next tick, comes down clear of the farm's walls if none of them stops it. */
+function comesDownClear(player: Player, spot: Point, roll: number, solids: readonly Box[], open: readonly Box[], body: Body): boolean {
+  let at = spot;
+  for (let tick = roll; tick <= ROLL.ticks; tick += 1) {
+    const { x, z } = velocityOf({ ...player, roll: tick }, body);
+    at = slide(at, { x: x * TICK, z: z * TICK }, open);
+  }
+  return !isOverWall(at, solids);
+}
+
+/** Where a tick of a dodge with Vault ends: over the walls in its way if there is room to stand behind them, else as without it. */
+function vaultStep(player: Player, by: Point, solids: readonly Box[], body: Body): Point {
+  const stopped = slide(player, by, solids);
+  const open = solids.filter(({ wall }) => !wall);
+  const over = slide(player, by, open);
+  if (over.x === stopped.x && over.z === stopped.z) return stopped;
+  return comesDownClear(player, over, player.roll + 1, solids, open, body) ? over : stopped;
+}
+
+/** Whether someone over a wall would be left on it, if these were the solids: nothing may be set down where they are about to land. */
+export function isCutOff(player: Player, solids: readonly Box[], body: Body): boolean {
+  return isVaulting(player, solids, body) && !comesDownClear(player, player, player.roll, solids, solids.filter(({ wall }) => !wall), body);
+}
+
 /** What part of the knockback this tick pushes. */
 function knockStep({ knock }: Player): Point {
   if (knock.x === 0 && knock.z === 0) return STILL;
@@ -214,9 +248,10 @@ export function stepTick(player: Player, solids: readonly Box[] = HOME_SOLIDS, p
   const walking = velocityOf(player, body);
   const share = isWading(player, puddles, body) ? SPITTER.puddleSlow : 1;
   const velocity = share === 1 ? walking : { x: walking.x * share, z: walking.z * share };
-  const knocked = knockStep(player);
+  // Over a wall a push waits until the player stands behind it, or it could leave them on the wall.
+  const knocked = isVaulting(player, solids, body) ? STILL : knockStep(player);
   const by = { x: velocity.x * TICK + knocked.x, z: velocity.z * TICK + knocked.z };
-  const { x, z } = slide(player, by, solids);
+  const { x, z } = canVault(player, body) ? vaultStep(player, by, solids, body) : slide(player, by, solids);
   const knock = { x: player.knock.x - knocked.x, z: player.knock.z - knocked.z };
   const spent = !calm && isSprinting(player, body) ? body.sprintCost * TICK : 0;
   const breath = breathe(player, spent, body);

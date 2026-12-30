@@ -1,5 +1,5 @@
 import { squareCenter } from "./field";
-import { type Box, isInside } from "./movement";
+import { type Box, isCutOff, isInside } from "./movement";
 import { bodyIn } from "./skills";
 import {
   type Buildable,
@@ -29,6 +29,7 @@ export const boxOf = ({ kind, square }: Pick<Structure, "kind" | "square">): Box
   ...squareCenter(square),
   halfWidth: HALF_WIDTH[kind],
   halfDepth: HALF_WIDTH[kind],
+  wall: kind === "wall",
 });
 
 /** Everything a player cannot walk through. */
@@ -96,8 +97,12 @@ export function canPlace({ farm, players }: World, player: Player, item: Buildab
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
   // A thornbush holds its square, as a wall would hold it against the thornbush.
   if (farm.thorns.some((each) => each.square === square)) return false;
+  if (item === "sprinkler") return true;
   const space = squareBox(square);
-  return item === "sprinkler" || !players.some((each) => isInside(each, space, PLAYER_RADIUS));
+  const solids = item === "glueTrap" ? [] : [...solidsOf(farm), { ...space, wall: item !== "turret" }];
+  // The farm is this player's seat's, so the partner's body is the other seat's.
+  const cutsOff = (each: Player) => isCutOff(each, solids, bodyIn(each.slot === player.slot ? farm : seatFarm(farm, 1)));
+  return !players.some((each) => isInside(each, space, PLAYER_RADIUS) || cutsOff(each));
 }
 
 export function place(world: World, player: Player, item: Buildable, square: number): World {
