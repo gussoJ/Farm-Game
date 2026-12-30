@@ -37,6 +37,7 @@ import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
+import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
@@ -83,7 +84,9 @@ export type Action =
   | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "buyGear"; readonly gear: GearId }
   | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
-  | { readonly type: "makeGadget"; readonly gadget: Gadget };
+  | { readonly type: "makeGadget"; readonly gadget: Gadget }
+  /** The seat's whole skill tree as it shall be, in the morning. */
+  | SkillsMessage;
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
@@ -289,6 +292,8 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return buyGear(world, slot, action.gear);
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
+    case "skills":
+      return takeSkills(world, slot, treeOf(action));
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

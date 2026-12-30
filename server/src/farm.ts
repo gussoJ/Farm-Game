@@ -16,6 +16,7 @@ import {
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
+import { emptyUnpaid, fullOf } from "../../shared/spending";
 import { countTick } from "../../shared/stars";
 import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
@@ -158,9 +159,11 @@ export class FarmServer extends Server<Env> {
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
     const world = this.world ?? { farm: this.newDevFarm(), players: [], shots: [], events: [] };
-    const known = this.away.get(token) ?? newPlayer(slot, name);
+    // The tree is the seat's, and the seat may have changed hands or trees since this player was here.
+    const full = fullOf(world.farm.skills[slot]);
+    const known = this.away.get(token) ?? { ...newPlayer(slot, name), ...full };
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
-    const player: Player = { ...known, x, z, slot, name };
+    const player: Player = { ...known, x, z, slot, name, hp: Math.min(known.hp, full.hp), stamina: Math.min(known.stamina, full.stamina) };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
@@ -274,10 +277,10 @@ export class FarmServer extends Server<Env> {
   }
 }
 
-/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid. */
+/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid and no tree left that costs too much. */
 function counted(before: World, next: World): World {
   const farm = countTick(before.farm, next.events, next.farm);
-  return farm === next.farm ? next : { ...next, farm };
+  return emptyUnpaid(before.farm, farm === next.farm ? next : { ...next, farm });
 }
 
 function countMessage(session: Session, now: number): number {
