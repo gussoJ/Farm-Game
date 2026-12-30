@@ -1,5 +1,5 @@
 import type { Action } from "../../shared/actions";
-import { type Look, lookOf } from "../../shared/looks";
+import { extraOf, type Look, lookOf } from "../../shared/looks";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
@@ -402,7 +402,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
-    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp, extra: extraOf(look) }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view : null);

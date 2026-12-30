@@ -112,6 +112,16 @@ describe("the Pink Wobbler", () => {
   });
 });
 
+test("a whoopee cushion is heard on top of its wearer's dodge, and a partner's from where they are", () => {
+  const dodge = { type: "rolled", slot: 1 } as const;
+  const [roll, cushion] = cuesFor(dodge, { ...ears, cushion: true });
+
+  expect([roll?.name, cushion?.name]).toEqual(["rolled", "whoopee"]);
+  expect(cushion?.gain).toBeLessThan(0.5);
+  expect(cushion?.pan).toBeGreaterThan(0.3);
+  expect(names(dodge)).toEqual(["rolled"]);
+});
+
 test("a ping is never faint, and one about danger sounds different", () => {
   const ping = { type: "pinged", slot: 1, id: null, x: 12, z: -12 } as const;
 

@@ -67,8 +67,18 @@ export const TOY_SOUNDS = named({
       ...squawk(560, 0, 0.03, 0.08, 0.8),
       ...squawk(720, 0.17, 0.22, 0.5),
       { wave: "noise", at: 0.17, attack: 0.05, hold: 0.25, fall: 0.35, gain: 0.12, filter: { type: "high", at: 3200, q: 0.7 } },
-      { wave: "sine", pitch: [150, 90], at: 0.62, fall: 0.12, gain: 1.1 },
-      { wave: "noise", at: 0.62, fall: 0.05, gain: 0.35, filter: { type: "band", at: 900, q: 1 } },
+      { wave: "sine", pitch: [150, 90], at: 0.62, fall: 0.1, gain: 0.3 },
+      { wave: "noise", at: 0.62, fall: 0.05, gain: 0.2, filter: { type: "band", at: 900, q: 1 } },
+    ],
+  },
+  whoopee: {
+    note: "A whoopee cushion rolled over: a low fluttering raspberry that sags as the air runs out. Under the dodge, not over it.",
+    level: -34,
+    voices: 1,
+    source: [
+      { wave: "saw", pitch: [118, 142, 104, 92, 78, 60], attack: 0.012, hold: 0.2, fall: 0.3, gain: 1, filter: { type: "low", at: [1150, 760, 420], q: 1.6 }, vibrato: { hertz: 31, depth: 0.2 } },
+      { wave: "saw", pitch: [178, 208, 160, 136, 118, 88], attack: 0.012, hold: 0.16, fall: 0.24, gain: 0.45, filter: { type: "band", at: [620, 480], q: 1.8 }, vibrato: { hertz: 26, depth: 0.24 } },
+      { wave: "noise", attack: 0.02, hold: 0.16, fall: 0.2, gain: 0.12, filter: { type: "band", at: [900, 520], q: 0.9 } },
     ],
   },
   rareFound: {

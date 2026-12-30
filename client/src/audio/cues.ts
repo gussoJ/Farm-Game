@@ -19,6 +19,8 @@ export interface Ears {
   readonly downed: readonly Slot[];
   /** Everyone with the Pink Wobbler in hand, whose hits squeak. Left out: nobody. */
   readonly toys?: readonly Slot[];
+  /** The event sets somebody's whoopee cushion off. Left out: it does not. */
+  readonly cushion?: boolean;
 }
 
 export interface Cue extends Placement {
@@ -244,5 +246,5 @@ export function cuesFor(event: GameEvent, ears: Ears, wait = 0): readonly Cue[] 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   const follow = followOf(event);
-  return [cue, ...squeakOf(event, cue, ears.toys), ...reloadOf(event, cue, wait),...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  return [cue, ...squeakOf(event, cue, ears.toys), ...(ears.cushion ? [{ ...cue, name: "whoopee" as const }] : []), ...reloadOf(event, cue, wait),...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }
