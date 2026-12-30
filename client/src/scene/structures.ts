@@ -1,7 +1,7 @@
 import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { squareCenter } from "../../../shared/field";
 import { fullHp, type Point, type Structure } from "../../../shared/state";
-import { FIELD_COLUMNS, FIELD_ROWS, GRID, TECH, TILE_SIZE } from "../../../shared/tuning";
+import { FIELD_COLUMNS, FIELD_ROWS, GRID, TILE_SIZE } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
@@ -24,11 +24,14 @@ const SPRINKLER = { head: 0.98, idle: 0.35, spin: 11, seconds: 2.6 } as const;
 /** A glue trap's glue shrinks with each use, down to this share, and glistens. */
 const GLUE = { least: 0.35, shine: 1.15, rate: 2 } as const;
 
+/** Sprinklers, and turrets, the scene has room for. */
+const MACHINES = 4;
+
 type Kind = WallLook | "WallJoin" | "Sprinkler" | "SprinklerHead" | "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead";
 const ROOM: Readonly<Record<Kind, number>> = {
   ...{ WallWhole: MOST_WALLS, WallCracked: MOST_WALLS, WallBroken: MOST_WALLS, WallJoin: MOST_WALLS * 2 },
-  ...{ Sprinkler: TECH.sprinkler.limit * 2, SprinklerHead: TECH.sprinkler.limit * 2 },
-  ...{ TurretBase: TECH.turret.limit * 2, TurretBody: TECH.turret.limit * 2, TurretGun: TECH.turret.limit * 2, TurretHead: TECH.turret.limit * 2 },
+  ...{ Sprinkler: MACHINES, SprinklerHead: MACHINES },
+  ...{ TurretBase: MACHINES, TurretBody: MACHINES, TurretGun: MACHINES, TurretHead: MACHINES },
 };
 
 /** One thing that stands, or is shrinking away. */
@@ -85,7 +88,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
     }),
   );
   // They shine on their own, so they burn in the dark.
-  const eyes = many(models.prop("TurretEyes"), new MeshBasicMaterial({ color: new Color(1, 1, 1) }), TECH.turret.limit * 2);
+  const eyes = many(models.prop("TurretEyes"), new MeshBasicMaterial({ color: new Color(1, 1, 1) }), MACHINES);
   // Colors are part of the shader, so it has to know about them before the first turret.
   eyes.setColorAt(0, new Color());
   const all = [...meshes.values(), eyes];

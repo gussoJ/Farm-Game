@@ -52,6 +52,16 @@ describe("at the workbench", () => {
 
     expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup", "wall")).toMatchObject({ text: "Make 3 Pumpkin Walls for 1 pumpkin", usable: true });
   });
+
+  test.each([
+    [60, "Make 2 Pumpkin Walls for 1 pumpkin"],
+    [120, "Make a Pumpkin Wall for 1 pumpkin"],
+    [180, "Make a Pumpkin Wall for 2 pumpkins"],
+  ])("says what the next walls cost a farm that has %i", (walls, text) => {
+    const world = testWorld({ farm: { walls, crops: { ...NO_CROPS, pumpkin: 2 } }, one: { x: WORKBENCH.x, z: WORKBENCH.z + 1 } });
+
+    expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup", "wall")).toMatchObject({ text, usable: true });
+  });
 });
 
 describe("at the bell", () => {

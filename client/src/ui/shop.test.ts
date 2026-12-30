@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { TECH } from "../../../shared/tuning";
-import { addPurchase, DOES, type Purchase, purchaseOf, purchaseWords, seedFacts, upgradeFor } from "./shop";
+import { addPurchase, DOES, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
   const list = [
@@ -50,18 +50,58 @@ test("a plant that guards says how long it grows and what it does, with the numb
 
 describe("a farm upgrade", () => {
   const none = NO_TECH;
-  const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "morning", tech: none, ...farm } }), 0);
+  /** A morning late enough for every kind to be on sale. */
+  const viewWith = (farm: Partial<Farm>) => viewOf(testWorld({ farm: { phase: "morning", day: 30, tech: none, ...farm } }), 0);
 
-  test("can be bought with enough money, up to its limit", () => {
-    const rich = { money: 1000 };
-    expect(upgradeFor(viewWith(rich), "turret")).toMatchObject({ canBuy: true, isFull: false, owned: "0 of 2" });
-    expect(upgradeFor(viewWith({ ...rich, tech: { ...none, turret: 2 } }), "turret")).toMatchObject({ canBuy: false, isFull: true, owned: "2 of 2" });
-    expect(upgradeFor(viewWith({ money: TECH.turret.price - 1 }), "turret")).toMatchObject({ canBuy: false, isFull: false });
+  test("is never sold out when it is something built: its row says how many the farm has and what the next one costs", () => {
+    const rich = { money: 100_000 };
+    expect(upgradeFor(viewWith(rich), "turret")).toMatchObject({ canBuy: true, isFull: false, owned: "You have 0.", price: 375 });
+    expect(upgradeFor(viewWith({ ...rich, tech: { ...none, turret: 2 } }), "turret")).toMatchObject({ canBuy: true, isFull: false, owned: "You have 2.", price: 430 });
+    expect(upgradeFor(viewWith({ ...rich, tech: { ...none, turret: 29 } }), "turret")).toMatchObject({ canBuy: true, isFull: false, owned: "You have 29.", price: 18_775 });
+    expect(upgradeFor(viewWith({ ...rich, tech: { ...none, sprinkler: 2 } }), "sprinkler")).toMatchObject({ canBuy: true, isFull: false, owned: "You have 2.", price: 575 });
+    expect(upgradeFor(viewWith({ money: 429, tech: { ...none, turret: 2 } }), "turret")).toMatchObject({ canBuy: false, isFull: false });
+  });
+
+  test("the can and the stove stay one each", () => {
+    expect(upgradeFor(viewWith({ money: 1000 }), "quickStove")).toMatchObject({ canBuy: true, isFull: false, owned: "0 of 1", price: TECH.quickStove.price });
+    expect(upgradeFor(viewWith({ money: 1000, tech: { ...none, quickStove: 1 } }), "quickStove")).toMatchObject({ canBuy: false, isFull: true, owned: "1 of 1" });
   });
 
   test("says out loud why it cannot be bought", () => {
     expect(upgradeFor(viewWith({ money: 0 }), "bigCan").label).toBe(`Buy the Big Watering Can for ${TECH.bigCan.price}. Not enough money`);
-    expect(upgradeFor(viewWith({ money: 999, tech: { ...none, sprinkler: 2 } }), "sprinkler").label).toBe("Sprinkler: you have 2, and that is the most a farm can have");
+    expect(upgradeFor(viewWith({ money: 0, tech: { ...none, sprinkler: 2 } }), "sprinkler").label).toBe("Buy another Sprinkler for 575. Not enough money");
+    expect(upgradeFor(viewWith({ money: 999, tech: { ...none, quickStove: 1 } }), "quickStove").label).toBe("Quick Stove: you have 1, and that is the most a farm can have");
+  });
+
+  test("the first of a new kind also costs what its prey leaves, and the next ones money alone", () => {
+    const slime = (count: number) => ({ money: 1000, materials: { slime: count, feathers: 0, shell: 0 } });
+
+    expect(upgradeFor(viewWith(slime(2)), "mortarTurret")).toMatchObject({ canBuy: false, price: 500, also: { material: "slime", count: 3 }, label: "Buy a Mortar Turret for 500 and 3 slime. Not enough slime" });
+    expect(upgradeFor(viewWith(slime(3)), "mortarTurret")).toMatchObject({ canBuy: true, label: "Buy a Mortar Turret for 500 and 3 slime" });
+    expect(upgradeFor(viewWith({ ...slime(0), tech: { ...none, mortarTurret: 1 } }), "mortarTurret")).toMatchObject({ canBuy: true, price: 575, also: null, label: "Buy another Mortar Turret for 575" });
+  });
+
+  test.each([
+    ["mortarTurret", 11, "Mortar Turret"],
+    ["boltThrower", 14, "Bolt Thrower"],
+    ["crowRattle", 18, "Crow Rattle"],
+  ] as const)("the %s is sold from day %i, and says so before", (tech, day, name) => {
+    const rich = { money: 9999, materials: { slime: 3, feathers: 3, shell: 3 } };
+
+    expect(upgradeFor(viewWith({ ...rich, day: day - 1 }), tech)).toMatchObject({ isSold: false, canBuy: false, soldFrom: day, label: `${name}: sold from day ${day}` });
+    expect(upgradeFor(viewWith({ ...rich, day }), tech)).toMatchObject({ isSold: true, canBuy: true });
+  });
+
+  test("a kind the server does not count is not offered: a server one release behind would not understand the order", () => {
+    const { mortarTurret: _, ...older } = none;
+    const view = { ...viewWith({ money: 9999, materials: { slime: 3, feathers: 0, shell: 0 } }), tech: older as Farm["tech"] };
+
+    expect(upgradeFor(view, "mortarTurret")).toMatchObject({ isKnown: false, isSold: false, canBuy: false });
+    expect(upgradeFor(view, "turret")).toMatchObject({ isKnown: true, isSold: true, canBuy: true });
+  });
+
+  test("each has a picture the game already has", () => {
+    expect(Object.keys(PICTURES).sort()).toEqual(Object.keys(TECH).sort());
   });
 
   test("warns that the turret does not see crows", () => {

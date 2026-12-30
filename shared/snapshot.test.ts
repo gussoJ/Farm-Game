@@ -8,7 +8,7 @@ import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World, NO_TECH } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
@@ -217,7 +217,7 @@ test("buying, crafting and sprinkling reach the client as well", () => {
   }
 
   // Each of the two made walls once.
-  expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2 * WALL.perPumpkin, weapons: { mortar: 1 }, phase: "day" });
+  expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2 * 3, weapons: { mortar: 1 }, phase: "day" });
 });
 
 test("tonight reaches the client as only what the screen says: the kind, its elite, the next wave, its way in, and whether it is close", () => {

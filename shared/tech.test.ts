@@ -3,24 +3,130 @@ import { applyAction } from "./actions";
 import { squareAt, squareCenter, tileCenter } from "./field";
 import { stoveStage } from "./kitchen";
 import { EMPTY_TILE, type TechId, NO_TECH } from "./state";
-import { heatPot, sprinkledTiles, techTier } from "./tech";
+import { heatPot, nextPrice, sprinkledTiles, techTier } from "./tech";
 import { aStructure, bareFarm, playerIn, run, testWorld } from "./testWorld";
-import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, WARNING_SECONDS, WELL } from "./tuning";
+import { CAN_USES, COOK_SECONDS, DONE_SECONDS, QUICK_STOVE_SPEED, SOIL, TECH, TURRET_CEILING, TURRET_PURSE, WARNING_SECONDS, WELL } from "./tuning";
 
 const none = NO_TECH;
 const IDS = Object.keys(TECH) as TechId[];
-const morning = (money: number, tech = none) => testWorld({ farm: { phase: "morning", secondsLeft: 0, money, tech } });
+/** A morning late enough for everything to be on sale, with the material a first one costs. */
+const morning = (money: number, tech = none, day = 30) => testWorld({ farm: { phase: "morning", secondsLeft: 0, day, money, tech, materials: { slime: 3, feathers: 3, shell: 3 } } });
+/** What has no limit: the next one only costs more. */
+const BUILT = ["sprinkler", "turret", "mortarTurret", "boltThrower", "crowRattle"] as const;
+
+describe("what the next one costs", () => {
+  // docs/PHASE17.md, section 2, row by row: the next one for a farm that owns 0 to 9 already.
+  test.each([
+    ["turret", [375, 375, 430, 495, 570, 655, 755, 865, 1000, 1145]],
+    ["sprinkler", [500, 500, 575, 660, 760, 875, 1005, 1155, 1330, 1530]],
+    ["mortarTurret", [500, 575, 660, 760, 875, 1005, 1155, 1330, 1530, 1760]],
+    ["boltThrower", [450, 520, 595, 685, 785, 905, 1040, 1195, 1375, 1585]],
+    ["crowRattle", [275, 315, 365, 420, 480, 555, 635, 730, 840, 965]],
+  ] as const)("the %s, for a farm that owns 0 to 9: %j", (id, prices) => {
+    expect(prices.map((_, owned) => nextPrice(id, owned))).toEqual(prices);
+  });
+
+  test("the twentieth scarecrow turret costs 4,640 and the thirtieth 18,775, each dearer than the one before", () => {
+    const prices = Array.from({ length: 30 }, (_, owned) => nextPrice("turret", owned));
+
+    expect([prices[19], prices[29]]).toEqual([4640, 18_775]);
+    expect(prices.slice(2).every((price, index) => price > (prices[index + 1] ?? 0))).toBe(true);
+  });
+
+  test("the first and the second scarecrow turret and sprinkler cost what they always did", () => {
+    expect([nextPrice("turret", 0), nextPrice("turret", 1)]).toEqual([TECH.turret.price, TECH.turret.price]);
+    expect([nextPrice("sprinkler", 0), nextPrice("sprinkler", 1)]).toEqual([TECH.sprinkler.price, TECH.sprinkler.price]);
+  });
+
+  test("the big can and the quick stove cost their one price", () => {
+    expect([nextPrice("bigCan", 0), nextPrice("quickStove", 0)]).toEqual([TECH.bigCan.price, TECH.quickStove.price]);
+    // The second seat's can is asked for while the first seat's is counted.
+    expect(nextPrice("bigCan", 1)).toBe(TECH.bigCan.price);
+  });
+});
+
+// docs/PHASE17.md, section 1: the rule for prices. No farm is refused a turret, so the prices alone keep it under what the game can carry.
+describe("the prices against the ceiling", () => {
+  const TURRETS = ["turret", "mortarTurret", "boltThrower", "crowRattle"] as const;
+  /** How many of each a farm ends with that spends this much on turrets, always on the cheapest next one. */
+  const boughtWith = (purse: number) => {
+    let [left, owned] = [purse, { turret: 0, mortarTurret: 0, boltThrower: 0, crowRattle: 0 }];
+    // No more turns than coins, so a price that is no number ends the sum and does not hang it.
+    for (let turn = 0; turn < purse; turn += 1) {
+      const cheapest = TURRETS.reduce((best, each) => (nextPrice(each, owned[each]) < nextPrice(best, owned[best]) ? each : best));
+      const price = nextPrice(cheapest, owned[cheapest]);
+      if (!(price <= left)) return owned;
+      [left, owned] = [left - price, { ...owned, [cheapest]: owned[cheapest] + 1 }];
+    }
+    return owned;
+  };
+  const count = (owned: Readonly<Record<string, number>>) => Object.values(owned).reduce((sum, each) => sum + each, 0);
+
+  test("a farm that puts 30,000 into turrets, always the cheapest next, ends with 39", () => {
+    expect(TURRET_PURSE).toBe(30_000);
+    expect(boughtWith(TURRET_PURSE)).toEqual({ turret: 11, mortarTurret: 8, boltThrower: 8, crowRattle: 12 });
+    expect(count(boughtWith(TURRET_PURSE))).toBe(39);
+  });
+
+  test("and that is no more than the ceiling", () => {
+    expect(count(boughtWith(TURRET_PURSE))).toBeLessThanOrEqual(TURRET_CEILING);
+  });
+
+  test("twice the money buys 16 more, not twice as many", () => {
+    expect(count(boughtWith(TURRET_PURSE * 2))).toBe(55);
+  });
+});
 
 describe("buying tech", () => {
-  test.each(IDS.filter((id) => id !== "bigCan"))("%s costs its price, and no more can be bought than its limit", (tech) => {
-    let now = morning(10_000);
-    for (let count = 1; count <= TECH[tech].limit; count += 1) {
+  test("the quick stove costs its price, and the farm can own one", () => {
+    const bought = applyAction(morning(10_000), 1, { type: "buyTech", tech: "quickStove" });
+
+    expect(bought.farm).toMatchObject({ money: 10_000 - TECH.quickStove.price, tech: { quickStove: 1 } });
+    expect(bought.events.at(-1)).toEqual({ type: "boughtTech", slot: 1, tech: "quickStove" });
+    expect(applyAction(bought, 0, { type: "buyTech", tech: "quickStove" })).toBe(bought);
+  });
+
+  test.each(BUILT)("the %s is never refused for its number: each next one costs what the table says", (tech) => {
+    let now = morning(1_000_000);
+    for (let owned = 0; owned < 12; owned += 1) {
+      const before = now.farm.money;
       now = applyAction(now, 1, { type: "buyTech", tech });
-      expect(now.farm).toMatchObject({ money: 10_000 - count * TECH[tech].price, tech: { [tech]: count } });
+      expect(now.farm).toMatchObject({ money: before - nextPrice(tech, owned), tech: { [tech]: owned + 1 } });
       expect(now.events.at(-1)).toEqual({ type: "boughtTech", slot: 1, tech });
     }
+  });
 
-    expect(applyAction(now, 0, { type: "buyTech", tech })).toBe(now);
+  test("the thirtieth scarecrow turret is sold to a farm that can pay for it, and not for one coin less", () => {
+    const owning = { ...none, turret: 29 };
+
+    expect(applyAction(morning(18_775, owning), 0, { type: "buyTech", tech: "turret" }).farm).toMatchObject({ money: 0, tech: { turret: 30 } });
+    const poor = morning(18_774, owning);
+    expect(applyAction(poor, 0, { type: "buyTech", tech: "turret" })).toBe(poor);
+  });
+
+  test("a farm that had its two turrets before the cap went pays the table's price for the third", () => {
+    const old = morning(430, { ...none, turret: 2 });
+
+    expect(applyAction(old, 0, { type: "buyTech", tech: "turret" }).farm).toMatchObject({ money: 0, tech: { turret: 3 } });
+  });
+
+  test.each([
+    ["mortarTurret", "slime", 11],
+    ["boltThrower", "shell", 14],
+    ["crowRattle", "feathers", 18],
+  ] as const)("the first %s also costs 3 %s, the next ones money alone, and none is sold before round %i", (tech, material, round) => {
+    const buy = { type: "buyTech", tech } as const;
+    const early = morning(10_000, none, round - 1);
+    expect(applyAction(early, 0, buy)).toBe(early);
+
+    const rich = morning(10_000, none, round);
+    const short = { ...rich, farm: { ...rich.farm, materials: { ...rich.farm.materials, [material]: 2 } } };
+    expect(applyAction(short, 0, buy)).toBe(short);
+
+    const first = applyAction(rich, 0, buy);
+    expect(first.farm).toMatchObject({ money: 10_000 - nextPrice(tech, 0), tech: { [tech]: 1 }, materials: { ...rich.farm.materials, [material]: 0 } });
+    const second = applyAction(first, 0, buy);
+    expect(second.farm).toMatchObject({ money: first.farm.money - nextPrice(tech, 1), tech: { [tech]: 2 }, materials: first.farm.materials });
   });
 
   test("needs enough money, and is not possible at night", () => {

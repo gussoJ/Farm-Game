@@ -117,8 +117,6 @@ export const STAGE_SHARES = { third: 0.5, second: 0.25, watering: 0.5 } as const
 export const FIELD_CENTER = { x: 0, z: 3.5 } as const;
 /** The building grid covers the whole world. Square c, r has its middle at ((c - 22.5) * 1.4, (r - 19.5) * 1.4). */
 export const GRID = { columns: 46, rows: 40 } as const;
-/** Most walls standing at once. */
-export const MAX_WALLS = 60;
 /** Nothing can be built closer than this to the kitchen, the crate, the well or the workbench, in meters. */
 export const BUILD_CLEARANCE = 1;
 /** How far a player can build, repair or pick something up, in meters to the middle of the square. */
@@ -523,10 +521,16 @@ export const SLOWED_SPEED = 0.45;
 
 // --- Pumpkin Walls ---
 export const WALL = {
-  /** Whole crops for one go at the workbench. */
-  cost: { pumpkin: 1 },
-  /** Walls one go at the workbench makes. */
-  perPumpkin: 3,
+  /**
+   * What one go at the workbench takes and makes, by how many pumpkin walls the farm has already, standing or in stock:
+   * three for a pumpkin, two from the 61st, one from the 121st, and two pumpkins for one from the 181st.
+   */
+  batches: [
+    { owned: 0, pumpkins: 1, walls: 3 },
+    { owned: 60, pumpkins: 1, walls: 2 },
+    { owned: 120, pumpkins: 1, walls: 1 },
+    { owned: 180, pumpkins: 2, walls: 1 },
+  ],
   hp: 100,
   /** Health one slug chews off each second. */
   chewDamage: 8,
@@ -656,19 +660,32 @@ export const SHELL_WALL = { cost: { shell: 3 }, hp: 200 } as const;
 
 // --- Tech tier 1, bought with money in the morning ---
 /**
- * `price`: money for one. `limit`: the most a farm can own. `fromDay`: the round it is first sold.
+ * `price`: money for one. `limit`: the most a farm can own. Without a limit a farm is never refused one more: each one after
+ * the first `free` costs PRICE_RISE times the one before. `fromDay`: the round it is first sold.
  * `material` and `count`: what the first one also costs, as a blueprint does.
  */
 export const TECH = {
   bigCan: { price: 200, limit: 1 },
   quickStove: { price: 375, limit: 1 },
-  sprinkler: { price: 500, limit: 2 },
-  turret: { price: 375, limit: 2 },
-  // The three kinds of turret phase 17 sells. Not sold until their prices are in: limit 0.
-  mortarTurret: { price: 500, limit: 0, fromDay: 11, material: "slime", count: 3 },
-  boltThrower: { price: 450, limit: 0, fromDay: 14, material: "shell", count: 3 },
-  crowRattle: { price: 275, limit: 0, fromDay: 18, material: "feathers", count: 3 },
+  // The second of these two still costs what it did while two were the most.
+  sprinkler: { price: 500, free: 1 },
+  turret: { price: 375, free: 1 },
+  // The first is paid in what its prey leaves: packs of slugs, beetles, crows.
+  mortarTurret: { price: 500, fromDay: 11, material: "slime", count: 3 },
+  boltThrower: { price: 450, fromDay: 14, material: "shell", count: 3 },
+  crowRattle: { price: 275, fromDay: 18, material: "feathers", count: 3 },
 } as const;
+/** How many times dearer each next one is, of what a farm can own any number of. */
+export const PRICE_RISE = 1.15;
+/** Such a price is rounded to this many coins. */
+export const PRICE_STEP = 5;
+/** Money a careful pair has put into turrets by round 40: a guess, from about 700 a round on its home plots. */
+export const TURRET_PURSE = 30_000;
+/**
+ * The most turrets of all kinds the server's tick, the snapshot and the frame carry, of the 20, 40 and 80 that phase 17 measures.
+ * The prices must keep a farm that spends TURRET_PURSE under it: 40 until that measuring says otherwise.
+ */
+export const TURRET_CEILING = 40;
 /** How many times more water the Big Watering Can holds. */
 export const BIG_CAN_FACTOR = 2;
 /** How many times faster the Quick Stove cooks. A finished dish still waits as long as ever. */
@@ -1158,7 +1175,8 @@ export const BEST_NEWS = { runFrom: 3 } as const;
 /** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
 export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
-export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 12, floodFromPhase: 5 } as const;
+// The last day is the round the crow rattle is first sold, the latest thing the table lists.
+export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 18, floodFromPhase: 5 } as const;
 
 // --- Skills (phase 16) ---
 /**

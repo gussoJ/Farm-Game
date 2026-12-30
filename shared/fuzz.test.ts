@@ -10,9 +10,9 @@ import { stepWorld } from "./simulation";
 import { KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
-import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type World } from "./state";
+import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type TechId, type World } from "./state";
 import { boxOf, canPickUp, inStock, solidsOf } from "./structures";
-import { canSize } from "./tech";
+import { canSize, nextPrice } from "./tech";
 import { EVERY_LAND, isBuildableGround, isOpen, LAND_IDS, SQUARE_COUNT, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
 import { specialFor } from "./orders";
 import {
@@ -26,7 +26,6 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
-  MAX_WALLS,
   MOST_BEETLES,
   MOST_SPITTERS,
   PLAYER_RADIUS,
@@ -56,7 +55,7 @@ const TOY_FARMS = 4;
 const CHOPPING_FARM = 18;
 /** This many farms are played once more by a pair that owns two of every make of turret and sets them down wherever it stands. */
 const MAKE_FARMS = 6;
-/** What such a pair is given, since the new makes are not sold yet. */
+/** What such a pair is given, since random farms seldom reach the rounds and the materials the new makes are sold for. */
 const OWNED_MAKES = { turret: 2, mortarTurret: 2, boltThrower: 2, crowRattle: 2 } as const;
 const MAKE_ITEMS = Object.keys(OWNED_MAKES) as [keyof typeof OWNED_MAKES, ...(keyof typeof OWNED_MAKES)[]];
 const DAYS = 3;
@@ -204,8 +203,10 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
 }
 
 /** What the events say happened to the money. */
-function earnings(events: readonly GameEvent[]): number {
-  return events.reduce((sum, event) => {
+function earnings(events: readonly GameEvent[], { tech }: Farm): number {
+  // Two bought in one tick: the second already cost more.
+  const boughtBefore = (index: number, id: TechId) => events.slice(0, index).filter((each) => each.type === "boughtTech" && each.tech === id).length;
+  return events.reduce((sum, event, index) => {
     if (event.type === "vanArrived") return sum + event.paid + event.tip;
     if (event.type === "delivered") return sum + event.paid;
     if (event.type === "bought") return sum - event.count * seedPrice(event.crop);
@@ -213,7 +214,7 @@ function earnings(events: readonly GameEvent[]): number {
     if (event.type === "boughtLand") return sum - LAND[event.land].price;
     if (event.type === "boughtBlueprint") return sum - BLUEPRINTS[event.blueprint].price;
     if (event.type === "boughtGear") return sum - GEAR[event.gear].price;
-    return event.type === "boughtTech" ? sum - TECH[event.tech].price : sum;
+    return event.type === "boughtTech" ? sum - nextPrice(event.tech, tech[event.tech] + boughtBefore(index, event.tech)) : sum;
   }, 0);
 }
 
@@ -225,15 +226,15 @@ function everyNumber(value: unknown): readonly number[] {
 /** Where a wall is, only a dodge with Vault may be. */
 const isOnWall = (player: Player, { structures }: Farm): boolean => structures.some((each) => each.kind === "wall" && isInside(player, boxOf(each), PLAYER_RADIUS));
 
-/** Everything that must be true of any farm at any time. `given`: what the farm owned from the start, bought or not. Returns what is wrong. */
-function problemsOf({ farm, players }: World, given: Readonly<Partial<Record<keyof typeof TECH, number>>> = {}): readonly string[] {
+/** Everything that must be true of any farm at any time. Returns what is wrong. */
+function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.second, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
   const stock = (["wall", "sprinkler", ...MAKE_ITEMS] as const).map((item) => inStock(farm, item));
   const inside = ({ x, z }: Point, margin = 0) =>
     x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
   const rules: Readonly<Record<string, boolean>> = {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
-    "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit + (given[id] ?? 0)) && farm.second.bigCan <= TECH.bigCan.limit,
+    "owns too much": farm.tech.bigCan <= TECH.bigCan.limit && farm.tech.quickStove <= TECH.quickStove.limit && farm.second.bigCan <= TECH.bigCan.limit,
     "a weapon is too good": [...Object.values(farm.weapons), ...Object.values(farm.second.weapons)].every((level) => level <= CROSSBOW.levels.length),
     "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
@@ -318,10 +319,13 @@ const randomTree = (dice: Dice): Tree => ({
   knacks: KNACKS.filter(() => dice.chance(0.5)),
 });
 
+/** As many walls as were once the most a farm could have standing. */
+const MOST_SCATTERED = 60;
+
 /** Walls scattered over the farm for Vault to go over, clear of where players start. Every second one is damaged, for a Mason to move. */
 function scatteredWalls(dice: Dice, { land }: Farm): readonly Structure[] {
   const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE, land) && Math.hypot(squareCenter(square).x, squareCenter(square).z - SPAWN_Z) > 3);
-  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
+  return squares.filter(() => dice.chance(0.06)).slice(0, MOST_SCATTERED).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
 }
 
 /** What the knacks and builds did in this tick, by names no event has. */
@@ -375,7 +379,6 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
   const trees = createDice(seed * 15_485_863);
   // Their own stream too, so the farms without them play out as they always did.
   const makes = createDice(seed * 32_452_843);
-  const given = hasMakes ? OWNED_MAKES : {};
   if (hasMakes) world = { ...world, farm: { ...world.farm, tech: { ...world.farm.tech, ...OWNED_MAKES } } };
   if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
   /** What a client says of a move or dodge on top: Shift, and when it began. */
@@ -406,6 +409,7 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
       if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
       if (hasMakes && makes.chance(0.1)) said.push({ type: "place", item: makes.pick(MAKE_ITEMS), square: squareAt({ x: player.x + makes.value() * 5 - 2.5, z: player.z + makes.value() * 5 - 2.5 }) ?? 0 });
+      if (hasMakes && makes.chance(0.02)) said.push({ type: "buyTech", tech: makes.pick(MAKE_ITEMS) });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -418,8 +422,8 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
-    if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
-    const problems = [...problemsOf(world, given), ...bookProblems(world, beaten)];
+    if (world.farm.money - before.farm.money !== earnings(world.events, before.farm)) throw new Error(`${where}: money appeared from nowhere`);
+    const problems = [...problemsOf(world), ...bookProblems(world, beaten)];
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
     for (const name of [...world.events.map(({ type }) => type), ...knacksSeen(world), ...makesSeen(world)]) seen.add(name);
 

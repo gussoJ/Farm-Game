@@ -16,7 +16,7 @@ import {
   seatFarm,
 } from "./state";
 import { wears } from "./workshop";
-import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, MAX_WALLS, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET } from "./tuning";
+import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET } from "./tuning";
 import { makeOf, makeOfItem, TURRET_ITEMS, type TurretItem } from "./turrets";
 import { closedLand, isBuildableGround, SQUARE_COUNT, squareBox, WORLD_OBSTACLES } from "./world";
 
@@ -115,7 +115,6 @@ export function canBuildNow(farm: Pick<Farm, "phase"> & Turned, item: Buildable)
 /** Sprinklers go on soil, everything else on open ground that is free, clear of the kitchen, crate, well and bench, and out of the van's way. */
 export function canPlace({ farm, players }: World, player: Player, item: Buildable, square: number): boolean {
   if (!canBuildNow(farm, item) || inStock(farm, item) <= 0) return false;
-  if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
   if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE, farm.land)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
   // A thornbush holds its square, as a wall would hold it against the thornbush.

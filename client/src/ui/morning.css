@@ -791,6 +791,18 @@
   gap: 4px;
   font: 800 0.9375rem/1.2 "Figtree", sans-serif;
 }
+.price[hidden] {
+  display: none;
+}
+/* A kind of turret the shop does not sell yet: its shape, grey, and the day it comes. */
+#upgrades .unsold > img,
+#upgrades .unsold .about {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+#upgrades .unsold .price {
+  display: none;
+}
 .price img {
   width: 18px;
   height: 18px;

@@ -2,7 +2,7 @@ import { vanHasLeft } from "../../../shared/bell";
 import { fallen } from "../../../shared/book";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
 import type { NightView, View } from "../../../shared/snapshot";
-import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
+import { type CropId, type DefenseId, distance, type Phase, type Player, type Point, type TechId } from "../../../shared/state";
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { createBook } from "./book";
@@ -19,7 +19,7 @@ import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
 import { createOrderLines } from "./orderCard";
 import { customerOrder } from "./orderChoice";
-import { upgradeFor } from "./shop";
+import { PICTURES, upgradeFor } from "./shop";
 import { clockText } from "./sky";
 import { createTabs } from "./tabs";
 import { tipsPage } from "./tipsPage";
@@ -84,18 +84,19 @@ function shelf(name: string, label: string, price: number): HTMLElement {
   return line;
 }
 
-/** What the shop sells right now. Upgrades the farm has in full are left out. */
+/** What the shop sells right now, each at what the next one costs. The can and the stove the farm has are left out, and kinds not sold yet. */
 function createShelves(list: HTMLElement) {
   const draw = onChange<string>((json) => {
-    const sold = JSON.parse(json) as readonly (keyof typeof TECH)[];
+    const sold = JSON.parse(json) as readonly (readonly [tech: TechId, price: number])[];
     list.replaceChildren(
       ...SEED_SHELVES.map(({ name, label, price }) => shelf(name, label, price)),
-      ...sold.map((tech) => shelf(tech, TECH_NAMES[tech], TECH[tech].price)),
+      ...sold.map(([tech, price]) => shelf(PICTURES[tech], TECH_NAMES[tech], price)),
     );
   });
-  const techs = Object.keys(TECH) as (keyof typeof TECH)[];
+  const techs = Object.keys(TECH) as TechId[];
   return (view: View): void => {
-    draw(JSON.stringify(techs.filter((tech) => !upgradeFor(view, tech).isFull)));
+    const rows = techs.map((tech) => ({ tech, ...upgradeFor(view, tech) })).filter(({ isFull, isSold }) => !isFull && isSold);
+    draw(JSON.stringify(rows.map(({ tech, price }) => [tech, price])));
   };
 }
 

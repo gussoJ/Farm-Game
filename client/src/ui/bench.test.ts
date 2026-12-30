@@ -24,6 +24,14 @@ describe("the workbench", () => {
     expect(wall?.needs).toEqual([{ crop: "pumpkin", count: 1, have: 0 }]);
   });
 
+  test("says what the next walls cost a farm that has many, standing or to place", () => {
+    const wallOf = (walls: number) => cards({ walls }).find(({ recipe }) => recipe === "wall");
+
+    expect(wallOf(60)).toMatchObject({ gain: "2 walls from one pumpkin. Slugs have to chew through them. Crows fly over.", needs: [{ crop: "pumpkin", count: 1, have: 0 }] });
+    expect(wallOf(120)?.gain).toBe("1 wall from one pumpkin. Slugs have to chew through them. Crows fly over.");
+    expect(wallOf(180)).toMatchObject({ gain: "1 wall from 2 pumpkins. Slugs have to chew through them. Crows fly over.", needs: [{ crop: "pumpkin", count: 2, have: 0 }] });
+  });
+
   test("names the ammo of a new weapon", () => {
     const [crossbow, mortar, blunderbuss] = cards();
 

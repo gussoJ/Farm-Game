@@ -3,7 +3,7 @@ import { NEW_BOOK } from "../../../shared/book";
 import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TREE, type Tree } from "../../../shared/skills";
 import { skillsMessage } from "../../../shared/spending";
-import { type Farm, NO_OUTFIT, type Outfit, seatFarm, type Slot } from "../../../shared/state";
+import { type Farm, NO_OUTFIT, type Outfit, seatFarm, type Slot, type TechId } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { fakeSockets, restoreSockets, sockets } from "../testSocket";
@@ -100,6 +100,47 @@ describe("without a connection", () => {
     sockets[0]?.hear({ type: "welcome", slot: 0, view: old as ReturnType<typeof view> });
 
     expect(client.view()?.book).toEqual(NEW_BOOK);
+  });
+
+  // The server goes live a minute before the client, and a tab stays open: either side can be one release ahead.
+  describe("the three kinds of turret phase 17 sells", () => {
+    const NEW_KINDS = ["mortarTurret", "boltThrower", "crowRattle"] as const;
+    const rich = { phase: "morning", day: 30, money: 9999, materials: { slime: 9, feathers: 9, shell: 9 } } as const;
+    const enter = (slot: Slot, welcome: ReturnType<typeof view>) => {
+      fakeWindow();
+      const client = joinFarm({ code: "CARROT", identity: { token: "t", name: "Ann" }, create: false, onStatus: () => undefined, signal: new AbortController().signal });
+      sockets[0]?.accept();
+      sockets[0]?.hear({ type: "welcome", slot, view: welcome });
+      return client;
+    };
+    const works = (client: ReturnType<typeof enter>, tech: TechId): boolean => {
+      const [seen, self] = [client.view(), client.self()];
+      return seen !== null && self !== undefined && wouldWork(seen, self, { type: "buyTech", tech });
+    };
+
+    test.each([0, 1] as const)("seat %i can buy each of them on today's server", (slot) => {
+      const client = enter(slot, view(rich));
+
+      expect(NEW_KINDS.map((tech) => works(client, tech))).toEqual([true, true, true]);
+    });
+
+    test.each([0, 1] as const)("seat %i of a server one release behind is offered none, since it would hang up on the order, and still buys what it knows", (slot) => {
+      const { mortarTurret: _m, boltThrower: _b, crowRattle: _c, ...older } = view(rich).tech;
+      const client = enter(slot, { ...view(rich), tech: older as Farm["tech"] });
+
+      expect(NEW_KINDS.map((tech) => works(client, tech))).toEqual([false, false, false]);
+      expect([works(client, "turret"), works(client, "sprinkler"), works(client, "bigCan")]).toEqual([true, true, true]);
+      expect(client.view()?.tech).toEqual(older);
+    });
+
+    test("once that server is the new one, joining again brings them", () => {
+      const { mortarTurret: _m, boltThrower: _b, crowRattle: _c, ...older } = view(rich).tech;
+      const client = enter(0, { ...view(rich), tech: older as Farm["tech"] });
+
+      sockets[0]?.hear({ type: "welcome", slot: 0, view: view(rich) });
+
+      expect(NEW_KINDS.map((tech) => works(client, tech))).toEqual([true, true, true]);
+    });
   });
 
   describe("skill trees", () => {
