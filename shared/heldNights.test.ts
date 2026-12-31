@@ -1,7 +1,8 @@
 // The first numbers of docs/PHASE17.md, section 5: nights nobody fights, on the farm of heldFarm.ts. By itself this file plays
-// a few nights to see that the measuring holds together. All of it, ten seeds for each round with plain walls and walls of 155,
+// a few nights to see that the measuring holds together. All of it, the plan's ten seeds for each round with plain walls and walls of 155,
 // written to a file as a table:
 //   HELD_TABLE=held.txt npx vitest run shared/heldNights.test.ts
+// HELD_ROUNDS=15,16 and HELD_SEEDS=30 ask for other rounds and more seeds.
 import { writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { settledAtDusk, watchedFarm } from "./heldFarm";
@@ -10,8 +11,8 @@ import { waysOf } from "./nights";
 import { WALL } from "./tuning";
 
 const TABLE = process.env["HELD_TABLE"];
-const ROUNDS = [17, 19, 21, 22];
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const ROUNDS = (process.env["HELD_ROUNDS"] ?? "17,19,21,22").split(",").map(Number);
+const SEEDS = Array.from({ length: Number(process.env["HELD_SEEDS"] ?? 10) }, (_, index) => index + 1);
 /** Plain walls, and the most a build gives them. */
 const WALLS = [WALL.hp, 155];
 const watched = (round: number, seed: number, wallHp: number = WALL.hp): HeldNight => heldNight(watchedFarm(round), round, seed, settledAtDusk(wallHp));
@@ -27,7 +28,7 @@ test("a watched night on the plan's farm is counted whole, and is the same night
   expect(watched(21, 4)).toEqual(night);
 });
 
-/** One line for a night, and one for all ten of a round. */
+/** One line for a night, and one for all of a round. */
 function lines(round: number, wallHp: number): readonly string[] {
   const nights = SEEDS.map((seed) => ({ seed, ways: waysOf(duskOf(watchedFarm(round), round, seed).tonight ?? { waves: [] }), ...watched(round, seed, wallHp) }));
   const each = nights.map(({ seed, kind, ways, lost, fieldStar, hpLost, downed, held }) =>
