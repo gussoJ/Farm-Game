@@ -9,7 +9,7 @@ import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { EMPTY_TILE, type Farm, type LonerId, type Night, type World } from "./state";
 import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { COMES, LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, TARGETS } from "./tuning";
+import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, TARGETS } from "./tuning";
 import { fireTurrets } from "./turrets";
 import { squareAt } from "./world";
 
@@ -101,10 +101,9 @@ describe("the pests of phase 8 in a night's plan", () => {
     }
   });
 
-  test("change nothing on a farm until they are turned on", () => {
-    expect(COMES).toEqual(NONE);
+  test("change nothing on a night while they are turned off", () => {
     for (const day of [9, 18, 22, 26, 30]) {
-      const [night] = planNight(farmOn(day, day));
+      const [night] = planNight(farmOn(day, day), NONE);
       expect([night.kind === "dig", lonersIn(night)]).toEqual([false, []]);
     }
   });
