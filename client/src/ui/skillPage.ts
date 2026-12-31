@@ -38,7 +38,7 @@ const SHAKE_MS = 260;
 const SHAKE: Keyframe[] = [0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px 0` }));
 /** How it works, for whoever opened the page with the mouse and for whoever did with a key. */
 const HOW = {
-  mouse: "Click a seed or a plate to spend points. Click it again to take them back.",
+  mouse: "Point at a skill to read what it does. Click a seed or a plate to spend points, and again to take them back.",
   keys: "Tab goes to the tree and the arrow keys walk it. Enter spends points, Backspace takes them back.",
 } as const;
 
