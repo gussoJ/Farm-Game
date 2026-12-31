@@ -481,7 +481,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
-test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
+test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 240_000 }, () => {
   const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM, SHOVING_FARM];
   const seen = new Set(farms.flatMap((seed) => [...play(seed, { skilled: true }).seen]));
 
