@@ -121,9 +121,9 @@ export function place(world: World, player: Player, item: Buildable, square: num
   // A shell wall stands as a wall, so everything that deals with walls deals with it.
   const shape = item === "shellWall" ? { kind: "wall", shell: true } as const : { kind: item };
   const most = builtHp(farm, shape);
-  // A damaged wall picked up last goes down first, no better than it was, or moving it would be a free repair.
+  // A damaged wall picked up last goes down first, no better than it was and never whole: in weaker hands it would lose its mark, and a Mason could move it again as new.
   const chipped = farm.chipped.findLast((each) => each.item === item);
-  const built: Structure = { id: farm.nextId, ...shape, square, hp: Math.min(most, chipped?.hp ?? most), cooldown: 0, ...(most !== fullHp(shape) && { most }) };
+  const built: Structure = { id: farm.nextId, ...shape, square, hp: chipped ? Math.min(most - 1, chipped.hp) : most, cooldown: 0, ...(most !== fullHp(shape) && { most }) };
   const gadgets = item === "glueTrap" || item === "shellWall" ? { ...farm.gadgets, [item]: farm.gadgets[item] - 1 } : farm.gadgets;
   return {
     ...world,
