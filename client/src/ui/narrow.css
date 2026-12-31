@@ -137,6 +137,12 @@
     --bar: min(272px, 60vw);
     justify-self: center;
   }
+  /* Over the bar's end instead of past it, where a phone has no room. */
+  #pocket {
+    bottom: 24px;
+    left: auto;
+    right: calc(50% - var(--bar) * var(--life, 1) / 2);
+  }
   #prompt,
   #note {
     font-size: 1.0625rem;

@@ -35,7 +35,7 @@ export const TIPS: readonly Tip[] = [
   { id: "down", icon: "belt-medic.png", after: "down", text: "When one of you is down, the other holds E beside them to help them up." },
   { id: "ammo", icon: "ammo-carrot.png", after: "noAmmo", text: "Each harvest brings ammunition: carrots for the crossbow, tomatoes for the mortar, pumpkins for the blunderbuss." },
   { id: "thornbush", icon: "thornbush.png", text: "Slugs that crawl through a thornbush are hurt and slowed." },
-  { id: "mushrooms", icon: "mushrooms.png", text: "Mushrooms by the fence go in your pocket. Eat one with E when you are hurt, or throw it to your partner with G." },
+  { id: "mushrooms", icon: "mushrooms.png", text: "Mushrooms by the fence go in your pocket. E eats one when you are hurt, G throws it to your partner." },
   { id: "raise", icon: "coin.png", text: "Three full orders in a row raise what the van pays." },
   { id: "bell", icon: "clock.png", text: "Done early? Ring the bell at the well and night comes sooner." },
   { id: "dodge", icon: "boots-grippy.png", text: "A dodge at the last moment gives back stamina and makes your next shot hit harder." },

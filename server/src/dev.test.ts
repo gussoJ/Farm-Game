@@ -63,7 +63,7 @@ describe("a farm started on a later day", () => {
 
     expect(farm.day).toBe(8);
     expect(farm.weapons).toEqual({ crossbow: 3, mortar: 2, blunderbuss: 1 });
-    expect(farm.second).toEqual({ weapons: farm.weapons, byproducts: farm.byproducts, bigCan: farm.tech.bigCan, outfit: farm.outfit, found: [] });
+    expect(farm.second).toEqual({ weapons: farm.weapons, byproducts: farm.byproducts, bigCan: farm.tech.bigCan, outfit: farm.outfit, found: [], pocket: 0 });
     expect(farm.walls).toBe(10);
     expect(farm.tech.turret).toBe(2);
   });
