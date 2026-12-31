@@ -1,6 +1,7 @@
+import { isUp } from "./moles";
 import { isSafe, rolledMeters, rollStage } from "./movement";
 import type { Body } from "./skills";
-import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type Struck, type World } from "./state";
+import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Seen, type Slot, type Struck, type World } from "./state";
 import { HIT, LAG, PERFECT, PLAYER_RADIUS, SKILLS, TICK_HZ } from "./tuning";
 
 /**
@@ -14,14 +15,16 @@ export function lagTicks({ lag }: Pick<Player, "lag">): number {
 }
 
 function placesOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm): Moment["enemies"] {
-  return [...slugs, ...crows, ...beetles, ...spitters, ...moles, ...harvesters].map(({ id, x, z }) => ({ id, x, z }));
+  return [...slugs, ...crows, ...beetles, ...spitters, ...harvesters]
+    .map(({ id, x, z }): Seen => ({ id, x, z }))
+    .concat(moles.map((mole) => ({ id: mole.id, x: mole.x, z: mole.z, ...(!isUp(mole) && { under: true }) })));
 }
 
 /** Where `slot` sees each enemy right now. Enemies without a past are where they are. */
-export function enemiesSeenBy(world: World, slot: Slot | null): ReadonlyMap<number, Point> {
+export function enemiesSeenBy(world: World, slot: Slot | null): ReadonlyMap<number, Seen> {
   const player = world.players.find((each) => each.slot === slot);
   const moment = player && world.past?.[lagTicks(player)];
-  return new Map((moment?.enemies ?? placesOf(world.farm)).map(({ id, x, z }) => [id, { x, z }]));
+  return new Map((moment?.enemies ?? placesOf(world.farm)).map((each) => [each.id, each]));
 }
 
 /** Takes a measurement of how late a player sees things. `tick` is the step this message will be applied in. */

@@ -22,7 +22,7 @@ const ROW_NOTE_STEP = 0.08;
 const PEG = { gain: 0.45, pan: 0 } as const;
 
 /** What the night's sounds are made from. */
-type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs">;
+type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs" | "moles">;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -97,10 +97,10 @@ export function createAudio(settings: SettingsStore) {
       setLoops(kitchenLoops(pots, players));
     },
 
-    /** Call every frame, with null while the farm stands still. Crows call as they come in, beat their wings close by, slugs chew on a wall, and a charge or a spit is heard as it happens. */
+    /** Call every frame, with null while the farm stands still. Crows call as they come in, beat their wings close by, slugs chew on a wall, a mole digs under the soil, and a charge or a spit is heard as it happens. */
     setNight(farm: Night | null): void {
       for (const { name, at } of ears.hear(farm)) player.play(name, placeFrom(self, at, true));
-      setLoops(nightLoops(farm?.slugs ?? [], farm?.crows ?? [], self));
+      setLoops(nightLoops(farm?.slugs ?? [], farm?.crows ?? [], farm?.moles ?? [], self));
     },
 
     /** Silences the kitchen and the night, and forgets the farm, so the next one starts fresh. */

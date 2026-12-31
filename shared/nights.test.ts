@@ -53,8 +53,8 @@ describe("a night's plan", () => {
     expect(spawnSlugs(farmOn(6, 24, { tonight: { kind: "pincer", waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["bold", "bold"] }).slugs.map((slug) => slug.temper)).toEqual(["bold", "greedy"]);
   });
 
-  /** Nights of `day` on thirty farms whose slugs' tempers are drawn: a swarm and a siege only go for the crops. */
-  const drawn = (day: number) => Array.from({ length: 30 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0]).filter((night) => night.kind !== "swarm" && night.kind !== "siege");
+  /** Nights of `day` on many farms whose slugs' tempers are drawn: a swarm and a siege only go for the crops. */
+  const drawn = (day: number) => Array.from({ length: 300 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0]).filter((night) => night.kind !== "swarm" && night.kind !== "siege");
   const mean = (list: readonly number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
   /** Bold slugs in the last wave of a night of `day`, on average. */
   const lastBold = (day: number) =>

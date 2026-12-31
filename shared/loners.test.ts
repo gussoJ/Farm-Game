@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { NEW_BOOK } from "./book";
 import { count } from "./counting";
 import { finishable, strikeEnemy } from "./hits";
-import { OPENED_BY } from "./loners";
+import { OPENED_BY, withoutWorth } from "./loners";
 import { spawnMole } from "./moles";
 import { countOf, eatersOf, pestsOf, planNight, waysOf } from "./nights";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { EMPTY_TILE, type Farm, type LonerId, type Night, type World } from "./state";
+import { EMPTY_TILE, type Farm, type LonerId, type Night, type Squad, type Wave, type World } from "./state";
 import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, TARGETS } from "./tuning";
 import { fireTurrets } from "./turrets";
@@ -23,7 +23,7 @@ const farmOn = (day: number, seed: number, firsts: Farm["book"]["firsts"] = { "b
 };
 const SEEDS = Array.from({ length: 120 }, (_, seed) => seed);
 const nightsOn = (day: number, firsts?: Farm["book"]["firsts"]): readonly Night[] => SEEDS.map((seed) => planNight(farmOn(day, seed, firsts), ALL)[0]);
-const lonersIn = (night: Night): readonly LonerId[] => night.waves.flatMap((wave) => wave.loners ?? []);
+const lonersIn = (night: Night): readonly LonerId[] => night.waves.flatMap((wave) => [...(wave.loners ?? []), ...(wave.squads ?? []).flatMap((squad) => squad.loners ?? [])]);
 /** What a night weighs in loose slugs, crows included. */
 const weightOf = (night: Night): number =>
   night.waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows + (wave.squads ?? []).reduce((all, squad) => all + squad.slugs.length + squad.crows, 0), 0) + lonersIn(night).reduce((sum, id) => sum + LONERS[id].worth, 0);
@@ -109,6 +109,27 @@ describe("the pests of phase 8 in a night's plan", () => {
   });
 });
 
+describe("what a mole stands in for", () => {
+  const wave: Wave = { from: ["north"], slugs: ["bold", "greedy", "bold"], crows: 2, after: 0, loners: ["mole"] };
+  const screen: Squad = { kind: "screen", from: "north", slugs: ["shy", "shy", "shy"], beetles: 0, spitters: 1, crows: 0, late: 0 };
+
+  test("is slugs on their way to a crop first, a squad's too, so the hunters still come", () => {
+    const left = withoutWorth({ ...wave, squads: [screen] });
+
+    expect(left.slugs).toEqual(["bold", "bold"]);
+    expect(left.squads?.[0]?.slugs).toEqual(["shy"]);
+    expect(left.crows).toBe(2);
+  });
+
+  test("is loose crows before hunters, and hunters when there is nobody else; a wave without one is left as it is", () => {
+    const plain: Wave = { ...wave, loners: [] };
+
+    expect(withoutWorth(wave)).toMatchObject({ slugs: ["bold", "bold"], crows: 0 });
+    expect(withoutWorth({ ...wave, crows: 0 }).slugs).toEqual([]);
+    expect(withoutWorth(plain)).toBe(plain);
+  });
+});
+
 describe("a dig night", () => {
   const digs = [22, 23, 24, 26, 27, 31].flatMap((day) => nightsOn(day)).filter((night) => night.kind === "dig");
 
@@ -135,9 +156,11 @@ describe("a dig night", () => {
 
 describe("a pest of phase 8 on the farm", () => {
   const night = (loners: readonly LonerId[]): Night => ({ kind: "raid", waves: [{ from: ["north"], slugs: ["bold"], crows: 0, after: 0, loners }], next: 0, countdown: 0.01 });
+  // A mole leaves a farm that has nothing for it.
+  const ONE_CROP = farmOn(9, 1, {}, 1).tiles;
   const sent = (loners: readonly LonerId[]): World => {
     const tonight = night(loners);
-    return run(testWorld({ farm: { ...QUIET_NIGHT, tonight, slugsToCome: countOf(tonight.waves[0] ?? { from: [], slugs: [], crows: 0, after: 0 }).ground }, one: away, two: away }), 0.1);
+    return run(testWorld({ farm: { ...QUIET_NIGHT, tiles: ONE_CROP, tonight, slugsToCome: countOf(tonight.waves[0] ?? { from: [], slugs: [], crows: 0, after: 0 }).ground }, one: away, two: away }), 0.1);
   };
 
   test("comes with its wave, counted as every other", () => {
@@ -155,14 +178,13 @@ describe("a pest of phase 8 on the farm", () => {
     expect(sent(["mole", "mole", "mole"]).farm.moles).toHaveLength(2);
   });
 
-  test("does nothing yet but stand there, and keeps the night from ending until it is gone", () => {
+  test("keeps the night from ending until it is gone", () => {
     const start = sent(["mole", "harvester"]);
     const alone = { ...start, farm: { ...start.farm, slugs: [], secondsLeft: NIGHT_SECONDS - 1 } };
 
     const later = run(alone, 8);
 
     expect(later.farm.phase).toBe("night");
-    expect([later.farm.moles, later.farm.harvesters].flat().map(({ x, z }) => [x, z])).toEqual([alone.farm.moles, alone.farm.harvesters].flat().map(({ x, z }) => [x, z]));
     expect(run({ ...alone, farm: { ...alone.farm, moles: [], harvesters: [] } }, 8).farm.phase).toBe("morning");
   });
 

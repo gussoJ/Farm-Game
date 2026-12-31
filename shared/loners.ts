@@ -1,7 +1,7 @@
 // The pests of phase 8 in a night's plan. They stand in for loose slugs, so a new one needs its row in LONERS and nothing else here.
 import type { FirstName } from "./book";
 import { nextRandom } from "./random";
-import type { Farm, LonerId, NightKind } from "./state";
+import type { Farm, LonerId, NightKind, Squad, Temper, Wave } from "./state";
 import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, TWO_LONERS_FROM_DAY } from "./tuning";
 
 /** Which of them the game has yet. */
@@ -57,8 +57,16 @@ function drawLoners(farm: Planned, comes: Comes, start: number): Drawn {
   }, [[], random]);
 }
 
+/** How many moles tonight's squads may bring on top of these: never a third, and never a kind more than the night may have. */
+export function molesLeft(farm: Planned, kind: NightKind, loners: readonly LonerId[], comes: Comes): number {
+  const others = new Set(loners.filter((id) => id !== "mole").map((id) => (id === "loaded" ? "harvester" : id)));
+  const isFull = others.size >= (farm.day >= TWO_LONERS_FROM_DAY ? 2 : 1);
+  if (!comes.mole || kind === "dig" || farm.day <= LONERS.mole.fromDay || LONER_KINDS.some((each) => comes[each] && LONERS[each].fromDay === farm.day) || isFull) return 0;
+  return LONERS.mole.perNight - loners.filter((id) => id === "mole").length;
+}
+
 interface Placed {
-  /** Loose slugs left in each wave. */
+  /** Slugs each wave has left to give. */
   readonly counts: readonly number[];
   readonly loners: readonly (readonly LonerId[])[];
 }
@@ -78,10 +86,48 @@ function place({ counts, loners }: Placed, id: LonerId): Placed {
   };
 }
 
-/** Tonight's pests of phase 8, wave by wave, and the slugs each wave keeps once they have taken their worth: a night never grows. */
+/** Tonight's pests of phase 8, wave by wave, and the slugs each wave has left once they have taken their worth: a night never grows. See `withoutWorth`. */
 export function withLoners(farm: Planned, kind: NightKind, counts: readonly number[], random: number, comes: Comes): Placed & { readonly random: number } {
   const slugs = counts.reduce((sum, count) => sum + count, 0);
   const moles = Math.max(1, Math.round((slugs * DIG_NIGHT.moles) / LONERS.mole.worth));
   const [ids, next] = kind === "dig" ? [Array.from({ length: moles }, () => "mole" as const), random] : drawLoners(farm, comes, random);
   return { ...ids.reduce<Placed>(place, { counts, loners: counts.map(() => []) }), random: next };
+}
+
+/** What the pests of phase 8 in a wave, its squads' too, stand in for. */
+export const worthIn = ({ loners = [], squads = [] }: Wave): number => [...loners, ...squads.flatMap((squad) => squad.loners ?? [])].reduce((sum, id) => sum + LONERS[id].worth, 0);
+
+const isEmpty = ({ slugs, crows, beetles, spitters, loners = [] }: Squad): boolean => slugs.length + crows + beetles + spitters + loners.length === 0;
+
+/** Slugs of these squads that `isTaken` names go, as long as any are owed; what is still owed comes back with the squads. */
+function takeFrom(squads: readonly Squad[], owed: number, isTaken: (temper: Temper, squad: Squad) => boolean): readonly [readonly Squad[], number] {
+  let left = owed;
+  const kept = squads.map((squad) => ({ ...squad, slugs: squad.slugs.filter((temper) => !(left > 0 && isTaken(temper, squad) && left--)) }));
+  return [kept, left];
+}
+
+/**
+ * The wave without the slugs its pests of phase 8 stand in for. Those come for the crops, so slugs on their way to a crop go first, the
+ * loose ones before a squad's, then loose crows, and the hunters late: a night with a mole in it must not be a safer one. What follows a
+ * tunnel's beetle stays as long as there is anyone else, and so does a heist, whose crows count as slugs here as everywhere.
+ */
+export function withoutWorth(wave: Wave): Wave {
+  const owed = worthIn(wave);
+  if (owed === 0) return wave;
+  const eaters = wave.slugs.filter((temper) => temper !== "bold");
+  const hunters = wave.slugs.length - eaters.length;
+  const fromEaters = Math.min(owed, eaters.length);
+  const [first, afterSquads] = takeFrom(wave.squads ?? [], owed - fromEaters, (temper, { kind }) => temper !== "bold" && kind !== "tunnel");
+  const fromCrows = Math.min(afterSquads, wave.crows);
+  const fromHunters = Math.min(afterSquads - fromCrows, hunters);
+  let left = afterSquads - fromCrows - fromHunters;
+  const grounded = first.map((squad) => {
+    const crows = Math.max(0, squad.crows - left);
+    left -= squad.crows - crows;
+    return { ...squad, crows };
+  });
+  const [squads] = takeFrom(grounded, left, () => true);
+  let [eatersOff, huntersOff] = [fromEaters, fromHunters];
+  const slugs = wave.slugs.filter((temper) => (temper === "bold" ? huntersOff-- <= 0 : eatersOff-- <= 0));
+  return { ...wave, slugs, crows: wave.crows - fromCrows, squads: squads.filter((squad) => !isEmpty(squad)) };
 }

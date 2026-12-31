@@ -44,7 +44,9 @@ import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
-import { finishable, finishOff, fling } from "./hits";
+import { finishable, finishOff, fling, pushUp } from "./hits";
+import { moundUnder } from "./moles";
+import { enemiesSeenBy } from "./past";
 
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -101,7 +103,9 @@ export type Interaction =
   | { readonly kind: "revive" | "refill" | "bell" }
   | FarmInteraction
   | { readonly kind: "repair"; readonly wall: number }
-  | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number };
+  | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number }
+  /** The boot on a mound: up comes the mole. */
+  | { readonly kind: "stomp"; readonly id: number };
 
 function changePlayer(world: World, player: Player, change: Partial<Player>, ...events: GameEvent[]): World {
   const players = world.players.map((each) => (each.slot === player.slot ? { ...each, ...change } : each));
@@ -134,6 +138,8 @@ export function interactionFor(world: World, player: Player, tile: number | null
   if (target) return { kind: "finish", ...target };
   const partner = world.players.find((each) => each.slot !== player.slot);
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
+  const mound = player.hp > 0 ? moundUnder(world.farm, enemiesSeenBy(world, player.slot), player) : undefined;
+  if (mound) return { kind: "stomp", id: mound.id };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
   if (player.water < canSize(world.farm) && canRefillHere(world.farm, player)) return { kind: "refill" };
@@ -167,6 +173,13 @@ export function finish(world: World, player: Player, enemy: EnemyKind, id: numbe
   return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
 }
 
+function stomp(world: World, { slot }: Player, id: number): World {
+  const mole = world.farm.moles.find((each) => each.id === id);
+  if (!mole) return world;
+  const { farm, events } = pushUp(world.farm, mole, slot);
+  return { ...world, farm, events: [...world.events, ...events] };
+}
+
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
   const interaction = interactionFor(world, player, tile, dish);
   if (!interaction) return world;
@@ -187,6 +200,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "finish":
       // The key kills between two ticks, so what dies by it rolls here. A kick by Sweep is rolled for with the rest of its tick.
       return rollDrops(finish(world, player, interaction.enemy, interaction.id), world.events.length);
+    case "stomp":
+      return stomp(world, player, interaction.id);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;

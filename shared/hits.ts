@@ -70,8 +70,10 @@ interface Weighed {
 }
 
 /** Where a blow lands. Armor that stops nothing of it is no armor, and under a beetle's armor it is soft. */
-function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): Spot {
+function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside, slot }: Blow): Spot {
   if (inside && kind === "beetle") return "weak";
+  // To hit it just when it blinks takes a player: turrets fire at it all the time, and two would be done with it in one blink.
+  if (kind === "mole" && slot === null) return "plain";
   const spot = SPOTS[kind](enemy, angle);
   return spot === "armor" && (gun.armored ?? 1) >= 1 ? "plain" : spot;
 }
@@ -107,7 +109,7 @@ function shaken<T extends Poised>(kind: EnemyKind, enemy: T, poise: number, blow
 }
 
 /** Says which crop a player took a thief off, thrown or dead, so its ring can burst. */
-const thrownOff = (enemy: "slug" | "crow", id: number, tile: number | null): readonly GameEvent[] => (tile === null ? [] : [{ type: "thrownOff", enemy, id, tile }]);
+const thrownOff = (enemy: "slug" | "crow" | "mole", id: number, tile: number | null): readonly GameEvent[] => (tile === null ? [] : [{ type: "thrownOff", enemy, id, tile }]);
 
 const staggerEvent = (enemy: EnemyKind, { id, x, z }: Point & { readonly id: number }): GameEvent => ({ type: "staggered", enemy, id, x, z });
 
@@ -251,9 +253,23 @@ function takeHit<T extends Poised>(farm: Farm, kind: EnemyKind, enemy: T, blow: 
 /** `herd` with `next` in the place of `old`, or without it. */
 const swapped = <T>(herd: readonly T[], old: T, next: T | null): readonly T[] => herd.flatMap((each) => (each !== old ? [each] : next ? [next] : []));
 
+/** Pushed up through the ground by a burst or a boot: unhurt, and staggered at once. `by`: whose boot. */
+export function pushUp(farm: Farm, mole: Mole, by?: Slot): Pick<Struck, "farm" | "events"> {
+  const { id, x, z } = mole;
+  const up: Mole = { ...mole, act: "hurt", since: 0, goal: null, staggered: POISE.stagger, poise: POISE.most.mole, sinceHit: 0 };
+  const events: readonly GameEvent[] = [{ type: "surfaced", id, ...(by !== undefined && { by }), x, z }, staggerEvent("mole", up)];
+  return { farm: { ...farm, moles: swapped(farm.moles, mole, up) }, events };
+}
+
+/** It sits fast in its hole until a player's bolt or burst, or a stagger, throws it out. That calls off its bite. */
 function strikeMole(farm: Farm, mole: Mole, blow: Blow): Struck {
-  const { next, ...struck } = takeHit(farm, "mole", mole, blow);
-  return { ...struck, farm: { ...farm, moles: swapped(farm.moles, mole, next) } };
+  if (!isUp(mole) && blow.gun.splash > 0) return { ...pushUp(farm, mole), damage: 0, ...NO_MARKS };
+  const crop = mole.act === "blink" && blow.slot !== null && mole.goal && "tile" in mole.goal ? mole.goal.tile : null;
+  const { next: hit, events, ...struck } = takeHit(farm, "mole", mole, crop === null ? blow : { ...blow, knock: Math.max(STEALING.knock, knockOf(blow)) });
+  const isOut = mole.act === "hurt";
+  const comesOut = !hit || isHeavy(blow) || (hit.staggered ?? 0) > 0;
+  const next = !hit || isOut ? hit : comesOut ? { ...hit, act: "hurt" as const, since: 0, goal: null } : { ...hit, x: mole.x, z: mole.z };
+  return { ...struck, farm: { ...farm, moles: swapped(farm.moles, mole, next) }, events: [...events, ...(comesOut ? thrownOff("mole", mole.id, crop) : [])] };
 }
 
 function strikeHarvester(farm: Farm, harvester: Harvester, blow: Blow): Struck {

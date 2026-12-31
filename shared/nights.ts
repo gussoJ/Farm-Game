@@ -2,7 +2,7 @@ import { along, angleTo, clampToWorld, type Moved, nearestExit, twistOf } from "
 import { clampToFarm } from "./movement";
 import { swollen } from "./bloated";
 import { spawnHarvester } from "./harvesters";
-import { canDig, type Comes, withLoners } from "./loners";
+import { canDig, type Comes, molesLeft, withLoners, withoutWorth } from "./loners";
 import { spawnMole } from "./moles";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
@@ -170,15 +170,19 @@ export function planNight(farm: Farm, comes: Comes = COMES): readonly [Night, nu
   const loose = elite === "queen" ? withoutFromEnd(slugCounts, onePass ? QUEEN.marks + QUEEN.calls : QUEEN_WORTH) : slugCounts;
   const { counts, loners, random: afterLoners } = withLoners(farm, kind, loose, afterWays, comes);
   let picked = { last: undefined as SquadKind | undefined, random: afterLoners };
+  let moles = molesLeft(farm, kind, loners.flat(), comes);
   const waves = WAVES.map((wave, index): Wave => {
     const isFinal = index === WAVES.length - 1;
-    const slugCount = counts[index] ?? 0;
-    const squads = squadsFor(farm.day, kind, index, ways, slugCount, picked);
+    const slugCount = loose[index] ?? 0;
+    // A tunnel's mole needs its worth in slugs, and one at least that follows the beetle.
+    const spare = Math.floor(((counts[index] ?? 0) - 1) / LONERS.mole.worth);
+    const squads = squadsFor(farm.day, kind, index, ways, slugCount, picked, Math.min(moles, spare));
+    moles -= squads.moles;
     const [list, next] = farm.day === 1 ? [Array.from({ length: slugCount }, () => "bold" as const), squads.random] : tempers(farm.day, kind, slugCount - squads.slugs, squads.random);
     picked = { last: squads.last, random: next };
     const from = index === 0 ? ways.slice(0, 1) : ways;
     const made: Wave = { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: squads.squads, ...(loners[index]?.length && { loners: loners[index] }), ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
-    return isFinal ? bolder(made, farm.day, kind) : made;
+    return withoutWorth(isFinal ? bolder(made, farm.day, kind) : made);
   });
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS, ...(elite && { elite }) }, picked.random];
 }

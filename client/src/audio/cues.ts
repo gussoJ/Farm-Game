@@ -58,6 +58,9 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "splashed":
     case "called":
     case "rattled":
+    case "surfaced":
+    case "gnawed":
+    case "burrowed":
       return event;
     case "jammed":
       return null;
@@ -232,8 +235,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   }
 }
 
-/** A mole and a harvester pest die with the slug's sound until they have their own. */
-const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled", mole: "killed", harvester: "killed" } as const;
+/** A harvester pest dies with the slug's sound until it has its own. */
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled", mole: "moleKilled", harvester: "killed" } as const;
 
 /** What is sure to follow an event, and how many seconds later. A charge or a spit can still be called off, so audio.ts plays those when they come. */
 function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
