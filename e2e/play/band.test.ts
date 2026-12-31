@@ -1,7 +1,9 @@
 // How much a night hurts, measured on the play script's pairs without a browser. The numbers are the band of docs/PHASE21.md,
 // section 1, which takes the place of the health and "someone down" bands of docs/PHASE1.md, section 5; the crops-lost band of
 // that section stays. An ordinary night is one without an elite. The few farms below keep this quick, and were picked because
-// together they read what 200 farms read. A change to danger is judged on many, over all twenty rounds, which takes an hour:
+// together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
+// around round 20 once phase 16 was joined, where 200 farms read a third. So five farms only notice a change; they prove no
+// band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
 import { PLANNED, treeWith } from "../../shared/testWorld";
