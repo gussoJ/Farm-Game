@@ -123,7 +123,9 @@ function rammed(farm: Farm, structure: Structure | undefined): Farm {
 function crash(moved: Moved, beetle: Beetle, solid: Solid): Moved {
   const flips = !beetle.elite || beetle.charges >= IRONBACK.charges;
   const broke = solid.structure?.kind === "wall" && solid.structure.hp <= BEETLE.wallDamage ? [{ type: "broken", square: solid.structure.square } as const] : [];
-  const events = [...moved.events, { type: "crashed", id: beetle.id, flipped: flips, x: beetle.x, z: beetle.z } as const, ...broke];
+  // A turret's wait is not sent, so a screen learns from this alone that one stands stopped.
+  const stopped = solid.structure?.kind === "turret" ? [{ type: "jammed", turret: solid.structure.id } as const] : [];
+  const events = [...moved.events, { type: "crashed", id: beetle.id, flipped: flips, x: beetle.x, z: beetle.z } as const, ...broke, ...stopped];
   const farm = rammed(moved.farm, solid.structure);
   return withBeetle({ ...moved, farm, events }, flips ? become(beetle, "flipped", { charges: 0 }) : become(beetle, "scrape", { angle: beetle.angle + Math.PI }));
 }

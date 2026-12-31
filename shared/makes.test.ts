@@ -120,7 +120,7 @@ describe.each(MAKES)("a %s turret", (make) => {
     expect(after.farm.structures[0]?.cooldown).toBeLessThanOrEqual(Math.max(SPITTER.jamSeconds, TURRET_GUNS[make].cooldown));
   });
 
-  test("is knocked out of action by a beetle's charge for as long, and turns the beetle over", () => {
+  test("is knocked out of action by a beetle's charge for as long, says so as after a glob, and turns the beetle over", () => {
     const square = squareAt({ x: -2, z: -6 }) ?? -1;
     const beetle = aBeetle({ x: -5, z: squareCenter(square).z, act: "charge", angle: 0, hp: 1e6, maxHp: 1e6 });
     const start = testWorld({ farm: { ...QUIET_NIGHT, beetles: [beetle], structures: [standing(make, square)] }, one: { x: 30, z: 26 }, two: { x: 30, z: 26 } });
@@ -128,6 +128,8 @@ describe.each(MAKES)("a %s turret", (make) => {
     const after = run(start, 0.5);
 
     expect(ofType(after, "crashed")).toEqual([expect.objectContaining({ id: beetle.id, flipped: true })]);
+    // The wait itself is not sent, so this is all a screen hears of it.
+    expect(ofType(after, "jammed")).toEqual([{ type: "jammed", turret: 3 }]);
     expect(after.farm.structures).toHaveLength(1);
     expect(after.farm.structures[0]?.cooldown).toBeGreaterThan(SPITTER.jamSeconds - 0.6);
   });
