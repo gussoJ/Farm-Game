@@ -88,20 +88,20 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(share([26, 27, 29].flatMap((day) => nightsOn(day, { "beaten.mole": 9 })))).toBe(0);
   });
 
-  test("come two at once as a snatch, worth 6: harvester pests that wait in the trees behind a screen of four shy slugs", () => {
+  test("come two at once as a snatch, worth 5: harvester pests that wait in the trees behind a screen of three shy slugs", () => {
     const nights = [19, 21, 23, 24, 27].flatMap((day) => nightsOn(day)).filter(ordinary);
     const snatches = nights.filter((night) => snatchesIn(night).length > 0);
 
     expect(snatches.length / nights.length).toBeGreaterThan(0.1);
     expect(snatches.length / nights.length).toBeLessThan(0.35);
-    expect(SQUAD_WORTH.snatch).toBe(6);
+    expect(SQUAD_WORTH.snatch).toBe(5);
     for (const night of snatches) {
       const [screen, thieves, ...more] = snatchesIn(night);
       expect(more).toEqual([]);
-      expect(screen?.slugs).toEqual(["shy", "shy", "shy", "shy"]);
+      expect(screen?.slugs).toEqual(["shy", "shy", "shy"]);
       expect(thieves).toMatchObject({ from: screen?.from, slugs: [], loners: ["harvester", "harvester"], late: SNATCH_LATE });
       expect(lonersIn(night)).toEqual(["harvester", "harvester"]);
-      expect(4 + 2 * LONERS.harvester.worth).toBe(SQUAD_WORTH.snatch);
+      expect(3 + 2 * LONERS.harvester.worth).toBe(SQUAD_WORTH.snatch);
     }
     expect(nightsOn(18).flatMap(snatchesIn)).toEqual([]);
   });
