@@ -10,20 +10,29 @@ function hexOf(color) {
 }
 const inside = ([low, high], point) => point.toArray().every((value, axis) => value >= low[axis] && value <= high[axis]);
 
-/** The parts' rule for every point: the first whose old color and box fit. Boxes are in shares of the body's width, height and length. */
+/**
+ * The parts' rule for every point: the first whose old color, box and neighbor fit. Boxes are in shares of the body's width, height and
+ * length. `near` names an old color and a share of the body's height: the point lies that close to the middle of everything of that color.
+ */
 function sort(mesh, parts) {
   const { position, color } = mesh.geometry.attributes;
   const box = new THREE.Box3().setFromBufferAttribute(position).applyMatrix4(mesh.matrixWorld);
   const size = box.getSize(new THREE.Vector3());
   const tint = new THREE.Color();
+  const points = Array.from({ length: position.count }, (_, index) => new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld));
+  const colors = points.map((_, index) => tint.fromBufferAttribute(color, index).getHexString(THREE.SRGBColorSpace));
+  const middles = new Map();
+  const middleOf = (hex) => {
+    if (!middles.has(hex)) middles.set(hex, new THREE.Box3().setFromPoints(points.filter((_, index) => colors[index] === hex)).getCenter(new THREE.Vector3()));
+    return middles.get(hex);
+  };
+  const fits = (part, index) =>
+    (!part.was || [part.was].flat().includes(colors[index])) &&
+    (!part.in || inside(part.in, points[index].clone().sub(box.min).divide(size))) &&
+    (!part.near || points[index].distanceTo(middleOf(part.near[0])) <= part.near[1] * size.y);
+  const rules = points.map((_, index) => parts.findIndex((part) => fits(part, index)));
   const unknown = new Map();
-  const rules = Array.from({ length: position.count }, (_, index) => {
-    const share = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld).sub(box.min).divide(size);
-    const was = tint.fromBufferAttribute(color, index).getHexString(THREE.SRGBColorSpace);
-    const rule = parts.findIndex((part) => (!part.was || [part.was].flat().includes(was)) && (!part.in || inside(part.in, share)));
-    if (rule < 0) unknown.set(was, (unknown.get(was) ?? 0) + 1);
-    return rule;
-  });
+  rules.forEach((rule, index) => rule < 0 && unknown.set(colors[index], (unknown.get(colors[index]) ?? 0) + 1));
   if (unknown.size > 0) throw new Error(`No part takes the colors ${[...unknown].map(([hex, count]) => `${hex} (${count})`).join(", ")}`);
   return rules;
 }
@@ -51,8 +60,8 @@ function cut(geometry, isCut) {
 }
 
 /**
- * `parts` are tried in order on every point of the monster. A part may get a new color (`to`), be sized (`by`, `about`) or be left out
- * (`cut`). Then the whole is pulled by `stretch` and made `tall` meters high.
+ * `parts` are tried in order on every point of the monster: each says which points are its own (`was`, `in`, `near`). A part may get a
+ * new color (`to`), be sized (`by`, `about`) or be left out (`cut`). Then the whole is pulled by `stretch` and made `tall` meters high.
  */
 export function shapeBody(scene, meshes, { parts, stretch = [1, 1, 1], tall }) {
   scene.updateMatrixWorld(true);
@@ -69,4 +78,6 @@ export function shapeBody(scene, meshes, { parts, stretch = [1, 1, 1], tall }) {
   }
   const height = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).y;
   scene.scale.set(...stretch.map((each) => (each * tall) / (height * stretch[1])));
+  // A flier's body hangs in the air in its file. Here everything stands on the ground.
+  scene.position.y = -new THREE.Box3().setFromObject(scene).min.y;
 }
