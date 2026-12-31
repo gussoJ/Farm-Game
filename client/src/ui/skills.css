@@ -228,7 +228,8 @@
   display: inline;
   margin-left: 10px;
   font: 700 1.0625rem/1.2 var(--lettering);
-  color: var(--stamp);
+  /* The green of what was gained: a hybrid only gives, and red is for what a build costs. */
+  color: #3c7548;
 }
 .build .next h4 {
   font: 700 1.0625rem/1.65rem var(--lettering);
