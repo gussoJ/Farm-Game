@@ -9,7 +9,7 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 * **Four branches:** agility, strength, aim, craft. A branch holds **20 points:** three **ranks** of four steps (1 point a step) and four **knacks** (2 points each). The tree holds 80.
 * A **rank** is a plain number that grows, the soulslike part the owner asked for by name. A **knack** changes what a player can do. A knack opens when the seat has already spent 3, 7, 11 or 15 points in its branch.
 * **A build** is what the points add up to. 8 points in a branch make the farmer **lean** that way; 14 make them **devoted** to it (section 4). 8 points in each of two branches make a **hybrid** (section 5). Leaning and devotion give a buff and take something; a hybrid only gives.
-* **Pace** (`docs/PHASE16.md`, section 1): about 8 points on round 5, 17 on round 10, 24 on round 15, 31 on round 20, 61 on round 50. So a first lean comes at about round 5, a first devotion at about round 9, a hybrid at about round 10, two devotions at about round 18, and a pair at home alone fills the tree at about round 75, sooner with what other places pay; points past 80 buy nothing. The points other places pay go into the same four branches.
+* **Pace** (`docs/PHASE16.md`, section 1): about 8 points on round 5, 17 on round 10, 24 on round 15, 31 on round 20 (29 until phase 8's two pests are in the game), 61 on round 50. So a first lean comes at about round 5, a first devotion at about round 9, a hybrid at about round 10, two devotions at about round 18, and a pair at home alone fills the tree at about round 75, sooner with what other places pay; points past 80 buy nothing. The points other places pay go into the same four branches.
 
 ## 2. Ranks
 
@@ -64,7 +64,7 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 | Strength | 7 | **Strong back** | walk at full speed with the mortar or the blunderbuss | `HEAVY_WALK` 0.9 |
 | Strength | 11 | **Shoulder** | sprint into a slug or a spitter and shove it 1.5 m, taking 6 of its poise; once a second | a player walks through pests and their body does nothing to them; the shove is judged on the server where a sprinting player's circle meets the pest's, and the player's own movement is not changed, so nothing is predicted |
 | Strength | 15 | **Last stand** | once a night, the hit that would put this player down leaves 1 health | going down at 0 |
-| Aim | 3 | **Tumble load** | come out of a dodge with the weapon in hand ready | the wait between shots runs on through a dodge |
+| Aim | 3 | **Tumble load** | come out of a perfect dodge with the weapon in hand ready (of any dodge until the repair of 2026-12-30: shoot, dodge, shoot fired the heavy weapons 1.3 to 1.6 times as often, and a tree did up to 2.5 times a bare seat's damage) | the wait between shots runs on through a dodge |
 | Aim | 7 | **Spotter** | mark a pest for the partner by hitting its weak point: 4 s, a fifth more from the partner | the marker blueprint's rule |
 | Aim | 11 | **Sharp shot** | the doubled shot after a perfect dodge goes through armor | armor takes a tenth |
 | Aim | 15 | **Follow through** | a shot that kills flies on to the nearest pest within 3 m at half its damage | a shot ends in what it kills |
@@ -124,7 +124,7 @@ Two players who build differently cover each other: a dancer baits and kicks whi
 
 One test builds every legal tree with every pair of boots and belt and fails if one of these breaks.
 
-* **Health is at most 110, and two lunges (55 each since phase 21) put anyone down.** Above 110 they no longer did, and nights got easy: with the first numbers (Grit 5 a step, Tank 10, at most 130) a pair with 30 points in agility and strength had someone down on 8% of nights around round 20, against 34% without a point. With today's it is 26%.
+* **Health is at most 110, and two lunges (55 each since phase 21) put anyone down, with nothing between them** (a finishing blow's 5 health between two lunges can leave a seat with Grit standing). Above 110 they no longer did, and nights got easy: with the first numbers (Grit 5 a step, Tank 10, at most 130) a pair with 30 points in agility and strength had someone down on 8% of nights around round 20, against 34% without a point. With today's it is 26%.
 * **A full bar is three dodges, never four.** The most stamina is 120; a fourth dodge needs 133 (`ROLL.cost` 34, `ROLL.leniency` 3).
 * **A dodge is at most 5.3 m** (3.9, Spring's 0.6, grippy boots' 0.8) and at least 3.3 m (a Tank without Spring). Its safe time, its length in time, its cost and the perfect dodge's 0.18 s are never touched.
 * **No skill adds speed on foot.** That is the light boots' job.
