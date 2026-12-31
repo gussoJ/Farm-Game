@@ -31,8 +31,8 @@ test("a watched night on the plan's farm is counted whole, and is the same night
 /** Section 5's target: of ten ordinary nights none is held at round 17 and at least this many at round 21. */
 const HELD_LATE = 4;
 /**
- * The one night held at round 17. Its swarm brings five crows, one fewer than the Field star forgives on 60 crops, and three to five
- * scarecrow turrets alone stop every slug. No price, no round of sale and no number of the new kinds changes that, and a swarm has no bold slugs.
+ * The one night held at round 17. Its swarm costs five crops where the Field star forgives six of 60, with everything the pair can own by
+ * then from three scarecrow turrets and a mortar turret up, so neither a price nor a round of sale undoes it; and a swarm has no bold slugs.
  */
 const HELD_EARLY = 8;
 const heldOf = (round: number, seeds: readonly number[], wallHp: number): readonly number[] => seeds.filter((seed) => watched(round, seed, wallHp).held);
