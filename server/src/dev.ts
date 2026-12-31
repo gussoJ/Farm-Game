@@ -1,9 +1,10 @@
 import { orderFor } from "../../shared/economy";
+import { OPENED_BY } from "../../shared/loners";
 import { RARES } from "../../shared/looks";
 import { leave } from "../../shared/rare";
 import { pointsOf } from "../../shared/skills";
 import { type CropId, distance, type DropKind, type Farm, type Structure, type Thorn, type World } from "../../shared/state";
-import { CROPS, DEFENSES, WALL } from "../../shared/tuning";
+import { CROPS, DEFENSES, DIG_NIGHT, LONERS, WALL } from "../../shared/tuning";
 import { TURRET_ITEMS, type TurretMake } from "../../shared/turrets";
 import { EVERY_LAND, isBuildableGround, isTileOpen, PLOTS, SQUARE_COUNT, squareCenter } from "../../shared/world";
 
@@ -57,8 +58,8 @@ export function gearedFor(farm: Farm, day: number): Farm {
   return {
     ...farm,
     day,
-    // Skill points are counted from these.
-    book: { ...farm.book, nights: day - 1 },
+    // Skill points are counted from these. By the round of the first dig night a pair has beaten the mole that opens it.
+    book: { ...farm.book, nights: day - 1, ...(day >= DIG_NIGHT.fromDay && { firsts: { ...farm.book.firsts, [OPENED_BY.dig]: LONERS.mole.fromDay } }) },
     order,
     random,
     money: farm.money + 25 * day,

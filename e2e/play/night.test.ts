@@ -52,6 +52,18 @@ describe("play at night", () => {
     expect(nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key).toBe("shoot crow 2");
   });
 
+  it("walks onto a mound close by to stomp it up, and shoots a mole that sits up blinking before a slug on its way", () => {
+    const mole = (act: "tunnel" | "blink", x: number) => ({ id: 3, x, z: 0, hp: 50, maxHp: 50, act, since: 0, angle: 0, slowed: 0, bites: 0, goal: null });
+    const jobFor = (moles: ReturnType<typeof mole>[]) => {
+      const night = testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 1, x: 5, z: 0 })], moles }, one: { x: 0, z: 0 }, two: { x: 1, z: 5 } });
+      return nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key;
+    };
+
+    expect(jobFor([mole("tunnel", 3)])).toBe("stomp 3");
+    expect(jobFor([mole("tunnel", 9)])).toBe("shoot slug 1");
+    expect(jobFor([mole("blink", -8)])).toBe("shoot mole 3");
+  });
+
   it("swings the Pink Wobbler, standing, at what comes close to whoever carries it, and shoots at the rest", async () => {
     const taken: string[] = [];
     const follows: boolean[] = [];

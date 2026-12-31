@@ -16,9 +16,9 @@ const WARNED_WITHIN = 2.5;
 /** A sign on screen longer than this has stayed too long, in seconds. */
 const SIGN_SECONDS = 20;
 /** Acts in which an enemy stands still on purpose. */
-const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt", "scrape", "raise", "slam", "open", "flipped", "swell", "spit", "dig"]);
-const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive", "scrape", "charge", "raise", "swell"]);
-const WARNINGS = new Set(["windup", "lunged", "marked", "dived", "scraped", "raised", "swelled"]);
+const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt", "scrape", "raise", "slam", "open", "flipped", "swell", "spit", "dig", "rise", "blink", "bite"]);
+const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive", "scrape", "charge", "raise", "swell", "rise", "blink"]);
+const WARNINGS = new Set(["windup", "lunged", "marked", "dived", "scraped", "raised", "swelled", "surfaced"]);
 
 export interface Night {
   readonly day: number;
