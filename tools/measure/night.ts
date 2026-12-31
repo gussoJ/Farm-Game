@@ -78,6 +78,8 @@ function spread(values: readonly number[]) {
 
 /** The table's row for this many turrets: all nights' ticks together, and what the nights sent. */
 export function rowFor(turrets: number, now: () => number, seeds: readonly number[] = SEEDS) {
+  // A night nobody reads comes first: a runtime is slow with rules it has not run yet, and that would only count against the first row.
+  measureNight(dusk(turrets, 0), now);
   const nights = seeds.map((seed) => measureNight(dusk(turrets, seed), now));
   const worst = nights.map(({ bytesBySecond }) => Math.max(...bytesBySecond) / 1000);
   const bytes = sum(nights.map(({ bytesBySecond }) => sum(bytesBySecond)));

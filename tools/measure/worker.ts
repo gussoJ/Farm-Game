@@ -6,7 +6,8 @@ import { lineOf, rowFor } from "./night";
 
 export default {
   fetch(request: Request): Response {
-    const turrets = Number(new URL(request.url).searchParams.get("turrets") ?? 80);
-    return new Response(`${lineOf(rowFor(turrets, () => performance.now()))}\n`);
+    const turrets = new URL(request.url).searchParams.get("turrets");
+    if (turrets === null) return new Response("Ask with ?turrets=80\n", { status: 404 });
+    return new Response(`${lineOf(rowFor(Number(turrets), () => performance.now()))}\n`);
   },
 };

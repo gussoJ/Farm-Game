@@ -197,15 +197,24 @@ function headerChanged(before: Farm, after: Farm): boolean {
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }
 
-/** Compares by identity, which works because the rules never change an object in place. */
-function changes<T, K>(before: readonly T[], after: readonly T[], key: (item: T) => K) {
+/** Compares by identity, which works because the rules never change an object in place. `isNews` can say that a new object is still no news. */
+function changes<T, K>(before: readonly T[], after: readonly T[], key: (item: T) => K, isNews: (old: T, now: T) => boolean = () => true) {
   if (before === after) return { changed: [], gone: [] };
   const old = new Map(before.map((item) => [key(item), item]));
   const kept = new Set(after.map(key));
   return {
-    changed: after.filter((item) => old.get(key(item)) !== item),
+    changed: after.filter((item) => {
+      const was = old.get(key(item));
+      return was === undefined || (was !== item && isNews(was, item));
+    }),
     gone: [...old.keys()].filter((each) => !kept.has(each)),
   };
+}
+
+/** A turret that only waits for its next shot is no news: clients draw its shots from `turretShot` and never read the wait. */
+function builtChanged(old: Structure, now: Structure): boolean {
+  const keys = Object.keys({ ...old, ...now }) as (keyof Structure)[];
+  return keys.some((key) => key !== "cooldown" && old[key] !== now[key]);
 }
 
 const byId = ({ id }: { readonly id: number }): number => id;
@@ -268,7 +277,7 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const tiles = after.farm.tiles.flatMap((tile, index) =>
     tile === before.farm.tiles[index] ? [] : [[index, tile] as const],
   );
-  const structures = changes(before.farm.structures, after.farm.structures, byId);
+  const structures = changes(before.farm.structures, after.farm.structures, byId, builtChanged);
   const thorns = changes(before.farm.thorns, after.farm.thorns, byId);
   const finds = changes(before.farm.finds, after.farm.finds, byId);
   const slow = slowChanges(before.farm, after.farm);
