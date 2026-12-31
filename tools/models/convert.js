@@ -3,6 +3,7 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { CROW_COLORS } from "../../client/src/art/palette";
 import { shapeBeetle } from "./beetle.js";
+import { shapeBody } from "./body.js";
 import { farmer } from "./farmer.js";
 import { magpieColor, shapeMagpie } from "./magpie.js";
 import { loadGltf, meshesIn, named, partsOf, pickClips, piece } from "./pieces.js";
@@ -152,7 +153,17 @@ async function spitter(job) {
   return model;
 }
 
+/** One of the bodies the owner chooses from: a monster reshaped by its recipe, and what the recipe puts on or beside it. */
+async function body(job) {
+  const model = await monster(job);
+  shapeBody(model.scene, meshesIn(model.scene), job);
+  const scene = new THREE.Scene();
+  scene.add(model.scene, await kit({ name: "Extras", pieces: job.pieces ?? [] }));
+  return { ...model, scene };
+}
+
 async function build(job) {
+  if (job.kind === "body") return body(job);
   if (job.kind === "spitter") return spitter(job);
   if (job.kind === "beetle") return beetle(job);
   if (job.kind === "farmer") return farmer(job);
