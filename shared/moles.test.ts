@@ -7,7 +7,7 @@ import { isUp } from "./moles";
 import { flyShots } from "./shots";
 import { takings } from "./stealing";
 import { distance, EMPTY_TILE, type Farm, type GameEvent, type Gun, type Mole, type MoleAct, type Player, type Shot, type Structure, type World } from "./state";
-import { aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { aMole, aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROSSBOW, MOLE, MORTAR, POISE, SHOOTER, SPITTER, STEALING, TICK_HZ, WALL, WEAK_DAMAGE } from "./tuning";
 import { fireTurrets, TURRET_GUNS, type TurretMake } from "./turrets";
 import { squareAt, squareCenter } from "./world";
@@ -19,7 +19,6 @@ const BOLT: Gun = { ...SEED, damage: CROSSBOW.levels[0].damage, pierces: true, p
 const SHELL: Gun = { ...SEED, damage: 12, splash: MORTAR.levels[0].splash, poise: MORTAR.poise };
 
 const planted = (...tiles: readonly number[]): Farm["tiles"] => bareFarm().tiles.map((_, tile) => (tiles.includes(tile) ? { ...EMPTY_TILE, crop: "carrot", grown: 1 } : EMPTY_TILE));
-const aMole = (changes: Partial<Mole> = {}): Mole => ({ id: 7, x: 0, z: 0, hp: MOLE.hp, maxHp: MOLE.hp, act: "tunnel", since: 0, angle: 0, slowed: 0, bites: 0, goal: null, ...changes });
 function night(moles: readonly Mole[], farm: Partial<Farm> = {}, one: Partial<Player> = away): World {
   // One still to come keeps the night from ending with the last mole.
   return testWorld({ farm: { ...QUIET_NIGHT, slugsToCome: 1, moles, tiles: planted(0, 11, 24, 40), ...farm }, one, two: away });

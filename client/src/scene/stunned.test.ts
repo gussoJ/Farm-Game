@@ -163,3 +163,9 @@ test("a stunned pest flashes, never fully dark and never faster than three times
   expect(risings).toBeGreaterThanOrEqual(2);
   expect(risings).toBeLessThanOrEqual(3);
 });
+
+test("a mole pushed up out of its mound can be kicked like the others, and one that only blinks cannot", () => {
+  const mole = { id: 1, x: 2, z: 3, angle: 0, hp: 50, maxHp: 50, poise: 16, maxPoise: 16, goal: null, since: 0.5 };
+
+  expect(stunnedOf([], { ...NO_PHASE2, moles: [{ ...mole, act: "staggered" }, { ...mole, id: 2, act: "blink" }] })).toMatchObject([{ x: 2, z: 3, seconds: POISE.stagger - 0.5 }]);
+});

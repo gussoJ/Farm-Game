@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_LAND, NO_OUTFIT, type Outfit } from "../../shared/state";
-import { aSlug, aStructure, bareFarm, playerIn, testWorld, treeIn, treeWith } from "../../shared/testWorld";
+import { aMole, aSlug, aStructure, bareFarm, playerIn, testWorld, treeIn, treeWith } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
 import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, FINISH, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_BRINGS } from "./ui/does";
@@ -193,6 +193,12 @@ describe("at the sign of land for sale", () => {
     expect(atSign({ money: LAND.south.price, phase: "dusk" })).toBeNull();
     expect(atSign({ money: LAND.south.price, land: { ...NO_LAND, south: true } })).toBeNull();
   });
+});
+
+test("on a mound, says what the boot does, on the mound itself", () => {
+  const world = testWorld({ farm: { phase: "night", moles: [aMole({ x: 0.5 })] }, one: { x: 0, z: 0 } });
+
+  expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")).toMatchObject({ text: "Stomp it up", usable: true, hold: false, urgent: true, at: { x: 0.5, z: 0 } });
 });
 
 describe("next to a stunned pest", () => {

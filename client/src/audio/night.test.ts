@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
-import type { Lob, Mole } from "../../../shared/state";
-import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
+import type { Lob, MoleAct } from "../../../shared/state";
+import { aBeetle, aCrow, aMole, aSlug } from "../../../shared/testWorld";
 import { calling, charging, createNightEars, nightLoops, spat } from "./night";
 
 const here = { x: 0, z: 0 };
@@ -32,7 +32,7 @@ test("chewing is heard only from slugs at a wall, not from slugs at a crop", () 
 });
 
 test("digging is heard from the closest mound, and not from a mole that is up", () => {
-  const mole = (id: number, x: number, act: Mole["act"]): Mole => ({ id, x, z: 0, hp: 50, maxHp: 50, act, since: 0, angle: 0, slowed: 0, bites: 0, goal: null });
+  const mole = (id: number, x: number, act: MoleAct) => aMole({ id, x, act });
 
   expect(nightLoops([], [], [mole(1, 9, "tunnel"), mole(2, 3, "tunnel"), mole(3, 1, "blink")], here).digging).toMatchObject({ id: 2 });
   expect(nightLoops([], [], [mole(3, 1, "blink")], here).digging).toBeNull();
