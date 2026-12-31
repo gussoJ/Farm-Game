@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
 import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
-import { TECH } from "../../../shared/tuning";
-import { addPurchase, DOES, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, upgradeFor } from "./shop";
+import { MORTAR_TURRET, TECH } from "../../../shared/tuning";
+import { TURRET_ITEMS } from "../../../shared/turrets";
+import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
   const list = [
@@ -93,8 +94,41 @@ describe("a farm upgrade", () => {
   ] as const)("the %s is sold from day %i, and says so before", (tech, day, name) => {
     const rich = { money: 9999, materials: { slime: 3, feathers: 3, shell: 3 } };
 
-    expect(upgradeFor(viewWith({ ...rich, day: day - 1 }), tech)).toMatchObject({ isSold: false, canBuy: false, soldFrom: day, label: `${name}: sold from day ${day}` });
+    // Until its day it is a grey shape, which keeps its name to itself.
+    expect(upgradeFor(viewWith({ ...rich, day: day - 1 }), tech)).toMatchObject({ isSold: false, canBuy: false, soldFrom: day, label: `Sold from day ${day}` });
     expect(upgradeFor(viewWith({ ...rich, day }), tech)).toMatchObject({ isSold: true, canBuy: true });
+    expect(upgradeFor(viewWith({ ...rich, day }), tech).label).toContain(name);
+  });
+
+  test("kinds not sold yet stand as shapes with the day each comes, the soonest first, and none once all are sold", () => {
+    expect(comingKinds(viewWith({ day: 10 }))).toEqual([{ tech: "mortarTurret", day: 11 }, { tech: "boltThrower", day: 14 }, { tech: "crowRattle", day: 18 }]);
+    expect(comingKinds(viewWith({ day: 14 }))).toEqual([{ tech: "crowRattle", day: 18 }]);
+    expect(comingKinds(viewWith({ day: 18 }))).toEqual([]);
+  });
+
+  test("a server one release behind has no shape for a kind it does not count", () => {
+    const { mortarTurret: _, ...older } = none;
+
+    expect(comingKinds({ ...viewWith({ day: 1 }), tech: older as Farm["tech"] }).map(({ tech }) => tech)).toEqual(["boltThrower", "crowRattle"]);
+  });
+
+  test("the shelf has a row for every kind, the turrets first: they are what a farm keeps buying", () => {
+    expect([...SHELF].sort()).toEqual(Object.keys(TECH).sort());
+    expect(SHELF.slice(0, 4)).toEqual(Object.values(TURRET_ITEMS));
+  });
+
+  test("every kind of turret says in one line what it is for and in a second what it cannot do, with the rules' numbers", () => {
+    for (const tech of Object.values(TURRET_ITEMS)) {
+      const [does, cannot, ...more] = aboutOf(tech);
+
+      expect(does).toBe(DOES[tech]);
+      expect(cannot).toMatch(/^Cannot /);
+      expect(more).toEqual([]);
+      // Short enough for one line of its card each, in the narrowest window the game is made for.
+      for (const line of [does, cannot]) expect(line?.length).toBeLessThanOrEqual(44);
+    }
+    expect(aboutOf("mortarTurret")).toEqual([`Shells a pack of ${MORTAR_TURRET.pack} or more.`, `Cannot hit crows, or anything within ${MORTAR_TURRET.nearest} m.`]);
+    expect(aboutOf("bigCan")).toEqual([DOES.bigCan]);
   });
 
   test("a kind the server does not count is not offered: a server one release behind would not understand the order", () => {
@@ -110,6 +144,6 @@ describe("a farm upgrade", () => {
   });
 
   test("warns that the turret does not see crows", () => {
-    expect(DOES.turret).toContain("not crows");
+    expect(CANNOT.turret).toContain("crows");
   });
 });
