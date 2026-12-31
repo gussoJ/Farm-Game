@@ -28,9 +28,10 @@ import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, SKILLS, TE
 export type ClientMessage =
   /**
    * Always first. The token is this browser's secret identity; `create` allows starting a new farm. The look is taken as it
-   * comes, because only the farm knows what is open on it (`cleanLook`), and a client from before looks sends none.
+   * comes, because only the farm knows what is open on it (`cleanLook`), and a client from before looks sends none. `knows` is the
+   * newest phase whose events and drops this client can take (`KNOWS`); one from before phase 16 sends none and is sent none of them.
    */
-  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean; readonly look?: unknown }
+  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean; readonly look?: unknown; readonly knows?: number }
   /** The heartbeat, answered with a pong. A player's ping has the same type but carries a spot instead of a time. */
   | { readonly type: "ping"; readonly t: number }
   | Action;
@@ -41,6 +42,9 @@ export type ServerMessage =
   /** Only what changed since the last one. */
   | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
+
+/** What this build's client says it knows when it joins: phase 16's events and drops (older.ts). A later phase with new events raises it. */
+export const KNOWS = 16;
 
 /** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
@@ -206,11 +210,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
   if (typeof data !== "object" || data === null) return null;
   const { type, ...rest } = data as Record<string, unknown>;
-  const { token, create, t, look } = rest;
+  const { token, create, t, look, knows } = rest;
   if (type === "join") {
     const name = cleanName(rest["name"]);
     const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
-    return validToken && name !== null && isFlag(create) ? { type, token, name, create, ...(look !== undefined && { look }) } : null;
+    return validToken && name !== null && isFlag(create) ? { type, token, name, create, ...(look !== undefined && { look }), ...(isWhole(knows) && { knows }) } : null;
   }
   if (type === "look") return { type, look };
   if (type === "ping" && t !== undefined) return isNumber(t) ? { type, t } : null;

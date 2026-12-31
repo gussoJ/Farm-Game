@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CLOSE_IDLE } from "../../../shared/protocol";
+import { CLOSE_IDLE, KNOWS } from "../../../shared/protocol";
 import { HEARTBEAT_MS, RECONNECT_MAX_MS } from "../../../shared/tuning";
 import { fakeSockets, restoreSockets, sockets } from "../testSocket";
 import { fakeWindow } from "../testWindow";
@@ -17,6 +17,13 @@ function setUp() {
   if (!socket) throw new Error("No socket was opened");
   return { keys, game, onStatus, socket };
 }
+
+test("joining says which phase's events this client knows, so the server sends it the newer ones", () => {
+  const { socket } = setUp();
+  socket.accept();
+
+  expect(JSON.parse(String(socket.send.mock.calls[0]?.[0]))).toEqual({ type: "join", token: "t", name: "Ann", create: true, knows: KNOWS });
+});
 
 test("leaving hangs up, and never pings or reconnects again", () => {
   const { game, socket, onStatus } = setUp();
