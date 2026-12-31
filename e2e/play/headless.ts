@@ -10,6 +10,7 @@
 import { type Action, applyAction } from "../../shared/actions";
 import { starsOf } from "../../shared/book";
 import { gone } from "../../shared/counting";
+import { settledAtDusk } from "../../shared/heldFarm";
 import { routeTo } from "../../shared/route";
 import { planNight } from "../../shared/nights";
 import { stepWorld } from "../../shared/simulation";
@@ -130,13 +131,19 @@ export interface Brings {
   readonly skills?: Farm["skills"];
   /** Each one's level of the Pink Wobbler, which they swing at what comes close. */
   readonly toys?: readonly [number, number];
+  /** What the farm owns that stands by itself: its turrets, moved to tonight's ways in before the pair takes over. Left out, none stands. */
+  readonly turrets?: Farm["tech"];
 }
 
+/** The farm at dusk with these turrets of its own standing where the plan's pair puts them. Its walls stay in stock, for the pair to put up. */
+const withTurrets = (farm: Farm, tech: Farm["tech"]): Farm => ({ ...settledAtDusk()({ ...farm, tech: { ...tech, bigCan: farm.tech.bigCan }, walls: 0 }), walls: farm.walls });
+
 /** Dusk on round `day`: the gear and the full field an average pair has by then, tonight planned, both players at the house, each with their skill tree. */
-export function nightWorld(day: number, seed: number, { skills = NO_POINTS, toys = [0, 0] }: Brings = {}): World {
+export function nightWorld(day: number, seed: number, { skills = NO_POINTS, toys = [0, 0], turrets }: Brings = {}): World {
   const geared = { ...withToys(gearedFor(newFarm(seed), day), ...toys), skills };
   const [tonight, random] = planNight(geared);
-  const farm = { ...geared, tonight, random, phase: "dusk" as const, secondsLeft: DUSK_LEFT };
+  const dusk = { ...geared, tonight, random, phase: "dusk" as const, secondsLeft: DUSK_LEFT };
+  const farm = turrets ? withTurrets(dusk, turrets) : dusk;
   const players = [newPlayer(0, "Ann", bodyOfSeat(farm, 0)), newPlayer(1, "Bob", bodyOfSeat(farm, 1))].map((each) => ({ ...each, lag: LAG_TICKS, lagWanted: LAG_TICKS }));
   return withSpecials({ farm, players, shots: [], events: [] });
 }
