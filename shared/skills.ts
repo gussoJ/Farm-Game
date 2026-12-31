@@ -30,10 +30,6 @@ export const RANKS = Object.keys(SKILLS.ranks) as readonly RankId[];
 export const KNACKS = Object.keys(SKILLS.knacks) as readonly KnackId[];
 const HYBRIDS = Object.keys(SKILLS.hybrids) as readonly HybridId[];
 
-/** How much wider each point of health over the usual draws a farmer, and how much taller each point in agility. For the picture only. */
-const WIDER = 0.03;
-const TALLER = 0.0075;
-
 /** What a seat has bought. Saved for each seat (version 8). */
 export interface Tree {
   /** Steps taken of each rank. */
@@ -250,7 +246,7 @@ export const bodyIn = ({ outfit, skills: [own] }: Turned): Body => bodyOf(outfit
 
 /** How wide and tall the farmer is drawn, as shares of the usual. Only the picture: the space a player takes up never changes. */
 export function shapeOf(tree: Tree): { readonly wide: number; readonly tall: number } {
-  return { wide: 1 + (mostHpOf(tree) - PLAYER_MAX_HP) * WIDER, tall: 1 + spentIn(tree, "agility") * TALLER };
+  return { wide: 1 + (mostHpOf(tree) - PLAYER_MAX_HP) * SKILLS.wider, tall: 1 + spentIn(tree, "agility") * SKILLS.taller };
 }
 
 /** Whether a seat may own this very tree with this many points: known names, whole steps, every knack open without itself and the later ones, and paid for. */

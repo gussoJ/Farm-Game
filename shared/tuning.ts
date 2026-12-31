@@ -1199,6 +1199,9 @@ export const SKILLS = {
   leanAt: 8,
   devotedAt: 14,
   hybridAt: 8,
+  /** How much wider each point of health over the usual draws a farmer, and how much taller each point in agility. For the picture only. */
+  wider: 0.03,
+  taller: 0.0075,
   /** Every weapon by its weight, for the builds. A new weapon is one more row. */
   weight: { shooter: "light", wobbler: "light", crossbow: "light", mortar: "heavy", blunderbuss: "heavy" },
   /** Meters from the shooter beyond which a pest is far, and within which it is near. */
