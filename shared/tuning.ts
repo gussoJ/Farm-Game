@@ -1088,7 +1088,7 @@ export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
   [2, 3],
 ];
 /** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
-export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4, snatch: 8 } as const;
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4, snatch: 6 } as const;
 // --- Pests with a point (phase 8) ---
 /** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
 export const MOLE = { hp: 50, radius: 0.55 } as const;
@@ -1112,8 +1112,9 @@ export const BLOATED = { hp: 20 } as const;
  */
 export const LONERS = {
   mole: { fromDay: 9, worth: 3, eats: 3, perNight: 2 },
-  harvester: { fromDay: 18, worth: 2, eats: 1, perNight: 2 },
-  loaded: { fromDay: 26, worth: 2, eats: 0, perNight: 1 },
+  // One slug, not the plan's two: it hurts nobody and costs one crop, so with two a night with it was gentler than one without.
+  harvester: { fromDay: 18, worth: 1, eats: 1, perNight: 2 },
+  loaded: { fromDay: 26, worth: 1, eats: 0, perNight: 1 },
   bloated: { fromDay: 28, worth: 2, eats: 0, perNight: 3 },
 } as const;
 /** The share of nights with a gold sack, once a harvester pest was beaten. */

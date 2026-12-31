@@ -33,8 +33,8 @@ const kindsIn = (night: Night): number => new Set(lonersIn(night).map((id) => (i
 const ordinary = (night: Night): boolean => night.kind !== "dig";
 
 describe("the pests of phase 8 in a night's plan", () => {
-  test("are worth their slugs: a mole three, a harvester pest and a bloated slug two", () => {
-    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 2, 2, 2]);
+  test("are worth their slugs: a mole three, a bloated slug two and a harvester pest, which hurts nobody, one", () => {
+    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 1, 1, 2]);
     expect([TARGETS.mole, TARGETS.harvester, TARGETS.bloated].map(({ player, crop, wall }) => [player, crop, wall])).toEqual([[0, 1, 0.4], [0, 1, 0], [1, 0, 1]]);
   });
 
@@ -88,13 +88,13 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(share([26, 27, 29].flatMap((day) => nightsOn(day, { "beaten.mole": 9 })))).toBe(0);
   });
 
-  test("come two at once as a snatch, worth 8: harvester pests that wait in the trees behind a screen of four shy slugs", () => {
+  test("come two at once as a snatch, worth 6: harvester pests that wait in the trees behind a screen of four shy slugs", () => {
     const nights = [19, 21, 23, 24, 27].flatMap((day) => nightsOn(day)).filter(ordinary);
     const snatches = nights.filter((night) => snatchesIn(night).length > 0);
 
     expect(snatches.length / nights.length).toBeGreaterThan(0.1);
     expect(snatches.length / nights.length).toBeLessThan(0.35);
-    expect(SQUAD_WORTH.snatch).toBe(8);
+    expect(SQUAD_WORTH.snatch).toBe(6);
     for (const night of snatches) {
       const [screen, thieves, ...more] = snatchesIn(night);
       expect(more).toEqual([]);
