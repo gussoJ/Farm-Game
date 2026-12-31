@@ -5,7 +5,8 @@ import { pointsOf } from "../../shared/skills";
 import { newFarm } from "../../shared/state";
 import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { EVERY_LAND, isBuildableGround, isTileOpen } from "../../shared/world";
-import { fortified, gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
+import { makeOf, TURRET_ITEMS } from "../../shared/turrets";
+import { fortified, gearedFor, sureDrop, withFinds, withPoints, withPurse, withToys } from "./dev";
 
 describe("a sure drop, for trying it out", () => {
   const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
@@ -120,5 +121,25 @@ describe("the farm that is measured, with far more built on it than a pair has t
 
   it("is the same farm every time, so one measurement can be held against another", () => {
     expect(fortified(newFarm(1), 80)).toEqual(farm);
+  });
+
+  it("can stand the four makes of turret in turn on the same squares, each counted as its own kind", () => {
+    const mixed = fortified(newFarm(1), 80, true);
+    const turrets = mixed.structures.filter(({ kind }) => kind === "turret");
+    const makes = Object.keys(TURRET_ITEMS) as (keyof typeof TURRET_ITEMS)[];
+
+    expect(makes.map((make) => turrets.filter((each) => makeOf(each) === make).length)).toEqual([20, 20, 20, 20]);
+    expect(mixed.tech).toMatchObject({ turret: 20, mortarTurret: 20, boltThrower: 20, crowRattle: 20 });
+    expect(mixed.structures.map(({ square }) => square)).toEqual(farm.structures.map(({ square }) => square));
+  });
+});
+
+describe("a farm with money in its purse, for trying what the shop sells", () => {
+  it("has the money asked for and ten of everything pests leave, and is the same farm otherwise", () => {
+    const farm = gearedFor(newFarm(1), 18);
+    const rich = withPurse(farm, 30_000);
+
+    expect([rich.money, rich.materials]).toEqual([30_000, { slime: 10, feathers: 10, shell: 10 }]);
+    expect({ ...rich, money: farm.money, materials: farm.materials }).toEqual(farm);
   });
 });

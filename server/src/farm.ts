@@ -31,7 +31,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { fortified, gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
+import { fortified, gearedFor, sureDrop, withFinds, withPoints, withPurse, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -46,6 +46,10 @@ export interface Env extends Cloudflare.Env {
   readonly DEV_SEED?: string;
   /** Local testing only: new farms are the measured farm of round 21 with this many scarecrow turrets, 200 walls and 300 thornbushes (see dev.ts), whatever DEV_START_DAY says. */
   readonly DEV_TURRETS?: string;
+  /** Local testing only: with DEV_TURRETS, the turrets are the four makes in turn. */
+  readonly DEV_MAKES?: string;
+  /** Local testing only: new farms start with this much money and ten of everything pests leave, to try what the shop sells. */
+  readonly DEV_PURSE?: string;
   /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
   readonly DEV_DROP?: string;
   /** Local testing only: on new farms the first player alone starts with the Pink Wobbler at this level. */
@@ -240,8 +244,9 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    const { DEV_START_DAY, DEV_TURRETS, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
-    const geared = DEV_TURRETS === undefined ? gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1)) : fortified(newFarm(seed), Number(DEV_TURRETS));
+    const { DEV_START_DAY, DEV_TURRETS, DEV_MAKES, DEV_PURSE, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
+    const built = DEV_TURRETS === undefined ? gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1)) : fortified(newFarm(seed), Number(DEV_TURRETS), DEV_MAKES !== undefined);
+    const geared = DEV_PURSE === undefined ? built : withPurse(built, Number(DEV_PURSE));
     const pointed = DEV_POINTS === undefined ? geared : withPoints(geared, Number(DEV_POINTS));
     const farm = DEV_WEAR === undefined ? pointed : withFinds(pointed, DEV_WEAR);
     if (DEV_TOY !== undefined) return withToys(farm, Number(DEV_TOY), 0);

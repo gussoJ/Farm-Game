@@ -4,6 +4,7 @@ import { leave } from "../../shared/rare";
 import { pointsOf } from "../../shared/skills";
 import { type CropId, distance, type DropKind, type Farm, type Structure, type Thorn, type World } from "../../shared/state";
 import { CROPS, DEFENSES, WALL } from "../../shared/tuning";
+import { TURRET_ITEMS, type TurretMake } from "../../shared/turrets";
 import { EVERY_LAND, isBuildableGround, isTileOpen, PLOTS, SQUARE_COUNT, squareCenter } from "../../shared/world";
 
 /** Every pest that dies at night leaves one of these while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP and DEV_WEAR. */
@@ -22,6 +23,11 @@ export function withFinds(farm: Farm, wanted: string): Farm {
 /** A farm whose players start with the Pink Wobbler at these levels, 0 for none. Local testing only, through DEV_DROP too, and DEV_TOY for the first player alone. */
 export function withToys(farm: Farm, first: number, second = first): Farm {
   return { ...farm, weapons: { ...farm.weapons, wobbler: first }, second: { ...farm.second, weapons: { ...farm.second.weapons, wobbler: second } } };
+}
+
+/** A farm with this much money and ten of everything pests leave, so whatever the shop sells that day can be bought. Local testing only, through DEV_PURSE. */
+export function withPurse(farm: Farm, money: number): Farm {
+  return { ...farm, money, materials: { slime: 10, feathers: 10, shell: 10 } };
 }
 
 /** A farm whose book proves this many skill points: what its nights do not, three-star nights make up. Local testing only, through DEV_POINTS. */
@@ -71,6 +77,7 @@ export function gearedFor(farm: Farm, day: number): Farm {
 /** What stands on the measured farm of docs/PHASE17.md, section 1, beside its turrets, and how far apart those stand, in meters. */
 const FORT = { day: 21, crops: 80, walls: 200, thorns: 300, turretGap: 2.8 } as const;
 const FORT_CROPS: readonly CropId[] = ["carrot", "tomato", "pumpkin"];
+const MAKES = Object.keys(TURRET_ITEMS) as readonly TurretMake[];
 
 /** `count` free squares to build on, handed out plot by plot, each the nearest to its plot that keeps `gap` meters from the others of its kind. */
 function spotsBy(count: number, taken: ReadonlySet<number>, gap: number): readonly number[] {
@@ -88,16 +95,21 @@ function spotsBy(count: number, taken: ReadonlySet<number>, gap: number): readon
 /**
  * A round 21 farm with all land, 80 crops, 200 walls, 300 grown thornbushes and this many scarecrow turrets around its plots, far past
  * what a pair has today, to see what such a farm costs the server, the network and the screen. Local testing only, through
- * DEV_TURRETS and tools/measure.
+ * DEV_TURRETS and tools/measure. `mixed`: the turrets are the four makes in turn, through DEV_MAKES.
  */
-export function fortified(farm: Farm, turrets: number): Farm {
+export function fortified(farm: Farm, turrets: number, mixed = false): Farm {
   const geared = gearedFor(farm, FORT.day);
   const posts = spotsBy(turrets, new Set(), FORT.turretGap);
   const walled = spotsBy(FORT.walls, new Set(posts), 0);
   const thorny = spotsBy(FORT.thorns, new Set([...posts, ...walled]), 0);
   const from = geared.nextId;
+  const makes = posts.map((_, index): TurretMake => (mixed ? (MAKES[index % MAKES.length] ?? "scarecrow") : "scarecrow"));
+  const owned = Object.fromEntries(MAKES.map((make) => [TURRET_ITEMS[make], makes.filter((each) => each === make).length]));
   const structures: readonly Structure[] = [
-    ...posts.map((square, index) => ({ id: from + index, kind: "turret" as const, square, hp: 0, cooldown: 0 })),
+    ...posts.map((square, index) => {
+      const make = makes[index];
+      return { id: from + index, kind: "turret" as const, square, hp: 0, cooldown: 0, ...(make && make !== "scarecrow" && { make }) };
+    }),
     ...walled.map((square, index) => ({ id: from + posts.length + index, kind: "wall" as const, square, hp: WALL.hp, cooldown: 0 })),
   ];
   const thorns: readonly Thorn[] = thorny.map((square, index) => ({ id: from + structures.length + index, square, grown: DEFENSES.thornbush.days, uses: DEFENSES.thornbush.uses }));
@@ -110,6 +122,6 @@ export function fortified(farm: Farm, turrets: number): Farm {
     structures,
     thorns,
     nextId: from + structures.length + thorns.length,
-    tech: { ...geared.tech, turret: turrets },
+    tech: { ...geared.tech, ...owned },
   };
 }
