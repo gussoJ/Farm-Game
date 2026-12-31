@@ -98,12 +98,19 @@ describe("the pests of phase 8 in a night's plan", () => {
     for (const night of snatches) {
       const [screen, thieves, ...more] = snatchesIn(night);
       expect(more).toEqual([]);
-      expect(screen?.slugs).toHaveLength(4);
+      expect(screen?.slugs).toEqual(["shy", "shy", "shy", "shy"]);
       expect(thieves).toMatchObject({ from: screen?.from, slugs: [], loners: ["harvester", "harvester"], late: SNATCH_LATE });
       expect(lonersIn(night)).toEqual(["harvester", "harvester"]);
-      expect(screen?.slugs.length === 4 && 4 + 2 * LONERS.harvester.worth).toBe(SQUAD_WORTH.snatch);
+      expect(4 + 2 * LONERS.harvester.worth).toBe(SQUAD_WORTH.snatch);
     }
     expect(nightsOn(18).flatMap(snatchesIn)).toEqual([]);
+  });
+
+  test("leave the last wave its slugs if they are harvester pests, since those hunt the players", () => {
+    const waves = [19, 27].flatMap((day) => nightsOn(day)).filter(ordinary).flatMap((night) => night.waves.flatMap((wave, index) => (wave.loners?.some((id) => id === "harvester" || id === "loaded") ? [index] : [])));
+
+    expect(waves.length).toBeGreaterThan(20);
+    expect(Math.max(...waves)).toBe(2);
   });
 
   test("keep the cap of eaters for each crop, a mole counted as three", () => {

@@ -65,7 +65,12 @@ interface Placed {
   readonly snatch: number | null;
 }
 
-/** Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. */
+const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
+
+/**
+ * Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. A harvester pest,
+ * with a sack or without, leaves the last wave alone if it can: the slugs there hunt the players, and in its place nobody would.
+ */
 function place(placed: Placed, id: LonerId): Placed {
   const { counts, loners } = placed;
   const { worth } = LONERS[id];
@@ -73,7 +78,8 @@ function place(placed: Placed, id: LonerId): Placed {
     const isFull = id === "mole" && (loners[wave] ?? []).filter((each) => each === "mole").length >= MOST_MOLES;
     return wave > 0 && count >= worth && !isFull ? [{ count, wave }] : [];
   });
-  const [best] = fits.toSorted((a, b) => b.count - a.count);
+  const isLast = ({ wave }: { readonly wave: number }): boolean => isThief(id) && wave === counts.length - 1;
+  const [best] = fits.toSorted((a, b) => Number(isLast(a)) - Number(isLast(b)) || b.count - a.count);
   if (!best) return placed;
   return {
     ...placed,
@@ -84,10 +90,10 @@ function place(placed: Placed, id: LonerId): Placed {
 
 const isPlainHarvester = (id: LonerId): boolean => id === "harvester";
 
-/** Two harvester pests come together as a snatch, in the last wave that has the slugs for one, and take its worth from it. The rest come by themselves. */
+/** Two harvester pests come together as a snatch, in the first wave that has the slugs for one, and take its worth from it. The rest come by themselves. */
 function placeAll(counts: readonly number[], ids: readonly LonerId[]): Placed {
   const none: Placed = { counts, loners: counts.map(() => []), snatch: null };
-  const snatch = counts.findLastIndex((count, wave) => wave > 0 && count >= SQUAD_WORTH.snatch);
+  const snatch = counts.findIndex((count, wave) => wave > 0 && count >= SQUAD_WORTH.snatch);
   if (ids.filter(isPlainHarvester).length < 2 || snatch < 0) return ids.reduce(place, none);
   const left = counts.map((count, wave) => (wave === snatch ? count - SQUAD_WORTH.snatch : count));
   return ids.filter((id) => !isPlainHarvester(id)).reduce(place, { ...none, counts: left, snatch });

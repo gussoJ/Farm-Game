@@ -25,7 +25,7 @@ const DEATH = { seconds: 0.75, up: 3.4, gravity: 13, spin: 11, shrinksFrom: 0.35
 /** Gone into the trees, or sent away by the morning. */
 const SINK_SECONDS = 0.35;
 /** Where a crop sits in its mouth and the sack on its back, in the meters of the file: forward, up, and how much of its own size each has. */
-const MOUTH = { forward: 0.5, up: 0.24, size: 0.62 } as const;
+const MOUTH = { forward: 0.62, up: 0.2, size: 0.85 } as const;
 export const BACK = { behind: 0.12, up: 0.44, size: 0.95, lean: -0.22, sway: 0.13 } as const;
 /** Where its tail grows. */
 const TAIL = { behind: 0.36, up: 0.14 } as const;

@@ -3,7 +3,7 @@ import { RARES } from "../../shared/looks";
 import { leave } from "../../shared/rare";
 import { pointsOf } from "../../shared/skills";
 import { type CropId, distance, type DropKind, type Farm, type Structure, type Thorn, type World } from "../../shared/state";
-import { CROPS, DEFENSES, WALL } from "../../shared/tuning";
+import { CROPS, DEFENSES, LONERS, WALL } from "../../shared/tuning";
 import { TURRET_ITEMS, type TurretMake } from "../../shared/turrets";
 import { EVERY_LAND, isBuildableGround, isTileOpen, PLOTS, SQUARE_COUNT, squareCenter } from "../../shared/world";
 
@@ -57,8 +57,8 @@ export function gearedFor(farm: Farm, day: number): Farm {
   return {
     ...farm,
     day,
-    // Skill points are counted from these.
-    book: { ...farm.book, nights: day - 1 },
+    // Skill points are counted from these. By the night a gold sack can come, the pair has stopped a harvester pest.
+    book: { ...farm.book, nights: day - 1, ...(day >= LONERS.loaded.fromDay && { firsts: { ...farm.book.firsts, "beaten.harvester": LONERS.harvester.fromDay } }) },
     order,
     random,
     money: farm.money + 25 * day,

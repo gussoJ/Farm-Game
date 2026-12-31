@@ -114,13 +114,13 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
   );
 }
 
-/** The last wave sends more slugs at the players each day, its squads' too; a swarm, a siege and a dig night still go for the crops. */
+/** The last wave sends more slugs at the players each day, its squads' too, but for the shy screen of a snatch; a swarm, a siege and a dig night still go for the crops. */
 function bolder(wave: Wave, day: number, kind: NightKind): Wave {
   if (kind === "swarm" || kind === "siege" || kind === "dig") return wave;
   let more = risen(day, FINAL_BOLD) * FINAL_BOLD.perDay;
   const turn = (tempers: readonly Temper[]): readonly Temper[] => tempers.map((temper) => (more-- > 0 ? "bold" : temper));
   const slugs = turn(wave.slugs);
-  return { ...wave, slugs, squads: (wave.squads ?? []).map((squad) => ({ ...squad, slugs: turn(squad.slugs) })) };
+  return { ...wave, slugs, squads: (wave.squads ?? []).map((squad) => (squad.kind === "snatch" ? squad : { ...squad, slugs: turn(squad.slugs) })) };
 }
 
 /** Day one's waves, cut from the end if the farm has fewer crops than the lesson needs. */
