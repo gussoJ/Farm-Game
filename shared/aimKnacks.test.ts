@@ -42,8 +42,8 @@ describe.each(SEATS)("in seat %i", (slot) => {
   const partner: Slot = slot === 0 ? 1 : 0;
 
   describe("Tumble load bends: the wait between shots runs on through a dodge", () => {
-    /** Ticks from the first shot of a held trigger to the second, when a dodge begins with that first shot. */
-    function ticksBetween(tool: "crossbow" | "mortar" | "blunderbuss", skills: Pick<Farm, "skills">, thrown = false): number {
+    /** Ticks from the first shot of a held trigger to the second, when a dodge begins with that first shot. `perfect`: something missed the player as the dodge began, as past.ts then says. */
+    function ticksBetween(tool: "crossbow" | "mortar" | "blunderbuss", skills: Pick<Farm, "skills">, { perfect = true, thrown = false } = {}): number {
       let world = applyAction(nightFor(slot, { tool }, skills), slot, { type: "shoot", down: true });
       world = run(world, 1 / TICK_HZ);
       world = thrown
@@ -51,13 +51,18 @@ describe.each(SEATS)("in seat %i", (slot) => {
         : applyAction(world, slot, { type: "roll", x: 0, z: 1, seq: 1 });
       for (let tick = 1; tick < 100; tick += 1) {
         world = run(world, 1 / TICK_HZ);
+        if (tick === 2 && perfect) world = { ...world, players: world.players.map((each) => (each.slot === slot ? { ...each, empowered: PERFECT.seconds } : each)) };
         if (ofType(world, "shot").length === 2) return tick;
       }
       return Infinity;
     }
 
-    test.each(["mortar", "blunderbuss", "crossbow"] as const)("a %s still being loaded is ready on the tick the dodge ends", (tool) => {
+    test.each(["mortar", "blunderbuss", "crossbow"] as const)("a %s still being loaded is ready on the tick a perfect dodge ends", (tool) => {
       expect(ticksBetween(tool, knowing(slot, "tumbleLoad"))).toBe(ROLL.ticks);
+    });
+
+    test("a dodge that nothing was dodged with loads nothing, or shoot, dodge, shoot would fire a mortar half again as often", () => {
+      expect(ticksBetween("mortar", knowing(slot, "tumbleLoad"), { perfect: false })).toBe(28);
     });
 
     test("without it, or with only the partner knowing it, the wait goes on after the dodge", () => {
@@ -66,7 +71,7 @@ describe.each(SEATS)("in seat %i", (slot) => {
     });
 
     test("a spring stock's throw is no dodge and loads nothing", () => {
-      expect(ticksBetween("mortar", knowing(slot, "tumbleLoad"), true)).toBe(28);
+      expect(ticksBetween("mortar", knowing(slot, "tumbleLoad"), { thrown: true })).toBe(28);
     });
   });
 

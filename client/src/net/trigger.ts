@@ -25,7 +25,7 @@ export function createTrigger() {
     forget(): void {
       waiting = false;
     },
-    /** Makes the weapon ready now, as Tumble load does in a dodge. True if it was still being loaded. */
+    /** Makes the weapon ready now, as Tumble load does in a perfect dodge. True if it was still being loaded. */
     load(now: number): boolean {
       const wasLoading = readyAt > now;
       readyAt = -Infinity;

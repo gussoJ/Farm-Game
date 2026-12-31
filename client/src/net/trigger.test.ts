@@ -4,7 +4,7 @@ import { moveAll } from "../../../shared/movement";
 import { bodyIn, EMPTY_TREE, type KnackId } from "../../../shared/skills";
 import type { Player, World } from "../../../shared/state";
 import { playerIn, QUIET_NIGHT, testWorld } from "../../../shared/testWorld";
-import { SHOT_BUFFER, TICK_HZ } from "../../../shared/tuning";
+import { PERFECT, SHOT_BUFFER, TICK_HZ } from "../../../shared/tuning";
 import { gunOf, loadsInDodge, pullTriggers } from "../../../shared/weapons";
 import { createTrigger } from "./trigger";
 import { createWalker } from "./walker";
@@ -94,8 +94,11 @@ test("a weapon loaded in a dodge fires as soon as it may, and says it only if th
 const AWAY_MS = 40;
 const dodgeGap = (count: number) => 2100 + ((count * 373) % 911);
 
-/** A player who walks to and fro with the trigger held and dodges 100 times. When each shot went off on their screen and on the server, both by the player's clock. */
-function dodgeHundredTimes(tool: "crossbow" | "mortar" | "blunderbuss", knacks: readonly KnackId[]) {
+/**
+ * A player who walks to and fro with the trigger held and dodges 100 times. When each shot went off on their screen and on the server,
+ * both by the player's clock. `perfect`: something misses the player on the second tick of every dodge, and the server says so as past.ts does.
+ */
+function dodgeHundredTimes(tool: "crossbow" | "mortar" | "blunderbuss", knacks: readonly KnackId[], perfect = true) {
   const TICK_MS = 1000 / TICK_HZ;
   const farm = { ...QUIET_NIGHT, weapons: { crossbow: 1, mortar: 1, blunderbuss: 1 }, byproducts: { carrot: 999, tomato: 999, pumpkin: 999, mushroom: 0 }, skills: [{ ...EMPTY_TREE, knacks }, EMPTY_TREE] } as const;
   let server: World = testWorld({ farm, one: { tool, firing: true, x: 0, z: -5 }, two: { x: 11, z: 11 } });
@@ -119,6 +122,7 @@ function dodgeHundredTimes(tool: "crossbow" | "mortar" | "blunderbuss", knacks: 
     for (; nextTick <= now; nextTick += TICK_MS) {
       for (const { action } of inbox.splice(0, inbox.filter(({ at }) => at <= nextTick).length)) server = applyAction(server, 0, action);
       server = pullTriggers(moveAll({ ...server, shots: [], events: [] }, 1 / TICK_HZ), 1 / TICK_HZ);
+      if (perfect && playerIn(server, 0).roll === 3) server = { ...server, players: server.players.map((each) => (each.slot === 0 ? { ...each, empowered: PERFECT.seconds } : each)) };
       if (server.events.some(({ type }) => type === "shot")) served.push(nextTick - AWAY_MS);
       outbox.push({ at: nextTick + AWAY_MS, player: playerIn(server, 0) });
     }
@@ -138,7 +142,7 @@ function dodgeHundredTimes(tool: "crossbow" | "mortar" | "blunderbuss", knacks: 
   return { own, served, loads };
 }
 
-test.each(["crossbow", "mortar", "blunderbuss"] as const)("Tumble load through 100 dodges with the %s held: the player's trigger and the server's fire the same shots, never more than a tick and a frame apart", (tool) => {
+test.each(["crossbow", "mortar", "blunderbuss"] as const)("Tumble load through 100 perfect dodges with the %s held: the player's trigger and the server's fire the same shots, never more than a tick and a frame apart", (tool) => {
   const { own, served, loads } = dodgeHundredTimes(tool, ["tumbleLoad"]);
 
   // Most dodges begin while the weapon is still being loaded, or this would prove nothing.
@@ -152,6 +156,14 @@ test("without Tumble load no dodge loads anything, and fewer shots go off", () =
 
   expect(without.loads).toBe(0);
   expect(without.own.length).toBeLessThan(dodgeHundredTimes("mortar", ["tumbleLoad"]).own.length);
+});
+
+test("with it, 100 dodges that nothing was dodged with load nothing either, and both triggers stay in step", () => {
+  const { own, served, loads } = dodgeHundredTimes("mortar", ["tumbleLoad"], false);
+
+  expect(loads).toBe(0);
+  expect(served).toHaveLength(own.length);
+  expect(own).toHaveLength(dodgeHundredTimes("mortar", [], false).own.length);
 });
 
 // Every row and step of the table in docs/SKILLS.md, section 2. Gunner's rows are one more kind of tree here.

@@ -84,7 +84,7 @@ export interface Pointing {
   readonly build: BuildSpot | null;
   /** The player's own shot went off this frame, as the server will fire it too. */
   readonly fired: boolean;
-  /** Tumble load: the dodge that just began loaded the weapon in hand, which had some waiting left. */
+  /** Tumble load: a perfect dodge just loaded the weapon in hand, which had some waiting left. */
   readonly loaded: boolean;
 }
 

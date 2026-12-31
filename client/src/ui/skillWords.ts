@@ -74,7 +74,7 @@ const KNACK_SAYS: Readonly<Record<KnackId, string>> = {
   strongBack: "Walk at full speed with the mortar or the blunderbuss.",
   lastStand: `Once a night, the hit that would put you down leaves ${lastStand.hp} health.`,
   shoulder: `Sprint into a slug or a spitter to shove it ${shoulder.push} m.`,
-  tumbleLoad: "Come out of every dodge with your weapon loaded.",
+  tumbleLoad: "Come out of a perfect dodge with your weapon loaded.",
   spotter: `Hit a weak point, and your partner hits that pest ${percent(spotter.share - 1)}% harder for ${spotter.seconds} s.`,
   sharpShot: "The doubled shot after a perfect dodge goes through armor.",
   followThrough: `A shot that kills flies on to a pest within ${followThrough.reach} m, at half damage.`,

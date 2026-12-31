@@ -2,13 +2,14 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { beetleHp } from "./beetles";
 import { stepCombat } from "./combat";
-import { movePlayers } from "./movement";
+import { canRoll, moveAll, movePlayers } from "./movement";
 import { slugHp } from "./phases";
-import { EMPTY_TREE, type Tree } from "./skills";
+import { bodyOf, EMPTY_TREE, type Tree } from "./skills";
 import { type BlueprintId, type Farm, NO_OUTFIT, type Player, type Point, type Weapon, type World } from "./state";
 import { cornerTrees } from "./testTrees";
 import { aBeetle, aSlug, aSpitter, PLANNED, playerIn, QUIET_NIGHT, testWorld, treeWith } from "./testWorld";
-import { BLUEPRINTS, BLUNDERBUSS, CROSSBOW, MORTAR, TICK_HZ } from "./tuning";
+import { solidsOf } from "./structures";
+import { BLUEPRINTS, BLUNDERBUSS, CROSSBOW, MORTAR, ROLL, TICK_HZ } from "./tuning";
 import { flightDistance, gunOf } from "./weapons";
 
 const TICK = 1 / TICK_HZ;
@@ -260,6 +261,52 @@ describe("the builds the owner named, against a seat with no points and the same
     expect(Math.max(...most)).toBeCloseTo(1.8, 9);
     expect(damageASecond(shooting, "slug", fullest, 5) / damageASecond(shooting, "slug", EMPTY_TREE, 5)).toBeCloseTo(1.8, 9);
   });
+});
+
+/**
+ * Damage in twenty seconds by a player who holds the trigger from 7 m and, with `dodging`, dodges across the line of fire whenever
+ * the wait left is longer than a dodge and the breath is there. The wait divides nothing here, so a dodge that loaded a weapon would show.
+ */
+function damageInTwentySeconds(tool: Weapon, level: number, tree: Tree, dodging: boolean): number {
+  const shooting = { tool, level, away: PLACES.far };
+  const pest = () => PESTS.slug(SPOT.x + PLACES.far, 5);
+  const body = bodyOf(NO_OUTFIT, tree);
+  let world: World = testWorld({ farm: { ...armedFor(shooting, tree), ...pest() }, one: { ...SPOT, tool, hp: body.hp, stamina: body.stamina }, two: { x: -11, z: 11 } });
+  world = applyAction(world, 0, { type: "shoot", down: true });
+  let damage = 0;
+  for (let tick = 1; tick <= 20 * TICK_HZ; tick += 1) {
+    const before = playerIn(world, 0);
+    const isFree = before.roll === 0 && before.queued.length === 0;
+    // Recoil walks a shooter back and a person steps forward again: between dodges the shooter is put back on the line, and the pest where it was.
+    world = { ...world, farm: { ...world.farm, ...pest() }, players: world.players.map((each) => (each.slot === 0 && isFree ? { ...each, x: SPOT.x, knock: { x: 0, z: 0 } } : each)) };
+    const me = playerIn(world, 0);
+    world = applyAction(world, 0, { type: "aim", angle: Math.atan2(SPOT.z - me.z, SPOT.x + PLACES.far - me.x), distance: Math.hypot(SPOT.x + PLACES.far - me.x, SPOT.z - me.z) });
+    if (dodging && isFree && me.cooldown > ROLL.ticks * TICK && canRoll(me, body)) world = applyAction(world, 0, { type: "roll", x: 0, z: me.z <= SPOT.z ? 1 : -1, seq: tick });
+    world = stepCombat(moveAll({ ...world, events: [] }, TICK, solidsOf(world.farm)), TICK);
+    damage += world.events.reduce((sum, event) => sum + (event.type === "hit" && event.slot === 0 ? event.damage : 0), 0);
+  }
+  return damage;
+}
+
+// docs/SKILLS.md, section 7 counts damage with the trigger held. A knack that made a dodge a reload did up to 2.5 times with "shoot, dodge, shoot", for as long as anyone liked.
+describe("shoot, dodge, shoot: twenty seconds on a slowed slug from 7 m, against a seat with no points that holds the trigger", () => {
+  const TREES = { "Tumble load alone, 5 points": { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, steady: 3 }, knacks: ["tumbleLoad"] }, "the plan's gunner": treeWith(PLANNED.gunner), "the tree of the 1.8 ceiling": treeWith({ strength: 14, aim: 14, craft: 8 }) } as const;
+  const HEAVY = (["mortar", "blunderbuss"] as const).flatMap((tool) => LEVELS.map((level) => ({ tool, level })));
+
+  for (const [name, tree] of Object.entries(TREES)) {
+    const table = HEAVY.map(({ tool, level }) => {
+      const plain = damageInTwentySeconds(tool, level, EMPTY_TREE, false);
+      return { tool, level, held: damageInTwentySeconds(tool, level, tree, false) / plain, loop: damageInTwentySeconds(tool, level, tree, true) / plain };
+    });
+    test(`${name}: ${table.map((row) => `${row.tool} ${row.level} held ${row.held.toFixed(2)}, dodging ${row.loop.toFixed(2)}`).join("; ")}`, () => {
+      expect(tree.knacks).toContain("tumbleLoad");
+      for (const row of table) {
+        // Whole pulls in twenty seconds put a held trigger a few hundredths either side of the exact 1.8.
+        expect(row.held).toBeLessThan(1.9);
+        expect(row.loop).toBeLessThan(2);
+      }
+    });
+  }
 });
 
 describe(`the Pink Wobbler against the blunderbuss, both from ${CLOSE} m on day 8 (seconds; a slug, a beetle, four slugs)`, () => {
