@@ -13,7 +13,7 @@ const rich = { money: 1000, materials: { slime: 9, feathers: 9, shell: 9 } } as 
 
 describe("materials", () => {
   test("come from each kind of enemy", () => {
-    expect(MATERIAL_OF).toEqual({ slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell" });
+    expect(MATERIAL_OF).toEqual({ slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell", mole: "shell", harvester: "shell" });
     const { farm, event } = gainMaterial(testWorld().farm, "beetle", { x: 1, z: 2 }, 1);
     expect(farm.materials).toEqual({ ...NO_MATERIALS, shell: 1 });
     expect(event).toEqual({ type: "gained", material: "shell", slot: 1, x: 1, z: 2 });

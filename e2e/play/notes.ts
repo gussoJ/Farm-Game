@@ -170,7 +170,7 @@ export function createNotes(slot: () => Slot | null) {
       }
       if (view.phase !== "night" || !tonight) return;
       tonight.seconds += step;
-      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters].some((each) => distance(each, self) < NEAR);
+      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters, ...view.moles, ...view.harvesters].some((each) => distance(each, self) < NEAR);
       if (!isNear) tonight.quiet += step;
     },
     /** At dusk: how the day went, and what was bought that morning. */

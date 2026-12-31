@@ -4,7 +4,7 @@ import type { GameEvent } from "../../shared/state";
 import { createNotes } from "./notes";
 
 const slug = (id: number, x: number, act = "crawl") => ({ id, x, z: 0, act, full: false });
-const night = (slugs: readonly ReturnType<typeof slug>[]) => ({ phase: "night", slugs, crows: [], beetles: [], spitters: [] }) as unknown as View;
+const night = (slugs: readonly ReturnType<typeof slug>[]) => ({ phase: "night", slugs, crows: [], beetles: [], spitters: [], moles: [], harvesters: [] }) as unknown as View;
 const ME = { x: 0, z: 0 };
 
 describe("play notes", () => {
@@ -68,7 +68,7 @@ describe("play notes", () => {
   it("writes down each night's stars when its morning comes, and on how many nights all three were earned", () => {
     const notes = createNotes(() => 0);
     const tally = { crops: 10, lost: 0, downs: 0, beaten: { slug: 6 }, byPlayers: 6, skilled: 2 };
-    const morning = (day: number, lastNight: typeof tally) => ({ phase: "morning", day, slugs: [], crows: [], beetles: [], spitters: [], tiles: [], book: { lastNight }, report: { eaten: 0, trampled: 0 } }) as unknown as View;
+    const morning = (day: number, lastNight: typeof tally) => ({ phase: "morning", day, slugs: [], crows: [], beetles: [], spitters: [], moles: [], harvesters: [], tiles: [], book: { lastNight }, report: { eaten: 0, trampled: 0 } }) as unknown as View;
 
     notes.nightFalls(4, "raid", 3);
     notes.look(morning(5, tally), [], ME, 1);
@@ -100,7 +100,7 @@ describe("play notes", () => {
     const notes = createNotes(() => 0);
     const guarded = { crop: null, guard: { kind: "marigold", uses: 1 } };
     const report = { orderMet: true, earned: 50, tips: 10, harvested: 4 };
-    const day = { phase: "day", day: 5, slugs: [], crows: [], beetles: [], spitters: [], tiles: [guarded, { crop: null }], report } as unknown as View;
+    const day = { phase: "day", day: 5, slugs: [], crows: [], beetles: [], spitters: [], moles: [], harvesters: [], tiles: [guarded, { crop: null }], report } as unknown as View;
     const picked = (slot: 0 | 1, quality: "normal" | "good"): GameEvent => ({ type: "harvested", slot, tile: 1, crop: "carrot", quality, count: 1, extra: 0, note: 0, surprise: null });
 
     notes.look(day, [{ type: "composted", slot: 0 }, { type: "fed", slot: 0, tile: 1 }, { type: "planted", slot: 0, tile: 0 }, { type: "planted", slot: 0, tile: 1 }], ME, 1);
