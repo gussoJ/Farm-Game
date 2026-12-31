@@ -131,6 +131,8 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
 
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
     const killed = event.type === "killed";
+    // What armor does not stop on a beetle or a spitter is drawn in combat.ts, chips and number: here it would show a second number.
+    if (!killed && !event.armored && (event.enemy === "beetle" || event.enemy === "spitter")) return;
     // Everything flies on in the direction of the shot.
     push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
     const crow = event.enemy === "crow" ? crowAt(event.id) : null;
