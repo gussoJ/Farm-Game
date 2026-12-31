@@ -9,6 +9,7 @@ import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
 import { cleanLook } from "./looks";
 import { arrive, rollDirection } from "./movement";
+import { eatCarried, isHungry, toss } from "./mushrooms";
 import { ping } from "./pings";
 import { rollDrops } from "./rare";
 import { bodyIn } from "./skills";
@@ -71,6 +72,8 @@ export type Action =
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
+  /** Throws a mushroom from the pocket along `angle`. */
+  | { readonly type: "toss"; readonly angle: number }
   | { readonly type: "place"; readonly item: Buildable; readonly square: number }
   | { readonly type: "pickUp"; readonly square: number }
   | ({ readonly type: "ping" } & Point)
@@ -94,11 +97,11 @@ export type Action =
   | { readonly type: "look"; readonly look?: unknown };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" | "toss" }>;
 
 export type Interaction =
   | KitchenUse
-  | { readonly kind: "revive" | "refill" | "bell" }
+  | { readonly kind: "revive" | "refill" | "bell" | "eat" }
   | FarmInteraction
   | { readonly kind: "repair"; readonly wall: number }
   | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number };
@@ -128,7 +131,7 @@ function water(world: World, player: Player, index: number): World {
   return changePlayer({ ...world, farm }, player, { water: player.water - 1 }, ...events);
 }
 
-/** What the interact key would do here. A finishing blow comes first, then helping a partner. */
+/** What the interact key would do here. A finishing blow comes first, then helping a partner, and eating before farm work. */
 export function interactionFor(world: World, player: Player, tile: number | null, dish: DishId | null): Interaction | null {
   const target = player.hp > 0 ? finishable(world.farm, player) : null;
   if (target) return { kind: "finish", ...target };
@@ -136,6 +139,7 @@ export function interactionFor(world: World, player: Player, tile: number | null
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
+  if (isHungry(world.farm, player)) return { kind: "eat" };
   if (player.water < canSize(world.farm) && canRefillHere(world.farm, player)) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
   const farming = farmInteraction(world, player, tile);
@@ -177,6 +181,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
       return changePlayer(world, player, { water: canSize(world.farm) }, { type: "refilled", slot: player.slot });
     case "bell":
       return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
+    case "eat":
+      return eatCarried(world, player);
     case "harvest":
     case "compost":
     case "uproot":
@@ -233,6 +239,8 @@ function work(world: World, player: Player, action: Work): World {
       return place(world, player, action.item, action.square);
     case "pickUp":
       return pickUp(world, player, action.square);
+    case "toss":
+      return toss(world, player, action.angle);
   }
 }
 

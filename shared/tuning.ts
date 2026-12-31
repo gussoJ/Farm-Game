@@ -324,6 +324,19 @@ export const FINDS = {
   /** Mushrooms grow this close inside the fence, in meters. */
   fenceGap: 1.2,
 } as const;
+/** Mushrooms taken along instead of eaten, and thrown to the partner. What one heals is FINDS.heal, wherever it is eaten. */
+export const MUSHROOMS = {
+  /** Most one player carries. */
+  most: 2,
+  /** How far a throw goes, in meters. */
+  meters: 4,
+  /** Where it cannot come down there, it comes down this much shorter, and again, in meters. */
+  shorter: 0.25,
+  /** Seconds it is in the air, when nobody can have it yet. */
+  seconds: 0.5,
+  /** How close a player's middle must come to a thrown one to have it, in meters. */
+  reach: 0.9,
+} as const;
 
 // --- Cooking ---
 /** `needs`: crops per dish. `price`: what the van pays at the full rate. */

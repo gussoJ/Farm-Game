@@ -2,6 +2,7 @@ import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { countOf, planNight, waysOf } from "./nights";
 import { nextRandom } from "./random";
 import { placeFinds } from "./finds";
+import { isThrown } from "./mushrooms";
 import { dawnLand } from "./land";
 import { specialFor } from "./orders";
 import { growThorns } from "./plants";
@@ -142,7 +143,7 @@ function endDay(world: World): World {
   const announced = { type: "nightKind", kind: tonight.kind, from: waysOf(tonight), ...(tonight.elite && { elite: tonight.elite }) } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: settled.farm.finds.filter(isThrown), tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null, ready: false })),
     events: [...settled.events, announced],
   };

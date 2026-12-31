@@ -3,10 +3,11 @@
 import { isReady } from "./field";
 import { reachesTile, ripeInReach, startPicking } from "./harvest";
 import { isSowable, overgrownInReach, startClearing } from "./land";
+import { canUse, eat, hasRoom, isAloft, pocketOne } from "./mushrooms";
 import { isDrop, isDropKind } from "./rare";
 import { bodyIn } from "./skills";
 import { cleared, ripen } from "./soil";
-import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Slot, type Sowable, type Structure, type Tile, type World } from "./state";
+import { type CropId, distance, type Farm, type Find, fullHp, type GameEvent, nearest, type Player, type SeedId, type Slot, type Sowable, type Structure, type Tile, type World } from "./state";
 import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SKILLS, SOIL } from "./tuning";
 import { squareCenter } from "./world";
 
@@ -103,22 +104,20 @@ function uproot(world: World, player: Player, index: number): World {
   };
 }
 
-/** Takes a find: a branch is kept for a wall, mushrooms are eaten, a crate is opened. */
+/** Takes a find: a branch is kept for a wall, a crate is opened, and mushrooms are eaten by someone who is hurt and taken along by anyone else. */
 function take(world: World, player: Player, id: number): World {
   const { farm } = world;
   const find = farm.finds.find((each) => each.id === id);
   if (!find || isDropKind(find.kind)) return world;
-  const finds = farm.finds.filter((each) => each !== find);
+  const rest = { ...farm, finds: farm.finds.filter((each) => each !== find) };
+  if (find.kind === "mushrooms") {
+    if (player.hp < bodyIn(farm).hp) return eat({ ...world, farm: rest }, player, find);
+    return hasRoom(farm) ? pocketOne(world, player, find) : world;
+  }
   const event: GameEvent = { type: "found", slot: player.slot, kind: find.kind, x: find.x, z: find.z };
-  const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(bodyIn(farm).hp, each.hp + FINDS.heal) } : each));
   const seeds = { ...farm.seeds, [find.crop]: farm.seeds[find.crop] + FINDS.crateSeeds };
-  const changes: Partial<Farm> = find.kind === "branch" ? { branches: farm.branches + 1 } : find.kind === "crate" ? { seeds } : {};
-  return {
-    ...world,
-    farm: { ...farm, ...changes, finds },
-    players: find.kind === "mushrooms" ? healed : world.players,
-    events: [...world.events, event],
-  };
+  const changes: Partial<Farm> = find.kind === "branch" ? { branches: farm.branches + 1 } : { seeds };
+  return { ...world, farm: { ...rest, ...changes }, events: [...world.events, event] };
 }
 
 /** A branch mends a wall at once, all the way. */
@@ -142,7 +141,8 @@ function damagedWallInReach({ structures }: Farm, player: Player): Structure | n
 /** What E would do in the field. A find underfoot first, then the heap, a ripe crop, a defensive plant pointed at, a wall to mend with a branch. */
 export function farmInteraction(world: World, player: Player, pointed: number | null): FarmInteraction | null {
   const { farm } = world;
-  const find = nearest(player, farm.finds.filter((each) => !isDrop(each) && distance(player, each) <= FINDS.reach));
+  const isOffered = (find: Find) => !isDrop(find) && !isAloft(find, farm.secondsLeft) && (find.kind !== "mushrooms" || canUse(farm, player));
+  const find = nearest(player, farm.finds.filter((each) => isOffered(each) && distance(player, each) <= FINDS.reach));
   if (find) return { kind: "find", id: find.id };
   if (distance(player, COMPOST_HEAP) <= COMPOST.reach && mostPlentiful(farm)) return { kind: "compost" };
   const ripe = ripeInReach(world, player, pointed);

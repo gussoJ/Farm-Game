@@ -171,6 +171,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "sowThorn":
     case "pickUp":
       return isWhole(square) ? { type, square } : null;
+    case "toss":
+      return isNumber(angle) && Math.abs(angle) <= Math.PI ? { type, angle } : null;
     case "ping":
       return isNumber(x) && isNumber(z) ? { type, x, z } : null;
     case "ready":

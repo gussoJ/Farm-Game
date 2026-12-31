@@ -51,7 +51,7 @@ describe("a farm saved in phase 3", () => {
   });
 
   test("keeps the second seat's own weapons, ammunition and can, with no blueprints or gear yet", () => {
-    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [] });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [], pocket: 0 });
   });
 
   test("keeps its pie cooking, and the barn's stove is cold", () => {
@@ -86,7 +86,7 @@ describe("a farm saved at night by the live game, phase 3", () => {
 
   test("keeps each seat's own weapons, ammunition and can, and gives neither seat blueprints or gear", () => {
     expect(farm).toMatchObject({ weapons: old.weapons, byproducts: { ...old.byproducts, mushroom: 0 }, tech: old.tech, blueprints: [] });
-    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [] });
+    expect(farm.second).toEqual({ ...old.second, weapons: { ...old.second.weapons, wobbler: 0 }, byproducts: { ...old.second.byproducts, mushroom: 0 }, outfit: NO_OUTFIT, found: [], pocket: 0 });
     expect(farm.outfit).toEqual(NO_OUTFIT);
   });
 
@@ -212,7 +212,7 @@ describe.each([
   test("opens as version 10 with everything it had, its book included, and what phases 16 and 17 add empty", () => {
     const { weapons, second } = saved;
     const tech = { ...saved.tech, ...NO_NEW_TURRETS };
-    expect(farm).toEqual({ ...saved, ...PHASE_16_START, ...PHASE_8_START, version: 10, tech, weapons: { ...weapons, wobbler: 0 }, second: { ...second, weapons: { ...second.weapons, wobbler: 0 }, found: [] } });
+    expect(farm).toEqual({ ...saved, ...PHASE_16_START, ...PHASE_8_START, version: 10, tech, weapons: { ...weapons, wobbler: 0 }, second: { ...second, weapons: { ...second.weapons, wobbler: 0 }, found: [], pocket: 0 } });
   });
 
   test("has an empty list for each seat where the rare things it finds to wear go", () => {
@@ -257,7 +257,7 @@ describe.each([
   const farm = upgradeFarm(saved);
 
   test("opens as version 10 with everything it had, and none of the three new kinds of turret", () => {
-    expect(farm).toEqual({ ...saved, ...PHASE_8_START, version: 10, tech: { ...saved.tech, ...NO_NEW_TURRETS } });
+    expect(farm).toEqual({ ...saved, ...PHASE_8_START, version: 10, tech: { ...saved.tech, ...NO_NEW_TURRETS }, second: { ...saved.second, pocket: 0 } });
   });
 
   test("keeps every turret, sprinkler and wall, standing or in stock", () => {
@@ -278,8 +278,8 @@ describe.each([
 ])("a farm saved %s by phase 17, version 9", (_when, saved) => {
   const farm = upgradeFarm(saved);
 
-  test("opens as version 10 with everything it had, and phase 8's lists empty", () => {
-    expect(farm).toEqual({ ...saved, version: 10, moles: [], harvesters: [] });
+  test("opens as version 10 with everything it had, phase 8's lists empty and no mushroom in either pocket", () => {
+    expect(farm).toEqual({ ...saved, version: 10, moles: [], harvesters: [], pocket: 0, second: { ...saved.second, pocket: 0 } });
   });
 
   test("plays on, and reads back as it is once saved again", () => {

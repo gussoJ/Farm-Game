@@ -82,6 +82,15 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     expect(forOlder(all, KNOWS)).toBe(all);
   });
 
+  test("hears of no mushroom thrown or taken along, and sees one that lies there as the kind it knows", () => {
+    const tossed: GameEvent = { type: "tossed", slot: 0, x: 1, z: 1, to: { x: 5, z: 1 } };
+    const thrown: Find = { ...BRANCH, kind: "mushrooms", lands: 40 };
+    const all = { tick: 4, events: [tossed, { type: "pocketed", slot: 1, x: 5, z: 1 } as const, PING], finds: [thrown] };
+
+    expect(forOlder(all, 17)).toEqual({ tick: 4, events: [PING], finds: [thrown] });
+    expect(forOlder(all, KNOWS)).toBe(all);
+  });
+
   const digging = testWorld({ farm: { ...QUIET_NIGHT, tonight: { kind: "dig", waves: [{ from: ["north"], slugs: ["shy"], crows: 0, after: 0 }], next: 0, countdown: 9 } } });
 
   test("reads a dig night under a name it has, in the welcome and in every header", () => {
