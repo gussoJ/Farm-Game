@@ -3,7 +3,7 @@ import { isOrderMet, vanIsHere } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
-import { type DefenseId, distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
+import { type DefenseId, distance, type EliteId, type EnemyKind as Kind, type FlaggedKind, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
 import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
@@ -192,8 +192,8 @@ export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;
 }
 
-/** Every kind worth a first meeting. The elites are kinds of their own here, because they fight differently. */
-export type EnemyKind = "slug" | "crow" | "beetle" | "spitter" | "ironback" | "queen";
+/** Every kind worth a first meeting. The elites, a gold sack and a bloated slug are kinds of their own here, because they ask for something else. */
+export type EnemyKind = Kind | EliteId | FlaggedKind;
 export interface Meeting {
   readonly enemy: EnemyKind;
   readonly id: number;
@@ -209,6 +209,10 @@ export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warnin
   spitter: { name: "Spitter", warning: "Keep moving" },
   ironback: { name: "Old Ironback", warning: "Charges three times. Its back is soft" },
   queen: { name: "The Magpie Queen", warning: "Shoot her down while she calls" },
+  mole: { name: "Mole", warning: "Hit it when it blinks" },
+  harvester: { name: "Harvester", warning: "Stop it before the fence" },
+  loaded: { name: "Gold sack", warning: "Do not let it leave" },
+  bloated: { name: "Bloated slug", warning: "Pop it far away" },
 };
 
 interface Sighted extends Point {
@@ -217,12 +221,14 @@ interface Sighted extends Point {
 }
 
 /** Every enemy on the farm, as the kind it is met as. */
-export function sightedEnemies({ slugs, crows, beetles, spitters }: View): readonly Sighted[] {
+export function sightedEnemies({ slugs, crows, beetles, spitters, moles, harvesters }: View): readonly Sighted[] {
   return [
-    ...slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
+    ...slugs.map(({ id, x, z, bloated }) => ({ id, x, z, enemy: bloated ? ("bloated" as const) : ("slug" as const) })),
     ...crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: crow.queen ? ("queen" as const) : ("crow" as const) })),
     ...beetles.map(({ id, x, z, elite }) => ({ id, x, z, enemy: elite ? ("ironback" as const) : ("beetle" as const) })),
     ...spitters.map(({ id, x, z }) => ({ id, x, z, enemy: "spitter" as const })),
+    ...moles.map(({ id, x, z }) => ({ id, x, z, enemy: "mole" as const })),
+    ...harvesters.map(({ id, x, z, loaded }) => ({ id, x, z, enemy: loaded ? ("loaded" as const) : ("harvester" as const) })),
   ];
 }
 

@@ -23,6 +23,8 @@ const FAVOURED: Readonly<Record<NightKind, readonly SquadKind[]>> = {
   raid: ["heist"],
   hunt: ["heist"],
   siege: ["ram", "crossfire"],
+  // Moles and shy slugs, and nobody else.
+  dig: [],
 };
 const ALL: readonly SquadKind[] = ["ram", "crossfire", "heist", "bait", "screen"];
 /** Days from which the later waves bring their most squads. */
@@ -80,7 +82,7 @@ interface Picked {
 export function squadsFor(day: number, kind: NightKind, index: number, ways: readonly EntranceId[], slugs: number, before: Pick<Picked, "last" | "random">): Picked {
   const [fewest, most] = SQUADS_PER_WAVE[index] ?? [0, 0];
   // The first squad night is a lesson: one squad a wave at most.
-  const count = day < SQUADS_FROM_DAY ? 0 : day === SQUADS_FROM_DAY ? Math.min(1, fewest) : day >= FULL_SQUADS_DAY ? most : fewest;
+  const count = day < SQUADS_FROM_DAY || kind === "dig" ? 0 : day === SQUADS_FROM_DAY ? Math.min(1, fewest) : day >= FULL_SQUADS_DAY ? most : fewest;
   let picked: Picked = { squads: [], slugs: 0, ...before };
   for (let made = 0; made < count; made += 1) {
     const beetles = picked.squads.reduce((sum, squad) => sum + squad.beetles, 0);

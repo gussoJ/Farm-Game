@@ -42,8 +42,30 @@ test("every row has a name of its own, a day from 1 to the last day and the numb
   for (const { id, kind, day, phase } of UNLOCKS) {
     expect(id.startsWith(`${kind}.`), id).toBe(true);
     expect(day >= 1 && day <= UNLOCK_PACE.lastDay, id).toBe(true);
-    expect([1, 2, 3, 4, 16, 17], id).toContain(phase);
+    expect([1, 2, 3, 4, 8, 16, 17], id).toContain(phase);
   }
+});
+
+test("phase 8's pests and its dig night have their rounds, and the gold sack and the dig night what opens them", () => {
+  const rows = UNLOCKS.filter(({ phase }) => phase === 8);
+
+  expect(rows).toEqual([
+    { id: "pest.mole", kind: "pest", day: 9, phase: 8, first: "beaten.mole" },
+    { id: "pest.harvester", kind: "pest", day: 18, phase: 8, first: "beaten.harvester" },
+    { id: "pest.loaded", kind: "pest", day: 26, phase: 8, first: "beaten.loaded", openedBy: "beaten.harvester" },
+    { id: "pest.bloated", kind: "pest", day: 28, phase: 8, first: "beaten.bloated" },
+    { id: "night.dig", kind: "night", day: 22, phase: 8, openedBy: "beaten.mole" },
+  ]);
+  expect(UNLOCK_PACE.lastDay).toBe(28);
+});
+
+test("a dig night is not met by its round alone: a mole must have been beaten", () => {
+  const dig = UNLOCKS.find(({ id }) => id === "night.dig");
+  if (!dig) throw new Error("row missing");
+
+  expect(isMet(dig, NEW_BOOK, 25)).toBe(false);
+  expect(isMet(dig, { ...NEW_BOOK, firsts: { "beaten.mole": 9 } }, 21)).toBe(false);
+  expect(isMet(dig, { ...NEW_BOOK, firsts: { "beaten.mole": 9 } }, 22)).toBe(true);
 });
 
 test("the three kinds of turret phase 17 sells are shop stock from the rounds the shop sells them, and what it always sold from the first", () => {

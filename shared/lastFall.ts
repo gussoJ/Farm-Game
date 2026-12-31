@@ -12,6 +12,8 @@ function standDown(farm: Farm): Farm {
     slugs: farm.slugs.map((slug) => ({ ...slug, act: "crawl", since: 0 })),
     beetles: farm.beetles.map((beetle) => (beetle.act === "flipped" ? beetle : { ...beetle, act: "march", since: 0 })),
     spitters: farm.spitters.map((spitter) => ({ ...spitter, act: "creep", since: 0 })),
+    moles: farm.moles.map((mole) => ({ ...mole, act: "tunnel", since: 0 })),
+    harvesters: farm.harvesters.map((harvester) => ({ ...harvester, act: "run", since: 0 })),
     // Marked as having called, or a hurt queen would call for help on her way out.
     crows: farm.crows.map((crow) => ({ ...crow, act: "leave", since: 0, target: null, marks: [], called: true, full: true })),
   };

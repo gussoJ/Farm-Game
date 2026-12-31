@@ -1,4 +1,5 @@
 import { squareCenter } from "./field";
+import { isUp } from "./moles";
 import { type Box, isCutOff, isInside } from "./movement";
 import { bodyIn, type Turned } from "./skills";
 import {
@@ -233,13 +234,13 @@ export function stepGlue(world: World): World {
   return traps.reduce((now, trap) => {
     const at = squareCenter(trap.square);
     const onIt = (each: Stuck) => each.slowed === 0 && distance(each, at) <= GLUE_TRAP.reach;
-    const { slugs, beetles, spitters } = now.farm;
-    const caught = [...slugs, ...beetles, ...spitters].filter(onIt).slice(0, trap.hp).map(({ id }) => id);
+    const { slugs, beetles, spitters, moles, harvesters } = now.farm;
+    const caught = [...slugs, ...beetles, ...spitters, ...moles.filter(isUp), ...harvesters].filter(onIt).slice(0, trap.hp).map(({ id }) => id);
     if (caught.length === 0) return now;
     const glue = <T extends Stuck>(list: readonly T[]): readonly T[] => list.map((each) => (caught.includes(each.id) ? { ...each, slowed: GLUE_TRAP.slowSeconds } : each));
     const hp = trap.hp - caught.length;
     const structures = now.farm.structures.flatMap((each) => (each !== trap ? [each] : hp > 0 ? [{ ...each, hp }] : []));
     const events = caught.map((id): GameEvent => ({ type: "glued", id, ...at }));
-    return { ...now, farm: { ...now.farm, structures, slugs: glue(slugs), beetles: glue(beetles), spitters: glue(spitters) }, events: [...now.events, ...events] };
+    return { ...now, farm: { ...now.farm, structures, slugs: glue(slugs), beetles: glue(beetles), spitters: glue(spitters), moles: glue(moles), harvesters: glue(harvesters) }, events: [...now.events, ...events] };
   }, world);
 }

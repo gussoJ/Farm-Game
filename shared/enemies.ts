@@ -1,7 +1,7 @@
 import { cleared, tileCenter } from "./field";
 import { type Box, isInside } from "./movement";
 import { nearestByRoute } from "./route";
-import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Point } from "./state";
+import { distance, type Farm, type GameEvent, type Hazard, type NightKind, type Player, type Point } from "./state";
 import { solidsOf } from "./structures";
 import { FARM_HALF_SIZE, SHOVE_STEP, SLUG } from "./tuning";
 import { entrancesFor, fenceFor, HOME_ONLY, type Owned, WORLD_BOUNDS } from "./world";
@@ -12,6 +12,9 @@ export interface Moved {
   readonly events: readonly GameEvent[];
   readonly hazards: readonly Hazard[];
 }
+
+/** One tick of every pest of one kind. */
+export type StepPests = (moved: Moved, players: readonly Player[], seconds: number) => Moved;
 
 /** The closest point on the farm's edge, or `beyond` meters outside it. */
 export function nearestExit({ x, z }: Point, beyond = 0): Point {

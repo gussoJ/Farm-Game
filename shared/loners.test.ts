@@ -1,0 +1,227 @@
+import { describe, expect, test } from "vitest";
+import { NEW_BOOK } from "./book";
+import { count } from "./counting";
+import { finishable, strikeEnemy } from "./hits";
+import { OPENED_BY } from "./loners";
+import { spawnMole } from "./moles";
+import { countOf, eatersOf, pestsOf, planNight, waysOf } from "./nights";
+import { stepWorld } from "./simulation";
+import { applySnapshot, diff, viewOf } from "./snapshot";
+import { EMPTY_TILE, type Farm, type LonerId, type Night, type World } from "./state";
+import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { COMES, LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, TARGETS } from "./tuning";
+import { fireTurrets } from "./turrets";
+import { squareAt } from "./world";
+
+const ALL = { mole: true, dig: true, harvester: true, loaded: true, bloated: true };
+const NONE = { mole: false, dig: false, harvester: false, loaded: false, bloated: false };
+const away = { x: 11, z: -11 };
+/** A farm that has beaten a mole and a harvester pest, unless `firsts` says otherwise. */
+const farmOn = (day: number, seed: number, firsts: Farm["book"]["firsts"] = { "beaten.mole": 9, "beaten.harvester": 18 }, crops = 40): Farm => {
+  const farm = bareFarm();
+  return { ...farm, day, random: seed * 7919 + 1, tiles: farm.tiles.map((_, index) => (index < crops ? { ...EMPTY_TILE, crop: "carrot", grown: 1 } : EMPTY_TILE)), book: { ...NEW_BOOK, firsts } };
+};
+const SEEDS = Array.from({ length: 120 }, (_, seed) => seed);
+const nightsOn = (day: number, firsts?: Farm["book"]["firsts"]): readonly Night[] => SEEDS.map((seed) => planNight(farmOn(day, seed, firsts), ALL)[0]);
+const lonersIn = (night: Night): readonly LonerId[] => night.waves.flatMap((wave) => wave.loners ?? []);
+/** What a night weighs in loose slugs, crows included. */
+const weightOf = (night: Night): number =>
+  night.waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows + (wave.squads ?? []).reduce((all, squad) => all + squad.slugs.length + squad.crows, 0), 0) + lonersIn(night).reduce((sum, id) => sum + LONERS[id].worth, 0);
+/** Kinds of phase 8 on a night: a harvester pest with a sack is a harvester pest. */
+const kindsIn = (night: Night): number => new Set(lonersIn(night).map((id) => (id === "loaded" ? "harvester" : id))).size;
+const ordinary = (night: Night): boolean => night.kind !== "dig";
+
+describe("the pests of phase 8 in a night's plan", () => {
+  test("are worth their slugs: a mole three, a harvester pest and a bloated slug two", () => {
+    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 2, 2, 2]);
+    expect([TARGETS.mole, TARGETS.harvester, TARGETS.bloated].map(({ player, crop, wall }) => [player, crop, wall])).toEqual([[0, 1, 0.4], [0, 1, 0], [1, 0, 1]]);
+  });
+
+  test("come from their rounds on and not before: the mole 9, the harvester pest 18, the gold sack 26, the bloated slug 28", () => {
+    const first: Readonly<Record<LonerId, number>> = { mole: 9, harvester: 18, loaded: 26, bloated: 28 };
+    for (const id of Object.keys(first) as LonerId[]) {
+      expect(LONERS[id].fromDay, id).toBe(first[id]);
+      expect(Array.from({ length: first[id] - 1 }, (_, index) => index + 1).flatMap((day) => nightsOn(day).slice(0, 25).flatMap(lonersIn)), id).not.toContain(id);
+      expect([0, 1, 2, 3].flatMap((later) => nightsOn(first[id] + later).flatMap(lonersIn)), id).toContain(id);
+    }
+  });
+
+  test("come alone on the first night of their round, as a lesson", () => {
+    for (const night of nightsOn(9)) expect(lonersIn(night)).toEqual(["mole"]);
+    for (const night of nightsOn(18)) expect(lonersIn(night)).toEqual(["harvester"]);
+    for (const night of nightsOn(28).filter(ordinary)) expect(lonersIn(night)).toEqual(["bloated"]);
+  });
+
+  test("are of one kind a night until round 30, then of two", () => {
+    for (let day = 9; day < 30; day += 1) for (const night of nightsOn(day)) expect(kindsIn(night)).toBeLessThanOrEqual(1);
+    const later = nightsOn(30).filter(ordinary);
+    expect(Math.max(...later.map(kindsIn))).toBe(2);
+  });
+
+  test("never make a night bigger or smaller: it weighs what it weighed without them", () => {
+    for (const day of [9, 10, 18, 21, 24, 27, 29, 33]) {
+      for (const seed of SEEDS.slice(0, 40)) {
+        const farm = farmOn(day, seed);
+        const [plain] = planNight(farm, { ...ALL, mole: false, harvester: false, loaded: false, bloated: false, dig: false });
+        const [night] = planNight(farm, { ...ALL, dig: false });
+        expect(night.kind).toBe(plain.kind);
+        expect(weightOf(night), `round ${day}, farm ${seed}`).toBe(weightOf(plain));
+      }
+    }
+  });
+
+  test("are at most three bloated slugs a night, two harvester pests and, dig nights aside, two moles", () => {
+    const nights = [19, 25, 29, 31, 40].flatMap((day) => nightsOn(day)).filter(ordinary);
+    const most = (id: LonerId) => Math.max(...nights.map((night) => lonersIn(night).filter((each) => each === id).length));
+
+    expect([most("mole"), most("harvester"), most("loaded"), most("bloated")]).toEqual([2, 2, 1, 3]);
+  });
+
+  test("bring a gold sack on about one night in three, once a harvester pest was beaten", () => {
+    const share = (nights: readonly Night[]) => nights.filter((night) => lonersIn(night).includes("loaded")).length / nights.length;
+    const nights = [26, 27, 29].flatMap((day) => nightsOn(day)).filter(ordinary);
+
+    expect(share(nights)).toBeGreaterThan(0.25);
+    expect(share(nights)).toBeLessThan(0.42);
+    expect(OPENED_BY.loaded).toBe("beaten.harvester");
+    expect(share([26, 27, 29].flatMap((day) => nightsOn(day, { "beaten.mole": 9 })))).toBe(0);
+  });
+
+  test("keep the cap of eaters for each crop, a mole counted as three", () => {
+    const wave = { from: ["north"], slugs: ["bold"], crows: 1, after: 0 } as const;
+    expect(eatersOf({ waves: [{ ...wave, loners: ["mole"] }] })).toBe(5);
+    expect(eatersOf({ waves: [{ ...wave, loners: ["harvester", "loaded", "bloated"] }] })).toBe(3);
+    expect(eatersOf({ waves: [{ ...wave, squads: [{ kind: "ram", from: "north", slugs: [], beetles: 0, spitters: 0, crows: 0, late: 0, loners: ["mole"] }] }] })).toBe(5);
+
+    for (const crops of [3, 6, 12, 24]) {
+      for (let day = 9; day <= 40; day += 1) {
+        const [night] = planNight(farmOn(day, day, undefined, crops), ALL);
+        expect(eatersOf(night)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
+      }
+    }
+  });
+
+  test("change nothing on a farm until they are turned on", () => {
+    expect(COMES).toEqual(NONE);
+    for (const day of [9, 18, 22, 26, 30]) {
+      const [night] = planNight(farmOn(day, day));
+      expect([night.kind === "dig", lonersIn(night)]).toEqual([false, []]);
+    }
+  });
+});
+
+describe("a dig night", () => {
+  const digs = [22, 23, 24, 26, 27, 31].flatMap((day) => nightsOn(day)).filter((night) => night.kind === "dig");
+
+  test("comes from round 22, and only once a mole was beaten", () => {
+    expect(OPENED_BY.dig).toBe("beaten.mole");
+    expect(nightsOn(22).some((night) => night.kind === "dig")).toBe(true);
+    for (let day = 4; day < 22; day += 1) expect(nightsOn(day).some((night) => night.kind === "dig")).toBe(false);
+    expect([22, 24, 30].flatMap((day) => nightsOn(day, { "beaten.harvester": 18 })).some((night) => night.kind === "dig")).toBe(false);
+  });
+
+  test("is half moles, counted in slugs, and for the rest shy slugs from one side", () => {
+    expect(digs.length).toBeGreaterThan(10);
+    for (const night of digs) {
+      const moles = lonersIn(night);
+      expect(new Set(moles)).toEqual(new Set(["mole"]));
+      expect(Math.abs((moles.length * LONERS.mole.worth) / weightOf(night) - 0.5)).toBeLessThanOrEqual(0.15);
+      expect(night.waves.flatMap((wave) => wave.slugs).every((temper) => temper === "shy")).toBe(true);
+      expect(night.waves.every((wave) => (wave.squads ?? []).length === 0 && wave.crows === 0)).toBe(true);
+      expect(waysOf(night)).toHaveLength(1);
+      expect(night.waves.every((wave) => (wave.loners ?? []).length <= MOST_MOLES)).toBe(true);
+    }
+  });
+});
+
+describe("a pest of phase 8 on the farm", () => {
+  const night = (loners: readonly LonerId[]): Night => ({ kind: "raid", waves: [{ from: ["north"], slugs: ["bold"], crows: 0, after: 0, loners }], next: 0, countdown: 0.01 });
+  const sent = (loners: readonly LonerId[]): World => {
+    const tonight = night(loners);
+    return run(testWorld({ farm: { ...QUIET_NIGHT, tonight, slugsToCome: countOf(tonight.waves[0] ?? { from: [], slugs: [], crows: 0, after: 0 }).ground }, one: away, two: away }), 0.1);
+  };
+
+  test("comes with its wave, counted as every other", () => {
+    const { farm } = sent(["mole", "harvester", "loaded", "bloated"]);
+
+    expect(pestsOf(night(["mole", "harvester", "loaded", "bloated"]))).toBe(5);
+    expect(farm.slugsToCome).toBe(0);
+    expect(farm.moles).toHaveLength(1);
+    expect(farm.harvesters.map(({ loaded }) => loaded === true)).toEqual([false, true]);
+    expect(farm.slugs.map(({ bloated, hp }) => [bloated === true, hp])).toEqual([[false, farm.slugs[0]?.hp], [true, 20]]);
+    expect([farm.moles[0]?.hp, farm.harvesters[0]?.hp]).toEqual([50, 35]);
+  });
+
+  test("is never a third mole", () => {
+    expect(sent(["mole", "mole", "mole"]).farm.moles).toHaveLength(2);
+  });
+
+  test("does nothing yet but stand there, and keeps the night from ending until it is gone", () => {
+    const start = sent(["mole", "harvester"]);
+    const alone = { ...start, farm: { ...start.farm, slugs: [], secondsLeft: NIGHT_SECONDS - 1 } };
+
+    const later = run(alone, 8);
+
+    expect(later.farm.phase).toBe("night");
+    expect([later.farm.moles, later.farm.harvesters].flat().map(({ x, z }) => [x, z])).toEqual([alone.farm.moles, alone.farm.harvesters].flat().map(({ x, z }) => [x, z]));
+    expect(run({ ...alone, farm: { ...alone.farm, moles: [], harvesters: [] } }, 8).farm.phase).toBe("morning");
+  });
+
+  test("reaches the other side whole, moved and gone", () => {
+    const start = sent(["mole", "harvester"]);
+    const told = viewOf(start, 1);
+    const moved: World = { ...start, farm: { ...start.farm, harvesters: start.farm.harvesters.map((each) => ({ ...each, x: each.x + 1, since: each.since + 0.05 })), moles: [] } };
+
+    const news = diff(start, moved, 2);
+
+    expect(told.moles).toHaveLength(1);
+    expect(news).toMatchObject({ molesGone: [start.farm.moles[0]?.id] });
+    expect(news?.moved).toHaveLength(1);
+    expect(news && applySnapshot(told, news)).toMatchObject({ moles: [], harvesters: moved.farm.harvesters });
+  });
+
+  const at = { x: 0, z: 0 };
+  const upFarm = (act: "blink" | "tunnel"): Farm => {
+    const farm = spawnMole({ ...bareFarm(), ...QUIET_NIGHT }, at);
+    return { ...farm, moles: farm.moles.map((mole) => ({ ...mole, act })) };
+  };
+
+  test("is aimed at by a scarecrow turret while it is up, and never as a mound", () => {
+    const square = squareAt({ x: 3, z: 0 }) ?? -1;
+    const shotsAt = (act: "blink" | "tunnel") => fireTurrets(testWorld({ farm: { ...upFarm(act), structures: [{ id: 90, kind: "turret", square, hp: 100, cooldown: 0 }] }, one: away, two: away }), 0.05).shots.length;
+
+    expect([shotsAt("blink"), shotsAt("tunnel")]).toEqual([1, 0]);
+  });
+
+  test("takes a hit: thrown and staggered like the others, dead at nothing, and stunned only within the boot's reach", () => {
+    const farm = upFarm("blink");
+    const id = farm.moles[0]?.id ?? -1;
+    const gun = { ...SHOOTER, pierces: false, splash: 0, slowSeconds: 0, poise: 99 };
+
+    const hit = strikeEnemy(farm, [], id, { gun: { ...gun, damage: 1 }, angle: 0, slot: 0 });
+    const dead = strikeEnemy(farm, [], id, { gun: { ...gun, damage: 999 }, angle: 0, slot: 0 });
+
+    expect(hit).toMatchObject({ weak: true, damage: 2 });
+    expect(hit.farm.moles[0]?.x).toBeGreaterThan(0);
+    expect(finishable(hit.farm, at)).toEqual({ enemy: "mole", id });
+    expect(dead.farm.moles).toEqual([]);
+  });
+
+  test("has a first of its own once beaten, a gold sack and a bloated slug beside a harvester's and a slug's", () => {
+    const { farm } = sent(["loaded", "bloated"]);
+    const killed = (enemy: "harvester" | "slug", id: number) => ({ type: "killed", enemy, id, slot: 0, damage: 1, poise: 0, weak: false, armored: false, angle: 0, ...at }) as const;
+    const swollen = farm.slugs.find(({ bloated }) => bloated)?.id ?? -1;
+
+    const book = count(NEW_BOOK, [killed("harvester", farm.harvesters[0]?.id ?? -1), killed("slug", swollen)], farm, farm);
+
+    expect(Object.keys(book.firsts).sort()).toEqual(["beaten.bloated", "beaten.harvester", "beaten.loaded", "beaten.slug"]);
+    expect(book.beaten).toEqual({ harvester: 1, slug: 1 });
+  });
+
+  test("is gone by morning", () => {
+    const start = sent(["mole", "harvester"]);
+    const dawn = stepWorld({ ...start, farm: { ...start.farm, secondsLeft: 0.01 } }, 0.05).farm;
+
+    expect([dawn.phase, dawn.moles, dawn.harvesters]).toEqual(["morning", [], []]);
+  });
+});

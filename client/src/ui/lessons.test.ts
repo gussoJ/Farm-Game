@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
+import { spawnHarvester } from "../../../shared/harvesters";
+import { spawnMole } from "../../../shared/moles";
 import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
@@ -152,8 +154,17 @@ describe("meeting an enemy", () => {
     expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
   });
 
-  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
+  test("names a mole, a harvester pest, a gold sack and a bloated slug apart, each with its one line", () => {
+    const farm = spawnHarvester(spawnHarvester(spawnMole(testWorld().farm, { x: 1, z: 1 }), { x: 2, z: 2 }), { x: 3, z: 3 }, true);
+    const all = viewOf(testWorld({ farm: { ...farm, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
+    const cards = ["bloated", "mole", "harvester", "loaded"].map((_, met, kinds) => meetingFor(all, () => true, new Set(kinds.slice(0, met).map((kind) => `met-${kind}`))));
+
+    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it far away.", "Mole. Hit it when it blinks.", "Harvester. Stop it before the fence.", "Gold sack. Do not let it leave."]);
+  });
+
     const at = { x: 2, z: 2 };
+
+  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
     const seen = (enemies: object) => meetingFor({ ...view({}), ...enemies }, () => true, new Set());
     expect(seen({ beetles: [{ id: 5, ...at, elite: false }] })).toMatchObject({ enemy: "beetle", name: "Beetle", warning: "Its back is soft" });
     expect(seen({ beetles: [{ id: 6, ...at, elite: true }] })).toMatchObject({ enemy: "ironback", name: "Old Ironback" });

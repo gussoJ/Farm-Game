@@ -1,6 +1,11 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { forOlder } from "./older";
+import { KNOWS } from "./protocol";
+import { applySnapshot, diff, type View, viewOf } from "./snapshot";
+import { spawnHarvester } from "./harvesters";
+import { spawnMole } from "./moles";
 import type { Find, GameEvent } from "./state";
+import { QUIET_NIGHT, testWorld } from "./testWorld";
 
 const PING: GameEvent = { type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 1 };
 const NEW: readonly GameEvent[] = [
@@ -48,9 +53,61 @@ test("a client that knows phase 16 and not 17 keeps phase 16's events and drops,
 test("a client of this build is told everything, in the very same object", () => {
   const all = { tick: 4, events: [...NEW, CLAP, BOUGHT_NEW, PING], finds: [...DROPS, BRANCH] };
 
-  expect(forOlder(all, 17)).toBe(all);
+  expect(forOlder(all, KNOWS)).toBe(all);
 });
 
 test("a client from before phase 16 is spared phase 17's as well", () => {
   expect(forOlder({ events: [CLAP, BOUGHT_NEW, BOUGHT_OLD, PING] }).events).toEqual([BOUGHT_OLD, PING]);
+});
+
+describe("a client that knows phase 17 and not phase 8, which was released after it", () => {
+  const at = { x: 1, z: 1 };
+  const blow = { id: 9, slot: 0, damage: 5, angle: 0, poise: 1, weak: false, armored: false, ...at } as const;
+  const OF_NEW_PESTS: readonly GameEvent[] = (["mole", "harvester"] as const).flatMap((enemy): GameEvent[] => [
+    { type: "hit", enemy, ...blow },
+    { type: "killed", enemy, ...blow },
+    { type: "staggered", enemy, id: 9, ...at },
+    { type: "finish", slot: 0, enemy, id: 9, ...at },
+    { type: "bleeding", enemy, id: 9, seconds: 2, ...at },
+    { type: "tagged", enemy, id: 9, by: 0, seconds: 2, ...at },
+    { type: "stuck", slot: 0, enemy, id: 9, seconds: 1, ...at },
+  ]);
+  const DIG: GameEvent = { type: "nightKind", kind: "dig", from: ["north"] };
+  const OLD: readonly GameEvent[] = [{ type: "killed", enemy: "slug", ...blow }, CLAP, BOUGHT_NEW, { type: "nightKind", kind: "raid", from: ["north"] }, PING];
+
+  test("hears of no blow to a pest it has no picture and no sound for, and of all the rest in its order", () => {
+    const all = { tick: 4, events: [...OF_NEW_PESTS, DIG, ...OLD] };
+
+    expect(forOlder(all, 17).events).toEqual(OLD);
+    expect(forOlder(all, KNOWS)).toBe(all);
+  });
+
+  const digging = testWorld({ farm: { ...QUIET_NIGHT, tonight: { kind: "dig", waves: [{ from: ["north"], slugs: ["shy"], crows: 0, after: 0 }], next: 0, countdown: 9 } } });
+
+  test("reads a dig night under a name it has, in the welcome and in every header", () => {
+    const later = { ...digging, farm: { ...digging.farm, money: digging.farm.money + 1 } };
+    const news = diff(digging, later, 2);
+    if (!news) throw new Error("nothing to tell");
+
+    expect(forOlder(viewOf(digging, 1), 17).night).toMatchObject({ kind: "swarm", waves: 1 });
+    expect(forOlder(news, 17).header).toMatchObject({ night: { kind: "swarm" }, money: later.farm.money });
+    expect(forOlder(viewOf(digging, 1), KNOWS).night?.kind).toBe("dig");
+    expect(news.header?.night?.kind).toBe("dig");
+  });
+
+  test("passes over the bodies it does not know: what it keeps of a night with them is what it keeps of one without", () => {
+    const { moles: _m, harvesters: _h, ...known } = viewOf(digging, 1);
+    const withBodies = { ...digging, farm: spawnHarvester(spawnMole(digging.farm, at), at) };
+    const moved = { ...withBodies, farm: { ...withBodies.farm, moles: withBodies.farm.moles.map((mole) => ({ ...mole, x: 2 })) } };
+    const [came, went] = [diff(digging, withBodies, 2), diff(withBodies, moved, 3)];
+    if (!came || !went) throw new Error("nothing to tell");
+    const start = { ...known, moles: [], harvesters: [] };
+
+    const seen = [came, went].reduce<View>((view, news) => {
+      const { moles: _moles, harvesters: _harvesters, ...rest } = forOlder(news, 17);
+      return applySnapshot(view, rest);
+    }, start);
+
+    expect(seen).toEqual({ ...start, tick: 3 });
+  });
 });

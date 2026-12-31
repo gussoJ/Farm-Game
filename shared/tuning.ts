@@ -735,7 +735,7 @@ export const BOLT_THROWER = {
 // --- Stagger and finishing blows ---
 export const POISE = {
   /** Poise of each kind when untouched. 0 never staggers. */
-  most: { slug: 12, crow: 0, beetle: 45, spitter: 16 },
+  most: { slug: 12, crow: 0, beetle: 45, spitter: 16, mole: 16, harvester: 12 },
   /** Seconds without a hit before poise comes back in full. */
   back: 1.5,
   /** Seconds a staggered enemy stands still. */
@@ -1064,6 +1064,9 @@ export const TARGETS = {
   shy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
   beetle: { player: 0.6, crop: 0, wall: 1, turret: 1.2, shot: 0.3 },
   spitter: { player: 1, crop: 0, wall: 0, turret: 0.5, shot: 0.6 },
+  mole: { player: 0, crop: 1, wall: 0.4, turret: 0.6, shot: 0 },
+  harvester: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
+  bloated: { player: 1, crop: 0, wall: 1, turret: 0, shot: 0 },
 } as const;
 /** Meters at which a target is worth half as much. */
 export const TARGET_FALLOFF = 6;
@@ -1086,6 +1089,39 @@ export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
 ];
 /** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
 export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+// --- Pests with a point (phase 8) ---
+/** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
+export const MOLE = { hp: 50, radius: 0.55 } as const;
+export const HARVESTER = { hp: 35, radius: 0.5 } as const;
+/** A bloated slug's health; its size is a slug's. */
+export const BLOATED = { hp: 20 } as const;
+/**
+ * The pests that come by themselves. `worth`: how many loose slugs each stands in for, so a night never grows. `eats`: crops it can
+ * cost at most. `perNight`: the most of them on a night, dig nights aside. On its first day each comes alone, as a lesson.
+ */
+export const LONERS = {
+  mole: { fromDay: 9, worth: 3, eats: 3, perNight: 2 },
+  harvester: { fromDay: 18, worth: 2, eats: 1, perNight: 2 },
+  loaded: { fromDay: 26, worth: 2, eats: 0, perNight: 1 },
+  bloated: { fromDay: 28, worth: 2, eats: 0, perNight: 3 },
+} as const;
+/** The share of nights with a gold sack, once a harvester pest was beaten. */
+export const LOADED_SHARE = 1 / 3;
+/** One kind of them a night, and two from this day on. */
+export const TWO_LONERS_FROM_DAY = 30;
+/** Most moles on the farm at once, like beetles. */
+export const MOST_MOLES = 2;
+/** A dig night can come from this day, once a mole was beaten: this share of it is moles, counted in slugs, and the rest shy slugs. */
+export const DIG_NIGHT = { fromDay: 22, moles: 0.5 } as const;
+/** What nights bring already and the book shows. Whoever builds one turns it on; once all are on, the list goes. */
+export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
+  mole: false,
+  dig: false,
+  harvester: false,
+  loaded: false,
+  bloated: false,
+};
+
 /** Seconds the pack of a bait comes after its beetle. */
 export const BAIT_LATE = 4;
 
@@ -1175,8 +1211,8 @@ export const BEST_NEWS = { runFrom: 3 } as const;
 /** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
 export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
-// The last day is the round the crow rattle is first sold, the latest thing the table lists.
-export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 18, floodFromPhase: 5 } as const;
+// The last day is the round the bloated slug first comes, the latest thing the table lists.
+export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 28, floodFromPhase: 5 } as const;
 
 // --- Skills (phase 16) ---
 /**

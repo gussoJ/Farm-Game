@@ -333,8 +333,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle, damage, to }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
-    // Beetles and spitters have pictures of their own, through reactPhase2.
-    if (enemy === "beetle" || enemy === "spitter") return;
+    // The others have pictures of their own, through reactPhase2.
+    if (enemy !== "slug" && enemy !== "crow") return;
     const kind = enemy === "slug" ? slugs : crows;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle, to);

@@ -1,4 +1,7 @@
 import { stepBeetles } from "./beetles";
+import { stepBloated } from "./bloated";
+import { stepHarvesters } from "./harvesters";
+import { stepMoles } from "./moles";
 import { stepLobs } from "./lobs";
 import { stepSpitters } from "./spitters";
 import { stepDay } from "./bell";
@@ -23,7 +26,8 @@ function stepNight(before: World, seconds: number): World {
   const world = touchPests(before);
   const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
   const ground = stepSpitters(stepBeetles(stepSlugs(start, world.players, seconds), world.players, seconds), world.players, seconds);
-  const thrown = stepLobs(ground, seconds);
+  const lone = stepBloated(stepHarvesters(stepMoles(ground, world.players, seconds), world.players, seconds), world.players, seconds);
+  const thrown = stepLobs(lone, seconds);
   const { farm, events, hazards } = stepCrows(thrown, seconds);
   return hurtPlayers({ ...world, farm, events: [...world.events, ...events] }, hazards);
 }

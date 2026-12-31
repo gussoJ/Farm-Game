@@ -28,7 +28,7 @@ const WAYS_IN: Readonly<Record<EntranceId, { readonly name: string; readonly ang
   barn: { name: "barn", angle: -90 },
   mill: { name: "windmill", angle: -90 },
 };
-const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
+const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege", dig: "A dig night" };
 const ELITE_NAMES: Readonly<Record<EliteId, string>> = { ironback: "Old Ironback", queen: "The Magpie Queen" };
 const and = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}` : (words[0] ?? ""));
 
@@ -77,15 +77,15 @@ const count = (many: number, name: string): string => `${many} ${name}${many ===
 
 /** Where the night stands, when that cannot be seen on the farm: how it is ending. A lull between two waves has nothing to say. */
 export function nightNews(view: View): NightNews | null {
-  const { phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome } = view;
+  const { phase, slugs, crows, beetles, spitters, moles, harvesters, slugsToCome, crowsToCome } = view;
   if (phase !== "night") return null;
-  const enemies = [...slugs, ...crows, ...beetles, ...spitters];
-  // Beetles and spitters never leave full; they stay until beaten.
-  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length === 0;
+  const enemies = [...slugs, ...crows, ...beetles, ...spitters, ...moles, ...harvesters];
+  // The others never leave full: they are here until they are gone.
+  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length + moles.length + harvesters.length === 0;
   if (slugsToCome + crowsToCome > 0) return null;
   if (enemies.length === 0) return { kind: "dawn", text: "All clear. Dawn is near" };
   if (isClear) return { kind: "leaving", text: enemies.length === 1 ? "The last one is leaving" : "The last ones are leaving" };
-  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"]];
+  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"], [moles.length, "mole"], [harvesters.length, "harvester"]];
   return { kind: "left", text: `${and(groups.filter(([many]) => many > 0).map(([many, name]) => count(many, name)))} left` };
 }
 

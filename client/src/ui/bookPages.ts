@@ -1,8 +1,8 @@
 // The book's entries: what the unlock table lists, as a page for each thing met and a shape for the next few that are not.
 import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../../../shared/book";
 import { type RareId, RARES } from "../../../shared/looks";
-import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
-import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
+import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, FlaggedKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
+import { BLUEPRINTS, BOOK_PAGE, COMES, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
 import { TURRET_ITEMS, type TurretItem } from "../../../shared/turrets";
 import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
 import { MATERIAL_OF } from "../../../shared/workshop";
@@ -15,8 +15,7 @@ import { aboutOf, PICTURES } from "./shop";
 /** How many things not met yet each list shows as shapes. */
 export const NEXT_SHOWN = 3;
 
-/** A row of the unlock table. Phase 8 adds the first rows that something the pair does opens. */
-export type Row = Unlock & { readonly openedBy?: FirstName };
+export type Row = Unlock;
 
 export interface Entry {
   /** One of the game's icons, by its file's name. Drawn as a grey shape while `name` is null. */
@@ -30,13 +29,17 @@ export interface Entry {
 
 type Page = Pick<Entry, "icon" | "name" | "lines"> & { readonly stamp?: string };
 
-const WEAK_POINTS: Readonly<Record<EnemyKind | EliteId, string>> = {
+const WEAK_POINTS: Readonly<Record<EnemyKind | EliteId | FlaggedKind, string>> = {
   slug: "flat on the ground after a lunge",
   crow: "on the ground, pecking or carrying a crop",
   beetle: "its back, and its belly once it is flipped",
   spitter: "its throat while it swells",
   ironback: "its back, and its belly once it is flipped",
   queen: "when she comes down for a crop",
+  mole: "above ground, while it blinks",
+  harvester: "bent over the crop it is taking",
+  loaded: "none, it never stops",
+  bloated: "none, one good hit pops it",
 };
 
 /** What a page still asks for, in its last line. */
@@ -46,7 +49,19 @@ function toFinish(beaten: number, skilled: number): string {
   return more === 0 ? "One beaten with skill finishes the page" : `${more} more, one of them with skill, finish the page`;
 }
 
-function pestPage(pest: EnemyKind, book: Book): Page {
+/** What a gold sack and a bloated slug leave, for their pages. They are counted as a harvester and a slug, so theirs have no count and no stamp. */
+const FLAGGED: Readonly<Record<FlaggedKind, string>> = {
+  loaded: "Drops 2 of the material you have least of",
+  bloated: "Popped early, it hurts only pests",
+};
+const isFlagged = (pest: EnemyKind | FlaggedKind): pest is FlaggedKind => pest in FLAGGED;
+
+function flaggedPage(pest: FlaggedKind, { firsts }: Book): Page {
+  return { icon: pest, name: MEETINGS[pest].name, lines: [MEETINGS[pest].warning, `Weak point: ${WEAK_POINTS[pest]}`, FLAGGED[pest], `First beaten on day ${firsts[`beaten.${pest}`] ?? 1}`] };
+}
+
+function pestPage(pest: EnemyKind | FlaggedKind, book: Book): Page {
+  if (isFlagged(pest)) return flaggedPage(pest, book);
   const beaten = book.beaten[pest] ?? 0;
   const skilled = withSkill(book, pest);
   const isFinished = isPageFinished(book, pest);
@@ -122,6 +137,11 @@ const TURRETS: ReadonlySet<string> = new Set(Object.values(TURRET_ITEMS));
 /** Of what the farm shelf sells only the turrets have pages: each kind has one job, and its page says which. */
 const hasPage = (row: Row): boolean => row.kind in PAGES && (row.kind !== "tech" || TURRETS.has(nameOf(row)));
 
+/** Whether the game has it yet: a pest of phase 8 that no night brings has no picture either. */
+const isInGame = (row: Row): boolean => !(nameOf(row) in COMES) || COMES[nameOf(row) as keyof typeof COMES];
+/** The table as the book shows it. */
+export const LISTED = UNLOCKS.filter(isInGame);
+
 /** The day either player first had the Pink Wobbler. It is no row of the unlock table, because nothing dates it. */
 const RARE_FIRST = "weapon.wobbler" satisfies FirstName;
 /** What stands under its grey shape until then. */
@@ -153,7 +173,7 @@ export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map<string, BookTab
 
 /** What the pair did to open something, said to whoever has not done it yet. */
 const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.${string}` ? Kind : never]: (name: string) => string } = {
-  beaten: (pest) => `beating a ${MEETINGS[pest as EnemyKind].name.toLowerCase()}`,
+  beaten: (pest) => `beating a ${MEETINGS[pest as EnemyKind | FlaggedKind].name.toLowerCase()}`,
   // "The Magpie Queen" is written small inside a sentence, as her own page's lines do.
   elite: (elite) => `beating ${MEETINGS[elite as EliteId].name.replace(/^The /, "the ")}`,
   served: (dish) => `selling a ${DISH_NAMES[dish as DishId]}`,
@@ -180,7 +200,7 @@ function entryOf(row: Row, book: Book, met: boolean): Entry {
 }
 
 /** Everything of these kinds the pair has met, in the table's order, then the next few it has not, the soonest first. */
-export function entriesOf(kinds: readonly PageKind[], book: Book, day: number, rows: readonly Row[] = UNLOCKS, next = NEXT_SHOWN): readonly Entry[] {
+export function entriesOf(kinds: readonly PageKind[], book: Book, day: number, rows: readonly Row[] = LISTED, next = NEXT_SHOWN): readonly Entry[] {
   const listed = rows.filter((row) => (kinds as readonly string[]).includes(row.kind) && hasPage(row));
   const met = listed.filter((row) => isMet(row, book, day));
   const unmet = listed.filter((row) => !met.includes(row));

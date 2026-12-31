@@ -97,6 +97,8 @@ export function createNotes(slot: () => Slot | null) {
       ...view.crows.map((each) => ({ ...each, kind: "crow" })),
       ...view.beetles.map((each) => ({ ...each, kind: "beetle" })),
       ...view.spitters.map((each) => ({ ...each, kind: "spitter" })),
+      ...view.moles.map((each) => ({ ...each, kind: "mole" })),
+      ...view.harvesters.map((each) => ({ ...each, kind: "harvester" })),
     ];
     for (const enemy of all) {
       if (WARNING_ACTS.has(enemy.act)) warned.set(enemy.id, at);

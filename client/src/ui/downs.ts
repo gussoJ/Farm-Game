@@ -10,6 +10,10 @@ const NAMES: Readonly<Record<EnemyKind, string>> = {
   spitter: "A spitter",
   ironback: "Old Ironback",
   queen: "The Magpie Queen",
+  mole: "A mole",
+  harvester: "A harvester",
+  loaded: "The gold sack",
+  bloated: "A bloated slug",
 };
 
 /** What a player who is down reads. `who` is null when nothing is known of what got them, and `isLast` when nobody is up to help. */

@@ -1,5 +1,6 @@
 import { squareCenter, tileCenter } from "./field";
 import { strikeEnemy } from "./hits";
+import { isUp } from "./moles";
 import { isMarked, tagged } from "./wounds";
 import { type Buildable, type CrowAct, distance, type Farm, type GameEvent, type Gun, mapChanged, nearest, type Point, type Shot, type Structure, type TechId, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BOLT_THROWER, CROSSBOW, CROW_RATTLE, KNOCKBACK, MORTAR, MORTAR_TURRET, TURRET } from "./tuning";
@@ -39,8 +40,8 @@ interface Turn {
   readonly events: readonly GameEvent[];
 }
 
-/** Everything a turret can find on the ground. */
-const groundOf = ({ slugs, beetles, spitters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters];
+/** Everything a turret can find on the ground: a mole only while it is up. */
+const groundOf = ({ slugs, beetles, spitters, moles, harvesters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters, ...moles.filter(isUp), ...harvesters];
 
 /** The watchman hurts nothing: it marks the nearest crow it can see that is not marked yet, however high it flies. */
 function watch(farm: Farm, turret: Structure): Turn | null {
@@ -66,7 +67,7 @@ function shootAt(farm: Farm, turret: Structure, targets: readonly Point[], gun: 
   return { farm, turret: { ...turret, cooldown: gun.cooldown }, shots: [shot], events: [firedFrom(turret, angle, range)] };
 }
 
-/** Shoots the nearest slug, beetle or spitter it can see. Grumpy, it sees less far and its shots shove. */
+/** Shoots the nearest pest on the ground it can see. Grumpy, it sees less far and its shots shove. */
 function shoot(farm: Farm, turret: Structure): Turn | null {
   const isGrumpy = farm.fitted.turret === "grumpy";
   return shootAt(farm, turret, groundOf(farm), isGrumpy ? GRUMPY_GUN : TURRET_GUN, isGrumpy ? BLUEPRINT_EFFECTS.grumpy.range : TURRET.range, TURRET.speed);

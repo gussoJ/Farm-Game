@@ -789,7 +789,7 @@ test("a client one release behind, which knows phase 16 and not 17, still hears 
   vi.advanceTimersByTime(100);
 
   const heard = (connection: FakeConnection) => snapshots(connection).flatMap(({ events }) => events ?? []).map(({ type }) => type);
-  expect(KNOWS).toBe(17);
+  expect(KNOWS).toBe(18);
   expect(heard(ann)).toEqual(["rareDropped", "rattled", "boughtTech"]);
   expect(heard(bob)).toEqual(["rareDropped"]);
 });

@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 import { type Book, NEW_BOOK } from "../../../shared/book";
 import { RARES } from "../../../shared/looks";
 import { UNLOCKS } from "../../../shared/unlocks";
-import { BOOK_PAGE, ELITE_REWARD } from "../../../shared/tuning";
+import { BOOK_PAGE, COMES, ELITE_REWARD } from "../../../shared/tuning";
 import { DROP_ICONS } from "../names";
-import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, rareThings, type Row } from "./bookPages";
+import { entriesOf, LISTED, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, rareThings, type Row } from "./bookPages";
 
 const book = (more: Partial<Book>): Book => ({ ...NEW_BOOK, ...more });
 const named = (entries: ReturnType<typeof entriesOf>, name: string) => entries.find((each) => each.name === name);
@@ -46,6 +46,31 @@ describe("a pest's page in the book", () => {
       opened: null,
     });
     expect(named(pests, "The Magpie Queen")?.lines.at(-1)).toBe("Beaten once");
+  });
+});
+
+describe("the pages of phase 8's pests", () => {
+  const rows = UNLOCKS.filter(({ phase, kind }) => phase === 8 && kind === "pest");
+
+  test("are not in the book, not even as shapes, while no night brings them", () => {
+    const missing = UNLOCKS.filter((row) => !LISTED.includes(row)).map(({ id }) => id);
+
+    expect(missing).toEqual(UNLOCKS.filter(({ phase, id }) => phase === 8 && !COMES[id.split(".")[1] as keyof typeof COMES]).map(({ id }) => id));
+  });
+
+  test("have their first-meeting lines, and say what opens a gold sack", () => {
+    const met = book({ firsts: { "beaten.mole": 9, "beaten.harvester": 18, "beaten.loaded": 27, "beaten.bloated": 29 }, beaten: { mole: 2, harvester: 3, slug: 90 } });
+    const pages = entriesOf(["pest"], met, 30, rows);
+
+    expect(pages.map(({ name, lines }) => [name, lines[0]])).toEqual([
+      ["Mole", "Hit it when it blinks"],
+      ["Harvester", "Stop it before the fence"],
+      ["Gold sack", "Do not let it leave"],
+      ["Bloated slug", "Pop it far away"],
+    ]);
+    expect(pages[0]?.lines).toContain("2 beaten, 0 of them with skill");
+    expect(pages[2]).toMatchObject({ opened: "Opened by beating a harvester", stamp: null });
+    expect(pages[3]?.lines).toContain("First beaten on day 29");
   });
 });
 
@@ -219,9 +244,9 @@ describe("the book's field and kitchen page", () => {
 
   test("has one of the game's own icons for every entry the table can bring", () => {
     const kinds = ["pest", "elite", "crop", "dish", "blueprint", "gear"] as const;
-    const shapes = kinds.flatMap((kind) => entriesOf([kind], book({}), 0, UNLOCKS.filter((row) => row.kind === kind).map((row) => ({ ...row, day: 1 })), Infinity));
+    const shapes = kinds.flatMap((kind) => entriesOf([kind], book({}), 0, LISTED.filter((row) => row.kind === kind).map((row) => ({ ...row, day: 1 })), Infinity));
 
-    expect(shapes.length).toBe(UNLOCKS.filter(({ kind }) => (kinds as readonly string[]).includes(kind)).length);
+    expect(shapes.length).toBe(LISTED.filter(({ kind }) => (kinds as readonly string[]).includes(kind)).length);
     for (const { icon } of shapes) expect(existsSync(`client/public/assets/icons/${icon}.png`), icon).toBe(true);
   });
 });

@@ -109,6 +109,8 @@ export function endNight(night: World, cropsTrampled: number): World {
       patches: [],
       beetles: [],
       spitters: [],
+      moles: [],
+      harvesters: [],
       lobs: [],
       // Kept so the next night can be of another kind, but marked as over.
       tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
@@ -158,8 +160,8 @@ function startNight(world: World): World {
 }
 
 /** Every enemy has come, and is dead or gone. */
-function isNightOver({ phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome }: Farm): boolean {
-  return phase === "night" && slugs.length + crows.length + beetles.length + spitters.length + slugsToCome + crowsToCome === 0;
+function isNightOver({ phase, slugs, crows, beetles, spitters, moles, harvesters, slugsToCome, crowsToCome }: Farm): boolean {
+  return phase === "night" && slugs.length + crows.length + beetles.length + spitters.length + moles.length + harvesters.length + slugsToCome + crowsToCome === 0;
 }
 
 export function stepClock(world: World, seconds: number): World {

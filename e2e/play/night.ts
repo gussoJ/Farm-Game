@@ -1,6 +1,7 @@
 // What the player does at dusk and at night: walls at the ways in, then the most urgent enemy.
 import type { View } from "../../shared/snapshot";
 import { isInside } from "../../shared/movement";
+import { isUp } from "../../shared/moles";
 import { distance, type EnemyKind, type MoveInput, nearest, type Player, type Point, type Weapon } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
@@ -79,12 +80,14 @@ function enemiesOf(view: View): readonly Enemy[] {
     ...view.crows.filter(({ full, loot }) => !full || loot !== null).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
     ...view.beetles.map((each) => ({ ...each, kind: "beetle" as const })),
     ...view.spitters.map((each) => ({ ...each, kind: "spitter" as const })),
+    ...view.moles.filter(isUp).map((each) => ({ ...each, kind: "mole" as const, foe: null })),
+    ...view.harvesters.map((each) => ({ ...each, kind: "harvester" as const, foe: null })),
   ];
 }
 
 /** The same enemy in a newer view, or undefined once it is gone. */
 function find(view: View, enemy: Enemy): Point | undefined {
-  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters }[enemy.kind];
+  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters, mole: view.moles, harvester: view.harvesters }[enemy.kind];
   return list.find(({ id }) => id === enemy.id);
 }
 

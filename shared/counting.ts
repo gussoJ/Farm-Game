@@ -1,7 +1,7 @@
 // Adds up what the rules already say happened. The server calls `count` once for every tick it publishes.
 import { type BestName, type Book, type Counts, type FirstName, isThreeStars, NEW_NIGHT, type NightTally, starsOf, sum } from "./book";
 import { twistOf } from "./enemies";
-import type { Buildable, EliteId, Farm, GameEvent } from "./state";
+import type { Buildable, EliteId, Farm, FlaggedKind, GameEvent } from "./state";
 import { itemOf } from "./structures";
 import { CROPS, QUALITY } from "./tuning";
 
@@ -34,6 +34,11 @@ function eliteAt({ beetles, crows }: Farm, id: number): EliteId | null {
   return crows.some((each) => each.id === id && each.queen) ? "queen" : null;
 }
 
+function flaggedAt({ slugs, harvesters }: Farm, id: number): FlaggedKind | null {
+  if (slugs.some((each) => each.id === id && each.bloated)) return "bloated";
+  return harvesters.some((each) => each.id === id && each.loaded) ? "loaded" : null;
+}
+
 /** The night's own count, kept only while it is night. */
 function tonight(book: Book, { before }: Tick, change: (night: NightTally) => NightTally): Book {
   return before.phase === "night" ? { ...book, night: change(book.night) } : book;
@@ -45,6 +50,7 @@ const isSwarmSlug = ({ before }: Tick, enemy: Of<"killed">["enemy"]): boolean =>
 function countKill(book: Book, { enemy, id, slot, weak }: Of<"killed">, tick: Tick): Book {
   const { day } = tick.before;
   const elite = eliteAt(tick.before, id);
+  const flagged = flaggedAt(tick.before, id);
   const counted: Book = {
     ...book,
     beaten: bump(book.beaten, enemy),
@@ -52,7 +58,8 @@ function countKill(book: Book, { enemy, id, slot, weak }: Of<"killed">, tick: Ti
     weakHits: weak && slot !== null ? bump(book.weakHits, enemy) : book.weakHits,
     elites: elite ? bump(book.elites, elite) : book.elites,
   };
-  const named = first(elite ? first(counted, `elite.${elite}`, day) : counted, `beaten.${enemy}`, day);
+  const special = elite ? (`elite.${elite}` as const) : flagged && (`beaten.${flagged}` as const);
+  const named = first(special ? first(counted, special, day) : counted, `beaten.${enemy}`, day);
   const own = slot !== null && !isSwarmSlug(tick, enemy);
   return tonight(named, tick, (night) => ({
     ...night,

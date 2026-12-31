@@ -1,0 +1,87 @@
+// The pests of phase 8 in a night's plan. They stand in for loose slugs, so a new one needs its row in LONERS and nothing else here.
+import type { FirstName } from "./book";
+import { nextRandom } from "./random";
+import type { Farm, LonerId, NightKind } from "./state";
+import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, TWO_LONERS_FROM_DAY } from "./tuning";
+
+/** Which of them the game has yet. */
+export type Comes = typeof COMES;
+/** What the pair must have beaten before these come. */
+export const OPENED_BY = { loaded: "beaten.harvester", dig: "beaten.mole" } as const satisfies Readonly<Record<"loaded" | "dig", FirstName>>;
+
+/** The kinds a night picks from. A gold sack is no kind of its own: a harvester pest carries it. */
+type LonerKind = Exclude<LonerId, "loaded">;
+const LONER_KINDS = (Object.keys(LONERS) as LonerId[]).filter((id): id is LonerKind => id !== "loaded");
+
+type Planned = Pick<Farm, "day" | "book">;
+
+export function canDig({ day, book }: Planned, comes: Comes): boolean {
+  return comes.dig && comes.mole && day >= DIG_NIGHT.fromDay && OPENED_BY.dig in book.firsts;
+}
+
+function canLoad({ day, book }: Planned, comes: Comes): boolean {
+  return comes.loaded && comes.harvester && day >= LONERS.loaded.fromDay && OPENED_BY.loaded in book.firsts;
+}
+
+type Drawn = readonly [ids: readonly LonerId[], random: number];
+
+/** One kind, as many as the night draws, or one on the first night of its round. The first of `isLoaded` harvester pests carries the sack. */
+function drawKind(kind: LonerKind, isLesson: boolean, isLoaded: boolean, random: number): Drawn {
+  const [value, next] = nextRandom(random);
+  const many = isLesson ? 1 : 1 + Math.floor(value * LONERS[kind].perNight);
+  return [Array.from({ length: many }, (_, index): LonerId => (isLoaded && index === 0 ? "loaded" : kind)), next];
+}
+
+/** Who comes by themselves tonight. A kind's first round is a lesson, with nobody else. */
+function drawLoners(farm: Planned, comes: Comes, start: number): Drawn {
+  const open = LONER_KINDS.filter((kind) => comes[kind] && farm.day >= LONERS[kind].fromDay);
+  if (open.length === 0) return [[], start];
+  const lesson = open.find((kind) => LONERS[kind].fromDay === farm.day);
+  if (lesson) return drawKind(lesson, true, false, start);
+  let random = start;
+  const roll = (): number => {
+    const [value, next] = nextRandom(random);
+    random = next;
+    return value;
+  };
+  const isLoaded = canLoad(farm, comes) && roll() < LOADED_SHARE;
+  let kinds: readonly LonerKind[] = isLoaded ? ["harvester"] : [];
+  while (kinds.length < Math.min(open.length, farm.day >= TWO_LONERS_FROM_DAY ? 2 : 1)) {
+    const left = open.filter((kind) => !kinds.includes(kind));
+    const kind = left[Math.floor(roll() * left.length)];
+    if (kind) kinds = [...kinds, kind];
+  }
+  return kinds.reduce<Drawn>(([ids, state], kind) => {
+    const [more, next] = drawKind(kind, false, isLoaded && kind === "harvester", state);
+    return [[...ids, ...more], next];
+  }, [[], random]);
+}
+
+interface Placed {
+  /** Loose slugs left in each wave. */
+  readonly counts: readonly number[];
+  readonly loners: readonly (readonly LonerId[])[];
+}
+
+/** Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. */
+function place({ counts, loners }: Placed, id: LonerId): Placed {
+  const { worth } = LONERS[id];
+  const fits = counts.flatMap((count, wave) => {
+    const isFull = id === "mole" && (loners[wave] ?? []).filter((each) => each === "mole").length >= MOST_MOLES;
+    return wave > 0 && count >= worth && !isFull ? [{ count, wave }] : [];
+  });
+  const [best] = fits.toSorted((a, b) => b.count - a.count);
+  if (!best) return { counts, loners };
+  return {
+    counts: counts.map((count, wave) => (wave === best.wave ? count - worth : count)),
+    loners: loners.map((ids, wave) => (wave === best.wave ? [...ids, id] : ids)),
+  };
+}
+
+/** Tonight's pests of phase 8, wave by wave, and the slugs each wave keeps once they have taken their worth: a night never grows. */
+export function withLoners(farm: Planned, kind: NightKind, counts: readonly number[], random: number, comes: Comes): Placed & { readonly random: number } {
+  const slugs = counts.reduce((sum, count) => sum + count, 0);
+  const moles = Math.max(1, Math.round((slugs * DIG_NIGHT.moles) / LONERS.mole.worth));
+  const [ids, next] = kind === "dig" ? [Array.from({ length: moles }, () => "mole" as const), random] : drawLoners(farm, comes, random);
+  return { ...ids.reduce<Placed>(place, { counts, loners: counts.map(() => []) }), random: next };
+}

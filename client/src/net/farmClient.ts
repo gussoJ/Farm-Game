@@ -4,7 +4,7 @@ import { NEW_BOOK } from "../../../shared/book";
 import { pointsOf, type Tree } from "../../../shared/skills";
 import { applySnapshot, type View } from "../../../shared/snapshot";
 import { skillsMessage } from "../../../shared/spending";
-import { type GameEvent, newFarm, PHASE_16_START, type Player, seatFarm, type Slot, type World } from "../../../shared/state";
+import { type GameEvent, newFarm, PHASE_16_START, PHASE_8_START, type Player, seatFarm, type Slot, type World } from "../../../shared/state";
 import { heatPot } from "../../../shared/tech";
 import { PLAYER_SLOTS, QUIET_LIMIT_MS } from "../../../shared/tuning";
 import { connect, type Connection, type Identity, type Status } from "./connection";
@@ -79,7 +79,8 @@ export function joinFarm({ code, identity, create, onStatus, onView, onEvent, si
         const { book, skills } = message.view as Partial<View>;
         // A server one release behind sends no trees and would hang up on a message about them. The rest must still draw.
         hasTrees = skills !== undefined;
-        view = { ...message.view, book: book ?? NEW_BOOK, skills: skills ?? PHASE_16_START.skills };
+        // Nor does it know the lists of phase 8.
+        view = { ...PHASE_8_START, ...message.view, book: book ?? NEW_BOOK, skills: skills ?? PHASE_16_START.skills };
         timedAt = performance.now();
         lostAt = null;
         onView?.(seatFarm(view, slot), true);

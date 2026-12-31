@@ -13,8 +13,8 @@ export function lagTicks({ lag }: Pick<Player, "lag">): number {
   return Math.min(LAG.most, Math.max(0, Math.ceil(lag - 1e-9)));
 }
 
-function placesOf({ slugs, crows, beetles, spitters }: Farm): Moment["enemies"] {
-  return [...slugs, ...crows, ...beetles, ...spitters].map(({ id, x, z }) => ({ id, x, z }));
+function placesOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm): Moment["enemies"] {
+  return [...slugs, ...crows, ...beetles, ...spitters, ...moles, ...harvesters].map(({ id, x, z }) => ({ id, x, z }));
 }
 
 /** Where `slot` sees each enemy right now. Enemies without a past are where they are. */

@@ -232,7 +232,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   }
 }
 
-const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
+/** A mole and a harvester pest die with the slug's sound until they have their own. */
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled", mole: "killed", harvester: "killed" } as const;
 
 /** What is sure to follow an event, and how many seconds later. A charge or a spit can still be called off, so audio.ts plays those when they come. */
 function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {

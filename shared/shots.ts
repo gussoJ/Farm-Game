@@ -3,8 +3,9 @@ import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
+import { isUp } from "./moles";
 import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, nearest, type Player, type Point, type Shot, type World } from "./state";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, KNOCKBACK, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, HARVESTER, KNOCKBACK, MOLE, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
@@ -22,7 +23,7 @@ interface Target extends Point {
 /**
  * Everything this shot could hit, where its shooter sees it: a player sees enemies a moment late. Crows are too quick for turrets.
  */
-function targetsOf({ slugs, crows, beetles, spitters }: Farm, { slot, struck }: Shot, seen: ReadonlyMap<number, Point>): readonly Target[] {
+function targetsOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm, { slot, struck }: Shot, seen: ReadonlyMap<number, Point>): readonly Target[] {
   const at = (enemy: Point & { readonly id: number }): Point => seen.get(enemy.id) ?? enemy;
   const all: Target[] = [
     ...slugs.map((slug) => ({ enemy: "slug" as const, id: slug.id, ...at(slug), radius: SLUG.radius })),
@@ -30,6 +31,8 @@ function targetsOf({ slugs, crows, beetles, spitters }: Farm, { slot, struck }: 
     ...(slot === null ? [] : crows.filter(({ height }) => height < CROW.reachHeight).map((crow) => ({ enemy: "crow" as const, id: crow.id, ...at(crow), radius: CROW.radius }))),
     ...beetles.map((beetle) => ({ enemy: "beetle" as const, id: beetle.id, ...at(beetle), radius: beetleRadius(beetle) })),
     ...spitters.map((spitter) => ({ enemy: "spitter" as const, id: spitter.id, ...at(spitter), radius: SPITTER.radius })),
+    ...moles.filter(isUp).map((mole) => ({ enemy: "mole" as const, id: mole.id, ...at(mole), radius: MOLE.radius })),
+    ...harvesters.map((harvester) => ({ enemy: "harvester" as const, id: harvester.id, ...at(harvester), radius: HARVESTER.radius })),
   ];
   return all.filter(({ id }) => !struck.includes(id));
 }
@@ -174,7 +177,7 @@ function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow:
   const { angle, knock, blasts } = shoveOf(flown, shot, target);
   const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, away: distance(shot.origin ?? shot.from, target), ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
   const { farm, damage, poise, weak, armored, through } = struck;
-  const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
+  const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters, ...farm.moles, ...farm.harvesters].some((each) => each.id === id);
   const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, ...(through && { through }), angle, x, z };
   const spent = { ...shot, struck: struckNow };
   const bounced = survived ? null : bounce(farm, spent, target, tick.sight(slot));

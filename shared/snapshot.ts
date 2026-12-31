@@ -1,4 +1,4 @@
-import type { Beetle, Crow, EliteId, EntranceId, Farm, Find, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Thorn, Tile, World } from "./state";
+import type { Beetle, Crow, EliteId, EntranceId, Farm, Find, GameEvent, Harvester, Lob, Mole, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Thorn, Tile, World } from "./state";
 import { PHASE_4_START } from "./state";
 import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
@@ -99,6 +99,8 @@ export interface View extends Header, Slow {
   readonly crows: readonly Crow[];
   readonly beetles: readonly Beetle[];
   readonly spitters: readonly Spitter[];
+  readonly moles: readonly Mole[];
+  readonly harvesters: readonly Harvester[];
   /** Globs and clods in the air. Each grows older on the client by itself. */
   readonly lobs: readonly Lob[];
   readonly patches: readonly Patch[];
@@ -133,6 +135,10 @@ export interface Snapshot {
   readonly beetlesGone?: readonly number[];
   readonly spitters?: readonly Spitter[];
   readonly spittersGone?: readonly number[];
+  readonly moles?: readonly Mole[];
+  readonly molesGone?: readonly number[];
+  readonly harvesters?: readonly Harvester[];
+  readonly harvestersGone?: readonly number[];
   /** Lobs are sent once, when they come; they age by the ticks between snapshots. */
   readonly lobs?: readonly Lob[];
   readonly lobsGone?: readonly number[];
@@ -168,8 +174,8 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 
 /** Everything, as a player who joins gets it: every slow part is in here, and none is ever in the header. */
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, book, skills } = world.farm;
-  return { ...header(world.farm), book, skills, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, moles, harvesters, lobs, patches, book, skills } = world.farm;
+  return { ...header(world.farm), book, skills, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, moles, harvesters, lobs, patches, players: world.players };
 }
 
 /** The slow parts to send now: one that waits for the phase goes whole when it changes, any other when its own object changed. */
@@ -220,7 +226,7 @@ function builtChanged(old: Structure, now: Structure): boolean {
 
 const byId = ({ id }: { readonly id: number }): number => id;
 
-type Enemy = Slug | Crow | Beetle | Spitter;
+type Enemy = Slug | Crow | Beetle | Spitter | Mole | Harvester;
 const MOTION_KEYS: ReadonlySet<string> = new Set(["x", "z", "angle", "height", "since", "slowed"]);
 
 /** What an enemy that only moved becomes, `aged` seconds on. The same sum on server and client, so they agree exactly. */
@@ -286,13 +292,18 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const crows = changes(before.farm.crows, after.farm.crows, byId);
   const beetles = changes(before.farm.beetles, after.farm.beetles, byId);
   const spitters = changes(before.farm.spitters, after.farm.spitters, byId);
-  const allBefore = [...before.farm.slugs, ...before.farm.crows, ...before.farm.beetles, ...before.farm.spitters];
-  const seconds = agedBy(allBefore, [...slugs.changed, ...crows.changed, ...beetles.changed, ...spitters.changed]);
+  const moles = changes(before.farm.moles, after.farm.moles, byId);
+  const harvesters = changes(before.farm.harvesters, after.farm.harvesters, byId);
+  const { farm: was } = before;
+  const allBefore = [...was.slugs, ...was.crows, ...was.beetles, ...was.spitters, ...was.moles, ...was.harvesters];
+  const seconds = agedBy(allBefore, [...slugs.changed, ...crows.changed, ...beetles.changed, ...spitters.changed, ...moles.changed, ...harvesters.changed]);
   const slugMoves = motions(before.farm.slugs, slugs.changed, seconds);
   const crowMoves = motions(before.farm.crows, crows.changed, seconds);
   const beetleMoves = motions(before.farm.beetles, beetles.changed, seconds);
   const spitterMoves = motions(before.farm.spitters, spitters.changed, seconds);
-  const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved].map(motionOf);
+  const moleMoves = motions(before.farm.moles, moles.changed, seconds);
+  const harvesterMoves = motions(before.farm.harvesters, harvesters.changed, seconds);
+  const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved, ...moleMoves.moved, ...harvesterMoves.moved].map(motionOf);
   const lobs = arrivals(before.farm.lobs, after.farm.lobs);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
@@ -315,6 +326,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(beetles.gone.length > 0 && { beetlesGone: beetles.gone }),
     ...(spitterMoves.whole.length > 0 && { spitters: spitterMoves.whole }),
     ...(spitters.gone.length > 0 && { spittersGone: spitters.gone }),
+    ...(moleMoves.whole.length > 0 && { moles: moleMoves.whole }),
+    ...(moles.gone.length > 0 && { molesGone: moles.gone }),
+    ...(harvesterMoves.whole.length > 0 && { harvesters: harvesterMoves.whole }),
+    ...(harvesters.gone.length > 0 && { harvestersGone: harvesters.gone }),
     ...(lobs.changed.length > 0 && { lobs: lobs.changed }),
     ...(lobs.gone.length > 0 && { lobsGone: lobs.gone }),
     ...(after.farm.patches !== before.farm.patches && { patches: after.farm.patches }),
@@ -375,6 +390,8 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
     beetles: merge(move(view.beetles, snapshot), snapshot.beetles, snapshot.beetlesGone, byId),
     spitters: merge(move(view.spitters, snapshot), snapshot.spitters, snapshot.spittersGone, byId),
+    moles: merge(move(view.moles, snapshot), snapshot.moles, snapshot.molesGone, byId),
+    harvesters: merge(move(view.harvesters, snapshot), snapshot.harvesters, snapshot.harvestersGone, byId),
     lobs: merge(older(view.lobs, passed), snapshot.lobs, snapshot.lobsGone, byId),
     patches: snapshot.patches ?? view.patches,
     players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),

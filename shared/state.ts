@@ -17,6 +17,7 @@ import {
   type DISHES,
   type GEAR,
   type LAND,
+  type LONERS,
   type PLAYER_SLOTS,
   KITCHEN,
   SPAWN_X,
@@ -417,7 +418,11 @@ export interface Lob {
 export type { EntranceId };
 
 /** Kinds of enemy, for the tables of poise, weak points and targets. */
-export type EnemyKind = "slug" | "crow" | "beetle" | "spitter";
+export type EnemyKind = "slug" | "crow" | "beetle" | "spitter" | "mole" | "harvester";
+/** Pests that are another kind with a flag: a harvester pest with a gold sack, and a slug that bursts. They are met, named and first beaten apart. */
+export type FlaggedKind = Extract<LonerId, "loaded" | "bloated">;
+/** The pests of phase 8, which come by themselves and are planned one by one. See loners.ts. */
+export type LonerId = keyof typeof LONERS;
 /** Where a hit landed: on a weak point, on armor, or anywhere else. */
 export type Spot = "weak" | "armor" | "plain";
 
@@ -433,7 +438,7 @@ export interface Patch extends Point {
 }
 
 /** What sort of attack a night is. */
-export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege";
+export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege" | "dig";
 
 /** Small groups with a point, from day 4 on. See docs/PHASE2.md section 6. */
 export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen";
@@ -445,6 +450,8 @@ export interface Squad {
   readonly beetles: number;
   readonly spitters: number;
   readonly crows: number;
+  /** Pests of phase 8 in it. Left out: none. */
+  readonly loners?: readonly LonerId[];
   /** Seconds it comes after the rest of its wave: it starts that much further out. */
   readonly late: number;
 }
@@ -461,6 +468,8 @@ export interface Wave {
   readonly after: number;
   /** Squads on top of the loose slugs and crows. Left out: none. */
   readonly squads?: readonly Squad[];
+  /** Pests of phase 8 that come by themselves with this wave. Left out: none. */
+  readonly loners?: readonly LonerId[];
   /** The night's elite comes with this wave. */
   readonly elite?: EliteId;
   /** The farm is too small to feed the queen twice, so she makes one pass only. */
@@ -600,7 +609,7 @@ export interface Farm {
   readonly finds: readonly Find[];
   readonly pickers: readonly Picker[];
   readonly slugs: readonly Slug[];
-  /** Slugs, beetles and spitters of tonight's waves that have not come yet, and crows. */
+  /** Everyone on the ground of tonight's waves that have not come yet, and crows. */
   readonly slugsToCome: number;
   readonly crows: readonly Crow[];
   readonly crowsToCome: number;

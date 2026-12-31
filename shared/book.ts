@@ -1,6 +1,6 @@
 // What the farm remembers: counters, firsts and bests. Every name in here stays in every save for good.
 import type { RareId } from "./looks";
-import type { BlueprintId, Buildable, CraftedWeapon, CropId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "./state";
+import type { BlueprintId, Buildable, CraftedWeapon, CropId, DishId, EliteId, EnemyKind, FlaggedKind, GearId, LandId, Quality, TechId } from "./state";
 import { BEST_NEWS, BOOK_PAGE, STARS } from "./tuning";
 
 /** A count for each kind met so far. A kind not met yet has no key, so a new kind adds a key and never a save field. */
@@ -48,7 +48,8 @@ export const COUNTERS = [
 
 /** Something that happened for the first time. Later phases add names, never fields. */
 export type FirstName =
-  | `beaten.${EnemyKind}`
+  /** A gold sack and a bloated slug are counted as what they are, a harvester pest and a slug, and have a first of their own. */
+  | `beaten.${EnemyKind | FlaggedKind}`
   | `elite.${EliteId}`
   | `served.${DishId}`
   | `picked.${Quality}`
