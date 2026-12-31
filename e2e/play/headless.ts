@@ -193,7 +193,7 @@ function handsOn(start: World, agent: Agent, tick: number) {
     danger: () => null,
     walkTo: () => Promise.resolve(false),
     choose: () => Promise.resolve(false),
-    checkBlocked: () => undefined,
+    checkBlocked: () => Promise.resolve(),
     aimedAt: () => null,
     click: (spot) => {
       const square = squareAt(spot);
