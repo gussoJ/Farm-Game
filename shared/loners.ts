@@ -2,7 +2,7 @@
 import type { FirstName } from "./book";
 import { nextRandom } from "./random";
 import type { Farm, LonerId, NightKind } from "./state";
-import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, TWO_LONERS_FROM_DAY } from "./tuning";
+import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, SQUAD_WORTH, TWO_LONERS_FROM_DAY } from "./tuning";
 
 /** Which of them the game has yet. */
 export type Comes = typeof COMES;
@@ -61,21 +61,36 @@ interface Placed {
   /** Loose slugs left in each wave. */
   readonly counts: readonly number[];
   readonly loners: readonly (readonly LonerId[])[];
+  /** The wave a snatch comes with, on a night of two harvester pests that has the slugs for its screen. Null: none does. */
+  readonly snatch: number | null;
 }
 
 /** Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. */
-function place({ counts, loners }: Placed, id: LonerId): Placed {
+function place(placed: Placed, id: LonerId): Placed {
+  const { counts, loners } = placed;
   const { worth } = LONERS[id];
   const fits = counts.flatMap((count, wave) => {
     const isFull = id === "mole" && (loners[wave] ?? []).filter((each) => each === "mole").length >= MOST_MOLES;
     return wave > 0 && count >= worth && !isFull ? [{ count, wave }] : [];
   });
   const [best] = fits.toSorted((a, b) => b.count - a.count);
-  if (!best) return { counts, loners };
+  if (!best) return placed;
   return {
+    ...placed,
     counts: counts.map((count, wave) => (wave === best.wave ? count - worth : count)),
     loners: loners.map((ids, wave) => (wave === best.wave ? [...ids, id] : ids)),
   };
+}
+
+const isPlainHarvester = (id: LonerId): boolean => id === "harvester";
+
+/** Two harvester pests come together as a snatch, in the last wave that has the slugs for one, and take its worth from it. The rest come by themselves. */
+function placeAll(counts: readonly number[], ids: readonly LonerId[]): Placed {
+  const none: Placed = { counts, loners: counts.map(() => []), snatch: null };
+  const snatch = counts.findLastIndex((count, wave) => wave > 0 && count >= SQUAD_WORTH.snatch);
+  if (ids.filter(isPlainHarvester).length < 2 || snatch < 0) return ids.reduce(place, none);
+  const left = counts.map((count, wave) => (wave === snatch ? count - SQUAD_WORTH.snatch : count));
+  return ids.filter((id) => !isPlainHarvester(id)).reduce(place, { ...none, counts: left, snatch });
 }
 
 /** Tonight's pests of phase 8, wave by wave, and the slugs each wave keeps once they have taken their worth: a night never grows. */
@@ -83,5 +98,5 @@ export function withLoners(farm: Planned, kind: NightKind, counts: readonly numb
   const slugs = counts.reduce((sum, count) => sum + count, 0);
   const moles = Math.max(1, Math.round((slugs * DIG_NIGHT.moles) / LONERS.mole.worth));
   const [ids, next] = kind === "dig" ? [Array.from({ length: moles }, () => "mole" as const), random] : drawLoners(farm, comes, random);
-  return { ...ids.reduce<Placed>(place, { counts, loners: counts.map(() => []) }), random: next };
+  return { ...placeAll(counts, ids), random: next };
 }

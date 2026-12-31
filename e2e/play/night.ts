@@ -92,11 +92,14 @@ function find(view: View, enemy: Enemy): Point | undefined {
 }
 
 /** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
-const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+const PRESSING: Readonly<Record<string, number>> = { take: 4.5, eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+
+/** What a harvester pest on the run counts for: hardly less than a thief at its crop, since it is gone within seconds. */
+const RUNNER = 3.8;
 
 /** Bigger is sooner: what is eating, stealing or lying open now, then spitters, then what goes for a player; nearer first. */
 function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number {
-  const base = PRESSING[enemy.act] ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
+  const base = PRESSING[enemy.act] ?? (enemy.kind === "harvester" ? RUNNER : enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
   return base / (1 + distance(enemy, me) / 12);
 }
 

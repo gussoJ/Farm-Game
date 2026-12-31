@@ -71,11 +71,11 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     { type: "bleeding", enemy, id: 9, seconds: 2, ...at },
     { type: "tagged", enemy, id: 9, by: 0, seconds: 2, ...at },
     { type: "stuck", slot: 0, enemy, id: 9, seconds: 1, ...at },
-  ]);
+  ]).concat({ type: "thrownOff", enemy: "harvester", id: 9, tile: 3 }, { type: "goldenSeed", crop: "carrot", ...at }, { type: "sackBurst", ...at });
   const DIG: GameEvent = { type: "nightKind", kind: "dig", from: ["north"] };
   const OLD: readonly GameEvent[] = [{ type: "killed", enemy: "slug", ...blow }, CLAP, BOUGHT_NEW, { type: "nightKind", kind: "raid", from: ["north"] }, PING];
 
-  test("hears of no blow to a pest it has no picture and no sound for, and of all the rest in its order", () => {
+  test("hears of no blow to a pest it has no picture and no sound for, nor of a golden seed, and of all the rest in its order", () => {
     const all = { tick: 4, events: [...OF_NEW_PESTS, DIG, ...OLD] };
 
     expect(forOlder(all, 17).events).toEqual(OLD);

@@ -25,20 +25,22 @@ function changeTile(farm: Farm, index: number, tile: Tile): Farm {
   return { ...farm, tiles: farm.tiles.map((each, at) => (at === index ? tile : each)) };
 }
 
-/** Seeds or compost on a tile. Seeds need a bare tile; compost goes on any tile once a day. */
+/** Seeds or compost on a tile. A golden seed of the crop goes before a plain one. Seeds need a bare tile; compost goes on any tile once a day. */
 export function sow(world: World, player: Player, index: number, what: Sowable): World {
   const tile = world.farm.tiles[index];
   if (!tile || !reachesTile(world.farm, player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
   // Mushrooms grow only in the woodland's beds, which tend themselves.
-  if (what === "mushroom" || tile.crop !== null || tile.guard !== null || farm.seeds[what] === 0 || !isSowable(farm, tile, index)) return world;
+  const isGolden = isCrop(what) && farm.goldenSeeds[what] > 0;
+  if (what === "mushroom" || tile.crop !== null || tile.guard !== null || (farm.seeds[what] === 0 && !isGolden) || !isSowable(farm, tile, index)) return world;
   const planted: Tile = isCrop(what)
-    ? { ...cleared(tile), crop: what }
+    ? { ...cleared(tile), crop: what, ...(isGolden && { golden: true }) }
     : { ...cleared(tile), guard: { kind: what, uses: DEFENSES[what].uses } };
+  const spent = isGolden ? { goldenSeeds: { ...farm.goldenSeeds, [what]: farm.goldenSeeds[what] - 1 } } : { seeds: { ...farm.seeds, [what]: farm.seeds[what] - 1 } };
   return {
     ...world,
-    farm: { ...changeTile(farm, index, planted), seeds: { ...farm.seeds, [what]: farm.seeds[what] - 1 } },
+    farm: { ...changeTile(farm, index, planted), ...spent },
     events: [...world.events, { type: "planted", slot: player.slot, tile: index }],
   };
 }

@@ -278,8 +278,8 @@ describe.each([
 ])("a farm saved %s by phase 17, version 9", (_when, saved) => {
   const farm = upgradeFarm(saved);
 
-  test("opens as version 10 with everything it had, and phase 8's lists empty", () => {
-    expect(farm).toEqual({ ...saved, version: 10, moles: [], harvesters: [] });
+  test("opens as version 10 with everything it had, phase 8's lists empty and no golden seeds", () => {
+    expect(farm).toEqual({ ...saved, version: 10, moles: [], harvesters: [], goldenSeeds: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 } });
   });
 
   test("plays on, and reads back as it is once saved again", () => {

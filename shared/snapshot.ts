@@ -52,6 +52,7 @@ type Header = Pick<
   | "raises"
   | "streak"
   | "seeds"
+  | "goldenSeeds"
   | "crops"
   | "byproducts"
   | "order"
@@ -153,10 +154,10 @@ export interface Snapshot {
 }
 
 function header(farm: Farm): Header {
-  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
+  const { day, phase, secondsLeft, money, raises, streak, seeds, goldenSeeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
   const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, chipped } = farm;
   return {
-    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, goldenSeeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
     ...{ fine, compost, branches, chipped, found: farm.found, stood: farm.stood },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
@@ -189,7 +190,7 @@ function slowChanges(before: Farm, after: Farm): Partial<Slow> {
 
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
-    ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
+    ...(["day", "phase", "money", "raises", "streak", "seeds", "goldenSeeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
     ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found", "stood"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),

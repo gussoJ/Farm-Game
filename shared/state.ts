@@ -146,6 +146,8 @@ export interface Tile {
   readonly soil: number;
   /** The crop last harvested here. Harvesting the same one again tires the soil. */
   readonly last: CropId | null;
+  /** Grown from a golden seed: it ripens golden, whatever its points. Left out: from a plain one. */
+  readonly golden?: boolean;
   /** The crop here went a night without water, so it misses the watering point. */
   readonly dry: boolean;
   /** Set when the crop ripens. Each day it is left after that costs one step. */
@@ -398,6 +400,8 @@ export interface Harvester extends Point, Afflicted {
   readonly loot: CropId | null;
   /** Came with a gold sack: it takes no crop and only crosses the farm. Left out: it did not. */
   readonly loaded?: boolean;
+  /** The way it makes for with its sack, across the farm. */
+  readonly to?: EntranceId;
 }
 
 /** Something thrown in an arc: a spitter's glob, or a clod from Old Ironback. It hurts where it lands. */
@@ -441,7 +445,7 @@ export interface Patch extends Point {
 export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege" | "dig";
 
 /** Small groups with a point, from day 4 on. See docs/PHASE2.md section 6. */
-export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen";
+export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen" | "snatch";
 
 export interface Squad {
   readonly kind: SquadKind;
@@ -575,6 +579,8 @@ export interface Farm {
   /** Full orders in a row since the last raise. */
   readonly streak: number;
   readonly seeds: SeedCounts;
+  /** Golden seeds of each crop, beside the plain ones: found, never bought, and planted first. */
+  readonly goldenSeeds: CropCounts;
   /** All crops in store, whatever their quality. */
   readonly crops: CropCounts;
   /** Of `crops`, how many are good or golden. */
@@ -913,17 +919,21 @@ export type GameEvent =
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
-  /** A player's hit, or boot, took an eating slug or a pecking crow off the crop on `tile`: thrown, its meal starting over, or dead. */
-  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
+  /** A player's hit, or boot, took an eating slug, a pecking crow or a harvester pest off the crop on `tile`: thrown, its meal starting over, or dead. */
+  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow" | "harvester"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }
   /** A crow dives from here at `tile`. */
   | ({ readonly type: "dived"; readonly id: number; readonly tile: number } & Point)
-  /** A crow pulled up the crop on `tile` and is carrying it off. */
-  | { readonly type: "stole"; readonly id: number; readonly tile: number; readonly crop: CropId }
-  /** A crow was shot while carrying a crop. The crop went into the farm's harvest. */
-  | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
-  /** A crow carried its crop off the farm. */
+  /** A crow or a harvester pest pulled up the crop on `tile` and is carrying it off. `thief`: left out for a crow. Named so that an older client, which knows no such enemy, still hears of it. */
+  | { readonly type: "stole"; readonly id: number; readonly tile: number; readonly crop: CropId; readonly thief?: "harvester" }
+  /** A crow was shot, or a harvester pest killed, while carrying a crop. The crop went into the farm's harvest. */
+  | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId; readonly thief?: "harvester" } & Point)
+  /** A harvester pest left a golden seed of `crop`. It is the farm's at once. */
+  | ({ readonly type: "goldenSeed"; readonly crop: CropId } & Point)
+  /** A gold sack was stopped and burst open here. What was in it follows as "gained". */
+  | ({ readonly type: "sackBurst" } & Point)
+  /** A crow or a harvester pest carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
   /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. `stood`: Last stand kept them on their feet. */
   | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number; readonly stood?: true } & Point)
@@ -1051,6 +1061,7 @@ export const NO_NEW_TURRETS = { mortarTurret: 0, boltThrower: 0, crowRattle: 0 }
 export const PHASE_8_START = {
   moles: [],
   harvesters: [],
+  goldenSeeds: NO_CROPS,
 } as const satisfies Partial<Farm>;
 /** Nothing bought with money yet. */
 export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };

@@ -1088,11 +1088,22 @@ export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
   [2, 3],
 ];
 /** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
-export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4, snatch: 8 } as const;
 // --- Pests with a point (phase 8) ---
 /** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
 export const MOLE = { hp: 50, radius: 0.55 } as const;
-export const HARVESTER = { hp: 35, radius: 0.5 } as const;
+export const HARVESTER = {
+  hp: 35,
+  radius: 0.5,
+  /** Meters per second, in and out: quicker than walking, slower than sprinting. With all the land a gold sack crosses in about 12 s. */
+  speed: 5,
+  /** Seconds it pulls at a crop before it is off with it. */
+  takeSeconds: 2,
+} as const;
+/** The chance that a harvester pest killed before it is gone leaves a golden seed. */
+export const GOLDEN_SEED_CHANCE = 0.1;
+/** Pieces a gold sack holds, of the material the farm has least of. */
+export const SACK_MATERIALS = 2;
 /** A bloated slug's health; its size is a slug's. */
 export const BLOATED = { hp: 20 } as const;
 /**
@@ -1117,11 +1128,13 @@ export const DIG_NIGHT = { fromDay: 22, moles: 0.5 } as const;
 export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
   mole: false,
   dig: false,
-  harvester: false,
-  loaded: false,
+  harvester: true,
+  loaded: true,
   bloated: false,
 };
 
+/** Seconds the harvester pests of a snatch stand in the trees while its slugs crawl ahead. */
+export const SNATCH_LATE = 8;
 /** Seconds the pack of a bait comes after its beetle. */
 export const BAIT_LATE = 4;
 

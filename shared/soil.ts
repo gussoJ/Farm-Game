@@ -48,7 +48,8 @@ export function ripen(tiles: readonly Tile[], tile: number, random: number, bees
   const here = tiles[tile] ?? EMPTY_TILE;
   const [surpriseRoll, afterSurprise] = nextRandom(random);
   const [kindRoll, afterKind] = nextRandom(afterSurprise);
-  const surprise = surpriseRoll < 1 / SURPRISE_ODDS ? (SURPRISES[Math.floor(kindRoll * SURPRISES.length)] ?? null) : null;
+  const rolled = surpriseRoll < 1 / SURPRISE_ODDS ? (SURPRISES[Math.floor(kindRoll * SURPRISES.length)] ?? null) : null;
+  const surprise = here.golden ? "golden" : rolled;
   const points = qualityPoints(tiles, tile, bees);
   const [goldenRoll, next] = nextRandom(afterKind);
   // Far plots are harder to defend, so their luck is better.
