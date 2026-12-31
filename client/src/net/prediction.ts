@@ -134,7 +134,10 @@ export function createPrediction(start: Player, startedAt: number) {
       const began = starts.get(server.moveSeq);
       plans = plans.filter(({ seq }) => seq > server.moveSeq);
       base = server;
-      baseAt = began === undefined ? now : began + server.moveTicks * TICK_MS;
+      // Its word is never from our future. From rest the server starts a move on the tick before the one it arrived in, on a quick
+      // connection before the key was pressed here: the move then began that much sooner, or every later word would jump ahead too.
+      baseAt = began === undefined ? now : Math.min(now, began + server.moveTicks * TICK_MS);
+      if (began !== undefined) starts.set(server.moveSeq, baseAt - server.moveTicks * TICK_MS);
       starts = new Map([...starts].filter(([seq, at]) => seq >= server.moveSeq || now - at < MEMORY_MS));
       const after = draw(now, solids).drawn;
       const dx = before.x - after.x;

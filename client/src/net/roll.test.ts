@@ -24,6 +24,21 @@ describe("a predicted dodge", () => {
     expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 6);
   });
 
+  // From rest the server starts a move on the tick before the one it arrived in, which on such a connection is before the key was pressed here.
+  test.each([10, 20, 30, 40])("on a connection quicker than a tick, with the server's tick %i ms after the key: its first word moves what is drawn, and no later word does", (offset) => {
+    const { corrections, server, path } = play([[100, "roll"]], 1500, { delay: even(1), offset });
+
+    expect(corrections.filter((meters) => meters > 1e-6).length).toBeLessThanOrEqual(1);
+    expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 6);
+  });
+
+  test("the same when walking off from rest", () => {
+    const { corrections, server, path } = play([[100, RIGHT], [700, STOP]], 1500, { delay: even(1), offset: 10 });
+
+    expect(corrections.filter((meters) => meters > 1e-6).length).toBeLessThanOrEqual(1);
+    expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 6);
+  });
+
   test("moves on the very next frame", () => {
     const { path } = play([[0, "roll"]], 60, { delay: even(150) });
 
