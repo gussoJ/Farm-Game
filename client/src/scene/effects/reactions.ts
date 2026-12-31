@@ -60,6 +60,8 @@ const THROW_SPEED = 2.6;
 /** Speed of a marigold's smell toward a slug, in meters per second. */
 const SCENT_SPEED = 1.6;
 const HIT_PUSH = 1.4;
+/** How fast the arms of a crossfire's cross shoot out, in meters per second, and how high over the ground. */
+const CROSS = { speed: 6, height: 0.9 } as const;
 const KILL_PUSH = 1.8;
 
 export interface Surroundings {
@@ -129,7 +131,16 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     }
   }
 
+  /** Two weapons met on this pest: a cross of light over it, the same for both players. */
+  function cross(spot: Point): void {
+    for (const quarter of [1, 3, 5, 7]) {
+      const angle = (quarter * Math.PI) / 4;
+      glowing.emit(GLOWING.cross, above(spot, CROSS.height), push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(CROSS.speed));
+    }
+  }
+
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
+    if (event.crossed) cross(event);
     const killed = event.type === "killed";
     // What armor does not stop on a beetle or a spitter is drawn in combat.ts, chips and number: here it would show a second number.
     if (!killed && !event.armored && (event.enemy === "beetle" || event.enemy === "spitter")) return;
@@ -375,6 +386,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         break;
       case "found":
         found(event);
+        break;
+      // It flies into the pocket of whoever has it now.
+      case "pocketed":
+        flights.add("mushroom", event.slot, above(event, SOIL));
         break;
       case "gained":
         glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));

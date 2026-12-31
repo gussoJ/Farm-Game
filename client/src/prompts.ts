@@ -5,13 +5,14 @@ import { reviveTime } from "../../shared/combat";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { boardsOf, hasCropsFor } from "../../shared/kitchen";
 import { canBuyLand } from "../../shared/land";
+import { canUse } from "../../shared/mushrooms";
 import { bodyIn } from "../../shared/skills";
 import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, type Find, fullHp, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
 import { pumpkinWalls, wallsFor } from "../../shared/tech";
-import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, SIGN_REACH, WELL, WORKBENCH } from "../../shared/tuning";
+import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, MUSHROOMS, SIGN_REACH, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_IDS } from "../../shared/world";
 import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, LAND_NAMES, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
@@ -97,8 +98,10 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
     }
     case "find": {
       const find = view.finds.find((each) => each.id === use.id);
-      return tap(find ? findWords(find) : "Pick it up");
+      return tap(find ? findWords(find, player.hp < bodyIn(view).hp) : "Pick it up");
     }
+    case "eat":
+      return tap(`Eat a mushroom, ${FINDS.heal} health`);
     case "mend":
       return { ...tap("Mend the wall with a branch"), left: view.branches };
     case "clear": {
@@ -125,9 +128,9 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
 /** The kind the heap takes: the one there is most of, as the rule picks it. */
 const mostPlentiful = ({ byproducts }: View): CropId => CROP_IDS.reduce((most, each) => (byproducts[each] > byproducts[most] ? each : most));
 
-/** What lies there, and what it gives: "Mushrooms, 25 health". */
-function findWords({ kind, crop }: Find): string {
-  if (kind === "mushrooms") return `Mushrooms, ${FINDS.heal} health`;
+/** What lies there, and what it gives: "Mushrooms, 25 health". Someone in full health keeps them for later. */
+function findWords({ kind, crop }: Find, isHurt: boolean): string {
+  if (kind === "mushrooms") return isHurt ? `Mushrooms, ${FINDS.heal} health` : "Take the mushrooms along";
   return kind === "crate" ? `Lost crate, ${FINDS.crateSeeds} ${CROP_NAMES[crop].one} seeds` : "Branch, mends a wall";
 }
 
@@ -155,6 +158,9 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
       return tileCenter(use.tile);
     case "find":
       return view.finds.find((each) => each.id === use.id);
+    // Out of the own pocket.
+    case "eat":
+      return undefined;
     case "chop":
       return nearest(player, boardsOf(view));
     case "cook":
@@ -163,6 +169,12 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "deliver":
       return KITCHEN.crate;
   }
+}
+
+/** Mushrooms at the feet of someone who has no room for them and does not need them. */
+function explainMushrooms(view: View, player: Player): Prompt | null {
+  const isFull = view.finds.some((find) => find.kind === "mushrooms" && distance(player, find) <= FINDS.reach) && !canUse(worldOf(view).farm, player);
+  return isFull ? hint(`You carry ${MUSHROOMS.most} mushrooms already`) : null;
 }
 
 /** Asks the real rule what one seed would change. */
@@ -191,7 +203,7 @@ function explain(view: View, player: Player, dish: DishId): Prompt | null {
   if (player.carrying) return null;
   if (canShopAt(view, player)) return { ...tap("Open the shop"), at: KITCHEN.crate };
   if (canReadBoard(view, player)) return { ...tap("Read the notice board"), at: BOARD_AT };
-  if (!isAtBoard(view, player)) return landSign(view, player) ?? explainWall(view, player);
+  if (!isAtBoard(view, player)) return landSign(view, player) ?? explainMushrooms(view, player) ?? explainWall(view, player);
   if (view.players.some((other) => other.slot !== player.slot && other.chopping)) return hint("The cutting board is in use");
   return hasCropsFor(view.crops, dish) ? null : hint(`${DISH_NAMES[dish]} needs ${ingredients(dish)}`);
 }
@@ -210,9 +222,9 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
 
 const CHORES: ReadonlySet<Interaction["kind"]> = new Set(["harvest", "refill", "compost", "uproot", "find"]);
 
-/** Farm work that can wait. In a fight its sign would only be in the way; mushrooms heal, so they are no chore. */
-function isChore(view: View, use: Interaction): boolean {
-  if (use.kind === "find") return view.finds.find((each) => each.id === use.id)?.kind !== "mushrooms";
+/** Farm work that can wait. In a fight its sign would only be in the way; mushrooms heal, so for someone hurt they are no chore. */
+function isChore(view: View, { hp }: Player, use: Interaction): boolean {
+  if (use.kind === "find") return view.finds.find((each) => each.id === use.id)?.kind !== "mushrooms" || hp >= bodyIn(view).hp;
   return CHORES.has(use.kind);
 }
 
@@ -225,7 +237,7 @@ export function promptFor(view: View, player: Player, tile: number | null, dish:
   }
   if (view.phase === "morning" || view.players.length < 2) return null;
   const use = interactionFor(worldOf(view), player, tile, dish);
-  if (use && isChore(view, use) && isInAFight(view, player)) return null;
+  if (use && isChore(view, player, use) && isInAFight(view, player)) return null;
   if (use) {
     const at = placeOf(view, player, use);
     return { ...describe(view, player, use), ...(at && { at: { x: at.x, z: at.z } }) };

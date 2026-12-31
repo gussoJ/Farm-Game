@@ -91,6 +91,12 @@ export const COMBAT_SOUNDS = named({
     voices: 4,
     source: [...chime(2350, 0, 0.12, 1), { wave: "noise", fall: 0.02, gain: 0.5, filter: { type: "high", at: 4000 } }],
   },
+  crossed: {
+    note: "Two weapons at once on one pest: tick-tock on two wooden bars, a fifth apart, quick as a high five. On top of the hit.",
+    level: -27,
+    voices: 1,
+    source: [...chime(784, 0, 0.1, 0.8), ...chime(1175, 0.07, 0.22, 1), { wave: "noise", at: 0.07, fall: 0.02, gain: 0.35, filter: { type: "high", at: 3500 } }],
+  },
   weakHit: {
     note: "A juicy crunch with a bright bell on top: right in the weak spot.",
     level: -24,

@@ -251,6 +251,22 @@
   background: var(--danger);
   box-shadow: 2px 0 0 var(--enamel-deep);
 }
+/* Mushrooms carried: beside the bar, so the bar stays in the middle. */
+#pocket {
+  position: absolute;
+  bottom: -6px;
+  left: calc(50% + var(--bar) * 0.5 + 34px);
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+#pocket.shown {
+  display: flex;
+}
+#pocket img {
+  width: 30px;
+  height: 30px;
+}
 /* A thin line under the health, only while running or dodging has used some up. */
 #stamina {
   width: calc((var(--bar) - 16px) * var(--long, 1));

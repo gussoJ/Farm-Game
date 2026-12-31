@@ -4,6 +4,7 @@ import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
 import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
 import type { TurretMake } from "../../../shared/turrets";
+import { isThrown } from "../../../shared/mushrooms";
 import { isDrop } from "../../../shared/rare";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { takings } from "../../../shared/stealing";
@@ -120,6 +121,8 @@ export interface Frame {
   /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
   readonly thorns?: readonly Thorn[];
   readonly finds?: readonly Find[];
+  /** This player can pocket another mushroom, so a thrown one is worth walking to. */
+  readonly hasRoom?: boolean;
   readonly compost?: number;
   /** The land the farm owns. Missing means only the home farm. */
   readonly land?: Owned;
@@ -128,6 +131,8 @@ export interface Frame {
   readonly clearing?: Farm["clearing"];
 }
 
+/** A thrown mushroom this close gets its line, in meters: the partner sees where it came down. */
+const THROWN_NEAR = 7;
 /** Seconds between swings at the weeds of a tile being cleared. */
 const SWING_SECONDS = 0.42;
 /** Seconds from the start of a dodge that loads the weapon until it glints: the dodge, and the moment the hands take to come back to it. */
@@ -208,6 +213,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
     scent: (from, to) => {
       effects.scent(from, to);
+    },
+    landed: (at) => {
+      effects.scuff(at, "scuff");
     },
   });
   let grown: { tiles: readonly Tile[]; thorns: readonly Thorn[] } = { tiles: [], thorns: [] };
@@ -398,6 +406,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         aloft.toss(event.id);
         if (event.enemy === "slug") slugs.toss(event.id);
         break;
+      case "tossed":
+        garden.tossed(event, event.to);
+        farmers[event.slot].gesture("Interact");
+        break;
       case "gained":
         // A turret's kill was earned by no one, so it goes to whoever stands nearest.
         farm4.gained(event.material, event, event.slot ?? nearest(event, lastActors)?.slot ?? self ?? 0);
@@ -519,7 +531,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
 
   /** What the interact key would use, or a click would pick up, as something to draw a line around. */
-  function outlined(target: Pointing["target"], build: Pointing["build"]): Outlined | null {
+  function outlined({ target, build, finds = [], hasRoom, focus }: Pick<Frame, "target" | "build" | "finds" | "hasRoom" | "focus">): Outlined | null {
     if (build?.click === "pickUp") return structures.outlineAt(build.square);
     switch (target?.kind) {
       case "chop":
@@ -535,8 +547,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         return field.ripeAt(target.tile);
       case "craft":
         return workbench.outline;
-      default:
-        return null;
+      case "find": {
+        const find = finds.find((each) => each.id === target.id);
+        return find ? garden.outlineAt(find) : null;
+      }
+      default: {
+        // A thrown mushroom needs no key, so its line says that walking there is enough.
+        const thrown = hasRoom ? nearest(focus, finds.filter(isThrown)) : undefined;
+        return thrown && distance(focus, thrown) < THROWN_NEAR ? garden.outlineAt(thrown) : null;
+      }
     }
   }
 
@@ -796,7 +815,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         },
         seconds,
       );
-      glow.update(outlined(frame.target, frame.build), seconds);
+      glow.update(outlined(frame), seconds);
       const partner = frame.actors.find(({ slot }) => slot !== frame.self) ?? null;
       stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },

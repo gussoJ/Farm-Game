@@ -276,3 +276,24 @@ describe("phase 4's new things, one at a time, each when it first matters", () =
     expect(lessonIn({ type: "madeGadget", slot: 0, gadget: "glueTrap" }, 0)).toBe("gadget");
   });
 });
+
+test("the first mushroom in a pocket teaches the throw, by day or night, and throwing one is having learned it", () => {
+  const learned = everything(["toss"]);
+
+  expect(lesson({ learned, farm: { pocket: 1 } })).toMatchObject({ lesson: "toss", key: "G" });
+  expect(lesson({ learned, farm: { pocket: 1, phase: "night" } })).toMatchObject({ lesson: "toss" });
+  expect(lesson({ learned })).toBeNull();
+  expect(lessonIn({ type: "tossed", slot: 0, x: 0, z: 0, to: { x: 4, z: 0 } }, 0)).toBe("toss");
+});
+
+test("crossfire is told once there is a second weapon and night is near, and landing one is having learned it", () => {
+  const learned = everything(["crossfire"]);
+  const weapons = { crossbow: 1, mortar: 0, blunderbuss: 0 };
+  const hit = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 9, poise: 18, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  expect(lesson({ learned, farm: { weapons, phase: "dusk" } })).toMatchObject({ lesson: "crossfire", key: "3" });
+  expect(lesson({ learned, farm: { weapons } })).toBeNull();
+  expect(lesson({ learned, farm: { phase: "night" } })).toBeNull();
+  expect(lessonIn({ ...hit, crossed: true }, 0)).toBe("crossfire");
+  expect(lessonIn(hit, 0)).toBeNull();
+});

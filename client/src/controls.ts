@@ -151,6 +151,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
   let takeWanted = false;
   let rollWanted = false;
   let pingWanted = false;
+  let tossWanted = false;
   /** The button went down to build, so holding it lays a row. Not after picking up, or that would put it right back. */
   let laying = false;
   /** Where the button last went down to build. */
@@ -248,6 +249,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
     else if (event.code === "KeyQ" && craft && known) chosenRecipe = nextRecipe(craft, known);
     else if (event.code === "KeyQ") chosenDish = nextDish(dish);
     if (event.code === "KeyF") pingWanted = true;
+    if (event.code === "KeyG") tossWanted = true;
     if (event.code === "Space" && !isOnButton(event)) {
       event.preventDefault();
       rollWanted = true;
@@ -398,6 +400,9 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const spot = (self.hp > 0 && marked) || at;
       if (pingWanted) send({ type: "ping", x: spot.x, z: spot.z });
       pingWanted = false;
+      const toss: Action = { type: "toss", angle: angle ?? self.angle };
+      if (tossWanted && wouldWork(view, self, toss)) send(toss);
+      tossWanted = false;
 
       // An empty packet plants nothing, so take the next one that has something in it.
       if (stockOf(crop, view) === 0) crop = nextCrop(crop, view);

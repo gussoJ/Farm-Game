@@ -29,6 +29,7 @@ import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointe
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
+import { createPocket } from "./pocket";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf, shopNotice } from "./shop";
@@ -265,6 +266,7 @@ function createStamina(signal: AbortSignal) {
 function createBottom(options: Options) {
   const drawHealth = createBar("#health");
   const drawStamina = createStamina(options.signal);
+  const drawPocket = createPocket();
   const drawTray = createTray(options);
   const hud = element("#hud", HTMLElement);
   const health = element("#health", HTMLElement);
@@ -274,6 +276,7 @@ function createBottom(options: Options) {
     health.classList.toggle("stand", standsReady(state.view, state.self.slot));
     hud.classList.toggle("hurting", isLow(state.self.hp, most.hp));
     drawStamina(state.self, most.stamina);
+    drawPocket(state.view.pocket);
     drawTray(state);
   };
 }

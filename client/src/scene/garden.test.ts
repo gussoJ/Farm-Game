@@ -16,7 +16,7 @@ function aTriangle(): BufferGeometry {
   return geometry;
 }
 const models = { prop: aTriangle } as unknown as Models;
-const quiet = { steam: () => undefined, glint: () => undefined, scent: () => undefined };
+const quiet = { steam: () => undefined, glint: () => undefined, scent: () => undefined, landed: () => undefined };
 
 const bushes = (count: number): readonly Thorn[] => Array.from({ length: count }, (_, square) => ({ id: square + 1, square, grown: DEFENSES.thornbush.days, uses: PRICKS }));
 const guards: readonly Tile[] = Array.from({ length: TILE_COUNT }, () => ({ ...EMPTY_TILE, grown: DEFENSES.puffball.days, guard: { kind: "puffball", uses: 1 } }));
@@ -82,4 +82,19 @@ test("forty pies at once are all drawn: a full crate, the stoves and both pairs 
   for (let pie = 0; pie < 40; pie += 1) items.draw("DishPie", new Matrix4().setPosition(pie, 0, 0));
   const drawn = items.group.children.reduce((sum, each) => sum + ("isBatchedMesh" in each ? shownIn(each as BatchedMesh).length : "isInstancedMesh" in each ? (each as InstancedMesh).count : 0), 0);
   expect(drawn).toBe(40);
+});
+
+test("a thrown mushroom is drawn on its way and gets its line only once it lies there", () => {
+  const garden = createGarden(models, quiet);
+  const thrown: Find = { id: 9, kind: "mushrooms", crop: "carrot", x: 4, z: 8, lands: 50 };
+  const state: GardenState = { tiles: [], thorns: [], finds: [thrown], compost: 0, enemies: [] };
+  garden.tossed({ x: 0, z: 8 }, thrown);
+
+  garden.update(state, 0.1);
+  expect(standsAt(shownIn(garden.mesh), thrown)).toBe(false);
+  expect(garden.outlineAt(thrown)).toBeNull();
+
+  garden.update(state, 1);
+  expect(standsAt(shownIn(garden.mesh), thrown)).toBe(true);
+  expect(garden.outlineAt(thrown)).not.toBeNull();
 });

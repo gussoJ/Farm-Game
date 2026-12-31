@@ -7,7 +7,7 @@ import { type DefenseId, distance, type EliteId, type EnemyKind as Kind, type Fl
 import { inStock } from "../../../shared/structures";
 import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { canMakeGadget, owedChoices } from "../../../shared/workshop";
+import { canMakeGadget, CRAFTED, owedChoices } from "../../../shared/workshop";
 import { LAND_IDS } from "../../../shared/world";
 import { BUILD_NAMES, DISH_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
 import { GADGETS, suggestRecipe, underWay } from "../recipe";
@@ -15,7 +15,7 @@ import { stovesOf } from "./showing";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
-export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget"] as const;
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget", "toss", "crossfire"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
 /** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
@@ -38,7 +38,7 @@ export interface LessonContext {
  */
 const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
-export const TELLING: readonly Lesson[] = ["guards", "materials", "land", "gadget"];
+export const TELLING: readonly Lesson[] = ["guards", "materials", "land", "gadget", "toss", "crossfire"];
 
 /** Closer than this, an enemy is worth dodging, in meters. */
 const DODGE_CLOSE = 3;
@@ -53,7 +53,7 @@ function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolea
 
 /** With a hungry enemy this close, only the fight is worth a lesson. */
 const FIGHT_NEAR = 8;
-const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build"];
+const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build", "toss", "crossfire"];
 const IN_A_FIGHT: readonly Lesson[] = ["revive", "dodge", "shoot"];
 
 /** Enemies still after something: all but slugs and crows that have eaten and are leaving. */
@@ -116,6 +116,11 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   // Taught once the van has paid for the whole order, when there is nothing left to wait for.
   bell: (view, self) => (vanIsHere(view) && isOrderMet(view) && !self.ready ? line("bell", "N", "Ready for night. Or ring the bell", spot(WELL)) : null),
   ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
+  toss: (view) => (view.pocket > 0 ? line("toss", "G", "Throw a mushroom to your partner") : null),
+  crossfire(view) {
+    const hasTwo = CRAFTED.some((weapon) => view.weapons[weapon] > 0);
+    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "3", "Two different weapons stun a pest sooner") : null;
+  },
   finds(view, self) {
     const find = nearest(self, view.finds);
     return view.phase === "day" && find ? line("finds", "E", "Something lies here today", spot(find)) : null;
@@ -147,7 +152,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
 };
 
 /** Urgent ones first, then the story of day 1. The vote for night last, so it never cuts short what is left to learn today. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "guards", "land", "clear", "materials", "gadget", "bell"];
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "toss", "crossfire", "finds", "guards", "land", "clear", "materials", "gadget", "bell"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
@@ -175,6 +180,8 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   rolled: "dodge",
   pinged: "ping",
   found: "finds",
+  pocketed: "finds",
+  tossed: "toss",
   clearedTile: "clear",
   madeGadget: "gadget",
 };
@@ -187,6 +194,7 @@ export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   if (event.type === "boughtLand") return "land";
   if (event.type === "boughtBlueprint" || event.type === "boughtGear") return "materials";
   if (event.type === "bellRung") return "bell";
+  if (event.type === "hit" && event.crossed) return event.slot === self ? "crossfire" : null;
   // `slot` is the one who got up, so the other one did the helping.
   if (event.type === "revived") return event.slot === self ? null : "revive";
   return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;

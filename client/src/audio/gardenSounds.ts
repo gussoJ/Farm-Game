@@ -79,6 +79,20 @@ export const GARDEN_SOUNDS = named({
     level: -26,
     source: [{ wave: "noise", fall: 0.05, gain: 0.5, filter: { type: "low", at: 1400 }, scatter: { count: 3, over: 0.2 } }, ...note(392, 0.1, 0.4, 0.6), ...note(494, 0.16, 0.4, 0.6), ...note(587, 0.22, 0.5, 0.6)],
   },
+  pocketed: {
+    note: "A mushroom slipped into a pocket: a small round pluck and the rub of cloth.",
+    level: -30,
+    source: [{ wave: "sine", pitch: [260, 520], fall: 0.09, gain: 0.9 }, { wave: "noise", at: 0.05, attack: 0.02, fall: 0.09, gain: 0.35, filter: { type: "band", at: [1800, 900], q: 0.8 } }, ...note(659, 0.08, 0.16, 0.35)],
+  },
+  tossed: {
+    note: "A mushroom thrown underarm: a soft whup of air, and half a second later it plops down in the grass.",
+    level: -30,
+    source: [
+      { wave: "noise", attack: 0.04, hold: 0.03, fall: 0.16, gain: 0.7, filter: { type: "band", at: [420, 1300, 700], q: 1 } },
+      { wave: "sine", pitch: [180, 90], at: 0.5, fall: 0.09, gain: 0.8 },
+      { wave: "noise", at: 0.5, fall: 0.06, gain: 0.5, filter: { type: "low", at: 1100 } },
+    ],
+  },
   foundCrate: {
     note: "A lost crate pried open: a creak, a clack, seeds rattling.",
     level: -30,
