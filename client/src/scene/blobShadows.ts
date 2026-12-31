@@ -3,8 +3,9 @@ import type { Point } from "../../../shared/state";
 import { NIGHT_MAX_CROWS, NIGHT_MAX_SLUGS, PLAYER_SLOTS } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
 import { isOnField } from "./ground";
+import { roomFor } from "./room";
 
-/** Crows have two each, and some are still on their way out. The rest is for tomatoes in the air. */
+/** Room at first: crows have two each, and some are still on their way out. The rest is for tomatoes in the air. A pool that is full doubles. */
 const CAPACITY = NIGHT_MAX_SLUGS + PLAYER_SLOTS.length + NIGHT_MAX_CROWS * 4 + 12;
 const DARKNESS = 0.5;
 /** Just above the grass, and above the furrows on the field, in meters. */
@@ -33,7 +34,7 @@ export function createBlobShadows() {
       mesh.count = 0;
     },
     put(spot: Point, size: number): void {
-      if (mesh.count >= CAPACITY) return;
+      roomFor(mesh, mesh.count);
       matrix.makeScale(size, 1, size).setPosition(spot.x, isOnField(spot, 0) ? ON_SOIL : ON_GRASS, spot.z);
       mesh.setMatrixAt(mesh.count, matrix);
       mesh.count += 1;

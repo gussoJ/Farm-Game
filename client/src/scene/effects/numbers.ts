@@ -13,6 +13,7 @@ import {
 } from "three";
 import { PALETTE } from "../../art/palette";
 
+/** Numbers there is room for at first. With every one of them up the pool doubles. */
 const CAPACITY = 24;
 const MAX_DIGITS = 3;
 const LIFE_SECONDS = 0.75;
@@ -100,8 +101,9 @@ export function createNumbers(landing: (pest: number) => Vector3 | null) {
   geometry.setIndex(quad.getIndex());
   geometry.setAttribute("position", quad.getAttribute("position"));
   geometry.setAttribute("uv", quad.getAttribute("uv"));
-  const spot = new InstancedBufferAttribute(new Float32Array(CAPACITY * MAX_DIGITS * 4), 4).setUsage(DynamicDrawUsage);
-  const glyph = new InstancedBufferAttribute(new Float32Array(CAPACITY * MAX_DIGITS * 4), 4).setUsage(DynamicDrawUsage);
+  const digitsOf = (room: number) => new InstancedBufferAttribute(new Float32Array(room * MAX_DIGITS * 4), 4).setUsage(DynamicDrawUsage);
+  let spot = digitsOf(CAPACITY);
+  let glyph = digitsOf(CAPACITY);
   geometry.setAttribute("spot", spot);
   geometry.setAttribute("glyph", glyph);
   geometry.instanceCount = 0;
@@ -121,8 +123,20 @@ export function createNumbers(landing: (pest: number) => Vector3 | null) {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 10;
-  const pool = Array.from({ length: CAPACITY }, (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS, pest: null }));
-  let next = 0;
+  const blank = (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS, pest: null });
+  const pool = Array.from({ length: CAPACITY }, blank);
+
+  /** A number that is over. With all of them still up there are twice as many, so a new one never takes one away. */
+  function unused(): Shown | undefined {
+    const free = pool.find((shown) => shown.age >= LIFE_SECONDS);
+    if (free) return free;
+    const more = Array.from({ length: pool.length }, blank);
+    pool.push(...more);
+    // Every frame writes the digits afresh, so the new room needs none of the old.
+    geometry.setAttribute("spot", (spot = digitsOf(pool.length)));
+    geometry.setAttribute("glyph", (glyph = digitsOf(pool.length)));
+    return more[0];
+  }
 
   function place({ at, value, strong, size: scale, age }: Shown, first: number): number {
     const t = age / LIFE_SECONDS;
@@ -142,8 +156,7 @@ export function createNumbers(landing: (pest: number) => Vector3 | null) {
     mesh,
     /** Shows a whole number from 0 to 999. `strong` is gold, for the final blow or a weak point; `size` makes it bigger still. */
     add(value: number, at: Vector3, strong: boolean, size = 1, pest: number | null = null): void {
-      const shown = pool[next];
-      next = (next + 1) % CAPACITY;
+      const shown = unused();
       if (!shown) return;
       scatter(shown.at, at);
       Object.assign(shown, { value: Math.min(999, Math.round(value)), strong, size, age: 0, pest });
