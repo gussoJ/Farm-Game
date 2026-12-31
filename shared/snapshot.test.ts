@@ -5,7 +5,7 @@ import { squareAt, tileCenter } from "./field";
 import { encode } from "./protocol";
 import { stepWorld } from "./simulation";
 import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
-import { applySnapshot, diff, type View, viewOf } from "./snapshot";
+import { applySnapshot, diff, viewOf } from "./snapshot";
 import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
@@ -18,7 +18,7 @@ const start: World = {
 };
 
 /** What a client has, without the clock it runs itself and the turrets' waits it is never told. */
-const shown = (view: View) => ({ ...view, tick: 0, secondsLeft: 0, structures: view.structures.map((each) => ({ ...each, cooldown: 0 })) });
+const shown = (view: ReturnType<typeof viewOf>) => ({ ...view, tick: 0, secondsLeft: 0, structures: view.structures.map((each) => ({ ...each, cooldown: 0 })) });
 /** Everything a client can see. */
 const visible = (world: World) => shown(viewOf(world, 0));
 
