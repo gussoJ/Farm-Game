@@ -6,6 +6,7 @@ import { squareAt, squareCenter, tileCenter } from "./field";
 import { EMPTY_TREE, type KnackId, KNACKS, type RankId, type Tree } from "./skills";
 import { hurtPlayers } from "./past";
 import { endNight } from "./phases";
+import { diff, viewOf } from "./snapshot";
 import { countTick } from "./stars";
 import { type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, type Player, seatFarm, type Slot, type Slug, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aSpitter, aStructure, playerIn, QUIET_NIGHT, run, testWorld } from "./testWorld";
@@ -210,6 +211,15 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
       expect(saved.events).toMatchObject([{ type: "hurt", slot, stood: true }]);
       expect(own(down).hp).toBe(0);
       expect(hits(down)).toEqual(["hurt", "downed"]);
+    });
+
+    test("both players are told at once that it is used up, so the health bar can say whether it still waits", () => {
+      const before = standing(30);
+      const saved = struck(before, 55);
+
+      expect(viewOf(before, 1).stood).toEqual([]);
+      expect(diff(before, saved, 2)?.header?.stood).toEqual([slot]);
+      expect(diff(saved, { ...saved, events: [] }, 3)?.header).toBeUndefined();
     });
 
     test("a hit that takes less than the last health is any other hit and does not use it up", () => {
