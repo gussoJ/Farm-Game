@@ -136,9 +136,11 @@ describe("the build that is coming", () => {
     expect(near?.gives).toContain("of a dodge");
   });
 
-  test("names a weight's weapons for a first leaning and for Gunner, and not again for a devotion, whose leaning has named them", () => {
+  test("names a weight's weapons when it is the first to speak of them, and not again when the build of today has", () => {
     expect(comingSays(tree({ grit: 4, heavyHand: 3 }))?.gives).toContain("Heavy weapons are the Tomato Mortar and the Pumpkin Blunderbuss.");
-    expect(comingSays(tree({ grit: 4, heavyHand: 4, quickHands: 4, steady: 3 }))?.gives).toContain("Heavy weapons are");
+    // Gunner comes to someone who leans to aim only: nothing has named the heavy weapons yet.
+    expect(comingSays(tree({ quickHands: 4, steady: 4, grit: 4, heavyHand: 3 }))?.gives).toContain("Heavy weapons are");
+    expect(comingSays(tree({ grit: 4, heavyHand: 4, quickHands: 4, steady: 3 }))?.gives).not.toContain("weapons are");
     expect(comingSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }))?.gives).not.toContain("weapons are");
   });
 });

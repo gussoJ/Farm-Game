@@ -123,8 +123,15 @@ const weighing = (weight: "light" | "heavy", hasToy: boolean): string => {
 
 const isCost = (field: string, value: number): boolean => (field === "thrown" ? value > 1 : field === "regain" ? value < 1 : value < 0);
 
-/** The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. `hasToy` is null where the weights need no naming. */
-function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean | null): { readonly gives: string; readonly costs: string } {
+/** The weights these rows and hybrids speak of, each with its weapons by name. */
+function weightsOf(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean): readonly string[] {
+  const isLight = rows.some((row) => row.lightDamage !== undefined);
+  const isHeavy = rows.some((row) => row.heavyDamage !== undefined) || hybrids.includes("gunner");
+  return [...(isLight ? [weighing("light", hasToy)] : []), ...(isHeavy ? [weighing("heavy", hasToy)] : [])];
+}
+
+/** The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. `said` are the weights named already, beside these words. */
+function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean, said: readonly string[] = []): { readonly gives: string; readonly costs: string } {
   const thrown = rows.reduce((share, row) => share * (row.thrown ?? 1), 1);
   const merged: Row = { ...rows.reduce((all, row) => ({ ...all, ...row }), {}), ...(rows.some((row) => row.thrown) && { thrown }) };
   const lines = (Object.keys(ROW_SAYS) as (keyof Row)[]).flatMap((field) => {
@@ -132,7 +139,7 @@ function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolea
     return value === undefined || (field === "thrown" && value === 1) ? [] : [{ says: ROW_SAYS[field](value), isCost: isCost(field, value) }];
   });
   const of = (cost: boolean): readonly string[] => lines.filter((line) => line.isCost === cost).map(({ says }) => says);
-  const weights = hasToy === null ? [] : [...(merged.lightDamage === undefined ? [] : [weighing("light", hasToy)]), ...(merged.heavyDamage !== undefined || hybrids.includes("gunner") ? [weighing("heavy", hasToy)] : [])];
+  const weights = weightsOf(rows, hybrids, hasToy).filter((each) => !said.includes(each));
   return { gives: sentences([...of(false), ...hybrids.map((id) => HYBRID_SAYS[id]), ...weights]), costs: sentences(of(true)) };
 }
 
@@ -164,7 +171,7 @@ export function comingSays(tree: Tree, hasToy = false): { readonly title: string
   });
   const names = [(isDevotion ? DEVOTION_NAMES : LEANING_NAMES)[branch], ...hybrids.map((id) => HYBRID_NAMES[id])];
   const row = isDevotion ? { devoted: [branch], leaning: [] } : { devoted: [], leaning: [branch] };
-  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids, isDevotion ? null : hasToy) };
+  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids, hasToy, weightsOf(rowsOf(met), met.hybrids, hasToy)) };
 }
 
 /** What a tree makes of the farmer's body, under their picture. */
