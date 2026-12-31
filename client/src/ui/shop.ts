@@ -8,6 +8,7 @@ import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATER
 import { SOLD_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
+import type { Notice } from "./notices";
 import { nextInShop } from "./reach";
 import { createTabs } from "./tabs";
 import { createWares, FARM_HOLDERS, type WareOptions } from "./wares";
@@ -83,6 +84,24 @@ export const PICTURES: Readonly<Record<TechId, string>> = {
 const TURRET_TECH: ReadonlySet<TechId> = new Set(Object.values(TURRET_ITEMS));
 /** The farm shelf's rows from the top: the turrets first, since a farm keeps buying those, and what it buys once last. */
 export const SHELF: readonly TechId[] = [...TURRET_TECH, "sprinkler", "bigCan", "quickStove"];
+
+/** The kinds first sold today. None on day 1, when all there is is new, and never one the server does not count. */
+const newKinds = ({ day, tech }: Pick<View, "day" | "tech">): readonly TechId[] => SHELF.filter((id) => id in tech && day > 1 && soldFrom(id) === day);
+
+/** What the shop says on the morning a kind is first sold. Null on every other day. */
+export function newInShop(view: Pick<View, "day" | "tech">): string | null {
+  const names = newKinds(view).map((id) => `the ${TECH_NAMES[id].toLowerCase()}`);
+  return names.length > 0 ? `New in the shop: ${names.join(" and ")}.` : null;
+}
+
+/** The same line as the notice board keeps it that day, with what the kind is for and what it cannot do under it. */
+export function shopNotice(view: Pick<View, "day" | "tech">): Notice | null {
+  const title = newInShop(view);
+  return title === null ? null : { title, detail: newKinds(view).flatMap(aboutOf).join(" "), day: view.day, phase: "morning" };
+}
+
+/** The picture for that line: the first new kind's own. */
+export const newPicture = (view: Pick<View, "day" | "tech">): string | null => newKinds(view).map((id) => iconOf(PICTURES[id]))[0] ?? null;
 
 /** The kinds the shop does not sell yet, each with the day it comes, the soonest first. One the server does not count never comes. */
 export function comingKinds(view: Pick<View, "day" | "tech">): readonly { readonly tech: TechId; readonly day: number }[] {

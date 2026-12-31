@@ -3,12 +3,14 @@ import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../..
 import { type RareId, RARES } from "../../../shared/looks";
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
 import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
+import { TURRET_ITEMS, type TurretItem } from "../../../shared/turrets";
 import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
 import { MATERIAL_OF } from "../../../shared/workshop";
 import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, RARE_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
 import { capital, ELITE_ICONS, times } from "./bookWords";
 import { BLUEPRINT_DOES, GEAR_DOES } from "./does";
 import { MEETINGS } from "./lessons";
+import { aboutOf, PICTURES } from "./shop";
 
 /** How many things not met yet each list shows as shapes. */
 export const NEXT_SHOWN = 3;
@@ -91,8 +93,15 @@ function gearPage(id: GearId, book: Book): Page {
   return { icon: `${GEAR[id].slot}-${id}`, name: GEAR_NAMES[id], lines: [GEAR_DOES[id], since(book, `gear.${id}`)] };
 }
 
+/** A kind of turret: its one job, what it leaves open, and how many the pair has set down. */
+function turretPage(id: TurretItem, book: Book): Page {
+  const built = book.built[id] ?? 0;
+  return { icon: PICTURES[id], name: TECH_NAMES[id], lines: [...aboutOf(id), built > 0 ? `${built} built` : "None built yet", since(book, `tech.${id}`)] };
+}
+
 /** The kinds of row the book has pages for. The table lists more, which other pages of later phases show. */
 const PAGES = {
+  tech: turretPage,
   pest: pestPage,
   elite: elitePage,
   crop: cropPage,
@@ -104,7 +113,14 @@ export type PageKind = keyof typeof PAGES;
 
 /** The book's three tabs, by the middle of their buttons' ids. */
 export type BookTab = "farm" | "pests" | "field";
-const TAB_OF: Readonly<Record<PageKind, BookTab>> = { pest: "pests", elite: "pests", crop: "field", dish: "field", blueprint: "field", gear: "field" };
+const TAB_OF: Readonly<Record<PageKind, BookTab>> = { pest: "pests", elite: "pests", crop: "field", dish: "field", tech: "field", blueprint: "field", gear: "field" };
+
+/** A row's own name in the rules: what follows its kind and the dot. */
+const nameOf = ({ id, kind }: Row): string => id.slice(kind.length + 1);
+
+const TURRETS: ReadonlySet<string> = new Set(Object.values(TURRET_ITEMS));
+/** Of what the farm shelf sells only the turrets have pages: each kind has one job, and its page says which. */
+const hasPage = (row: Row): boolean => row.kind in PAGES && (row.kind !== "tech" || TURRETS.has(nameOf(row)));
 
 /** The day either player first had the Pink Wobbler. It is no row of the unlock table, because nothing dates it. */
 const RARE_FIRST = "weapon.wobbler" satisfies FirstName;
@@ -131,7 +147,7 @@ export function rareThings({ firsts }: Pick<Book, "firsts">): readonly Entry[] {
 
 /** The firsts that bring a page to the book, each with the tab its page stands on. A first for anything else is no news in it. */
 export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map<string, BookTab>([
-  ...UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [[first, TAB_OF[kind as PageKind]] as const] : [])),
+  ...UNLOCKS.flatMap((row) => (hasPage(row) && row.first ? [[row.first, TAB_OF[row.kind as PageKind]] as const] : [])),
   [RARE_FIRST, "field"],
   ...RARES.map((id) => [`found.${id}`, "field"] as const),
 ]);
@@ -157,9 +173,6 @@ export function openedBy(first: FirstName): string {
   return `Opened by ${OPENERS[kind as keyof typeof OPENERS](name)}`;
 }
 
-/** A row's own name in the rules: what follows its kind and the dot. */
-const nameOf = ({ id, kind }: Row): string => id.slice(kind.length + 1);
-
 function entryOf(row: Row, book: Book, met: boolean): Entry {
   // The table's own tests hold each row's name to the rules, so it is taken at its word here.
   const page = (PAGES[row.kind as PageKind] as (name: never, book: Book) => Page)(nameOf(row) as never, book);
@@ -169,7 +182,7 @@ function entryOf(row: Row, book: Book, met: boolean): Entry {
 
 /** Everything of these kinds the pair has met, in the table's order, then the next few it has not, the soonest first. */
 export function entriesOf(kinds: readonly PageKind[], book: Book, day: number, rows: readonly Row[] = UNLOCKS, next = NEXT_SHOWN): readonly Entry[] {
-  const listed = rows.filter(({ kind }) => (kinds as readonly string[]).includes(kind));
+  const listed = rows.filter((row) => (kinds as readonly string[]).includes(row.kind) && hasPage(row));
   const met = listed.filter((row) => isMet(row, book, day));
   const unmet = listed.filter((row) => !met.includes(row));
   // Of things that can be met from the same day, one of each kind comes before a second of any, so the shapes differ.

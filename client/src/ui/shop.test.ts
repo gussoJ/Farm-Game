@@ -4,7 +4,7 @@ import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { MORTAR_TURRET, TECH } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
-import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, upgradeFor } from "./shop";
+import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
   const list = [
@@ -104,6 +104,27 @@ describe("a farm upgrade", () => {
     expect(comingKinds(viewWith({ day: 10 }))).toEqual([{ tech: "mortarTurret", day: 11 }, { tech: "boltThrower", day: 14 }, { tech: "crowRattle", day: 18 }]);
     expect(comingKinds(viewWith({ day: 14 }))).toEqual([{ tech: "crowRattle", day: 18 }]);
     expect(comingKinds(viewWith({ day: 18 }))).toEqual([]);
+  });
+
+  test("on the morning a kind is first sold the shop names it, and on no other morning", () => {
+    expect([11, 14, 18].map((day) => newInShop(viewWith({ day })))).toEqual(["New in the shop: the mortar turret.", "New in the shop: the bolt thrower.", "New in the shop: the crow rattle."]);
+    expect([1, 10, 12, 15, 19].map((day) => newInShop(viewWith({ day })))).toEqual([null, null, null, null, null]);
+  });
+
+  test("the notice board keeps that line for the day, with what the kind is for and what it cannot do", () => {
+    expect(shopNotice(viewWith({ day: 14, phase: "day" }))).toEqual({
+      title: "New in the shop: the bolt thrower.",
+      detail: "Shoots beetles and spitters through armor. Cannot aim at slugs or crows.",
+      day: 14,
+      phase: "morning",
+    });
+    expect(shopNotice(viewWith({ day: 15 }))).toBeNull();
+  });
+
+  test("a server one release behind brings no news of a kind it does not count", () => {
+    const { boltThrower: _, ...older } = none;
+
+    expect(newInShop({ ...viewWith({ day: 14 }), tech: older as Farm["tech"] })).toBeNull();
   });
 
   test("a server one release behind has no shape for a kind it does not count", () => {

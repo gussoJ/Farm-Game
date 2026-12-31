@@ -938,6 +938,10 @@
   height: 36px;
   object-fit: contain;
 }
+/* On the morning a new kind is first sold, that news has the tip's place: a third notice would take a row from the shelf it is about. */
+#notices:has(#shop-new:not([hidden])) #morning-tip {
+  display: none;
+}
 /* The morning's one tip is the longest of the notices, so it takes the most of a row it shares. */
 #notices #morning-tip {
   flex: 3 1 18rem;

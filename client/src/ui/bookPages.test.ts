@@ -95,6 +95,42 @@ describe("what the book shows of things not met", () => {
   });
 });
 
+describe("a kind of turret's page in the book", () => {
+  test("says what it is for, what it cannot do, how many were built and since when it is the farm's", () => {
+    const owned = entriesOf(["tech"], book({ firsts: { "tech.mortarTurret": 12 }, built: { mortarTurret: 3, turret: 9 } }), 12);
+
+    expect(named(owned, "Mortar Turret")).toEqual({
+      icon: "mortarTurret",
+      name: "Mortar Turret",
+      lines: ["Shells a pack of 3 or more.", "Cannot hit crows, or anything within 3 m.", "3 built", "Yours since day 12"],
+      stamp: null,
+      opened: null,
+    });
+    expect(existsSync("client/public/assets/icons/mortarTurret.png")).toBe(true);
+  });
+
+  test("says so while none of a kind bought has been set down", () => {
+    const owned = entriesOf(["tech"], book({ firsts: { "tech.crowRattle": 18 } }), 18);
+
+    expect(named(owned, "Crow Rattle")?.lines.slice(2)).toEqual(["None built yet", "Yours since day 18"]);
+  });
+
+  test("is there for each of the four kinds, each a shape until its first is bought, and is news on Field and kitchen", () => {
+    const all = entriesOf(["tech"], book({ firsts: { "tech.turret": 5, "tech.mortarTurret": 11, "tech.boltThrower": 14, "tech.crowRattle": 18 } }), 18);
+
+    expect(all.map(({ name }) => name)).toEqual(["Scarecrow Turret", "Mortar Turret", "Bolt Thrower", "Crow Rattle"]);
+    expect(entriesOf(["tech"], book({}), 1).map(({ icon, name }) => [icon, name])).toEqual([["turret", null], ["mortarTurret", null], ["boltThrower", null]]);
+    expect(PAGE_FIRSTS.get("tech.boltThrower")).toBe("field");
+  });
+
+  test("is not there for the can, the stove or the sprinkler: the shop's row says all there is to them", () => {
+    const owned = entriesOf(["tech"], book({ firsts: { "tech.bigCan": 2, "tech.quickStove": 3, "tech.sprinkler": 4 } }), 5);
+
+    expect(owned.filter(({ name }) => name !== null)).toEqual([]);
+    expect(["tech.bigCan", "tech.quickStove", "tech.sprinkler"].map((first) => PAGE_FIRSTS.has(first))).toEqual([false, false, false]);
+  });
+});
+
 describe("the thing that only drops", () => {
   test("is a grey shape from the first day, and no row of the unlock table", () => {
     expect(rareEntry(book({}))).toEqual({ icon: "wobbler", name: null, lines: [], stamp: null, opened: null });
