@@ -1,10 +1,10 @@
 // The first numbers of docs/PHASE17.md, section 5: nights nobody fights, on the farm of heldFarm.ts. By itself this file plays
-// a few nights to see that the measuring holds together. All of it, the plan's ten seeds for each round with plain walls and walls of 155,
+// a few nights, to see that the measuring holds together and that the nights the target rests on stand. All of it, the plan's ten seeds for each round with plain walls and walls of 155,
 // written to a file as a table:
 //   HELD_TABLE=held.txt npx vitest run shared/heldNights.test.ts
 // HELD_ROUNDS=15,16 and HELD_SEEDS=30 ask for other rounds and more seeds.
 import { writeFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { settledAtDusk, watchedFarm } from "./heldFarm";
 import { duskOf, type HeldNight, heldNight } from "./heldNight";
 import { waysOf } from "./nights";
@@ -26,6 +26,37 @@ test("a watched night on the plan's farm is counted whole, and is the same night
   expect(night.lost).toBeLessThanOrEqual(60);
   expect(night.held).toBe(night.fieldStar && night.downed.length === 0);
   expect(watched(21, 4)).toEqual(night);
+});
+
+/** Section 5's target: of ten ordinary nights none is held at round 17 and at least this many at round 21. */
+const HELD_LATE = 4;
+/**
+ * The one night held at round 17. Its swarm brings five crows, one fewer than the Field star forgives on 60 crops, and three to five
+ * scarecrow turrets alone stop every slug. No price, no round of sale and no number of the new kinds changes that, and a swarm has no bold slugs.
+ */
+const HELD_EARLY = 8;
+const heldOf = (round: number, seeds: readonly number[], wallHp: number): readonly number[] => seeds.filter((seed) => watched(round, seed, wallHp).held);
+
+describe.each(WALLS)("with walls of %i health", (wallHp) => {
+  // The nights that count toward the target, so the suite need not play all ten. If one falls, the whole ten below decide.
+  test("the four nights that a farm of round 21 holds are not held at round 17, but for one", { timeout: 300_000 }, () => {
+    const held = [4, 7, 8, 9];
+
+    expect(heldOf(21, held, wallHp)).toEqual(held);
+    expect(heldOf(17, held.filter((seed) => seed !== HELD_EARLY), wallHp)).toEqual([]);
+  });
+
+  // Missed by one night. Marked as failing, not loosened, so the day it is met this test says so.
+  test.fails("no night is held at round 17", { timeout: 120_000 }, () => {
+    expect(heldOf(17, [HELD_EARLY], wallHp)).toEqual([]);
+  });
+
+  test.runIf(TABLE)("of the plan's ten nights one is held at round 17 and at least four at round 21", { timeout: 1_800_000 }, () => {
+    const ten = Array.from({ length: 10 }, (_, index) => index + 1);
+
+    expect(heldOf(17, ten, wallHp)).toEqual([HELD_EARLY]);
+    expect(heldOf(21, ten, wallHp).length).toBeGreaterThanOrEqual(HELD_LATE);
+  });
 });
 
 /** One line for a night, and one for all of a round. */
