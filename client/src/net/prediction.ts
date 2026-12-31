@@ -146,9 +146,11 @@ export function createPrediction(start: Player, startedAt: number) {
       // Its word is never from our future. From rest the server starts a move on the tick before the one it arrived in, on a quick
       // connection before the key was pressed here: the move then began that much sooner, or every later word would jump ahead too.
       // Nor is it from before we pressed what it holds back: after standing still the server is behind for good, and without this
-      // every move would be sent for a moment it has yet to reach, and wait there.
+      // every move would be sent for a moment it has yet to reach, and wait there. Less than a tick is only its timer running late.
+      const dated = began === undefined ? now : began + server.moveTicks * TICK_MS;
       const heard = plans.findLast(({ seq }) => server.queued.some((each) => each.seq === seq))?.pressedAt ?? -Infinity;
-      baseAt = began === undefined ? now : Math.min(now, Math.max(heard - server.phase * TICK_MS, began + server.moveTicks * TICK_MS));
+      const earliest = heard - server.phase * TICK_MS;
+      baseAt = Math.min(now, earliest - dated > TICK_MS ? earliest : dated);
       if (began !== undefined) starts.set(server.moveSeq, baseAt - server.moveTicks * TICK_MS);
       starts = new Map([...starts].filter(([seq, at]) => seq >= server.moveSeq || now - at < MEMORY_MS));
       const after = draw(now, solids).drawn;
