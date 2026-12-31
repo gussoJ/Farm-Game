@@ -743,6 +743,13 @@ export const POISE = {
   /** Damage a staggered enemy takes, as a multiple. */
   staggeredDamage: 1.5,
 } as const;
+/** A second, different weapon on the same pest: that hit takes more poise. Never more damage. */
+export const CROSSFIRE = {
+  /** Seconds after one weapon's hit within which another weapon's counts. */
+  seconds: 1,
+  /** Poise the second weapon's hit takes, as a multiple. */
+  poise: 2,
+} as const;
 /** Damage on a weak point, as a multiple. */
 export const WEAK_DAMAGE = 2;
 /** E next to a staggered enemy. */

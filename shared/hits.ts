@@ -3,7 +3,7 @@ import { tileAt } from "./field";
 import { isUp } from "./moles";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Harvester, mapChanged, type Mole, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, BLUEPRINT_EFFECTS, CROSSFIRE, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
 import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
@@ -67,6 +67,7 @@ interface Weighed {
   readonly damage: number;
   readonly poise: number;
   readonly spot: Spot;
+  readonly crossed: boolean;
 }
 
 /** Where a blow lands. Armor that stops nothing of it is no armor, and under a beetle's armor it is soft. */
@@ -83,14 +84,21 @@ function buildShare({ gun: { shares }, away }: Blow, { slowed }: Poised): number
   return 1 + shares.always + reach + (slowed > 0 ? shares.slowed : 0);
 }
 
+/** Whether this blow is the second of two different weapons in a short while, on something that has poise to lose. */
+function isCrossed({ secondsLeft }: Farm, kind: EnemyKind, { hitWith, staggered }: Poised, { weapon }: Gun): boolean {
+  const canStagger = POISE.most[kind] > 0 && (staggered ?? 0) === 0;
+  return canStagger && weapon !== undefined && hitWith !== undefined && hitWith.weapon !== weapon && secondsLeft >= hitWith.until;
+}
+
 /** The damage and poise one blow takes off this enemy. */
 function weigh(farm: Farm, kind: EnemyKind, enemy: Poised, blow: Blow): Weighed {
   const { gun } = blow;
   const spot = spotOf(kind, enemy, blow);
   const staggered = (enemy.staggered ?? 0) > 0 ? (gun.staggered ?? POISE.staggeredDamage) : 1;
+  const crossed = isCrossed(farm, kind, enemy, gun);
   // A weak point doubles the damage, not the poise; armor takes off both. A build never changes poise.
-  const poise = (gun.poise ?? 0) * (spot === "armor" ? (gun.armored ?? 1) : 1);
-  return { damage: gun.damage * buildShare(blow, enemy) * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
+  const poise = (gun.poise ?? 0) * (spot === "armor" ? (gun.armored ?? 1) : 1) * (crossed ? CROSSFIRE.poise : 1);
+  return { damage: gun.damage * buildShare(blow, enemy) * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot, crossed };
 }
 
 /** Poise after a blow, and whether it just staggered. Within `staggersWithin` of the shooter, any hit staggers at once. */
@@ -122,6 +130,8 @@ export interface Struck {
   readonly armored: boolean;
   /** It went whole through armor that stops other shots. Left out: it did not. */
   readonly through?: boolean;
+  /** The second of two different weapons in a short while. Left out: it was not. */
+  readonly crossed?: boolean;
 }
 
 /** Bolts push harder than seeds. A grumpy turret's shot shoves as far as it says, and a hit that knows its place as far as that says. */
@@ -155,8 +165,8 @@ export function provoked<T extends { readonly foe: Slot | null; readonly foeUnti
 }
 
 function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh(farm, "slug", slug, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const { damage, poise, spot, crossed } = weigh(farm, "slug", slug, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(crossed && { crossed }) };
   const hp = slug.hp - damage;
   // Turrets alone cannot keep a slug from its meal: only a player's hit throws it off and undoes what it ate.
   const isThief = slug.act === "eat" && blow.slot !== null;
@@ -188,8 +198,8 @@ function scare(crow: Crow): Crow {
 }
 
 function strikeCrow(farm: Farm, crow: Crow, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh(farm, "crow", crow, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const { damage, poise, spot, crossed } = weigh(farm, "crow", crow, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(crossed && { crossed }) };
   const dropped = drop(farm, crow);
   const hp = crow.hp - damage;
   const crows = dropped.farm.crows;
@@ -211,9 +221,9 @@ const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen
 
 /** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
 function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh(farm, "beetle", beetle, blow);
+  const { damage, poise, spot, crossed } = weigh(farm, "beetle", beetle, blow);
   const isThrough = spot === "plain" && beetleSpot(beetle, blow.angle) === "armor";
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(isThrough && { through: true }) };
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(isThrough && { through: true }), ...(crossed && { crossed }) };
   const hp = beetle.hp - damage;
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
   const moved = provoked(farm, { ...beetle, hp, slowed: Math.max(beetle.slowed, blow.gun.slowSeconds) }, blow.slot);
@@ -224,8 +234,8 @@ function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
 
 /** A spitter is knocked back like a slug, and a bolt or burst while it swells stops its spit. */
 function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
-  const { damage, poise, spot } = weigh(farm, "spitter", spitter, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const { damage, poise, spot, crossed } = weigh(farm, "spitter", spitter, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(crossed && { crossed }) };
   const hp = spitter.hp - damage;
   if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
   const { x, z } = knockedTo(farm, spitter, blow.angle, knockOf(blow));
@@ -239,8 +249,8 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 
 /** A hit that throws, slows and shakes, and no more. `next` is null once it is dead. */
 function takeHit<T extends Poised>(farm: Farm, kind: EnemyKind, enemy: T, blow: Blow): Omit<Struck, "farm"> & { readonly next: T | null } {
-  const { damage, poise, spot } = weigh(farm, kind, enemy, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const { damage, poise, spot, crossed } = weigh(farm, kind, enemy, blow);
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(crossed && { crossed }) };
   const hp = enemy.hp - damage;
   if (hp <= 0) return { next: null, events: [], damage: enemy.hp, ...marks };
   const { x, z } = knockedTo(farm, enemy, blow.angle, knockOf(blow));
@@ -263,9 +273,16 @@ function strikeHarvester(farm: Farm, harvester: Harvester, blow: Blow): Struck {
 
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
-  const struck = wounded(strikeOne(farm, id, blow), id, blow);
+  const struck = hitWith(wounded(strikeOne(farm, id, blow), id, blow), id, blow);
   // Materials come from skill: a turret's kill leaves none, whatever it hit.
   return struck.weak && blow.slot !== null ? withMaterial(farm, struck, id, blow.slot) : struck;
+}
+
+/** The enemy remembers which weapon hit it last, for the next one's crossfire. */
+function hitWith(struck: Struck, id: number, { gun: { weapon } }: Blow): Struck {
+  if (weapon === undefined) return struck;
+  const until = struck.farm.secondsLeft - CROSSFIRE.seconds;
+  return { ...struck, farm: withEnemy(struck.farm, id, (enemy) => ({ ...enemy, hitWith: { weapon, until } })) };
 }
 
 /** The farm with the enemy `id` changed, whatever kind it is. */

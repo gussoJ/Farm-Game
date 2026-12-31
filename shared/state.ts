@@ -229,6 +229,8 @@ export interface Afflicted {
   readonly marked?: Wound;
   /** A sticky shell by `by` clings to it and bursts at `until`. */
   readonly sticky?: Wound;
+  /** The weapon a player hit it with last. Another one while `farm.secondsLeft` is still at `until` or above is crossfire. */
+  readonly hitWith?: { readonly weapon: Weapon; readonly until: number };
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -716,6 +718,8 @@ export interface Player extends Point {
 
 /** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
 export interface Gun {
+  /** The player's weapon it is, for crossfire. Left out: a turret, a plant or a shove, which take no part in it. */
+  readonly weapon?: Weapon;
   readonly damage: number;
   /** Seconds between shots. */
   readonly cooldown: number;
@@ -887,6 +891,8 @@ export type GameEvent =
       readonly armored: boolean;
       /** It went whole through armor that stops other shots: pieces of shell fly. */
       readonly through?: boolean;
+      /** The second of two different weapons inside CROSSFIRE.seconds: it took double poise. */
+      readonly crossed?: boolean;
       /** Where a Brawler's kick threw it. */
       readonly to?: Point;
     } & Point)
