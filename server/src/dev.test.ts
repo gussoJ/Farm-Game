@@ -4,8 +4,8 @@ import { RARES } from "../../shared/looks";
 import { pointsOf } from "../../shared/skills";
 import { newFarm } from "../../shared/state";
 import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
-import { isTileOpen } from "../../shared/world";
-import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
+import { EVERY_LAND, isBuildableGround, isTileOpen } from "../../shared/world";
+import { fortified, gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
 
 describe("a sure drop, for trying it out", () => {
   const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
@@ -93,5 +93,32 @@ describe("a farm started on a later day", () => {
     const farm = gearedFor(newFarm(1), 30);
 
     expect(farm.tiles.every((tile, index) => tile.crop !== "carrot" || isTileOpen(index, farm.land))).toBe(true);
+  });
+});
+
+describe("the farm that is measured, with far more built on it than a pair has today", () => {
+  const farm = fortified(newFarm(1), 80);
+  const count = (kind: string) => farm.structures.filter((each) => each.kind === kind).length;
+
+  it("is a round 21 farm with all land, 80 crops, 200 walls, 300 grown thornbushes and the turrets asked for, none left in stock", () => {
+    expect([farm.day, farm.land]).toEqual([21, EVERY_LAND]);
+    expect(farm.tiles.filter((tile) => tile.crop).length).toBe(80);
+    expect([count("turret"), count("wall"), farm.thorns.length, farm.tech.turret]).toEqual([80, 200, 300, 80]);
+    expect(farm.thorns.every((thorn) => thorn.grown > 0 && thorn.uses > 0)).toBe(true);
+    expect(fortified(newFarm(1), 20).structures).toHaveLength(220);
+  });
+
+  it("stands each thing on ground of its own that can be built on, under an id of its own that the next thing built will not take", () => {
+    const squares = [...farm.structures, ...farm.thorns].map(({ square }) => square);
+    const ids = [...farm.structures, ...farm.thorns].map(({ id }) => id);
+
+    expect(new Set(squares).size).toBe(580);
+    expect(squares.every((square) => isBuildableGround(square, false, 0, farm.land))).toBe(true);
+    expect(new Set(ids).size).toBe(580);
+    expect(farm.nextId).toBeGreaterThan(Math.max(...ids));
+  });
+
+  it("is the same farm every time, so one measurement can be held against another", () => {
+    expect(fortified(newFarm(1), 80)).toEqual(farm);
   });
 });
