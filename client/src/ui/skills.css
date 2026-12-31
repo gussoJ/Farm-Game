@@ -453,9 +453,27 @@
   padding: 10px 6px 8px;
   background: var(--enamel);
 }
+/*
+ * A name and two lines, always: a foot that grew with its words moved the tree under a resting pointer, which then read the next
+ * skill, whose shorter words moved it back, on every frame. Rarer, longer words rise over the page's edge and push nothing.
+ */
 #skill-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(1.35rem + 2.7em);
   font-weight: 600;
   line-height: 1.35;
+}
+#skill-card > * {
+  flex: none;
+  /* What rises over the cream page must still be read. */
+  background: var(--enamel);
+}
+/* Takes up what room is left, so that short words stand at the top. */
+#skill-card::after {
+  content: "";
+  flex: 1;
 }
 #skill-card strong {
   display: block;
@@ -617,6 +635,8 @@
   }
   #skill-card {
     grid-column: 1 / -1;
+    /* With the whole width to itself, one line holds nearly every card. */
+    height: calc(1.35rem + 1.35em);
   }
   #skill-price {
     max-width: none;
