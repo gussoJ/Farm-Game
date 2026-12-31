@@ -21,6 +21,9 @@ const SPRING_AIM = -Math.PI / 2;
 /** "fire" and "cease" press and let go of the trigger, which the client's prediction never hears of. "shot" taps it, and the client shows its own recoil at once, as the game does. */
 export type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift" | "fire" | "cease" | "shot"];
 
+/** Ticks the server plays at once at most after standing still, as MOST_CATCH_UP in server/src/farm.ts. */
+const MOST_CATCH_UP = 5;
+
 export interface Options {
   readonly from?: Point;
   /** One-way delay of each message, so the connection can be uneven. Messages still arrive in order. */
@@ -31,11 +34,13 @@ export interface Options {
   readonly start?: Partial<Player>;
   /** When an enemy's attack lands on the player, in milliseconds. */
   readonly hitAt?: number;
+  /** When the server itself stands still, and for how long, in milliseconds. */
+  readonly stall?: { readonly at: number; readonly ms: number };
   readonly farm?: Partial<Farm>;
 }
 
 /** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt, farm = {} }: Options) {
+export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt, stall, farm = {} }: Options) {
   let server: World = testWorld({ farm: { structures, ...farm }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
   const inbox: { at: number; action: Action }[] = [];
   const outbox: { at: number; player: Player }[] = [];
@@ -52,6 +57,8 @@ export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay
   const path: { at: number; drawn: Point; alone: Point; stamina: number }[] = [];
   /** How far each word of the server moved what was drawn, in meters. */
   const corrections: number[] = [];
+  /** Every word of the server, and when the client heard it. */
+  const words: { at: number; player: Player }[] = [];
   const pending = [...keys];
   let nextTick = offset;
   for (let now = 0; now < totalMs; now += FRAME_MS) {
@@ -82,23 +89,29 @@ export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay
         else each.press(key, now);
       }
     }
-    for (; nextTick <= now; nextTick += TICK_MS) {
+    const isStalled = stall !== undefined && now >= stall.at && now < stall.at + stall.ms;
+    const due = Math.floor((now - nextTick) / TICK_MS) + 1;
+    // Past what it plays at once, the server's clock starts over and that time is lost.
+    if (!isStalled && due > MOST_CATCH_UP) nextTick += (due - MOST_CATCH_UP) * TICK_MS;
+    for (; !isStalled && nextTick <= now; nextTick += TICK_MS) {
       for (const { action } of inbox.splice(0, inbox.filter(({ at }) => at <= nextTick).length)) server = applyAction(server, 0, action);
       server = run(server, 1 / TICK_HZ);
       if (hitAt !== undefined && nextTick >= hitAt && nextTick < hitAt + TICK_MS) {
         server = hurtPlayers(server, [{ ...playerIn(server, 0), radius: 1, damage: 10, by: 1, angle: 0 }]);
       }
       count += 1;
-      outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
+      const sent = stall ? now : nextTick;
+      outbox.push({ at: Math.max(sent + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
     for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) {
       walker.reconcile(player, now);
       corrections.push(walker.largestCorrection());
+      words.push({ at: now, player });
     }
     const { state, drawn } = walker.frame(now, solids);
     path.push({ at: now, drawn, alone: alone.frame(now, solids).drawn, stamina: state.stamina });
   }
-  return { path, corrections, server: playerIn(server, 0), events: server.events, rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
+  return { path, corrections, words, server: playerIn(server, 0), events: server.events, rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
 }
 
 export const even = (ms: number) => () => ms;
