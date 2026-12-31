@@ -37,8 +37,8 @@ const ROOM: Readonly<Record<Kind, number>> = {
   // One model for each of the other makes, on the base they share: a draw each, and none while a farm has none.
   ...{ [MAKE_PARTS.mortar]: MACHINES, [MAKE_PARTS.bolt]: MACHINES, [MAKE_PARTS.rattle]: MACHINES },
 };
-/** The slime that stopped a turret, in a spitter's green. */
-const SLIME = new Color(0x9ccc5a);
+/** The slime that stopped a turret: the glue's yellow turned to a spitter's green. */
+const SLIME = new Color(0.64, 1.07, 1.1);
 
 /** One thing that stands, or is shrinking away. */
 interface Thing {

@@ -90,6 +90,12 @@ test("a turret that was stopped hangs forward under the slime for as long as the
   run(0.5);
   expect(lean()).toBeLessThan(0.05);
   expect(goo).toEqual([]);
+
+  // Stopped by a beetle's blow, it hangs the same, with no slime on it.
+  structures.turret(0)?.jam(false);
+  run(1);
+  expect(lean()).toBeGreaterThan(0.25);
+  expect(goo).toEqual([]);
 });
 
 test("a rattle that claps whirls round its post, twice and quickly, and comes to rest pointing at the crow it turned", () => {

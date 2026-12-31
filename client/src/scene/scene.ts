@@ -166,6 +166,8 @@ const SHOTS: Readonly<Record<WeaponHolder, ShotLook>> = { shooter: "seed", cross
 const TURRET_SHOTS: Readonly<Partial<Record<TurretMake, ShotLook>>> = { scarecrow: "pellet", mortar: "tomato", bolt: "bolt" };
 /** A crow a rattle turned flinches as from a light hit. */
 const RATTLED_JOLT = 0.5;
+/** Events this close together, in milliseconds, came in one message. */
+const SAME_BREATH_MS = 30;
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -298,6 +300,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let ownSkills: Farm["skills"] | undefined;
   let lastFitted: Farm["fitted"] | undefined;
   let lastPhase: Phase | null = null;
+  /** When a beetle last ran into something, on the page's clock. */
+  let rammedAt = -Infinity;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
@@ -368,8 +372,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "rattled":
         rattle(event);
         break;
+      // A beetle that ran into a turret says so first and in the same breath: that one is stopped by the blow, and no slime lies on it.
+      case "crashed":
+        rammedAt = performance.now();
+        break;
       case "jammed":
-        structures.turret(event.turret)?.jam();
+        structures.turret(event.turret)?.jam(performance.now() - rammedAt > SAME_BREATH_MS);
         break;
       case "crafted":
         workbench.craft(event.recipe, event.slot);

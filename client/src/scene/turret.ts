@@ -22,7 +22,7 @@ const BLINK = { every: 3.7, seconds: 0.13 } as const;
 /** Calm eyes are golden and hunting eyes red. Bright enough to glow after dark. */
 const EYES = { calm: new Color(PALETTE.gold), hunting: new Color(PALETTE.red).lerp(new Color(PALETTE.carrot), 0.3), day: 1.1, night: 3.4 } as const;
 /** A stopped turret hangs forward under the slime that stopped it, dark and still: how long, how far in radians, how quickly it sags and rises, and the slime's size. */
-const STOPPED = { seconds: SPITTER.jamSeconds, hang: 0.42, rate: 9, goo: 1.15 } as const;
+const STOPPED = { seconds: SPITTER.jamSeconds, hang: 0.42, rate: 9, goo: 0.8 } as const;
 
 type NewMake = Exclude<TurretMake, "scarecrow">;
 /** The one model each new make is. It stands on the base where the scarecrow's body does and points the way its gun would. */
@@ -87,6 +87,8 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
   /** Seconds left of being stopped, and how far it hangs for it, from 0 to 1. */
   let stopped = 0;
   let hang = 0;
+  /** A glob stopped it, so slime lies on it. A beetle's blow leaves none. */
+  let slimed = false;
 
   const offset = (kind: Part, up: number, ahead: number, yaw: number, tip: number, draw: (kind: Part, at: Matrix4) => void): void => {
     turn.setFromEuler(euler.set(tip, yaw, 0, "YXZ"));
@@ -118,9 +120,10 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
       if (make === "scarecrow") facing += wrap(angle - facing) * 0.8;
       else home = facing = angle;
     },
-    /** A glob or a beetle stopped it: it hangs until the rules let it fire again. */
-    jam(): void {
+    /** A glob or a beetle stopped it: it hangs until the rules let it fire again, under the glob's slime if it was one. */
+    jam(byGlob = true): void {
       stopped = STOPPED.seconds;
+      slimed = byGlob;
     },
     /** Puts the end of the gun into `target`, and returns where it points. */
     muzzle(target: Vector3): number {
@@ -151,7 +154,7 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
       root.compose(place.set(at.x, 0, at.z), turn, size);
       if (make === "scarecrow") drawScarecrow(draw, eyes, scene, own, sway);
       else offset(MAKE_PARTS[make], BODY - kick * move.sink, -kick * move.back, 0, 0, draw);
-      if (hang < 0.05) return;
+      if (hang < 0.05 || !slimed) return;
       part.compose(place.set(0, move.top, 0.06), turn.identity(), size.setScalar(STOPPED.goo * hang));
       scene.goo(matrix.multiplyMatrices(root, part));
     },
