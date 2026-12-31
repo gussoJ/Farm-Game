@@ -251,17 +251,40 @@ export const SOUNDS = named({
       { wave: "noise", at: 0.06, fall: 0.03, gain: 0.6, filter: { type: "band", at: 1500, q: 1.6 }, scatter: { count: 12, over: 0.36, spread: 0.7 } },
     ],
   },
+  // A farm may have dozens of turrets. Each of their sounds keeps so few copies that ten at once stay under one shot of a player's own.
   turretShot: {
     note: "A small dry pop from the scarecrow. It goes on all night, so it stays in the background.",
     level: -33,
+    voices: 2,
     source: [
       { wave: "triangle", pitch: [880, 330], fall: 0.07 },
       { wave: "noise", fall: 0.05, gain: 0.7, filter: { type: "band", at: [2400, 1100], q: 1 } },
     ],
   },
+  turretMortar: {
+    note: "A short hollow thump from a barrel on a post. The players' mortar, smaller and further off.",
+    level: -31,
+    voices: 1,
+    source: [
+      { wave: "sine", pitch: [270, 115], fall: 0.2, gain: 0.5 },
+      { wave: "triangle", pitch: [350, 160], fall: 0.1, gain: 0.6 },
+      { wave: "noise", attack: 0.005, fall: 0.12, gain: 0.7, filter: { type: "band", at: [1000, 420], q: 0.8 } },
+    ],
+  },
+  turretBolt: {
+    note: "A string let go on a post: one short, dry twang. Sharper than the scarecrow's pop, softer than a crossbow in the hands.",
+    level: -32,
+    voices: 1,
+    source: [
+      { wave: "triangle", pitch: [262, 196], fall: 0.12, vibrato: { hertz: 34, depth: 0.05 } },
+      ...knock(330, 0, 0.4),
+      { wave: "noise", at: 0.01, attack: 0.008, fall: 0.08, gain: 0.6, filter: { type: "band", at: [3000, 1600], q: 1.4 } },
+    ],
+  },
   rattled: {
     note: "A wooden clapper swung hard: three dry clacks that send a crow off. Clear over a fight, never harsh.",
-    level: -28,
+    level: -29,
+    voices: 1,
     source: [...knock(620, 0), ...knock(700, 0.07, 0.9), ...knock(660, 0.14, 0.8)],
   },
   crafted: {
