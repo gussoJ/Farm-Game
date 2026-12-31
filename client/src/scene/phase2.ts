@@ -28,7 +28,7 @@ export interface SpitterState extends Enemy {
   readonly act: SpitterAct;
 }
 
-/** Not drawn yet: moles and harvester pests are in the frame, and nothing reads them. */
+/** Not drawn yet: moles are in the frame, and nothing reads them. */
 export interface MoleState extends Enemy {
   readonly act: Mole["act"] | "staggered";
 }

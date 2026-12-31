@@ -195,7 +195,8 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
         if (look !== drawn.look) Object.assign(drawn, { look, age: drawn.look === "" ? 0 : GROWN_HEAD_START, bitten: drawn.look.startsWith(tile.crop) ? drawn.bitten : 0 });
         drawn.age += seconds;
         drawn.shiver -= seconds;
-        placeCrop(drawn, { crop: tile.crop, quality: tile.quality }, stage, index);
+        // One from a golden seed shines from the day it is planted, so both know which to guard.
+        placeCrop(drawn, { crop: tile.crop, quality: tile.golden && tile.quality === null ? "golden" : tile.quality }, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
       if (moved) soil.instanceMatrix.needsUpdate = true;

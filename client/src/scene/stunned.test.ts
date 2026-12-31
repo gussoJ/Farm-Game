@@ -135,7 +135,7 @@ describe("several stunned pests lying together", () => {
   });
 });
 
-test("whatever the boot can finish is stunned: a staggered slug, beetle or spitter, and a beetle on its back", () => {
+test("whatever the boot can finish is stunned: a staggered slug, beetle, spitter or harvester pest, and a beetle on its back", () => {
   const slug = { id: 1, x: 1, z: 1, staggered: POISE.stagger / 2, temper: "greedy" as const };
   const calm = { id: 2, x: 2, z: 2, temper: "bold" as const };
   const enemy = { hp: 5, maxHp: 9, poise: 1, maxPoise: 9, angle: 0 };
@@ -146,11 +146,13 @@ test("whatever the boot can finish is stunned: a staggered slug, beetle or spitt
   ];
   const spitters = [{ ...enemy, id: 6, x: 6, z: 6, act: "staggered" as const, since: 0 }];
 
-  const stunned = stunnedOf([slug, calm], { ...NO_PHASE2, beetles, spitters });
+  const harvesters = [{ ...enemy, id: 7, x: 7, z: 7, act: "staggered" as const, since: 0, loot: null }];
 
-  expect(stunned.map(({ x }) => x)).toEqual([1, 3, 4, 6]);
-  expect(stunned.map(({ left }) => Math.round(left * 100))).toEqual([50, 25, 50, 100]);
-  expect(stunned.map(({ seconds }) => seconds)).toEqual([POISE.stagger / 2, POISE.stagger / 4, BEETLE.flippedSeconds / 2, POISE.stagger].map((each): unknown => expect.closeTo(each)));
+  const stunned = stunnedOf([slug, calm], { ...NO_PHASE2, beetles, spitters, harvesters });
+
+  expect(stunned.map(({ x }) => x)).toEqual([1, 3, 4, 6, 7]);
+  expect(stunned.map(({ left }) => Math.round(left * 100))).toEqual([50, 25, 50, 100, 100]);
+  expect(stunned.map(({ seconds }) => seconds)).toEqual([POISE.stagger / 2, POISE.stagger / 4, BEETLE.flippedSeconds / 2, POISE.stagger, POISE.stagger].map((each): unknown => expect.closeTo(each)));
   expect(stunned[2]?.above).toBeGreaterThan(stunned[1]?.above ?? 0);
 });
 

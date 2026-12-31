@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
 import type { Lob } from "../../../shared/state";
+import type { Harvester } from "../../../shared/state";
 import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
-import { calling, charging, createNightEars, nightLoops, spat } from "./night";
+import { calling, charging, createNightEars, nightLoops, scurrying, spat } from "./night";
 
 const here = { x: 0, z: 0 };
 
@@ -52,8 +53,8 @@ test("a spit is heard once, when its glob leaves the spitter, and a clod is no s
 
 test("a spit, a charge or a call is heard once, not again after a lost connection, and nothing under way is heard on joining", () => {
   const glob: Lob = { id: 7, kind: "glob", from: { x: 1, z: 2 }, to: { x: 6, z: 2 }, since: 0, seconds: 0.9, by: 5 };
-  const busy = { slugs: [], crows: [aCrow()], beetles: [aBeetle({ act: "charge" })], lobs: [glob] };
-  const quiet = { slugs: [], crows: [], beetles: [], lobs: [] };
+  const busy = { slugs: [], crows: [aCrow()], beetles: [aBeetle({ act: "charge" })], lobs: [glob], harvesters: [] };
+  const quiet = { slugs: [], crows: [], beetles: [], lobs: [], harvesters: [] };
   const ears = createNightEars();
 
   expect(ears.hear(quiet)).toEqual([]);
@@ -67,4 +68,17 @@ test("a spit, a charge or a call is heard once, not again after a lost connectio
 
   ears.forget();
   expect(ears.hear(busy)).toEqual([]);
+});
+
+test("a harvester pest is heard once, as it comes, and one with a gold sack by its jingle", () => {
+  const thief: Harvester = { ...here, id: 7, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null };
+  const quiet = { crows: [], beetles: [], lobs: [], harvesters: [] };
+  const ears = createNightEars();
+  ears.hear(quiet);
+
+  const heard = ears.hear({ ...quiet, harvesters: [thief, { ...thief, id: 8, loaded: true }] });
+
+  expect(heard.map(({ name }) => name)).toEqual(["harvesterCame", "sackCame"]);
+  expect(ears.hear({ ...quiet, harvesters: [{ ...thief, x: 2 }] })).toEqual([]);
+  expect(scurrying([thief], [thief])).toEqual([]);
 });

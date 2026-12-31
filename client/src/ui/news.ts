@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
-import { BUILD_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
+import { BUILD_NAMES, CROP_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
 import { betterWith } from "./better";
 import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
@@ -71,6 +71,8 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
     case "rareFound":
       // What was left until dawn has a line of its own on the morning's sign, right under this one.
       return event.left ? null : foundNews(event, view, self);
+    case "goldenSeed":
+      return { title: `A golden ${CROP_NAMES[event.crop].one} seed!`, detail: "Plant it like any other. It ripens golden on any soil.", party: false, icon: `seeds-${event.crop}` };
     case "boughtLand":
       return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
     case "gifted":

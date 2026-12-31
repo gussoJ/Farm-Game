@@ -144,6 +144,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       return;
     }
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
+    else if (event.enemy === "harvester") solid.emit(killed ? { ...SOLID.fur, count: 20 } : SOLID.fur, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
     numbers.add(event.damage, overBody(at), killed, 1, event.id);
@@ -387,6 +388,16 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         solid.emit(SOLID.confetti, hands(event.slot, at));
         glowing.emit(GLOWING.ready, at);
         break;
+      case "goldenSeed":
+        solid.emit(SOLID.seeds, above(event, SLUG_MIDDLE));
+        glowing.emit(GLOWING.weak, at);
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "sackBurst":
+        solid.emit(SOLID.hoard, above(event, SLUG_MIDDLE));
+        glowing.emit(GLOWING.bang, at);
+        glowing.emit(GLOWING.ready, at);
+        break;
       case "glued":
         solid.emit(SOLID.glue, above(event, SOIL));
         break;
@@ -419,13 +430,13 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
     },
-    /** A crow let go of a stolen crop, which flies back to `slot`, bursting free of feathers. */
-    rescue(crop: CropId, slot: Slot, from: Vector3): void {
+    /** A thief let go of a stolen crop, which flies back to `slot`, bursting free of feathers, or of `fur`. */
+    rescue(crop: CropId, slot: Slot, from: Vector3, fur = false): void {
       flights.add(crop, slot, from);
-      solid.emit(SOLID.feathers, from);
+      solid.emit(fur ? SOLID.fur : SOLID.feathers, from);
       glowing.emit(GLOWING.ready, from);
     },
-    /** A crow tore a crop out of its tile. */
+    /** A thief tore a crop out of its tile. */
     snatch(tile: number): void {
       above(tileCenter(tile), SOIL);
       solid.emit(SOLID.leaves, at);

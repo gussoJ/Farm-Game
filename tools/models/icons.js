@@ -7,6 +7,7 @@ import { PALETTE } from "../../client/src/art/palette";
 import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
+import { BACK, gilded } from "../../client/src/scene/thieves";
 import { shapes } from "./iconShapes.js";
 import { rareIcons } from "./rareIcons.js";
 import { wholeToy } from "./toy.js";
@@ -147,6 +148,18 @@ function monster({ root, clips }, name) {
   mixer.update(0.1);
   root.updateMatrixWorld(true);
   return root;
+}
+
+/** The harvester pest that comes with a gold sack: the same body in gold, the sack on its back. */
+function loaded(models) {
+  const root = monster({ root: clone(models.harvester.root), clips: models.harvester.clips }, "Walk");
+  for (const mesh of skinnedIn(root)) mesh.geometry = gilded(mesh.geometry);
+  const ears = new THREE.Mesh(gilded(models.prop("ThiefEars")), toonMaterial());
+  const sack = new THREE.Mesh(models.prop("GoldSack"), toonMaterial());
+  sack.position.set(0, BACK.up, -BACK.behind);
+  sack.rotation.x = BACK.lean;
+  sack.scale.setScalar(BACK.size);
+  return new THREE.Group().add(root, ears, sack);
 }
 
 /** A sheet of blueprint paper, a fitting drawn on it. */
@@ -307,6 +320,8 @@ window.drawIcons = async (folder) => {
     ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
     magpie: [monster(models.magpie, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
+    loaded: [loaded(models), { tilt: 0.3, turn: 0.75, roll: 0 }],
+    harvester: [new THREE.Group().add(monster(models.harvester, "Walk"), new THREE.Mesh(models.prop("ThiefEars"), toonMaterial())), { tilt: 0.3, turn: 0.75, roll: 0 }],
     wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
     mortarTurret: [onBase(models, "TurretMortar"), { tilt: 0.3, turn: 0.7, roll: 0 }],
     boltThrower: [onBase(models, "TurretBolt"), { tilt: 0.5, turn: 0.75, roll: 0 }],

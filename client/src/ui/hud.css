@@ -1397,3 +1397,27 @@
   opacity: 1;
   translate: none;
 }
+
+/* Golden seeds among those in hand: the gold star of golden crops, at the packet's corner. */
+#tool-seeds .golden {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--gold);
+  font: 800 0.75rem/1 "Figtree", sans-serif;
+}
+#tool-seeds .golden:empty {
+  display: none;
+}
+#tool-seeds .golden::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: url("/assets/icons/quality-golden.png") center / contain no-repeat;
+}
+#tile-line[data-says="golden"] .words {
+  color: var(--done);
+}
