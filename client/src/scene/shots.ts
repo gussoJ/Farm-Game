@@ -20,7 +20,9 @@ import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Pose } from "../net/interpolation";
 import { arcHeight, BURST_PATIENCE, isFrom, pathAt, type ShotLook, speedOf, wantedHeight } from "./flight";
+import { roomFor } from "./room";
 
+/** Shots there is room for at first. With every one of them in the air the pool doubles. */
 const CAPACITY = 72;
 /** Seconds a shot takes to glide from the barrel onto the path the server has it on. */
 const SETTLE_SECONDS = 0.16;
@@ -107,7 +109,6 @@ export function createShots(models: Models) {
   const pool = Array.from({ length: CAPACITY }, blank);
   /** The tomatoes in the air, for their shadows. */
   let lobbed: readonly Vector3[] = [];
-  let next = 0;
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const euler = new Euler();
@@ -115,6 +116,7 @@ export function createShots(models: Models) {
   const plain = new Color(1, 1, 1);
 
   function draw(mesh: InstancedMesh, { at }: Shot, color: Color): void {
+    roomFor(mesh, mesh.count);
     mesh.setMatrixAt(mesh.count, matrix.compose(at, turn, stretch));
     mesh.setColorAt(mesh.count, color);
     mesh.count += 1;
@@ -177,6 +179,15 @@ export function createShots(models: Models) {
     return true;
   }
 
+  /** A shot nobody is using. With all of them in the air there are twice as many, so one more never ends another early. */
+  function unused(): Shot | undefined {
+    const free = pool.find((shot) => !shot.live);
+    if (free) return free;
+    const more = Array.from({ length: pool.length }, blank);
+    pool.push(...more);
+    return more[0];
+  }
+
   function closest(at: Point, fits: (shot: Shot) => boolean): Shot | undefined {
     let found: Shot | undefined;
     let gap = HIT_REACH;
@@ -193,8 +204,7 @@ export function createShots(models: Models) {
     lobbed: (): readonly Vector3[] => lobbed,
     /** Sends a shot along the server's path. It is drawn leaving the barrel at `muzzle`. `slot` is null for a turret. */
     add(look: ShotLook, slot: Slot | null, { x, z, angle }: Pose, distance: number, muzzle: Vector3): void {
-      const shot = pool[next];
-      next = (next + 1) % CAPACITY;
+      const shot = unused();
       if (!shot) return;
       const { along } = pathAt(look, distance, 0);
       Object.assign(shot, { look, slot, x, z, angle, distance, pitch: 0, age: 0, live: true, stuck: 0 });

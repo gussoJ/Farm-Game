@@ -37,3 +37,12 @@ test("a number already up stays where it is when its pest is thrown", () => {
   numbers.update(0.1);
   expect(drawnAt(numbers)).toBe(CROP.x);
 });
+
+test("80 turrets that hit in the same moment show 80 numbers, and none takes the place of one still up", () => {
+  const numbers = createNumbers(() => null);
+
+  for (let hit = 0; hit < 80; hit += 1) numbers.add(6, CROP, false);
+  numbers.update(0.1);
+
+  expect(numbers.mesh.geometry.instanceCount).toBe(80);
+});

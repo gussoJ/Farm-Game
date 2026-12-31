@@ -10,8 +10,10 @@ const bramble = (from, size, at, lean) => ({ from: `${CROPS_PACK}${from}`, color
 const cap = (from, size, at, lean) => ({ from: `${CROPS_PACK}${from}`, colors: { Mushroom1: "LightWood", Red: "White" }, size, at, lean });
 /** A real red mushroom, to eat. */
 const toadstool = (size, at, lean) => ({ from: `${CROPS_PACK}Mushroom_Harvested`, colors: { Mushroom1: "Red", Red: "White" }, size, at, lean });
-/** A tapered spike, pale at the tip: a carrot without its leaves. */
-const spike = (size, at, lean) => ({ from: "Carrot_Crop", colors: { LightOrange: "White" }, turn: [180, 0, 0], size, at, lean });
+/** The tip of a carrot's root, below its second ring. */
+const ROOT_TIP = [[-1, -1, -1], [1, -0.4, 1]];
+/** A tapered spike, pale: only the tip of a carrot, because a farm may grow hundreds of bushes with five pricks each. */
+const spike = (size, at, lean) => ({ from: "Carrot_Crop", colors: { LightOrange: "White" }, keep: ROOT_TIP, turn: [180, 0, 0], size, at, lean });
 const ball = (size, at) => pumpkin("White", null, size, at);
 
 const SLATS = [0.06, 0.26, 0.46];

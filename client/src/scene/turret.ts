@@ -2,6 +2,7 @@ import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from "
 import type { Point } from "../../../shared/state";
 import { TURRET } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
+import { roomFor } from "./room";
 
 const SCALE = 0.95;
 /** Where each part sits, in meters above the ground, and how far ahead the gun does. */
@@ -105,6 +106,7 @@ export function createTurret(at: Point, id: number) {
 
       const isBlinking = own % BLINK.every < BLINK.seconds;
       if (isBlinking) return;
+      roomFor(eyes, eyes.count);
       eyes.setMatrixAt(eyes.count, matrix);
       eyes.setColorAt(eyes.count, color.lerpColors(EYES.calm, EYES.hunting, alert).multiplyScalar(EYES.day + (EYES.night - EYES.day) * lamps));
       eyes.count += 1;

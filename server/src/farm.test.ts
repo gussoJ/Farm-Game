@@ -70,7 +70,7 @@ let saved: Map<string, unknown>;
 let farm: FarmServer;
 let nextConnection = 0;
 
-async function boot(): Promise<FarmServer> {
+async function boot(switches: Readonly<Record<string, string>> = {}): Promise<FarmServer> {
   const storage = {
     get: (key: string) => Promise.resolve(structuredClone(saved.get(key))),
     put: (key: string, value: unknown) => {
@@ -78,7 +78,7 @@ async function boot(): Promise<FarmServer> {
       return Promise.resolve();
     },
   };
-  const server = new FarmServer({ storage } as never, {} as never);
+  const server = new FarmServer({ storage } as never, switches as never);
   await server.onStart();
   return server;
 }
@@ -831,4 +831,17 @@ test("cuts off a connection that floods the server", () => {
 
   say(flooder, { type: "ping", t: 0 });
   expect(flooder.closedWith).toBe(CLOSE_BAD_MESSAGE);
+});
+
+test("the switch for the measured farm starts a new farm at round 21 with that many turrets, 200 walls and 300 thornbushes, and is not the game's own start", async () => {
+  const usual = join("ann").received[0];
+  saved = new Map();
+  farm = await boot({ DEV_TURRETS: "80" });
+
+  const [welcome] = join("bob").received;
+  const count = (kind: Structure["kind"]) => (welcome?.type === "welcome" ? welcome.view.structures.filter((each) => each.kind === kind).length : 0);
+
+  expect(welcome?.type === "welcome" && [welcome.view.day, welcome.view.thorns.length]).toEqual([21, 300]);
+  expect([count("turret"), count("wall")]).toEqual([80, 200]);
+  expect(usual?.type === "welcome" && [usual.view.day, usual.view.structures]).toEqual([1, []]);
 });

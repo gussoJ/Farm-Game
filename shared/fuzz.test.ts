@@ -283,9 +283,11 @@ function stuckSlugs({ farm, players }: World, lastMoved: Map<number, { readonly 
   });
 }
 
-/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves, and get the book only when the phase changes. */
-const onTheWire = (view: View) =>
-  encode({ type: "welcome", slot: 0, view: { ...view, book: NEW_BOOK, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }) } });
+/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves, get the book only when the phase changes, and are never told how long a turret waits. */
+const onTheWire = (view: View) => {
+  const structures = view.structures.map((each) => ({ ...each, cooldown: 0 }));
+  return encode({ type: "welcome", slot: 0, view: { ...view, book: NEW_BOOK, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }), structures } });
+};
 
 /** What must be true of the book after any tick. `beaten` holds every pest the rules said was killed so far. Returns what is wrong. */
 function bookProblems({ farm, events }: World, beaten: Set<number>): readonly string[] {

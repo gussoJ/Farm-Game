@@ -2,8 +2,9 @@ import { orderFor } from "../../shared/economy";
 import { RARES } from "../../shared/looks";
 import { leave } from "../../shared/rare";
 import { pointsOf } from "../../shared/skills";
-import type { DropKind, Farm, World } from "../../shared/state";
-import { isTileOpen } from "../../shared/world";
+import { type CropId, distance, type DropKind, type Farm, type Structure, type Thorn, type World } from "../../shared/state";
+import { CROPS, DEFENSES, WALL } from "../../shared/tuning";
+import { EVERY_LAND, isBuildableGround, isTileOpen, PLOTS, SQUARE_COUNT, squareCenter } from "../../shared/world";
 
 /** Every pest that dies at night leaves one of these while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP and DEV_WEAR. */
 export function sureDrop(world: World, kind: DropKind = "wobbler"): World {
@@ -64,5 +65,51 @@ export function gearedFor(farm: Farm, day: number): Farm {
     walls: late(3, 2 + day),
     tiles: farm.tiles.map((tile, index) => (tile.crop || !isSown(index) ? tile : { ...tile, crop: "carrot" as const, grown: 0, watered: false })),
     tech: { ...farm.tech, turret: day >= 8 ? 2 : day >= 5 ? 1 : 0, bigCan },
+  };
+}
+
+/** What stands on the measured farm of docs/PHASE17.md, section 1, beside its turrets, and how far apart those stand, in meters. */
+const FORT = { day: 21, crops: 80, walls: 200, thorns: 300, turretGap: 2.8 } as const;
+const FORT_CROPS: readonly CropId[] = ["carrot", "tomato", "pumpkin"];
+
+/** `count` free squares to build on, handed out plot by plot, each the nearest to its plot that keeps `gap` meters from the others of its kind. */
+function spotsBy(count: number, taken: ReadonlySet<number>, gap: number): readonly number[] {
+  const free = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => !taken.has(square) && isBuildableGround(square, false, 0, EVERY_LAND));
+  const nearest = PLOTS.map((plot) => [...free].sort((a, b) => distance(squareCenter(a), plot) - distance(squareCenter(b), plot)));
+  const picked: number[] = [];
+  const isFar = (square: number) => picked.every((other) => other !== square && distance(squareCenter(other), squareCenter(square)) >= gap);
+  for (let turn = 0; picked.length < count && turn < free.length; turn += 1) {
+    const best = nearest[turn % PLOTS.length]?.find(isFar);
+    if (best !== undefined) picked.push(best);
+  }
+  return picked;
+}
+
+/**
+ * A round 21 farm with all land, 80 crops, 200 walls, 300 grown thornbushes and this many scarecrow turrets around its plots, far past
+ * what a pair has today, to see what such a farm costs the server, the network and the screen. Local testing only, through
+ * DEV_TURRETS and tools/measure.
+ */
+export function fortified(farm: Farm, turrets: number): Farm {
+  const geared = gearedFor(farm, FORT.day);
+  const posts = spotsBy(turrets, new Set(), FORT.turretGap);
+  const walled = spotsBy(FORT.walls, new Set(posts), 0);
+  const thorny = spotsBy(FORT.thorns, new Set([...posts, ...walled]), 0);
+  const from = geared.nextId;
+  const structures: readonly Structure[] = [
+    ...posts.map((square, index) => ({ id: from + index, kind: "turret" as const, square, hp: 0, cooldown: 0 })),
+    ...walled.map((square, index) => ({ id: from + posts.length + index, kind: "wall" as const, square, hp: WALL.hp, cooldown: 0 })),
+  ];
+  const thorns: readonly Thorn[] = thorny.map((square, index) => ({ id: from + structures.length + index, square, grown: DEFENSES.thornbush.days, uses: DEFENSES.thornbush.uses }));
+  const cropAt = (index: number): CropId => FORT_CROPS[index % FORT_CROPS.length] ?? "carrot";
+  return {
+    ...geared,
+    land: EVERY_LAND,
+    // One day short of ripe: the size a crop has for most of its life.
+    tiles: geared.tiles.map((tile, index) => (index < FORT.crops ? { ...tile, crop: cropAt(index), grown: CROPS[cropAt(index)].days - 1, watered: true, overgrown: false } : { ...tile, crop: null })),
+    structures,
+    thorns,
+    nextId: from + structures.length + thorns.length,
+    tech: { ...geared.tech, turret: turrets },
   };
 }

@@ -7,6 +7,7 @@ import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
 import type { Outlined } from "./glow";
 import type { ItemKind, Items } from "./items";
+import { roomFor } from "./room";
 import { createTurret, type Turret } from "./turret";
 import { isColumn, type Join, lookOf, shellLook, wallJoins, type WallLook, wallLook } from "./walls";
 
@@ -24,7 +25,7 @@ const SPRINKLER = { head: 0.98, idle: 0.35, spin: 11, seconds: 2.6 } as const;
 /** A glue trap's glue shrinks with each use, down to this share, and glistens. */
 const GLUE = { least: 0.35, shine: 1.15, rate: 2 } as const;
 
-/** Sprinklers, and turrets, the scene has room for. */
+/** Sprinklers, and turrets, there is room for at first. A farm may have any number: a pool that is full doubles. */
 const MACHINES = 4;
 
 type Kind = WallLook | "WallJoin" | "Sprinkler" | "SprinklerHead" | "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead";
@@ -101,7 +102,8 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
 
   const draw = (kind: Kind, at: Matrix4): void => {
     const mesh = meshes.get(kind);
-    if (!mesh || mesh.count >= ROOM[kind]) return;
+    if (!mesh) return;
+    roomFor(mesh, mesh.count);
     mesh.setMatrixAt(mesh.count, at);
     mesh.count += 1;
     mesh.instanceMatrix.needsUpdate = true;
