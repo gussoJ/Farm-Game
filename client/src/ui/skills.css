@@ -600,25 +600,25 @@
     padding-block: 6px 4px;
   }
 }
-/* Narrow, or with large text: the farmer stands above the page, and the beds two by two, then one under the other. */
+/* Narrow, or with large text: the farmer is small beside the heading, so that the first screen begins with the tree. The beds stand two by two, then one under the other. */
 @container (max-width: 54rem) {
   #skill-page .sheet {
-    grid-template: "title left" auto "farmer farmer" auto "tabs tabs" auto "leaf leaf" auto "dock dock" auto / auto minmax(0, 1fr);
+    grid-template: "farmer title left" auto "farmer tabs tabs" auto "leaf leaf leaf" auto "dock dock dock" auto / 5.5rem auto minmax(0, 1fr);
   }
   #skill-left {
     text-align: right;
   }
   #skill-farmer {
-    grid-template: 11rem / 9rem minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    margin-block: 6px;
+    grid-template: minmax(5.5rem, 1fr) / minmax(0, 1fr);
+    margin-bottom: 4px;
   }
-  #skill-farmer .window {
-    height: 100%;
-  }
+  /* The picture and the marks on its post say it at this size; the words would take a row of their own. */
   #skill-farmer figcaption {
-    text-align: left;
+    display: none;
+  }
+  .post {
+    right: 5px;
+    width: 12px;
   }
   .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
