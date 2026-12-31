@@ -164,10 +164,9 @@ const FUNNY_WOMAN = {
 
 /** Both take the same gun in the same hand. The women's clips are the men's written at 24 keys a second, so they are played back in the men's time. */
 const SHOOTER = man("Swat", "Pistol", { DarkBrown: "wood", Grey: "gold", Black: "red" });
-const CLIPS = [
-  ...["Idle", "Idle_Neutral", "Idle_Gun", "Idle_Gun_Pointing", "Idle_Gun_Shoot", "Idle_Sword", "Walk", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot"],
-  ...["Gun_Shoot", "Sword_Slash", "Punch_Left", "Punch_Right", "Kick_Left", "Kick_Right", "Interact", "Wave", "Roll", "HitRecieve", "HitRecieve_2", "Death"],
-];
+// The eight the game plays, and walking, stepping aside and dying. The pack's other twelve nothing plays, and with them the two files were over their budget:
+// Idle_Neutral, Idle_Gun, Idle_Gun_Shoot, Idle_Sword, Run_Shoot, Sword_Slash, Punch_Left, Punch_Right, Kick_Left, Wave, HitRecieve, HitRecieve_2. A name put back here is in the files again.
+const CLIPS = ["Idle", "Idle_Gun_Pointing", "Walk", "Run", "Run_Back", "Run_Left", "Run_Right", "Gun_Shoot", "Kick_Right", "Interact", "Roll", "Death"];
 const STRIDES = ["Run", "Run_Back", "Run_Left", "Run_Right"];
 const body = (skeleton, pace, parts) => ({ skeleton, pace, parts, shooter: SHOOTER, clips: CLIPS, strides: STRIDES });
 

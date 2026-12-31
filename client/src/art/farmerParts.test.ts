@@ -7,8 +7,8 @@ import { type FarmerBody, faceNormals, farmerOf, piecesOf, readBody } from "./fa
 import { farmerColor } from "./palette";
 
 const FILES = ["farmer.glb", "farmwoman.glb"].map((name) => new URL(`../../public/assets/models/${name}`, import.meta.url));
-/** PHASE16.md, section 8: what the farmer's file may weigh with both bodies, and the most triangles one farmer may have. */
-const BUDGET = { bytes: 2.5 * 1024 * 1024, triangles: 8660 };
+/** PHASE16.md, section 8: what the farmer's file may weigh with both bodies, and the most triangles one farmer may have. Megabytes of a million bytes, as that plan counts today's 1.15 MB. */
+const BUDGET = { bytes: 2.5e6, triangles: 8660 };
 /** What the game plays, picked by name in scene/farmer.ts. */
 const PLAYED = ["Idle", "Run", "Run_Back", "Idle_Gun_Pointing", "Roll", "Kick_Right", "Interact", "Gun_Shoot"];
 
