@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { upgradeFarm } from "./migrate";
 import { parseClientMessage } from "./protocol";
-import { type Farm, newFarm, NO_CROPS, NO_OUTFIT, type Outfit, PHASE_16_START, seatFarm } from "./state";
+import { type Farm, newFarm, NO_CROPS, NO_OUTFIT, type Outfit, PHASE_16_START, PHASE_8_START, seatFarm } from "./state";
 import { testWorld } from "./testWorld";
 import { BLUEPRINTS, CHOICE_LEVEL, CROSSBOW, WORKBENCH } from "./tuning";
 import { canBuyBlueprint, fittedTo, owedChoices, specialsOf } from "./workshop";
@@ -106,9 +106,9 @@ describe("a farm the live game saved as version 7, with a level-3 crossbow, a le
   const live = { ...old, version: 7, day: 12, phase: "day", weapons: levels(3, 2), outfit: owning("rapid"), second: { ...old.second, weapons: levels(0, 2), outfit: owning("sticky") } } as const;
   const farm = upgradeFarm(JSON.parse(JSON.stringify(live)));
 
-  test("opens with everything it had, as version 9", () => {
+  test("opens with everything it had, as version 10", () => {
     const toEach = { weapons: { ...live.weapons, wobbler: 0 }, second: { ...live.second, weapons: { ...live.second.weapons, wobbler: 0 } } };
-    expect(farm).toEqual({ ...live, ...PHASE_16_START, version: 9, ...toEach });
+    expect(farm).toEqual({ ...live, ...PHASE_16_START, ...PHASE_8_START, version: 10, ...toEach });
   });
 
   test("is offered the pick for both weapons on the next visit to the workbench, and its partner for neither", () => {

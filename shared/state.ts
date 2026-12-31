@@ -265,6 +265,8 @@ export interface Slug extends Point, Afflicted {
   readonly foeUntil?: number;
   /** This windup or leap is a bold slug's second try after a miss: quicker, and no third. */
   readonly again?: boolean;
+  /** Swollen: it bursts by a wall or a player instead of eating. Left out: an ordinary one. See bloated.ts. */
+  readonly bloated?: boolean;
   /** A day-one slug, teaching the short lunge before bold slugs leap. */
   readonly lunges?: boolean;
 }
@@ -355,6 +357,46 @@ export interface Spitter extends Point, Afflicted {
   readonly foe: Slot | null;
   /** See Slug.foeUntil. */
   readonly foeUntil?: number;
+}
+
+/** What a mole is doing. Under ground, in "tunnel" and "dive", it is a mound that nothing but a burst or a stomp reaches. */
+export type MoleAct = "tunnel" | "rise" | "blink" | "bite" | "dive" | "hurt";
+
+/** The one that comes up inside the fence. See moles.ts. */
+export interface Mole extends Point, Afflicted {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: MoleAct;
+  readonly since: number;
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  /** Bites taken. It leaves after the last. */
+  readonly bites: number;
+}
+
+/** What a harvester pest is doing. */
+export type HarvesterAct = "run" | "take" | "carry" | "hurt";
+
+/** The thief on foot: takes the crop worth most and runs for the nearest way out. See harvesters.ts. */
+export interface Harvester extends Point, Afflicted {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: HarvesterAct;
+  readonly since: number;
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  /** The crop it carries off. Killed first, it drops this. */
+  readonly loot: CropId | null;
+  /** Came with a gold sack: it takes no crop and only crosses the farm. Left out: it did not. */
+  readonly loaded?: boolean;
 }
 
 /** Something thrown in an arc: a spitter's glob, or a clod from Old Ironback. It hurts where it lands. */
@@ -513,7 +555,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 9;
+  readonly version: 10;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -565,6 +607,8 @@ export interface Farm {
   readonly patches: readonly Patch[];
   readonly beetles: readonly Beetle[];
   readonly spitters: readonly Spitter[];
+  readonly moles: readonly Mole[];
+  readonly harvesters: readonly Harvester[];
   readonly lobs: readonly Lob[];
   /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
   readonly tonight: Night | null;
@@ -994,6 +1038,11 @@ export const PHASE_16_START = {
 } as const satisfies Partial<Farm>;
 /** The three kinds of turret phase 17 sells, which every older save is given none of (version 9). */
 export const NO_NEW_TURRETS = { mortarTurret: 0, boltThrower: 0, crowRattle: 0 } as const satisfies Partial<Farm["tech"]>;
+/** What a farm starts phase 8 with, and what an older save is given (version 10). A field this phase adds to the farm goes here and nowhere else. */
+export const PHASE_8_START = {
+  moles: [],
+  harvesters: [],
+} as const satisfies Partial<Farm>;
 /** Nothing bought with money yet. */
 export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };
 /** The kitchen's stoves, then the barn's. */
@@ -1014,7 +1063,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 9,
+    version: 10,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -1056,6 +1105,7 @@ function unfoundFarm(seed: number): Farm {
     ...PHASE_4_START,
     book: NEW_BOOK,
     ...PHASE_16_START,
+    ...PHASE_8_START,
     nextId: 1,
     random,
   };
