@@ -50,6 +50,8 @@ export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay
   const alone = createWalker(playerIn(server, 0), 0, () => undefined);
   const solids = solidsOf({ structures });
   const path: { at: number; drawn: Point; alone: Point; stamina: number }[] = [];
+  /** How far each word of the server moved what was drawn, in meters. */
+  const corrections: number[] = [];
   const pending = [...keys];
   let nextTick = offset;
   for (let now = 0; now < totalMs; now += FRAME_MS) {
@@ -89,11 +91,14 @@ export function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay
       count += 1;
       outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
     }
-    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player, now);
+    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) {
+      walker.reconcile(player, now);
+      corrections.push(walker.largestCorrection());
+    }
     const { state, drawn } = walker.frame(now, solids);
     path.push({ at: now, drawn, alone: alone.frame(now, solids).drawn, stamina: state.stamina });
   }
-  return { path, server: playerIn(server, 0), events: server.events, rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
+  return { path, corrections, server: playerIn(server, 0), events: server.events, rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
 }
 
 export const even = (ms: number) => () => ms;

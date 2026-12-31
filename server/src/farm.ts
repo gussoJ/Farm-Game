@@ -4,6 +4,7 @@ import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
 import { dawnAfterFall } from "../../shared/lastFall";
 import { cleanLook } from "../../shared/looks";
+import { forOlder } from "../../shared/older";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -14,6 +15,7 @@ import {
   CLOSE_REPLACED,
   type ClientMessage,
   encode,
+  KNOWS,
   parseClientMessage,
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
@@ -76,6 +78,8 @@ interface Session {
   readonly activeAt: number;
   /** Messages received during the clock second of `heardAt`. */
   readonly messagesThisSecond: number;
+  /** The client said so in joining: it can take phase 16's events and drops. One from before breaks on them. */
+  readonly knowsDrops: boolean;
 }
 
 const SAVE_KEY = "save";
@@ -116,7 +120,7 @@ export class FarmServer extends Server<Env> {
 
   override onConnect(connection: Connection): void {
     const now = Date.now();
-    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0 });
+    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0, knowsDrops: false });
     setTimeout(() => {
       if (this.sessions.get(connection.id)?.slot === null) this.drop(connection.id, CLOSE_IDLE, "Did not join");
     }, JOIN_LIMIT_MS);
@@ -160,7 +164,7 @@ export class FarmServer extends Server<Env> {
     this.remove(connection.id);
   }
 
-  private join(connection: Connection, { token, name, create, look }: Extract<ClientMessage, { type: "join" }>): void {
+  private join(connection: Connection, { token, name, create, look, knows = 0 }: Extract<ClientMessage, { type: "join" }>): void {
     if (!this.world && !create) {
       this.drop(connection.id, CLOSE_NO_FARM, "No farm has this code");
       return;
@@ -188,9 +192,11 @@ export class FarmServer extends Server<Env> {
     this.change({ ...world, players: [...world.players, player] });
 
     const now = Date.now();
-    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1 });
+    const knowsDrops = knows >= KNOWS;
+    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1, knowsDrops });
     this.seats = { ...this.seats, [slot]: token };
-    connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
+    const view = viewOf(this.world, this.tickCount);
+    connection.send(encode({ type: "welcome", slot, view: knowsDrops ? view : forOlder(view) }));
     this.save();
     this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
     this.loopAt ??= Date.now();
@@ -236,7 +242,9 @@ export class FarmServer extends Server<Env> {
     const snapshot = this.published && diff(this.published, told, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
-      for (const [id, { slot }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(message);
+      const plain = forOlder(snapshot);
+      const older = plain === snapshot ? message : encode({ type: "snapshot", ...plain });
+      for (const [id, { slot, knowsDrops }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(knowsDrops ? message : older);
     }
     this.world = { ...told, events: [] };
     this.published = this.world;

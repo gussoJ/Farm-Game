@@ -312,6 +312,25 @@ describe("the trees of a saved farm", () => {
   });
 });
 
+describe("the rare things a saved farm has found", () => {
+  test("one the game no longer knows is dropped from both seats, as a rank is, and the others stay", () => {
+    const fresh = newFarm(1);
+    const farm = { ...fresh, found: ["chickenSuit", "notAThing"], second: { ...fresh.second, found: ["gone"] } };
+
+    const opened = upgradeFarm(farm);
+
+    expect(opened.found).toEqual(["chickenSuit"]);
+    expect(opened.second.found).toEqual([]);
+  });
+
+  test("a farm that knows all it found is the very same one", () => {
+    const fresh = newFarm(1);
+    const farm = { ...fresh, found: ["chickenSuit"], second: { ...fresh.second, found: ["unicornHorn"] } };
+
+    expect(upgradeFarm(farm)).toBe(farm);
+  });
+});
+
 test("only the east field starts overgrown", () => {
   const tiles = newFarm(1).tiles;
   tiles.forEach((tile, index) => { expect(tile.overgrown).toBe(zoneOfTile(index) === "east"); });

@@ -7,6 +7,7 @@ import {
   CLOSE_NO_FARM,
   CLOSE_REPLACED,
   type ClientMessage,
+  KNOWS,
   type ServerMessage,
 } from "../../shared/protocol";
 import {
@@ -725,6 +726,34 @@ describe("looks", () => {
     expect(JSON.stringify(saved.get("save"))).not.toContain(JSON.stringify(SUIT));
     expect(JSON.stringify(saved.get("save"))).not.toContain('"look"');
   });
+});
+
+test("a client from before phase 16 hears of no event and no drop it does not know, and still of all the rest, while its partner hears everything", () => {
+  const knowing = (who: Who): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, knows: KNOWS });
+    return connection;
+  };
+  const [ann, bob] = [knowing("ann"), join("bob")];
+  const server = farm as unknown as { world: World };
+  const toy = { id: 900, kind: "wobbler", crop: "carrot", x: 30, z: 30 } as const;
+  const news: World["events"] = [{ type: "rareDropped", drop: "wobbler", x: 30, z: 30 }, { type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 1 }];
+  server.world = { ...server.world, farm: { ...server.world.farm, finds: [...server.world.farm.finds, toy] }, events: news };
+
+  vi.advanceTimersByTime(100);
+
+  const heard = (connection: FakeConnection) => snapshots(connection).flatMap(({ events }) => events ?? []).map(({ type }) => type);
+  const seen = (connection: FakeConnection) => snapshots(connection).flatMap(({ finds }) => finds ?? []).map(({ kind }) => kind);
+  expect(heard(ann)).toEqual(["rareDropped", "pinged"]);
+  expect(seen(ann)).toEqual(["wobbler"]);
+  expect(heard(bob)).toEqual(["pinged"]);
+  expect(seen(bob)).toEqual([]);
+
+  leave(bob);
+  leave(ann);
+  const lying = (connection: FakeConnection) => (connection.received[0]?.type === "welcome" ? connection.received[0].view.finds.map(({ kind }) => kind) : null);
+  expect(lying(join("bob", false))).not.toContain("wobbler");
+  expect(lying(knowing("ann"))).toContain("wobbler");
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {

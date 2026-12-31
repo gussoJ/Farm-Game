@@ -15,6 +15,8 @@ export const OVER_HEAD = 0.17;
 export const OVER_THING = 0.08;
 /** How long a first meeting with an enemy is named, in milliseconds. */
 const MEETING_MS = 4000;
+/** How long no card stands between two of them, in milliseconds: without it the second takes the first one's place with no slide. */
+const BETWEEN_MS = 350;
 /** Having gone this far, in meters, a player knows how to walk. */
 const WALKED = 1;
 /** A lesson shown this long without being done goes away, in milliseconds. */
@@ -80,6 +82,12 @@ function createLessonSign() {
   };
 }
 
+/** Whether the card shown until `until` still stands, and whether the next one may come. */
+export const meetingAt = (until: number | null, now: number): { readonly standing: boolean; readonly free: boolean } => ({
+  standing: until !== null && now <= until,
+  free: until === null || now > until + BETWEEN_MS,
+});
+
 /**
  * A pest met for the first time, by picture and name, and what to watch out for, for a few seconds. It has a place of its own in
  * the corner: beside the pest it lay over the fight it was about.
@@ -93,7 +101,7 @@ function createMeetingSign() {
   /** Returns what was met just now, if anything, and whether a meeting is on screen. */
   return (learned: ReadonlySet<string>, { view, screenAt }: WorldSignState): { readonly met: string | null; readonly showing: boolean } => {
     const now = performance.now();
-    if (until !== null && (now > until || view.phase !== "night")) until = null;
+    if (view.phase !== "night" || meetingAt(until, now).free) until = null;
     const fresh = until === null && view.phase === "night" ? meetingFor(view, (spot) => isInWindow(screenAt(spot)), learned) : null;
     if (fresh) {
       until = now + MEETING_MS;
@@ -101,7 +109,8 @@ function createMeetingSign() {
       setText(name, fresh.name);
       setText(warning, fresh.warning);
     }
-    sign.classList.toggle("shown", until !== null);
+    sign.classList.toggle("shown", meetingAt(until, now).standing);
+    // A lesson waits through the gap too, or it would flash up between two cards.
     return { met: fresh ? `met-${fresh.enemy}` : null, showing: until !== null };
   };
 }

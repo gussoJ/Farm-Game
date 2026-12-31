@@ -38,7 +38,7 @@ const SHAKE_MS = 260;
 const SHAKE: Keyframe[] = [0, -5, 4, -2, 0].map((x) => ({ translate: `${x}px 0` }));
 /** How it works, for whoever opened the page with the mouse and for whoever did with a key. */
 const HOW = {
-  mouse: "Click a seed or a plate to spend points. Click it again to take them back.",
+  mouse: "Point at a skill to read what it does. Click a seed or a plate to spend points, and again to take them back.",
   keys: "Tab goes to the tree and the arrow keys walk it. Enter spends points, Backspace takes them back.",
 } as const;
 
@@ -294,13 +294,13 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     const spare = skills.points - costOf(tree);
     setText(left, isOwn ? leftSays(spare, skills.points) : `${capital(partnersName())}: ${leftSays(spare, skills.points).toLowerCase()}`);
     left.classList.toggle("waiting", spare > 0);
-    own.draw(skills.own, draft);
-    partners.draw(skills.partners, skills.partners);
+    own.draw(skills.own, draft, (view.weapons.wobbler ?? 0) > 0);
+    partners.draw(skills.partners, skills.partners, (theirs.weapons.wobbler ?? 0) > 0);
     picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree);
     const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? how : notYours() };
     dock.drawCard(refusal ? { ...card, says: refusal } : card, refusal !== null);
     const end = closing(now, skills);
-    setText(dock.price, priceSays(end, view.money));
+    setText(dock.price, priceSays(end, view.money, isOwn));
     dock.price.classList.toggle("refused", end.why !== null);
     dock.price.classList.toggle("costs", end.price > 0);
     dock.done.ariaDisabled = String(end.why !== null);

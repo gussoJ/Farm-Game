@@ -228,7 +228,8 @@
   display: inline;
   margin-left: 10px;
   font: 700 1.0625rem/1.2 var(--lettering);
-  color: var(--stamp);
+  /* The green of what was gained: a hybrid only gives, and red is for what a build costs. */
+  color: #3c7548;
 }
 .build .next h4 {
   font: 700 1.0625rem/1.65rem var(--lettering);
@@ -413,7 +414,9 @@
 #skill-page .knack:hover {
   background: #ffe7ae;
 }
-#skill-page .knack[data-state="shut"] {
+/* On the partner's tree nothing is on offer, so a plate they could buy is as plain as one still shut. */
+#skill-page .knack[data-state="shut"],
+#partner-skills .knack[data-state="open"] {
   color: color-mix(in srgb, var(--ink) 74%, var(--cream));
   background: transparent;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--plate-edge) 70%, transparent);
@@ -453,9 +456,27 @@
   padding: 10px 6px 8px;
   background: var(--enamel);
 }
+/*
+ * A name and two lines, always: a foot that grew with its words moved the tree under a resting pointer, which then read the next
+ * skill, whose shorter words moved it back, on every frame. Rarer, longer words rise over the page's edge and push nothing.
+ */
 #skill-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(1.35rem + 2.7em);
   font-weight: 600;
   line-height: 1.35;
+}
+#skill-card > * {
+  flex: none;
+  /* What rises over the cream page must still be read. */
+  background: var(--enamel);
+}
+/* Takes up what room is left, so that short words stand at the top. */
+#skill-card::after {
+  content: "";
+  flex: 1;
 }
 #skill-card strong {
   display: block;
@@ -582,25 +603,25 @@
     padding-block: 6px 4px;
   }
 }
-/* Narrow, or with large text: the farmer stands above the page, and the beds two by two, then one under the other. */
+/* Narrow, or with large text: the farmer is small beside the heading, so that the first screen begins with the tree. The beds stand two by two, then one under the other. */
 @container (max-width: 54rem) {
   #skill-page .sheet {
-    grid-template: "title left" auto "farmer farmer" auto "tabs tabs" auto "leaf leaf" auto "dock dock" auto / auto minmax(0, 1fr);
+    grid-template: "farmer title left" auto "farmer tabs tabs" auto "leaf leaf leaf" auto "dock dock dock" auto / 5.5rem auto minmax(0, 1fr);
   }
   #skill-left {
     text-align: right;
   }
   #skill-farmer {
-    grid-template: 11rem / 9rem minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    margin-block: 6px;
+    grid-template: minmax(5.5rem, 1fr) / minmax(0, 1fr);
+    margin-bottom: 4px;
   }
-  #skill-farmer .window {
-    height: 100%;
-  }
+  /* The picture and the marks on its post say it at this size; the words would take a row of their own. */
   #skill-farmer figcaption {
-    text-align: left;
+    display: none;
+  }
+  .post {
+    right: 5px;
+    width: 12px;
   }
   .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -617,6 +638,8 @@
   }
   #skill-card {
     grid-column: 1 / -1;
+    /* With the whole width to itself, one line holds nearly every card. */
+    height: calc(1.35rem + 1.35em);
   }
   #skill-price {
     max-width: none;

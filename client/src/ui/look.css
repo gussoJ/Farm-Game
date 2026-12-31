@@ -229,3 +229,14 @@
   width: min(36rem, calc(50vw - 3rem));
   max-height: calc(100dvh - 228px);
 }
+/* In a small window its rows reach down to the health and the tools. Before dark nothing hunts anyone, so those step aside for the mirror, which then has their room. */
+#bottom {
+  transition: opacity 200ms ease;
+}
+#hud:not([data-phase="night"]) #board:not([hidden]):has(#board-mirror:not([hidden])) {
+  max-height: calc(100dvh - 104px);
+}
+#hud:not([data-phase="night"]) #board:not([hidden]):has(#board-mirror:not([hidden])) ~ #bottom {
+  opacity: 0;
+  pointer-events: none;
+}

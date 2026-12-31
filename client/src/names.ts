@@ -53,10 +53,10 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   wobbler: "Pink Wobbler",
 };
 
-/** The icon of each thing a pest may drop. The crate with the ribbon has none of its own yet and shows the other crate's. */
-export const DROP_ICONS: Readonly<Record<DropKind, string>> = { wobbler: "wobbler", ribbonCrate: "crate" };
+/** The icon of each thing a pest may drop. */
+export const DROP_ICONS: Readonly<Record<DropKind, string>> = { wobbler: "wobbler", ribbonCrate: "ribbonCrate" };
 
-/** The rare things to wear, as they are written after "the". */
+/** The rare things to wear, as they are written after "the". The icon of each bears its id. */
 export const RARE_NAMES: Readonly<Record<RareId, string>> = {
   ...{ chickenSuit: "chicken suit", gimpSuit: "gimp suit", figLeaf: "fig leaf", fallenTrousers: "fallen trousers", tomatoBikini: "tomato bikini" },
   ...{ unicornHorn: "unicorn horn", pegLeg: "pink peg leg", plunger: "plunger", haloWings: "halo and wings", underpantsHat: "underpants hat", whoopee: "whoopee cushion" },

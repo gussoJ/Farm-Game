@@ -140,8 +140,7 @@ export function rareEntry({ firsts }: Pick<Book, "firsts">): Entry {
 export function rareThings({ firsts }: Pick<Book, "firsts">): readonly Entry[] {
   return Object.entries(firsts).flatMap(([first, day]) => {
     const id = RARES.find((each) => first === `found.${each}`);
-    // Only the peg leg has a picture of its own yet, the toy it is; the others show the crate they came in.
-    return id ? [{ icon: id === "pegLeg" ? "wobbler" : "crate", name: capital(RARE_NAMES[id]), lines: [`First found on day ${day}`], stamp: null, opened: null }] : [];
+    return id ? [{ icon: id, name: capital(RARE_NAMES[id]), lines: [`First found on day ${day}`], stamp: null, opened: null }] : [];
   });
 }
 

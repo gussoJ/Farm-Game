@@ -37,7 +37,7 @@ import { createSky } from "./sky";
 import { partnerVoice } from "./showing";
 import { createSkillPage } from "./skillPage";
 import { createStoveDials } from "./stoveDials";
-import { isLow, meterOf } from "./health";
+import { isLow, meterOf, standsReady } from "./health";
 import { createStall } from "./stall";
 import { createPickCount } from "./picking";
 import { createTileLine, tileLine } from "./tileLine";
@@ -267,9 +267,11 @@ function createBottom(options: Options) {
   const drawStamina = createStamina(options.signal);
   const drawTray = createTray(options);
   const hud = element("#hud", HTMLElement);
+  const health = element("#health", HTMLElement);
   return (state: HudState): void => {
     const most = bodyIn(state.view);
     drawHealth(state.self.hp, most.hp);
+    health.classList.toggle("stand", standsReady(state.view, state.self.slot));
     hud.classList.toggle("hurting", isLow(state.self.hp, most.hp));
     drawStamina(state.self, most.stamina);
     drawTray(state);

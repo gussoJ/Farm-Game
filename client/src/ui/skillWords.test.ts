@@ -85,10 +85,18 @@ describe("the build", () => {
     const leaning = buildSays(tree({ wind: 4, spring: 4 }));
     const tank = buildSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }, ["lendAHand"]));
 
-    expect(leaning.gives).toBe("Light weapons do 10% more damage.");
+    expect(leaning.gives).toBe("Light weapons do 10% more damage. Light weapons are the Seed Shooter and the Carrot Crossbow.");
     expect(leaning.costs).toBe("Hits and recoil throw you 25% farther.");
-    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 2 more health. Hits and recoil throw you 50% less far.");
+    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 2 more health. Hits and recoil throw you 50% less far. Heavy weapons are the Tomato Mortar and the Pumpkin Blunderbuss.");
     expect(tank.costs).toBe("Your dodge is 0.6 m shorter. Your stamina comes back 15% slower.");
+  });
+
+  test("names the weapons of a weight where it speaks of them, and the Pink Wobbler only to whoever has found it", () => {
+    const [light, sharp] = [tree({ wind: 4, spring: 4 }), tree({ quickHands: 4, steady: 4 })];
+
+    expect(buildSays(light, true).gives).toContain("Light weapons are the Seed Shooter, the Pink Wobbler and the Carrot Crossbow.");
+    expect(buildSays(light).gives).not.toContain("Wobbler");
+    expect(buildSays(sharp).gives).not.toContain("weapons are");
   });
 
   test("lets opposite costs meet, as the rules do", () => {
@@ -126,6 +134,14 @@ describe("the build that is coming", () => {
 
     expect(near?.title).toBe("1 more in aim: Sharp and Skirmisher");
     expect(near?.gives).toContain("of a dodge");
+  });
+
+  test("names a weight's weapons when it is the first to speak of them, and not again when the build of today has", () => {
+    expect(comingSays(tree({ grit: 4, heavyHand: 3 }))?.gives).toContain("Heavy weapons are the Tomato Mortar and the Pumpkin Blunderbuss.");
+    // Gunner comes to someone who leans to aim only: nothing has named the heavy weapons yet.
+    expect(comingSays(tree({ quickHands: 4, steady: 4, grit: 4, heavyHand: 3 }))?.gives).toContain("Heavy weapons are");
+    expect(comingSays(tree({ grit: 4, heavyHand: 4, quickHands: 4, steady: 3 }))?.gives).not.toContain("weapons are");
+    expect(comingSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }))?.gives).not.toContain("weapons are");
   });
 });
 

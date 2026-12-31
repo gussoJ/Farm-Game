@@ -99,12 +99,22 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
       expect(after.farm.chipped).toEqual([{ item: "shellWall", hp: 90 }]);
     });
 
-    test("it is no free repair: whoever sets it down gives it no health it did not have, nor more than theirs can hold", () => {
+    test("it is no free repair: whoever sets it down gives it no health it did not have, and in weaker hands it stays a damaged wall", () => {
       const strong = lift(bitten(place(builder(GREAT_MASON), "wall"), 150));
       const byAnyone = place({ ...strong, farm: { ...strong.farm, skills: newFarm(1).skills } }, "wall");
 
-      expect(standing(byAnyone)?.hp).toBe(WALL.hp);
+      expect(standing(byAnyone)?.hp).toBe(WALL.hp - 1);
       expect(standing(place(strong, "wall"))).toMatchObject({ hp: 150, most: 155 });
+    });
+
+    test("set down by weaker hands and taken up by the Mason again, it has gained nothing", () => {
+      const strong = lift(bitten(place(builder(GREAT_MASON), "wall"), 140));
+      const byAnyone = place({ ...strong, farm: { ...strong.farm, skills: newFarm(1).skills } }, "wall");
+
+      const again = place(lift({ ...byAnyone, farm: { ...byAnyone.farm, ...treeIn(slot, GREAT_MASON) } }), "wall");
+
+      expect(standing(again)?.most).toBe(155);
+      expect(standing(again)?.hp).toBeLessThanOrEqual(140);
     });
 
     test("without a Mason's hands a damaged wall falls apart, whoever set it down", () => {

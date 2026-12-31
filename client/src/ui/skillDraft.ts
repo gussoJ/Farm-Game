@@ -71,10 +71,11 @@ export function closingOf(own: Tree, draft: Tree, { day, money, isConnected }: {
 
 const takingBack = (back: number, price: number): string => `Taking ${back} ${back === 1 ? "point" : "points"} back costs ${price}`;
 
-/** The page's one line about money. */
-export function priceSays({ back, price, each, why }: Closing, money: number): string {
+/** The page's one line about money. Beside the partner's tree nothing can be spent, so there it speaks only of what the player's own draft costs. */
+export function priceSays({ back, price, each, why }: Closing, money: number, isOwn = true): string {
   if (why) return why;
-  return back > 0 ? `${takingBack(back, price)} of the farm's ${money}.` : `Spending is free. A point taken back costs ${each}.`;
+  if (back > 0) return `${takingBack(back, price)} of the farm's ${money}.`;
+  return isOwn ? `Spending is free. A point taken back costs ${each}.` : "";
 }
 
 /** The tree a newly opened page starts from: the one just sent, for as long as the server has not answered. `over` is the tree it was to replace. */

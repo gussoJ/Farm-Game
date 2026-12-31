@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { DEFAULT_LOOKS } from "./looks";
-import { cleanName, type ClientMessage, encode, isFarmCode, parseClientMessage } from "./protocol";
+import { cleanName, type ClientMessage, encode, isFarmCode, KNOWS, parseClientMessage } from "./protocol";
 import { KNACKS, legalTree, RANKS, type Tree } from "./skills";
 import { skillsMessage, treeOf } from "./spending";
 import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, SKILLS } from "./tuning";
@@ -49,9 +49,16 @@ test("a look comes along with joining, or alone, and never turns anybody away", 
   expect(parseClientMessage('{"type":"look"}')).toEqual({ type: "look" });
 });
 
+test("a client says in joining which phase's events it knows, and nonsense there turns nobody away", () => {
+  const join = { type: "join", token, name: "Gus", create: false };
+
+  expect(parseClientMessage(JSON.stringify({ ...join, knows: KNOWS }))).toEqual({ ...join, knows: KNOWS });
+  for (const knows of [-1, 1.5, "16", null, 1e999]) expect(parseClientMessage(JSON.stringify({ ...join, knows }))).toEqual(join);
+});
+
 test("the longest name with the longest look still fits in a message, with room for a ninth number", () => {
   const look = Array.from({ length: 9 }, () => 99);
-  expect(parseClientMessage(JSON.stringify({ type: "join", token, name: "W".repeat(MAX_NAME_LENGTH), create: false, look }))).not.toBeNull();
+  expect(parseClientMessage(JSON.stringify({ type: "join", token, name: "W".repeat(MAX_NAME_LENGTH), create: false, look, knows: 99 }))).not.toBeNull();
 });
 
 test("drops fields that are not part of the message", () => {

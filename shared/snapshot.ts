@@ -71,6 +71,7 @@ type Header = Pick<
   | "branches"
   | "chipped"
   | "found"
+  | "stood"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -151,7 +152,7 @@ function header(farm: Farm): Header {
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches, chipped, found: farm.found },
+    ...{ fine, compost, branches, chipped, found: farm.found, stood: farm.stood },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -184,7 +185,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found", "stood"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);

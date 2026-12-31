@@ -4,6 +4,7 @@ import { gone, ownedFirsts } from "./counting";
 import { orderFor } from "./economy";
 import { twistOf } from "./enemies";
 import { endNight } from "./phases";
+import { type RareId, RARES } from "./looks";
 import { knownTree } from "./skills";
 import {
   COLD_STOVES,
@@ -241,6 +242,19 @@ function withKnownSkills<Saved extends Pick<Farm, "skills">>(farm: Saved): Saved
   return known[0] === first && known[1] === second ? farm : { ...farm, skills: known };
 }
 
+const isRare = (id: string): boolean => RARES.some((rare) => rare === id);
+
+/** The same list if the game knows every rare thing in it, else the list without the others: the mirror would count them, and the book would get a first for them. */
+function knownFinds(found: readonly RareId[] | undefined): readonly RareId[] | undefined {
+  return !found || found.every(isRare) ? found : found.filter(isRare);
+}
+
+/** The farm without the rare things the game no longer knows, in either seat. */
+function withKnownFinds(farm: Farm): Farm {
+  const [first, second] = [knownFinds(farm.found), knownFinds(farm.second.found)];
+  return first === farm.found && second === farm.second.found ? farm : { ...farm, found: first, second: { ...farm.second, found: second } };
+}
+
 /** What a save proves: a night for every day before this one, and a first, dated today, for all the farm owns. Nothing else was counted. */
 function provenBook(old: FarmV6): Book {
   const firsts = Object.fromEntries(ownedFirsts({ ...old, tech: { ...NO_NEW_TURRETS, ...old.tech } }).map((name) => [name, old.day]));
@@ -365,8 +379,9 @@ export function upgradeFarm(saved: unknown): Farm {
 
 function upgraded(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  if (version === 9) return withKnownSkills(saved as Farm);
-  return fromV8(version === 8 ? withKnownSkills(saved as FarmV8) : fromV7(withPhase2(toV7(saved, version))));
+  if (version === 9) return withKnownFinds(withKnownSkills(saved as Farm));
+  // Finds are looked through once the farm is of today, whichever version it came from.
+  return withKnownFinds(fromV8(version === 8 ? withKnownSkills(saved as FarmV8) : fromV7(withPhase2(toV7(saved, version)))));
 }
 
 function toV7(saved: unknown, version: unknown): FarmV7 {

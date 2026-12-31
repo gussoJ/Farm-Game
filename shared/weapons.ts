@@ -249,8 +249,13 @@ function fire(own: Farm, player: Player): Volley | null {
   };
 }
 
-/** Tumble load: the weapon in hand is made ready during a dodge. A spring stock's throw is no dodge. The client's own trigger asks this too. */
-export const loadsInDodge = ({ roll, thrown }: Pick<Player, "roll" | "thrown">, { knacks }: Pick<Body, "knacks">): boolean => knacks.tumbleLoad && roll > 0 && !thrown;
+/**
+ * Tumble load: the weapon in hand is made ready during a dodge with a perfect dodge's doubled shot unspent. Any dodge would make
+ * "shoot, dodge, shoot" a reload at will: heavy weapons then fired up to 1.6 times as often, and a tree did 2.5 times the damage.
+ * A spring stock's throw is no dodge. The client's own trigger asks this too.
+ */
+export const loadsInDodge = ({ roll, thrown, empowered }: Pick<Player, "roll" | "thrown" | "empowered">, { knacks }: Pick<Body, "knacks">): boolean =>
+  knacks.tumbleLoad && roll > 0 && !thrown && empowered > 0;
 
 export function pullTriggers(world: World, seconds: number): World {
   let { farm } = world;

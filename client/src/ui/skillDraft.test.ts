@@ -117,6 +117,13 @@ describe("closing the page", () => {
     expect(line(EMPTY_TREE, 44)).toBe("Taking 3 points back costs 45, and the farm has 44.");
   });
 
+  test("beside the partner's tree, where nothing can be spent, it speaks only of what this player's own draft costs", () => {
+    const line = (draft: Tree) => priceSays(closingOf(own, draft, { ...on, money: 100 }), 100, false);
+
+    expect(line(own)).toBe("");
+    expect(line(tree({ grit: 2 }))).toBe("Taking 1 point back costs 15 of the farm's 100.");
+  });
+
   test("waits for a lost connection, but only with something to send", () => {
     const lost = { ...on, isConnected: false };
 
