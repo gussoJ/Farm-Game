@@ -22,6 +22,10 @@ const SPIT = [new Color(0x9ccc5a), between(0x9ccc5a, PALETTE.gold, 0.5), new Col
 /** Lit by the sun and the lamps, like everything else on the farm. */
 export const SOLID = {
   dirt: { colors: tint(PALETTE.soil, PALETTE.mud, PALETTE.wood), count: 14, from: 0.22, out: 1.4, up: 2.7, size: 0.075, life: 0.6, gravity: 9, kind: "lump" },
+  /** A mole breaking through the ground: clods high and wide. */
+  heave: { colors: tint(PALETTE.soil, PALETTE.mud, PALETTE.wood, PALETTE.mud), count: 30, from: 0.45, out: 2.3, up: 4.6, size: 0.13, life: 0.85, gravity: 11, kind: "lump" },
+  /** Off a mound on its way. */
+  crumble: { colors: tint(PALETTE.soil, PALETTE.mud), count: 4, from: 0.6, out: 0.9, up: 1.9, size: 0.075, life: 0.5, gravity: 9, kind: "lump" },
   leaves: { colors: LEAVES, count: 8, from: 0.3, out: 1.5, up: 3, size: 0.11, life: 0.9, gravity: 4, kind: "leaf" },
   pour: { colors: WATER, count: 14, from: 0.1, out: 0.25, up: 0.2, size: 0.05, life: 0.5, gravity: 9, kind: "streak" },
   splash: { colors: WATER, count: 18, from: 0.25, out: 1.3, up: 2.4, size: 0.048, life: 0.55, gravity: 9, kind: "streak" },

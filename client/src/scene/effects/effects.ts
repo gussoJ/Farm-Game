@@ -5,6 +5,7 @@ import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
 import { createDecals, splat } from "../decals";
+import type { Heavy } from "../phase2";
 import { createCombatEffects, type Shooter } from "./combat";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
@@ -36,7 +37,7 @@ interface Moment {
 
 interface Options extends Surroundings {
   readonly models: Models;
-  readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
+  readonly enemyAt: (kind: Heavy, id: number) => Point | null;
   /** Where a slug or crow is that was just thrown off its crop, or null for one that is not in the air. */
   readonly aloftAt: (id: number) => Point | null;
   readonly canShake: () => boolean;
