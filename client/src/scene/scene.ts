@@ -2,7 +2,8 @@ import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ, TURRET } from "../../../shared/tuning";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
+import type { TurretMake } from "../../../shared/turrets";
 import { isDrop } from "../../../shared/rare";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { takings } from "../../../shared/stealing";
@@ -161,6 +162,10 @@ const RICOCHET_HEIGHT = 0.6;
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 /** The blunderbuss's fan of seeds is drawn by `blunderbuss`; one of its shots that comes here is a slug shot's ball. */
 const SHOTS: Readonly<Record<WeaponHolder, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
+/** What each make of turret sends off: the scarecrow its pellet, the other two what the players' own mortar and crossbow do. A rattle sends nothing. */
+const TURRET_SHOTS: Readonly<Partial<Record<TurretMake, ShotLook>>> = { scarecrow: "pellet", mortar: "tomato", bolt: "bolt" };
+/** A crow a rattle turned flinches as from a light hit. */
+const RATTLED_JOLT = 0.5;
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -360,6 +365,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "sprinkled":
         structures.sprinkle(event.square);
         break;
+      case "rattled":
+        rattle(event);
+        break;
+      case "jammed":
+        structures.turret(event.turret)?.jam();
+        break;
       case "crafted":
         workbench.craft(event.recipe, event.slot);
         break;
@@ -447,8 +458,17 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       if (!turret) return;
       turret.shoot(event.angle);
       turret.muzzle(barrel);
-      shots.add("pellet", null, event, TURRET.range, barrel);
+      const look = TURRET_SHOTS[event.make ?? "scarecrow"];
+      if (look) shots.add(look, null, event, event.distance, barrel, true);
     }
+  }
+
+  /** A rattle whirls toward the crow it claps at, and the crow starts away from it. */
+  function rattle({ turret, crow, x, z }: Extract<GameEvent, { type: "rattled" }>): void {
+    const flying = crows.at(crow);
+    const angle = flying ? Math.atan2(flying.z - z, flying.x - x) : 0;
+    structures.turret(turret)?.shoot(angle);
+    crows.hit(crow, angle, RATTLED_JOLT);
   }
 
   /** Beetles, spitters and the new moves. */
@@ -738,7 +758,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(seconds, frame.crows);
       for (const at of shots.lobbed()) effects.drip(at, seconds);
       const turretFit = frame.fitted?.turret;
-      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null);
+      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters]);
       lastActors = actors;
       lastFitted = frame.fitted;
       farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame), secondsLeft: frame.secondsLeft }, seconds);

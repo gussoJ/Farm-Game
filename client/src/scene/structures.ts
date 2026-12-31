@@ -2,13 +2,14 @@ import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMe
 import { squareCenter } from "../../../shared/field";
 import { fullHp, type Point, type Structure } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, GRID, TILE_SIZE } from "../../../shared/tuning";
+import { makeOf } from "../../../shared/turrets";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
 import type { Outlined } from "./glow";
 import type { ItemKind, Items } from "./items";
 import { roomFor } from "./room";
-import { createTurret, type Turret } from "./turret";
+import { createTurret, MAKE_PARTS, type Part, type Turret } from "./turret";
 import { isColumn, type Join, lookOf, shellLook, wallJoins, type WallLook, wallLook } from "./walls";
 
 /** Every square that a wall fits on. */
@@ -28,12 +29,16 @@ const GLUE = { least: 0.35, shine: 1.15, rate: 2 } as const;
 /** Sprinklers, and turrets, there is room for at first. A farm may have any number: a pool that is full doubles. */
 const MACHINES = 4;
 
-type Kind = WallLook | "WallJoin" | "Sprinkler" | "SprinklerHead" | "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead";
+type Kind = WallLook | "WallJoin" | "Sprinkler" | "SprinklerHead" | Part;
 const ROOM: Readonly<Record<Kind, number>> = {
   ...{ WallWhole: MOST_WALLS, WallCracked: MOST_WALLS, WallBroken: MOST_WALLS, WallJoin: MOST_WALLS * 2 },
   ...{ Sprinkler: MACHINES, SprinklerHead: MACHINES },
   ...{ TurretBase: MACHINES, TurretBody: MACHINES, TurretGun: MACHINES, TurretHead: MACHINES },
+  // One model for each of the other makes, on the base they share: a draw each, and none while a farm has none.
+  ...{ [MAKE_PARTS.mortar]: MACHINES, [MAKE_PARTS.bolt]: MACHINES, [MAKE_PARTS.rattle]: MACHINES },
 };
+/** The slime that stopped a turret, in a spitter's green. */
+const SLIME = new Color(0x9ccc5a);
 
 /** One thing that stands, or is shrinking away. */
 interface Thing {
@@ -120,7 +125,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
     for (const [square, thing] of things) if (!structures.some((each) => each.square === square)) thing.leaving ??= LEAVE_SECONDS;
     for (const state of structures) {
       const known = standing(state.square);
-      if (known?.state.kind === state.kind) {
+      if (known?.state.kind === state.kind && makeOf(known.state) === makeOf(state)) {
         known.state = state;
         if (state.hp < known.hp) known.shudder = SHUDDER.seconds;
         if (lookOf(state) !== lookOf({ ...state, hp: known.hp })) known.age = BUMP;
@@ -130,7 +135,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
       const at = squareCenter(state.square);
       things.set(state.square, {
         ...{ state, at, hp: state.hp, age: isFirst ? 9 : 0, shudder: 0, turn: 0, leaving: null, spray: 0, spun: state.id },
-        turret: state.kind === "turret" ? createTurret(at, state.id) : null,
+        turret: state.kind === "turret" ? createTurret(at, state.id, makeOf(state)) : null,
       });
     }
     joins = wallJoins(structures);
@@ -220,13 +225,16 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
       const corner = isSprinkler ? CORNER : 0;
       return { geometry: models.prop(kind), matrix: outline.makeRotationY(thing.turn).setPosition(at.x - corner, 0, at.z - corner) };
     },
-    /** `fit` is the turrets' blueprint fitting, if any. */
-    update(structures: readonly Structure[], slugs: readonly Point[], lamps: number, seconds: number, fit: ItemKind | null = null): void {
+    /** `fit` is the turrets' blueprint fitting, if any. `brutes` are the beetles and spitters a bolt thrower turns to. */
+    update(structures: readonly Structure[], slugs: readonly Point[], lamps: number, seconds: number, fit: ItemKind | null = null, brutes: readonly Point[] = []): void {
       const fitted = fit
         ? (head: Matrix4) => {
             items.draw(fit, head);
           }
         : undefined;
+      const goo = (lying: Matrix4): void => {
+        items.draw("GlueGoo", lying, SLIME);
+      };
       clock += seconds;
       for (const mesh of all) mesh.count = 0;
       if (structures !== seen) compare(structures);
@@ -238,7 +246,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
         else if (thing.state.kind === "wall") drawWall(thing, seconds);
         else if (thing.state.kind === "sprinkler") drawSprinkler(thing, seconds);
         else if (thing.state.kind === "glueTrap") drawGlue(thing);
-        else thing.turret?.draw(sizeOf(thing), draw, eyes, { slugs, lamps, clock, fit: fitted }, seconds);
+        else thing.turret?.draw(sizeOf(thing), draw, eyes, { slugs, brutes, lamps, clock, fit: fitted, goo }, seconds);
       }
       for (const join of joins) drawJoin(join);
     },

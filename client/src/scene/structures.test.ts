@@ -1,7 +1,8 @@
-import { BufferGeometry, Float32BufferAttribute, type Group, InstancedMesh, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, type Group, InstancedMesh, Matrix4, Vector3 } from "three";
 import { expect, test } from "vitest";
 import type { Structure } from "../../../shared/state";
-import { TURRET, WALL } from "../../../shared/tuning";
+import { BOLT_THROWER, MORTAR_TURRET, SPITTER, TURRET, WALL } from "../../../shared/tuning";
+import type { TurretMake } from "../../../shared/turrets";
 import type { Models } from "../art/models";
 import type { Items } from "./items";
 import { createShots } from "./shots";
@@ -33,6 +34,91 @@ test("a farm with 80 turrets, 120 sprinklers and 200 walls shows every one of th
   expect(["Sprinkler", "SprinklerHead", "WallWhole"].map(drawn)).toEqual([120, 120, 200]);
   // A turret that blinks this very moment shows no eyes, and of 80 that is a few.
   expect(drawn("TurretEyes")).toBeGreaterThan(70);
+});
+
+/** `count` turrets of a make, on squares of their own. */
+const made = (make: Exclude<TurretMake, "scarecrow">, count: number, first: number): readonly Structure[] => built("turret", count, first).map((each) => ({ ...each, make }));
+
+test("a farm with 80 of each make of turret shows every one of them, each make on the base they share", () => {
+  const structures = createStructures(models, quiet);
+  const drawn = (name: string): number => poolsIn(structures.group).find((mesh) => mesh.geometry.name === name)?.count ?? 0;
+
+  structures.update([...built("turret", 80, 0), ...made("mortar", 80, 80), ...made("bolt", 80, 160), ...made("rattle", 80, 240)], [], 0, 0.016);
+
+  expect(["TurretMortar", "TurretBolt", "TurretRattle"].map(drawn)).toEqual([80, 80, 80]);
+  expect(["TurretBase", "TurretBody", "TurretGun", "TurretHead"].map(drawn)).toEqual([320, 80, 80, 80]);
+});
+
+test("the three new makes cost three draws more, one each and none while a farm has none: under the seven the plan gives them", () => {
+  const structures = createStructures(models, quiet);
+  const draws = (): number => poolsIn(structures.group).filter((mesh) => mesh.count > 0).length;
+
+  structures.update(built("turret", 4, 0), [], 0, 0.016);
+  const before = draws();
+  structures.update([...built("turret", 4, 0), ...made("mortar", 30, 80), ...made("bolt", 30, 160), ...made("rattle", 30, 240)], [], 0, 0.016);
+
+  expect(draws() - before).toBe(3);
+});
+
+test("a turret that was stopped hangs forward under the slime for as long as the rules stop it, and then stands up again", () => {
+  const goo: Matrix4[] = [];
+  const structures = createStructures(models, { ...quiet, items: { draw: (kind: string, at: Matrix4) => kind === "GlueGoo" && goo.push(at.clone()) } as unknown as Items });
+  const body = (): Matrix4 => {
+    const mesh = poolsIn(structures.group).find(({ geometry }) => geometry.name === "TurretMortar");
+    const at = new Matrix4();
+    mesh?.getMatrixAt(0, at);
+    return at;
+  };
+  /** How far the model leans from upright, in radians. */
+  const lean = (): number => new Vector3(0, 1, 0).transformDirection(body()).angleTo(new Vector3(0, 1, 0));
+  const turrets = made("mortar", 1, 0);
+  const run = (seconds: number): void => {
+    for (let passed = 0; passed < seconds; passed += 0.05) structures.update(turrets, [], 0, 0.05);
+  };
+
+  run(1);
+  expect(lean()).toBeLessThan(0.05);
+  expect(goo).toEqual([]);
+
+  structures.turret(0)?.jam();
+  run(1);
+  expect(lean()).toBeGreaterThan(0.25);
+  expect(goo.length).toBeGreaterThan(0);
+
+  run(SPITTER.jamSeconds);
+  goo.length = 0;
+  run(0.5);
+  expect(lean()).toBeLessThan(0.05);
+  expect(goo).toEqual([]);
+});
+
+test("a mortar turret's shell and a bolt thrower's bolt fly as the players' do: 80 of each fired in one tick are 80 tomatoes and 80 carrots", () => {
+  const shots = createShots(models);
+  const drawn = (name: string): number => poolsIn(shots.group).find((mesh) => mesh.geometry.name === name)?.count ?? 0;
+
+  for (let turret = 0; turret < 80; turret += 1) {
+    shots.add("tomato", null, { x: turret, z: 0, angle: 0 }, MORTAR_TURRET.range, new Vector3(turret, 1.8, 0), true);
+    shots.add("bolt", null, { x: turret, z: 9, angle: 0 }, BOLT_THROWER.range, new Vector3(turret, 1.4, 9), true);
+  }
+  shots.update(0.016, []);
+
+  expect([drawn("TomatoShot"), drawn("CarrotBolt")]).toEqual([80, 80]);
+});
+
+test("a bolt thrower's bolt keeps low under a crow in its way, since it cannot hit one; a player's rises to it", () => {
+  const crow = { x: 4, z: 0, height: 5 };
+  const heightOf = (fromTurret: boolean): number => {
+    const shots = createShots(models);
+    const bolts = poolsIn(shots.group).find((mesh) => mesh.geometry.name === "CarrotBolt");
+    shots.add("bolt", fromTurret ? null : 0, { x: 0, z: 0, angle: 0 }, BOLT_THROWER.range, new Vector3(0, 0.6, 0), fromTurret);
+    for (let step = 0; step < 4; step += 1) shots.update(0.03, [crow]);
+    const at = new Matrix4();
+    bolts?.getMatrixAt(0, at);
+    return new Vector3().setFromMatrixPosition(at).y;
+  };
+
+  expect(heightOf(true)).toBeLessThan(1);
+  expect(heightOf(false)).toBeGreaterThan(2);
 });
 
 test("80 turrets that fire in the same tick send 80 shots, and each is drawn", () => {

@@ -1,6 +1,7 @@
 import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 import type { Point } from "../../../shared/state";
-import { TURRET } from "../../../shared/tuning";
+import { BOLT_THROWER, SPITTER, TURRET } from "../../../shared/tuning";
+import type { TurretMake } from "../../../shared/turrets";
 import { PALETTE } from "../art/palette";
 import { roomFor } from "./room";
 
@@ -20,16 +21,38 @@ const SWAY = { tip: 0.035, rate: 1.7 } as const;
 const BLINK = { every: 3.7, seconds: 0.13 } as const;
 /** Calm eyes are golden and hunting eyes red. Bright enough to glow after dark. */
 const EYES = { calm: new Color(PALETTE.gold), hunting: new Color(PALETTE.red).lerp(new Color(PALETTE.carrot), 0.3), day: 1.1, night: 3.4 } as const;
+/** A stopped turret hangs forward under the slime that stopped it, dark and still: how long, how far in radians, how quickly it sags and rises, and the slime's size. */
+const STOPPED = { seconds: SPITTER.jamSeconds, hang: 0.42, rate: 9, goo: 1.15 } as const;
 
-type Part = "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead";
+type NewMake = Exclude<TurretMake, "scarecrow">;
+/** The one model each new make is. It stands on the base where the scarecrow's body does and points the way its gun would. */
+export const MAKE_PARTS = { mortar: "TurretMortar", bolt: "TurretBolt", rattle: "TurretRattle" } as const satisfies Readonly<Record<NewMake, string>>;
+export type Part = "TurretBase" | "TurretBody" | "TurretGun" | "TurretHead" | (typeof MAKE_PARTS)[NewMake];
+
+/**
+ * What differs from make to make: where a shot leaves it, ahead and up in meters; what a shot does to its one model, thrown back and down
+ * in meters and tipped in radians over so many seconds; how far a clap whirls it; where slime lies on it; and how far it sees what it turns to.
+ */
+const MOVES: Readonly<Record<TurretMake, { readonly muzzle: readonly [ahead: number, up: number]; readonly seconds: number; readonly back: number; readonly sink: number; readonly tip: number; readonly whirl: number; readonly top: number; readonly sees: number }>> = {
+  scarecrow: { muzzle: [GUN.muzzle, GUN.up + GUN.middle], seconds: RECOIL.seconds, back: RECOIL.back, sink: 0, tip: RECOIL.tip, whirl: 0, top: 1.74, sees: TURRET.range },
+  // The barrel drives down into its cheeks.
+  mortar: { muzzle: [0.8, 1.85], seconds: 0.4, back: 0.1, sink: 0.16, tip: 0.1, whirl: 0, top: 1.5, sees: 0 },
+  bolt: { muzzle: [0.95, 1.45], seconds: 0.28, back: 0.24, sink: 0, tip: 0.07, whirl: 0, top: 1.42, sees: BOLT_THROWER.range },
+  // A rattle is swung round its post: two whole turns, so it ends as it began.
+  rattle: { muzzle: [0, 1.7], seconds: 0.55, back: 0, sink: 0, tip: 0, whirl: Math.PI * 4, top: 1.78, sees: 0 },
+};
 
 interface Scene {
   readonly slugs: readonly Point[];
+  /** Beetles and spitters: all a bolt thrower turns to. */
+  readonly brutes: readonly Point[];
   /** How bright lanterns are, from 0 to 1. */
   readonly lamps: number;
   readonly clock: number;
   /** Draws the blueprint's fitting on the head, given where the head is. */
   readonly fit?: (head: Matrix4) => void;
+  /** Draws the slime that stopped it, given where it lies. */
+  readonly goo: (at: Matrix4) => void;
 }
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -42,22 +65,26 @@ const euler = new Euler();
 const size = new Vector3();
 const color = new Color();
 
-/** The slug the rules would shoot: the nearest one in range. */
-export function targetOf({ x, z }: Point, slugs: readonly Point[]): Point | null {
+/** What the rules would shoot: the nearest of these within `range` meters. */
+export function targetOf({ x, z }: Point, pests: readonly Point[], range: number = TURRET.range): Point | null {
   let target: Point | null = null;
-  let gap: number = TURRET.range;
-  for (const slug of slugs) {
-    const away = Math.hypot(slug.x - x, slug.z - z);
-    if (away <= gap) [target, gap] = [slug, away];
+  let gap = range;
+  for (const pest of pests) {
+    const away = Math.hypot(pest.x - x, pest.z - z);
+    if (away <= gap) [target, gap] = [pest, away];
   }
   return target;
 }
 
-/** One Scarecrow Turret. Angles are the rules' own: 0 is +x. */
-export function createTurret(at: Point, id: number) {
+/** One turret of any make. Angles are the rules' own: 0 is +x. */
+export function createTurret(at: Point, id: number, make: TurretMake = "scarecrow") {
+  const move = MOVES[make];
   let facing = Math.PI / 2;
   let recoil = 0;
   let alert = 0;
+  /** Seconds left of being stopped, and how far it hangs for it, from 0 to 1. */
+  let stopped = 0;
+  let hang = 0;
 
   const offset = (kind: Part, up: number, ahead: number, yaw: number, tip: number, draw: (kind: Part, at: Matrix4) => void): void => {
     turn.setFromEuler(euler.set(tip, yaw, 0, "YXZ"));
@@ -65,53 +92,65 @@ export function createTurret(at: Point, id: number) {
     draw(kind, matrix.multiplyMatrices(root, part));
   };
 
+  /** The scarecrow's own three parts on the root, and its eyes unless it blinks or stands stopped. */
+  function drawScarecrow(draw: (kind: Part, at: Matrix4) => void, eyes: InstancedMesh, { lamps, fit }: Scene, own: number, sway: number): void {
+    const kick = recoil * recoil;
+    offset("TurretBody", BODY, 0, 0, 0, draw);
+    offset("TurretGun", GUN.up, GUN.ahead - kick * move.back, 0, 0, draw);
+    const look = Math.sin(own * Math.PI * 2 * LOOK.pace * 2.3) * LOOK.head * (1 - alert) * (1 - hang);
+    offset("TurretHead", HEAD, 0, look, 0.06 + sway * 1.5 + kick * 0.2, draw);
+    fit?.(matrix);
+    if (own % BLINK.every < BLINK.seconds || hang > 0.5) return;
+    roomFor(eyes, eyes.count);
+    eyes.setMatrixAt(eyes.count, matrix);
+    eyes.setColorAt(eyes.count, color.lerpColors(EYES.calm, EYES.hunting, alert).multiplyScalar((EYES.day + (EYES.night - EYES.day) * lamps) * (1 - hang)));
+    eyes.count += 1;
+    eyes.instanceMatrix.needsUpdate = true;
+    if (eyes.instanceColor) eyes.instanceColor.needsUpdate = true;
+  }
+
   return {
-    /** Throws the gun back. The shot left along `angle`, so it points exactly there. */
+    /** Throws it back, or whirls a rattle. The shot left along `angle`, so it points exactly there. */
     shoot(angle: number): void {
       recoil = 1;
-      facing += wrap(angle - facing) * 0.8;
+      facing = make === "scarecrow" ? facing + wrap(angle - facing) * 0.8 : angle;
+    },
+    /** A glob or a beetle stopped it: it hangs until the rules let it fire again. */
+    jam(): void {
+      stopped = STOPPED.seconds;
     },
     /** Puts the end of the gun into `target`, and returns where it points. */
     muzzle(target: Vector3): number {
-      target.set(at.x + Math.cos(facing) * GUN.muzzle * SCALE, (GUN.up + GUN.middle) * SCALE, at.z + Math.sin(facing) * GUN.muzzle * SCALE);
+      const [ahead, up] = move.muzzle;
+      target.set(at.x + Math.cos(facing) * ahead * SCALE, up * SCALE, at.z + Math.sin(facing) * ahead * SCALE);
       return facing;
     },
-    draw(
-      { wide, tall }: { readonly wide: number; readonly tall: number },
-      draw: (kind: Part, at: Matrix4) => void,
-      eyes: InstancedMesh,
-      { slugs, lamps, clock, fit }: Scene,
-      seconds: number,
-    ): void {
-      const target = targetOf(at, slugs);
-      const own = clock + id * 3.1;
+    draw({ wide, tall }: { readonly wide: number; readonly tall: number }, draw: (kind: Part, at: Matrix4) => void, eyes: InstancedMesh, scene: Scene, seconds: number): void {
+      stopped = Math.max(0, stopped - seconds);
+      hang += (Number(stopped > 0) - hang) * (1 - Math.exp(-STOPPED.rate * seconds));
+      // A stopped turret sees nothing.
+      const target = stopped > 0 || move.sees === 0 ? null : targetOf(at, make === "scarecrow" ? scene.slugs : scene.brutes, move.sees);
+      const own = scene.clock + id * 3.1;
       // Looks to one side, rests, and looks to the other.
       const glance = Math.tanh(Math.sin(own * Math.PI * 2 * LOOK.pace) * 3);
       const wanted = target ? Math.atan2(target.z - at.z, target.x - at.x) : Math.PI / 2 + glance * LOOK.body;
-      facing += wrap(wanted - facing) * (1 - Math.exp(-(target ? TURN.hunting : TURN.idle) * seconds));
+      if (stopped === 0) facing += wrap(wanted - facing) * (1 - Math.exp(-(target ? TURN.hunting : TURN.idle) * seconds));
       alert += (Number(target !== null) - alert) * (1 - Math.exp(-6 * seconds));
-      recoil = Math.max(0, recoil - seconds / RECOIL.seconds);
+      recoil = Math.max(0, recoil - seconds / move.seconds);
 
       size.set(wide * SCALE, tall * SCALE, wide * SCALE);
       draw("TurretBase", matrix.compose(place.set(at.x, 0, at.z), turn.identity(), size));
       const kick = recoil * recoil;
-      const sway = Math.sin(own * SWAY.rate) * SWAY.tip;
-      turn.setFromEuler(euler.set(-kick * RECOIL.tip, Math.PI / 2 - facing, sway * (1 - alert), "YXZ"));
+      const sway = Math.sin(own * SWAY.rate) * SWAY.tip * (1 - hang);
+      // A whirl is quick at first and runs out, like a rattle let go.
+      const whirl = move.whirl * (recoil > 0 ? 1 - recoil ** 3 : 0);
+      turn.setFromEuler(euler.set(hang * STOPPED.hang - kick * move.tip, Math.PI / 2 - facing - whirl, sway * (1 - alert), "YXZ"));
       root.compose(place.set(at.x, 0, at.z), turn, size);
-      offset("TurretBody", BODY, 0, 0, 0, draw);
-      offset("TurretGun", GUN.up, GUN.ahead - kick * RECOIL.back, 0, 0, draw);
-      const look = Math.sin(own * Math.PI * 2 * LOOK.pace * 2.3) * LOOK.head * (1 - alert);
-      offset("TurretHead", HEAD, 0, look, 0.06 + sway * 1.5 + kick * 0.2, draw);
-      fit?.(matrix);
-
-      const isBlinking = own % BLINK.every < BLINK.seconds;
-      if (isBlinking) return;
-      roomFor(eyes, eyes.count);
-      eyes.setMatrixAt(eyes.count, matrix);
-      eyes.setColorAt(eyes.count, color.lerpColors(EYES.calm, EYES.hunting, alert).multiplyScalar(EYES.day + (EYES.night - EYES.day) * lamps));
-      eyes.count += 1;
-      eyes.instanceMatrix.needsUpdate = true;
-      if (eyes.instanceColor) eyes.instanceColor.needsUpdate = true;
+      if (make === "scarecrow") drawScarecrow(draw, eyes, scene, own, sway);
+      else offset(MAKE_PARTS[make], BODY - kick * move.sink, -kick * move.back, 0, 0, draw);
+      if (hang < 0.05) return;
+      part.compose(place.set(0, move.top, 0.06), turn.identity(), size.setScalar(STOPPED.goo * hang));
+      scene.goo(matrix.multiplyMatrices(root, part));
     },
   };
 }
