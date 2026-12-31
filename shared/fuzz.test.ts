@@ -53,6 +53,8 @@ const STICKY_FARM = 121;
 const TOY_FARMS = 4;
 /** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
 const CHOPPING_FARM = 18;
+/** And since moles are in the nights, the first on which a sprint runs into a pest and shoves it. */
+const SHOVING_FARM = 26;
 /** This many farms are played once more by a pair that owns two of every make of turret and sets them down wherever it stands. */
 const MAKE_FARMS = 6;
 /** What such a pair is given, since random farms seldom reach the rounds and the materials the new makes are sold for. */
@@ -480,7 +482,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
 });
 
 test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
-  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM];
+  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM, SHOVING_FARM];
   const seen = new Set(farms.flatMap((seed) => [...play(seed, { skilled: true }).seen]));
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
