@@ -5,7 +5,7 @@ import { NEW_BOOK } from "./book";
 import { isSafe, walkingSpeed } from "./movement";
 import { hurtPlayers } from "./past";
 import { type Body, bodyOf, type Branch, BRANCHES, buildOf, costOf, EMPTY_TREE, KNACKS, legalTree, mostHpOf, pointsOf, type RankId, RANKS, shapeOf, spentIn, type Tree } from "./skills";
-import { asSeat, type CraftedWeapon, type GearId, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
+import { asSeat, type CraftedWeapon, type EliteId, type EnemyKind, type GearId, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
 import { cornersIn, cornerTrees, treesIn } from "./testTrees";
 import { PLANNED, playerIn, QUIET_NIGHT, run, testWorld, treeWith as spend } from "./testWorld";
 import { BLUNDERBUSS, CROSSBOW, MORTAR, POISE, ROLL, SKILLS, SLUG, STAMINA, TICK_HZ } from "./tuning";
@@ -283,14 +283,26 @@ describe("the points a book pays", () => {
     expect(after(0, 0, ["served.soup", "picked.golden", "land.south", "blueprint.rapid", "built.wall", "weapon.crossbow", "tech.bigCan", "gear.light", "found.plunger", "goal.elite"])).toBe(0);
   });
 
-  test("the plan's pair, with three stars one night in four and each pest beaten on its first round, has 8 on the morning of round 5, 17 on 10, 24 on 15 and 31 on 20", () => {
-    const met = { "beaten.slug": 1, "beaten.crow": 3, "beaten.spitter": 4, "beaten.beetle": 5, "elite.ironback": 5, "beaten.mole": 9, "elite.queen": 10, "beaten.harvester": 18 };
-    const metBy = (round: number) => Object.entries(met).filter(([, day]) => day < round).map(([name]) => name);
-    const onMorning = (round: number, starry = 1 / 4) => after(round - 1, Math.floor((round - 1) * starry), metBy(round));
+  describe("the plan's pair, with three stars one night in four and each pest beaten on its first round", () => {
+    // Only kinds the game has: the compiler refuses any other name here.
+    const today: Readonly<Partial<Record<`beaten.${EnemyKind}` | `elite.${EliteId}`, number>>> = { "beaten.slug": 1, "beaten.crow": 3, "beaten.spitter": 4, "beaten.beetle": 5, "elite.ironback": 5, "elite.queen": 10 };
+    const onMorning = (met: Readonly<Record<string, number>>, round: number, starry = 1 / 4) => {
+      const metBy = Object.entries(met).filter(([, day]) => day < round).map(([name]) => name);
+      return after(round - 1, Math.floor((round - 1) * starry), metBy);
+    };
 
-    expect([5, 10, 15, 20].map((round) => onMorning(round))).toEqual([8, 17, 24, 31]);
-    // Without a single three-star night.
-    expect(onMorning(20, 0)).toBe(27);
+    test("has 8 on the morning of round 5, 16 on 10, 23 on 15 and 29 on 20 with the six pests the game has", () => {
+      expect([5, 10, 15, 20].map((round) => onMorning(today, round))).toEqual([8, 16, 23, 29]);
+      // Without a single three-star night.
+      expect(onMorning(today, 20, 0)).toBe(25);
+    });
+
+    test("has the plan's 8, 17, 24 and 31 once phase 8 brings its two pests", () => {
+      const later = { ...today, "beaten.mole": 9, "beaten.harvester": 18 };
+
+      expect([5, 10, 15, 20].map((round) => onMorning(later, round))).toEqual([8, 17, 24, 31]);
+      expect(onMorning(later, 20, 0)).toBe(27);
+    });
   });
 
   test("a farm on round 13 that kept no book before has a point for each night it lived through", () => {
