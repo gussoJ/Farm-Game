@@ -79,9 +79,9 @@ export function kickable(stunned: readonly Stunned[], self: Runner | null, solid
   return nearest(self, stunned.filter(canHave));
 }
 
-/** The pests with a ring and full stars: the one to kick, and each that lies too far from those for its ring to touch theirs. */
-function standingOut(stunned: readonly Stunned[], next: Stunned | undefined): readonly Stunned[] {
-  return [...(next ? [next] : []), ...stunned].reduce<readonly Stunned[]>((chosen, pest) => (chosen.some((each) => distance(each, pest) < FINISH.reach * 2) ? chosen : [...chosen, pest]), []);
+/** The pests with a ring and full stars: `first`, and each that lies too far from those for its ring to touch theirs. */
+function standingOut(stunned: readonly Stunned[], first: Stunned | undefined): readonly Stunned[] {
+  return [...(first ? [first] : []), ...stunned].reduce<readonly Stunned[]>((chosen, pest) => (chosen.some((each) => distance(each, pest) < FINISH.reach * 2) ? chosen : [...chosen, pest]), []);
 }
 
 /**
@@ -90,7 +90,8 @@ function standingOut(stunned: readonly Stunned[], next: Stunned | undefined): re
  */
 export function stunMarks(stunned: readonly Stunned[], self: Runner | null, clock: number, solids: readonly Box[] = []): readonly StunMark[] {
   const next = kickable(stunned, self, solids);
-  const full = standingOut(stunned, next);
+  // Once the nearest can no longer be reached in time its ring stays, or it would jump to a pest nobody can kick.
+  const full = standingOut(stunned, next ?? (self ? nearest(self, stunned) : undefined));
   return stunned.flatMap((pest) => {
     const { x, z, left, above } = pest;
     const isFull = full.includes(pest);
