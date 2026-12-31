@@ -187,10 +187,13 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         }
         break;
       }
-      // A clap: chips off the wood, and a few feathers off the crow it turned.
+      // A clap: a bright crack and chips off the wood, seen from across the farm at night, and a few feathers off the crow it turned.
       case "rattled": {
         const crow = crowAt(event.crow);
-        if (turretMuzzle(event.turret, at) !== null) solid.emit(SOLID.sawdust, at);
+        if (turretMuzzle(event.turret, at) !== null) {
+          glowing.emit(GLOWING.impact, at);
+          solid.emit(SOLID.sawdust, at);
+        }
         if (crow) solid.emit(SOLID.feathers, crow, push.set(crow.x - event.x, 0, crow.z - event.z).setLength(HIT_PUSH));
         break;
       }

@@ -92,6 +92,33 @@ test("a turret that was stopped hangs forward under the slime for as long as the
   expect(goo).toEqual([]);
 });
 
+test("a rattle that claps whirls round its post, twice and quickly, and comes to rest pointing at the crow it turned", () => {
+  const structures = createStructures(models, quiet);
+  const turrets = made("rattle", 1, 0);
+  const pointing = (): number => {
+    const mesh = poolsIn(structures.group).find(({ geometry }) => geometry.name === "TurretRattle");
+    const at = new Matrix4();
+    mesh?.getMatrixAt(0, at);
+    const ahead = new Vector3(0, 0, 1).transformDirection(at);
+    return Math.atan2(ahead.z, ahead.x);
+  };
+  structures.update(turrets, [], 0, 0.016);
+
+  structures.turret(0)?.shoot(0);
+  let turned = 0;
+  let before = pointing();
+  for (let passed = 0; passed < 0.6; passed += 0.01) {
+    structures.update(turrets, [], 0, 0.01);
+    const now = pointing();
+    turned += Math.abs(Math.atan2(Math.sin(now - before), Math.cos(now - before)));
+    before = now;
+  }
+
+  expect(turned).toBeGreaterThan(Math.PI * 3.5);
+  // Along +x, where the crow was: the rules' angle 0.
+  expect(Math.abs(pointing())).toBeLessThan(0.2);
+});
+
 test("a mortar turret's shell and a bolt thrower's bolt fly as the players' do: 80 of each fired in one tick are 80 tomatoes and 80 carrots", () => {
   const shots = createShots(models);
   const drawn = (name: string): number => poolsIn(shots.group).find((mesh) => mesh.geometry.name === name)?.count ?? 0;

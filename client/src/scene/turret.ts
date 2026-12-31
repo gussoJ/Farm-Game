@@ -12,8 +12,8 @@ const GUN = { up: 1.1, ahead: 0.1, muzzle: 1.12, middle: 0.14 } as const;
 const HEAD = 1.42;
 /** How quickly it turns toward a pest, and lazily when there is none, per second. */
 const TURN = { hunting: 7, idle: 1.4 } as const;
-/** With nothing to shoot it looks around: how far, in radians, and how many times a second. */
-const LOOK = { body: 0.8, head: 0.5, pace: 0.11 } as const;
+/** With nothing to shoot it looks around: how far, in radians, and how many times a second. Another make only stirs, this share of that, about where it last aimed. */
+const LOOK = { body: 0.8, head: 0.5, pace: 0.11, stir: 0.25 } as const;
 /** A shot throws the gun back, in meters, and the whole scarecrow a little, in radians. */
 const RECOIL = { seconds: 0.2, back: 0.2, tip: 0.14 } as const;
 /** Straw and cloth are never quite still. */
@@ -80,6 +80,8 @@ export function targetOf({ x, z }: Point, pests: readonly Point[], range: number
 export function createTurret(at: Point, id: number, make: TurretMake = "scarecrow") {
   const move = MOVES[make];
   let facing = Math.PI / 2;
+  /** Where it rests between shots. A scarecrow looks out over the field; another make stays on where its last shot went, since the next comes from there too. */
+  let home = facing;
   let recoil = 0;
   let alert = 0;
   /** Seconds left of being stopped, and how far it hangs for it, from 0 to 1. */
@@ -113,7 +115,8 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
     /** Throws it back, or whirls a rattle. The shot left along `angle`, so it points exactly there. */
     shoot(angle: number): void {
       recoil = 1;
-      facing = make === "scarecrow" ? facing + wrap(angle - facing) * 0.8 : angle;
+      if (make === "scarecrow") facing += wrap(angle - facing) * 0.8;
+      else home = facing = angle;
     },
     /** A glob or a beetle stopped it: it hangs until the rules let it fire again. */
     jam(): void {
@@ -133,7 +136,7 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
       const own = scene.clock + id * 3.1;
       // Looks to one side, rests, and looks to the other.
       const glance = Math.tanh(Math.sin(own * Math.PI * 2 * LOOK.pace) * 3);
-      const wanted = target ? Math.atan2(target.z - at.z, target.x - at.x) : Math.PI / 2 + glance * LOOK.body;
+      const wanted = target ? Math.atan2(target.z - at.z, target.x - at.x) : home + glance * LOOK.body * (make === "scarecrow" ? 1 : LOOK.stir);
       if (stopped === 0) facing += wrap(wanted - facing) * (1 - Math.exp(-(target ? TURN.hunting : TURN.idle) * seconds));
       alert += (Number(target !== null) - alert) * (1 - Math.exp(-6 * seconds));
       recoil = Math.max(0, recoil - seconds / move.seconds);
