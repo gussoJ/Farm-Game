@@ -54,13 +54,17 @@ const SHAPES = {
     float fill = (1.0 - smoothstep(size - 0.05, size, away)) * (0.03 + 0.1 * away / size);
     return max(max(inner, smoothLine(cross, 0.035)), fill);
   `,
-  /** How far a turret reaches: long dashes. */
+  /** How far a turret reaches: long dashes. \`look\` meters from the middle it cannot aim: all it reaches is tinted then, so the hole shows as one. */
   range: /* glsl */ `
     float away = length(spot);
     float turn = atan(spot.y, spot.x) / 6.2831853 + clock * 0.008;
     float dash = smoothstep(0.28, 0.32, abs(fract(turn * 36.0) - 0.5) * 2.0);
-    float fill = (1.0 - smoothstep(size - 0.02, size, away)) * smoothstep(size * 0.45, size, away) * 0.09;
-    return max(smoothLine(away - size, 0.05) * dash, fill);
+    float inside = 1.0 - smoothstep(size - 0.02, size, away);
+    float band = inside * smoothstep(size * 0.45, size, away) * 0.09;
+    float past = inside * smoothstep(look - 0.02, look, away) * 0.1;
+    float nearDash = smoothstep(0.28, 0.32, abs(fract(turn * 12.0) - 0.5) * 2.0);
+    float hole = look > 0.0 ? smoothLine(away - look, 0.05) * nearDash : 0.0;
+    return max(max(smoothLine(away - size, 0.05) * dash, hole), look > 0.0 ? past : band);
   `,
   /** The soil a sprinkler waters: a rounded square with little waves running outward. */
   area: /* glsl */ `

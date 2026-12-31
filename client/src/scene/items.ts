@@ -4,7 +4,7 @@ import type { Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { paint, toonMaterial } from "../art/toon";
 import { TOY_PIECES } from "../art/toy";
-import { wholeTurret } from "./buildPreview";
+import { wholeMake, wholeTurret } from "./buildPreview";
 import { batchable, instancesOf } from "./garden";
 
 /** Small things that move between hands, stoves, board, crate, workbench and van. */
@@ -24,6 +24,8 @@ const BATCHED = [
   ...(["Stove", "CuttingBoard", "Counter"] as const),
   // The held weapons in the pieces that move when they are fired and loaded.
   ...(["CrossbowFrame", "CrossbowString", "BlunderbussStock", "BlunderbussBarrel"] as const),
+  // The other makes of turret in one piece each, as they are carried to where they will stand.
+  ...(["MortarTurret", "BoltThrower", "CrowRattle"] as const),
   // The Pink Wobbler, in the pieces it bends by, and the crate with something to wear.
   ...TOY_PIECES,
   "RibbonCrate",
@@ -44,10 +46,17 @@ export const DISH_ITEMS: Readonly<Record<DishId, { readonly chopped: ItemKind; r
 /** The surface of what simmers in a pot: eight-sided, like everything else here. */
 const surface = (color: number): BufferGeometry => paint(new CylinderGeometry(0.31, 0.31, 0.02, 8).toNonIndexed(), color);
 const TOPS: Partial<Record<ItemKind, number>> = { SoupTop: PALETTE.carrot, SauceTop: PALETTE.red, StewTop: PALETTE.wood, FeastTop: PALETTE.gold };
+/** Things put together from several models, which no file holds whole. */
+const WHOLE: Partial<Record<ItemKind, (models: Models) => BufferGeometry>> = {
+  Turret: wholeTurret,
+  MortarTurret: (models) => wholeMake(models, "mortar"),
+  BoltThrower: (models) => wholeMake(models, "bolt"),
+  CrowRattle: (models) => wholeMake(models, "rattle"),
+};
 function geometryOf(models: Models, kind: ItemKind): BufferGeometry {
   const top = TOPS[kind];
   if (top !== undefined) return surface(top);
-  return kind === "Turret" ? wholeTurret(models) : models.prop(kind);
+  return WHOLE[kind]?.(models) ?? models.prop(kind);
 }
 
 /** One draw for every batched kind, refilled each frame like the rest. */
