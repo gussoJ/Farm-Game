@@ -413,7 +413,9 @@
 #skill-page .knack:hover {
   background: #ffe7ae;
 }
-#skill-page .knack[data-state="shut"] {
+/* On the partner's tree nothing is on offer, so a plate they could buy is as plain as one still shut. */
+#skill-page .knack[data-state="shut"],
+#partner-skills .knack[data-state="open"] {
   color: color-mix(in srgb, var(--ink) 74%, var(--cream));
   background: transparent;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--plate-edge) 70%, transparent);
