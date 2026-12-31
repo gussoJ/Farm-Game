@@ -68,6 +68,9 @@ export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   sprinkler: "Sprinkler",
   glueTrap: "Glue Trap",
   shellWall: "Shell Wall",
+  mortarTurret: "Mortar Turret",
+  boltThrower: "Bolt Thrower",
+  crowRattle: "Crow Rattle",
 };
 
 export const RECIPE_NAMES: Readonly<Record<Recipe, string>> = { ...WEAPON_NAMES, wall: BUILD_NAMES.wall };
@@ -77,9 +80,9 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   quickStove: "Quick Stove",
   sprinkler: BUILD_NAMES.sprinkler,
   turret: BUILD_NAMES.turret,
-  mortarTurret: "Mortar Turret",
-  boltThrower: "Bolt Thrower",
-  crowRattle: "Crow Rattle",
+  mortarTurret: BUILD_NAMES.mortarTurret,
+  boltThrower: BUILD_NAMES.boltThrower,
+  crowRattle: BUILD_NAMES.crowRattle,
 };
 
 /** "the" for the one can or stove a farm has, "a" for the first of what it can have any number of, and "another" after that. */

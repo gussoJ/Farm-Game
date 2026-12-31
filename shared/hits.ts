@@ -128,12 +128,13 @@ function knockOf({ gun: { splash, pierces, push }, knock }: Blow): number {
   return pierces ? KNOCKBACK.bolt : KNOCKBACK.seed;
 }
 
-/** Bolts and bursts break off a windup; seeds do not. */
-const isHeavy = ({ splash, pierces }: Gun) => splash > 0 || pierces;
+/** A player's bolts and bursts break off a windup or a spit; seeds do not, and neither does anything a turret or a plant sends. */
+const isHeavy = ({ gun: { splash, pierces }, slot }: Blow) => slot !== null && (splash > 0 || pierces);
 
 /** How a slug's act changes when hit. */
-function reaction(slug: Slug, { gun, angle, slot }: Blow): Slug {
-  if (slug.act === "windup" && isHeavy(gun)) return become(slug, "hurt");
+function reaction(slug: Slug, blow: Blow): Slug {
+  const { angle, slot } = blow;
+  if (slug.act === "windup" && isHeavy(blow)) return become(slug, "hurt");
   const shy = slug.temper === "shy" && !slug.full && (slug.act === "crawl" || slug.act === "eat");
   // Off to one side, so it comes back another way.
   if (shy) return become(slug, "retreat", { angle: angle + (slug.id % 2 === 0 ? 1 : -1) * SLUG.retreatTurn });
@@ -223,7 +224,7 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
   const hp = spitter.hp - damage;
   if (hp <= 0) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...marks };
   const { x, z } = knockedTo(farm, spitter, blow.angle, knockOf(blow));
-  const stopped = spitter.act === "swell" && isHeavy(blow.gun);
+  const stopped = spitter.act === "swell" && isHeavy(blow);
   const reacted: Spitter = stopped ? { ...spitter, act: "hurt", since: 0 } : spitter;
   const moved = provoked(farm, { ...reacted, x, z, hp, slowed: Math.max(spitter.slowed, blow.gun.slowSeconds) }, blow.slot);
   const { next, staggers } = shaken("spitter", moved, poise, blow);
@@ -234,7 +235,8 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
   const struck = wounded(strikeOne(farm, id, blow), id, blow);
-  return struck.weak ? withMaterial(farm, struck, id, blow.slot) : struck;
+  // Materials come from skill: a turret's kill leaves none, whatever it hit.
+  return struck.weak && blow.slot !== null ? withMaterial(farm, struck, id, blow.slot) : struck;
 }
 
 /** The farm with the enemy `id` changed, whatever kind it is. */

@@ -115,7 +115,7 @@ function solidAt(farm: Farm, spot: Point, radius: number): Solid | undefined {
 function rammed(farm: Farm, structure: Structure | undefined): Farm {
   if (!structure) return farm;
   const hit: Structure | null =
-    structure.kind === "wall" ? (structure.hp > BEETLE.wallDamage ? { ...structure, hp: structure.hp - BEETLE.wallDamage } : null) : { ...structure, cooldown: SPITTER.jamSeconds };
+    structure.kind === "wall" ? (structure.hp > BEETLE.wallDamage ? { ...structure, hp: structure.hp - BEETLE.wallDamage } : null) : { ...structure, cooldown: Math.max(structure.cooldown, SPITTER.jamSeconds) };
   return { ...farm, structures: farm.structures.flatMap((each) => (each !== structure ? [each] : hit ? [hit] : [])) };
 }
 

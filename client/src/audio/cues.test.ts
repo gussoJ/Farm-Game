@@ -154,7 +154,7 @@ test("whatever a downed player points at is a call for help, and sounds like one
 test("a turret is heard from where it stands, and a wall that breaks from anywhere", () => {
   const far = { ...ears, self: { x: -12, z: 12 } };
 
-  expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
+  expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0, distance: 7 }, far).gain).toBeLessThan(0.3);
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
 });
 
