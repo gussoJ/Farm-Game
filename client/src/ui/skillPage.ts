@@ -294,13 +294,13 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     const spare = skills.points - costOf(tree);
     setText(left, isOwn ? leftSays(spare, skills.points) : `${capital(partnersName())}: ${leftSays(spare, skills.points).toLowerCase()}`);
     left.classList.toggle("waiting", spare > 0);
-    own.draw(skills.own, draft);
-    partners.draw(skills.partners, skills.partners);
+    own.draw(skills.own, draft, (view.weapons.wobbler ?? 0) > 0);
+    partners.draw(skills.partners, skills.partners, (theirs.weapons.wobbler ?? 0) > 0);
     picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree);
     const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? how : notYours() };
     dock.drawCard(refusal ? { ...card, says: refusal } : card, refusal !== null);
     const end = closing(now, skills);
-    setText(dock.price, priceSays(end, view.money));
+    setText(dock.price, priceSays(end, view.money, isOwn));
     dock.price.classList.toggle("refused", end.why !== null);
     dock.price.classList.toggle("costs", end.price > 0);
     dock.done.ariaDisabled = String(end.why !== null);

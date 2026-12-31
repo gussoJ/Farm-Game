@@ -129,8 +129,8 @@ function createBuild(place: HTMLElement) {
   next.append(title);
   const [drawNow, drawNext] = [createEffects(now), createEffects(next)];
   place.append(now, next);
-  return (draft: Tree): void => {
-    const [build, coming] = [buildSays(draft), comingSays(draft)];
+  return (draft: Tree, hasToy: boolean): void => {
+    const [build, coming] = [buildSays(draft, hasToy), comingSays(draft, hasToy)];
     setText(name, build.name || "No build yet");
     setText(hybrids, build.hybrids);
     drawNow(build.name ? build : { gives: `${SKILLS.leanAt} points in one branch make you lean that way, and ${SKILLS.devotedAt} devote you to it.`, costs: "" });
@@ -188,9 +188,9 @@ export function createTree(panel: HTMLElement, { onChoose, onRead }: TreeSide) {
     focused,
     focus: (id: SkillId): void => { buttons.get(id)?.focus(); },
     buttonOf: (id: SkillId): HTMLElement | undefined => buttons.get(id),
-    /** `own` is what the seat has, and `draft` what it would have. */
-    draw(own: Tree, draft: Tree): void {
-      drawBuild(draft);
+    /** `own` is what the seat has, and `draft` what it would have. `hasToy`: the seat has found the Pink Wobbler. */
+    draw(own: Tree, draft: Tree, hasToy: boolean): void {
+      drawBuild(draft, hasToy);
       for (const column of columns) column.draw(own, draft);
     },
   };

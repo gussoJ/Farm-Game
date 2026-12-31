@@ -1,6 +1,6 @@
 // What the skill page says. Every number comes from the rules: the body a tree makes, and the rows of SKILLS.
 import { type Body, bodyOf, type Branch, BRANCHES, buildOf, type BuildRow as Row, type HybridId, type KnackId, KNACKS, type RankId, RANKS, rowsOf, shapeOf, spentIn, type Tree } from "../../../shared/skills";
-import type { CraftedWeapon, Farm } from "../../../shared/state";
+import type { CraftedWeapon, Farm, Weapon } from "../../../shared/state";
 import { CHOP_SECONDS, POISE, REVIVE_SECONDS, ROW_LENGTH, SKILLS, TICK_HZ, WALL } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 import { CRAFTED } from "../../../shared/workshop";
@@ -115,10 +115,16 @@ const HYBRID_SAYS: Readonly<Record<HybridId, string>> = {
   snare: `your glue traps last ${snare.uses} uses longer and slowed pests take ${percent(snare.slowedDamage)}% more from your shots`,
 };
 
+/** Which weapons a weight means. The Pink Wobbler is named only to whoever has found it. */
+const weighing = (weight: "light" | "heavy", hasToy: boolean): string => {
+  const weapons = (Object.keys(SKILLS.weight) as Weapon[]).filter((weapon) => SKILLS.weight[weapon] === weight && (weapon !== "wobbler" || hasToy));
+  return `${weight} weapons are ${listed(weapons.map((weapon) => `the ${WEAPON_NAMES[weapon]}`))}`;
+};
+
 const isCost = (field: string, value: number): boolean => (field === "thrown" ? value > 1 : field === "regain" ? value < 1 : value < 0);
 
-/** The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. */
-function told(rows: readonly Row[], hybrids: readonly HybridId[]): { readonly gives: string; readonly costs: string } {
+/** The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. `hasToy` is null where the weights need no naming. */
+function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean | null): { readonly gives: string; readonly costs: string } {
   const thrown = rows.reduce((share, row) => share * (row.thrown ?? 1), 1);
   const merged: Row = { ...rows.reduce((all, row) => ({ ...all, ...row }), {}), ...(rows.some((row) => row.thrown) && { thrown }) };
   const lines = (Object.keys(ROW_SAYS) as (keyof Row)[]).flatMap((field) => {
@@ -126,14 +132,15 @@ function told(rows: readonly Row[], hybrids: readonly HybridId[]): { readonly gi
     return value === undefined || (field === "thrown" && value === 1) ? [] : [{ says: ROW_SAYS[field](value), isCost: isCost(field, value) }];
   });
   const of = (cost: boolean): readonly string[] => lines.filter((line) => line.isCost === cost).map(({ says }) => says);
-  return { gives: sentences([...of(false), ...hybrids.map((id) => HYBRID_SAYS[id])]), costs: sentences(of(true)) };
+  const weights = hasToy === null ? [] : [...(merged.lightDamage === undefined ? [] : [weighing("light", hasToy)]), ...(merged.heavyDamage !== undefined || hybrids.includes("gunner") ? [weighing("heavy", hasToy)] : [])];
+  return { gives: sentences([...of(false), ...hybrids.map((id) => HYBRID_SAYS[id]), ...weights]), costs: sentences(of(true)) };
 }
 
 /** The name of a tree's build, its devotions first, and all that it gives and costs. Empty while there is none. */
-export function buildSays(tree: Tree): { readonly name: string; readonly hybrids: string; readonly gives: string; readonly costs: string } {
+export function buildSays(tree: Tree, hasToy = false): { readonly name: string; readonly hybrids: string; readonly gives: string; readonly costs: string } {
   const build = buildOf(tree);
   const names = [...build.devoted.map((branch) => DEVOTION_NAMES[branch]), ...build.leaning.map((branch) => LEANING_NAMES[branch])];
-  return { name: names.join(", "), hybrids: build.hybrids.map((id) => HYBRID_NAMES[id]).join(", "), ...told(rowsOf(build), build.hybrids) };
+  return { name: names.join(", "), hybrids: build.hybrids.map((id) => HYBRID_NAMES[id]).join(", "), ...told(rowsOf(build), build.hybrids, hasToy) };
 }
 
 /** The next build of a branch, and how many points it still takes. Null for one devoted already, or not begun. */
@@ -145,7 +152,7 @@ function nextIn(tree: Tree, branch: Branch): { readonly branch: Branch; readonly
 }
 
 /** The nearest build still to come, so that nobody is surprised by what it costs. Null while no branch is begun, and once all are full. */
-export function comingSays(tree: Tree): { readonly title: string; readonly gives: string; readonly costs: string } | null {
+export function comingSays(tree: Tree, hasToy = false): { readonly title: string; readonly gives: string; readonly costs: string } | null {
   const [next] = BRANCHES.flatMap((branch) => nextIn(tree, branch) ?? []).toSorted((a, b) => a.more - b.more);
   if (!next) return null;
   const { branch, more, isDevotion } = next;
@@ -157,7 +164,7 @@ export function comingSays(tree: Tree): { readonly title: string; readonly gives
   });
   const names = [(isDevotion ? DEVOTION_NAMES : LEANING_NAMES)[branch], ...hybrids.map((id) => HYBRID_NAMES[id])];
   const row = isDevotion ? { devoted: [branch], leaning: [] } : { devoted: [], leaning: [branch] };
-  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids) };
+  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids, isDevotion ? null : hasToy) };
 }
 
 /** What a tree makes of the farmer's body, under their picture. */
