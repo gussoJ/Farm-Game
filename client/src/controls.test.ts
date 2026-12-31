@@ -152,7 +152,7 @@ describe("on the farm", () => {
     keys.press("KeyG");
     frame();
     frame();
-    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "toss", angle: Math.PI / 2 });
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "toss", angle: Math.PI / 2, distance: 5 });
 
     const none = play();
     none.keys.press("KeyG");

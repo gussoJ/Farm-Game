@@ -18,7 +18,7 @@ import {
   type Weapon,
 } from "../../shared/state";
 import { canPickUp, canPlace } from "../../shared/structures";
-import { AIM_HZ, PLAYER_SLOTS, TICK_HZ } from "../../shared/tuning";
+import { AIM_HZ, MUSHROOMS, PLAYER_SLOTS, TICK_HZ } from "../../shared/tuning";
 import { ammoFor, gunOf, handOver, isWeapon, loadsInDodge } from "../../shared/weapons";
 import { owedChoices, specialsOf } from "../../shared/workshop";
 import { worldOf, wouldWork } from "./net/farmClient";
@@ -400,7 +400,7 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       const spot = (self.hp > 0 && marked) || at;
       if (pingWanted) send({ type: "ping", x: spot.x, z: spot.z });
       pingWanted = false;
-      const toss: Action = { type: "toss", angle: angle ?? self.angle };
+      const toss: Action = { type: "toss", angle: angle ?? self.angle, distance: aim ? far : MUSHROOMS.meters };
       if (tossWanted && wouldWork(view, self, toss)) send(toss);
       tossWanted = false;
 

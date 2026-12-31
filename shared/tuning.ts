@@ -328,8 +328,9 @@ export const FINDS = {
 export const MUSHROOMS = {
   /** Most one player carries. */
   most: 2,
-  /** How far a throw goes, in meters. */
+  /** How far a throw goes, in meters. It comes down where the player points if that is nearer, but never closer than `least`, at the thrower's own feet. */
   meters: 4,
+  least: 1.5,
   /** Where it cannot come down there, it comes down this much shorter, and again, in meters. */
   shorter: 0.25,
   /** Seconds it is in the air, when nobody can have it yet. */

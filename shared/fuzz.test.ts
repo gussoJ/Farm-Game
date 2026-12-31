@@ -413,7 +413,7 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
-      if (tosses.chance(0.01)) said.push({ type: "toss", angle: tosses.value() * 6 - 3 }, nonsense(tosses, ["toss"]));
+      if (tosses.chance(0.01)) said.push({ type: "toss", angle: tosses.value() * 6 - 3, distance: tosses.value() * 6 }, nonsense(tosses, ["toss"]));
       if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
       if (hasMakes && makes.chance(0.1)) said.push({ type: "place", item: makes.pick(MAKE_ITEMS), square: squareAt({ x: player.x + makes.value() * 5 - 2.5, z: player.z + makes.value() * 5 - 2.5 }) ?? 0 });
       if (hasMakes && makes.chance(0.02)) said.push({ type: "buyTech", tech: makes.pick(MAKE_ITEMS) });

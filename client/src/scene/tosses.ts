@@ -21,7 +21,7 @@ export interface Aloft extends Point {
   readonly turn: number;
 }
 
-export function createTosses(onLanding: (at: Point) => void) {
+export function createTosses(onLanding: (at: Point) => void, onWay: (at: Aloft, seconds: number) => void = () => undefined) {
   let tosses: readonly Toss[] = [];
   return {
     add(from: Point, to: Point): void {
@@ -32,6 +32,10 @@ export function createTosses(onLanding: (at: Point) => void) {
       const older = tosses.map((toss) => ({ ...toss, age: toss.age + seconds }));
       for (const { to, age } of older) if (age >= MUSHROOMS.seconds) onLanding(to);
       tosses = older.filter(({ age }) => age < MUSHROOMS.seconds);
+      for (const { to } of tosses) {
+        const at = this.aloft(to);
+        if (at) onWay(at, seconds);
+      }
     },
     /** Where the mushroom that will lie at `spot` is now, or null once it does. Told by the spot, because a throw shown early has no lasting id. */
     aloft(spot: Point): Aloft | null {

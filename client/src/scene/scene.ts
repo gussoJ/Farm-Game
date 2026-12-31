@@ -133,6 +133,8 @@ export interface Frame {
 
 /** A thrown mushroom this close gets its line, in meters: the partner sees where it came down. */
 const THROWN_NEAR = 7;
+/** Gold motes behind a mushroom in the air, as many as this many times a fine dish gives off, so the throw is followed in the dark. */
+const TOSS_MOTES = 16;
 /** Seconds between swings at the weeds of a tile being cleared. */
 const SWING_SECONDS = 0.42;
 /** Seconds from the start of a dodge that loads the weapon until it glints: the dodge, and the moment the hands take to come back to it. */
@@ -216,6 +218,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
     landed: (at) => {
       effects.scuff(at, "scuff");
+    },
+    flying: ({ x, z, up }, seconds) => {
+      effects.fine(barrel.set(x, up, z), TOSS_MOTES, seconds);
     },
   });
   let grown: { tiles: readonly Tile[]; thorns: readonly Thorn[] } = { tiles: [], thorns: [] };

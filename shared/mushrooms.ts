@@ -43,20 +43,20 @@ export function pocketOne(world: World, player: Player, find: Find): World {
   return { ...world, farm: { ...farm, finds, pocket: farm.pocket + 1 }, events: [...world.events, { type: "pocketed", slot: player.slot, x: find.x, z: find.z }] };
 }
 
-/** Where a throw along `angle` comes down: as far as it goes, over walls and all, and always where someone can walk. */
-export function landingSpot(farm: Farm, from: Point, angle: number): Point {
+/** Where a throw along `angle` comes down: where it was pointed or as far as it goes, over walls and all, and always where someone can walk. */
+export function landingSpot(farm: Farm, from: Point, angle: number, wanted: number = MUSHROOMS.meters): Point {
   const solids = solidsOf(farm);
   const isFree = (spot: Point) => isOpen(spot, farm.land) && !solids.some((box) => isInside(spot, box, PLAYER_RADIUS));
-  const steps = Math.round(MUSHROOMS.meters / MUSHROOMS.shorter);
-  const spots = Array.from({ length: steps }, (_, step) => along(from, angle, MUSHROOMS.meters - step * MUSHROOMS.shorter));
+  const meters = Math.min(MUSHROOMS.meters, Math.max(MUSHROOMS.least, wanted));
+  const spots = Array.from({ length: Math.floor(meters / MUSHROOMS.shorter) }, (_, step) => along(from, angle, meters - step * MUSHROOMS.shorter));
   return spots.find(isFree) ?? { x: from.x, z: from.z };
 }
 
-export function toss(world: World, player: Player, angle: number): World {
+export function toss(world: World, player: Player, { angle, distance: wanted }: { readonly angle: number; readonly distance: number }): World {
   const { farm } = world;
   if (farm.pocket === 0) return world;
   const { x, z } = player;
-  const to = landingSpot(farm, player, angle);
+  const to = landingSpot(farm, player, angle, wanted);
   const find: Find = { id: farm.nextId, kind: "mushrooms", crop: "carrot", ...to, lands: farm.secondsLeft - MUSHROOMS.seconds };
   return {
     ...world,

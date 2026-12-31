@@ -72,8 +72,8 @@ export type Action =
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
-  /** Throws a mushroom from the pocket along `angle`. */
-  | { readonly type: "toss"; readonly angle: number }
+  /** Throws a mushroom from the pocket along `angle`, toward a spot `distance` meters away. */
+  | { readonly type: "toss"; readonly angle: number; readonly distance: number }
   | { readonly type: "place"; readonly item: Buildable; readonly square: number }
   | { readonly type: "pickUp"; readonly square: number }
   | ({ readonly type: "ping" } & Point)
@@ -240,7 +240,7 @@ function work(world: World, player: Player, action: Work): World {
     case "pickUp":
       return pickUp(world, player, action.square);
     case "toss":
-      return toss(world, player, action.angle);
+      return toss(world, player, action);
   }
 }
 

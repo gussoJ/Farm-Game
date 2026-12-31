@@ -172,7 +172,7 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "pickUp":
       return isWhole(square) ? { type, square } : null;
     case "toss":
-      return isNumber(angle) && Math.abs(angle) <= Math.PI ? { type, angle } : null;
+      return isNumber(angle) && Math.abs(angle) <= Math.PI && isNumber(distance) && distance >= 0 ? { type, angle, distance } : null;
     case "ping":
       return isNumber(x) && isNumber(z) ? { type, x, z } : null;
     case "ready":

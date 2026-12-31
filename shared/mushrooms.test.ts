@@ -24,7 +24,7 @@ const night = (farm: Partial<Farm> = {}, one: Partial<Player> = {}, two: Partial
   testWorld({ farm: { ...QUIET_NIGHT, slugsToCome: 1, ...farm }, one: { ...OPEN, ...one }, two: { ...AWAY, ...two } });
 const pockets = ({ farm }: World) => [farm.pocket, farm.second.pocket];
 const withPocket = (one: number, two = 0): Partial<Farm> => ({ pocket: one, second: { ...bareFarm().second, pocket: two } });
-const thrown = (world: World, angle = 0) => applyAction(world, 0, { type: "toss", angle });
+const thrown = (world: World, wanted = 9) => applyAction(world, 0, { type: "toss", angle: 0, distance: wanted });
 const lastEvent = ({ events }: World) => events.at(-1);
 
 describe("a mushroom found in the morning", () => {
@@ -67,6 +67,14 @@ describe("throwing one", () => {
     expect(after.farm.pocket).toBe(1);
     expect(after.farm.finds).toMatchObject([{ kind: "mushrooms", ...to }]);
     expect(lastEvent(after)).toEqual({ type: "tossed", slot: 0, ...OPEN, to });
+  });
+
+  test("comes down where the player points when that is nearer, so a partner close by gets it too, but never at one's own feet", () => {
+    const at = (wanted: number) => (thrown(night(withPocket(1)), wanted).farm.finds[0]?.x ?? 0) - OPEN.x;
+
+    expect(at(2.5)).toBeCloseTo(2.5);
+    expect(at(0)).toBeCloseTo(MUSHROOMS.least);
+    expect(MUSHROOMS.least).toBeGreaterThan(MUSHROOMS.reach);
   });
 
   test("needs one, someone standing, free hands and a partner", () => {
@@ -201,6 +209,7 @@ test("both seats are told what each carries, each from their own side", () => {
 });
 
 test("the message is a throw along an angle, and nothing else in it gets through", () => {
-  expect(parseClientMessage(JSON.stringify({ type: "toss", angle: 1.5, extra: 1 }))).toEqual({ type: "toss", angle: 1.5 });
-  for (const angle of [undefined, null, "1", 4, 1e999]) expect(parseClientMessage(JSON.stringify({ type: "toss", angle }))).toBeNull();
+  expect(parseClientMessage(JSON.stringify({ type: "toss", angle: 1.5, distance: 3, extra: 1 }))).toEqual({ type: "toss", angle: 1.5, distance: 3 });
+  for (const angle of [undefined, null, "1", 4, 1e999]) expect(parseClientMessage(JSON.stringify({ type: "toss", angle, distance: 3 }))).toBeNull();
+  for (const wanted of [undefined, null, "1", -1, 1e999]) expect(parseClientMessage(JSON.stringify({ type: "toss", angle: 0, distance: wanted }))).toBeNull();
 });

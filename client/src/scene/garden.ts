@@ -36,6 +36,8 @@ export interface GardenAir {
   readonly scent: (from: Point, to: Point) => void;
   /** A thrown mushroom came down here. */
   readonly landed: (at: Point) => void;
+  /** And is on its way there, `up` meters over the ground. */
+  readonly flying: (at: Point & { readonly up: number }, seconds: number) => void;
 }
 
 type Stage = 1 | 2 | 3;
@@ -95,7 +97,7 @@ export function createGarden(models: Models, air: GardenAir) {
   const geometryOf = (name: string): number => ids.get(name) ?? 0;
   const instances = instancesOf(mesh);
   const shaking = new Map<string, number>();
-  const tosses = createTosses(air.landed);
+  const tosses = createTosses(air.landed, air.flying);
   const mushrooms = geometries[names.indexOf(FIND_MODEL.mushrooms)];
   const matrix = new Matrix4();
   const outline = new Matrix4();

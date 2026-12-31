@@ -115,7 +115,7 @@ export const GLOWING = {
   stood: { colors: tint(PALETTE.red, PALETTE.red).map((color) => color.multiplyScalar(1.15)), count: 40, from: 0.1, out: 6, up: 0, size: 0.11, life: 0.4, gravity: 0, kind: "streak" },
   charged: { colors: glow(PALETTE.gold, PALETTE.cream), count: 1, from: 0.08, out: 0.3, up: 0.5, size: 0.05, life: 0.18, gravity: 0, kind: "streak" },
   /** One of the four arms of the cross that crossfire leaves on a pest. */
-  cross: { colors: glow(PALETTE.cream, PALETTE.blue), count: 5, from: 0.05, out: 0.25, up: 0.2, size: 0.1, life: 0.34, gravity: 0, kind: "streak" },
+  cross: { colors: glow(PALETTE.cream, PALETTE.cream, PALETTE.blue), count: 4, from: 0.05, out: 0.7, up: 0.1, size: 0.19, life: 0.36, gravity: 0, kind: "streak" },
   stars: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.4, out: 0.6, up: 1.2, size: 0.07, life: 0.6, gravity: 1, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

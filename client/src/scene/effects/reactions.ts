@@ -61,7 +61,7 @@ const THROW_SPEED = 2.6;
 const SCENT_SPEED = 1.6;
 const HIT_PUSH = 1.4;
 /** How fast the arms of a crossfire's cross shoot out, in meters per second, and how high over the ground. */
-const CROSS = { speed: 6, height: 0.9 } as const;
+const CROSS = { speed: 3.6, height: 1.1 } as const;
 const KILL_PUSH = 1.8;
 
 export interface Surroundings {

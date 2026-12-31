@@ -16,7 +16,7 @@ function aTriangle(): BufferGeometry {
   return geometry;
 }
 const models = { prop: aTriangle } as unknown as Models;
-const quiet = { steam: () => undefined, glint: () => undefined, scent: () => undefined, landed: () => undefined };
+const quiet = { steam: () => undefined, glint: () => undefined, scent: () => undefined, landed: () => undefined, flying: () => undefined };
 
 const bushes = (count: number): readonly Thorn[] => Array.from({ length: count }, (_, square) => ({ id: square + 1, square, grown: DEFENSES.thornbush.days, uses: PRICKS }));
 const guards: readonly Tile[] = Array.from({ length: TILE_COUNT }, () => ({ ...EMPTY_TILE, grown: DEFENSES.puffball.days, guard: { kind: "puffball", uses: 1 } }));
