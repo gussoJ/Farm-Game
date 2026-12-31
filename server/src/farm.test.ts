@@ -756,6 +756,25 @@ test("a client from before phase 16 hears of no event and no drop it does not kn
   expect(lying(knowing("ann"))).toContain("wobbler");
 });
 
+test("a client one release behind, which knows phase 16 and not 17, still hears of a drop and hears of no clap, while its partner hears both", () => {
+  const knowing = (who: Who, knows: number): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, knows });
+    return connection;
+  };
+  const [ann, bob] = [knowing("ann", KNOWS), knowing("bob", 16)];
+  const server = farm as unknown as { world: World };
+  const news: World["events"] = [{ type: "rareDropped", drop: "wobbler", x: 30, z: 30 }, { type: "rattled", turret: 7, crow: 9, x: 1, z: 1 }, { type: "boughtTech", slot: 0, tech: "crowRattle" }];
+  server.world = { ...server.world, events: news };
+
+  vi.advanceTimersByTime(100);
+
+  const heard = (connection: FakeConnection) => snapshots(connection).flatMap(({ events }) => events ?? []).map(({ type }) => type);
+  expect(KNOWS).toBe(17);
+  expect(heard(ann)).toEqual(["rareDropped", "rattled", "boughtTech"]);
+  expect(heard(bob)).toEqual(["rareDropped"]);
+});
+
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
   const ann = join("ann");
   const bob = join("bob");

@@ -43,8 +43,8 @@ export type ServerMessage =
   | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
 
-/** What this build's client says it knows when it joins: phase 16's events and drops (older.ts). A later phase with new events raises it. */
-export const KNOWS = 16;
+/** What this build's client says it knows when it joins: the events and drops up to phase 17's (older.ts). A later phase with new events raises it. */
+export const KNOWS = 17;
 
 /** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
