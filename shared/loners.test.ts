@@ -33,8 +33,8 @@ const kindsIn = (night: Night): number => new Set(lonersIn(night).map((id) => (i
 const ordinary = (night: Night): boolean => night.kind !== "dig";
 
 describe("the pests of phase 8 in a night's plan", () => {
-  test("are worth their slugs: a mole three, a bloated slug two and a harvester pest, which hurts nobody, one", () => {
-    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 1, 1, 2]);
+  test("are worth their slugs: a mole three, and one each a harvester pest, which hurts nobody, and a bloated slug, which hurts its own", () => {
+    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 1, 1, 1]);
     expect([TARGETS.mole, TARGETS.harvester, TARGETS.bloated].map(({ player, crop, wall }) => [player, crop, wall])).toEqual([[0, 1, 0.4], [0, 1, 0], [1, 0, 1]]);
   });
 
