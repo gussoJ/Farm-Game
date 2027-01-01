@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { BRANCHES, EMPTY_TREE, KNACKS, type KnackId, type RankId, RANKS, type Tree } from "../../../shared/skills";
 import { NO_OUTFIT, NOTHING_FITTED } from "../../../shared/state";
-import { buildSays, comingSays, knackSays, leftSays, rankSays, shapeSays, vineAt } from "./skillWords";
+import { SLUG } from "../../../shared/tuning";
+import { buildSays, comingSays, knackSays, leftSays, lungesSay, rankSays, shapeSays, vineAt } from "./skillWords";
 
 const tree = (ranks: Partial<Record<RankId, number>>, knacks: readonly KnackId[] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 const bare = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT };
@@ -23,7 +24,8 @@ describe("the card of a rank", () => {
   test("gives the plain number of the next step beside today's", () => {
     expect(rankSays("spring", EMPTY_TREE, bare)).toBe("Dodge 4.05 m, not 3.9.");
     expect(rankSays("wind", tree({ wind: 1 }), bare)).toBe("Stamina 110, not 105.");
-    expect(rankSays("grit", EMPTY_TREE, bare)).toBe("Health 102, not 100.");
+    expect(rankSays("grit", EMPTY_TREE, bare)).toBe("Health 102, not 100. Two lunges in a row still put you down.");
+    expect(rankSays("grit", tree({ grit: 4 }), bare)).toBe("Health 108. This is as far as it goes. Two lunges in a row put you down.");
     expect(rankSays("sharpKnife", EMPTY_TREE, bare)).toBe("Chopping takes 2.75 s, not 3.");
     expect(rankSays("heavyHand", EMPTY_TREE, bare)).toBe("Your shots stagger pests 8% harder.");
     expect(rankSays("heavyHand", tree({ heavyHand: 1 }), bare)).toBe("Your shots stagger pests 16% harder, not 8%.");
@@ -38,6 +40,25 @@ describe("the card of a rank", () => {
 
   test("of a full rank says what it gives now", () => {
     expect(rankSays("spring", tree({ spring: 4 }), bare)).toBe("Dodge 4.5 m. This is as far as it goes.");
+  });
+});
+
+describe("health in hits", () => {
+  const { lungeDamage: one } = SLUG;
+
+  test("says how many lunges it takes, and that more health changed nothing while it does not", () => {
+    expect(lungesSay(2 * one, 2 * one - 1, false)).toBe("two lunges in a row still put you down");
+    expect(lungesSay(2 * one, null, false)).toBe("two lunges in a row put you down");
+    expect(lungesSay(one, one, false)).toBe("one lunge still puts you down");
+  });
+
+  test("says so once the numbers give a lunge more", () => {
+    expect(lungesSay(2 * one + 1, 2 * one, false)).toBe("three lunges in a row put you down, not two");
+  });
+
+  test("leaves Last stand out of it for whoever has it, since that turns one hit away each night", () => {
+    expect(lungesSay(2 * one, 2 * one, true)).toBe("Last stand aside, two lunges in a row still put you down");
+    expect(rankSays("grit", tree({ grit: 1 }, ["lastStand"]), bare)).toBe("Health 104, not 102. Last stand aside, two lunges in a row still put you down.");
   });
 });
 
@@ -87,7 +108,7 @@ describe("the build", () => {
 
     expect(leaning.gives).toBe("Light weapons do 10% more damage. Light weapons are the Seed Shooter and the Carrot Crossbow.");
     expect(leaning.costs).toBe("Hits and recoil throw you 25% farther.");
-    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 2 more health. Hits and recoil throw you 50% less far. Heavy weapons are the Tomato Mortar and the Pumpkin Blunderbuss.");
+    expect(tank.gives).toBe("Heavy weapons do 20% more damage. You have 2 more health. Two lunges in a row still put you down. Hits and recoil throw you 50% less far. Heavy weapons are the Tomato Mortar and the Pumpkin Blunderbuss.");
     expect(tank.costs).toBe("Your dodge is 0.6 m shorter. Your stamina comes back 15% slower.");
   });
 
@@ -121,6 +142,7 @@ describe("the build that is coming", () => {
 
     expect(near?.title).toBe("2 more in strength: Tank");
     expect(near?.gives).toContain("20% more damage");
+    expect(near?.gives).toContain("You have 2 more health. Two lunges in a row still put you down.");
     expect(near?.costs).toContain("dodge");
   });
 

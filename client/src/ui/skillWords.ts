@@ -1,7 +1,7 @@
 // What the skill page says. Every number comes from the rules: the body a tree makes, and the rows of SKILLS.
 import { type Body, bodyOf, type Branch, BRANCHES, buildOf, type BuildRow as Row, type HybridId, type KnackId, KNACKS, type RankId, RANKS, rowsOf, shapeOf, spentIn, type Tree } from "../../../shared/skills";
-import type { CraftedWeapon, Farm, Weapon } from "../../../shared/state";
-import { CHOP_SECONDS, POISE, REVIVE_SECONDS, ROW_LENGTH, SKILLS, TICK_HZ, WALL } from "../../../shared/tuning";
+import { type CraftedWeapon, type Farm, NO_OUTFIT, type Weapon } from "../../../shared/state";
+import { CHOP_SECONDS, POISE, REVIVE_SECONDS, ROW_LENGTH, SKILLS, SLUG, TICK_HZ, WALL } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 import { CRAFTED } from "../../../shared/workshop";
 import { BRANCH_NAMES, DEVOTION_NAMES, HYBRID_NAMES, LEANING_NAMES, WEAPON_NAMES } from "../names";
@@ -25,6 +25,21 @@ export function leftSays(left: number, points: number): string {
   if (left <= 0) return "All points spent";
   return `${left} skill ${left === 1 ? "point" : "points"} to spend`;
 }
+
+const COUNTS = ["no", "one", "two", "three", "four", "five"];
+
+/**
+ * Health in hits: the lunges that put someone down when nothing comes between them, because a finishing blow gives some back.
+ * `was` is the health to compare with, null for none.
+ */
+export function lungesSay(hp: number, was: number | null, hasLastStand: boolean): string {
+  const [takes, took] = [hp, was ?? hp].map((health) => Math.ceil(health / SLUG.lungeDamage)) as [number, number];
+  const count = (lunges: number): string => COUNTS[lunges] ?? String(lunges);
+  const still = was !== null && takes === took ? "still " : "";
+  const words = takes === 1 ? `one lunge ${still}puts you down` : `${count(takes)} lunges in a row ${still}put you down`;
+  return `${hasLastStand ? "Last stand aside, " : ""}${words}${takes === took ? "" : `, not ${count(took)}`}`;
+}
+const standsLast = ({ knacks }: Tree): boolean => knacks.includes("lastStand");
 
 /** The number of each rank, and the words around it. Quick hands has a number for each weapon, and its own words. */
 const RANK_SAYS: Readonly<Record<Exclude<RankId, "quickHands">, { readonly of: (body: Body) => number; readonly says: (value: string) => string }>> = {
@@ -59,9 +74,12 @@ export function rankSays(id: RankId, tree: Tree, seat: Seat): string {
   if (id === "quickHands") return quickHandsSays(tree, seat);
   const { of, says } = RANK_SAYS[id];
   const now = of(bodyOf(seat.outfit, tree));
-  if (tree.ranks[id] >= SKILLS.steps) return `${says(plain(now))}. ${AS_FAR}`;
+  const isFull = tree.ranks[id] >= SKILLS.steps;
+  const next = isFull ? now : of(bodyOf(seat.outfit, oneMore(tree, id)));
+  const hits = id === "grit" ? ` ${capital(lungesSay(next, isFull ? null : now, standsLast(tree)))}.` : "";
+  if (isFull) return `${says(plain(now))}. ${AS_FAR}${hits}`;
   const today = id === "heavyHand" ? `${plain(now)}%` : plain(now);
-  return `${says(plain(of(bodyOf(seat.outfit, oneMore(tree, id)))))}${now === 0 ? "" : `, not ${today}`}.`;
+  return `${says(plain(next))}${now === 0 ? "" : `, not ${today}`}.${hits}`;
 }
 
 const { lendAHand, lastStand, shoulder, spotter, followThrough, shortRows, longPour } = SKILLS.knacks;
@@ -115,6 +133,13 @@ const HYBRID_SAYS: Readonly<Record<HybridId, string>> = {
   snare: `your glue traps last ${snare.uses} uses longer and slowed pests take ${percent(snare.slowedDamage)}% more from your shots`,
 };
 
+/** What a build's health comes to in hits. A build still to come adds its health to the tree's, one already there is in it. */
+function healthSays(tree: Tree, more: number): string {
+  const { hp } = bodyOf(NO_OUTFIT, tree);
+  const isThere = rowsOf(buildOf(tree)).some((row) => row.hp !== undefined);
+  return isThere ? lungesSay(hp, hp - more, standsLast(tree)) : lungesSay(hp + more, hp, standsLast(tree));
+}
+
 /** Which weapons a weight means. The Pink Wobbler is named only to whoever has found it. */
 const weighing = (weight: "light" | "heavy", hasToy: boolean): string => {
   const weapons = (Object.keys(SKILLS.weight) as Weapon[]).filter((weapon) => SKILLS.weight[weapon] === weight && (weapon !== "wobbler" || hasToy));
@@ -130,13 +155,16 @@ function weightsOf(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: b
   return [...(isLight ? [weighing("light", hasToy)] : []), ...(isHeavy ? [weighing("heavy", hasToy)] : [])];
 }
 
-/** The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. `said` are the weights named already, beside these words. */
-function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean, said: readonly string[] = []): { readonly gives: string; readonly costs: string } {
+/**
+ * The rows and hybrids of a build as two sentences. Opposite throws meet as in the rules: they multiply. `tree` is whose they
+ * are, and `said` the weights named already, beside these words.
+ */
+function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolean, tree: Tree, said: readonly string[] = []): { readonly gives: string; readonly costs: string } {
   const thrown = rows.reduce((share, row) => share * (row.thrown ?? 1), 1);
   const merged: Row = { ...rows.reduce((all, row) => ({ ...all, ...row }), {}), ...(rows.some((row) => row.thrown) && { thrown }) };
   const lines = (Object.keys(ROW_SAYS) as (keyof Row)[]).flatMap((field) => {
     const value = merged[field];
-    return value === undefined || (field === "thrown" && value === 1) ? [] : [{ says: ROW_SAYS[field](value), isCost: isCost(field, value) }];
+    return value === undefined || (field === "thrown" && value === 1) ? [] : [{ says: ROW_SAYS[field](value), isCost: isCost(field, value) }, ...(field === "hp" ? [{ says: healthSays(tree, value), isCost: false }] : [])];
   });
   const of = (cost: boolean): readonly string[] => lines.filter((line) => line.isCost === cost).map(({ says }) => says);
   const weights = weightsOf(rows, hybrids, hasToy).filter((each) => !said.includes(each));
@@ -147,7 +175,7 @@ function told(rows: readonly Row[], hybrids: readonly HybridId[], hasToy: boolea
 export function buildSays(tree: Tree, hasToy = false): { readonly name: string; readonly hybrids: string; readonly gives: string; readonly costs: string } {
   const build = buildOf(tree);
   const names = [...build.devoted.map((branch) => DEVOTION_NAMES[branch]), ...build.leaning.map((branch) => LEANING_NAMES[branch])];
-  return { name: names.join(", "), hybrids: build.hybrids.map((id) => HYBRID_NAMES[id]).join(", "), ...told(rowsOf(build), build.hybrids, hasToy) };
+  return { name: names.join(", "), hybrids: build.hybrids.map((id) => HYBRID_NAMES[id]).join(", "), ...told(rowsOf(build), build.hybrids, hasToy, tree) };
 }
 
 /** The next build of a branch, and how many points it still takes. Null for one devoted already, or not begun. */
@@ -171,7 +199,7 @@ export function comingSays(tree: Tree, hasToy = false): { readonly title: string
   });
   const names = [(isDevotion ? DEVOTION_NAMES : LEANING_NAMES)[branch], ...hybrids.map((id) => HYBRID_NAMES[id])];
   const row = isDevotion ? { devoted: [branch], leaning: [] } : { devoted: [], leaning: [branch] };
-  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids, hasToy, weightsOf(rowsOf(met), met.hybrids, hasToy)) };
+  return { title: `${more} more in ${BRANCH_NAMES[branch].toLowerCase()}: ${listed(names)}`, ...told(rowsOf(row), hybrids, hasToy, tree, weightsOf(rowsOf(met), met.hybrids, hasToy)) };
 }
 
 /** What a tree makes of the farmer's body, under their picture. */
