@@ -19,6 +19,8 @@ const ROLL_STAMINA = 30;
 /** How long the morning's sign may take to come up, and to finish drawing once it has, in ms. */
 const SIGN_UP_MS = 5000;
 const SIGN_SETTLES_MS = 1300;
+/** How long the farm may take to hear that a player is ready, in ms. */
+const READY_HEARD_MS = 10_000;
 const SIGNS = "#news.shown, #signs > .shown, #alarm:not(.unseen)";
 /** Headless Chrome reads back its own frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -217,7 +219,9 @@ async function morning(who: Player, { pictureEvery, points, out }: Options): Pro
   const bought = [forFarm, turrets, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
   if (bought) await sleep(400);
   await ready.click();
-  await sleep(500);
+  // Until the farm has heard it: on a slow machine the loop came back first and shopped a second time, in a shop that closed meanwhile.
+  const until = Date.now() + READY_HEARD_MS;
+  while (who.eyes.view()?.phase === "morning" && !who.eyes.me()?.ready && Date.now() < until) await sleep(LOOK_MS);
   return bought;
 }
 
