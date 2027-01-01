@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
-import { BUILD_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, WEAPON_NAMES } from "../names";
+import { BUILD_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, rareIt, WEAPON_NAMES } from "../names";
 import { betterWith } from "./better";
 import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
@@ -30,7 +30,7 @@ function foundNews(event: Extract<GameEvent, { type: "rareFound" }>, { players }
   const finder = players.find((each) => each.slot === slot)?.name ?? "Your partner";
   if (drop === "ribbonCrate") {
     const isOwn = slot === self;
-    return { title: `${finder} found the ${RARE_NAMES[event.thing]}.`, detail: `Only ${finder} can wear it.${isOwn ? " The mirror on the notice board has it." : ""}`, party: isOwn, icon: event.thing };
+    return { title: `${finder} found the ${RARE_NAMES[event.thing]}.`, detail: `Only ${finder} can wear ${rareIt(event.thing)}.${isOwn ? ` The mirror on the notice board has ${rareIt(event.thing)}.` : ""}`, party: isOwn, icon: event.thing };
   }
   const { level } = event;
   const thing = WEAPON_NAMES[drop];

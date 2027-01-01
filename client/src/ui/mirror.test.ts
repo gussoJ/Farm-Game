@@ -54,12 +54,12 @@ test("the line under the rows counts the player's own finds, and says how to hav
   expect(rareWords(RARES)).toBe("All 11 rare things found.");
 });
 
-test("the mirror works by day and at dusk, not at night, and not on a server from before looks", () => {
+test("the mirror works in the morning, by day and at dusk, not at night, and not on a server from before looks", () => {
   const ann = newPlayer(0, "Ann");
   const { look, ...older } = ann;
   const told: Partial<Player> = older;
 
   expect(look).toEqual(DEFAULT_LOOKS[0]);
-  expect((["day", "dusk", "night"] as const).map((phase) => canSeeOneself(phase, ann))).toEqual([true, true, false]);
+  expect((["morning", "day", "dusk", "night"] as const).map((phase) => canSeeOneself(phase, ann))).toEqual([true, true, true, false]);
   expect(canSeeOneself("day", told)).toBe(false);
 });

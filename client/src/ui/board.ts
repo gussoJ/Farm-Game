@@ -148,7 +148,7 @@ function createPanel() {
   };
 }
 
-/** Where the panel was opened: at the board's post, or from the morning sign, where it holds the book alone. */
+/** Where the panel was opened: at the board's post, or from the morning sign, where it holds only the book and the mirror. */
 export type Reading = "post" | "morning" | null;
 
 /** The book opened in the morning stays until the day begins. At the post it closes as the board always did. */
@@ -199,11 +199,12 @@ export function createFocus(board: HTMLElement) {
   };
 }
 
-/** The morning sign's two ways in to the book: its Book button and the line for a fallen best. Gives back the switch of the button's dot. */
-function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => void) {
+/** The morning sign's ways in: its Book button, the line for a fallen best, and the finder's line, to the mirror. Gives back the switch of the button's dot. */
+function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => void, onFound: () => void) {
   const openBook = element("#open-book", HTMLButtonElement);
   openBook.addEventListener("click", onBook, { signal });
   element("#best-fell", HTMLButtonElement).addEventListener("click", onBests, { signal });
+  element("#rare-found", HTMLButtonElement).addEventListener("click", onFound, { signal });
   return onChange<boolean>((hasNews) => {
     openBook.classList.toggle("has-news", hasNews);
     openBook.ariaLabel = bookButtonName(hasNews);
@@ -212,13 +213,13 @@ function createWaysIn(signal: AbortSignal, onBook: () => void, onBests: () => vo
 
 /**
  * One calm panel at the notice board by the kitchen: the order, tonight, the shop and the news that went by, and the farm's book
- * and the mirror on its post as two more pages. E opens and closes it; Esc, the close button, walking away or a fight close it.
+ * and the mirror on its post as two more pages, which the morning sign opens too. E opens and closes it; Esc, the close button, walking away or a fight close it.
  * The farm goes on around it.
  */
 export function createBoard(signal: AbortSignal, atMirror: MirrorSide) {
   const board = element("#board", HTMLElement);
   const morning = element("#morning", HTMLElement);
-  const pages = element("#board-pages", HTMLElement);
+  const postOnly = [element("#today-tab", HTMLElement), element("#tips-tab", HTMLElement)];
   const title = element("#board-title", HTMLElement);
   const drawPanel = createPanel();
   const drawBook = createBook();
@@ -233,6 +234,8 @@ export function createBoard(signal: AbortSignal, atMirror: MirrorSide) {
   let canRead = false;
   let reading: Reading = null;
   let hpBefore = 0;
+  /** The page the morning opens: the book, or for a find the mirror. */
+  let opensOn: "book" | "mirror" = "book";
   // The day the book was last opened from the morning sign: its dot is gone for that morning.
   let readOn = 0;
   window.addEventListener("keydown", (event) => {
@@ -260,40 +263,45 @@ export function createBoard(signal: AbortSignal, atMirror: MirrorSide) {
   // The morning sign's own button shows the book alone, in front of that sign, on its news if it has any; the line for a fallen best opens it where the bests are.
   const markNews = createWaysIn(signal, () => {
     if (!reading && newsTab) element(`#book-${newsTab}-tab`, HTMLButtonElement).click();
+    opensOn = "book";
     reading = reading ? null : "morning";
   }, () => {
     element("#book-farm-tab", HTMLButtonElement).click();
+    opensOn = "book";
+    reading = "morning";
+  }, () => {
+    opensOn = "mirror";
     reading = "morning";
   });
 
-  /** Shows the panel as it was opened: at the post on today's page, in the morning as the book alone. */
+  /** Shows the panel as it was opened: at the post on today's page, in the morning as the book with the mirror behind it. */
   const open = (): void => {
-    const bookOnly = reading === "morning";
-    pages.hidden = bookOnly;
-    board.dataset["over"] = bookOnly ? "morning" : "farm";
-    setText(title, bookOnly ? "The farm's book" : "Notice board");
-    element(bookOnly ? "#book-tab" : "#today-tab", HTMLButtonElement).click();
+    const isMorning = reading === "morning";
+    for (const tab of postOnly) tab.hidden = isMorning;
+    board.dataset["over"] = isMorning ? "morning" : "farm";
+    setText(title, isMorning ? "The farm's book" : "Notice board");
+    element(isMorning ? `#${opensOn}-tab` : "#today-tab", HTMLButtonElement).click();
     board.hidden = false;
     focus.take();
     // The dimmed sign behind the book takes no click and no focus. After the focus is taken, which remembers the sign's button.
-    morning.inert = bookOnly;
+    morning.inert = isMorning;
   };
 
   const update = (view: View, self: Player, secondsLeft: number, notices: readonly Notice[]): void => {
     canRead = canReadBoard(view, self);
     reading = stillReading(reading, view, self, hpBefore);
     hpBefore = self.hp;
-    if (reading === "morning") readOn = view.day;
     newsTab = view.phase === "morning" && readOn !== view.day ? bookNewsTab(view) : null;
     markNews(newsTab !== null);
     if (board.hidden && reading) open();
+    if (reading === "morning" && page === "book-tab") readOn = view.day;
     if (!board.hidden && !reading) {
       board.hidden = true;
       morning.inert = false;
       focus.giveBack();
     }
     // Also as the board closes: that is when the mirror hands over the look.
-    mirror.update(reading === "post" && page === "mirror-tab", view.phase, self, { firsts: view.book.firsts, found: view.found });
+    mirror.update(reading !== null && page === "mirror-tab", view.phase, self, { firsts: view.book.firsts, found: view.found });
     if (!reading) return;
     if (page === "book-tab") drawBook(view);
     else if (page === "today-tab") drawPanel(view, secondsLeft, notices);

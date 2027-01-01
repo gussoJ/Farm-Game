@@ -52,9 +52,13 @@ describe("skill trees that changed", () => {
     expect(skillsChanged(mine(EMPTY_TREE, grit(4)), mine(EMPTY_TREE, grit(1)), 1)).toBe("One rebuilt their skills: 45.");
   });
 
-  test("a partner who only spends gets no line, nor does what the player did alone", () => {
+  test("a player who took points back reads where the money went", () => {
+    expect(skillsChanged(mine(grit(4), EMPTY_TREE), mine(grit(1), EMPTY_TREE), 1)).toBe("You rebuilt your skills: 45.");
+  });
+
+  test("whoever only spends gets no line", () => {
     expect(skillsChanged(mine(EMPTY_TREE, grit(1)), mine(EMPTY_TREE, grit(4)), 1)).toBeNull();
-    expect(skillsChanged(mine(grit(4), EMPTY_TREE), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
+    expect(skillsChanged(mine(grit(1), EMPTY_TREE), mine(grit(4), EMPTY_TREE), 1)).toBeNull();
     expect(skillsChanged(mine(grit(4), grit(2)), mine(grit(4), grit(2), { money: 3 }), 1)).toBeNull();
   });
 
@@ -77,14 +81,14 @@ test("a drop nobody walked over is told in the morning, with who got it", () => 
   expect(leftOver([], players, 0)).toBeNull();
 });
 
-test("a crate nobody opened is told with what was in it, after the weapon if both were left", () => {
+test("a crate nobody opened is not told beside the weapon: the line of what was found tells it", () => {
   const { players } = viewWith();
   const found = { type: "rareFound", slot: 1, drop: "ribbonCrate", thing: "chickenSuit", left: true, x: 0, z: 0 } as const;
   const weapon = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
 
-  expect(leftOver([found], players, 0)).toBe("A crate was left in the field. Two got it: the chicken suit.");
-  expect(leftOver([found], players, 1)).toBe("A crate was left in the field. You got it: the chicken suit.");
-  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it. A crate was left in the field. You got it: the chicken suit.");
+  expect(leftOver([found], players, 0)).toBeNull();
+  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it.");
+  expect(leftOver([{ ...weapon, left: false }], players, 1)).toBeNull();
 });
 
 describe("a best that fell", () => {

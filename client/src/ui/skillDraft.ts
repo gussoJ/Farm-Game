@@ -1,8 +1,11 @@
 // The draft on the skill page: what one click makes of a tree, and what closing the page would cost. Nothing here is sent.
 import { costOf, EMPTY_TREE, type KnackId, type RankId, spentIn, type Tree } from "../../../shared/skills";
+import type { View } from "../../../shared/snapshot";
 import { respecPrice } from "../../../shared/spending";
 import { SKILLS } from "../../../shared/tuning";
 import { BRANCH_NAMES, KNACK_NAMES, RANK_NAMES } from "../names";
+import type { Skills } from "../net/farmClient";
+import { buildSays, leftSays } from "./skillWords";
 
 /** What a click makes of the draft, or why it makes nothing. */
 export type Change = { readonly tree: Tree; readonly why: null } | { readonly tree: null; readonly why: string };
@@ -58,9 +61,19 @@ export interface Closing {
 
 const ONE_STEP: Tree = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, wind: 1 } };
 
+/** What one point taken back costs on this day. */
+const backPrice = (day: number): number => respecPrice(ONE_STEP, EMPTY_TREE, day);
+
+/** The line on the morning sign: the points that wait, else the build they made. After a night someone went down, also that points can be moved, and for how much: a new sentence, which starts no line's end. */
+export function lineSays({ own, points }: Pick<Skills, "own" | "points">, { day, book }: Pick<View, "day" | "book">): string {
+  const spent = costOf(own);
+  const says = (points <= spent && buildSays(own).name) || leftSays(points - spent, points);
+  return spent > 0 && (book.lastNight?.downs ?? 0) > 0 ? `${says}. A\u00a0point back costs ${backPrice(day)}.` : says;
+}
+
 /** What closing the page with this draft would do. */
 export function closingOf(own: Tree, draft: Tree, { day, money, isConnected }: { readonly day: number; readonly money: number; readonly isConnected: boolean }): Closing {
-  const each = respecPrice(ONE_STEP, EMPTY_TREE, day);
+  const each = backPrice(day);
   const price = respecPrice(own, draft, day);
   const back = price / each;
   const isChanged = price > 0 || respecPrice(draft, own, day) > 0;
