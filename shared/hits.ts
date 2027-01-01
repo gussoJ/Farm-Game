@@ -294,10 +294,10 @@ function strikeMole(farm: Farm, mole: Mole, blow: Blow): Struck {
 }
 
 /** The farm without a harvester pest, and all it had: the ring over its crop bursts, and what it carried or came with is the farm's. */
-function endHarvester(farm: Farm, harvester: Harvester, slot: Slot | null): Pick<Struck, "farm" | "events"> {
+function endHarvester(farm: Farm, harvester: Harvester, slot: Slot | null, isEarned: boolean): Pick<Struck, "farm" | "events"> {
   const off = harvester.act === "take" ? thrownOff("harvester", harvester.id, tileAt(harvester)) : [];
   const dropped = drop({ ...farm, harvesters: swapped(farm.harvesters, harvester, null) }, harvester, "harvester");
-  const left = leavings(dropped.farm, harvester, slot);
+  const left = leavings(dropped.farm, harvester, slot, isEarned);
   return { farm: left.farm, events: [...off, ...dropped.events, ...left.events] };
 }
 
@@ -305,7 +305,7 @@ function endHarvester(farm: Farm, harvester: Harvester, slot: Slot | null): Pick
 function strikeHarvester(farm: Farm, harvester: Harvester, blow: Blow): Struck {
   const isThief = harvester.act === "take" && blow.slot !== null;
   const { next, ...struck } = takeHit(farm, "harvester", harvester, isThief ? { ...blow, knock: Math.max(STEALING.knock, knockOf(blow)) } : blow);
-  if (!next) return { ...struck, ...endHarvester(farm, harvester, blow.slot) };
+  if (!next) return { ...struck, ...endHarvester(farm, harvester, blow.slot, isEarned(blow)) };
   const off = isThief ? thrownOff("harvester", harvester.id, tileAt(harvester)) : [];
   // Shoved onto another crop by a turret it starts over, or that crop would go under a ring nobody saw fill.
   const isShovedOff = harvester.act === "take" && tileAt(next) !== tileAt(harvester);
@@ -526,7 +526,7 @@ export function finishOff(farm: Farm, id: number): Struck & { readonly at: Point
   const mole = farm.moles.find((each) => each.id === id);
   if (mole) return { farm: { ...farm, moles: swapped(farm.moles, mole, null) }, events: [], damage: mole.hp, ...NO_MARKS, at: { x: mole.x, z: mole.z } };
   const harvester = farm.harvesters.find((each) => each.id === id);
-  if (harvester) return { ...endHarvester(farm, harvester, null), damage: harvester.hp, ...NO_MARKS, at: { x: harvester.x, z: harvester.z } };
+  if (harvester) return { ...endHarvester(farm, harvester, null, true), damage: harvester.hp, ...NO_MARKS, at: { x: harvester.x, z: harvester.z } };
   const enemy = [...farm.slugs, ...farm.crows].find((each) => each.id === id);
   const marks = { poise: 0, weak: false, armored: false };
   if (!enemy) return { farm, events: [], damage: 0, ...marks, at: { x: 0, z: 0 } };

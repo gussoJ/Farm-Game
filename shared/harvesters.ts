@@ -105,10 +105,13 @@ function openSack(farm: Farm, { x, z }: Point, slot: Slot | null): Left {
   return { farm: { ...farm, materials }, events: [{ type: "sackBurst", x, z }, ...Array.from({ length: SACK_MATERIALS }, (): GameEvent => ({ type: "gained", material: least, slot, x, z }))] };
 }
 
-/** What one leaves as it dies, beside the crop it let go of: once in a while a golden seed of that crop, or of the one it was after. */
-export function leavings(farm: Farm, harvester: Harvester, slot: Slot | null): Left {
+/**
+ * What one leaves as it dies, beside the crop it let go of: once in a while a golden seed of that crop, or of the one it was after.
+ * `isEarned`: a player killed it, not a turret. Without that a gold sack leaves nothing, like any material.
+ */
+export function leavings(farm: Farm, harvester: Harvester, slot: Slot | null, isEarned: boolean): Left {
   const { x, z, loot, loaded } = harvester;
-  if (loaded) return openSack(farm, harvester, slot);
+  if (loaded) return isEarned ? openSack(farm, harvester, slot) : { farm, events: [] };
   const [value, random] = nextRandom(farm.random);
   if (value >= GOLDEN_SEED_CHANCE) return { farm: { ...farm, random }, events: [] };
   const wanted = loot ?? farm.tiles[(harvester.act === "take" ? tileAt(harvester) : cropFor(farm, harvester)) ?? -1]?.crop;

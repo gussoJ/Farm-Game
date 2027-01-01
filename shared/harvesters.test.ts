@@ -232,6 +232,25 @@ describe("the one with the gold sack", () => {
   });
 });
 
+describe("what a turret's kill leaves", () => {
+  const byTurret = (changes: Partial<Harvester>) => strikeEnemy(farmWith({ harvesters: [thief(changes)], materials: { slime: 4, feathers: 1, shell: 3 } }), [], 50, blow(99, null));
+
+  test("is nothing of a gold sack, since materials are earned by the players", () => {
+    const { farm, events } = byTurret({ act: "run", loaded: true });
+
+    expect(farm.harvesters).toEqual([]);
+    expect(farm.materials).toEqual({ slime: 4, feathers: 1, shell: 3 });
+    expect(events).toEqual([]);
+  });
+
+  test("is the crop it had stolen, whoever kills it", () => {
+    const { farm, events } = byTurret({ act: "carry", loot: "pumpkin" });
+
+    expect(farm.crops.pumpkin).toBe(bareFarm().crops.pumpkin + 1);
+    expect(events).toContainEqual(expect.objectContaining({ type: "dropped", id: 50, crop: "pumpkin" }));
+  });
+});
+
 describe("what stands on the farm against a harvester pest", () => {
   const post = { x: 3, z: 0 };
   const near = { x: 5, z: 0 };
