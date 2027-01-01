@@ -125,6 +125,16 @@ describe("a harvester pest that is hit", () => {
     expect(struck.farm.harvesters[0]?.act).toBe("take");
   });
 
+  test("by a turret that shoves it onto the next crop starts over there, under a ring that stands its full time", () => {
+    const grumpy: Blow = { gun: { ...SEED, push: 1.2 }, angle: 0, slot: null };
+    const struck = strikeEnemy(farmWith({ harvesters: [thief({ since: 1.8 })] }), [], 50, grumpy);
+    const soon = run(nightOf(struck.farm), 0.5);
+
+    expect(distance(struck.farm.harvesters[0] ?? away, tileCenter(BEST))).toBeGreaterThan(1);
+    expect(soon.farm.tiles).toEqual(tiles);
+    expect(takings(struck.farm)).toEqual([]);
+  });
+
   test("while it runs keeps its crop until it is dead, and then the crop is in the farm's store", () => {
     const farm = farmWith({ harvesters: [thief({ act: "carry", loot: "pumpkin" })] });
 

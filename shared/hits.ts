@@ -307,7 +307,9 @@ function strikeHarvester(farm: Farm, harvester: Harvester, blow: Blow): Struck {
   const { next, ...struck } = takeHit(farm, "harvester", harvester, isThief ? { ...blow, knock: Math.max(STEALING.knock, knockOf(blow)) } : blow);
   if (!next) return { ...struck, ...endHarvester(farm, harvester, blow.slot) };
   const off = isThief ? thrownOff("harvester", harvester.id, tileAt(harvester)) : [];
-  const after: Harvester = isThief ? { ...next, act: "hurt", since: 0 } : next;
+  // Shoved onto another crop by a turret it starts over, or that crop would go under a ring nobody saw fill.
+  const isShovedOff = harvester.act === "take" && tileAt(next) !== tileAt(harvester);
+  const after: Harvester = isThief ? { ...next, act: "hurt", since: 0 } : isShovedOff ? { ...next, act: "run", since: 0 } : next;
   return { ...struck, events: [...off, ...struck.events], farm: { ...farm, harvesters: swapped(farm.harvesters, harvester, after) } };
 }
 
