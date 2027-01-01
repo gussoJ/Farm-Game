@@ -34,6 +34,11 @@ describe("with something to build in hand", () => {
     expect(note("wall", free, { farm: { structures } })).toMatchObject({ kind: "click", text: "Pick up the Scarecrow Turret" });
   });
 
+  test.each([["mortar", "Mortar Turret"], ["bolt", "Bolt Thrower"], ["rattle", "Crow Rattle"]] as const)("names the %s by its own name when a click picks it up", (make, name) => {
+    const structures = [aStructure({ square: free, kind: "turret", make })];
+    expect(note("turret", free, { farm: { structures } })?.text).toBe(`Pick up the ${name}`);
+  });
+
   test("tells a Trapper at night that a click lays the trap", () => {
     expect(note("glueTrap", free, { farm: { phase: "night", ...trap, ...trapper } })).toMatchObject({ kind: "click", text: "Place the Glue Trap", left: 1 });
   });

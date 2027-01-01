@@ -1,7 +1,7 @@
 import { squareCenter, tileAt } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type Buildable, fullHp, type Player, type Recipe, type Slot, type Tool } from "../../../shared/state";
-import { canBuildNow, canMove, canPickUp, canPlace, inStock } from "../../../shared/structures";
+import { canBuildNow, canMove, canPickUp, canPlace, inStock, itemOf } from "../../../shared/structures";
 import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import type { BuildSpot } from "../controls";
@@ -52,7 +52,7 @@ function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | 
   if (spot.click === "place") return { kind: "click", text: placeWords(view, item), left };
   if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, item, spot), left };
   const isDamaged = standing.kind === "wall" && standing.hp < fullHp(standing);
-  if (!isDamaged) return { kind: "click", text: `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+  if (!isDamaged) return { kind: "click", text: `Pick up the ${BUILD_NAMES[itemOf(standing)]}`, left };
   return { kind: "click", text: canMove(view, standing) ? "Pick up the damaged wall. It stays damaged" : "Tear down the damaged wall. Nothing is left of it", left };
 }
 
