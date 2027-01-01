@@ -152,16 +152,17 @@ describe("a mole that is up", () => {
 describe("hitting a mole", () => {
   const strike = (mole: Mole, gun: Gun, slot: 0 | null = 0) => strikeEnemy(night([mole]).farm, [], 7, { gun, angle: 0, slot });
 
-  test("counts double while it blinks, and a seed leaves it in its hole", () => {
-    const hit = strike(blinking(), SEED);
+  test("counts double while it blinks, and before that a seed leaves it in its hole", () => {
+    const rising = strike(blinking({ act: "rise" }), SEED);
 
-    expect(hit).toMatchObject({ weak: true, damage: SEED.damage * WEAK_DAMAGE });
-    expect(hit.farm.moles[0]).toMatchObject({ act: "blink", x: tileCenter(0).x, goal: { tile: 0 } });
+    expect(strike(blinking(), SEED)).toMatchObject({ weak: true, damage: SEED.damage * WEAK_DAMAGE });
+    expect(rising).toMatchObject({ weak: false, damage: SEED.damage });
+    expect(rising.farm.moles[0]).toMatchObject({ act: "rise", x: tileCenter(0).x, goal: { tile: 0 } });
   });
 
-  test("with a bolt throws it off the crop, so nothing is bitten", () => {
+  test.each([["a seed", SEED], ["a bolt", BOLT]])("with %s while it blinks throws it off the crop like any thief, so nothing is bitten", (_what, gun) => {
     const start = night([blinking({ since: 1 })]);
-    const hit = strike(blinking({ since: 1 }), BOLT);
+    const hit = strike(blinking({ since: 1 }), gun);
 
     const later = run({ ...start, farm: hit.farm }, MOLE.hurtSeconds + MOLE.diveSeconds + 0.1);
 

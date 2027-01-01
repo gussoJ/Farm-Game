@@ -282,13 +282,14 @@ export function pushUp(farm: Farm, mole: Mole, by?: Slot): Pick<Struck, "farm" |
   return { farm: { ...farm, moles: swapped(farm.moles, mole, up) }, events };
 }
 
-/** It sits fast in its hole until a player's bolt or burst, or a stagger, throws it out. That calls off its bite. */
+/** Any hit of a player's while it blinks throws it out of its hole, as it throws any thief; before or after, only a bolt, a burst or a stagger does. That calls off its bite. */
 function strikeMole(farm: Farm, mole: Mole, blow: Blow): Struck {
   if (!isUp(mole) && blow.gun.splash > 0) return { ...pushUp(farm, mole), damage: 0, ...NO_MARKS };
-  const crop = mole.act === "blink" && blow.slot !== null && mole.goal && "tile" in mole.goal ? mole.goal.tile : null;
+  const isCaught = mole.act === "blink" && blow.slot !== null;
+  const crop = isCaught && mole.goal && "tile" in mole.goal ? mole.goal.tile : null;
   const { next: hit, events, ...struck } = takeHit(farm, "mole", mole, crop === null ? blow : { ...blow, knock: Math.max(STEALING.knock, knockOf(blow)) });
   const isOut = mole.act === "hurt";
-  const comesOut = !hit || isHeavy(blow) || (hit.staggered ?? 0) > 0;
+  const comesOut = !hit || isCaught || isHeavy(blow) || (hit.staggered ?? 0) > 0;
   const next = !hit || isOut ? hit : comesOut ? { ...hit, act: "hurt" as const, since: 0, goal: null } : { ...hit, x: mole.x, z: mole.z };
   return { ...struck, farm: { ...farm, moles: swapped(farm.moles, mole, next) }, events: [...events, ...(comesOut ? thrownOff("mole", mole.id, crop) : [])] };
 }
