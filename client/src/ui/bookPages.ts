@@ -51,7 +51,7 @@ function toFinish(beaten: number, skilled: number): string {
 
 /** What a gold sack and a bloated slug leave, for their pages. They are counted as a harvester and a slug, so theirs have no count and no stamp. */
 const FLAGGED: Readonly<Record<FlaggedKind, string>> = {
-  loaded: "Drops 2 of the material you have least of",
+  loaded: "Leaves you 2 of what you have least of, and nothing to a turret",
   bloated: "Shot or kicked, its burst hurts only pests",
 };
 const isFlagged = (pest: EnemyKind | FlaggedKind): pest is FlaggedKind => pest in FLAGGED;
