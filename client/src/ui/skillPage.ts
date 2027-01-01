@@ -10,9 +10,9 @@ import { createFocus } from "./board";
 import { capital } from "./bookWords";
 import { onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
-import { type Change, closingOf, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
+import { type Change, closingOf, lineSays, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
 import { createTree, isRank, neighborOf, type SkillId, stepsAfter } from "./skillTree";
-import { buildSays, knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
+import { knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
 import { createTabs } from "./tabs";
 
 export interface SkillState {
@@ -48,18 +48,17 @@ function cardOf(id: SkillId, tree: Tree, seat: Seat): { readonly title: string; 
   return { title: `${RANK_NAMES[id]} ${tree.ranks[id]} of ${SKILLS.steps}`, says: rankSays(id, tree, seat) };
 }
 
-/** The line on the morning sign: the points that wait, else the build they made. */
+/** The line on the morning sign, which opens the page. */
 function createLine() {
   const button = element("#open-skills", HTMLButtonElement);
   const words = element("#open-skills span", HTMLElement);
   return {
     button,
-    draw(skills: Skills | null): void {
+    draw(skills: Skills | null, view: View): void {
       button.hidden = skills === null;
       if (!skills) return;
-      const left = skills.points - costOf(skills.own);
-      button.classList.toggle("waiting", left > 0);
-      setText(words, (left <= 0 && buildSays(skills.own).name) || leftSays(left, skills.points));
+      button.classList.toggle("waiting", skills.points > costOf(skills.own));
+      setText(words, lineSays(skills, view));
     },
   };
 }
@@ -313,7 +312,7 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
       state = next;
       const { skills } = next;
       if (sent && skills && skills.own !== sent.over) sent = null;
-      line.draw(skills);
+      line.draw(skills, next.view);
       if (isOpen && !skills) shut();
       if (isOpen && skills) draw(next, skills);
     },

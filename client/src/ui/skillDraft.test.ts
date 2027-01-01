@@ -1,9 +1,32 @@
 import { describe, expect, test } from "vitest";
 import { costOf, EMPTY_TREE, KNACKS, legalTree, type KnackId, type RankId, RANKS, type Tree } from "../../../shared/skills";
 import { RESPEC } from "../../../shared/tuning";
-import { closingOf, moreFor, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
+import { NEW_BOOK, NEW_NIGHT } from "../../../shared/book";
+import { closingOf, lineSays, moreFor, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
 
 const tree = (ranks: Partial<Record<RankId, number>>, knacks: readonly KnackId[] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
+
+describe("the morning's line", () => {
+  const night = (downs: number) => ({ ...NEW_BOOK, lastNight: { ...NEW_NIGHT, downs } });
+  const sturdy = tree({ grit: 4, heavyHand: 4 });
+
+  test("after a night someone went down adds what a point taken back costs today", () => {
+    const { each } = closingOf(sturdy, sturdy, { day: 10, money: 0, isConnected: true });
+
+    expect(each).toBe(15);
+    expect(lineSays({ own: sturdy, points: 9 }, { day: 10, book: night(1) })).toBe("1 skill point to spend. A point back costs 15.");
+    expect(lineSays({ own: sturdy, points: 8 }, { day: 10, book: night(2) })).toBe("Sturdy. A point back costs 15.");
+  });
+
+  test("on any other morning is as it was", () => {
+    expect(lineSays({ own: sturdy, points: 9 }, { day: 10, book: night(0) })).toBe("1 skill point to spend");
+    expect(lineSays({ own: sturdy, points: 8 }, { day: 10, book: NEW_BOOK })).toBe("Sturdy");
+  });
+
+  test("names no price to whoever has no point to take back", () => {
+    expect(lineSays({ own: EMPTY_TREE, points: 2 }, { day: 3, book: night(1) })).toBe("2 skill points to spend");
+  });
+});
 
 describe("a step of a rank in the draft", () => {
   test("is bought with a point, and the tree it came from stays as it was", () => {
