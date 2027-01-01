@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { viewOf } from "../../../shared/snapshot";
-import { distance, type Farm, type Player } from "../../../shared/state";
+import { distance, type Farm, NO_TECH, type Player } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { COMPOST, DAY_SECONDS, KITCHEN, KITCHEN_REACH, OBSTACLES, PLAYER_RADIUS } from "../../../shared/tuning";
 import { SOLIDS } from "../scene/layout";
 import { NEW_BOOK } from "../../../shared/book";
-import { BOARD_AT, bookButtonName, bookHasNews, bookNewsTab, canReadBoard, fieldWords, forecastWords, nextFocus, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
+import { BOARD_AT, bookButtonName, bookHasNews, bookNewsTab, canReadBoard, fieldWords, forecastWords, nextFocus, pricesToday, SEED_SHELVES, shopWords, staysOpen, stillReading, vanWords } from "./board";
 import { tipFor } from "./order";
 
 const worldWith = (farm: Partial<Farm>, one: Partial<Player> = {}) => testWorld({ farm: { phase: "day", ...farm }, one: { ...BOARD_AT, ...one } });
@@ -22,6 +22,13 @@ describe("the notice board", () => {
     expect(canReadBoard(viewOf(away, 0), selfOf(away))).toBe(false);
     expect(canReadBoard(viewOf(morning, 0), selfOf(morning))).toBe(false);
     expect(canReadBoard(viewOf(down, 0), selfOf(down))).toBe(false);
+  });
+
+  test("lists what the first of a kind also costs, and no longer once the farm has one", () => {
+    const mortarOf = (mortarTurret: number) => pricesToday(viewOf(worldWith({ day: 14, tech: { ...NO_TECH, mortarTurret } }), 0)).find(({ tech }) => tech === "mortarTurret");
+
+    expect(mortarOf(0)?.also).toEqual({ material: "slime", count: 3 });
+    expect(mortarOf(1)?.also).toBeNull();
   });
 
   test("stands where nobody can reach it and a kitchen station at once, so one E does one thing", () => {

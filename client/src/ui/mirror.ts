@@ -48,7 +48,7 @@ export function rareWords(found: readonly RareId[]): string {
   return `${found.length} of ${RARES.length} rare things found. Pests drop them, now and then.`;
 }
 
-/** The notice board's page "Mirror". It stands open or closed as `update` says, and gives its glass while it is open. */
+/** The page "Mirror", on the notice board and in the morning's book. It stands open or closed as `update` says, and gives its glass while it is open. */
 export function createMirror(side: MirrorSide) {
   const visit = createVisit(side);
   const choices = element("#mirror-look", HTMLElement);

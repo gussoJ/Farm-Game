@@ -27,11 +27,20 @@ const waiting = ({ seq, x, z, roll, sprint, after, thrown }: Move, sprinting: bo
   ...(thrown && { thrown }),
 });
 
+/** One of our own moves, with the client time its key was pressed. */
+type Planned = Move & { readonly pressedAt: number };
+
 /** The server's word is from past the moment our next move began, which it will go back to when that move arrives. */
 function isOvertaken(server: Player, plans: readonly Move[]): boolean {
   const next = plans.find(({ seq }) => seq > server.moveSeq);
   const late = server.moveTicks - (next?.after ?? server.moveTicks);
   return server.roll === 0 && server.queued.length === 0 && late > 0 && late <= TIMING.most;
+}
+
+/** A move the server holds back starts no later than it says: it lets nobody name a moment far ahead. */
+function heldBack(move: Planned, { queued }: Player): Planned {
+  const after = queued.find(({ seq }) => seq === move.seq)?.after;
+  return after !== undefined && move.after !== undefined && after < move.after ? { ...move, after } : move;
 }
 
 /** What the ground and the body do to every step: puddles, whether running is free, and what boots and skills make of the player. */
@@ -60,7 +69,7 @@ function kickedAt(first: ReturnType<typeof advance>, by: Point, more: number, so
 export function createPrediction(start: Player, startedAt: number) {
   let base = start;
   let baseAt = startedAt;
-  let plans: readonly Move[] = [];
+  let plans: readonly Planned[] = [];
   /** Client time each move began, which ties the server's tick count to the client's clock. */
   let starts = new Map<number, number>([[start.moveSeq, startedAt - start.moveTicks * TICK_MS]]);
   let offset: Point = { x: 0, z: 0 };
@@ -96,7 +105,7 @@ export function createPrediction(start: Player, startedAt: number) {
       const before = plans.at(-1)?.seq ?? base.moveSeq;
       // Behind a move that has not started yet, such as the one after a dodge, it starts together with it.
       const after = state.moveSeq === before ? state.moveTicks + left : 0;
-      plans = [...plans, { ...move, after }];
+      plans = [...plans, { ...move, after, pressedAt: now }];
       return after;
     },
 
@@ -132,11 +141,16 @@ export function createPrediction(start: Player, startedAt: number) {
       // shortcut: a kick the server never sends back is dropped after KICK_MS, fine while kicks come one per shot.
       if (kicked && (isPushed || now - kicked.at > KICK_MS)) kicked = null;
       const began = starts.get(server.moveSeq);
-      plans = plans.filter(({ seq }) => seq > server.moveSeq);
+      plans = plans.filter(({ seq }) => seq > server.moveSeq).map((move) => heldBack(move, server));
       base = server;
       // Its word is never from our future. From rest the server starts a move on the tick before the one it arrived in, on a quick
       // connection before the key was pressed here: the move then began that much sooner, or every later word would jump ahead too.
-      baseAt = began === undefined ? now : Math.min(now, began + server.moveTicks * TICK_MS);
+      // Nor is it from before we pressed what it holds back: after standing still the server is behind for good, and without this
+      // every move would be sent for a moment it has yet to reach, and wait there. Less than a tick is only its timer running late.
+      const dated = began === undefined ? now : began + server.moveTicks * TICK_MS;
+      const heard = plans.findLast(({ seq }) => server.queued.some((each) => each.seq === seq))?.pressedAt ?? -Infinity;
+      const earliest = heard - server.phase * TICK_MS;
+      baseAt = Math.min(now, earliest - dated > TICK_MS ? earliest : dated);
       if (began !== undefined) starts.set(server.moveSeq, baseAt - server.moveTicks * TICK_MS);
       starts = new Map([...starts].filter(([seq, at]) => seq >= server.moveSeq || now - at < MEMORY_MS));
       const after = draw(now, solids).drawn;

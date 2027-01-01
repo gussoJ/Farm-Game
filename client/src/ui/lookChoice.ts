@@ -35,6 +35,15 @@ export function keptLook(wished: Look, came: Look, tried: Look): Look {
   return next as Look;
 }
 
+/** The piece each color is for, by their places in a look. Skin shows somewhere under everything. */
+const DYES: Readonly<Record<number, readonly [place: number, pieces: "heads" | "tops" | "trousers"]>> = { 5: [1, "heads"], 6: [2, "tops"], 7: [3, "trousers"] };
+
+/** Whether the color at this place does anything: a rare piece keeps its own, and a rare head is a hood that hides the hair. */
+export function isDyed(look: Look, color: number): boolean {
+  const dye = DYES[color];
+  return !dye || bodyIn(look)[dye[1]][look[dye[0]] ?? 0]?.rare === undefined;
+}
+
 /** Whether there is more than one to choose from: before anything small was found, "Nothing" stands alone. */
 export const hasChoice = (rows: readonly Part[], opened: Opened): boolean => rows.filter((row) => isOpen(row, opened)).length > 1;
 

@@ -4,7 +4,7 @@ import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Materia
 import { canBuyTech, isSold, limitOf, nextMaterial, nextPrice, ownedOf, soldFrom } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, MORTAR_TURRET, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
-import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
+import { BLUEPRINT_NAMES, coins, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
 import { SOLD_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
@@ -64,9 +64,9 @@ export const DOES: Readonly<Record<TechId, string>> = {
 /** What each kind of turret cannot do, so a pair sees which gap it leaves open. */
 export const CANNOT: Readonly<Partial<Record<TechId, string>>> = {
   turret: "Cannot hit crows or get through armor.",
-  mortarTurret: `Cannot hit crows, or anything within ${MORTAR_TURRET.nearest} m.`,
+  mortarTurret: `Cannot aim at crows, or closer than ${MORTAR_TURRET.nearest} m.`,
   boltThrower: "Cannot aim at slugs or crows.",
-  crowRattle: "Cannot turn the Magpie Queen. Hurts nothing.",
+  crowRattle: "Cannot hurt, or turn the Magpie Queen.",
 };
 
 /** The lines of a kind's card: what it is for, then what it cannot do. */
@@ -110,7 +110,7 @@ export function comingKinds(view: Pick<View, "day" | "tech">): readonly { readon
 }
 
 export interface Upgrade {
-  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. */
+  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. Of a first one that waits for its material, how much of that. */
   readonly owned: string;
   /** Money for the next one. */
   readonly price: number;
@@ -129,10 +129,13 @@ export interface Upgrade {
   readonly label: string;
 }
 
+/** Whether the first of a kind waits for its material. */
+const isShortOf = (view: View, also: Upgrade["also"]): also is NonNullable<Upgrade["also"]> => also !== null && view.materials[also.material] < also.count;
+
 /** Why the offer cannot be taken, for a screen reader: the money first, then the material. */
 function lacking(view: View, price: number, also: Upgrade["also"]): string {
   if (view.money < price) return ". Not enough money";
-  return also && view.materials[also.material] < also.count ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
+  return isShortOf(view, also) ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
 }
 
 export function upgradeFor(view: View, tech: TechId): Upgrade {
@@ -145,8 +148,9 @@ export function upgradeFor(view: View, tech: TechId): Upgrade {
   const offer = `Buy ${purchaseWords({ what: tech, count: 1 }, view.tech)} for ${cost}${lacking(view, price, also)}`;
   // Until its day a kind is a grey shape, which keeps its name to itself.
   const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : isOnSale ? offer : `Sold from day ${soldFrom(tech)}`;
+  const built = isShortOf(view, also) ? `You have ${view.materials[also.material]} of ${also.count} ${MATERIAL_NAMES[also.material]}.` : `You have ${have}.`;
   return {
-    owned: limit === null ? `You have ${have}.` : `${have} of ${limit}`,
+    owned: limit === null ? built : `${have} of ${limit}`,
     ...{ price, also, isFull, label },
     isKnown: tech in view.tech,
     isSold: isOnSale,
@@ -204,6 +208,11 @@ function createPacket(list: HTMLElement, crop: SeedId, onBuy: (crop: SeedId, cou
   };
 }
 
+/** How far up, in pixels, a card moves so the scrolling shelf does not cut it. */
+export function liftOf(card: Pick<DOMRect, "top" | "bottom">, shelf: Pick<DOMRect, "top" | "bottom">): number {
+  return Math.max(0, Math.min(card.bottom - shelf.bottom, card.top - shelf.top));
+}
+
 function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) => void) {
   const row = copyOf("#upgrade");
   const button = element("button", HTMLButtonElement, row);
@@ -224,6 +233,14 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
     if (button.ariaDisabled !== "true") onBuy(tech);
   });
   list.append(row);
+  // A frame later, when the shelf has scrolled to a row the keyboard reached.
+  const keepWhole = () => requestAnimationFrame(() => {
+    card.style.setProperty("--lift", "0px");
+    const shelf = row.closest(".shelf");
+    if (shelf) card.style.setProperty("--lift", `${liftOf(card.getBoundingClientRect(), shelf.getBoundingClientRect())}px`);
+  });
+  row.addEventListener("pointerenter", keepWhole);
+  row.addEventListener("focusin", keepWhole);
 
   /** `short`: coins missing, if this is the one thing the shop marks. */
   return (view: View, short: number | null): void => {
@@ -232,8 +249,8 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
     if (row.hidden === isShown) row.hidden = !isShown;
     if (!isShown) return;
     setText(owned, now.owned);
-    setText(cost, String(now.price));
-    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${short} more`);
+    setText(cost, coins(now.price));
+    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${coins(short)} more`);
     if (alsoIcon.hidden !== (now.also === null)) alsoIcon.hidden = alsoCount.hidden = now.also === null;
     if (now.also) {
       const src = iconOf(now.also.material);
@@ -342,7 +359,7 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
         purchases = [];
         log.replaceChildren();
       }
-      setText(money, String(view.money));
+      setText(money, coins(view.money));
       const next = nextInShop(view);
       for (const draw of packets) draw(view);
       for (const { tech, draw } of upgrades) draw(view, next?.id === tech ? next.short : null);

@@ -111,23 +111,26 @@ function branchColumn({ branch, skills }: (typeof COLUMNS)[number], add: (id: Sk
   };
 }
 
+/** How the words are turned before they are shown: as they are, or as said of the partner. */
+type Voice = (words: string) => string;
+
 /** What a build gives and costs, on two lines that go away when there is nothing to say. */
-function createEffects(place: HTMLElement) {
+function createEffects(place: HTMLElement, voiced: Voice) {
   const [gives, costs] = [make("p", "", "gives"), make("p", "", "costs")];
   place.append(gives, costs);
   return (says: { readonly gives: string; readonly costs: string }): void => {
-    setText(gives, unbroken(says.gives));
-    setText(costs, unbroken(says.costs));
+    setText(gives, unbroken(voiced(says.gives)));
+    setText(costs, unbroken(voiced(says.costs)));
   };
 }
 
 /** The strip above the columns: what the farmer is now, and the build that comes next. */
-function createBuild(place: HTMLElement) {
+function createBuild(place: HTMLElement, voiced: Voice) {
   const [now, next] = [make("div", "", "now"), make("div", "", "next")];
   const [name, hybrids, title] = [make("h3"), make("p", "", "hybrids"), make("h4")];
   now.append(name, hybrids);
   next.append(title);
-  const [drawNow, drawNext] = [createEffects(now), createEffects(next)];
+  const [drawNow, drawNext] = [createEffects(now, voiced), createEffects(next, voiced)];
   place.append(now, next);
   return (draft: Tree, hasToy: boolean): void => {
     const [build, coming] = [buildSays(draft, hasToy), comingSays(draft, hasToy)];
@@ -145,11 +148,12 @@ export interface TreeSide {
   readonly onChoose: (id: SkillId, seed: number | null) => void;
   /** The skill pointed at or focused, or null when that ends. */
   readonly onRead: (id: SkillId | null) => void;
+  readonly voiced: Voice;
 }
 
 /** One seat's tree inside `panel`. Only one of its skills takes the focus of Tab; the arrow keys go to the others. */
-export function createTree(panel: HTMLElement, { onChoose, onRead }: TreeSide) {
-  const drawBuild = createBuild(element(".build", HTMLElement, panel));
+export function createTree(panel: HTMLElement, { onChoose, onRead, voiced }: TreeSide) {
+  const drawBuild = createBuild(element(".build", HTMLElement, panel), voiced);
   const buttons = new Map<SkillId, HTMLButtonElement>();
   const columns = COLUMNS.map((column) => branchColumn(column, (id, button) => buttons.set(id, button)));
   element(".columns", HTMLElement, panel).append(...columns.map(({ column }) => column));

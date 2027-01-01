@@ -38,14 +38,14 @@ describe("the farm a watched night is measured on", () => {
     expect(moneyBy(20)).toBeGreaterThan(moneyBy(19));
   });
 
-  test("buys in the plan's order: 5 scarecrow turrets, a mortar turret and 2 bolt throwers by round 17, three rattles by 19, a second mortar turret by 21", () => {
+  test("buys in the plan's order: 5 scarecrow turrets, a mortar turret and 2 bolt throwers by round 17, three rattles by 19, a second and a third mortar turret by 21", () => {
     const owned = (round: number) => { const { turret, mortarTurret, boltThrower, crowRattle } = ownedBy(round); return [turret, mortarTurret, boltThrower, crowRattle]; };
 
     expect(owned(10)).toEqual([2, 0, 0, 0]);
     expect(owned(17)).toEqual([5, 1, 2, 0]);
     expect(owned(19)).toEqual([5, 1, 2, 3]);
-    expect(owned(21)).toEqual([5, 2, 2, 3]);
-    expect(owned(22)).toEqual([6, 2, 2, 3]);
+    expect(owned(21)).toEqual([5, 3, 2, 3]);
+    expect(owned(22)).toEqual([5, 3, 2, 3]);
   });
 });
 

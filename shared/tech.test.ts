@@ -19,9 +19,9 @@ describe("what the next one costs", () => {
   test.each([
     ["turret", [375, 375, 430, 495, 570, 655, 755, 865, 1000, 1145]],
     ["sprinkler", [500, 500, 575, 660, 760, 875, 1005, 1155, 1330, 1530]],
-    ["mortarTurret", [500, 575, 660, 760, 875, 1005, 1155, 1330, 1530, 1760]],
+    ["mortarTurret", [400, 460, 530, 610, 700, 805, 925, 1065, 1225, 1405]],
     ["boltThrower", [450, 520, 595, 685, 785, 905, 1040, 1195, 1375, 1585]],
-    ["crowRattle", [275, 315, 365, 420, 480, 555, 635, 730, 840, 965]],
+    ["crowRattle", [325, 375, 430, 495, 570, 655, 750, 865, 995, 1145]],
   ] as const)("the %s, for a farm that owns 0 to 9: %j", (id, prices) => {
     expect(prices.map((_, owned) => nextPrice(id, owned))).toEqual(prices);
   });
@@ -64,7 +64,7 @@ describe("the prices against the ceiling", () => {
 
   test("a farm that puts 30,000 into turrets, always the cheapest next, ends with 39", () => {
     expect(TURRET_PURSE).toBe(30_000);
-    expect(boughtWith(TURRET_PURSE)).toEqual({ turret: 11, mortarTurret: 8, boltThrower: 8, crowRattle: 12 });
+    expect(boughtWith(TURRET_PURSE)).toEqual({ turret: 11, mortarTurret: 9, boltThrower: 8, crowRattle: 11 });
     expect(count(boughtWith(TURRET_PURSE))).toBe(39);
   });
 

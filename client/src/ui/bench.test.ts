@@ -20,16 +20,16 @@ describe("the workbench", () => {
   test("says how many walls one pumpkin gives", () => {
     const wall = cards().find(({ recipe }) => recipe === "wall");
 
-    expect(wall?.gain).toBe("3 walls from one pumpkin. Slugs have to chew through them. Crows fly over.");
+    expect(wall?.gain).toBe("3 walls from one pumpkin. Slugs have to chew through them. Crows fly over. The more walls a farm has, the fewer a pumpkin makes.");
     expect(wall?.needs).toEqual([{ crop: "pumpkin", count: 1, have: 0 }]);
   });
 
   test("says what the next walls cost a farm that has many, standing or to place", () => {
     const wallOf = (walls: number) => cards({ walls }).find(({ recipe }) => recipe === "wall");
 
-    expect(wallOf(60)).toMatchObject({ gain: "2 walls from one pumpkin. Slugs have to chew through them. Crows fly over.", needs: [{ crop: "pumpkin", count: 1, have: 0 }] });
-    expect(wallOf(120)?.gain).toBe("1 wall from one pumpkin. Slugs have to chew through them. Crows fly over.");
-    expect(wallOf(180)).toMatchObject({ gain: "1 wall from 2 pumpkins. Slugs have to chew through them. Crows fly over.", needs: [{ crop: "pumpkin", count: 2, have: 0 }] });
+    expect(wallOf(60)).toMatchObject({ gain: "2 walls from one pumpkin. Slugs have to chew through them. Crows fly over. The more walls a farm has, the fewer a pumpkin makes.", better: "2 walls from one pumpkin", needs: [{ crop: "pumpkin", count: 1, have: 0 }] });
+    expect(wallOf(120)?.gain).toBe("1 wall from one pumpkin. Slugs have to chew through them. Crows fly over. The more walls a farm has, the fewer a pumpkin makes.");
+    expect(wallOf(180)).toMatchObject({ gain: "1 wall from 2 pumpkins. Slugs have to chew through them. Crows fly over. The more walls a farm has, the fewer a pumpkin makes.", needs: [{ crop: "pumpkin", count: 2, have: 0 }] });
   });
 
   test("names the ammo of a new weapon", () => {
@@ -51,7 +51,7 @@ describe("the workbench", () => {
     const [crossbow, mortar, blunderbuss, wall] = cards({ weapons: { crossbow: 1, mortar: 3, blunderbuss: 0 } });
 
     expect(crossbow?.better).toBe("Level 2 reloads faster and hits harder");
-    expect([mortar?.better, blunderbuss?.better, wall?.better]).toEqual(["", "", ""]);
+    expect([mortar?.better, blunderbuss?.better, wall?.better]).toEqual(["", "", "3 walls from one pumpkin"]);
   });
 
   test("promises no free special to a player who has bought one of the two already", () => {

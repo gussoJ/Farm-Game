@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ownedBy } from "../../shared/heldFarm";
 import { stepWorld } from "../../shared/simulation";
 import { distance, seatFarm, type World } from "../../shared/state";
 import { aSlug, PLANNED, playerIn, QUIET_NIGHT, testWorld, treeWith } from "../../shared/testWorld";
@@ -45,6 +46,18 @@ describe("the play script's pair without a browser", () => {
     expect([weapons.wobbler, second.weapons.wobbler]).toEqual([1, 0]);
     // A swarm, of which some always come close.
     expect(await playNight(9, 3, "average", { toys })).not.toEqual(await playNight(9, 3, "average"));
+  });
+
+  it("has the farm's turrets standing at tonight's ways in, with its walls still to put up, and is helped by them", async () => {
+    const turrets = ownedBy(20);
+
+    const { farm } = nightWorld(19, 1, { turrets });
+
+    // Two of its three rattles reach every crop of a field at home, and the third stays in stock.
+    expect(farm.structures.filter(({ kind }) => kind === "turret")).toHaveLength(11);
+    expect(farm.walls).toBe(nightWorld(19, 1).farm.walls);
+    expect(farm.tonight).toEqual(nightWorld(19, 1).farm.tonight);
+    expect(await playNight(19, 1, "average", { turrets })).not.toEqual(await playNight(19, 1, "average"));
   });
 
   it("counts the night's stars, of which a night with somebody down cannot have all", async () => {

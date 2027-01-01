@@ -2,7 +2,7 @@
 
 Written on 2026-12-18 at a planned pause, when the owner moved this project from one Claude model to another. This file is the plan from here on. `docs/PROGRESS.md` says what is done. This file says what to do next, in order, and how to know each step is finished.
 
-**Now at: step 6, phase 16 (the farmer, skills and looks), being built since 2026-12-29 by two workflows side by side,** `.handoff/workflows/build-phase-16-skills.js` (branches `b16-base` to `b16-builds`) and `build-phase-16-looks.js` (`b16-parts`, `b16-look`, `b16-drop`, `b16-rare`); then `join-phase-16.js` (`b16-all`) and `finish-phase-16.js` (`b16-final`), my own checks and the release as `phase-16`. The looks, the mirror and the dropped weapon are built (2026-12-29); the rare things to wear and the knacks are being built. Phase 21 is live since 2026-12-29, its patch since 2026-12-30 (`phase-21` at 79e2d2f, save version 7); how it went is under step 6. The owner has not yet said how its danger feels: that answer decides whether the gentle nights change (section 8, point 12). Step 5 is finished: the plans for all phases are written, read by four fresh readers and repaired (2026-12-26). The owner's words of 2026-12-21, 2026-12-26 and 2026-12-27 are in `docs/handoff/`; they change where the game goes. Change this line every time a step is finished.
+**Now at: step 6. Phase 16 is live since 2027-01-01 (`phase-16`, the code of `b16-polish` fbe9fb2, save version 8). Next is the release of phase 17, then phase 8.** Phase 17 (save version 9): joined, read by three readers and repaired (`b17-repair` c188fde, 23 commits); its release checks (`b17-final`, which first takes in `phase-16`) and its critic come next, by `.handoff/workflows/finish-phase-17-b.js`, resumed after its checks agent could not start. Then my own checks, an old farm made on the live phase 16, and the release as step 2 says, with a draft pull request `phase-17` onto `phase-16`. Phase 8 (save version 10) is being built by `.handoff/workflows/build-phase-8.js`: the base, the mole, the harvester pest and playing together are done, the bloated slug is being measured (`b8-bloated`), and the join (`b8-join`) comes last; then a finish script like phase 17's. The owner restarts the app on 2027-01-01 to update it, which stops both workflows; `.handoff/LOCAL.md` says how to go on. Session and agents run on Opus since 2027-01-01, because the week's Fable allowance is nearly used up (it resets on 2027-01-06). Release checks beside measuring scripts fail by time limits on this 8 GB machine: pause those scripts with the shells above them while the browser tests run (they then took 2 minutes and passed 15 of 15; before, 4 to 7 of 15 failed).
 
 ## 0. How to use this file
 
@@ -34,7 +34,7 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 
 **This machine**
 
-* It is a small Mac (8 GB). At most three agents at a time. Unit tests: `npx vitest run --maxWorkers=2`. Every browser run goes through the helper script `withbrowser.sh`, which has two slots. Never run two end-to-end runs at once. Stop every program you start, and only those.
+* It is a small Mac (8 GB). It carries about six agents at a time, no more (measured on 2026-12-29: load 40 to 116, 2 GB of swap); whole test suites go through `withtests.sh` as browsers go through `withbrowser.sh`. Unit tests: `npx vitest run --maxWorkers=2`. Every browser run goes through the helper script `withbrowser.sh`, which has two slots. Never run two end-to-end runs at once. Stop every program you start, and only those.
 * With its lid closed on battery the Mac sleeps, and agents die with "ENOTFOUND". If that happens, do not start them again in a loop: tell the owner the Mac must stay open and plugged in.
 * A usage limit can cut an agent off at any moment. So every agent commits after each finished step, and work that was cut off is checked (types, tests, a read of the diff) before anyone builds on it.
 
@@ -57,16 +57,19 @@ Written on 2026-12-18 at a planned pause, when the owner moved this project from
 | `p2-own`, `p2-day`, `p2-board` | the three jobs from the owner's play-test, started from `p2-fixes` in a last sprint | unknown until step 1a; each has notes in `docs/handoff/sprint/` |
 | `fix-p12-server`, `-rules`, `-combat`, `-net`, `-scene`, `-interface` | the fixes, one area each | all merged into `p2-fixes`; leave them |
 | `phase-3` | phases 1 to 3, own things, the phase 3 repairs and the polish | was live until 2026-12-21; 83610ea plus the documents |
-| `phase-4` | phases 1 to 4, and the fixes of step 4f | **live now**, 240b46e plus the documents; 1570 unit tests |
+| `phase-4` | phases 1 to 4, and the fixes of step 4f | was live until 2026-12-27; 240b46e plus the documents |
 | `p4-garden` | step 4f, the fix for the vanishing thornbushes and what its readers found | merged into `phase-4`; leave it |
 | `p4-combat`, `p4-interface`, `p4-land` | the three parts of phase 4 | finished and merged into `phase-4`; leave them |
 | `p4-models` | pictures, sounds and icons of phase 4 | merged into `phase-4`; leave it |
+| `phase-5`, `phase-21` | the releases of 2026-12-27 and 2026-12-29 (with the patch of 2026-12-30) | `phase-21` was live until 2027-01-01; 79e2d2f plus the documents |
+| `phase-16` | the release of 2027-01-01: skills, looks, the dropped weapon, rare things | **live now** |
+| `b16-*`, `b17-*`, `b21-patch` | the pieces of phases 16 and 17 and of phase 21's patch, each made by one builder in a worktree the app gave it | see the "Now at" line; builders start with `isolation: 'worktree'` and make their own branch |
 | `roadmap` | every document | this branch |
 | everything else (`worktree-agent-*`, `p1-*`, `p2-*`, `p3-*`, `p4-rules`, `p5-plan`, `tools-play`, `m4-polish`, `m2-fixes`) | work already merged into the branches above | leave them alone |
 
-**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 4 with the fixes of step 4f (`phase-4` at 240b46e, since 2026-12-26).
+**Live:** the game at https://farm-game-62o.pages.dev, its server at https://farm-game-server.fairlead-studios.workers.dev. The live version is phase 16 (`phase-16`, the code of fbe9fb2, since 2027-01-01). `docs/PROGRESS.md` always names the live commit.
 
-**Saves:** live farms are version 6. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. The versions of the later phases follow the order they are built in; `docs/ROADMAP.md` lists them. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
+**Saves:** live farms are version 7 (phases 5 and 21); phase 16 makes version 8 and phase 17 version 9. Phases 1 and 2 write version 4, phase 3 version 5, phase 4 version 6, phase 5 version 7. The versions of the later phases follow the order they are built in; `docs/ROADMAP.md` lists them. Every upgrade keeps the old save as `save-before-version-N`. A release must open the saves of the release before it.
 
 **Pull requests** on the owner's repository: 1 (M0), 2 (M1), 3 (M2) and 4 (M3, `m3-defense` onto `m2-cooking`). None is merged. Each new release gets a draft pull request onto the branch of the release before it.
 
@@ -98,7 +101,7 @@ One agent, one job, one worktree. Write every brief with these seven parts, in t
 
 Then check the return yourself: `git -C <worktree> log --oneline -5`, `git -C <worktree> status --short` (must be empty), and run the three checks once.
 
-**Which model.** On 2026-12-21 the owner moved readers and repairs to Sonnet to stretch the weekly limit. On 2026-12-26 the owner said the session is back on Fable and the weekly limits had been reset (21% for all models, 0% for Fable that day). So every agent runs on the session's model again. If a weekly limit comes close to its end before its reset, say so to the owner and go back to the split of 2026-12-21.
+**Which model.** On 2026-12-21 the owner moved readers and repairs to Sonnet to stretch the weekly limit. On 2026-12-26 the owner said the session is back on Fable and the weekly limits had been reset (21% for all models, 0% for Fable that day). So every agent runs on the session's model again. If a weekly limit comes close to its end before its reset, say so to the owner and go back to the split of 2026-12-21. From 2026-12-27 to 2026-12-30 the work ran on Opus, because the weekly Fable allowance was used up; since the reset of 2026-12-30 the session is on Fable again and every agent runs on the session's model.
 
 **Who builds, who reads.** Whoever built a thing does not review it. After a builder: one fresh agent reads the diff and tries to break it (at most 10 problems, most harmful first, each with a concrete case). Then one agent repairs what holds. That is the whole loop: build, read, repair. Do not add rounds.
 
@@ -323,6 +326,8 @@ In the order `docs/ROADMAP.md` gives: 5, 21, 16, 17, 8, 18, 19, 11, 6, 7, 9, 10,
 
 **How phase 21 went (2026-12-27 and 29, Fable, then Opus).** Draft pull request: gussoJ/Farm-Game#10, `phase-21` onto `phase-5`. `build-phase-21` (eleven agents: the rules; what is seen, the hands and the levels on `p21-see`, `p21-hands` and `p21-levels`; the join with danger; three readers; a repair; the checks; a critic). Paused for two days at the owner's wish after the repair. Every check passed and the critic still said no, with two findings that held: pests were drawn facing right whatever they did, live since the first enemies, and danger had been measured on a simulated pair that stands still. `mend-phase-21` (three builders on the same side branches, a join, a fresh critic) repaired both and more; the second critic passed two clauses of four and gave two a half. Then by hand: types, lint, 2064 unit tests, 15 end-to-end tests, build, a play run from day 5, the deploy of 78304ec, 15 live tests, the old farm opened unchanged.
 
+**How phase 16 went (2026-12-29 to 2027-01-01, Opus and Fable).** Draft pull request: gussoJ/Farm-Game#11, `phase-16` onto `phase-21`. Skills (`build-phase-16-skills`) and looks with the drops (`build-phase-16-looks`) side by side, `join-phase-16`, then `finish-phase-16` (three readers, the icons, one repair of 21 commits, the checks, a critic who gave four clauses a yes, five a half and none a no), a mend of the movement fault the checks had named (`b16-fix`, mostly a false alarm of the play script) and one of the critic's three points (`b16-polish`). The build was ready on 2026-12-31; its checks took another day, because two other workflows were measuring on the same machine.
+
 * **End-to-end tests while builders work:** they fail by timeouts, other ones each time. Hold every slot of the helper scripts and the builders wait their turn: `withbrowser.sh withbrowser.sh withtests.sh withtests.sh npm run test:e2e`.
 * **Learned in phase 21:** measure danger on a pair that moves while it shoots (`e2e/play/headless.ts` does now); a check that all pass says nothing about whether a warning points the right way, a critic who looks at pictures does. A play run that says "the connection dropped" may only mean the Mac's lid was closed: `pmset -g log` tells.
 * **Learned for the next phases:** give every phase a reader who makes real saves with the code that is live and opens them with the new code; it found what no fixture did. Ask a screen reader for window sizes between the usual ones (1024x600, 1280x640, 820x640) and a 20 px browser font. Run play scripts on a quiet machine: with three other browsers running, the script notes its player "held" for a moment, which is load. In the live tests, wait for a page's own state before acting on it.
@@ -354,6 +359,8 @@ Carry these into "Known gaps" of the pull requests until someone fixes them.
 * Phase 5: a tab left open through a release must be reloaded (nothing tells it to). In a window lower than 1280x720 the morning's shop scrolls as one, its last notice cut with no fade, and choosing an order makes the slips jump. The book's new page has no mark and can lie below the fold. By day at the crate the Farm and Gear shelves' prices are cut at the panel's edge at 1280x720 (from phase 4). The one-column sign at 640x360 shows almost nothing. Only Chromium was looked at.
 * Phase 5's numbers nobody has measured at scale: three stars on 3 of 10 played nights (the plan aims at one in four); a swarm night can hardly earn the Craft star.
 * Phase 4 pictures: blueprints are hard to tell apart on small icons, glue traps are hard to see at night, drops are small at the game's distance.
+* When the game server stands still for more than about 0.3 s, a walk of that moment is cut short by the time it lost, and the player is drawn back after letting go: 0.2 m at 0.4 s, up to 1.6 m at 0.7 s. The server replays 5 ticks at most after standing still (`MOST_CATCH_UP` in `server/src/farm.ts`) and lets a move wait 3 (`TIMING.most`). As old as the movement code; seen once in about 20 live tests on 2027-01-01.
+* Phase 16: in windows lower than 1280x720 a full morning scrolls; after a found thing is put on, the morning's line still says to put it on; under a full rare suit the hidden color rows leave gaps in the mirror; an old tab must be reloaded to get skills.
 
 ## 7. Never checked by anyone. The owner's checklist.
 
@@ -389,6 +396,14 @@ Each has a default, so none of them stops the work.
 10. Phase 5, decided at the build and open to the owner: an empty field earns no Field star; crops sown after dark are not counted into the night's field; a run best is announced only from three in a row; should an old farm's book say its nights are counted "since day N"? **Default:** as built.
 11. From the owner's wishes of 2026-12-26: does the Magpie Queen also pick her plant at random (**default:** no, she keeps her own way), and which hover texts are still too long?
 12. Phase 21's danger, after the owner has played to round 12: is it enough? If not, the gentle kinds of night are the lever (siege costs a moving pair 28 health, swarm 43, pincer 173), and slugs that no longer leap at a player through a wall. If going down feels too sudden, a lunge back to 49 (two then leave a fresh player standing). **Default:** as it is.
+13. Phase 16, pictures to choose from in `.handoff/owner-pictures/`: which mirror on the notice board (brass, tall or carrots; **default:** carrots, which is built), which shape of the dropped weapon (smooth, bubbles or candy; **default:** smooth, which is built), and whether any of the seven invented rare things should go (**default:** all stay).
+14. Phase 16, the dropped weapon is used from up close, so with it someone goes down on 47% of the simulated nights around round 20, against 25% without. **Default:** as the plan has it.
+15. Answered on 2026-12-30: "Yes, draw them". The project's icon tool (`tools/models/icons.mjs`) may be run to draw icons for the eleven rare things and the ribbon crate. The app's safety check had refused it to an agent the day before. The old icons are compared before a changed one is kept.
+16. Phase 16, health from skills was cut at the join so that nights stay dangerous: Grit gives 2 a step (it was 5), the Tank 2 more (it was 10), so 110 at most, and two lunges still put anyone down. Is a Tank fine whose strength is damage and standing firm rather than health? **Default:** yes.
+17. Phase 16, Last stand (once a night, stay up with 1 health): when both players have it, someone goes down on 17% of nights around round 20, against 34% without skills. "Only while your partner is down" would read 30%. **Default:** as the plan has it, for either player at any time.
+18. Phase 16, Tumble load: the repair made it load the weapon only in a perfect dodge, because of any dodge it made heavy weapons fire up to 1.6 times as often. It is a weak knack now. **Default:** as repaired.
+19. Phase 16, the farmer's two files: twelve clips nothing plays were left out to stay under 2.5 MB (2.38 MB now). **Default:** as repaired.
+20. Phase 17, for the owner to look at: three renders of each new turret and two or three candidates for each new body of phases 8, 10, 11 and 18 are in `.handoff/owner-pictures/phase17/`, each sheet with the builder's pick written on it. **Default:** the picks. The ceiling a farm should stay under is 40 turrets, set by triangles on screen (the plan's guess of 2.0 million a frame): only the owner's machine can say whether that is right.
 
 ## 9. On another machine, or if the session's folders are gone
 

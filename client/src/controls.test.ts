@@ -302,6 +302,21 @@ describe("on the farm", () => {
     expect(self.hp).toBeGreaterThan(0);
   });
 
+  test("picking up another make of turret puts that one in the hand, ready to set down", () => {
+    const { controls, send, frame, point, click } = play({ x: 2, z: -6.5 });
+    const square = squareAt({ x: 3.5, z: -6.5 }) ?? -1;
+    controls.pick("crowRattle");
+    point(squareCenter(square));
+    const built = { structures: [{ id: 1, kind: "turret", make: "bolt", square, hp: 0, cooldown: 0 }] } as const;
+
+    click();
+    frame(1000, built);
+
+    expect(send).toHaveBeenCalledWith({ type: "pickUp", square });
+    expect(send).toHaveBeenLastCalledWith({ type: "tool", tool: "boltThrower" });
+    expect(frame(1100, built).tool).toBe("boltThrower");
+  });
+
   test("a click sends where it aims once, and not again while neither the mouse nor the player has moved", () => {
     const { controls, send, frame, point, click, self } = play();
     controls.pick("shooter");

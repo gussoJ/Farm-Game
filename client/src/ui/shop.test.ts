@@ -4,7 +4,8 @@ import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { MORTAR_TURRET, TECH } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
-import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
+import { coins } from "../names";
+import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, liftOf, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
   const list = [
@@ -63,9 +64,31 @@ describe("a farm upgrade", () => {
     expect(upgradeFor(viewWith({ money: 429, tech: { ...none, turret: 2 } }), "turret")).toMatchObject({ canBuy: false, isFull: false });
   });
 
+  test("says what is missing when the first of a kind waits for its material, however full the purse", () => {
+    const short = viewWith({ money: 30_000, materials: { slime: 0, feathers: 1, shell: 3 } });
+
+    expect(upgradeFor(short, "mortarTurret").owned).toBe("You have 0 of 3 slime.");
+    expect(upgradeFor(short, "crowRattle").owned).toBe("You have 1 of 3 feathers.");
+    expect(upgradeFor(short, "boltThrower").owned).toBe("You have 0.");
+    expect(upgradeFor(viewWith({ tech: { ...none, crowRattle: 1 } }), "crowRattle").owned).toBe("You have 1.");
+  });
+
   test("the can and the stove stay one each", () => {
     expect(upgradeFor(viewWith({ money: 1000 }), "quickStove")).toMatchObject({ canBuy: true, isFull: false, owned: "0 of 1", price: TECH.quickStove.price });
     expect(upgradeFor(viewWith({ money: 1000, tech: { ...none, quickStove: 1 } }), "quickStove")).toMatchObject({ canBuy: false, isFull: true, owned: "1 of 1" });
+  });
+
+  test("writes a long price with a thousands mark", () => {
+    expect(coins(18_775)).toBe("18,775");
+    expect(coins(430)).toBe("430");
+  });
+
+  test("a card that would pass the shelf's bottom edge is lifted by as much, and never out of its top", () => {
+    const shelf = { top: 100, bottom: 400 };
+
+    expect(liftOf({ top: 200, bottom: 292 }, shelf)).toBe(0);
+    expect(liftOf({ top: 350, bottom: 442 }, shelf)).toBe(42);
+    expect(liftOf({ top: 110, bottom: 202 }, { top: 100, bottom: 180 })).toBe(10);
   });
 
   test("the can's button reads as the play script looks for it", () => {
@@ -82,9 +105,9 @@ describe("a farm upgrade", () => {
   test("the first of a new kind also costs what its prey leaves, and the next ones money alone", () => {
     const slime = (count: number) => ({ money: 1000, materials: { slime: count, feathers: 0, shell: 0 } });
 
-    expect(upgradeFor(viewWith(slime(2)), "mortarTurret")).toMatchObject({ canBuy: false, price: 500, also: { material: "slime", count: 3 }, label: "Buy a Mortar Turret for 500 and 3 slime. Not enough slime" });
-    expect(upgradeFor(viewWith(slime(3)), "mortarTurret")).toMatchObject({ canBuy: true, label: "Buy a Mortar Turret for 500 and 3 slime" });
-    expect(upgradeFor(viewWith({ ...slime(0), tech: { ...none, mortarTurret: 1 } }), "mortarTurret")).toMatchObject({ canBuy: true, price: 575, also: null, label: "Buy another Mortar Turret for 575" });
+    expect(upgradeFor(viewWith(slime(2)), "mortarTurret")).toMatchObject({ canBuy: false, price: 400, also: { material: "slime", count: 3 }, label: "Buy a Mortar Turret for 400 and 3 slime. Not enough slime" });
+    expect(upgradeFor(viewWith(slime(3)), "mortarTurret")).toMatchObject({ canBuy: true, label: "Buy a Mortar Turret for 400 and 3 slime" });
+    expect(upgradeFor(viewWith({ ...slime(0), tech: { ...none, mortarTurret: 1 } }), "mortarTurret")).toMatchObject({ canBuy: true, price: 460, also: null, label: "Buy another Mortar Turret for 460" });
   });
 
   test.each([
@@ -146,9 +169,9 @@ describe("a farm upgrade", () => {
       expect(cannot).toMatch(/^Cannot /);
       expect(more).toEqual([]);
       // Short enough for one line of its card each, in the narrowest window the game is made for.
-      for (const line of [does, cannot]) expect(line?.length).toBeLessThanOrEqual(44);
+      for (const line of [does, cannot]) expect(line?.length).toBeLessThanOrEqual(43);
     }
-    expect(aboutOf("mortarTurret")).toEqual([`Shells a pack of ${MORTAR_TURRET.pack} or more.`, `Cannot hit crows, or anything within ${MORTAR_TURRET.nearest} m.`]);
+    expect(aboutOf("mortarTurret")).toEqual([`Shells a pack of ${MORTAR_TURRET.pack} or more.`, `Cannot aim at crows, or closer than ${MORTAR_TURRET.nearest} m.`]);
     expect(aboutOf("bigCan")).toEqual([DOES.bigCan]);
   });
 

@@ -220,7 +220,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "rattled": {
         const crow = crowAt(event.crow);
         if (turretMuzzle(event.turret, at) !== null) {
-          glowing.emit(GLOWING.impact, at);
+          glowing.emit(GLOWING.bang, at);
           solid.emit(SOLID.sawdust, at);
         }
         if (crow) solid.emit(SOLID.feathers, crow, push.set(crow.x - event.x, 0, crow.z - event.z).setLength(HIT_PUSH));

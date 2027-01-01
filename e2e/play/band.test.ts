@@ -3,11 +3,12 @@
 // that section stays. An ordinary night is one without an elite. The few farms below keep this quick, and were picked because
 // together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
 // around round 20 once phase 16 was joined, where 200 farms read a third, and the five after those (20, 173, 87, 131 and 65) read
-// three in five once moles came. With moles 200 farms read someone down on 16% of nights around round 10 and 36% around round 20
-// (21% and 33% without), and 5.1 and 7.8 crops lost (5.7 and 8.0). So five farms only notice a change; they prove no
+// three in five once moles came. With all of phase 8 in, 200 farms read someone down on 17% of nights around round 10 and 32% around
+// round 20 (22% and 33% before it), and 5.1 and 8.0 crops lost (6.0 and 8.0). So five farms only notice a change; they prove no
 // band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
+import { ownedBy } from "../../shared/heldFarm";
 import { PLANNED, treeWith } from "../../shared/testWorld";
 import { LONERS } from "../../shared/tuning";
 import { type Brings, type NightResult, playNight } from "./headless";
@@ -19,10 +20,10 @@ const upTo = (last: number) => Array.from({ length: last }, (_, index) => index 
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
 const FARMS = MANY > 0 ? upTo(MANY) : [164, 89, 198, 116, 50];
 /**
- * From round 18 harvester pests change every night, and those five no longer read what many do. These do, one thing aside: a pair with 30
- * points in agility and strength loses 70 health on them, and 63 (give or take 8) on the 45 farms they were picked from; 78 without harvester pests.
+ * From round 18 harvester pests change every night, and those five no longer read what many do. These do, for all four pairs below that are
+ * played so late. The five before them (4, 12, 19, 27 and 38) read someone down on half the nights once moles and harvester pests met.
  */
-const LATE_FARMS = MANY > 0 ? upTo(MANY) : [4, 12, 19, 27, 38];
+const LATE_FARMS = MANY > 0 ? upTo(MANY) : [75, 52, 72, 5, 43];
 const farmsOn = (day: number): readonly number[] => (day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
 /** One more of each kind of night for the pair with the Pink Wobbler: with crossfire in, the five farms above read it down on 4 nights of 10 where 200 read 26%. */
 const WOBBLER_FARMS = MANY > 0 ? FARMS : [...FARMS, 1, 3, 4, 13, 17];
@@ -90,6 +91,7 @@ describe("an average pair, which keeps moving while it shoots", () => {
  *   30 points each in agility and strength                79         26%           6.9   (8% down before the numbers were lowered)
  *   the tank and the dancer of docs/SKILLS.md, 28 each    98         24%           7.4   (21% before)
  *   30 points each that reach Last stand in both seats   101         17%           7.2   (a little under the band, and so not tested here)
+ * With phase 8's pests in the nights the first three read 99, 77 and 97 health, 32%, 25% and 23% down, and 8.0, 6.9 and 7.4 crops.
  */
 describe.each<[string, readonly Brings[]]>([
   ["that spent 30 points each in agility and strength", [{ skills: [buysFor(30).tree, buysFor(30).tree] }]],
@@ -110,7 +112,7 @@ describe.each<[string, readonly Brings[]]>([
   });
 });
 
-/** 200 farms read someone down on 26% of ordinary nights around round 10 (28% before crossfire), 20% without it, and as many crops lost with it as without over the first ten rounds. */
+/** 200 farms read someone down on 20% of ordinary nights around round 10 (26% before phase 8's moles), 17% without it, and as many crops lost with it as without over the first ten rounds. */
 describe("an average pair of which one carries the Pink Wobbler, around round 10", () => {
   test("has someone down as often as a pair without it may", { timeout: SLOW }, async () => {
     const nights = await playedOn([9, 11], "average", [{ toys: [1, 0] }], WOBBLER_FARMS);
@@ -134,5 +136,40 @@ describe("a clumsy pair, which stands still to shoot, over twenty rounds", () =>
   test("loses no more than 8 crops a night over the first ten rounds, and never more than 60% of the field", () => {
     expect(cropsLost(rounds(nights, 1, 10))).toBeLessThanOrEqual(8);
     for (const night of nights) expect(night.crops).toBeLessThanOrEqual(0.6 * night.planted);
+  });
+});
+
+/**
+ * Pairs whose turrets stand at tonight's ways in, what docs/PHASE17.md has such a pair own by then: two scarecrow and a mortar turret at
+ * round 12, all twelve at round 20, played on round 19 since every fifth night is an elite's. 200 farms read:
+ *                                   health   someone down   crops lost
+ *   average, round 12, none           85         27%           6.9
+ *   average, round 12, two scarecrow  50         15%           5.5
+ *   average, round 12                 36         11.5%         4.7
+ *   average, round 19, none           93         33%           8.0
+ *   average, round 19                 21          6%           1.8
+ *   clumsy, round 12                 112         46%           5.9   (none: 171, 64.5%, 7.5)
+ *   clumsy, round 19                  78         31.5%         2.7   (none: 193, 77%, 7.8)
+ * The five farms above cannot tell these apart, so this is only played on many.
+ */
+describe.runIf(MANY > 0)("a pair with its turrets standing", () => {
+  const turreted = (day: number, level: SkillLevel, round: number) => playedOn([day], level, [{ turrets: ownedBy(round) }]);
+
+  test("an average one still has a fight at round 12", { timeout: SLOW }, async () => {
+    const nights = await turreted(12, "average", 12);
+
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.1);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.3);
+    expect(cropsLost(nights)).toBeGreaterThanOrEqual(2);
+    expect(cropsLost(nights)).toBeLessThanOrEqual(5);
+  });
+
+  test.each([[12, 12], [19, 20]])("a clumsy one is down on no more than every second night at round %i", { timeout: SLOW }, async (day, round) => {
+    expect(downOn(await turreted(day, "clumsy", round))).toBeLessThanOrEqual(0.5);
+  });
+
+  // Not met: the turrets that hold a night alone at round 21 leave a pair that fights beside them little to do.
+  test.fails("an average one still has a fight around round 20", { timeout: SLOW }, async () => {
+    expect(downOn(await turreted(19, "average", 20))).toBeGreaterThanOrEqual(0.2);
   });
 });

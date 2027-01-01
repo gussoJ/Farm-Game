@@ -35,6 +35,10 @@ test("the skill tree is one row, met on round 2 when the first point comes, and 
   expect(isMet(rows[0] as Unlock, NEW_BOOK, 2)).toBe(true);
 });
 
+test("only what the shop sells and phase 8's pests come after round 12: a pest or a dish put later by mistake is found", () => {
+  expect(UNLOCKS.filter(({ day, stock, phase }) => day > 12 && !stock && phase !== 8).map(({ id }) => id)).toEqual([]);
+});
+
 test("every row has a name of its own, a day from 1 to the last day and the number of a phase that is built", () => {
   const ids = UNLOCKS.map(({ id }) => id);
 

@@ -771,6 +771,8 @@ export interface Gun {
   /** Spotter: what it hits on a weak point is marked. Follow through: its first kill sends it on once, weaker. */
   readonly spots?: boolean;
   readonly follows?: boolean;
+  /** A plant's: nobody pulled a trigger, yet unlike a turret's it does all that a player's hit does. Left out: it is no plant's. */
+  readonly plant?: true;
   /** Swung by hand: nothing flies, and everything within `reach` meters and `arc` radians in front is hit at once. */
   readonly swing?: { readonly reach: number; readonly arc: number };
 }

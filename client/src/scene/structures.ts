@@ -2,7 +2,7 @@ import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMe
 import { squareCenter } from "../../../shared/field";
 import { fullHp, type Point, type Structure } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, GRID, TILE_SIZE } from "../../../shared/tuning";
-import { makeOf } from "../../../shared/turrets";
+import { makeOf, TURRET_GUNS } from "../../../shared/turrets";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
@@ -37,6 +37,8 @@ const ROOM: Readonly<Record<Kind, number>> = {
   // One model for each of the other makes, on the base they share: a draw each, and none while a farm has none.
   ...{ [MAKE_PARTS.mortar]: MACHINES, [MAKE_PARTS.bolt]: MACHINES, [MAKE_PARTS.rattle]: MACHINES },
 };
+/** Small and many: drawn once each, not again for a shadow. */
+const SHADOWLESS: ReadonlySet<Kind> = new Set(["Sprinkler", "SprinklerHead"]);
 /** The slime that stopped a turret: the glue's yellow turned to a spitter's green. */
 const SLIME = new Color(0.64, 1.07, 1.1);
 
@@ -88,7 +90,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
   const meshes = new Map(
     (Object.entries(ROOM) as [Kind, number][]).map(([kind, room]) => {
       const mesh = many(models.prop(kind), toon, room);
-      mesh.castShadow = true;
+      mesh.castShadow = !SHADOWLESS.has(kind);
       mesh.receiveShadow = true;
       return [kind, mesh] as const;
     }),
@@ -137,6 +139,8 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
         ...{ state, at, hp: state.hp, age: isFirst ? 9 : 0, shudder: 0, turn: 0, leaving: null, spray: 0, spun: state.id },
         turret: state.kind === "turret" ? createTurret(at, state.id, makeOf(state)) : null,
       });
+      // Waiting longer than between two shots, it was stopped before this player came, and no event will say so.
+      if (isFirst && state.cooldown > TURRET_GUNS[makeOf(state)].cooldown) things.get(state.square)?.turret?.jam(false, state.cooldown);
     }
     joins = wallJoins(structures);
     columns = new Set(structures.map(({ square }) => square).filter((square) => isColumn(square, joins)));

@@ -128,7 +128,7 @@ describe("a kind of turret's page in the book", () => {
     expect(named(owned, "Mortar Turret")).toEqual({
       icon: "mortarTurret",
       name: "Mortar Turret",
-      lines: ["Shells a pack of 3 or more.", "Cannot hit crows, or anything within 3 m.", "3 built", "Yours since day 12"],
+      lines: ["Shells a pack of 3 or more.", "Cannot aim at crows, or closer than 3 m.", "3 built", "Yours since day 12"],
       stamp: null,
       opened: null,
     });

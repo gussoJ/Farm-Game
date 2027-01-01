@@ -1,6 +1,6 @@
 import type { View } from "../../../shared/snapshot";
 import type { CropCounts, CropId, Fine, Point } from "../../../shared/state";
-import { CROP_NAMES } from "../names";
+import { coins, CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
 import { icon, iconOf, play, prefersCalm } from "./draw";
 import { showsCrops, showsStore } from "./showing";
@@ -76,7 +76,7 @@ export function createPurse() {
       else if (view.money > amount) earn(view.money - amount);
       amount = view.money;
       shown = prefersCalm() ? amount : countToward(shown, amount, seconds);
-      setText(money, String(Math.round(shown)));
+      setText(money, coins(Math.round(shown)));
       for (const { crop, item, count, good, golden } of stores) {
         const fine = view.fine[crop];
         if (item.hidden === showsStore(view, crop)) item.hidden = !item.hidden;

@@ -17,7 +17,7 @@ import {
   type Tool,
   type Weapon,
 } from "../../shared/state";
-import { canPickUp, canPlace } from "../../shared/structures";
+import { canPickUp, canPlace, itemOf } from "../../shared/structures";
 import { AIM_HZ, MUSHROOMS, PLAYER_SLOTS, TICK_HZ } from "../../shared/tuning";
 import { ammoFor, gunOf, handOver, isWeapon, loadsInDodge } from "../../shared/weapons";
 import { owedChoices, specialsOf } from "../../shared/workshop";
@@ -311,7 +311,11 @@ export function createControls({ canvas, send, groundAt, roll, signal }: Options
       // Otherwise a double-click would undo itself.
       if (isDouble) return;
     }
-    if (pressed && click === "pickUp") send({ type: "pickUp", square });
+    if (pressed && click === "pickUp") {
+      send({ type: "pickUp", square });
+      const lifted = known?.structures.find((each) => each.square === square);
+      if (lifted) pick(itemOf(lifted));
+    }
     if (laying && click === "place") send({ type: "place", item, square });
   }
 

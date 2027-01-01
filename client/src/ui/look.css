@@ -62,6 +62,9 @@
   grid-template-columns: 4.5rem minmax(0, 1fr);
   align-items: center;
 }
+.row.moot {
+  visibility: hidden;
+}
 .row-name {
   font: 700 1rem/1.2 var(--lettering);
 }
@@ -239,4 +242,12 @@
 #hud:not([data-phase="night"]) #board:not([hidden]):has(#board-mirror:not([hidden])) ~ #bottom {
   opacity: 0;
   pointer-events: none;
+}
+/* Opened from the morning sign it hangs where the book does and is as wide, so turning from one to the other moves nothing. */
+#board[data-over="morning"]:has(#board-mirror:not([hidden])) {
+  z-index: 3;
+  width: min(40rem, calc(100vw - 32px));
+}
+#hud:not([data-phase="night"]) #board[data-over="morning"]:not([hidden]):has(#board-mirror:not([hidden])) {
+  max-height: calc(100dvh - 32px);
 }

@@ -685,9 +685,9 @@ export const TECH = {
   sprinkler: { price: 500, free: 1 },
   turret: { price: 375, free: 1 },
   // The first is paid in what its prey leaves: packs of slugs, beetles, crows.
-  mortarTurret: { price: 500, fromDay: 11, material: "slime", count: 3 },
+  mortarTurret: { price: 400, fromDay: 11, material: "slime", count: 3 },
   boltThrower: { price: 450, fromDay: 14, material: "shell", count: 3 },
-  crowRattle: { price: 275, fromDay: 18, material: "feathers", count: 3 },
+  crowRattle: { price: 325, fromDay: 18, material: "feathers", count: 3 },
 } as const;
 /** How many times dearer each next one is, of what a farm can own any number of. */
 export const PRICE_RISE = 1.15;

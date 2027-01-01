@@ -10,9 +10,9 @@ import { createFocus } from "./board";
 import { capital } from "./bookWords";
 import { onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
-import { type Change, closingOf, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
+import { type Change, closingOf, lineSays, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
 import { createTree, isRank, neighborOf, type SkillId, stepsAfter } from "./skillTree";
-import { buildSays, knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
+import { asTheirs, knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
 import { createTabs } from "./tabs";
 
 export interface SkillState {
@@ -48,18 +48,17 @@ function cardOf(id: SkillId, tree: Tree, seat: Seat): { readonly title: string; 
   return { title: `${RANK_NAMES[id]} ${tree.ranks[id]} of ${SKILLS.steps}`, says: rankSays(id, tree, seat) };
 }
 
-/** The line on the morning sign: the points that wait, else the build they made. */
+/** The line on the morning sign, which opens the page. */
 function createLine() {
   const button = element("#open-skills", HTMLButtonElement);
   const words = element("#open-skills span", HTMLElement);
   return {
     button,
-    draw(skills: Skills | null): void {
+    draw(skills: Skills | null, view: View): void {
       button.hidden = skills === null;
       if (!skills) return;
-      const left = skills.points - costOf(skills.own);
-      button.classList.toggle("waiting", left > 0);
-      setText(words, (left <= 0 && buildSays(skills.own).name) || leftSays(left, skills.points));
+      button.classList.toggle("waiting", skills.points > costOf(skills.own));
+      setText(words, lineSays(skills, view));
     },
   };
 }
@@ -71,11 +70,11 @@ function createPicture() {
   const caption = element("#skill-farmer figcaption", HTMLElement);
   let sitter: Sitter = { slot: 0, tree: EMPTY_TREE };
   return {
-    draw(slot: Slot, own: Tree, draft: Tree): void {
+    draw(slot: Slot, own: Tree, draft: Tree, isOwn: boolean): void {
       sitter = { slot, tree: draft };
       post.style.setProperty("--was", String(hatAt(own)));
       post.style.setProperty("--now", String(hatAt(draft)));
-      setText(caption, shapeSays(draft));
+      setText(caption, isOwn ? shapeSays(draft) : asTheirs(shapeSays(draft)));
     },
     /** The canvas as large as it is shown, and who is to be drawn in it. */
     sitting(): { readonly canvas: HTMLCanvasElement; readonly sitter: Sitter } {
@@ -181,12 +180,14 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
   };
   const own = createTree(element("#own-skills", HTMLElement), {
     onRead: read,
+    voiced: (words) => words,
     onChoose: (id, seed) => {
       change(id, ({ points }) => (isRank(id) ? withSteps(draft, id, stepsAfter(draft.ranks[id], seed), points) : withKnack(draft, id, points)));
     },
   });
   const partners = createTree(element("#partner-skills", HTMLElement), {
     onRead: read,
+    voiced: asTheirs,
     onChoose: (id) => {
       read(id);
       refuse(notYours(), partners.buttonOf(id));
@@ -296,8 +297,9 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     left.classList.toggle("waiting", spare > 0);
     own.draw(skills.own, draft, (view.weapons.wobbler ?? 0) > 0);
     partners.draw(skills.partners, skills.partners, (theirs.weapons.wobbler ?? 0) > 0);
-    picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree);
-    const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? how : notYours() };
+    picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree, isOwn);
+    const known = reading && cardOf(reading, tree, seat);
+    const card = known ? { ...known, says: isOwn ? known.says : asTheirs(known.says) } : { title: "", says: isOwn ? how : notYours() };
     dock.drawCard(refusal ? { ...card, says: refusal } : card, refusal !== null);
     const end = closing(now, skills);
     setText(dock.price, priceSays(end, view.money, isOwn));
@@ -313,7 +315,7 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
       state = next;
       const { skills } = next;
       if (sent && skills && skills.own !== sent.over) sent = null;
-      line.draw(skills);
+      line.draw(skills, next.view);
       if (isOpen && !skills) shut();
       if (isOpen && skills) draw(next, skills);
     },

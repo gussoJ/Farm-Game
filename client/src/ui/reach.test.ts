@@ -54,8 +54,10 @@ describe("the one thing the shop marks", () => {
 
     expect(nextInShop(viewWith({ ...farm, day: 17, materials: feathers }))).toEqual({ id: "turret", short: 105 });
     expect(nextInShop(viewWith({ ...farm, day: 18 }))).toEqual({ id: "turret", short: 105 });
-    expect(nextInShop(viewWith({ ...farm, day: 18, materials: feathers }))).toEqual({ id: "crowRattle", short: 5 });
-    expect(nextInShop(viewWith({ ...farm, day: 18, tech: { ...farm.tech, crowRattle: 1 } }))).toEqual({ id: "crowRattle", short: 45 });
+    expect(nextInShop(viewWith({ ...farm, day: 18, materials: feathers }))).toEqual({ id: "crowRattle", short: 55 });
+    // The second rattle costs what the first scarecrow does, so that one is left out here.
+    const { turret: _, ...noScarecrow } = { ...farm.tech, crowRattle: 1 };
+    expect(nextInShop({ ...viewWith({ ...farm, day: 18 }), tech: noScarecrow as Farm["tech"] })).toEqual({ id: "crowRattle", short: 105 });
   });
 
   test("leaves out a kind the server does not count", () => {
