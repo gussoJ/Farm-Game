@@ -43,6 +43,8 @@ export interface Options {
   readonly points: number;
   /** The level at which Ann alone starts with the Pink Wobbler, which she then swings at what comes close. 0 for none. */
   readonly toy: number;
+  /** Money the farm starts with, and ten of each material, so the pair can buy the turrets one would own by that day. 0: what the day brings. */
+  readonly purse: number;
   /** 1: one page with the game's own bot as partner. 2: two pages, both played by this script. */
   readonly pages: 1 | 2;
   /** Each run writes its pictures and log to a folder of its own under this one. */
@@ -75,6 +77,7 @@ export function readOptions(): Options {
     skill: skillFrom(process.env["PLAY_SKILL"]),
     points: numberFrom("PLAY_POINTS", 0),
     toy: numberFrom("PLAY_TOY", 0),
+    purse: numberFrom("PLAY_PURSE", 0),
     pages: process.env["PLAY_PAGES"] === "1" ? 1 : 2,
     out: process.env["PLAY_OUT"] ?? "test-results/play",
     limit: numberFrom("PLAY_LIMIT", 900),

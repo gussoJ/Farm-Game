@@ -8,6 +8,7 @@ import { clampToOpen, entranceById, isBuildableGround, isOpen, squareAt, squareC
 import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
 import { type Attack, wayOutOf } from "./danger";
 import type { Job } from "./day";
+import { BUILD_FROM, turretJob } from "./turrets";
 
 /** How far inside a way in the player waits, and builds, in meters. */
 const INSIDE = 3.5;
@@ -22,8 +23,6 @@ const SWING_FROM = WOBBLER.reach + 1;
 const KEEP_AWAY = SLUG.reach;
 /** How far ahead it looks for something in its way, in meters. */
 const LOOK_AHEAD = 0.8;
-/** How far in from a wall's square the player stands to build it, in meters: in reach with half a meter to spare, and off the square it would block. */
-const BUILD_FROM = 2;
 
 /** What the player needs to know of any enemy to choose one. */
 interface Enemy extends Point {
@@ -51,8 +50,10 @@ export function wallSquares(view: View, id: EntranceId): readonly number[] {
   return [...new Set(squares)].filter((square) => !taken.has(square) && isBuildableGround(square, false, BUILD_CLEARANCE)).slice(0, WALLS_PER_WAY);
 }
 
-/** At dusk: walls at the ways in tonight's first wave was named for, then wait at the first of them. */
+/** At dusk: turrets by tonight's ways in, walls at those its first wave was named for, then wait at the first of them. */
 export function duskJob(view: View, me: Player, wallsDone: (id: EntranceId) => boolean): Job | null {
+  const turret = turretJob(view, me);
+  if (turret) return turret;
   const ways = view.night?.from ?? [];
   const way = ways.find((id) => !wallsDone(id) && view.walls > 0 && wallSquares(view, id).length > 0);
   if (way) {

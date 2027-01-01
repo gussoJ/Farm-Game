@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
-import { dayJob, type Job, shop, shopForSelf } from "./day";
+import { dayJob, type Job, shop, shopForSelf, shopForTurrets } from "./day";
 import { type Eyes, watch } from "./eyes";
 import { createHands, type Hands, sleep } from "./hands";
 import { duskJob, nightJob, waitSpot } from "./night";
@@ -94,7 +94,8 @@ async function play(who: Player, options: Options): Promise<void> {
       if (phase === "night") nights += 1;
       if (view.phase === "dusk") walls.clear();
       if (view.phase === "dusk") notes.dayEnds(view, bought);
-      process.stdout.write(`${who.name}: day ${view.day} ${view.phase}, money ${view.money}, health ${me.hp}\n`);
+      const standing = view.structures.filter(({ kind }) => kind === "turret").length;
+      process.stdout.write(`${who.name}: day ${view.day} ${view.phase}, money ${view.money}, health ${me.hp}, turrets standing ${standing}\n`);
       phase = view.phase;
       await hands.stop();
     }
@@ -211,8 +212,9 @@ async function morning(who: Player, { pictureEvery, points, out }: Options): Pro
   const skills = points > 0 ? await spendPoints(who.page, view) : [];
   // One shopper is enough for the farm: two would spend its shared money twice on the same thing. Gear is each player's own.
   const forFarm = who.name === "ann" ? await shop(who.page, view) : null;
+  const turrets = who.name === "ann" ? await shopForTurrets(who.page, who.eyes.view) : null;
   const forSelf = await shopForSelf(who.page, who.name === "ann" ? "blueprint" : "wear");
-  const bought = [forFarm, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
+  const bought = [forFarm, turrets, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
   if (bought) await sleep(400);
   await ready.click();
   await sleep(500);
