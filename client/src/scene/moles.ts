@@ -21,7 +21,7 @@ const MOUNDS = 8;
 /** A mound rolls as it goes: how far, and radians for each meter. */
 const ROLLING = { lean: 0.13, swell: 0.12, perMeter: 5.5 } as const;
 /** Crumbs fly for every so many meters dug, and a line of loose soil stays behind it for some seconds. */
-const TRAIL = { every: 0.32, length: 0.46, width: 0.34, strength: 0.5, life: 9, color: new Color(PALETTE.mud).lerp(new Color(PALETTE.soil), 0.25) } as const;
+const TRAIL = { every: 0.32, length: 0.52, width: 0.42, strength: 0.8, life: 9, color: new Color(PALETTE.mud).lerp(new Color(PALETTE.soil), 0.25) } as const;
 /** The moon on fresh soil, so a mound stands out from dark ground and from a plot's own soil: brightest at its edge. */
 const RIM = new Color(PALETTE.gold).lerp(new Color(PALETTE.cream), 0.5);
 const RIM_LIGHT = { mound: 0.62, mole: 0.5 } as const;

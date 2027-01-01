@@ -88,9 +88,13 @@ const phase8 = {
   // What a mole is while it is under the ground.
   mound: {
     pieces: [
-      bowl("Mud", "Mud", [1.4, 0.34, 1.3], [0, 0.34, 0], [180, 0, 0]),
-      ...[[0.6, 0.36, 0.26], [-0.56, 0.44, 0.22], [0.1, -0.64, 0.24], [-0.4, -0.5, 0.2], [0.68, -0.2, 0.18], [-0.72, -0.04, 0.18], [0.2, 0.66, 0.2]].map(([x, z, size]) => disc("LightBrown", size, size * 0.6, [x, 0, z])),
-      disc("LightBrown", 0.4, 0.1, [0.06, 0.28, 0.04]),
+      // Three heaps run into each other, for one even dome with stones all round it is a tortoise.
+      bowl("Mud", "Mud", [1.16, 0.36, 1.04], [-0.1, 0.36, 0.08], [180, 0, 0]),
+      bowl("Mud", "Mud", [0.86, 0.27, 0.8], [0.34, 0.27, -0.2], [172, 0, 10]),
+      bowl("Mud", "Mud", [0.66, 0.2, 0.62], [-0.46, 0.2, -0.34], [186, 0, -8]),
+      // Clods broken up by what comes below, in a loose line across it and one that has rolled off.
+      ...[[-0.3, 0.27, 0.2, 0.3, 24, 18], [0.02, 0.31, -0.02, 0.24, -14, -20], [0.3, 0.23, -0.16, 0.34, 18, -26], [0.5, 0.06, 0.22, 0.24, 30, 10], [-0.6, 0.04, 0.12, 0.2, -20, 34], [-0.2, 0.08, -0.5, 0.28, -34, 8], [0.78, 0, 0.08, 0.16, 0, 0]]
+        .map(([x, y, z, size, tip, roll]) => disc("LightBrown", size, size * 0.62, [x, y, z], [tip, size * 400, roll])),
     ],
   },
   // The pack's bee without its wings: dark, with carrot stripes.
