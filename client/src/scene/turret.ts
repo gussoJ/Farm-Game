@@ -44,7 +44,7 @@ const MOVES: Readonly<Record<TurretMake, { readonly muzzle: readonly [ahead: num
 
 /** The scarecrow's pair of eyes again, small, as the lamp of each new make: how far up and ahead it sits on the model, how far it is tipped to face the sky, and its size. */
 const LAMPS: Readonly<Record<NewMake, { readonly up: number; readonly ahead: number; readonly tip: number; readonly size: number }>> = {
-  mortar: { up: 1.02, ahead: 0.63, tip: -0.9, size: 0.8 },
+  mortar: { up: 1.23, ahead: 0.72, tip: -0.9, size: 0.8 },
   bolt: { up: 0.72, ahead: -0.2, tip: -0.9, size: 0.8 },
   rattle: { up: 0.98, ahead: 0, tip: -0.9, size: 0.8 },
 };
