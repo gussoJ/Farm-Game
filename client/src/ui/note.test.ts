@@ -29,6 +29,12 @@ describe("with something to build in hand", () => {
     expect(note("sprinkler", soil, { self: tileCenter(1) })).toMatchObject({ kind: "click", text: "Place the Sprinkler. It starts tomorrow", left: 1 });
   });
 
+  test("says how far a turret reaches, and how near the mortar turret cannot aim", () => {
+    const tech = { ...NO_TECH, turret: 1, mortarTurret: 1 };
+    expect(note("turret", free, { farm: { tech } })?.text).toBe("Place the Scarecrow Turret. Reaches 7 m");
+    expect(note("mortarTurret", free, { farm: { tech } })?.text).toBe("Place the Mortar Turret. Reaches 3 to 10 m");
+  });
+
   test("says what a click picks up, whatever is in hand", () => {
     const structures = [aStructure({ square: free, kind: "turret" })];
     expect(note("wall", free, { farm: { structures } })).toMatchObject({ kind: "click", text: "Pick up the Scarecrow Turret" });

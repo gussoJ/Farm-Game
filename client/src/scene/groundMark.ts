@@ -59,7 +59,7 @@ const SHAPES = {
   `,
   /**
    * How far a turret reaches: long dashes. A ring too wide to see whole on a screen tints all it reaches, so what shows of it still says
-   * "in reach". \`look\` meters from the middle it cannot aim: that hole is left untinted, inside dashes of its own.
+   * "in reach". \`look\` meters from the middle it cannot aim: that hole is left untinted, inside faint dashes of its own, so the reach stays the bold line.
    */
   range: /* glsl */ `
     float away = length(spot);
@@ -69,8 +69,8 @@ const SHAPES = {
     float band = inside * smoothstep(size * 0.45, size, away) * 0.09;
     float wash = inside * smoothstep(look - 0.02, look, away) * 0.15;
     float nearDash = smoothstep(0.28, 0.32, abs(fract(turn * 12.0) - 0.5) * 2.0);
-    float hole = look > 0.0 ? smoothLine(away - look, 0.05) * nearDash : 0.0;
-    return max(max(smoothLine(away - size, 0.05) * dash, hole), size > ${WIDE_RING.toFixed(1)} ? wash : band);
+    float hole = look > 0.0 ? smoothLine(away - look, 0.03) * nearDash * 0.4 : 0.0;
+    return max(max(smoothLine(away - size, size > ${WIDE_RING.toFixed(1)} ? 0.1 : 0.05) * dash, hole), size > ${WIDE_RING.toFixed(1)} ? wash : band);
   `,
   /** The soil a sprinkler waters: a rounded square with little waves running outward. */
   area: /* glsl */ `

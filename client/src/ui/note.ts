@@ -8,6 +8,7 @@ import type { BuildSpot } from "../controls";
 import { BUILD_NAMES, countCrops } from "../names";
 import { worldOf } from "../net/farmClient";
 import { takenFromOrder } from "../recipe";
+import { reachOf } from "../scene/buildPreview";
 import { isBuildable } from "../toolbelt";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -39,9 +40,15 @@ function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot
   return without() ? `${partner?.name ?? "Someone"} is standing there` : "There is no room here";
 }
 
+/** What the ring round a turret in hand means: "Reaches 3 to 10 m". Empty for what has none. */
+function reachWords(item: Buildable): string {
+  const reach = reachOf(item);
+  return reach ? `. Reaches ${reach.hole > 0 ? `${reach.hole} to ` : ""}${reach.outer} m` : "";
+}
+
 function placeWords(view: View, item: Buildable): string {
   const isDamaged = worldOf(view).farm.chipped.some((each) => each.item === item);
-  return `Place the ${isDamaged ? "damaged " : ""}${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+  return `Place the ${isDamaged ? "damaged " : ""}${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : reachWords(item)}`;
 }
 
 function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | null): Note {
