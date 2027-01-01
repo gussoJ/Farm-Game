@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { NightView } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
-import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
+import { aBeetle, aCrow, aMole, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { ALL_ENTRANCES } from "../../../shared/world";
 import { dropsUnseen, lastEnemies, nightNews, toPointAt, waveLine } from "./night";
@@ -103,6 +103,12 @@ describe("arrows to thieves", () => {
 
     expect(pointed.map(({ id }) => id)).toEqual([21, 20, 30]);
     expect(pointed.every(({ thief }) => thief)).toBe(true);
+  });
+
+  test("point at a mole blinking beside a crop, and not at one on its way or one at a wall", () => {
+    const moles = [aMole({ id: 40, x: -12, act: "blink", goal: { tile: 5 } }), aMole({ id: 41, x: -12 }), aMole({ id: 42, x: -12, act: "blink", goal: { structure: 3 } })];
+
+    expect(toPointAt(viewWith({ moles, slugsToCome: 3 }), here, undefined, () => false)).toEqual([{ id: 40, enemy: "mole", x: -12, z: 0, thief: true }]);
   });
 
   test("come before the other arrows, and no pest gets two", () => {

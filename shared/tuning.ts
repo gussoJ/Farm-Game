@@ -1088,10 +1088,34 @@ export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
   [2, 3],
 ];
 /** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
-export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4, tunnel: 8 } as const;
 // --- Pests with a point (phase 8) ---
 /** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
-export const MOLE = { hp: 50, radius: 0.55 } as const;
+export const MOLE = {
+  hp: 50,
+  radius: 0.55,
+  /** Meters per second under ground, as a mound. */
+  speed: 1.5,
+  /** Meters from its target's middle at which it comes up: between two rows of soil. */
+  beside: 0.7,
+  /** Seconds it takes to break through the ground. */
+  riseSeconds: 0.4,
+  /** Seconds it sits there blinking before it bites: its weak point, and the time to stop it. */
+  blinkSeconds: 1.2,
+  /** Seconds it chews after the bite, and seconds it takes to go under again. */
+  biteSeconds: 0.35,
+  diveSeconds: 0.4,
+  /** Seconds it lies beside its hole after a bolt or a burst knocked it out, or once a stagger is over. */
+  hurtSeconds: 0.8,
+  /** Bites before it leaves for good. */
+  bites: 3,
+  /** Health a bite takes off a wall. A turret stands stopped for SPITTER.jamSeconds instead, as from anything else. */
+  wallDamage: 30,
+  /** Its next target is at least this many meters off, while there is one, so its mound is seen on the way. */
+  nextMeters: 4,
+  /** E pushes a mound up within this many meters of the player: standing on it. */
+  stompReach: 1.1,
+} as const;
 export const HARVESTER = { hp: 35, radius: 0.5 } as const;
 /** The bloated slug; its size is a slug's. */
 export const BLOATED = {
@@ -1127,8 +1151,8 @@ export const MOST_MOLES = 2;
 export const DIG_NIGHT = { fromDay: 22, moles: 0.5 } as const;
 /** What nights bring already and the book shows. Whoever builds one turns it on; once all are on, the list goes. */
 export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
-  mole: false,
-  dig: false,
+  mole: true,
+  dig: true,
   harvester: false,
   loaded: false,
   bloated: true,

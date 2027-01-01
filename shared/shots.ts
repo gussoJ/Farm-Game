@@ -4,7 +4,7 @@ import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
 import { isUp } from "./moles";
-import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, nearest, type Player, type Point, type Shot, type World } from "./state";
+import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Mole, nearest, type Player, type Point, type Seen, type Shot, type World } from "./state";
 import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, HARVESTER, MOLE, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
@@ -18,20 +18,27 @@ interface Target extends Point {
   readonly enemy: EnemyKind;
   readonly id: number;
   readonly radius: number;
+  /** A mole under the ground: a burst pushes it up, and nothing clings to it. */
+  readonly under?: true;
 }
 
 /**
  * Everything this shot could hit, where its shooter sees it: a player sees enemies a moment late. Crows are too quick for turrets.
+ * A mole counts as up or under as its shooter saw it, and under the ground only a burst finds it.
  */
-function targetsOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm, { slot, struck }: Shot, seen: ReadonlyMap<number, Point>): readonly Target[] {
-  const at = (enemy: Point & { readonly id: number }): Point => seen.get(enemy.id) ?? enemy;
+function targetsOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm, { slot, struck, gun }: Shot, seen: ReadonlyMap<number, Seen>): readonly Target[] {
+  const at = (enemy: Point & { readonly id: number }): Point => {
+    const { x, z } = seen.get(enemy.id) ?? enemy;
+    return { x, z };
+  };
+  const isUnder = (mole: Mole): boolean => (seen.has(mole.id) ? seen.get(mole.id)?.under === true : !isUp(mole));
   const all: Target[] = [
     ...slugs.map((slug) => ({ enemy: "slug" as const, id: slug.id, ...at(slug), radius: SLUG.radius })),
     // High up, crows are out of reach.
     ...(slot === null ? [] : crows.filter(({ height }) => height < CROW.reachHeight).map((crow) => ({ enemy: "crow" as const, id: crow.id, ...at(crow), radius: CROW.radius }))),
     ...beetles.map((beetle) => ({ enemy: "beetle" as const, id: beetle.id, ...at(beetle), radius: beetleRadius(beetle) })),
     ...spitters.map((spitter) => ({ enemy: "spitter" as const, id: spitter.id, ...at(spitter), radius: SPITTER.radius })),
-    ...moles.filter(isUp).map((mole) => ({ enemy: "mole" as const, id: mole.id, ...at(mole), radius: MOLE.radius })),
+    ...moles.filter((mole) => gun.splash > 0 || !isUnder(mole)).map((mole) => ({ enemy: "mole" as const, id: mole.id, ...at(mole), radius: MOLE.radius, ...(isUnder(mole) && { under: true as const }) })),
     ...harvesters.map((harvester) => ({ enemy: "harvester" as const, id: harvester.id, ...at(harvester), radius: HARVESTER.radius })),
   ];
   return all.filter(({ id }) => !struck.includes(id));
@@ -83,7 +90,7 @@ interface Onward {
 }
 
 /** `shot` sent on from a kill to the nearest enemy within `reach` meters that it has not struck, if there is one. */
-function sendOn(farm: Farm, shot: Shot, kill: Target, reach: number, seen: ReadonlyMap<number, Point>): Onward | null {
+function sendOn(farm: Farm, shot: Shot, kill: Target, reach: number, seen: ReadonlyMap<number, Seen>): Onward | null {
   const next = nearest(kill, targetsOf(farm, shot, seen).filter((each) => distance(kill, each) <= reach));
   if (!next) return null;
   const from = { x: kill.x, z: kill.z };
@@ -94,11 +101,11 @@ function sendOn(farm: Farm, shot: Shot, kill: Target, reach: number, seen: Reado
 }
 
 /** A level 3 bolt that killed flies on once from the kill, as strong as before. */
-const bounce = (farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): Onward | null =>
+const bounce = (farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Seen>): Onward | null =>
   sendOn(farm, { ...shot, gun: { ...shot.gun, ricochet: 0 } }, kill, shot.gun.ricochet ?? 0, seen);
 
 /** Follow through: what is left of a shot after its first kill, one plain hit that bursts, clings and throws nobody. */
-function followOn(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): Onward | null {
+function followOn(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Seen>): Onward | null {
   const { gun } = shot;
   // A swing sends nothing flying that could go on.
   if (!gun.follows || gun.swing) return null;
@@ -120,7 +127,7 @@ interface Tick {
   readonly players: readonly Player[];
   readonly seconds: number;
   /** Where the shooter of a shot sees each enemy. */
-  readonly sight: (slot: Shot["slot"]) => ReadonlyMap<number, Point>;
+  readonly sight: (slot: Shot["slot"]) => ReadonlyMap<number, Seen>;
 }
 
 /** What the shots flown so far in this tick have left: the farm, what to say, and the shots still under way. */
@@ -213,7 +220,7 @@ function burst(tick: Tick, flown: Flown, shot: Shot, targets: readonly Target[])
 /** A lobbed shell comes down. A sticky one clings to the nearest enemy within reach and waits; any other bursts. */
 function land(tick: Tick, flown: Flown, shot: Shot, targets: readonly Target[]): Flown {
   const { reach, seconds } = BLUEPRINT_EFFECTS.sticky;
-  const host = shot.gun.sticks ? nearest(shot, targets.filter((target) => distance(target, shot) <= reach)) : undefined;
+  const host = shot.gun.sticks ? nearest(shot, targets.filter((target) => !target.under && distance(target, shot) <= reach)) : undefined;
   if (!host) return burst(tick, flown, shot, targets);
   const { enemy, id, x, z } = host;
   const clinging: Shot = { ...shot, x, z, speed: 0, seconds, stuckTo: id };
@@ -262,8 +269,8 @@ function fly(tick: Tick, flown: Flown, shot: Shot): Flown {
 /** Moves every shot along, whoever or whatever fired it. */
 export function flyShots(world: World, seconds: number): World {
   if (world.shots.length === 0) return world;
-  const seenBy = new Map<Shot["slot"], ReadonlyMap<number, Point>>();
-  const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map<number, Point>();
+  const seenBy = new Map<Shot["slot"], ReadonlyMap<number, Seen>>();
+  const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map<number, Seen>();
   const tick: Tick = { players: world.players, seconds, sight };
   const { farm, events, shots, blasted } = world.shots.reduce<Flown>((flown, shot) => fly(tick, { ...flown, followed: false }, shot), { farm: world.farm, events: world.events, shots: [], blasted: [] });
   return { ...world, farm, shots: remembering(shots, blasted), events };

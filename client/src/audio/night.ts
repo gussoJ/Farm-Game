@@ -1,5 +1,6 @@
 import { tileAt } from "../../../shared/field";
-import { type Beetle, type Crow, type Lob, nearest, type Point, type Slug } from "../../../shared/state";
+import { type Beetle, type Crow, type Lob, type Mole, nearest, type Point, type Slug } from "../../../shared/state";
+import { isUp } from "../../../shared/moles";
 import type { LoopName, SoundName } from "./sounds";
 
 /** Crows that just came in over the fence, or that dare to come back after a hit. */
@@ -60,11 +61,13 @@ export function createNightEars() {
 export function nightLoops(
   slugs: readonly Slug[],
   crows: readonly Crow[],
+  moles: readonly Mole[],
   listener: Point,
-): Readonly<Record<Extract<LoopName, "wings" | "chew">, Point | null>> {
+): Readonly<Record<Extract<LoopName, "wings" | "chew" | "digging">, Point | null>> {
   return {
     wings: nearest(listener, crows.filter(({ height }) => height > 0)) ?? null,
     // Off the field there are no crops, so a slug that eats there is eating a wall.
     chew: nearest(listener, slugs.filter((slug) => slug.act === "eat" && tileAt(slug) === null)) ?? null,
+    digging: nearest(listener, moles.filter((mole) => !isUp(mole))) ?? null,
   };
 }

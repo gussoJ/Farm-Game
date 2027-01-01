@@ -6,7 +6,7 @@ import { distance, type EnemyKind, type MoveInput, nearest, type Player, type Po
 import { solidsOf } from "../../shared/structures";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
 import { clampToOpen, entranceById, isBuildableGround, isOpen, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, MOLE, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
 import { type Attack, wayOutOf } from "./danger";
 import type { Job } from "./day";
 
@@ -14,6 +14,8 @@ import type { Job } from "./day";
 const INSIDE = 3.5;
 /** Walls put at one way in. */
 const WALLS_PER_WAY = 3;
+/** A mound on the farm this close is worth walking to, for the boot, in meters. */
+const MOUND_NEAR = 5;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
@@ -93,7 +95,7 @@ function find(view: View, enemy: Enemy): Point | undefined {
 }
 
 /** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
-const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3, rise: 3.5, blink: 4, bite: 3 };
 
 /** A bloated slug is shot before it is near, like a spitter. */
 const SHOT_EARLY = 2.8;
@@ -163,6 +165,8 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
   const all = enemiesOf(view);
   const staggered = nearest(me, all.filter((each) => (each.staggered ?? 0) > 0.3 && distance(each, me) < 6));
   if (staggered) return { key: `finish ${staggered.id}`, to: staggered, near: FINISH.reach - 0.5, act: (hands) => hands.key("KeyE", 80) };
+  const mound = nearest(me, view.moles.filter((mole) => !isUp(mole) && isOpen(mole, view.land) && distance(mole, me) < MOUND_NEAR));
+  if (mound) return { key: `stomp ${mound.id}`, to: mound, near: MOLE.stompReach - 0.5, act: (hands) => hands.key("KeyE", 80) };
   const swung = swungAt(view, all, me);
   const target = swung ?? [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
   if (!target) return null;

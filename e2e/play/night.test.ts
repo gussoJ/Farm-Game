@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { viewOf } from "../../shared/snapshot";
 import type { Point } from "../../shared/state";
 import { canPlace } from "../../shared/structures";
-import { aCrow, aSlug, playerIn, testWorld } from "../../shared/testWorld";
+import { aCrow, aMole, aSlug, playerIn, testWorld } from "../../shared/testWorld";
 import { clampToOpen, ENTRANCES } from "../../shared/world";
 import { REVIVE_SECONDS, SLUG } from "../../shared/tuning";
 import { escape } from "./danger";
@@ -50,6 +50,18 @@ describe("play at night", () => {
     const night = testWorld({ farm, one: { x: 0, z: 0 }, two: { x: 1, z: 5 } });
 
     expect(nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key).toBe("shoot crow 2");
+  });
+
+  it("walks onto a mound close by to stomp it up, and shoots a mole that sits up blinking before a slug on its way", () => {
+    const mole = (act: "tunnel" | "blink", x: number) => aMole({ id: 3, x, act });
+    const jobFor = (moles: ReturnType<typeof mole>[]) => {
+      const night = testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 1, x: 5, z: 0 })], moles }, one: { x: 0, z: 0 }, two: { x: 1, z: 5 } });
+      return nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key;
+    };
+
+    expect(jobFor([mole("tunnel", 3)])).toBe("stomp 3");
+    expect(jobFor([mole("tunnel", 9)])).toBe("shoot slug 1");
+    expect(jobFor([mole("blink", -8)])).toBe("shoot mole 3");
   });
 
   it("swings the Pink Wobbler, standing, at what comes close to whoever carries it, and shoots at the rest", async () => {

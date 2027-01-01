@@ -53,6 +53,8 @@ const STICKY_FARM = 121;
 const TOY_FARMS = 4;
 /** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
 const CHOPPING_FARM = 18;
+/** And since moles are in the nights, the first on which a sprint runs into a pest and shoves it. */
+const SHOVING_FARM = 26;
 /** This many farms are played once more by a pair that owns two of every make of turret and sets them down wherever it stands. */
 const MAKE_FARMS = 6;
 /** What such a pair is given, since random farms seldom reach the rounds and the materials the new makes are sold for. */
@@ -465,6 +467,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
     swung: true, rareDropped: true, rareFound: true, rattled: true, bloating: true, popped: true,
+    surfaced: true, gnawed: true, burrowed: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -474,12 +477,13 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
   // A rattle claps only on a farm that owns one: the farms with every make, below, hear it.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
+  // No bloated slug comes before round 28; bloated.test.ts covers it.
+  const PENDING = new Set(["bloating", "popped", "called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
-test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
-  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM];
+test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 240_000 }, () => {
+  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM, SHOVING_FARM];
   const seen = new Set(farms.flatMap((seed) => [...play(seed, { skilled: true }).seen]));
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.

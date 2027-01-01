@@ -25,6 +25,7 @@ export interface Models {
   readonly ironback: AnimatedModel;
   readonly spitter: AnimatedModel;
   readonly magpie: AnimatedModel;
+  readonly mole: AnimatedModel;
 }
 
 export function meshesIn(root: Object3D): Mesh[] {
@@ -53,6 +54,12 @@ function unpackNormals(geometry: BufferGeometry): BufferGeometry {
   const packed = geometry.getAttribute("normal");
   const values = Array.from({ length: packed.count }, (_, index) => [packed.getX(index), packed.getY(index), packed.getZ(index)]).flat();
   return geometry.setAttribute("normal", new Float32BufferAttribute(values, 3));
+}
+
+/** A body with loose pieces on it, such as claws, that are painted like any prop. */
+function dressed(model: AnimatedModel): AnimatedModel {
+  for (const mesh of meshesIn(model.root)) if (!(mesh instanceof SkinnedMesh)) paint(unpackNormals(mesh.geometry), propColor("", materialName(mesh)));
+  return model;
 }
 
 const animated = ({ scene, animations }: GLTF): AnimatedModel => ({ root: scene, clips: animations });
@@ -87,11 +94,11 @@ export function createRare(load: () => Promise<RareShapes>) {
 /** Loads every model the farm needs but the rare things to wear. About 11 MB in total. */
 export async function loadModels(folder = "/assets/models/"): Promise<Models> {
   const loader = new GLTFLoader().setPath(folder);
-  const [beetle, ironback, spitter, magpie] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb"].map((file) => loader.loadAsync(file)));
+  const [beetle, ironback, spitter, magpie, mole] = await Promise.all(["beetle.glb", "ironback.glb", "spitter.glb", "magpie.glb", "mole.glb"].map((file) => loader.loadAsync(file)));
   const [man, woman, slug, crow, ...props] = await Promise.all(
-    ["farmer.glb", "farmwoman.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb", "wobbler.glb"].map((file) => loader.loadAsync(file)),
+    ["farmer.glb", "farmwoman.glb", "slug.glb", "crow.glb", "props.glb", "kitchen.glb", "tools.glb", "van.glb", "defense.glb", "world.glb", "garden.glb", "extras.glb", "wobbler.glb", "mound.glb"].map((file) => loader.loadAsync(file)),
   );
-  if (!man || !woman || !slug || !crow || !beetle || !ironback || !spitter || !magpie) throw new Error("A model file is missing");
+  if (!man || !woman || !slug || !crow || !beetle || !ironback || !spitter || !magpie || !mole) throw new Error("A model file is missing");
   const land = await loader.loadAsync("land.glb");
   // In the order of LOOKS.bodies.
   const bodies = [man, woman].map(readBody);
@@ -119,5 +126,6 @@ export async function loadModels(folder = "/assets/models/"): Promise<Models> {
     ironback: animated(ironback),
     spitter: animated(spitter),
     magpie: animated(magpie),
+    mole: dressed(animated(mole)),
   };
 }

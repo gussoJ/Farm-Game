@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
-import type { Lob } from "../../../shared/state";
-import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
+import type { Lob, MoleAct } from "../../../shared/state";
+import { aBeetle, aCrow, aMole, aSlug } from "../../../shared/testWorld";
 import { calling, charging, createNightEars, nightLoops, spat } from "./night";
 
 const here = { x: 0, z: 0 };
@@ -18,17 +18,24 @@ test("a crow calls when it comes in and when it dares to come back, and is quiet
 test("wings are heard from the closest crow in the air", () => {
   const crows = [aCrow({ id: 1, x: 9 }), aCrow({ id: 2, x: 3 }), aCrow({ id: 3, x: 1, height: 0 })];
 
-  expect(nightLoops([], crows, here).wings).toMatchObject({ id: 2 });
-  expect(nightLoops([], [aCrow({ height: 0 })], here).wings).toBeNull();
+  expect(nightLoops([], crows, [], here).wings).toMatchObject({ id: 2 });
+  expect(nightLoops([], [aCrow({ height: 0 })], [], here).wings).toBeNull();
 });
 
 test("chewing is heard only from slugs at a wall, not from slugs at a crop", () => {
   const atCrop = aSlug({ ...tileCenter(0), act: "eat" });
   const atWall = aSlug({ id: 4, x: 0, z: 8, act: "eat" });
 
-  expect(nightLoops([atCrop], [], here).chew).toBeNull();
-  expect(nightLoops([atCrop, atWall], [], here).chew).toMatchObject({ id: 4 });
-  expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], here).chew).toBeNull();
+  expect(nightLoops([atCrop], [], [], here).chew).toBeNull();
+  expect(nightLoops([atCrop, atWall], [], [], here).chew).toMatchObject({ id: 4 });
+  expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], [], here).chew).toBeNull();
+});
+
+test("digging is heard from the closest mound, and not from a mole that is up", () => {
+  const mole = (id: number, x: number, act: MoleAct) => aMole({ id, x, act });
+
+  expect(nightLoops([], [], [mole(1, 9, "tunnel"), mole(2, 3, "tunnel"), mole(3, 1, "blink")], here).digging).toMatchObject({ id: 2 });
+  expect(nightLoops([], [], [mole(3, 1, "blink")], here).digging).toBeNull();
 });
 
 test("a beetle is heard charging once, when its charge begins, and never if its scrape is cut short", () => {

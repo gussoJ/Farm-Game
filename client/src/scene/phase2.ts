@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { Beetle, GameEvent, Harvester, Lob, Mole, Patch as Lying, Point, Spitter } from "../../../shared/state";
+import type { Beetle, EnemyKind, GameEvent, Harvester, Lob, Mole, Patch as Lying, Point, Spitter } from "../../../shared/state";
 import { BEETLE, IRONBACK, POISE, SPITTER } from "../../../shared/tuning";
 
 export type { Lob } from "../../../shared/state";
@@ -28,11 +28,12 @@ export interface SpitterState extends Enemy {
   readonly act: SpitterAct;
 }
 
-/** Not drawn yet: moles and harvester pests are in the frame, and nothing reads them. */
 export interface MoleState extends Enemy {
   readonly act: Mole["act"] | "staggered";
+  readonly goal: Mole["goal"];
 }
 
+/** Not drawn yet: harvester pests are in the frame, and nothing reads them. */
 export interface HarvesterState extends Enemy {
   readonly act: Harvester["act"] | "staggered";
   readonly loot: Harvester["loot"];
@@ -79,22 +80,27 @@ export function phase2Of(view: Pick<View, "beetles" | "spitters" | "moles" | "ha
   };
 }
 
+/** The pests with a picture, a bar and effects of their own. The slug and the crow have theirs elsewhere. */
+export type Heavy = Extract<EnemyKind, "beetle" | "spitter" | "mole">;
+export const isHeavy = (enemy: EnemyKind): enemy is Heavy => enemy === "beetle" || enemy === "spitter" || enemy === "mole";
+
 /** What happened, as far as the pictures care. `weak` is a hit on a weak point, `armored` one that did nothing, `through` one that armor did not stop. */
 export type Phase2Event =
-  | ({ readonly type: "struck"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean; readonly through: boolean } & Point)
-  | ({ readonly type: "felled"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly angle: number; readonly finished: boolean; readonly to?: Point } & Point)
-  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" }>;
+  | ({ readonly type: "struck"; readonly enemy: Heavy; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean; readonly through: boolean } & Point)
+  | ({ readonly type: "felled"; readonly enemy: Heavy; readonly id: number; readonly angle: number; readonly finished: boolean; readonly to?: Point } & Point)
+  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" | "surfaced" | "gnawed" | "burrowed" }>;
 
 /**
- * The picture's own event for a game event, if it has one. A beetle or spitter dies by a finishing blow when the
+ * The picture's own event for a game event, if it has one. A beetle, a spitter or a mole dies by a finishing blow when the
  * `finish` came first in the same batch, so `finishing` remembers those ids.
  */
 export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2Event | null {
   switch (event.type) {
     case "hit":
     case "killed": {
-      if (event.enemy !== "beetle" && event.enemy !== "spitter") return null;
-      const { enemy, id, angle, x, z } = event;
+      const { enemy } = event;
+      if (!isHeavy(enemy)) return null;
+      const { id, angle, x, z } = event;
       // Any blow ends the boot's claim: a beetle it left standing dies later like any other.
       const finished = finishing.delete(id);
       if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored, through: event.through === true };
@@ -108,6 +114,9 @@ export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2E
     case "splashed":
     case "slammed":
     case "crashed":
+    case "surfaced":
+    case "gnawed":
+    case "burrowed":
       return event;
     default:
       return null;

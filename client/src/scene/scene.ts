@@ -53,9 +53,10 @@ import { createSwooshes } from "./swoosh";
 import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
+import { createMoles } from "./moles";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
-import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
+import { type Heavy, NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench, isBenchWeapon } from "./workbench";
 
@@ -116,7 +117,7 @@ export interface Frame {
   readonly crate: DishCounts;
   /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
   readonly impacts: readonly Impact[];
-  /** Beetles, spitters, what they throw and the puddles. */
+  /** Beetles, spitters, moles, what they throw and the puddles. */
   readonly phase2?: Phase2State;
   /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
   readonly thorns?: readonly Thorn[];
@@ -149,7 +150,7 @@ function fused({ slugs, actors, structures }: Frame): readonly SlugState[] {
 
 /** Every enemy that carries a wound the rules gave it. */
 function marked({ slugs, crows, phase2 }: Frame): readonly Marked[] {
-  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? [])];
+  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? []), ...(phase2?.moles ?? []).filter(({ act }) => act !== "tunnel" && act !== "dive")];
   return all.filter((each) => each.marked !== undefined || each.bleeding !== undefined || each.sticky !== undefined);
 }
 
@@ -160,7 +161,7 @@ const ARM_LENGTH = 2.6;
 /** Drops of slime on the ground at once. */
 const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
-const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3, spitter: 0.8, glob: 0.25 } as const;
+const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3, spitter: 0.8, mole: 0.85, glob: 0.25 } as const;
 /** A shot off armor only nudges. */
 const ARMORED_JOLT = 0.2;
 /** A bolt that glances off a shell flies on at this height, in meters. */
@@ -226,6 +227,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const crows = createCrows(models);
   const aloft = createAloft();
   const brutes = createBrutes(models);
+  const moles = createMoles(models, slime, (at) => {
+    effects.dig(at);
+  });
+  /** Where a beetle, a spitter or a mole is drawn. */
+  const heavyAt = (kind: Heavy, id: number): Point | null => (kind === "mole" ? moles.at(id) : brutes.at(kind, id));
   const lobs = createLobs(models);
   const bars = createEnemyBars();
   const shots = createShots(models);
@@ -260,7 +266,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     ...{ models, hands, muzzle },
     turretMuzzle: (turret, target) => structures.turret(turret)?.muzzle(target) ?? null,
     crowAt: crows.at,
-    enemyAt: (kind, id) => brutes.at(kind, id),
+    enemyAt: heavyAt,
     aloftAt: (id) => (aloft.has(id) ? enemyAt(id) : null),
     ownSpot: () => (self === null ? null : farmers[self].root.position),
     canShake: () => settings.get().shake && !calm.matches,
@@ -310,7 +316,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** When a beetle last ran into something, on the page's clock. */
   let rammedAt = -Infinity;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, moles.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
   for (const { root } of Object.values(farmers)) {
     root.visible = false;
@@ -405,7 +411,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "thrownOff":
         cropRings.burst(event.tile);
-        aloft.toss(event.id);
+        if (event.enemy !== "mole") aloft.toss(event.id);
         if (event.enemy === "slug") slugs.toss(event.id);
         break;
       case "gained":
@@ -494,11 +500,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     effects.combat.react(event, "slot" in event && event.slot === self);
     switch (event.type) {
       case "struck":
-        brutes.hit(event.enemy, event.id, event.angle, event.armored ? ARMORED_JOLT : hitStrength(event.damage));
+        if (event.enemy === "mole") moles.hit(event.id, event.angle, hitStrength(event.damage));
+        else brutes.hit(event.enemy, event.id, event.angle, event.armored ? ARMORED_JOLT : hitStrength(event.damage));
         bars.hit(event.enemy, event.id);
         break;
       case "felled":
-        brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
+        if (event.enemy === "mole") moles.kill(event.id, event.angle, event.finished, event.to);
+        else brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
         break;
       case "finish":
         farmers[event.slot].finish();
@@ -612,6 +620,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     if (walkersHaveShadows) return;
     for (const actor of actors) shadows.put(actor, SHADOW.farmer);
     for (const slug of crawling) shadows.put(slug, SHADOW.slug);
+    for (const mole of phase2.moles) shadows.put(mole, SHADOW.mole);
   }
 
   return {
@@ -650,8 +659,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       }
       // The title never draws a night, so nothing else would take its beetles, globs, warnings, bars and red glow away.
       brutes.update([], [], CLEAR_SECONDS);
+      // The first sends them under, and the second clears their mounds away.
+      moles.update([], CLEAR_SECONDS);
+      moles.update([], CLEAR_SECONDS);
       lobs.update(NO_PHASE2);
-      bars.update(NO_PHASE2, brutes.at, CLEAR_SECONDS);
+      bars.update(NO_PHASE2, heavyAt, CLEAR_SECONDS);
       telegraphs.update([], CLEAR_SECONDS);
       omens.update("day", CLEAR_SECONDS);
       ground.tick(0, 0);
@@ -747,6 +759,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         // The meal comes with every tick of it; the time spent eating stands in for a slug drawn without one.
         if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
       }
+      for (const { act: doing, goal } of frame.phase2?.moles ?? []) if (doing === "blink" && goal && "tile" in goal) field.shiver(goal.tile);
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
@@ -764,10 +777,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       crows.update(frame.crows, passed);
       const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
+      moles.update(phase2.moles, passed);
       lobs.update(phase2);
-      bars.update(phase2, brutes.at, seconds);
+      bars.update(phase2, heavyAt, seconds);
       telegraphs.update(frame.crows, seconds, phase2, frame.slugs);
-      cropRings.update(takings(frame), seconds);
+      cropRings.update(takings({ ...frame, moles: phase2.moles }), seconds);
       // The boot is only for someone on their feet.
       const runner = actors.find((each) => each.slot === self && !each.downed);
       stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), runner ? { ...runner, pace: frame.pace } : null, solidsOf(frame), seconds);

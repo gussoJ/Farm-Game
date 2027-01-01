@@ -5,6 +5,7 @@ import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../sha
 import { BLOATED_COLORS, PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
 import type { KickedUp } from "../farmer";
+import { isHeavy } from "../phase2";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -133,8 +134,8 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
 
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
     const killed = event.type === "killed";
-    // What armor does not stop on a beetle or a spitter is drawn in combat.ts, chips and number: here it would show a second number.
-    if (!killed && !event.armored && (event.enemy === "beetle" || event.enemy === "spitter")) return;
+    // What armor does not stop on a beetle, a spitter or a mole is drawn in combat.ts, chips and number: here it would show a second number.
+    if (!killed && !event.armored && isHeavy(event.enemy)) return;
     // Everything flies on in the direction of the shot.
     push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
     const crow = event.enemy === "crow" ? crowAt(event.id) : null;
@@ -146,6 +147,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       return;
     }
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
+    else if (event.enemy === "mole") solid.emit(SOLID.heave, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
     numbers.add(event.damage, overBody(at), killed, 1, event.id);
@@ -543,6 +545,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       push.set(to.x - from.x, 0, to.z - from.z).divideScalar(GLOWING.bond.life);
       glowing.emit(GLOWING.bond, above(from, SOIL * 3), push);
       glowing.emit(GLOWING.twinkle, at);
+    },
+    /** Soil thrown aside by a mole on its way. */
+    dig(mole: Point): void {
+      solid.emit(SOLID.crumble, above(mole, SOIL));
     },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));

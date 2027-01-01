@@ -2,6 +2,7 @@ import { BLOATED_SOUNDS } from "./bloatedSounds";
 import { COMBAT_SOUNDS } from "./combatSounds";
 import { GARDEN_SOUNDS } from "./gardenSounds";
 import { LAND_SOUNDS } from "./landSounds";
+import { MOLE_LOOPS, MOLE_SOUNDS } from "./moleSounds";
 import { RELOAD_SOUNDS } from "./reloadSounds";
 import type { Layer } from "./synth";
 import { TOY_SOUNDS } from "./toySounds";
@@ -101,6 +102,7 @@ export const SOUNDS = named({
   ...RELOAD_SOUNDS,
   ...TOY_SOUNDS,
   ...BLOATED_SOUNDS,
+  ...MOLE_SOUNDS,
   // --- Farming ---
   planted: {
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",
@@ -757,6 +759,7 @@ export const SOUNDS = named({
 });
 
 export const LOOPS = named({
+  ...MOLE_LOOPS,
   chop: {
     note: "A knife working steadily on a board, never quite even.",
     level: -30,

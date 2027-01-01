@@ -4,7 +4,7 @@ import { entranceById, type EntranceId } from "../../../shared/world";
 import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
-import { CROW, SLUG } from "../../../shared/tuning";
+import { CROW, MOLE, SLUG } from "../../../shared/tuning";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -91,7 +91,7 @@ export function nightNews(view: View): NightNews | null {
 
 export interface Lost extends Point {
   readonly id: number;
-  readonly enemy: "slug" | "crow";
+  readonly enemy: "slug" | "crow" | "mole";
   /** At a crop right now, where its ring cannot be seen. */
   readonly thief?: true;
 }
@@ -115,7 +115,8 @@ function closestCrow(view: View, self: Point, isInView: (spot: Point) => boolean
 function thieves(view: View, isInView: (spot: Point) => boolean): readonly Lost[] {
   const eating = view.slugs.filter(({ act }) => act === "eat").map(({ id, x, z, meal, since }) => ({ id, enemy: "slug" as const, x, z, share: Math.max(meal, since) / SLUG.eatSeconds }));
   const pecking = view.crows.filter(({ act }) => act === "peck").map(({ id, x, z, since }) => ({ id, enemy: "crow" as const, x, z, share: since / CROW.peckSeconds }));
-  return [...eating, ...pecking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
+  const blinking = view.moles.filter(({ act, goal }) => act === "blink" && goal !== null && "tile" in goal).map(({ id, x, z, since }) => ({ id, enemy: "mole" as const, x, z, share: since / MOLE.blinkSeconds }));
+  return [...eating, ...pecking, ...blinking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
 }
 
 /** Every enemy worth an arrow right now, thieves first, each once. */

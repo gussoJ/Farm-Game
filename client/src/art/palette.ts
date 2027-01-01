@@ -22,6 +22,8 @@ type PaletteColor = keyof typeof PALETTE;
 /** Skin and near-black details are the only colors outside the twelve. */
 const SKINS: Readonly<Record<(typeof LOOKS.skins)[number]["id"], number>> = { fair: 0xffd8bd, peach: 0xf0b78c, tan: 0xd6955f, bronze: 0xb57443, brown: 0x8c5638, deep: 0x5e3b2c };
 const INK = 0x3a2b2b;
+/** The pupils of every pest. */
+export const EYE_INK = INK;
 
 /** Which palette color each material in the Quaternius files becomes. */
 const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {

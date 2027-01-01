@@ -363,6 +363,9 @@ export interface Spitter extends Point, Afflicted {
 /** What a mole is doing. Under ground, in "tunnel" and "dive", it is a mound that nothing but a burst or a stomp reaches. */
 export type MoleAct = "tunnel" | "rise" | "blink" | "bite" | "dive" | "hurt";
 
+/** What a mole digs for: the crop on a tile, or a wall or turret by its id. */
+export type MoleGoal = { readonly tile: number } | { readonly structure: number };
+
 /** The one that comes up inside the fence. See moles.ts. */
 export interface Mole extends Point, Afflicted {
   readonly id: number;
@@ -377,6 +380,8 @@ export interface Mole extends Point, Afflicted {
   readonly sinceHit?: number;
   /** Bites taken. It leaves after the last. */
   readonly bites: number;
+  /** Picked once and kept until it is bitten or gone. Null: about to pick. */
+  readonly goal: MoleGoal | null;
 }
 
 /** What a harvester pest is doing. */
@@ -441,7 +446,7 @@ export interface Patch extends Point {
 export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege" | "dig";
 
 /** Small groups with a point, from day 4 on. See docs/PHASE2.md section 6. */
-export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen";
+export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen" | "tunnel";
 
 export interface Squad {
   readonly kind: SquadKind;
@@ -913,8 +918,8 @@ export type GameEvent =
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
-  /** A player's hit, or boot, took an eating slug or a pecking crow off the crop on `tile`: thrown, its meal starting over, or dead. */
-  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
+  /** A player's hit, or boot, took an eating slug, a pecking crow or a blinking mole off the crop on `tile`: thrown, its meal starting over, or dead. */
+  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow" | "mole"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }
   /** A crow dives from here at `tile`. */
@@ -946,6 +951,10 @@ export type GameEvent =
   | ({ readonly type: "splashed"; readonly id: number; readonly kind: Lob["kind"] } & Point)
   /** A spitter's glob stopped a turret. */
   | { readonly type: "jammed"; readonly turret: number }
+  /** A mole broke through the ground, here. `by`: this player's boot pushed it up. */
+  | ({ readonly type: "surfaced"; readonly id: number; readonly by?: Slot } & Point)
+  /** A mole bit what it came up beside, and one went under again. */
+  | ({ readonly type: "gnawed" | "burrowed"; readonly id: number } & Point)
   /** The Magpie Queen called two crows. */
   | ({ readonly type: "called"; readonly id: number } & Point)
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
@@ -976,10 +985,17 @@ export interface Struck {
   readonly by: number;
 }
 
+/** Where an enemy was on somebody's screen. */
+export interface Seen extends Point {
+  readonly id: number;
+  /** A mole that was a mound. Left out: it could be hit. */
+  readonly under?: true;
+}
+
 /** One tick as players will see it a moment later. */
 export interface Moment {
-  /** Where every enemy was. */
-  readonly enemies: readonly (Point & { readonly id: number })[];
+  /** Where every enemy was, and which moles were under ground. */
+  readonly enemies: readonly Seen[];
   /** What hurt in that tick. */
   readonly hazards: readonly Hazard[];
 }

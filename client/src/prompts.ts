@@ -83,6 +83,8 @@ function describe(view: View, player: Player, use: Interaction): Prompt {
       return { text: "Ring: ready for night", hold: true, usable: true, progress: (view.bell?.seconds ?? 0) / BELL_SECONDS };
     case "finish":
       return { ...tap("Kick"), urgent: true };
+    case "stomp":
+      return { ...tap("Stomp it up"), urgent: true };
     case "harvest": {
       const crop = view.tiles[use.tile]?.crop;
       return tap(crop ? `Harvest the ${CROP_NAMES[crop].one}` : "Harvest");
@@ -142,6 +144,7 @@ function placeOf(view: View, player: Player, use: Interaction): Point | undefine
     case "harvest":
       return tileCenter(use.tile);
     case "finish":
+    case "stomp":
       return sightedEnemies(view).find((each) => each.id === use.id);
     case "repair":
     case "mend": {

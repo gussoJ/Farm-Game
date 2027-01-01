@@ -5,7 +5,7 @@ import { DEFAULT_LOOKS } from "../../shared/looks";
 import { SPECIAL } from "../../shared/tuning";
 import { BLOATED_COLORS, PALETTE, SLUG_SHAPE } from "../../client/src/art/palette";
 import { BALL, BLOATED_LOOK } from "../../client/src/scene/bloat";
-import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
+import { loadModels, merge, meshesIn, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
 import { shapes } from "./iconShapes.js";
@@ -142,7 +142,7 @@ function star(golden) {
 
 /** An animal in the middle of a step. */
 function monster({ root, clips }, name) {
-  for (const mesh of skinnedIn(root)) mesh.material = toonMaterial();
+  for (const mesh of meshesIn(root)) mesh.material = toonMaterial();
   const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(clips.find((clip) => clip.name === name)).play();
   mixer.update(0.1);
@@ -337,6 +337,7 @@ window.drawIcons = async (folder) => {
     beetle: [monster(models.beetle, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
+    mole: [monster(models.mole, "Idle"), { tilt: 0.35, turn: 0.45, roll: 0 }],
     magpie: [monster(models.magpie, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
     mortarTurret: [onBase(models, "TurretMortar"), { tilt: 0.3, turn: 0.7, roll: 0 }],

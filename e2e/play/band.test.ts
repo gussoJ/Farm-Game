@@ -2,7 +2,9 @@
 // section 1, which takes the place of the health and "someone down" bands of docs/PHASE1.md, section 5; the crops-lost band of
 // that section stays. An ordinary night is one without an elite. The few farms below keep this quick, and were picked because
 // together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
-// around round 20 once phase 16 was joined, where 200 farms read a third. So five farms only notice a change; they prove no
+// around round 20 once phase 16 was joined, where 200 farms read a third, and the five after those (20, 173, 87, 131 and 65) read
+// three in five once moles came. With moles 200 farms read someone down on 16% of nights around round 10 and 36% around round 20
+// (21% and 33% without), and 5.1 and 7.8 crops lost (5.7 and 8.0). So five farms only notice a change; they prove no
 // band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
@@ -14,7 +16,7 @@ import { buysFor } from "./skills";
 const MANY = Number(process.env["BAND_FARMS"] ?? 0);
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
-const FARMS = MANY > 0 ? upTo(MANY) : [20, 173, 87, 131, 65];
+const FARMS = MANY > 0 ? upTo(MANY) : [164, 89, 198, 116, 50];
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
