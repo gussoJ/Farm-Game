@@ -9,7 +9,8 @@ const CAPACITY = 32;
 const SHOWN = { seconds: 3, fade: 0.4 } as const;
 /** Meters: the bar's size, and how high above each kind it floats. */
 const BAR = { long: 0.9, tall: 0.13 } as const;
-const ABOVE = { beetle: 1.55, ironback: 2.35, spitter: 1.6, mole: 1.5 } as const;
+// A mole's is low: between its head and the ring over the crop it blinks at.
+const ABOVE = { beetle: 1.55, ironback: 2.35, spitter: 1.6, mole: 1.2 } as const;
 /** Tilted to face the camera, which always looks down from the same side: up and back as in stage.ts. */
 const CAMERA = { up: 10.7, back: 9 } as const;
 const FACING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan2(CAMERA.up, CAMERA.back));

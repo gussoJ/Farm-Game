@@ -147,7 +147,8 @@ export function createNumbers(landing: (pest: number) => Vector3 | null, drawnAt
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 10;
+  // Over the ring of a crop being taken, which is where a mole is hit.
+  mesh.renderOrder = 11;
   const blank = (): Shown => ({ at: new Vector3(), value: 0, strong: false, size: 1, age: LIFE_SECONDS, pest: null, cross: false });
   const pool = Array.from({ length: CAPACITY }, blank);
 
