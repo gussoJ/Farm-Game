@@ -1,7 +1,7 @@
 // The last player falls and the night is decided, but the morning waits a moment, so they can read what got them.
 import { stepCrows } from "./crows";
 import { stepLobs } from "./lobs";
-import { endNight } from "./phases";
+import { endNight, loseLoot } from "./phases";
 import type { Farm, World } from "./state";
 import { BOTH_DOWN_CROPS_LOST, LAST_FALL_SECONDS } from "./tuning";
 
@@ -21,7 +21,7 @@ function standDown(farm: Farm): Farm {
 
 /** The tick on which nobody is left standing. */
 export function lastFall(world: World): World {
-  return { ...world, farm: standDown(world.farm), shots: [], lastFall: LAST_FALL_SECONDS };
+  return { ...world, farm: standDown(loseLoot(world.farm)), shots: [], lastFall: LAST_FALL_SECONDS };
 }
 
 /** The morning a decided night ends in, or null while it is not decided. */

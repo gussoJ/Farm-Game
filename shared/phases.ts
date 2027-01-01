@@ -81,11 +81,23 @@ function trample(farm: Farm, count: number): Farm {
   return trample({ ...farm, random, tiles, report }, count - 1);
 }
 
+/** Once a night is decided, what its thieves still carry is gone with them and counts as eaten. */
+export function loseLoot(farm: Farm): Farm {
+  const carried = [...farm.crows, ...farm.harvesters].filter(({ loot }) => loot).length;
+  if (carried === 0) return farm;
+  return {
+    ...farm,
+    report: { ...farm.report, eaten: farm.report.eaten + carried },
+    crows: farm.crows.map((crow) => ({ ...crow, loot: null })),
+    harvesters: farm.harvesters.map((harvester) => ({ ...harvester, loot: null })),
+  };
+}
+
 /** Dawn. The farm is never lost: a bad night only costs crops. */
 export function endNight(night: World, cropsTrampled: number): World {
   const world = shareOutDrops(night);
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
-  const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
+  const farm = trample(loseLoot(world.farm), Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);
   const dawn = dawnTiles({ tiles: farm.tiles, random: ordered, fitted: farm.fitted });
   const { tiles, compost } = dawnLand({ ...farm, tiles: dawn.tiles });

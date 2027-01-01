@@ -111,6 +111,19 @@ describe("when the last player falls", () => {
     }
   });
 
+  test("what a thief carries then is gone with it, and the morning says so, also when a night just runs out of time", () => {
+    const thieves = {
+      // One near enough to the trees to be gone before morning, one that is not.
+      crows: [aCrow({ id: 61, x: 16, z: 0, act: "carry", loot: "carrot", height: 1, full: true }), aCrow({ id: 62, act: "carry", loot: "tomato", height: 1, full: true })],
+      harvesters: [{ id: 63, x: 0, z: 5, hp: 35, maxHp: 35, act: "carry", since: 0, angle: 0, slowed: 0, loot: "pumpkin" }],
+    } as const;
+    const down = run(fallen(thieves), LAST_FALL_SECONDS + 0.1);
+    const late = run(testWorld({ farm: { ...QUIET_NIGHT, tiles, ...thieves, secondsLeft: TICK / 2 } }), TICK);
+
+    expect(down.farm).toMatchObject({ phase: "morning", report: { eaten: 3, trampled: BOTH_DOWN_CROPS_LOST } });
+    expect(late.farm).toMatchObject({ phase: "morning", report: { eaten: 3, trampled: 0 } });
+  });
+
   test("the next night starts afresh", () => {
     expect(run(fallen(), LAST_FALL_SECONDS + 0.1).lastFall).toBeUndefined();
   });
