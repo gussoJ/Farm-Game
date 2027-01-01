@@ -5,7 +5,7 @@ import { element } from "./elements";
 /** The mushrooms this player carries, beside their health, with the key that throws one. Nothing at all while there are none. */
 export function createPocket(): (count: number) => void {
   const sign = element("#pocket", HTMLElement);
-  const pictures = Array.from({ length: MUSHROOMS.most }, () => icon("mushrooms"));
+  const pictures = Array.from({ length: MUSHROOMS.most }, () => icon("mushroom"));
   sign.prepend(...pictures);
   return onChange<number>((count) => {
     sign.classList.toggle("shown", count > 0);
