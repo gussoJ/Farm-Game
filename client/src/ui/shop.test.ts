@@ -105,9 +105,9 @@ describe("a farm upgrade", () => {
   test("the first of a new kind also costs what its prey leaves, and the next ones money alone", () => {
     const slime = (count: number) => ({ money: 1000, materials: { slime: count, feathers: 0, shell: 0 } });
 
-    expect(upgradeFor(viewWith(slime(2)), "mortarTurret")).toMatchObject({ canBuy: false, price: 500, also: { material: "slime", count: 3 }, label: "Buy a Mortar Turret for 500 and 3 slime. Not enough slime" });
-    expect(upgradeFor(viewWith(slime(3)), "mortarTurret")).toMatchObject({ canBuy: true, label: "Buy a Mortar Turret for 500 and 3 slime" });
-    expect(upgradeFor(viewWith({ ...slime(0), tech: { ...none, mortarTurret: 1 } }), "mortarTurret")).toMatchObject({ canBuy: true, price: 575, also: null, label: "Buy another Mortar Turret for 575" });
+    expect(upgradeFor(viewWith(slime(2)), "mortarTurret")).toMatchObject({ canBuy: false, price: 400, also: { material: "slime", count: 3 }, label: "Buy a Mortar Turret for 400 and 3 slime. Not enough slime" });
+    expect(upgradeFor(viewWith(slime(3)), "mortarTurret")).toMatchObject({ canBuy: true, label: "Buy a Mortar Turret for 400 and 3 slime" });
+    expect(upgradeFor(viewWith({ ...slime(0), tech: { ...none, mortarTurret: 1 } }), "mortarTurret")).toMatchObject({ canBuy: true, price: 460, also: null, label: "Buy another Mortar Turret for 460" });
   });
 
   test.each([

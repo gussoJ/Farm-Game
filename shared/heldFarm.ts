@@ -16,7 +16,7 @@ const FIRST_TURRETS = 2;
 const MONEY: readonly (readonly [round: number, money: number])[] = [[17, 3124], [19, 4068], [21, 5009]];
 const A_ROUND = 470;
 /** What it buys, in this order, each as soon as it is sold and paid for. The material the first of a kind costs is taken to be there. */
-const ORDER: readonly TechId[] = ["mortarTurret", "turret", "boltThrower", "turret", "boltThrower", "turret", "crowRattle", "crowRattle", "crowRattle", "mortarTurret", "turret"];
+const ORDER: readonly TechId[] = ["mortarTurret", "turret", "boltThrower", "turret", "boltThrower", "turret", "crowRattle", "crowRattle", "crowRattle", "mortarTurret", "mortarTurret", "turret"];
 /** Walls across each way in: the three squares that close the gap, on the first row inside it that can be built on. */
 const WALLS_A_WAY = 3;
 const WALL_ROWS = [TILE_SIZE, 2 * TILE_SIZE];

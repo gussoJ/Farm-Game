@@ -59,6 +59,14 @@ describe.each(WALLS)("with walls of %i health", (wallHp) => {
   });
 });
 
+/** Ten seeds can be lucky, so the target is asked of forty as well, scattered over all a seed can be: four in ten held at round 21, one in fifteen at round 17. */
+const FORTY = Array.from({ length: 40 }, (_, index) => (Math.imul(index + 1, 2_654_435_761) ^ 0x5bd1e995) >>> 0);
+
+test.runIf(TABLE)("of forty other nights at most one in fifteen is held at round 17 and at least four in ten at round 21", { timeout: 3_600_000 }, () => {
+  expect(heldOf(17, FORTY, WALL.hp).length).toBeLessThanOrEqual(FORTY.length / 15);
+  expect(heldOf(21, FORTY, WALL.hp).length).toBeGreaterThanOrEqual(FORTY.length * 0.4);
+});
+
 /** One line for a night, and one for all of a round. */
 function lines(round: number, wallHp: number): readonly string[] {
   const nights = SEEDS.map((seed) => ({ seed, ways: waysOf(duskOf(watchedFarm(round), round, seed).tonight ?? { waves: [] }), ...watched(round, seed, wallHp) }));
