@@ -156,10 +156,19 @@ describe("meeting an enemy", () => {
 
   test("names a mole, a harvester pest, a gold sack and a bloated slug apart, each with its one line", () => {
     const farm = spawnHarvester(spawnHarvester(spawnMole(testWorld().farm, { x: 1, z: 1 }), { x: 2, z: 2 }), { x: 3, z: 3 }, true);
-    const all = viewOf(testWorld({ farm: { ...farm, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
+    const moles = farm.moles.map((mole) => ({ ...mole, act: "rise" as const }));
+    const all = viewOf(testWorld({ farm: { ...farm, moles, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
     const cards = ["bloated", "mole", "harvester", "loaded"].map((_, met, kinds) => meetingFor(all, () => true, new Set(kinds.slice(0, met).map((kind) => `met-${kind}`))));
 
     expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it far away.", "Mole. Hit it when it blinks.", "Harvester. Stop it before the fence.", "Gold sack. Do not let it leave."]);
+  });
+
+  test("waits with a mole's card until it comes up, or the card would be gone before the first blink it is about", () => {
+    const { moles } = spawnMole(testWorld().farm, { x: 1, z: 1 });
+    const met = (act: "tunnel" | "rise") => meetingFor(view({ moles: moles.map((mole) => ({ ...mole, act })) }), () => true, new Set());
+
+    expect(met("tunnel")).toBeNull();
+    expect(met("rise")).toMatchObject({ enemy: "mole", warning: "Hit it when it blinks" });
   });
 
     const at = { x: 2, z: 2 };

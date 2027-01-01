@@ -2,6 +2,7 @@ import { canAfford } from "../../../shared/crafting";
 import { isOrderMet, vanIsHere } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
+import { isUp } from "../../../shared/moles";
 import type { View } from "../../../shared/snapshot";
 import { type DefenseId, distance, type EliteId, type EnemyKind as Kind, type FlaggedKind, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
@@ -240,8 +241,8 @@ export function sightedEnemies({ slugs, crows, beetles, spitters, moles, harvest
   ];
 }
 
-/** The first enemy of a kind not met before, once it is in sight. */
+/** The first enemy of a kind not met before, once it is in sight. A mole is met as it comes up: its card is about that, and would be gone before a mound got anywhere. */
 export function meetingFor(view: View, isInView: (spot: Point) => boolean, learned: ReadonlySet<string>): Meeting | null {
-  const found = sightedEnemies(view).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
+  const found = sightedEnemies({ ...view, moles: view.moles.filter(isUp) }).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
   return found ? { enemy: found.enemy, id: found.id, ...MEETINGS[found.enemy] } : null;
 }
