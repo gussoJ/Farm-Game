@@ -143,3 +143,12 @@ test("a golden seed is news for both, and says what it is for", () => {
     icon: "seeds-pumpkin",
   });
 });
+
+test("a gold sack that burst is news for both, and says what was in it", () => {
+  expect(newsFor({ type: "sackBurst", material: "slime", x: 0, z: 0 }, viewWith(), 1)).toEqual({
+    title: "2 slime from the gold sack!",
+    detail: "It held what the farm has least of.",
+    party: false,
+    icon: "slime",
+  });
+});

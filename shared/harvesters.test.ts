@@ -223,7 +223,7 @@ describe("the one with the gold sack", () => {
 
     expect(SACK_MATERIALS).toBe(2);
     for (const { farm: after, events } of [shot, kicked]) {
-      expect(events).toContainEqual({ type: "sackBurst", ...tileCenter(BEST) });
+      expect(events).toContainEqual({ type: "sackBurst", material: "feathers", ...tileCenter(BEST) });
       expect(after.materials).toEqual({ slime: 4, feathers: 3, shell: 3 });
       expect(events.filter(({ type }) => type === "gained")).toHaveLength(2);
       expect(after.crops).toEqual(farm.crops);

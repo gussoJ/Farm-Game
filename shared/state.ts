@@ -952,8 +952,8 @@ export type GameEvent =
   | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId; readonly thief?: "harvester" } & Point)
   /** A harvester pest left a golden seed of `crop`. It is the farm's at once. */
   | ({ readonly type: "goldenSeed"; readonly crop: CropId } & Point)
-  /** A gold sack was stopped and burst open here. What was in it follows as "gained". */
-  | ({ readonly type: "sackBurst" } & Point)
+  /** A gold sack was stopped and burst open here. What was in it, all of this material, follows as "gained". */
+  | ({ readonly type: "sackBurst"; readonly material: Material } & Point)
   /** A crow or a harvester pest carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
   /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. `stood`: Last stand kept them on their feet. */

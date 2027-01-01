@@ -45,7 +45,7 @@ export const SOLID = {
   juice: { colors: JUICE, count: 34, from: 0.3, out: 3.4, up: 4.2, size: 0.12, life: 0.7, gravity: 11, kind: "lump" },
   trail: { colors: JUICE, count: 1, from: 0.08, out: 0.15, up: 0.1, size: 0.07, life: 0.5, gravity: 9, kind: "lump" },
   /** A gold sack bursting. */
-  hoard: { colors: tint(PALETTE.gold, PALETTE.gold, PALETTE.carrot), count: 34, from: 0.25, out: 2.6, up: 5.2, size: 0.13, life: 1.1, gravity: 10, kind: "leaf" },
+  hoard: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.carrot), count: 52, from: 0.25, out: 2.8, up: 6.2, size: 0.17, life: 1.3, gravity: 10, kind: "leaf" },
   drips: { colors: JUICE, count: 7, from: 0.1, out: 0.8, up: 1.2, size: 0.06, life: 0.4, gravity: 9, kind: "lump" },
   chunks: { colors: RIND, count: 26, from: 0.5, out: 2.6, up: 4, size: 0.17, life: 0.95, gravity: 10, kind: "lump" },
   splinters: { colors: tint(PALETTE.wood, PALETTE.soil, PALETTE.mud), count: 12, from: 0.4, out: 2.4, up: 3.6, size: 0.1, life: 0.8, gravity: 9, kind: "streak" },

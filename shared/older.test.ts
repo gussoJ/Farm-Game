@@ -83,7 +83,7 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     { type: "thrownOff", enemy: "mole", id: 9, tile: 3 },
     { type: "thrownOff", enemy: "harvester", id: 9, tile: 3 },
     { type: "goldenSeed", crop: "carrot", ...at },
-    { type: "sackBurst", ...at },
+    { type: "sackBurst", material: "slime", ...at },
   ];
   const DIG: GameEvent = { type: "nightKind", kind: "dig", from: ["north"] };
   const OLD: readonly GameEvent[] = [{ type: "killed", enemy: "slug", ...blow }, CLAP, BOUGHT_NEW, { type: "nightKind", kind: "raid", from: ["north"] }, PING];
@@ -176,7 +176,7 @@ test("a client of phase 17 is spared every event it has no name for, and one of 
     gnawed: { type: "gnawed", id: 9, ...at },
     burrowed: { type: "burrowed", id: 9, ...at },
     goldenSeed: { type: "goldenSeed", crop: "carrot", ...at },
-    sackBurst: { type: "sackBurst", ...at },
+    sackBurst: { type: "sackBurst", material: "slime", ...at },
     tossed: { type: "tossed", slot: 0, to: at, ...at },
     pocketed: { type: "pocketed", slot: 0, ...at },
     bloating: { type: "bloating", id: 9, seconds: 1.2, ...at },

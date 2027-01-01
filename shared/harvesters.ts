@@ -102,7 +102,7 @@ const MATERIALS: readonly Material[] = ["slime", "feathers", "shell"];
 function openSack(farm: Farm, { x, z }: Point, slot: Slot | null): Left {
   const least = MATERIALS.reduce((best, each) => (farm.materials[each] < farm.materials[best] ? each : best));
   const materials = { ...farm.materials, [least]: farm.materials[least] + SACK_MATERIALS };
-  return { farm: { ...farm, materials }, events: [{ type: "sackBurst", x, z }, ...Array.from({ length: SACK_MATERIALS }, (): GameEvent => ({ type: "gained", material: least, slot, x, z }))] };
+  return { farm: { ...farm, materials }, events: [{ type: "sackBurst", material: least, x, z }, ...Array.from({ length: SACK_MATERIALS }, (): GameEvent => ({ type: "gained", material: least, slot, x, z }))] };
 }
 
 /**

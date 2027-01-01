@@ -1,7 +1,7 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
-import { RAISE_SHARE } from "../../../shared/tuning";
-import { BUILD_NAMES, CROP_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, rareIt, WEAPON_NAMES } from "../names";
+import { RAISE_SHARE, SACK_MATERIALS } from "../../../shared/tuning";
+import { BUILD_NAMES, CROP_NAMES, DROP_ICONS, LAND_NAMES, MATERIAL_NAMES, RARE_NAMES, rareIt, WEAPON_NAMES } from "../names";
 import { betterWith } from "./better";
 import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
@@ -73,6 +73,8 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       return event.left ? null : foundNews(event, view, self);
     case "goldenSeed":
       return { title: `A golden ${CROP_NAMES[event.crop].one} seed!`, detail: "Plant it like any other. It ripens golden on any soil.", party: false, icon: `seeds-${event.crop}` };
+    case "sackBurst":
+      return { title: `${SACK_MATERIALS} ${MATERIAL_NAMES[event.material]} from the gold sack!`, detail: "It held what the farm has least of.", party: false, icon: event.material };
     case "boughtLand":
       return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
     case "gifted":
