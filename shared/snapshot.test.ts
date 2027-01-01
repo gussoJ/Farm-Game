@@ -6,7 +6,7 @@ import { encode } from "./protocol";
 import { stepWorld } from "./simulation";
 import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World, NO_TECH } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, type Night, NO_OUTFIT, seatFarm, type World, NO_TECH } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
 import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
@@ -295,6 +295,16 @@ test("tonight's view names the beetles and spitters its squads bring, and Old Ir
   const world = testWorld({ farm: { ...QUIET_NIGHT, tonight: night } });
 
   expect(viewOf(world, 0).night?.brings).toEqual(["beetles", "spitters"]);
+});
+
+test("tonight's view names the pests of phase 8 that come, a squad's too, and keeps a gold sack a surprise", () => {
+  const wave = { from: ["west" as const], slugs: [], crows: 0, after: 0 };
+  const tunnel = { kind: "tunnel" as const, from: "west" as const, slugs: [], beetles: 0, spitters: 0, crows: 0, late: 0, loners: ["mole" as const] };
+  const bringsOf = (waves: Night["waves"]) => viewOf(testWorld({ farm: { ...QUIET_NIGHT, tonight: { kind: "raid", next: 0, countdown: 8, waves } } }), 0).night?.brings;
+
+  expect(bringsOf([wave, { ...wave, squads: [tunnel] }])).toEqual(["moles"]);
+  expect(bringsOf([{ ...wave, loners: ["bloated", "harvester", "loaded"] }])).toEqual(["harvesters", "bloated slugs"]);
+  expect(bringsOf([{ ...wave, loners: ["loaded"] }])).toEqual([]);
 });
 
 test("a Big Watering Can the second seat buys reaches the client, and is that seat's only", () => {

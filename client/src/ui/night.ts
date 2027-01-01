@@ -41,7 +41,7 @@ export interface WaveLine {
   readonly loud: boolean;
 }
 
-/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names the beetles and spitters too. */
+/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names whoever comes besides slugs and crows too. */
 function fromWords(ways: readonly EntranceId[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
   const coming = brings.length > 0 ? `: ${and(brings)}` : "";
   return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };

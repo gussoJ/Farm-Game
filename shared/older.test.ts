@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { slugPose } from "../client/src/scene/slugPose";
+import { waveLine } from "../client/src/ui/night";
 import { swollen } from "./bloated";
 import { forOlder } from "./older";
 import { KNOWS } from "./protocol";
@@ -114,6 +115,13 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     expect(forOlder(news, 17).header).toMatchObject({ night: { kind: "swarm" }, money: later.farm.money });
     expect(forOlder(viewOf(digging, 1), KNOWS).night?.kind).toBe("dig");
     expect(news.header?.night?.kind).toBe("dig");
+  });
+
+  test("reads the new pests at dusk too, since its line says whatever words it is sent", () => {
+    const dusk = { ...digging, farm: { ...digging.farm, phase: "dusk" as const, tonight: { kind: "raid" as const, waves: [{ from: ["north" as const], slugs: [], crows: 0, after: 0, loners: ["mole" as const, "bloated" as const] }], next: 0, countdown: 9 } } };
+
+    // The line of phase 17 is this one, word for word.
+    expect(waveLine("dusk", forOlder(viewOf(dusk, 1), 17).night)?.from).toBe("From the north: moles and bloated slugs");
   });
 
   test("passes over the bodies it does not know: what it keeps of a night with them is what it keeps of one without", () => {

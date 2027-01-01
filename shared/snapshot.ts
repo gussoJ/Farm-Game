@@ -15,16 +15,25 @@ export interface NightView {
   readonly ways: readonly EntranceId[];
   /** The next wave comes within WAVE_WARNING_SECONDS. */
   readonly warning: boolean;
-  /** The heavier enemies coming tonight, for dusk to name. */
-  readonly brings: readonly Heavy[];
+  /** Whoever comes tonight besides slugs and crows, for dusk to name. */
+  readonly brings: readonly Named[];
 }
 
-export type Heavy = "beetles" | "spitters";
+/** The words themselves, so a client from before a kind came can say it too. */
+export type Named = "beetles" | "spitters" | "moles" | "harvesters" | "bloated slugs";
 
-function heaviesOf({ waves }: Night): readonly Heavy[] {
+/** A gold sack is left out: it stays a surprise. */
+function namedIn({ waves }: Night): readonly Named[] {
   const squads = waves.flatMap((wave) => wave.squads ?? []);
-  const beetles = squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback");
-  return [...(beetles ? ["beetles" as const] : []), ...(squads.some((squad) => squad.spitters > 0) ? ["spitters" as const] : [])];
+  const loners = [...waves, ...squads].flatMap((each) => each.loners ?? []);
+  const comes: Readonly<Record<Named, boolean>> = {
+    beetles: squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback"),
+    spitters: squads.some((squad) => squad.spitters > 0),
+    moles: loners.includes("mole"),
+    harvesters: loners.includes("harvester"),
+    "bloated slugs": loners.includes("bloated"),
+  };
+  return (Object.keys(comes) as Named[]).filter((name) => comes[name]);
 }
 
 function nightView(night: Night | null): NightView | null {
@@ -32,7 +41,7 @@ function nightView(night: Night | null): NightView | null {
   const coming = night.waves[night.next];
   const { kind, next } = night;
   const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
-  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: heaviesOf(night) };
+  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: namedIn(night) };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */
