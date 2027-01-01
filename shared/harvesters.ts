@@ -111,7 +111,7 @@ export function leavings(farm: Farm, harvester: Harvester, slot: Slot | null): L
   if (loaded) return openSack(farm, harvester, slot);
   const [value, random] = nextRandom(farm.random);
   if (value >= GOLDEN_SEED_CHANCE) return { farm: { ...farm, random }, events: [] };
-  const wanted = loot ?? farm.tiles[mostValuable(farm) ?? -1]?.crop;
+  const wanted = loot ?? farm.tiles[(harvester.act === "take" ? tileAt(harvester) : cropFor(farm, harvester)) ?? -1]?.crop;
   // Nobody can plant a mushroom.
   const crop: CropId = wanted && wanted !== "mushroom" ? wanted : "carrot";
   const goldenSeeds = { ...farm.goldenSeeds, [crop]: farm.goldenSeeds[crop] + 1 };

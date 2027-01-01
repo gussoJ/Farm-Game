@@ -180,6 +180,18 @@ describe("the golden seed a harvester pest leaves", () => {
     expect(seedsOf({ act: "run" }).every(({ farm }) => farm.goldenSeeds.pumpkin === 1)).toBe(true);
     expect(forest.farm.goldenSeeds.mushroom).toBe(0);
   });
+
+  test("is of the crop it stood at, or the next best on the run, when another one is after the best", () => {
+    const first = thief({ id: 49, act: "take" });
+    const second = (changes: Partial<Harvester>) =>
+      Array.from({ length: MANY }, (_, seed) => strikeEnemy(farmWith({ harvesters: [first, thief({ ...tileCenter(0), ...changes })], random: seed * 7919 + 1 }), [], 50, blow(99))).filter(({ events }) => events.some(({ type }) => type === "goldenSeed"));
+
+    for (const act of ["take", "run"] as const) {
+      const lucky = second({ act });
+      expect(lucky.length, act).toBeGreaterThan(0);
+      expect(lucky.every(({ farm }) => farm.goldenSeeds.carrot === 1), act).toBe(true);
+    }
+  });
 });
 
 describe("the one with the gold sack", () => {
