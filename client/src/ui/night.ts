@@ -1,6 +1,6 @@
 import { type Drop, isDrop, isWanted } from "../../../shared/rare";
 import type { NightView, View } from "../../../shared/snapshot";
-import { entranceById, type EntranceId } from "../../../shared/world";
+import { entranceById, type EntranceId, isOpen } from "../../../shared/world";
 import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
@@ -100,9 +100,16 @@ export interface Lost extends Point {
 export function lastEnemies(view: View, partner: Point | undefined): readonly Lost[] {
   if (nightNews(view)?.kind !== "left") return [];
   const enemies = [...view.slugs.map((slug) => ({ ...slug, enemy: "slug" as const })), ...view.crows.map((crow) => ({ ...crow, enemy: "crow" as const }))];
-  const hungry = enemies.filter(({ full }) => !full);
+  const hungry = [...enemies.filter(({ full }) => !full), ...view.moles.map((mole) => ({ ...mole, enemy: "mole" as const }))];
   if (hungry.length > FEW) return [];
-  return hungry.filter((enemy) => !partner || distance(enemy, partner) > PARTNER_SEES).map(({ id, enemy, x, z }) => ({ id, enemy, x, z }));
+  return hungry.filter((enemy) => isAlone(enemy, partner)).map(({ id, enemy, x, z }) => ({ id, enemy, x, z }));
+}
+
+const isAlone = (enemy: Point, partner: Point | undefined): boolean => !partner || distance(enemy, partner) > PARTNER_SEES;
+
+/** Every mole on the farm that nobody sees, while it digs too: it blinks for a second, too short to walk there then. */
+function mounds({ moles, land }: View, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
+  return moles.filter((each) => isOpen(each, land) && isAlone(each, partner) && !isInView(each)).map(({ id, x, z }) => ({ id, enemy: "mole", x, z }));
 }
 
 /** The closest crow with a crop marked that `isInView` does not see. It steals within seconds, so it is worth an arrow even if the partner is near it. */
@@ -126,7 +133,7 @@ function runners({ harvesters }: View, isInView: (spot: Point) => boolean): read
 
 /** Every enemy worth an arrow right now, harvester pests and then other thieves first, each once. */
 export function toPointAt(view: View, self: Point, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
-  const others = [...lastEnemies(view, partner).filter((each) => !isInView(each)), ...closestCrow(view, self, isInView)];
+  const others = [...closestCrow(view, self, isInView), ...mounds(view, partner, isInView), ...lastEnemies(view, partner).filter((each) => !isInView(each))];
   return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), [...runners(view, isInView), ...thieves(view, isInView)]);
 }
 

@@ -64,6 +64,10 @@ describe("arrows to the last enemies", () => {
     expect(lastEnemies(viewWith({ slugs: many.slice(1) }), undefined)).toHaveLength(3);
     expect(lastEnemies(viewWith({ slugs: [aSlug({ full: true }), aSlug({ id: 4 })] }), undefined).map(({ id }) => id)).toEqual([4]);
   });
+
+  test("find the last mole too, wherever it digs", () => {
+    expect(lastEnemies(viewWith({ moles: [aMole({ id: 40, x: -18 })] }), undefined)).toEqual([{ id: 40, enemy: "mole", x: -18, z: 0 }]);
+  });
 });
 
 describe("arrows to crows", () => {
@@ -105,10 +109,22 @@ describe("arrows to thieves", () => {
     expect(pointed.every(({ thief }) => thief)).toBe(true);
   });
 
-  test("point at a mole blinking beside a crop, and not at one on its way or one at a wall", () => {
+  test("point in red at a mole blinking beside a crop, and plainly at one on its way or one at a wall", () => {
     const moles = [aMole({ id: 40, x: -12, act: "blink", goal: { tile: 5 } }), aMole({ id: 41, x: -12 }), aMole({ id: 42, x: -12, act: "blink", goal: { structure: 3 } })];
 
-    expect(toPointAt(viewWith({ moles, slugsToCome: 3 }), here, undefined, () => false)).toEqual([{ id: 40, enemy: "mole", x: -12, z: 0, thief: true }]);
+    const plain = { enemy: "mole", x: -12, z: 0 };
+    expect(toPointAt(viewWith({ moles, slugsToCome: 3 }), here, undefined, () => false)).toEqual([{ id: 40, ...plain, thief: true }, { id: 41, ...plain }, { id: 42, ...plain }]);
+  });
+
+  test("come before plain ones to the mounds on the farm, which nobody in view of them needs", () => {
+    const moles = [aMole({ id: 41, x: -11 }), aMole({ id: 42, x: -40 })];
+    const view = viewWith({ slugs: many, moles, harvesters: [{ id: 50, x: -20, z: 0, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null }], slugsToCome: 3 });
+    const hidden = () => false;
+
+    // The one still out in the trees has no arrow yet.
+    expect(toPointAt(view, here, undefined, hidden).map(({ id, thief }) => [id, thief === true])).toEqual([[50, true], [41, false]]);
+    expect(toPointAt(view, here, { x: -11, z: 1 }, hidden).map(({ id }) => id)).toEqual([50]);
+    expect(toPointAt(view, here, undefined, () => true)).toEqual([]);
   });
 
   test("come before the other arrows, and no pest gets two", () => {
