@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, EMPTY_TILE, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, MOLE, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
 import type { TurretMake } from "../../../shared/turrets";
 import { isThrown } from "../../../shared/mushrooms";
 import { isDrop } from "../../../shared/rare";
@@ -696,7 +696,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         // The meal comes with every tick of it; the time spent eating stands in for a slug drawn without one.
         if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
       }
-      for (const { act: doing, goal } of frame.phase2?.moles ?? []) if (doing === "blink" && goal && "tile" in goal) field.shiver(goal.tile);
+      for (const { act: doing, goal, x, z } of phase2.moles) {
+        if (doing === "blink" && goal && "tile" in goal) field.shiver(goal.tile);
+        // The next row would hide its face, which is the sign to hit it.
+        const before = doing === "rise" || doing === "blink" ? tileAt({ x, z: z + MOLE.beside }) : null;
+        if (before !== null) field.duck(before);
+      }
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
