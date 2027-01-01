@@ -73,12 +73,9 @@ interface Placed {
   readonly snatch: number | null;
 }
 
-/** A harvester pest, with a sack or without: it is after the farm, never the players. */
-const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
-
 /**
- * Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. A harvester pest,
- * with a sack or without, leaves the last wave alone if it can: the slugs there hunt the players, and in its place nobody would.
+ * Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. All but a
+ * mole leave the last wave alone if they can: the slugs there hunt the players, and a night with fewer of those is a safer one.
  */
 function place(placed: Placed, id: LonerId): Placed {
   const { counts, loners } = placed;
@@ -87,7 +84,7 @@ function place(placed: Placed, id: LonerId): Placed {
     const isFull = id === "mole" && (loners[wave] ?? []).filter((each) => each === "mole").length >= MOST_MOLES;
     return wave > 0 && count >= worth && !isFull ? [{ count, wave }] : [];
   });
-  const isLast = ({ wave }: { readonly wave: number }): boolean => isThief(id) && wave === counts.length - 1;
+  const isLast = ({ wave }: { readonly wave: number }): boolean => id !== "mole" && wave === counts.length - 1;
   const [best] = fits.toSorted((a, b) => Number(isLast(a)) - Number(isLast(b)) || b.count - a.count);
   if (!best) return placed;
   return {

@@ -113,8 +113,8 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(mean({ ...NONE, harvester: true })).toBeGreaterThan(mean(NONE) * 0.85);
   });
 
-  test("leave the last wave its slugs if they are harvester pests, since those hunt the players", () => {
-    const waves = [19, 27].flatMap((day) => nightsOn(day)).filter(ordinary).flatMap((night) => night.waves.flatMap((wave, index) => (wave.loners?.some((id) => id === "harvester" || id === "loaded") ? [index] : [])));
+  test("leave the last wave its slugs, since those hunt the players, but for a mole", () => {
+    const waves = [19, 27, 28, 29].flatMap((day) => nightsOn(day)).filter(ordinary).flatMap((night) => night.waves.flatMap((wave, index) => (wave.loners?.some((id) => id !== "mole") ? [index] : [])));
 
     expect(waves.length).toBeGreaterThan(20);
     expect(Math.max(...waves)).toBe(2);
