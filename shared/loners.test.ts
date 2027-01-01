@@ -173,13 +173,21 @@ describe("a dig night", () => {
     expect([22, 24, 30].flatMap((day) => nightsOn(day, { "beaten.harvester": 18 })).some((night) => night.kind === "dig")).toBe(false);
   });
 
-  test("is half moles, counted in slugs, and for the rest shy slugs from one side", () => {
+  test("sends part of its slugs at the players, so it is no rest, and leaves the others to the crops", () => {
+    const slugs = digs.flatMap((night) => night.waves.flatMap((wave) => wave.slugs));
+    const hunters = slugs.filter((temper) => temper === "bold").length / slugs.length;
+
+    expect(hunters).toBeGreaterThan(0.4);
+    expect(hunters).toBeLessThan(0.9);
+  });
+
+  test("is half moles, counted in slugs, and for the rest shy and bold slugs from one side", () => {
     expect(digs.length).toBeGreaterThan(10);
     for (const night of digs) {
       const moles = lonersIn(night);
       expect(new Set(moles)).toEqual(new Set(["mole"]));
       expect(Math.abs((moles.length * LONERS.mole.worth) / weightOf(night) - 0.5)).toBeLessThanOrEqual(0.15);
-      expect(night.waves.flatMap((wave) => wave.slugs).every((temper) => temper === "shy")).toBe(true);
+      expect(night.waves.flatMap((wave) => wave.slugs).every((temper) => temper === "shy" || temper === "bold")).toBe(true);
       expect(night.waves.every((wave) => (wave.squads ?? []).length === 0 && wave.crows === 0)).toBe(true);
       expect(waysOf(night)).toHaveLength(1);
       expect(night.waves.every((wave) => (wave.loners ?? []).length <= MOST_MOLES)).toBe(true);

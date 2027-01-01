@@ -14,6 +14,7 @@ import {
   COMES,
   CROW,
   DAY_ONE_SLUGS,
+  DIG_NIGHT,
   NIGHT_MIN_ENEMIES,
   HUNT_COUNT,
   LEAP,
@@ -96,7 +97,7 @@ const shareOf = (temper: Temper, day: number): number => TEMPERS[temper].share +
 function temperOf(day: number, kind: NightKind, value: number): Temper {
   // A swarm goes for the crops, so letting it through costs the harvest.
   if (kind === "siege" || kind === "swarm") return "greedy";
-  if (kind === "dig") return "shy";
+  if (kind === "dig") return value < DIG_NIGHT.bold ? "bold" : "shy";
   if (kind === "hunt" && value < HUNT_BOLD_SHARE) return "bold";
   const allowed = (Object.keys(TEMPERS) as Temper[]).filter((temper) => day >= TEMPERS[temper].fromDay);
   const total = allowed.reduce((sum, temper) => sum + shareOf(temper, day), 0);
@@ -114,7 +115,7 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
   );
 }
 
-/** The last wave sends more slugs at the players each day, its squads' too, but for the shy screen of a snatch; a swarm, a siege and a dig night still go for the crops. */
+/** The last wave sends more slugs at the players each day, its squads' too, but for the shy screen of a snatch; a swarm and a siege still go for the crops, and a dig night has its own share of them. */
 function bolder(wave: Wave, day: number, kind: NightKind): Wave {
   if (kind === "swarm" || kind === "siege" || kind === "dig") return wave;
   let more = risen(day, FINAL_BOLD) * FINAL_BOLD.perDay;
