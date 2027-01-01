@@ -77,14 +77,14 @@ test("a drop nobody walked over is told in the morning, with who got it", () => 
   expect(leftOver([], players, 0)).toBeNull();
 });
 
-test("a crate nobody opened is told with what was in it, after the weapon if both were left", () => {
+test("a crate nobody opened is not told beside the weapon: the line of what was found tells it", () => {
   const { players } = viewWith();
   const found = { type: "rareFound", slot: 1, drop: "ribbonCrate", thing: "chickenSuit", left: true, x: 0, z: 0 } as const;
   const weapon = { type: "rareFound", slot: 0, drop: "wobbler", level: 1, left: true, x: 0, z: 0 } as const;
 
-  expect(leftOver([found], players, 0)).toBe("A crate was left in the field. Two got it: the chicken suit.");
-  expect(leftOver([found], players, 1)).toBe("A crate was left in the field. You got it: the chicken suit.");
-  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it. A crate was left in the field. You got it: the chicken suit.");
+  expect(leftOver([found], players, 0)).toBeNull();
+  expect(leftOver([weapon, found], players, 1)).toBe("A Pink Wobbler was left in the field. One got it.");
+  expect(leftOver([{ ...weapon, left: false }], players, 1)).toBeNull();
 });
 
 describe("a best that fell", () => {

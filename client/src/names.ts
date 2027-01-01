@@ -60,6 +60,8 @@ export const RARE_NAMES: Readonly<Record<RareId, string>> = {
   ...{ chickenSuit: "chicken suit", gimpSuit: "gimp suit", figLeaf: "fig leaf", fallenTrousers: "fallen trousers", tomatoBikini: "tomato bikini" },
   ...{ unicornHorn: "unicorn horn", pegLeg: "pink peg leg", plunger: "plunger", haloWings: "halo and wings", underpantsHat: "underpants hat", whoopee: "whoopee cushion" },
 };
+/** What a rare thing is called the second time. */
+export const rareIt = (thing: RareId): "it" | "them" => (thing === "fallenTrousers" || thing === "haloWings" ? "them" : "it");
 
 export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   wall: "Pumpkin Wall",

@@ -102,6 +102,7 @@ describe("a crate with a ribbon", () => {
   test("opened, tells both what was in it and whose alone it is, and its finder where to put it on", () => {
     expect(newsFor(found, viewWith(), 0)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it. The mirror on the notice board has it.", party: true, icon: "chickenSuit" });
     expect(newsFor(found, viewWith(), 1)).toEqual({ title: "One found the chicken suit.", detail: "Only One can wear it.", party: false, icon: "chickenSuit" });
+    expect(newsFor({ ...found, thing: "fallenTrousers" }, viewWith(), 1)?.detail).toBe("Only One can wear them.");
   });
 
   test("shared out at dawn is told by the morning's own line", () => {

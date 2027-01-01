@@ -277,7 +277,8 @@
 }
 
 /* A best that fell: one line under the stars, with the rosette a full order earns. It is the way to the book's bests, so it is a button that looks like a line. */
-#best-fell {
+#best-fell,
+#rare-found {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -294,11 +295,13 @@
   transition: opacity 240ms ease-out 160ms;
 }
 /* Underlined at rest too, so it reads as a way in and not as one more line like the pay above it. */
-#best-fell span {
+#best-fell span,
+#rare-found:enabled span {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
-#best-fell:hover span {
+#best-fell:hover span,
+#rare-found:enabled:hover span {
   text-decoration-style: solid;
 }
 #best-fell svg {
@@ -320,6 +323,12 @@
   }
 }
 
+/* To its finder it is the way to the mirror, and to the partner only a line, as bright. */
+#rare-found:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
 /* What a pest dropped and nobody walked over, and who has it now. */
 #left-over {
   display: flex;
@@ -335,7 +344,8 @@
 #left-over[hidden] {
   display: none;
 }
-#left-over img {
+#left-over img,
+#rare-found img {
   flex: none;
   width: 32px;
   height: 32px;
