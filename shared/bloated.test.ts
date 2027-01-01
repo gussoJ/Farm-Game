@@ -63,13 +63,14 @@ describe("a bloated slug", () => {
     expect(playerIn(dodging, 0).hp).toBe(PLAYER_MAX_HP);
   });
 
-  test("takes its share off every wall its ring touches, and leaves a turret as it was", () => {
-    const [near, weak, far] = [wallAt(1.5, -6), { ...wallAt(0, -7.5, 4), hp: 10 }, wallAt(7, -6, 5)];
+  test("breaks every plain wall its ring touches, so it is popped before it gets there; a builder's stronger one holds, and a turret is left as it was", () => {
+    const strong = WALL.hp + 55;
+    const [near, weak, far] = [{ ...wallAt(1.5, -6), hp: strong }, wallAt(0, -7.5, 4), wallAt(7, -6, 5)];
     const turret = aStructure({ id: 6, kind: "turret", make: "rattle", square: squareAt({ x: -1.4, z: -6 }) ?? 0 });
     const frames = film(night([aBloated({ x: 0, z: -6 })], away, { structures: [near, weak, far, turret] }), BLOATED.swellSeconds + 0.2);
     const left = frames.at(-1)?.farm.structures ?? [];
 
-    expect(left.map(({ id, hp, cooldown }) => [id, hp, cooldown])).toEqual([[3, WALL.hp - BLOATED.wallDamage, 0], [5, WALL.hp, 0], [6, WALL.hp, 0]]);
+    expect(left.map(({ id, hp, cooldown }) => [id, hp, cooldown])).toEqual([[3, strong - BLOATED.wallDamage, 0], [5, WALL.hp, 0], [6, WALL.hp, 0]]);
     expect(said(frames, "broken")).toEqual([{ type: "broken", square: weak.square }]);
   });
 

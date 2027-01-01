@@ -1160,7 +1160,8 @@ export const BLOATED = {
   radius: 2,
   /** Health its burst takes from a player, from a wall and from any other pest. Shot, it hurts only pests. */
   playerDamage: 25,
-  wallDamage: 40,
+  // All of a plain wall: at the plan's 40 a pair that let it come lost nothing by it, and now it does (0.35 crops and 9 health a night).
+  wallDamage: 100,
   pestDamage: 25,
 } as const;
 /**
