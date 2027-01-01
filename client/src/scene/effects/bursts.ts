@@ -36,9 +36,13 @@ export const SOLID = {
   coins: { colors: tint(PALETTE.gold), count: 10, from: 0.2, out: 1.4, up: 4.4, size: 0.11, life: 0.8, gravity: 9, kind: "leaf" },
   confetti: { colors: tint(PALETTE.gold, PALETTE.red, PALETTE.blue, PALETTE.grass, PALETTE.cream), count: 40, from: 0.4, out: 3, up: 6, size: 0.11, life: 1.6, gravity: 5, kind: "leaf" },
   feathers: { colors: FEATHERS, count: 5, from: 0.15, out: 1.6, up: 1.6, size: 0.12, life: 0.9, gravity: 2.4, kind: "leaf" },
+  /** Off a harvester pest: tufts of gray fur. */
+  fur: { colors: tint(0x9c8672, 0x6e5a4a, PALETTE.cream), count: 6, from: 0.15, out: 1.6, up: 2, size: 0.09, life: 0.6, gravity: 5, kind: "leaf" },
   molt: { colors: FEATHERS, count: 24, from: 0.3, out: 2.6, up: 2.8, size: 0.15, life: 1.3, gravity: 2.4, kind: "leaf" },
   juice: { colors: JUICE, count: 34, from: 0.3, out: 3.4, up: 4.2, size: 0.12, life: 0.7, gravity: 11, kind: "lump" },
   trail: { colors: JUICE, count: 1, from: 0.08, out: 0.15, up: 0.1, size: 0.07, life: 0.5, gravity: 9, kind: "lump" },
+  /** A gold sack bursting. */
+  hoard: { colors: tint(PALETTE.gold, PALETTE.gold, PALETTE.carrot), count: 34, from: 0.25, out: 2.6, up: 5.2, size: 0.13, life: 1.1, gravity: 10, kind: "leaf" },
   drips: { colors: JUICE, count: 7, from: 0.1, out: 0.8, up: 1.2, size: 0.06, life: 0.4, gravity: 9, kind: "lump" },
   chunks: { colors: RIND, count: 26, from: 0.5, out: 2.6, up: 4, size: 0.17, life: 0.95, gravity: 10, kind: "lump" },
   splinters: { colors: tint(PALETTE.wood, PALETTE.soil, PALETTE.mud), count: 12, from: 0.4, out: 2.4, up: 3.6, size: 0.1, life: 0.8, gravity: 9, kind: "streak" },

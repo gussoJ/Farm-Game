@@ -77,9 +77,12 @@ function toyColor(material: string): number | undefined {
   return material === "ToyLight" ? SLUG_COLORS.foot : undefined;
 }
 
+/** A harvester pest's ears and tail are props beside its body, in the fur the body is painted with (tools/models/bodies.mjs). */
+const FUR: Readonly<Record<string, number>> = { Fur: 0x9c8672, FurPink: 0xf09aa0 };
+
 export function propColor(model: string, material: string): number {
   if (model === "Grass_Short") return TUFT;
-  const toy = toyColor(material);
+  const toy = toyColor(material) ?? FUR[material];
   if (toy !== undefined) return toy;
   if (material === "Glass") return GLASS;
   const color = PROP_COLORS[material];

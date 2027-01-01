@@ -9,7 +9,7 @@ import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { EMPTY_TILE, type Farm, type LonerId, type Night, type Squad, type Wave, type World } from "./state";
 import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, TARGETS } from "./tuning";
+import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, SNATCH_LATE, SQUAD_WORTH, TARGETS } from "./tuning";
 import { fireTurrets } from "./turrets";
 import { squareAt } from "./world";
 
@@ -24,6 +24,7 @@ const farmOn = (day: number, seed: number, firsts: Farm["book"]["firsts"] = { "b
 const SEEDS = Array.from({ length: 120 }, (_, seed) => seed);
 const nightsOn = (day: number, firsts?: Farm["book"]["firsts"]): readonly Night[] => SEEDS.map((seed) => planNight(farmOn(day, seed, firsts), ALL)[0]);
 const lonersIn = (night: Night): readonly LonerId[] => night.waves.flatMap((wave) => [...(wave.loners ?? []), ...(wave.squads ?? []).flatMap((squad) => squad.loners ?? [])]);
+const snatchesIn = (night: Night) => night.waves.flatMap((wave) => wave.squads ?? []).filter(({ kind }) => kind === "snatch");
 /** What a night weighs in loose slugs, crows included. */
 const weightOf = (night: Night): number =>
   night.waves.reduce((sum, wave) => sum + wave.slugs.length + wave.crows + (wave.squads ?? []).reduce((all, squad) => all + squad.slugs.length + squad.crows, 0), 0) + lonersIn(night).reduce((sum, id) => sum + LONERS[id].worth, 0);
@@ -32,8 +33,8 @@ const kindsIn = (night: Night): number => new Set(lonersIn(night).map((id) => (i
 const ordinary = (night: Night): boolean => night.kind !== "dig";
 
 describe("the pests of phase 8 in a night's plan", () => {
-  test("are worth their slugs: a mole three, a harvester pest and a bloated slug two", () => {
-    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 2, 2, 2]);
+  test("are worth their slugs: a mole three, a bloated slug two and a harvester pest, which hurts nobody, one", () => {
+    expect([LONERS.mole.worth, LONERS.harvester.worth, LONERS.loaded.worth, LONERS.bloated.worth]).toEqual([3, 1, 1, 2]);
     expect([TARGETS.mole, TARGETS.harvester, TARGETS.bloated].map(({ player, crop, wall }) => [player, crop, wall])).toEqual([[0, 1, 0.4], [0, 1, 0], [1, 0, 1]]);
   });
 
@@ -85,6 +86,38 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(share(nights)).toBeLessThan(0.42);
     expect(OPENED_BY.loaded).toBe("beaten.harvester");
     expect(share([26, 27, 29].flatMap((day) => nightsOn(day, { "beaten.mole": 9 })))).toBe(0);
+  });
+
+  test("come two at once as a snatch, worth 5: harvester pests that wait in the trees behind a screen of three shy slugs", () => {
+    const nights = [19, 21, 23, 24, 27].flatMap((day) => nightsOn(day)).filter(ordinary);
+    const snatches = nights.filter((night) => snatchesIn(night).length > 0);
+
+    expect(snatches.length / nights.length).toBeGreaterThan(0.1);
+    expect(snatches.length / nights.length).toBeLessThan(0.35);
+    expect(SQUAD_WORTH.snatch).toBe(5);
+    for (const night of snatches) {
+      const [screen, thieves, ...more] = snatchesIn(night);
+      expect(more).toEqual([]);
+      expect(screen?.slugs).toEqual(["shy", "shy", "shy"]);
+      expect(thieves).toMatchObject({ from: screen?.from, slugs: [], loners: ["harvester", "harvester"], late: SNATCH_LATE });
+      expect(lonersIn(night)).toEqual(["harvester", "harvester"]);
+      expect(3 + 2 * LONERS.harvester.worth).toBe(SQUAD_WORTH.snatch);
+    }
+    expect(nightsOn(18).flatMap(snatchesIn)).toEqual([]);
+  });
+
+  test("take the place of slugs that go for the crops and not of those that hunt the players", () => {
+    const hunters = (night: Night): number => night.waves.flatMap((wave) => [...wave.slugs, ...(wave.squads ?? []).flatMap((squad) => squad.slugs)]).filter((temper) => temper === "bold").length;
+    const mean = (comes: typeof ALL): number => SEEDS.reduce((sum, seed) => sum + hunters(planNight(farmOn(19, seed), comes)[0]), 0) / SEEDS.length;
+
+    expect(mean({ ...NONE, harvester: true })).toBeGreaterThan(mean(NONE) * 0.85);
+  });
+
+  test("leave the last wave its slugs if they are harvester pests, since those hunt the players", () => {
+    const waves = [19, 27].flatMap((day) => nightsOn(day)).filter(ordinary).flatMap((night) => night.waves.flatMap((wave, index) => (wave.loners?.some((id) => id === "harvester" || id === "loaded") ? [index] : [])));
+
+    expect(waves.length).toBeGreaterThan(20);
+    expect(Math.max(...waves)).toBe(2);
   });
 
   test("keep the cap of eaters for each crop, a mole counted as three", () => {
@@ -178,14 +211,16 @@ describe("a pest of phase 8 on the farm", () => {
     expect(sent(["mole", "mole", "mole"]).farm.moles).toHaveLength(2);
   });
 
-  test("keeps the night from ending until it is gone", () => {
+  test("keeps the night from ending until it is gone, either kind", () => {
     const start = sent(["mole", "harvester"]);
     const alone = { ...start, farm: { ...start.farm, slugs: [], secondsLeft: NIGHT_SECONDS - 1 } };
+    const without = (gone: Partial<Farm>) => run({ ...alone, farm: { ...alone.farm, ...gone } }, 8).farm;
 
-    const later = run(alone, 8);
-
-    expect(later.farm.phase).toBe("night");
-    expect(run({ ...alone, farm: { ...alone.farm, moles: [], harvesters: [] } }, 8).farm.phase).toBe("morning");
+    expect(without({ harvesters: [] })).toMatchObject({ phase: "night", moles: [{}] });
+    // Given a crop to go for, or it turns round at once.
+    const hungry = alone.farm.harvesters.map((each) => ({ ...each, act: "run" as const }));
+    expect(without({ moles: [], harvesters: hungry, tiles: farmOn(18, 1).tiles })).toMatchObject({ phase: "night", harvesters: [{ loot: "carrot" }] });
+    expect(without({ moles: [], harvesters: [] }).phase).toBe("morning");
   });
 
   test("reaches the other side whole, moved and gone", () => {

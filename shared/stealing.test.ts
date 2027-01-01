@@ -205,7 +205,7 @@ describe("the crops being taken right now", () => {
   });
 
   test("a client that was not told the meal reads the time it has been eating", () => {
-    expect(takings({ slugs: [eater({ meal: 0, since: SLUG.eatSeconds / 4 })], crows: [] })).toEqual([{ tile: TILE, share: 0.25 }]);
+    expect(takings({ slugs: [eater({ meal: 0, since: SLUG.eatSeconds / 4 })], crows: [], harvesters: [] })).toEqual([{ tile: TILE, share: 0.25 }]);
   });
 
   test("a pecking crow's crop is as far gone as its pecking", () => {

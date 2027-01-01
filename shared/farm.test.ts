@@ -217,11 +217,11 @@ test("however badly a night went, the morning brings free carrot seeds and no fr
 
 test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third of its crops, even undefended", (day) => {
   const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: true };
-  for (const planted of [4, 6, 12, 24]) {
+  for (const [planted, random] of [4, 6, 12, 24].flatMap((crops) => [1, 2, 3].map((seed) => [crops, seed] as const))) {
     const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
     const dusk = world({
-      farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field },
-      // Nobody falls: what a fall tramples comes on top, and on one farm in twelve it went below the third before there were moles too.
+      farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field, random },
+      // They do nothing and never fall: what is trampled when both are down comes on top, and is counted below.
       one: { x: 11, z: 11, safe: 1e6 },
       two: { x: -11, z: 11, safe: 1e6 },
     });

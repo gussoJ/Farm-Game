@@ -53,6 +53,7 @@ import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createMoles } from "./moles";
+import { createThieves } from "./thieves";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
 import { type Heavy, NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
@@ -143,7 +144,7 @@ function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[
 
 /** Every enemy that carries a wound the rules gave it. */
 function marked({ slugs, crows, phase2 }: Frame): readonly Marked[] {
-  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? []), ...(phase2?.moles ?? []).filter(({ act }) => act !== "tunnel" && act !== "dive")];
+  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? []), ...(phase2?.moles ?? []).filter(({ act }) => act !== "tunnel" && act !== "dive"), ...(phase2?.harvesters ?? [])];
   return all.filter((each) => each.marked !== undefined || each.bleeding !== undefined || each.sticky !== undefined);
 }
 
@@ -225,6 +226,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   });
   /** Where a beetle, a spitter or a mole is drawn. */
   const heavyAt = (kind: Heavy, id: number): Point | null => (kind === "mole" ? moles.at(id) : brutes.at(kind, id));
+  const thieves = createThieves(models, {
+    dust: (at) => {
+      effects.scuff(at, "scuff");
+    },
+    glint: (at) => {
+      effects.twinkle(at);
+    },
+  });
   const lobs = createLobs(models);
   const bars = createEnemyBars();
   const shots = createShots(models);
@@ -309,7 +318,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** When a beetle last ran into something, on the page's clock. */
   let rammedAt = -Infinity;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, moles.group, ...lobs.meshes, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, moles.group, thieves.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
   for (const { root } of Object.values(farmers)) {
     root.visible = false;
@@ -340,8 +349,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle, damage, to }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
     // The others have pictures of their own, through reactPhase2.
-    if (enemy !== "slug" && enemy !== "crow") return;
-    const kind = enemy === "slug" ? slugs : crows;
+    if (enemy !== "slug" && enemy !== "crow" && enemy !== "harvester") return;
+    const kind = enemy === "slug" ? slugs : enemy === "crow" ? crows : thieves;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle, to);
   }
@@ -403,6 +412,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         cropRings.burst(event.tile);
         if (event.enemy !== "mole") aloft.toss(event.id);
         if (event.enemy === "slug") slugs.toss(event.id);
+        if (event.enemy === "harvester") thieves.toss(event.id);
         break;
       case "gained":
         // A turret's kill was earned by no one, so it goes to whoever stands nearest.
@@ -416,7 +426,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         cropRings.gone(event.tile);
         break;
       case "dropped":
-        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, 1, event.z));
+        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, event.thief ? 0.5 : 1, event.z), event.thief !== undefined);
         break;
       case "revived":
         farmers[event.slot].cheer();
@@ -589,8 +599,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     effects.loaded(barrel);
   }
 
-  /** Where a slug or crow is drawn right now. */
-  const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
+  /** Where a slug, crow or harvester pest is drawn right now. */
+  const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id) ?? thieves.at(id);
 
   /** Patches below whoever flies, and below everyone when there are no real shadows. */
   function castPatches(actors: readonly Actor[], crawling: readonly SlugState[], phase2: Phase2State): void {
@@ -652,6 +662,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       // The first sends them under, and the second clears their mounds away.
       moles.update([], CLEAR_SECONDS);
       moles.update([], CLEAR_SECONDS);
+      thieves.update([], () => 0, CLEAR_SECONDS);
       lobs.update(NO_PHASE2);
       bars.update(NO_PHASE2, heavyAt, CLEAR_SECONDS);
       telegraphs.update([], CLEAR_SECONDS);
@@ -737,9 +748,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmer.hurt();
         effects.hurt(slot, slot === self);
       }
+      const phase2 = frame.phase2 ?? NO_PHASE2;
       pests.length = 0;
       for (const slug of frame.slugs) pests.push({ ...slug, eating: slug.act === "eat" });
       for (const crow of frame.crows) pests.push({ ...crow, eating: crow.act === "peck" });
+      for (const thief of phase2.harvesters) pests.push({ ...thief, eating: thief.act === "take" });
       for (const pest of pests) {
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
@@ -765,13 +778,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       aloft.update(passed);
       slugs.update(stuckIn(frame.slugs, frame.structures), passed);
       crows.update(frame.crows, passed);
-      const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
       moles.update(phase2.moles, passed);
+      thieves.update(phase2.harvesters, (at) => liftOver(at, frame.structures), passed);
       lobs.update(phase2);
       bars.update(phase2, heavyAt, seconds);
       telegraphs.update(frame.crows, seconds, phase2);
-      cropRings.update(takings({ ...frame, moles: phase2.moles }), seconds);
+      cropRings.update(takings({ ...frame, moles: phase2.moles, harvesters: phase2.harvesters }), seconds);
       // The boot is only for someone on their feet.
       const runner = actors.find((each) => each.slot === self && !each.downed);
       stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), runner ? { ...runner, pace: frame.pace } : null, solidsOf(frame), seconds);
@@ -780,7 +793,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(seconds, frame.crows);
       for (const at of shots.lobbed()) effects.drip(at, seconds);
       const turretFit = frame.fitted?.turret;
-      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters]);
+      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters, ...phase2.harvesters]);
       lastActors = actors;
       lastFitted = frame.fitted;
       farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame), secondsLeft: frame.secondsLeft }, seconds);

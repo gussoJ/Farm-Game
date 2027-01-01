@@ -2,7 +2,7 @@
 import type { FirstName } from "./book";
 import { nextRandom } from "./random";
 import type { Farm, LonerId, NightKind, Squad, Temper, Wave } from "./state";
-import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, TWO_LONERS_FROM_DAY } from "./tuning";
+import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, SQUAD_WORTH, TWO_LONERS_FROM_DAY } from "./tuning";
 
 /** Which of them the game has yet. */
 export type Comes = typeof COMES;
@@ -69,21 +69,43 @@ interface Placed {
   /** Slugs each wave has left to give. */
   readonly counts: readonly number[];
   readonly loners: readonly (readonly LonerId[])[];
+  /** The wave a snatch comes with, on a night of two harvester pests that has the slugs for its screen. Null: none does. */
+  readonly snatch: number | null;
 }
 
-/** Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. */
-function place({ counts, loners }: Placed, id: LonerId): Placed {
+/** A harvester pest, with a sack or without: it is after the farm, never the players. */
+const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
+
+/**
+ * Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. A harvester pest,
+ * with a sack or without, leaves the last wave alone if it can: the slugs there hunt the players, and in its place nobody would.
+ */
+function place(placed: Placed, id: LonerId): Placed {
+  const { counts, loners } = placed;
   const { worth } = LONERS[id];
   const fits = counts.flatMap((count, wave) => {
     const isFull = id === "mole" && (loners[wave] ?? []).filter((each) => each === "mole").length >= MOST_MOLES;
     return wave > 0 && count >= worth && !isFull ? [{ count, wave }] : [];
   });
-  const [best] = fits.toSorted((a, b) => b.count - a.count);
-  if (!best) return { counts, loners };
+  const isLast = ({ wave }: { readonly wave: number }): boolean => isThief(id) && wave === counts.length - 1;
+  const [best] = fits.toSorted((a, b) => Number(isLast(a)) - Number(isLast(b)) || b.count - a.count);
+  if (!best) return placed;
   return {
+    ...placed,
     counts: counts.map((count, wave) => (wave === best.wave ? count - worth : count)),
     loners: loners.map((ids, wave) => (wave === best.wave ? [...ids, id] : ids)),
   };
+}
+
+const isPlainHarvester = (id: LonerId): boolean => id === "harvester";
+
+/** Two harvester pests come together as a snatch, in the first wave between the opening and the last that has the slugs for one, and take its worth from it. The rest come by themselves. */
+function placeAll(counts: readonly number[], ids: readonly LonerId[]): Placed {
+  const none: Placed = { counts, loners: counts.map(() => []), snatch: null };
+  const snatch = counts.findIndex((count, wave) => wave > 0 && wave < counts.length - 1 && count >= SQUAD_WORTH.snatch);
+  if (ids.filter(isPlainHarvester).length < 2 || snatch < 0) return ids.reduce(place, none);
+  const left = counts.map((count, wave) => (wave === snatch ? count - SQUAD_WORTH.snatch : count));
+  return ids.filter((id) => !isPlainHarvester(id)).reduce(place, { ...none, counts: left, snatch });
 }
 
 /** Tonight's pests of phase 8, wave by wave, and the slugs each wave has left once they have taken their worth: a night never grows. See `withoutWorth`. */
@@ -91,7 +113,7 @@ export function withLoners(farm: Planned, kind: NightKind, counts: readonly numb
   const slugs = counts.reduce((sum, count) => sum + count, 0);
   const moles = Math.max(1, Math.round((slugs * DIG_NIGHT.moles) / LONERS.mole.worth));
   const [ids, next] = kind === "dig" ? [Array.from({ length: moles }, () => "mole" as const), random] : drawLoners(farm, comes, random);
-  return { ...ids.reduce<Placed>(place, { counts, loners: counts.map(() => []) }), random: next };
+  return { ...placeAll(counts, ids), random: next };
 }
 
 /** What the pests of phase 8 in a wave, its squads' too, stand in for. */
@@ -109,15 +131,17 @@ function takeFrom(squads: readonly Squad[], owed: number, isTaken: (temper: Temp
 /**
  * The wave without the slugs its pests of phase 8 stand in for. Those come for the crops, so slugs on their way to a crop go first, the
  * loose ones before a squad's, then loose crows, and the hunters late: a night with a mole in it must not be a safer one. What follows a
- * tunnel's beetle stays as long as there is anyone else, and so does a heist, whose crows count as slugs here as everywhere.
+ * tunnel's beetle stays as long as there is anyone else, and so does a heist, whose crows count as slugs here as everywhere. A snatch
+ * brings its own screen, which others make way for too.
  */
 export function withoutWorth(wave: Wave): Wave {
-  const owed = worthIn(wave);
+  const screen = (wave.squads ?? []).reduce((sum, { kind, slugs }) => sum + (kind === "snatch" ? slugs.length : 0), 0);
+  const owed = worthIn(wave) + screen;
   if (owed === 0) return wave;
   const eaters = wave.slugs.filter((temper) => temper !== "bold");
   const hunters = wave.slugs.length - eaters.length;
   const fromEaters = Math.min(owed, eaters.length);
-  const [first, afterSquads] = takeFrom(wave.squads ?? [], owed - fromEaters, (temper, { kind }) => temper !== "bold" && kind !== "tunnel");
+  const [first, afterSquads] = takeFrom(wave.squads ?? [], owed - fromEaters, (temper, { kind }) => temper !== "bold" && kind !== "tunnel" && kind !== "snatch");
   const fromCrows = Math.min(afterSquads, wave.crows);
   const fromHunters = Math.min(afterSquads - fromCrows, hunters);
   let left = afterSquads - fromCrows - fromHunters;

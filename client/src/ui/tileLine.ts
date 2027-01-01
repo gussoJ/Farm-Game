@@ -34,29 +34,32 @@ export interface TileLine {
   readonly good: boolean;
   /** The crop here is still growing and is not set to ripen good, but would be on rich soil. */
   readonly richer: boolean;
+  /** The crop here comes from a golden seed, or the next one planted will. */
+  readonly golden: boolean;
 }
 
 const isCrop = (sowable: Sowable): sowable is CropId => sowable in LIKES;
 
-/** What is worth knowing about a tile: of the crop on it, else of the seeds in hand, if any. */
-export function tileLine(tiles: readonly Tile[], tile: number, inHand: Sowable | null): TileLine | null {
+/** What is worth knowing about a tile: of the crop on it, else of the seeds in hand, if any. `isGolden`: the next of those is a golden one. */
+export function tileLine(tiles: readonly Tile[], tile: number, inHand: Sowable | null, isGolden = false): TileLine | null {
   const here = tiles[tile];
   if (!here) return null;
   const crop = here.crop ?? (here.guard === null && inHand !== null && isCrop(inHand) ? inHand : null);
   const growing = here.crop !== null && !isReady(here);
-  const good = growing && qualityPoints(tiles, tile) >= QUALITY.good;
+  const golden = here.crop ? growing && here.golden === true : isGolden && crop !== null;
+  const good = growing && (golden || qualityPoints(tiles, tile) >= QUALITY.good);
   const richer = growing && !good && qualityPoints(tiles.with(tile, { ...here, soil: SOIL.most }), tile) >= QUALITY.good;
-  if (!crop) return { soil: here.soil, crop: null, neighbors: null, tires: false, dry: false, good, richer };
+  if (!crop) return { soil: here.soil, crop: null, neighbors: null, tires: false, dry: false, good, richer, golden };
   const wants: CropId | DefenseId = LIKES[crop];
   const liked = neighborsOf(tile).some((side) => tiles[side]?.crop === wants || tiles[side]?.guard?.kind === wants);
-  return { soil: here.soil, crop, neighbors: { liked, wants }, tires: here.last === crop, dry: growing && here.dry, good, richer };
+  return { soil: here.soil, crop, neighbors: { liked, wants }, tires: here.last === crop, dry: growing && here.dry, good, richer, golden };
 }
 
 export const plural = (kind: CropId | DefenseId): string => (isCrop(kind) ? CROP_NAMES[kind].many : GUARD_NAMES[kind]);
 
 /** The one thing the line says: a warning, or one of the advices. `icon` is the game's picture for its mark. */
 export interface Said {
-  readonly kind: "dry" | Advice;
+  readonly kind: "dry" | "golden" | Advice;
   readonly words: string;
   readonly icon: string;
 }
@@ -65,7 +68,9 @@ export interface Said {
  * What is said after the clods: one sentence, the most pressing one. A warning that can still be mended today first,
  * then a mistake about to be made, then what would help, and last what is already well.
  */
-export function said({ crop, neighbors, tires, dry, richer }: TileLine): Said | null {
+export function said({ crop, neighbors, tires, dry, richer, golden }: TileLine): Said | null {
+  // Nothing the others say can change how it ripens.
+  if (golden) return { kind: "golden", words: "Golden seed. It ripens golden anywhere", icon: "quality-golden.png" };
   if (dry) return { kind: "dry", words: "Missed a watering", icon: "water.svg" };
   if (tires && crop) return { kind: "tires", words: "Same as last time, tires the soil", icon: `${crop}.png` };
   if (neighbors && !neighbors.liked) return { kind: "wants", words: `Wants ${plural(neighbors.wants)} beside it`, icon: `${neighbors.wants}.png` };
@@ -73,13 +78,15 @@ export function said({ crop, neighbors, tires, dry, richer }: TileLine): Said | 
   return neighbors ? { kind: "likes", words: `Likes the ${plural(neighbors.wants)}`, icon: `${neighbors.wants}.png` } : null;
 }
 
+const isAdvice = (kind: Said["kind"]): kind is Advice => kind !== "dry" && kind !== "golden";
+
 /**
  * How the sentence shows. With seeds in hand a warning is always in words, and an advice until it was met ADVICE_TIMES
  * times; after that it is a mark, and its words come when the pointer rests. Without seeds everything waits for the rest.
  */
 export function showAs(kind: Said["kind"], isSowing: boolean, rested: boolean, met: number): "words" | "mark" | "none" {
   if (!isSowing) return rested ? "words" : "none";
-  return kind === "dry" || met < ADVICE_TIMES || rested ? "words" : "mark";
+  return kind === "dry" || kind === "golden" || met < ADVICE_TIMES || rested ? "words" : "mark";
 }
 
 /**
@@ -120,10 +127,10 @@ export function createTileLine(memory: TipMemory = tipMemory()) {
     const now = performance.now();
     if (tile !== restingOn) [restingOn, restingSince] = [tile, now];
     const say = line && at ? said(line) : null;
-    const met = say && say.kind !== "dry" ? memory.met(say.kind) : 0;
+    const met = say && isAdvice(say.kind) ? memory.met(say.kind) : 0;
     const shows = say ? showAs(say.kind, isSowing, now - restingSince >= REST_MS, met) : "none";
     // Only words the line put up unasked count: the ones a player waited for were wanted.
-    meet(say && say.kind !== "dry" && isSowing && met < ADVICE_TIMES ? say.kind : null, now);
+    meet(say && isAdvice(say.kind) && isSowing && met < ADVICE_TIMES ? say.kind : null, now);
     if (!line || !at) return;
     draw(`${line.soil}|${line.good}|${say?.kind ?? ""}|${shows}|${say?.icon ?? ""}|${say?.words ?? ""}`);
     placeAbove(sign, { x: at.x, y: at.y + UNDER_TILE + sign.offsetHeight }, 0);

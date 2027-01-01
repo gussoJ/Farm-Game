@@ -9,7 +9,7 @@ import { inTurn, placeFrom, type Turn } from "./mix";
 import { createMusic } from "./music";
 import { createNightEars, nightLoops } from "./night";
 import { createPlayer } from "./player";
-import { LOOPS, type LoopName, type SoundName } from "./sounds";
+import { LOOPS, type LoopName, type SoundName, SOUNDS } from "./sounds";
 import { createWornSounds } from "./wornSounds";
 
 /** Dusk begins as the van drives off, so its bell lets that pass first, in seconds. */
@@ -22,7 +22,7 @@ const ROW_NOTE_STEP = 0.08;
 const PEG = { gain: 0.45, pan: 0 } as const;
 
 /** What the night's sounds are made from. */
-type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs" | "moles">;
+type Night = Pick<View, "slugs" | "crows" | "beetles" | "lobs" | "moles" | "harvesters">;
 
 /** The enabled button a pointer is on, if any. */
 function buttonAt(target: EventTarget | null): HTMLButtonElement | null {
@@ -99,7 +99,7 @@ export function createAudio(settings: SettingsStore) {
 
     /** Call every frame, with null while the farm stands still. Crows call as they come in, beat their wings close by, slugs chew on a wall, a mole digs under the soil, and a charge or a spit is heard as it happens. */
     setNight(farm: Night | null): void {
-      for (const { name, at } of ears.hear(farm)) player.play(name, placeFrom(self, at, true));
+      for (const { name, at } of ears.hear(farm)) player.play(name, placeFrom(self, at, SOUNDS[name].carries !== true));
       setLoops(nightLoops(farm?.slugs ?? [], farm?.crows ?? [], farm?.moles ?? [], self));
     },
 

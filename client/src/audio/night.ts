@@ -1,5 +1,5 @@
 import { tileAt } from "../../../shared/field";
-import { type Beetle, type Crow, type Lob, type Mole, nearest, type Point, type Slug } from "../../../shared/state";
+import { type Beetle, type Crow, type Harvester, type Lob, type Mole, nearest, type Point, type Slug } from "../../../shared/state";
 import { isUp } from "../../../shared/moles";
 import type { LoopName, SoundName } from "./sounds";
 
@@ -24,13 +24,20 @@ export function spat(before: readonly Lob[], now: readonly Lob[]): readonly Lob[
   return now.filter(({ id, kind }) => kind === "glob" && !before.some((lob) => lob.id === id));
 }
 
+/** Harvester pests that just came: heard wherever one is, since it is gone again within seconds. */
+export function scurrying(before: readonly Harvester[], now: readonly Harvester[]): readonly Harvester[] {
+  if (before === now) return [];
+  return now.filter(({ id }) => !before.some((each) => each.id === id));
+}
+
 interface Heard {
   readonly crows: readonly Crow[];
   readonly beetles: readonly Beetle[];
   readonly lobs: readonly Lob[];
+  readonly harvesters: readonly Harvester[];
 }
 export interface NightSound {
-  readonly name: Extract<SoundName, "crowCall" | "charge" | "spat">;
+  readonly name: Extract<SoundName, "crowCall" | "charge" | "spat" | "harvesterCame" | "sackCame">;
   readonly at: Point;
 }
 
@@ -47,6 +54,7 @@ export function createNightEars() {
       last = now;
       return [
         ...calling(before.crows, now.crows).map((at) => ({ name: "crowCall" as const, at })),
+        ...scurrying(before.harvesters, now.harvesters).map((at) => ({ name: at.loaded ? ("sackCame" as const) : ("harvesterCame" as const), at })),
         ...charging(before.beetles, now.beetles).map((at) => ({ name: "charge" as const, at })),
         ...spat(before.lobs, now.lobs).map(({ from }) => ({ name: "spat" as const, at: from })),
       ];

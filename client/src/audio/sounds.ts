@@ -4,6 +4,7 @@ import { LAND_SOUNDS } from "./landSounds";
 import { MOLE_LOOPS, MOLE_SOUNDS } from "./moleSounds";
 import { RELOAD_SOUNDS } from "./reloadSounds";
 import type { Layer } from "./synth";
+import { THIEF_SOUNDS } from "./thiefSounds";
 import { TOY_SOUNDS } from "./toySounds";
 
 // Every sound in the game. To replace one with a recording, such as a Kenney file, put the file in
@@ -99,6 +100,7 @@ export const SOUNDS = named({
   ...GARDEN_SOUNDS,
   ...LAND_SOUNDS,
   ...RELOAD_SOUNDS,
+  ...THIEF_SOUNDS,
   ...TOY_SOUNDS,
   ...MOLE_SOUNDS,
   // --- Farming ---

@@ -91,8 +91,8 @@ export function nightNews(view: View): NightNews | null {
 
 export interface Lost extends Point {
   readonly id: number;
-  readonly enemy: "slug" | "crow" | "mole";
-  /** At a crop right now, where its ring cannot be seen. */
+  readonly enemy: "slug" | "crow" | "mole" | "harvester" | "loaded";
+  /** At a crop right now, where its ring cannot be seen, or a harvester pest wherever it is. */
   readonly thief?: true;
 }
 
@@ -119,10 +119,15 @@ function thieves(view: View, isInView: (spot: Point) => boolean): readonly Lost[
   return [...eating, ...pecking, ...blinking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
 }
 
-/** Every enemy worth an arrow right now, thieves first, each once. */
+/** Every harvester pest that `isInView` does not see, from the moment it comes until it is gone: the one thing to drop everything for. */
+function runners({ harvesters }: View, isInView: (spot: Point) => boolean): readonly Lost[] {
+  return harvesters.filter((each) => !isInView(each)).map(({ id, x, z, loaded }) => ({ id, enemy: loaded ? "loaded" : "harvester", x, z, thief: true }));
+}
+
+/** Every enemy worth an arrow right now, harvester pests and then other thieves first, each once. */
 export function toPointAt(view: View, self: Point, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
   const others = [...lastEnemies(view, partner).filter((each) => !isInView(each)), ...closestCrow(view, self, isInView)];
-  return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), thieves(view, isInView));
+  return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), [...runners(view, isInView), ...thieves(view, isInView)]);
 }
 
 /** What pests dropped that `isInView` does not see: a crate, and the weapon while it would still make this player's better. The view is the player's own. */

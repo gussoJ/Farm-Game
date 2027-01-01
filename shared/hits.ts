@@ -1,5 +1,6 @@
 import { along, knockedTo } from "./enemies";
 import { tileAt } from "./field";
+import { leavings } from "./harvesters";
 import { isUp } from "./moles";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Harvester, mapChanged, type Mole, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
@@ -109,7 +110,7 @@ function shaken<T extends Poised>(kind: EnemyKind, enemy: T, poise: number, blow
 }
 
 /** Says which crop a player took a thief off, thrown or dead, so its ring can burst. */
-const thrownOff = (enemy: "slug" | "crow" | "mole", id: number, tile: number | null): readonly GameEvent[] => (tile === null ? [] : [{ type: "thrownOff", enemy, id, tile }]);
+const thrownOff = (enemy: "slug" | "crow" | "mole" | "harvester", id: number, tile: number | null): readonly GameEvent[] => (tile === null ? [] : [{ type: "thrownOff", enemy, id, tile }]);
 
 const staggerEvent = (enemy: EnemyKind, { id, x, z }: Point & { readonly id: number }): GameEvent => ({ type: "staggered", enemy, id, x, z });
 
@@ -174,11 +175,11 @@ function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   return { farm: { ...farm, slugs: farm.slugs.map((each) => (each === slug ? next : each)) }, events, damage, ...marks };
 }
 
-/** A crow carrying a crop lets go of it at any hit, and the crop lands in the farm's harvest. */
-function drop(farm: Farm, crow: Crow): Struck {
+/** A thief lets go of the crop it carries, and the crop lands in the farm's harvest. A crow does at any hit. */
+function drop(farm: Farm, crow: Point & Pick<Crow, "id" | "loot">, thief?: "harvester"): Struck {
   if (!crow.loot) return { farm, events: [], damage: 0, poise: 0, weak: false, armored: false };
   const crops = { ...farm.crops, [crow.loot]: farm.crops[crow.loot] + 1 };
-  return { farm: { ...farm, crops }, events: [{ type: "dropped", id: crow.id, crop: crow.loot, x: crow.x, z: crow.z }], damage: 0, poise: 0, weak: false, armored: false };
+  return { farm: { ...farm, crops }, events: [{ type: "dropped", id: crow.id, crop: crow.loot, x: crow.x, z: crow.z, ...(thief && { thief }) }], damage: 0, poise: 0, weak: false, armored: false };
 }
 
 /** How a crow's act changes when hit: before its theft it flees and tries again, at most twice; after, it gives up. */
@@ -272,9 +273,22 @@ function strikeMole(farm: Farm, mole: Mole, blow: Blow): Struck {
   return { ...struck, farm: { ...farm, moles: swapped(farm.moles, mole, next) }, events: [...events, ...(comesOut ? thrownOff("mole", mole.id, crop) : [])] };
 }
 
+/** The farm without a harvester pest, and all it had: the ring over its crop bursts, and what it carried or came with is the farm's. */
+function endHarvester(farm: Farm, harvester: Harvester, slot: Slot | null): Pick<Struck, "farm" | "events"> {
+  const off = harvester.act === "take" ? thrownOff("harvester", harvester.id, tileAt(harvester)) : [];
+  const dropped = drop({ ...farm, harvesters: swapped(farm.harvesters, harvester, null) }, harvester, "harvester");
+  const left = leavings(dropped.farm, harvester, slot);
+  return { farm: left.farm, events: [...off, ...dropped.events, ...left.events] };
+}
+
+/** As with a slug at its meal, only a player's hit throws it off its crop. Running, it is only shoved. */
 function strikeHarvester(farm: Farm, harvester: Harvester, blow: Blow): Struck {
-  const { next, ...struck } = takeHit(farm, "harvester", harvester, blow);
-  return { ...struck, farm: { ...farm, harvesters: swapped(farm.harvesters, harvester, next) } };
+  const isThief = harvester.act === "take" && blow.slot !== null;
+  const { next, ...struck } = takeHit(farm, "harvester", harvester, isThief ? { ...blow, knock: Math.max(STEALING.knock, knockOf(blow)) } : blow);
+  if (!next) return { ...struck, ...endHarvester(farm, harvester, blow.slot) };
+  const off = isThief ? thrownOff("harvester", harvester.id, tileAt(harvester)) : [];
+  const after: Harvester = isThief ? { ...next, act: "hurt", since: 0 } : next;
+  return { ...struck, events: [...off, ...struck.events], farm: { ...farm, harvesters: swapped(farm.harvesters, harvester, after) } };
 }
 
 /** What one hit does to the enemy with this id. Nothing if it is already gone. Players are no longer needed: see targets.ts. */
@@ -451,11 +465,10 @@ export function finishOff(farm: Farm, id: number): Struck & { readonly at: Point
   if (beetle) return finishBeetle(farm, beetle);
   const spitter = farm.spitters.find((each) => each.id === id);
   if (spitter) return { farm: { ...farm, spitters: farm.spitters.filter((each) => each !== spitter) }, events: [], damage: spitter.hp, ...NO_MARKS, at: { x: spitter.x, z: spitter.z } };
-  const runner = [...farm.moles, ...farm.harvesters].find((each) => each.id === id);
-  if (runner) {
-    const without = { ...farm, moles: farm.moles.filter((each) => each !== runner), harvesters: farm.harvesters.filter((each) => each !== runner) };
-    return { farm: without, events: [], damage: runner.hp, ...NO_MARKS, at: { x: runner.x, z: runner.z } };
-  }
+  const mole = farm.moles.find((each) => each.id === id);
+  if (mole) return { farm: { ...farm, moles: swapped(farm.moles, mole, null) }, events: [], damage: mole.hp, ...NO_MARKS, at: { x: mole.x, z: mole.z } };
+  const harvester = farm.harvesters.find((each) => each.id === id);
+  if (harvester) return { ...endHarvester(farm, harvester, null), damage: harvester.hp, ...NO_MARKS, at: { x: harvester.x, z: harvester.z } };
   const enemy = [...farm.slugs, ...farm.crows].find((each) => each.id === id);
   const marks = { poise: 0, weak: false, armored: false };
   if (!enemy) return { farm, events: [], damage: 0, ...marks, at: { x: 0, z: 0 } };

@@ -1259,7 +1259,8 @@
 
 /* Good and golden crops among the count: a small star, and a gold one. Empty means none, and takes no room. */
 #stores .good,
-#stores .golden {
+#stores .golden,
+#golden-seeds .golden {
   display: flex;
   align-items: center;
   gap: 1px;
@@ -1271,16 +1272,19 @@
   display: none;
 }
 #stores .good::before,
-#stores .golden::before {
+#stores .golden::before,
+#golden-seeds .golden::before {
   content: "";
   width: 0.875rem;
   height: 0.875rem;
   background: url("/assets/icons/quality-good.png") center / contain no-repeat;
 }
-#stores .golden {
+#stores .golden,
+#golden-seeds .golden {
   color: var(--gold);
 }
-#stores .golden::before {
+#stores .golden::before,
+#golden-seeds .golden::before {
   background-image: url("/assets/icons/quality-golden.png");
 }
 
@@ -1396,4 +1400,48 @@
 [data-card]:focus-visible::after {
   opacity: 1;
   translate: none;
+}
+
+/* Golden seeds among those in hand: the gold star of golden crops, at the packet's corner. */
+#tool-seeds .golden {
+  position: absolute;
+  top: -6px;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 5px 2px 3px;
+  border-radius: 8px;
+  color: var(--gold);
+  background: var(--enamel-deep);
+  font: 800 0.75rem/1 "Figtree", sans-serif;
+}
+#tool-seeds .golden:empty {
+  display: none;
+}
+#tool-seeds .golden::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: url("/assets/icons/quality-golden.png") center / contain no-repeat;
+}
+#tile-line[data-says="golden"] .words {
+  color: var(--done);
+}
+/* In the free end of the money's row: a row of their own, or a longer one, would push the purse under the settings button. */
+#golden-seeds {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#golden-seeds[hidden] {
+  display: none;
+}
+#golden-seeds img {
+  width: 24px;
+  height: 24px;
 }

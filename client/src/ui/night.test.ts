@@ -118,6 +118,23 @@ describe("arrows to thieves", () => {
   });
 });
 
+describe("arrows to harvester pests", () => {
+  const runner = { id: 50, x: -20, z: 0, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null } as const;
+  const eater = aSlug({ id: 20, x: -12, act: "eat", meal: 4 });
+
+  test("stand from the moment one comes until it is gone, before all others and in red, a gold sack with its own picture", () => {
+    const view = viewWith({ slugs: [eater], harvesters: [runner, { ...runner, id: 51, loaded: true }], slugsToCome: 3 });
+
+    const pointed = toPointAt(view, { x: 0, z: 0 }, { x: -20, z: 0 }, () => false);
+
+    expect(pointed.map(({ enemy, thief }) => [enemy, thief])).toEqual([["harvester", true], ["loaded", true], ["slug", true]]);
+  });
+
+  test("are not needed for one in view", () => {
+    expect(toPointAt(viewWith({ harvesters: [runner], slugsToCome: 3 }), { x: 0, z: 0 }, undefined, () => true)).toEqual([]);
+  });
+});
+
 describe("the arrow to what a pest dropped", () => {
   const drop = { id: 40, kind: "wobbler", crop: "carrot", x: -12, z: 0 } as const;
   const never = () => false;

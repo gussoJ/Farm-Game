@@ -1,8 +1,8 @@
 import type { View } from "../../../shared/snapshot";
-import type { CropId, Fine, Point } from "../../../shared/state";
+import type { CropCounts, CropId, Fine, Point } from "../../../shared/state";
 import { CROP_NAMES } from "../names";
 import { CROP_IDS } from "../recipe";
-import { icon, play, prefersCalm } from "./draw";
+import { icon, iconOf, play, prefersCalm } from "./draw";
 import { showsCrops, showsStore } from "./showing";
 import { element, setText } from "./elements";
 
@@ -30,6 +30,10 @@ export function storeCard(crop: CropId, { good, golden }: Fine): string {
   return good + golden > 0 ? `${store}: ${good} good, ${golden} golden` : `${store}, for cooking and crafting`;
 }
 
+/** What the golden seeds in the purse are, and what for: "Golden seeds: 2 carrot, 1 pumpkin. They ripen golden on any soil". */
+export const goldenSeedCard = (counts: CropCounts): string =>
+  `Golden seeds: ${CROP_IDS.filter((crop) => counts[crop] > 0).map((crop) => `${counts[crop]} ${CROP_NAMES[crop].one}`).join(", ")}. They ripen golden on any soil`;
+
 /** The money, and the crops in store. Both belong to the farm, not to one player. */
 export function createPurse() {
   const hud = element("#hud", HTMLElement);
@@ -46,6 +50,9 @@ export function createPurse() {
     return { crop, item, count, good, golden };
   });
   const storeList = element("#stores", HTMLElement);
+  const seeds = element("#golden-seeds", HTMLElement);
+  const seedPicture = element("#golden-seeds img", HTMLImageElement);
+  const seedCount = element("#golden-seeds span", HTMLElement);
   let amount: number | null = null;
   let shown = 0;
   let crops = "";
@@ -61,7 +68,7 @@ export function createPurse() {
     /** `at` is where the player stands. */
     update(view: View, seconds: number, at: Point): void {
       const now = performance.now();
-      const counts = JSON.stringify([view.crops, view.fine]);
+      const counts = JSON.stringify([view.crops, view.fine, view.goldenSeeds]);
       if (crops && counts !== crops) changedAt = now;
       crops = counts;
       storeList.hidden = !showsCrops({ phase: view.phase, at, sinceChange: (now - changedAt) / 1000, land: view.land });
@@ -81,6 +88,14 @@ export function createPurse() {
         item.dataset["card"] = storeCard(crop, fine);
         item.classList.toggle("none", view.crops[crop] === 0);
       }
+      const golden = CROP_IDS.filter((crop) => view.goldenSeeds[crop] > 0);
+      const [first] = golden;
+      seeds.hidden = storeList.hidden || first === undefined;
+      if (first === undefined) return;
+      const words = goldenSeedCard(view.goldenSeeds);
+      if (seeds.dataset["card"] !== words) Object.assign(seedPicture, { src: iconOf(`seeds-${first}`), alt: words });
+      seeds.dataset["card"] = words;
+      setText(seedCount, String(golden.reduce((sum, crop) => sum + view.goldenSeeds[crop], 0)));
     },
 
     /** Coins fly from the news into the purse. */

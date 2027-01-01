@@ -58,8 +58,8 @@ export function gearedFor(farm: Farm, day: number): Farm {
   return {
     ...farm,
     day,
-    // Skill points are counted from these. By the round of the first dig night a pair has beaten the mole that opens it.
-    book: { ...farm.book, nights: day - 1, ...(day >= DIG_NIGHT.fromDay && { firsts: { ...farm.book.firsts, [OPENED_BY.dig]: LONERS.mole.fromDay } }) },
+    // Skill points are counted from these. By the round of the first dig night or gold sack a pair has beaten the pest that opens it.
+    book: { ...farm.book, nights: day - 1, firsts: { ...farm.book.firsts, ...(day >= DIG_NIGHT.fromDay && { [OPENED_BY.dig]: LONERS.mole.fromDay }), ...(day >= LONERS.loaded.fromDay && { [OPENED_BY.loaded]: LONERS.harvester.fromDay }) } },
     order,
     random,
     money: farm.money + 25 * day,

@@ -2,7 +2,7 @@ import { beetleHp } from "./beetles";
 import { angleTo } from "./enemies";
 import { nextRandom } from "./random";
 import type { Beetle, Crow, EliteId, EntranceId, Farm, NightKind, Point, Spitter, Squad, SquadKind, Temper } from "./state";
-import { BAIT_LATE, BEETLE, ELITE_EVERY, LONERS, MOST_BEETLES, MOST_SPITTERS, QUEEN, SPITTER, SQUADS_FROM_DAY, SQUADS_PER_WAVE } from "./tuning";
+import { BAIT_LATE, BEETLE, ELITE_EVERY, LONERS, MOST_BEETLES, MOST_SPITTERS, QUEEN, SNATCH_LATE, SPITTER, SQUAD_WORTH, SQUADS_FROM_DAY, SQUADS_PER_WAVE } from "./tuning";
 
 /** The first day each squad can come: spitters from day 4, beetles from day 5. */
 const FROM_DAY: Readonly<Record<SquadKind, number>> = {
@@ -13,6 +13,7 @@ const FROM_DAY: Readonly<Record<SquadKind, number>> = {
   bait: BEETLE.fromDay,
   // The round before is the mole's own lesson, alone.
   tunnel: LONERS.mole.fromDay + 1,
+  snatch: LONERS.harvester.fromDay,
 };
 
 /**
@@ -60,6 +61,16 @@ function build(kind: SquadKind, ways: readonly EntranceId[], slugs: number, size
   if (kind === "screen") return [{ ...none, kind, from: first, slugs: take(shield, "shy") }, { ...none, kind, from: first, spitters, late: 3 }];
   if (kind === "bait") return [{ ...none, kind, from: first, beetles: 1 }, { ...none, kind, from: second, slugs: take(size === "full" ? 4 : escort, "bold"), late: BAIT_LATE }];
   return [{ ...none, kind, from: second, crows: Math.min(2, slugs) }];
+}
+
+/**
+ * Two harvester pests behind a screen of shy slugs. It is not drawn with the others: it is how two harvester pests come on a night
+ * that has two, see loners.ts.
+ */
+export function snatchFrom(from: EntranceId): readonly Squad[] {
+  const none = { kind: "snatch", from, slugs: [], beetles: 0, spitters: 0, crows: 0, late: 0 } as const;
+  const slugs = SQUAD_WORTH.snatch - 2 * LONERS.harvester.worth;
+  return [{ ...none, slugs: Array.from({ length: slugs }, () => "shy" as const) }, { ...none, loners: ["harvester", "harvester"], late: SNATCH_LATE }];
 }
 
 /** Which squads may come on `day`: a bait needs two ways in, a tunnel one more mole, and none may break the caps. */
