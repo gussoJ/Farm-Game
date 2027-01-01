@@ -7,6 +7,7 @@
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
 import { PLANNED, treeWith } from "../../shared/testWorld";
+import { LONERS } from "../../shared/tuning";
 import { type Brings, type NightResult, playNight } from "./headless";
 import type { SkillLevel } from "./options";
 import { buysFor } from "./skills";
@@ -15,6 +16,12 @@ const MANY = Number(process.env["BAND_FARMS"] ?? 0);
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
 const FARMS = MANY > 0 ? upTo(MANY) : [20, 173, 87, 131, 65];
+/**
+ * From round 18 harvester pests change every night, and those five no longer read what many do. These do, one thing aside: a pair with 30
+ * points in agility and strength loses 70 health on them, and 63 (give or take 8) on the 45 farms they were picked from; 78 without harvester pests.
+ */
+const LATE_FARMS = MANY > 0 ? upTo(MANY) : [4, 12, 19, 27, 38];
+const farmsOn = (day: number): readonly number[] => (day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
@@ -27,7 +34,7 @@ async function nightsOf(level: SkillLevel, few: readonly number[]): Promise<read
 /** Every night once for each pair of `brings`. */
 async function playedOn(days: readonly number[], level: SkillLevel, ...brings: readonly Brings[]): Promise<readonly NightResult[]> {
   const nights: NightResult[] = [];
-  for (const day of days) for (const seed of FARMS) for (const each of brings.length > 0 ? brings : [{}]) nights.push(await playNight(day, seed, level, each));
+  for (const day of days) for (const seed of farmsOn(day)) for (const each of brings.length > 0 ? brings : [{}]) nights.push(await playNight(day, seed, level, each));
   return nights;
 }
 
