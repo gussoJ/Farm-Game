@@ -23,7 +23,7 @@ export interface BenchCard {
   readonly warning: string | null;
   /** What making it changes, in plain words. */
   readonly gain: string;
-  /** The same in a few words, always in sight. Empty for walls, a first level and a finished weapon. */
+  /** The same in a few words, always in sight. For walls, how many the next go makes. Empty for a first level and a finished weapon. */
   readonly better: string;
 }
 
@@ -63,16 +63,16 @@ function wallsGain(view: View): string {
 
 function gainOf(view: View, recipe: Recipe): string {
   const { weapons, outfit } = view;
-  if (recipe === "wall") return `${wallsGain(view)}. Slugs have to chew through them. Crows fly over.`;
+  if (recipe === "wall") return `${wallsGain(view)}. Slugs have to chew through them. Crows fly over. The more walls a farm has, the fewer a pumpkin makes.`;
   if (weapons[recipe] === 0) return firstLevel(recipe);
   // The level that brings the pick says so, unless buying one of the two has made the choice already.
   const picks = weapons[recipe] + 1 === CHOICE_LEVEL && owedChoices({ weapons: { ...weapons, [recipe]: CHOICE_LEVEL }, outfit }).includes(recipe);
   return improvement(recipe, weapons[recipe], picks);
 }
 
-function betterOf({ weapons }: View, recipe: Recipe): string {
-  if (recipe === "wall") return "";
-  const level = weapons[recipe] + 1;
+function betterOf(view: View, recipe: Recipe): string {
+  if (recipe === "wall") return wallsGain(view);
+  const level = view.weapons[recipe] + 1;
   const words = betterWith(recipe, level);
   return words && `Level ${level} ${words}`;
 }
