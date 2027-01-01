@@ -39,7 +39,7 @@ const WEAK_POINTS: Readonly<Record<EnemyKind | EliteId | FlaggedKind, string>> =
   mole: "above ground, while it blinks",
   harvester: "bent over the crop it is taking",
   loaded: "none, it never stops",
-  bloated: "none, one good hit pops it",
+  bloated: "none, a few seeds pop it",
 };
 
 /** What a page still asks for, in its last line. */
@@ -52,7 +52,7 @@ function toFinish(beaten: number, skilled: number): string {
 /** What a gold sack and a bloated slug leave, for their pages. They are counted as a harvester and a slug, so theirs have no count and no stamp. */
 const FLAGGED: Readonly<Record<FlaggedKind, string>> = {
   loaded: "Drops 2 of the material you have least of",
-  bloated: "Popped early, it hurts only pests",
+  bloated: "Shot or kicked, its burst hurts only pests",
 };
 const isFlagged = (pest: EnemyKind | FlaggedKind): pest is FlaggedKind => pest in FLAGGED;
 
