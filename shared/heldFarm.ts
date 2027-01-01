@@ -30,14 +30,19 @@ export function moneyBy(round: number): number {
   return Math.max(0, money + (round - from) * A_ROUND);
 }
 
+/** What a farm that owns this much buys next in the plan's order, its first scarecrow turrets before the rest. Null while the next is not sold yet by `round`, and once it has them all. */
+export function nextInOrder(tech: Farm["tech"], round: number): TechId | null {
+  const order = [...Array.from({ length: FIRST_TURRETS }, (): TechId => "turret"), ...ORDER];
+  const next = order.find((id, index) => tech[id] <= order.slice(0, index).filter((each) => each === id).length);
+  return next && soldFrom(next) <= round ? next : null;
+}
+
 /** What the farm owns by `round`: the two scarecrow turrets it had, and what its money bought in the plan's order. */
 export function ownedBy(round: number): Farm["tech"] {
   let money = moneyBy(round);
   let tech: Farm["tech"] = { ...NO_TECH, turret: FIRST_TURRETS };
-  for (const id of ORDER) {
-    const price = nextPrice(id, tech[id]);
-    if (soldFrom(id) > round || price > money) break;
-    money -= price;
+  for (let id = nextInOrder(tech, round); id && nextPrice(id, tech[id]) <= money; id = nextInOrder(tech, round)) {
+    money -= nextPrice(id, tech[id]);
     tech = { ...tech, [id]: tech[id] + 1 };
   }
   return tech;
@@ -67,13 +72,13 @@ function depthOf(id: EntranceId, square: number): number {
 }
 
 /** The squares under these spots that can be built on and are not in `taken`, each once, in the spots' order. */
-function freeSquares(farm: Farm, spots: readonly Point[], taken: ReadonlySet<number>): readonly number[] {
+function freeSquares(farm: Pick<Farm, "land">, spots: readonly Point[], taken: ReadonlySet<number>): readonly number[] {
   const squares = spots.map(squareAt).filter((square): square is number => square !== null);
   return [...new Set(squares)].filter((square) => !taken.has(square) && isBuildableGround(square, false, BUILD_CLEARANCE, farm.land));
 }
 
 /** Where turrets can stand by a way in: every free square 3 to 6 m inside it, nearest the gap first and the middle before the sides. */
-function postsBy(farm: Farm, id: EntranceId, taken: ReadonlySet<number>): readonly number[] {
+export function postsBy(farm: Pick<Farm, "land">, id: EntranceId, taken: ReadonlySet<number>): readonly number[] {
   const aside = Array.from({ length: 2 * POSTS.aside + 1 }, (_, index) => Math.ceil(index / 2) * (index % 2 === 0 ? 1 : -1) * TILE_SIZE);
   const rows = Array.from({ length: Math.ceil((POSTS.farthest - POSTS.nearest) / (TILE_SIZE / 2)) + 1 }, (_, row) => POSTS.nearest + (row * TILE_SIZE) / 2);
   const free = freeSquares(farm, rows.flatMap((inside) => aside.map((across) => insideOf(id, inside, across))), taken);
@@ -111,7 +116,7 @@ function reachOf(square: number, crops: readonly (Point & { readonly plot: strin
 }
 
 /** Squares for this many rattles, each where it reaches most that no rattle before it reaches: whole plots first, then crops. */
-function rattleSquares(farm: Farm, count: number, taken: ReadonlySet<number>): readonly number[] {
+export function rattleSquares(farm: Pick<Farm, "land" | "tiles">, count: number, taken: ReadonlySet<number>): readonly number[] {
   const free = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => !taken.has(square) && isBuildableGround(square, false, BUILD_CLEARANCE, farm.land));
   let crops = farm.tiles.flatMap(({ crop }, tile) => (crop ? [{ ...tileCenter(tile), plot: plotOf(tile)?.id ?? "" }] : []));
   const chosen: number[] = [];

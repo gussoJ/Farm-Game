@@ -131,7 +131,7 @@ export interface Brings {
   readonly skills?: Farm["skills"];
   /** Each one's level of the Pink Wobbler, which they swing at what comes close. */
   readonly toys?: readonly [number, number];
-  /** What the farm owns that stands by itself: its turrets, moved to tonight's ways in before the pair takes over. Left out, none stands. */
+  /** What the farm owns that stands by itself: its turrets, moved to tonight's ways in before the pair takes over. Left out, it has none. */
   readonly turrets?: Farm["tech"];
 }
 
@@ -143,7 +143,8 @@ export function nightWorld(day: number, seed: number, { skills = NO_POINTS, toys
   const geared = { ...withToys(gearedFor(newFarm(seed), day), ...toys), skills };
   const [tonight, random] = planNight(geared);
   const dusk = { ...geared, tonight, random, phase: "dusk" as const, secondsLeft: DUSK_LEFT };
-  const farm = turrets ? withTurrets(dusk, turrets) : dusk;
+  // Owned and not standing, it would spend the dusk setting them down, which these hands cannot, and put up no wall.
+  const farm = turrets ? withTurrets(dusk, turrets) : { ...dusk, tech: { ...dusk.tech, turret: 0 } };
   const players = [newPlayer(0, "Ann", bodyOfSeat(farm, 0)), newPlayer(1, "Bob", bodyOfSeat(farm, 1))].map((each) => ({ ...each, lag: LAG_TICKS, lagWanted: LAG_TICKS }));
   return withSpecials({ farm, players, shots: [], events: [] });
 }

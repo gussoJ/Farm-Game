@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
 import type { Phase } from "../../shared/state";
-import { dayJob, type Job, shop, shopForSelf } from "./day";
+import { dayJob, type Job, shop, shopForSelf, shopForTurrets } from "./day";
 import { type Eyes, watch } from "./eyes";
 import { createHands, type Hands, sleep } from "./hands";
 import { duskJob, nightJob, waitSpot } from "./night";
@@ -19,6 +19,8 @@ const ROLL_STAMINA = 30;
 /** How long the morning's sign may take to come up, and to finish drawing once it has, in ms. */
 const SIGN_UP_MS = 5000;
 const SIGN_SETTLES_MS = 1300;
+/** How long the farm may take to hear that a player is ready, in ms. */
+const READY_HEARD_MS = 10_000;
 const SIGNS = "#news.shown, #signs > .shown, #alarm:not(.unseen)";
 /** Headless Chrome reads back its own frames and warns about it. Real browsers don't. */
 const HEADLESS_NOISE = "GPU stall due to ReadPixels";
@@ -94,7 +96,8 @@ async function play(who: Player, options: Options): Promise<void> {
       if (phase === "night") nights += 1;
       if (view.phase === "dusk") walls.clear();
       if (view.phase === "dusk") notes.dayEnds(view, bought);
-      process.stdout.write(`${who.name}: day ${view.day} ${view.phase}, money ${view.money}, health ${me.hp}\n`);
+      const standing = view.structures.filter(({ kind }) => kind === "turret").length;
+      process.stdout.write(`${who.name}: day ${view.day} ${view.phase}, money ${view.money}, health ${me.hp}, turrets standing ${standing}\n`);
       phase = view.phase;
       await hands.stop();
     }
@@ -211,11 +214,14 @@ async function morning(who: Player, { pictureEvery, points, out }: Options): Pro
   const skills = points > 0 ? await spendPoints(who.page, view) : [];
   // One shopper is enough for the farm: two would spend its shared money twice on the same thing. Gear is each player's own.
   const forFarm = who.name === "ann" ? await shop(who.page, view) : null;
+  const turrets = who.name === "ann" ? await shopForTurrets(who.page, who.eyes.view) : null;
   const forSelf = await shopForSelf(who.page, who.name === "ann" ? "blueprint" : "wear");
-  const bought = [forFarm, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
+  const bought = [forFarm, turrets, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
   if (bought) await sleep(400);
   await ready.click();
-  await sleep(500);
+  // Until the farm has heard it: on a slow machine the loop came back first and shopped a second time, in a shop that closed meanwhile.
+  const until = Date.now() + READY_HEARD_MS;
+  while (who.eyes.view()?.phase === "morning" && !who.eyes.me()?.ready && Date.now() < until) await sleep(LOOK_MS);
   return bought;
 }
 
