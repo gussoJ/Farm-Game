@@ -7,7 +7,7 @@ import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } fr
 import { isTyping } from "../input";
 import { createBook } from "./book";
 import { type BookTab, PAGE_FIRSTS } from "./bookPages";
-import { coins, CROP_NAMES, TECH_NAMES } from "../names";
+import { coins, CROP_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
@@ -19,7 +19,7 @@ import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
 import { createOrderLines } from "./orderCard";
 import { customerOrder } from "./orderChoice";
-import { PICTURES, upgradeFor } from "./shop";
+import { PICTURES, type Upgrade, upgradeFor } from "./shop";
 import { clockText } from "./sky";
 import { createTabs } from "./tabs";
 import { tipsPage } from "./tipsPage";
@@ -76,27 +76,31 @@ export const SEED_SHELVES: readonly { readonly name: string; readonly label: str
   ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => ({ name: `seeds-${guard}`, label: `${guard} seeds`, price: DEFENSES[guard].seedPrice })),
 ];
 
-function shelf(name: string, label: string, price: number): HTMLElement {
+/** What the shop sells right now, each at what the next one costs. The can and the stove the farm has are left out, and kinds not sold yet. */
+export function pricesToday(view: View): readonly ({ readonly tech: TechId } & Pick<Upgrade, "price" | "also">)[] {
+  const rows = (Object.keys(TECH) as TechId[]).map((tech) => ({ tech, ...upgradeFor(view, tech) }));
+  return rows.filter(({ isFull, isSold }) => !isFull && isSold).map(({ tech, price, also }) => ({ tech, price, also }));
+}
+
+function shelf(name: string, label: string, price: number, also: Upgrade["also"] = null): HTMLElement {
   const line = document.createElement("li");
   const cost = document.createElement("strong");
   setText(cost, coins(price));
+  if (also) cost.append(" + ", String(also.count), " ", MATERIAL_NAMES[also.material]);
   line.append(icon(name), label, cost);
   return line;
 }
 
-/** What the shop sells right now, each at what the next one costs. The can and the stove the farm has are left out, and kinds not sold yet. */
 function createShelves(list: HTMLElement) {
   const draw = onChange<string>((json) => {
-    const sold = JSON.parse(json) as readonly (readonly [tech: TechId, price: number])[];
+    const sold = JSON.parse(json) as ReturnType<typeof pricesToday>;
     list.replaceChildren(
       ...SEED_SHELVES.map(({ name, label, price }) => shelf(name, label, price)),
-      ...sold.map(([tech, price]) => shelf(PICTURES[tech], TECH_NAMES[tech], price)),
+      ...sold.map(({ tech, price, also }) => shelf(PICTURES[tech], TECH_NAMES[tech], price, also)),
     );
   });
-  const techs = Object.keys(TECH) as TechId[];
   return (view: View): void => {
-    const rows = techs.map((tech) => ({ tech, ...upgradeFor(view, tech) })).filter(({ isFull, isSold }) => !isFull && isSold);
-    draw(JSON.stringify(rows.map(({ tech, price }) => [tech, price])));
+    draw(JSON.stringify(pricesToday(view)));
   };
 }
 
