@@ -227,4 +227,9 @@ Phase 16 was built on 2026-12-29 and 30 by two lines of builders side by side, j
 * **The dropped weapon** is the "Pink Wobbler", id `wobbler`; a swing uses the trigger's message. **Rare things:** all eleven on both bodies, each with an icon of its own drawn by the icon tool (the owner allowed it on 2026-12-30); the crate goes to the nearest player at dawn.
 * **Saved inside version 8:** the trees, the Wobbler's level and the found things for each seat, a wall's or trap's own most (`most`), a pot's speed, damaged walls in stock (`chipped`).
 * **Dodges** were corrected on the player's own screen in almost every dodge since phase 21 or before (the server dated a move from rest one tick early); mended in the client's prediction.
-
+* **After the critic** (2026-12-31, `b16-fix` and `b16-polish`; the rules did not change):
+  * The checks had named a player who was pulled back to where a key was pressed. It was mostly a false alarm of the play script, which took turning round for it; points have nothing to do with it. One real fault, older than this phase, was behind the rest: after the server stood still for a moment, the client went on dating its moves by the old clock and every later turn waited. It sets its clock anew now.
+  * The morning after a find has a line for it. Its finder's opens the mirror, which the morning's book carries as a second page; the partner reads who found it. Two finds by one player in one night: the line names the first, and both are in the mirror.
+  * Health is said in hits too: "Two lunges in a row still put you down."
+  * After a night somebody went down, the Skills line ends with what a point taken back costs.
+  * The partner's tree is said of them, not of you; the colors of a piece that has its own are hidden; whoever rebuilt reads it as well.
