@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { applyAction, interactionFor } from "./actions";
-import { placeFinds } from "./finds";
 import { isAloft, landingSpot } from "./mushrooms";
 import { parseClientMessage } from "./protocol";
 import { diff, viewOf } from "./snapshot";
@@ -185,18 +184,20 @@ describe("eating one that is carried", () => {
   });
 });
 
-test("what was thrown and what is carried outlast dusk and dawn, though the morning's own finds do not", () => {
+test("what was thrown outlasts dusk, for the night, but not dawn, so a pair cannot pile them up; what is carried outlasts both", () => {
   const mine = LANDED;
   const day = testWorld({ farm: { ...withPocket(1, 2), secondsLeft: TICK / 2, finds: [mine, { ...MUSHROOM, id: 10, kind: "branch", x: 5 }] }, one: AWAY, two: AWAY });
 
   const dusk = stepWorld(day, TICK);
-  const morning = placeFinds(dusk.farm);
+  const morning = stepWorld({ ...dusk, farm: { ...dusk.farm, ...QUIET_NIGHT, secondsLeft: TICK / 2 } }, TICK);
 
   expect(dusk.farm.phase).toBe("dusk");
   expect(dusk.farm.finds).toEqual([mine]);
   expect(pockets(dusk)).toEqual([1, 2]);
-  expect(morning.finds[0]).toEqual(mine);
-  expect(morning.finds.length).toBeGreaterThan(FINDS.least);
+  expect(morning.farm.phase).toBe("morning");
+  expect(morning.farm.finds.some(({ lands }) => lands !== undefined)).toBe(false);
+  expect(morning.farm.finds.length).toBeGreaterThanOrEqual(FINDS.least);
+  expect(pockets(morning)).toEqual([1, 2]);
 });
 
 test("both seats are told what each carries, each from their own side", () => {
