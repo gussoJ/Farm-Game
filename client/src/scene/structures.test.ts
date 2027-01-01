@@ -98,6 +98,21 @@ test("a turret that was stopped hangs forward under the slime for as long as the
   expect(goo).toEqual([]);
 });
 
+test("a turret already stopped when this player joins hangs until the rules let it go, and one only between two shots stands", () => {
+  const leanOf = (cooldown: number, seconds: number): number => {
+    const structures = createStructures(models, quiet);
+    const turrets = made("bolt", 1, 0).map((each) => ({ ...each, cooldown }));
+    for (let passed = 0; passed < seconds; passed += 0.05) structures.update(turrets, [], 0, 0.05);
+    const at = new Matrix4();
+    poolsIn(structures.group).find(({ geometry }) => geometry.name === "TurretBolt")?.getMatrixAt(0, at);
+    return new Vector3(0, 1, 0).transformDirection(at).angleTo(new Vector3(0, 1, 0));
+  };
+
+  expect(leanOf(2.8, 1)).toBeGreaterThan(0.25);
+  expect(leanOf(2.8, 4)).toBeLessThan(0.05);
+  expect(leanOf(1.2, 1)).toBeLessThan(0.05);
+});
+
 test("a rattle that claps whirls round its post, twice and quickly, and comes to rest pointing at the crow it turned", () => {
   const structures = createStructures(models, quiet);
   const turrets = made("rattle", 1, 0);

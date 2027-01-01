@@ -121,8 +121,8 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
       else home = facing = angle;
     },
     /** A glob or a beetle stopped it: it hangs until the rules let it fire again, under the glob's slime if it was one. */
-    jam(byGlob = true): void {
-      stopped = STOPPED.seconds;
+    jam(byGlob = true, seconds: number = STOPPED.seconds): void {
+      stopped = seconds;
       slimed = byGlob;
     },
     /** Puts the end of the gun into `target`, and returns where it points. */

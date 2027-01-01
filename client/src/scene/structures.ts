@@ -2,7 +2,7 @@ import { type BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMe
 import { squareCenter } from "../../../shared/field";
 import { fullHp, type Point, type Structure } from "../../../shared/state";
 import { FIELD_COLUMNS, FIELD_ROWS, GRID, TILE_SIZE } from "../../../shared/tuning";
-import { makeOf } from "../../../shared/turrets";
+import { makeOf, TURRET_GUNS } from "../../../shared/turrets";
 import type { Models } from "../art/models";
 import { toonMaterial } from "../art/toon";
 import { popScale } from "./effects/feel";
@@ -137,6 +137,8 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
         ...{ state, at, hp: state.hp, age: isFirst ? 9 : 0, shudder: 0, turn: 0, leaving: null, spray: 0, spun: state.id },
         turret: state.kind === "turret" ? createTurret(at, state.id, makeOf(state)) : null,
       });
+      // Waiting longer than between two shots, it was stopped before this player came, and no event will say so.
+      if (isFirst && state.cooldown > TURRET_GUNS[makeOf(state)].cooldown) things.get(state.square)?.turret?.jam(false, state.cooldown);
     }
     joins = wallJoins(structures);
     columns = new Set(structures.map(({ square }) => square).filter((square) => isColumn(square, joins)));
