@@ -242,7 +242,7 @@ function fromV8(old: FarmV8): FarmV9 {
  * `seatFarm` and `newFarm` in state.ts.
  */
 function fromV9(old: FarmV9): Farm {
-  return { ...old, ...PHASE_8_START, version: 10 };
+  return { ...old, ...PHASE_8_START, version: 10, second: { ...old.second, pocket: PHASE_8_START.pocket } };
 }
 
 /** Nobody has found the Pink Wobbler yet. */

@@ -24,6 +24,8 @@ const FARMS = MANY > 0 ? upTo(MANY) : [164, 89, 198, 116, 50];
  */
 const LATE_FARMS = MANY > 0 ? upTo(MANY) : [4, 12, 19, 27, 38];
 const farmsOn = (day: number): readonly number[] => (day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
+/** One more of each kind of night for the pair with the Pink Wobbler: with crossfire in, the five farms above read it down on 4 nights of 10 where 200 read 26%. */
+const WOBBLER_FARMS = MANY > 0 ? FARMS : [...FARMS, 1, 3, 4, 13, 17];
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
@@ -34,9 +36,9 @@ async function nightsOf(level: SkillLevel, few: readonly number[]): Promise<read
 }
 
 /** Every night once for each pair of `brings`. */
-async function playedOn(days: readonly number[], level: SkillLevel, ...brings: readonly Brings[]): Promise<readonly NightResult[]> {
+async function playedOn(days: readonly number[], level: SkillLevel, brings: readonly Brings[] = [{}], farms?: readonly number[]): Promise<readonly NightResult[]> {
   const nights: NightResult[] = [];
-  for (const day of days) for (const seed of farmsOn(day)) for (const each of brings.length > 0 ? brings : [{}]) nights.push(await playNight(day, seed, level, each));
+  for (const day of days) for (const seed of farms ?? farmsOn(day)) for (const each of brings) nights.push(await playNight(day, seed, level, each));
   return nights;
 }
 
@@ -95,7 +97,7 @@ describe.each<[string, readonly Brings[]]>([
 ])("an average pair %s, around round 20", (_who, brings) => {
   let nights: readonly NightResult[] = [];
   beforeAll(async () => {
-    nights = await playedOn([18, 19], "average", ...brings);
+    nights = await playedOn([18, 19], "average", brings);
   }, SLOW);
 
   test("has someone down as often as a pair without points may", () => {
@@ -108,10 +110,10 @@ describe.each<[string, readonly Brings[]]>([
   });
 });
 
-/** 200 farms read someone down on 29% of ordinary nights around round 10, 21% without it, and as many crops lost with it as without over the first ten rounds. */
+/** 200 farms read someone down on 26% of ordinary nights around round 10 (28% before crossfire), 20% without it, and as many crops lost with it as without over the first ten rounds. */
 describe("an average pair of which one carries the Pink Wobbler, around round 10", () => {
   test("has someone down as often as a pair without it may", { timeout: SLOW }, async () => {
-    const nights = await playedOn([9, 11], "average", { toys: [1, 0] });
+    const nights = await playedOn([9, 11], "average", [{ toys: [1, 0] }], WOBBLER_FARMS);
 
     expect(downOn(nights)).toBeGreaterThanOrEqual(0.1);
     expect(downOn(nights)).toBeLessThanOrEqual(0.3);

@@ -24,6 +24,7 @@ import { createPain } from "./scene/effects/feel";
 import { phase2EventOf, phase2Of } from "./scene/phase2";
 import { beetleRadius } from "../../shared/beetles";
 import { isUp } from "../../shared/moles";
+import { hasRoom } from "../../shared/mushrooms";
 import type { Actor, EventSource, GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
@@ -457,6 +458,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       phase2: phase2Of(view, spotOf),
       thorns: view.thorns,
       finds: view.finds,
+      hasRoom: self.hp > 0 && hasRoom(view),
       compost: view.compost,
       van: vanTimes(view),
       stoves: view.stoves,

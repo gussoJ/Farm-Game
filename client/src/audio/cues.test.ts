@@ -33,6 +33,15 @@ test("a shoulder in a slug's side is a soft thump and no hit", () => {
   expect(names({ ...shove, damage: 8 })).toEqual(["hit"]);
 });
 
+test("crossfire has a mark of its own on top of the hit, as loud for the partner's half as for one's own", () => {
+  const hit = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 9, poise: 18, weak: false, armored: false, angle: 0, x: 0, z: 0, crossed: true } as const;
+  const gainOf = (slot: 0 | 1) => cuesFor({ ...hit, slot }, ears).find(({ name }) => name === "crossed")?.gain;
+
+  expect(names(hit)).toEqual(["hit", "crossed"]);
+  expect(names({ ...hit, crossed: undefined })).toEqual(["hit"]);
+  expect(gainOf(1)).toBe(gainOf(0));
+});
+
 test("the partner's actions come from where the partner is, and never match your own", () => {
   const far = first({ type: "empty", slot: 1 });
   const close = first({ type: "empty", slot: 1 }, { ...ears, partner: ears.self });

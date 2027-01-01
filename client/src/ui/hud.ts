@@ -29,6 +29,7 @@ import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointe
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
+import { createPocket } from "./pocket";
 import { createPurse } from "./purse";
 import { goldenOf } from "../recipe";
 import { createRecipePicker } from "./recipePicker";
@@ -266,15 +267,19 @@ function createStamina(signal: AbortSignal) {
 function createBottom(options: Options) {
   const drawHealth = createBar("#health");
   const drawStamina = createStamina(options.signal);
+  const drawPocket = createPocket();
   const drawTray = createTray(options);
   const hud = element("#hud", HTMLElement);
   const health = element("#health", HTMLElement);
+  const drawLong = onChange<number>((long) => { element("#body", HTMLElement).style.setProperty("--life", String(long)); });
   return (state: HudState): void => {
     const most = bodyIn(state.view);
     drawHealth(state.self.hp, most.hp);
+    drawLong(meterOf(state.self.hp, most.hp, PLAYER_MAX_HP).long);
     health.classList.toggle("stand", standsReady(state.view, state.self.slot));
     hud.classList.toggle("hurting", isLow(state.self.hp, most.hp));
     drawStamina(state.self, most.stamina);
+    drawPocket(state.view.pocket);
     drawTray(state);
   };
 }

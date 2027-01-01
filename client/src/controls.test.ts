@@ -144,6 +144,22 @@ describe("on the farm", () => {
     expect(send).toHaveBeenCalledExactlyOnceWith({ type: "ping", x: self.x, z: self.z });
   });
 
+  test("G throws a mushroom the way the player points, once a press, and does nothing with none", () => {
+    const { keys, send, frame, point, self } = play({}, { pocket: 1 });
+    point({ x: self.x, z: self.z + 5 });
+    frame();
+    send.mockClear();
+    keys.press("KeyG");
+    frame();
+    frame();
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: "toss", angle: Math.PI / 2, distance: 5 });
+
+    const none = play();
+    none.keys.press("KeyG");
+    none.frame();
+    expect(none.send).not.toHaveBeenCalled();
+  });
+
   test("at the workbench E makes what is on offer, and Q looks at the next thing", () => {
     const { keys, send, frame } = play({ x: WORKBENCH.x, z: WORKBENCH.z + 1 }, { ...armed, crops: { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 }, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 } });
     expect(frame()).toMatchObject({ craft: "crossbow", target: { kind: "craft" }, prompt: { text: "Make a Carrot Crossbow for 4 carrots" } });

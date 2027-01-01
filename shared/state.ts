@@ -187,6 +187,8 @@ export interface Find extends Point {
   readonly id: number;
   readonly kind: FindKind | DropKind;
   readonly crop: CropId;
+  /** A mushroom somebody threw, and the phase's `secondsLeft` when it comes down. Left out: it grew, fell or was lost here. See mushrooms.ts. */
+  readonly lands?: number;
 }
 
 /** A player holding E over the field, picking one ripe crop after another. */
@@ -231,6 +233,8 @@ export interface Afflicted {
   readonly marked?: Wound;
   /** A sticky shell by `by` clings to it and bursts at `until`. */
   readonly sticky?: Wound;
+  /** The weapon a player hit it with last. Another one while `farm.secondsLeft` is still at `until` or above is crossfire. */
+  readonly hitWith?: { readonly weapon: Weapon; readonly until: number };
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -608,6 +612,8 @@ export interface Farm {
   readonly weapons: WeaponLevels;
   /** The rare things to wear that the first seat found, for that seat alone. Left out means none yet. */
   readonly found?: readonly RareId[];
+  /** Mushrooms the first seat carries, from 0 to MUSHROOMS.most. */
+  readonly pocket: number;
   /** The second seat's own. Kept by seat, so whoever sits there next has it. */
   readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
@@ -727,6 +733,8 @@ export interface Player extends Point {
 
 /** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
 export interface Gun {
+  /** The player's weapon it is, for crossfire. Left out: a turret, a plant or a shove, which take no part in it. */
+  readonly weapon?: Weapon;
   readonly damage: number;
   /** Seconds between shots. */
   readonly cooldown: number;
@@ -837,8 +845,12 @@ export type GameEvent =
   | ({ readonly type: "pricked"; readonly id: number } & Point)
   /** A puffball burst. */
   | ({ readonly type: "puffed"; readonly tile: number } & Point)
-  /** Someone took a find: picked up a branch, ate mushrooms or opened a crate. */
+  /** Someone took a find: picked up a branch, ate mushrooms, from the ground or from a pocket, or opened a crate. */
   | ({ readonly type: "found"; readonly slot: Slot; readonly kind: FindKind } & Point)
+  /** A mushroom went into somebody's pocket instead: taken along, or a thrown one walked over. */
+  | ({ readonly type: "pocketed"; readonly slot: Slot } & Point)
+  /** Somebody threw one from here, and it comes down at `to` MUSHROOMS.seconds later. */
+  | ({ readonly type: "tossed"; readonly slot: Slot; readonly to: Point } & Point)
   | { readonly type: "chopped"; readonly slot: Slot; readonly dish: DishId }
   /** A dish went on a stove, or came off it. */
   | { readonly type: "cooking" | "taken"; readonly slot: Slot; readonly stove: number; readonly dish: DishId }
@@ -898,6 +910,8 @@ export type GameEvent =
       readonly armored: boolean;
       /** It went whole through armor that stops other shots: pieces of shell fly. */
       readonly through?: boolean;
+      /** The second of two different weapons inside CROSSFIRE.seconds: it took double poise. */
+      readonly crossed?: boolean;
       /** Where a Brawler's kick threw it. */
       readonly to?: Point;
     } & Point)
@@ -1078,6 +1092,7 @@ export const PHASE_8_START = {
   moles: [],
   harvesters: [],
   goldenSeeds: NO_CROPS,
+  pocket: 0,
 } as const satisfies Partial<Farm>;
 /** Nothing bought with money yet. */
 export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };
@@ -1120,7 +1135,7 @@ function unfoundFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [] },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [], pocket: 0 },
     tech: NO_TECH,
     walls: 0,
     structures: [],
@@ -1220,22 +1235,24 @@ export interface Kit {
   readonly outfit: Outfit;
   /** Rare things to wear, in the order they were found. Left out means none yet. */
   readonly found?: readonly RareId[];
+  /** Mushrooms carried. Left out means none. */
+  readonly pocket?: number;
 }
 
-type Seated = Omit<Kit, "bigCan"> & Pick<Farm, "tech" | "second" | "skills">;
+type Seated = Omit<Kit, "bigCan" | "pocket"> & Pick<Farm, "pocket" | "tech" | "second" | "skills">;
 
 /**
- * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `tech.bigCan` and the first of `skills` are that seat's. For the
+ * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `pocket`, `tech.bigCan` and the first of `skills` are that seat's. For the
  * second seat the two kits and the two trees change places, so the same call turns a changed farm back. Only the inner objects move,
  * so comparing them by identity still works; `second` and `skills` themselves are new each time.
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, outfit, tech, found, second, skills } = farm;
+  const { weapons, byproducts, outfit, tech, found, pocket, second, skills } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
-  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit, found };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, found: second.found, tech: swapped, second: kit, skills: [skills[1], skills[0]] };
+  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit, found, pocket };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, found: second.found, pocket: second.pocket ?? 0, tech: swapped, second: kit, skills: [skills[1], skills[0]] };
 }
 
 /** The body of the player in this seat, on a farm turned to nobody. */

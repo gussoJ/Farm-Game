@@ -1,4 +1,5 @@
 // Things that lie about by day: placed at dawn, gone by dusk.
+import { isThrown } from "./mushrooms";
 import { nextRandom } from "./random";
 import { type CropId, distance, type Farm, type Find, type FindKind, type Point } from "./state";
 import { BUILD_CLEARANCE, FINDS, KITCHEN_REACH, NOTICE_BOARD } from "./tuning";
@@ -68,11 +69,11 @@ function placeOne(farm: Pick<Farm, "structures" | "thorns">, placed: Placed): Pl
   return { finds: [...placed.finds, find], random: after.random, nextId: placed.nextId + 1 };
 }
 
-/** This morning's finds. Takes random numbers and ids. */
+/** This morning's finds, beside the mushrooms somebody threw and left. Takes random numbers and ids. */
 export function placeFinds(farm: Farm): Placed {
   const [countRoll, start] = roll(farm);
   const count = FINDS.least + Math.floor(countRoll * (FINDS.most - FINDS.least + 1));
-  return Array.from({ length: count }).reduce<Placed>((placed) => placeOne(farm, placed), { finds: [], random: start.random, nextId: farm.nextId });
+  return Array.from({ length: count }).reduce<Placed>((placed) => placeOne(farm, placed), { finds: farm.finds.filter(isThrown), random: start.random, nextId: farm.nextId });
 }
 
 /** One find on top of those already lying about: what a good night pays. */

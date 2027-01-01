@@ -90,7 +90,7 @@ export function gunOf(weapon: Weapon, farm: Arsenal): Gun | null {
   const less = weapon in ticksLess ? ticksLess[weapon as CraftedWeapon] : 0;
   const { light, heavy, ...where } = damage;
   const shares = { always: isHeavy(weapon) ? heavy : light, ...where };
-  return { ...gun, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, shares, staggered, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
+  return { ...gun, weapon, cooldown: gun.cooldown - less / TICK_HZ, poise: (gun.poise ?? 0) * poise, weak, shares, staggered, ...(knacks.spotter && { spots: true }), ...(knacks.followThrough && { follows: true }) };
 }
 
 /** The same in anyone's hands. */

@@ -4,8 +4,9 @@ import { isReady, isThirsty, tileAt, tileCenter } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, distance, type MoveInput, nearest, type Player, type Point, type Tool, total } from "../../../shared/state";
 import { COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, KITCHEN, SHOOTER, SOIL, TILE_SIZE, WELL } from "../../../shared/tuning";
+import { hasRoom, isHungry } from "../../../shared/mushrooms";
 import { AMMO } from "../../../shared/weapons";
-import { wouldWork } from "../net/farmClient";
+import { worldOf, wouldWork } from "../net/farmClient";
 import { wayOut } from "./danger";
 
 /** How far from its partner the bot farms, in meters. */
@@ -74,7 +75,7 @@ function spareByproducts({ byproducts, weapons }: View): number {
 /** Picks up a find nearby, or turns spare byproducts into compost when there is none to use. */
 function spare(view: View, self: Player, near: Point): Intent | null {
   if (view.phase !== "day") return null;
-  const find = nearest(self, view.finds.filter((each) => distance(each, near) <= WORK_RADIUS));
+  const find = nearest(self, view.finds.filter((each) => distance(each, near) <= WORK_RADIUS && (each.kind !== "mushrooms" || hasRoom(view))));
   if (find) return { kind: "go", to: find, then: PRESS };
   if (view.compost > 0 || spareByproducts(view) < COMPOST.byproducts) return null;
   return { kind: "go", to: COMPOST_HEAP, then: PRESS };
@@ -127,6 +128,7 @@ export function decide(view: View, self: Player, partner: Player | undefined, di
   const way = wayOut(view, self);
   if (way) return { kind: "dodge", way, roll: dice < ROLL_CHANCE };
   if (partner?.hp === 0) return { kind: "revive", partner };
+  if (isHungry(worldOf(view).farm, self)) return { kind: "go", to: self, then: PRESS };
   const job = fight(view, self) ?? kitchen(view, self, partner) ?? farm(view, self, partner, partnerSowed);
   if (job) return job;
   // Standing by a partner who cooks only gets in the way.

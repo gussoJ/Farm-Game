@@ -29,6 +29,7 @@ import {
   KITCHEN,
   MOST_BEETLES,
   MOST_SPITTERS,
+  MUSHROOMS,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   SKILLS,
@@ -240,6 +241,7 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "owns too much": farm.tech.bigCan <= TECH.bigCan.limit && farm.tech.quickStove <= TECH.quickStove.limit && farm.second.bigCan <= TECH.bigCan.limit,
     "a weapon is too good": [...Object.values(farm.weapons), ...Object.values(farm.second.weapons)].every((level) => level <= CROSSBOW.levels.length),
     "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
+    "a pocket is too full": [farm.pocket, farm.second.pocket ?? 0].every((count) => count <= MUSHROOMS.most) && farm.pocket >= 0,
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "something that is no turret has a make": farm.structures.every((each) => each.make === undefined || each.kind === "turret"),
@@ -389,6 +391,7 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
   const trees = createDice(seed * 15_485_863);
   // Their own stream too, so the farms without them play out as they always did.
   const makes = createDice(seed * 32_452_843);
+  const tosses = createDice(seed * 49_979_687);
   if (hasMakes) world = { ...world, farm: { ...world.farm, tech: { ...world.farm.tech, ...OWNED_MAKES } } };
   if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
   /** What a client says of a move or dodge on top: Shift, and when it began. */
@@ -417,6 +420,7 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
+      if (tosses.chance(0.01)) said.push({ type: "toss", angle: tosses.value() * 6 - 3, distance: tosses.value() * 6 }, nonsense(tosses, ["toss"]));
       if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
       if (hasMakes && makes.chance(0.1)) said.push({ type: "place", item: makes.pick(MAKE_ITEMS), square: squareAt({ x: player.x + makes.value() * 5 - 2.5, z: player.z + makes.value() * 5 - 2.5 }) ?? 0 });
       if (hasMakes && makes.chance(0.02)) said.push({ type: "buyTech", tech: makes.pick(MAKE_ITEMS) });
@@ -473,6 +477,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
     swung: true, rareDropped: true, rareFound: true, rattled: true, goldenSeed: true, sackBurst: true,
     surfaced: true, gnawed: true, burrowed: true,
+    pocketed: true, tossed: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.

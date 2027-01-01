@@ -324,6 +324,20 @@ export const FINDS = {
   /** Mushrooms grow this close inside the fence, in meters. */
   fenceGap: 1.2,
 } as const;
+/** Mushrooms taken along instead of eaten, and thrown to the partner. What one heals is FINDS.heal, wherever it is eaten. */
+export const MUSHROOMS = {
+  /** Most one player carries. */
+  most: 2,
+  /** How far a throw goes, in meters. It comes down where the player points if that is nearer, but never closer than `least`, at the thrower's own feet. */
+  meters: 4,
+  least: 1.5,
+  /** Where it cannot come down there, it comes down this much shorter, and again, in meters. */
+  shorter: 0.25,
+  /** Seconds it is in the air, when nobody can have it yet. */
+  seconds: 0.5,
+  /** How close a player's middle must come to a thrown one to have it, in meters. */
+  reach: 0.9,
+} as const;
 
 // --- Cooking ---
 /** `needs`: crops per dish. `price`: what the van pays at the full rate. */
@@ -742,6 +756,13 @@ export const POISE = {
   stagger: 1.8,
   /** Damage a staggered enemy takes, as a multiple. */
   staggeredDamage: 1.5,
+} as const;
+/** A second, different weapon on the same pest: that hit takes more poise. Never more damage. */
+export const CROSSFIRE = {
+  /** Seconds after one weapon's hit within which another weapon's counts. */
+  seconds: 1,
+  /** Poise the second weapon's hit takes, as a multiple. */
+  poise: 2,
 } as const;
 /** Damage on a weak point, as a multiple. */
 export const WEAK_DAMAGE = 2;
