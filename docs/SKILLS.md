@@ -9,7 +9,7 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 * **Four branches:** agility, strength, aim, craft. A branch holds **20 points:** three **ranks** of four steps (1 point a step) and four **knacks** (2 points each). The tree holds 80.
 * A **rank** is a plain number that grows, the soulslike part the owner asked for by name. A **knack** changes what a player can do. A knack opens when the seat has already spent 3, 7, 11 or 15 points in its branch.
 * **A build** is what the points add up to. 8 points in a branch make the farmer **lean** that way; 14 make them **devoted** to it (section 4). 8 points in each of two branches make a **hybrid** (section 5). Leaning and devotion give a buff and take something; a hybrid only gives.
-* **Pace** (`docs/PHASE16.md`, section 1): about 8 points on round 5, 17 on round 10, 24 on round 15, 31 on round 20, 61 on round 50. So a first lean comes at about round 5, a first devotion at about round 9, a hybrid at about round 10, two devotions at about round 18, and a pair at home alone fills the tree at about round 75, sooner with what other places pay; points past 80 buy nothing. The points other places pay go into the same four branches.
+* **Pace** (`docs/PHASE16.md`, section 1): about 8 points on round 5, 17 on round 10, 24 on round 15, 31 on round 20 (29 until phase 8's two pests are in the game), 61 on round 50. So a first lean comes at about round 5, a first devotion at about round 9, a hybrid at about round 10, two devotions at about round 18, and a pair at home alone fills the tree at about round 75, sooner with what other places pay; points past 80 buy nothing. The points other places pay go into the same four branches.
 
 ## 2. Ranks
 
@@ -18,7 +18,7 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 | Agility | **Wind** | 5 more stamina | 120 | `STAMINA.max` 100 |
 | Agility | **Spring** | the dodge goes 0.15 m farther | 4.5 m | the 3.9 m of `ROLL.steps` |
 | Agility | **Stride** | sprinting at night costs 1.5 less a second | 10 a second | `STAMINA.sprint` 16 |
-| Strength | **Grit** | 5 more health | 120 | `PLAYER_MAX_HP` 100 |
+| Strength | **Grit** | 2 more health (5 until the join, see below) | 108 | `PLAYER_MAX_HP` 100 |
 | Strength | **Heavy hand** | this player's shots take 8% more poise | a bolt 11.9, a burst 18.5 | `CROSSBOW.poise` 9, `MORTAR.poise` 14 |
 | Strength | **Second wind** | a finishing blow gives 3 more stamina | 37, more than one dodge | `FINISH.stamina` 25, `ROLL.cost` 34 |
 | Aim | **Quick hands** | one crafted weapon or two wait a whole tick (0.05 s) less between shots: the table below | the crossbow one tick less, the mortar and the blunderbuss two, about a tenth of the wait | each weapon's wait after phase 21 |
@@ -62,9 +62,9 @@ It is the whole of section 2 of `docs/PHASE16.md` and replaces that section's ta
 | Agility | 15 | **Sweep** | a dodge that passes within reach of a stunned pest kicks it on the way, with no key | a finishing blow needs E and standing still (`FINISH`) |
 | Strength | 3 | **Lend a hand** | get a partner up in 1.4 s, and for 1 s nothing can hurt them | `REVIVE_SECONDS` 2 |
 | Strength | 7 | **Strong back** | walk at full speed with the mortar or the blunderbuss | `HEAVY_WALK` 0.9 |
-| Strength | 11 | **Last stand** | once a night, the hit that would put this player down leaves 1 health | going down at 0 |
-| Strength | 15 | **Shoulder** | sprint into a slug or a spitter and shove it 1.5 m, taking 6 of its poise; once a second | a player walks through pests and their body does nothing to them; the shove is judged on the server where a sprinting player's circle meets the pest's, and the player's own movement is not changed, so nothing is predicted |
-| Aim | 3 | **Tumble load** | come out of a dodge with the weapon in hand ready | the wait between shots runs on through a dodge |
+| Strength | 11 | **Shoulder** | sprint into a slug or a spitter and shove it 1.5 m, taking 6 of its poise; once a second | a player walks through pests and their body does nothing to them; the shove is judged on the server where a sprinting player's circle meets the pest's, and the player's own movement is not changed, so nothing is predicted |
+| Strength | 15 | **Last stand** | once a night, the hit that would put this player down leaves 1 health | going down at 0 |
+| Aim | 3 | **Tumble load** | come out of a perfect dodge with the weapon in hand ready (of any dodge until the repair of 2026-12-30: shoot, dodge, shoot fired the heavy weapons 1.3 to 1.6 times as often, and a tree did up to 2.5 times a bare seat's damage) | the wait between shots runs on through a dodge |
 | Aim | 7 | **Spotter** | mark a pest for the partner by hitting its weak point: 4 s, a fifth more from the partner | the marker blueprint's rule |
 | Aim | 11 | **Sharp shot** | the doubled shot after a perfect dodge goes through armor | armor takes a tenth |
 | Aim | 15 | **Follow through** | a shot that kills flies on to the nearest pest within 3 m at half its damage | a shot ends in what it kills |
@@ -84,7 +84,7 @@ Counted from the points a seat has in a branch, ranks and knacks together. Devot
 | Agility | 8 | **Light-footed** | light weapons do 10% more damage | hits and recoil throw this player 25% farther |
 | Agility | 14 | **Dancer** | light weapons do 20% more damage, and a kick gives its stamina twice | hits and recoil throw this player 50% farther (a lunge 1.5 m, the blunderbuss 2.25 m) |
 | Strength | 8 | **Sturdy** | heavy weapons do 10% more damage; hits and recoil throw this player 25% less | the dodge is 0.3 m shorter |
-| Strength | 14 | **Tank** | heavy weapons do 20% more damage; thrown 50% less; 10 more health (130 with Grit) | the dodge is 0.6 m shorter, and stamina comes back 15% slower (`STAMINA.regain` 34 to 29) |
+| Strength | 14 | **Tank** | heavy weapons do 20% more damage; thrown 50% less; 2 more health (110 with Grit) | the dodge is 0.6 m shorter, and stamina comes back 15% slower (`STAMINA.regain` 34 to 29) |
 | Aim | 8 | **Sharp** | shots do 10% more damage to what is farther than 6 m | 10% less to what is nearer than 3 m |
 | Aim | 14 | **Marksman** | 20% more beyond 6 m, and a stunned pest takes 1.75 times, not 1.5 (`POISE.staggeredDamage`) | 20% less nearer than 3 m |
 | Craft | 8 | **Handy** | walls this player places stand with 15% more health; this player's harvest gives a quarter more ammunition | this player's weapons do 5% less damage |
@@ -113,7 +113,7 @@ Eight points in each of two branches. One thing each, with no cost: the cost is 
 | Build | Points | What it is |
 |---|---|---|
 | The dancer | agility 20, aim 8, 3 spare | Dancer, Sharp, Skirmisher: long dodges, a crossbow that hits hard from far, thrown across the yard by anything that lands |
-| The tank | strength 20, craft 8, 3 spare | Tank, Handy, Mason: 130 health, a mortar that does 15% more (Tank's fifth less Handy's 5%), walls that hold, a short dodge |
+| The tank | strength 20, craft 8, 3 spare | Tank, Handy, Mason: 110 health, a mortar that does 15% more (Tank's fifth less Handy's 5%), walls that hold, a short dodge |
 | The gunner | strength 14, aim 14, 3 spare | Tank, Marksman, Gunner: heavy weapons that reload a tick sooner and punish a stunned pest, no good up close |
 | The homesteader | craft 20, strength 8, 3 spare | Homesteader, Sturdy, Mason: the farm's builder and cook, and the pair's ammunition |
 | The all-rounder | 8, 8, 8 and 7 | three leanings and three hybrids, no devotion: a little of everything |
@@ -124,7 +124,7 @@ Two players who build differently cover each other: a dancer baits and kicks whi
 
 One test builds every legal tree with every pair of boots and belt and fails if one of these breaks.
 
-* **Health is at most 130.** Three lunges put anyone down, at today's 45 a lunge (135) as at the 55 phase 21 may raise it to. Two lunges and a dive do so only if phase 21's last step raises them to 55 and 30 (140); at 45 and 25 they are 115, and a Tank with Grit full is left standing with 15. The test checks the three lunges against the numbers in `shared/tuning.ts`. No skill lowers damage taken or heals over time.
+* **Health is at most 110, and two lunges (55 each since phase 21) put anyone down, with nothing between them** (a finishing blow's 5 health between two lunges can leave a seat with Grit standing). Above 110 they no longer did, and nights got easy: with the first numbers (Grit 5 a step, Tank 10, at most 130) a pair with 30 points in agility and strength had someone down on 8% of nights around round 20, against 34% without a point. With today's it is 26%.
 * **A full bar is three dodges, never four.** The most stamina is 120; a fourth dodge needs 133 (`ROLL.cost` 34, `ROLL.leniency` 3).
 * **A dodge is at most 5.3 m** (3.9, Spring's 0.6, grippy boots' 0.8) and at least 3.3 m (a Tank without Spring). Its safe time, its length in time, its cost and the perfect dodge's 0.18 s are never touched.
 * **No skill adds speed on foot.** That is the light boots' job.
@@ -139,7 +139,7 @@ One test builds every legal tree with every pair of boots and belt and fails if 
 
 The owner's shortcut, as the rule: **wider with health, taller with agility.**
 
-* **Width** follows the seat's most health: 1% wider for each point of health over 100. So 1.2 times as wide with Grit full, 1.3 as a Tank. Width is across the shoulders and front to back; height is not changed by it.
+* **Width** follows the seat's most health: 3% wider for each point of health over 100 (1% until the join; health now rises less, the picture does not). So about 1.24 times as wide with Grit full, 1.3 as a Tank. Width is across the shoulders and front to back; height is not changed by it.
 * **Height** follows the points in agility: 0.75% taller for each. So 1.15 times as tall with the branch full.
 * Both scale the whole farmer with what it holds and wears, about the feet, and ease over half a second on the morning the tree changes. The mirror and the title screen show it.
 * **Only the picture changes.** The space a player takes up (`PLAYER_RADIUS`), what a pest can hit, how far a hand reaches and what the camera does stay as they are, so no rule, no prediction and no pest's aim depends on it. The ring at a player's feet keeps its size.
