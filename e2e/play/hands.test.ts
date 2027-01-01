@@ -3,11 +3,12 @@ import type { Page } from "@playwright/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAction } from "../../shared/actions";
 import { viewOf } from "../../shared/snapshot";
-import { distance, type World } from "../../shared/state";
+import { distance, type Point, type Structure, type World } from "../../shared/state";
 import { playerIn, run, testWorld } from "../../shared/testWorld";
 import { TICK_HZ } from "../../shared/tuning";
+import { squareAt } from "../../shared/world";
 import type { Eyes } from "./eyes";
-import { createHands } from "./hands";
+import { createHands, wayPast } from "./hands";
 import { createNotes } from "./notes";
 import { SKILLS } from "./options";
 
@@ -45,6 +46,31 @@ async function noted(words: readonly World[]): Promise<string> {
   await walked;
   return notes.summary();
 }
+
+describe("a walk past what the pair has built", () => {
+  const START = { x: -5, z: -4 };
+  const GOAL = { x: 6, z: -4 };
+  /** Where the keys take a player from START in the game itself, looking again as often as the script does. */
+  const walked = (structures: readonly Structure[]): Point => {
+    let world = testWorld({ farm: { structures }, one: START, two: { x: 11, z: 11 } });
+    for (let look = 1; look <= 20 && distance(playerIn(world, 0), GOAL) > 0.6; look += 1) {
+      const way = wayPast(viewOf(world, 0), playerIn(world, 0), GOAL);
+      world = run(applyAction(world, 0, { type: "move", ...way, seq: look, sprint: false, after: 0 }), 0.3);
+    }
+    return playerIn(world, 0);
+  };
+  const standing = (kind: Structure["kind"], spots: readonly Point[]): readonly Structure[] => spots.map((spot, index) => ({ id: 900 + index, kind, square: squareAt(spot) ?? 0, hp: 100, cooldown: 0 }));
+
+  it("goes round a turret right in the way, and round a wall", () => {
+    expect(distance(walked([]), GOAL)).toBeLessThan(1);
+    expect(distance(walked(standing("turret", [{ x: 0, z: -4 }])), GOAL)).toBeLessThan(1);
+    expect(distance(walked(standing("wall", [{ x: 0, z: -4 }])), GOAL)).toBeLessThan(1);
+  });
+
+  it("goes round two turrets side by side", () => {
+    expect(distance(walked(standing("turret", [{ x: 0, z: -4 }, { x: 0, z: -5.4 }])), GOAL)).toBeLessThan(1);
+  });
+});
 
 describe("a player with walking keys down", () => {
   afterEach(() => {

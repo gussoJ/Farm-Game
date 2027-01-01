@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { duskOf } from "../../shared/heldNight";
 import { ownedBy, watchedFarm } from "../../shared/heldFarm";
 import { viewOf } from "../../shared/snapshot";
-import { distance, type Farm, NO_TECH, type Structure, type World } from "../../shared/state";
+import { distance, type Farm, newFarm, NO_TECH, type Structure, type World } from "../../shared/state";
 import { canPlace, place } from "../../shared/structures";
 import { playerIn, testWorld } from "../../shared/testWorld";
 import { entranceById, squareCenter } from "../../shared/world";
@@ -49,6 +49,19 @@ describe("where the play script's pair puts its turrets at dusk", () => {
 
     expect(done.farm.structures).toHaveLength(owned.turret + owned.mortarTurret + owned.boltThrower + owned.crowRattle);
     expect(shooters(done).every((each) => isByAWay(done, each))).toBe(true);
+  });
+
+  it("leaves out a rattle that would reach no more crops, and goes on with the rest", () => {
+    const home = { south: false, east: false, west: false, north: false };
+    const done = settle(atDusk(duskOf({ ...watchedFarm(19), land: home, tiles: newFarm(1).tiles, walls: 0 }, 19, 1)));
+    const count = (make?: string) => done.farm.structures.filter((each) => each.make === make).length;
+    const owned = ownedBy(19);
+
+    expect(count("rattle")).toBeLessThan(owned.crowRattle);
+    expect([count(), count("mortar"), count("bolt")]).toEqual([owned.turret, owned.mortarTurret, owned.boltThrower]);
+
+    const without = { ...done, farm: { ...done.farm, structures: done.farm.structures.filter(({ make }) => make !== "bolt") } };
+    expect(turretJob(viewOf(without, 0), playerIn(without, 1))?.key).toMatch(/^stand boltThrower/);
   });
 
   it("gives the two players different things to carry", () => {

@@ -63,7 +63,9 @@ export function turretJob(view: View, me: Player): Job | null {
   if (astray) return build("fetch", itemOf(astray.each) as TurretItem, astray.each.square);
   const stock = ITEMS.flatMap((item) => Array.from({ length: inStock(view, item) }, () => item));
   // The two start from either end, so they do not carry the same one.
-  const item = me.slot === 0 ? stock[0] : stock.slice(1).at(-1);
-  const square = item && squareFor(view, item, ways);
-  return item && square !== undefined ? build("stand", item, square) : null;
+  for (const item of new Set(me.slot === 0 ? stock : stock.slice(1).reverse())) {
+    const square = squareFor(view, item, ways);
+    if (square !== undefined) return build("stand", item, square);
+  }
+  return null;
 }

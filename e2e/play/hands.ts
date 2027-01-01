@@ -2,9 +2,10 @@
 import type { Page } from "@playwright/test";
 import { PerspectiveCamera, Vector3 } from "three";
 import { routeTo } from "../../shared/route";
-import { solidsOf } from "../../shared/structures";
-import { distance, type MoveInput, type Point, type Sowable, type Tool } from "../../shared/state";
+import { boxOf, solidsOf } from "../../shared/structures";
+import { distance, type MoveInput, nearest, type Point, type Sowable, type Tool } from "../../shared/state";
 import { isInside } from "../../shared/movement";
+import { PLAYER_RADIUS } from "../../shared/tuning";
 import { FENCE, isOpen } from "../../shared/world";
 import { CAMERA_OFFSET, cameraGoal } from "../../client/src/scene/view";
 import { SEED_NAMES } from "../../client/src/names";
@@ -36,6 +37,26 @@ const SLOT_KEY: Readonly<Record<string, string>> = { seeds: "Digit1", can: "Digi
 export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const axis = (gap: number) => (Math.abs(gap) < 0.25 ? 0 : gap > 0 ? 1 : -1);
+
+/** The eight ways the keys can walk a player. */
+const WAYS: readonly MoveInput[] = ([-1, 0, 1] as const).flatMap((x) => ([-1, 0, 1] as const).map((z) => ({ x, z }))).filter(({ x, z }) => x !== 0 || z !== 0);
+/** How far ahead a walking player looks for something the pair has built, in meters: two looks, so a turret does not fall between them. */
+const PACES = [0.4, 0.8];
+/** Someone who walked up to a thing may walk along it, in meters. */
+const TOUCHING = 0.05;
+
+/** The keys toward `next`, or past what the pair has built there: a route knows nothing of walls and turrets. */
+export function wayPast({ structures }: Pick<View, "structures">, me: Point, next: Point): MoveInput {
+  const built = structures.filter(({ kind }) => kind === "turret" || kind === "wall").map(boxOf);
+  const after = ({ x, z }: MoveInput, meters: number): Point => {
+    const pace = Math.min(meters, distance(me, next)) / (Math.hypot(x, z) || 1);
+    return { x: me.x + x * pace, z: me.z + z * pace };
+  };
+  const isFree = (way: MoveInput) => !PACES.some((meters) => built.some((box) => isInside(after(way, meters), box, PLAYER_RADIUS - TOUCHING)));
+  const straight: MoveInput = { x: axis(next.x - me.x), z: axis(next.z - me.z) };
+  if (isFree(straight)) return straight;
+  return nearest(next, WAYS.filter(isFree).map((way) => ({ ...after(way, 1), way })))?.way ?? straight;
+}
 
 function keysFor(way: MoveInput): readonly string[] {
   return [way.x < 0 && KEYS.left, way.x > 0 && KEYS.right, way.z < 0 && KEYS.up, way.z > 0 && KEYS.down].filter((key) => key !== false);
@@ -129,14 +150,15 @@ export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, 
     /** One step toward `goal`, around what stands in the way. True once there. */
     async walkTo(goal: Point, near = ARRIVED): Promise<boolean> {
       const me = eyes.me();
-      if (!me) return false;
+      const view = eyes.view();
+      if (!me || !view) return false;
       if (distance(me, goal) <= near) {
         await press([]);
         return true;
       }
       const corner = routeTo(me, goal).next;
       const next = distance(me, corner) < 0.3 ? goal : corner;
-      await press(keysFor({ x: axis(next.x - me.x), z: axis(next.z - me.z) }));
+      await press(keysFor(wayPast(view, me, next)));
       const from = { x: me.x, z: me.z };
       await sleep(Math.min(STEP_MS, (distance(me, goal) / 4) * 1000 + 60));
       await this.checkBlocked(from);
