@@ -1406,7 +1406,7 @@
 #tool-seeds .golden {
   position: absolute;
   top: -6px;
-  right: -6px;
+  right: 2px;
   z-index: 1;
   display: flex;
   align-items: center;
