@@ -277,6 +277,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     crowAt: crows.at,
     enemyAt: heavyAt,
     aloftAt: (id) => (aloft.has(id) ? enemyAt(id) : null),
+    pestAt: (id) => enemyAt(id) ?? moles.at(id) ?? brutes.at("beetle", id) ?? brutes.at("spitter", id),
     ownSpot: () => (self === null ? null : farmers[self].root.position),
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,

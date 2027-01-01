@@ -40,6 +40,8 @@ interface Options extends Surroundings {
   readonly enemyAt: (kind: Heavy, id: number) => Point | null;
   /** Where a slug or crow is that was just thrown off its crop, or null for one that is not in the air. */
   readonly aloftAt: (id: number) => Point | null;
+  /** Where any pest is drawn, or null once it is gone. */
+  readonly pestAt: (id: number) => Point | null;
   readonly canShake: () => boolean;
   readonly canFreeze: () => boolean;
 }
@@ -72,7 +74,7 @@ function swell(geometry: BufferGeometry, sizeAt: (x: number, y: number, z: numbe
 }
 
 /** Everything that flies, flashes or shakes when something happens. The rules never hear about any of it. */
-export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, aloftAt, ownSpot, canShake, canFreeze }: Options) {
+export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, enemyAt, aloftAt, pestAt, ownSpot, canShake, canFreeze }: Options) {
   // Drawn after the farm and left out of the depth buffer, because an outline would swallow pieces this small.
   const loose = { transparent: true, depthWrite: false };
   const solid = createParticles(lump(), Object.assign(toonMaterial(), loose), SOLID_PIECES);
@@ -82,7 +84,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
   const numbers = createNumbers((pest) => {
     const at = aloftAt(pest);
     return at && overBody(crowAt(pest) ?? new Vector3(at.x, SLUG_MIDDLE, at.z)).add(BESIDE);
-  });
+  }, pestAt);
   const flashes = createMuzzleFlashes(muzzle);
   const rings = createReviveRings();
   const stains = createDecals(splat(), STAINS);

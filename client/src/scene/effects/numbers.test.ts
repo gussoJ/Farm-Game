@@ -38,6 +38,26 @@ test("a number already up stays where it is when its pest is thrown", () => {
   expect(drawnAt(numbers)).toBe(CROP.x);
 });
 
+test("the cross of two weapons stays on its pest, wherever that is thrown, and lasts long enough to be read", () => {
+  let pest: { x: number; z: number } | null = { x: 2, z: 3 };
+  const numbers = createNumbers(() => null, (id) => (id === 7 ? pest : null));
+  numbers.cross(CROP, 7);
+
+  numbers.update(0.1);
+  expect([numbers.mesh.geometry.instanceCount, drawnAt(numbers)]).toEqual([1, 2]);
+
+  pest = { x: 6, z: 3 };
+  numbers.update(0.1);
+  expect(drawnAt(numbers)).toBe(6);
+
+  // Killed by it: the cross stays where it last was.
+  pest = null;
+  numbers.update(0.4);
+  expect([numbers.mesh.geometry.instanceCount, drawnAt(numbers)]).toEqual([1, 6]);
+  numbers.update(0.3);
+  expect(numbers.mesh.geometry.instanceCount).toBe(0);
+});
+
 test("80 turrets that hit in the same moment show 80 numbers, and none takes the place of one still up", () => {
   const numbers = createNumbers(() => null);
 

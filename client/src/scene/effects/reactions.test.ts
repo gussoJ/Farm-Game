@@ -2,7 +2,6 @@ import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
 import type { GameEvent } from "../../../../shared/state";
 import { phase2EventOf } from "../phase2";
-import { GLOWING } from "./bursts";
 import { createCombatEffects } from "./combat";
 import { createReactions } from "./reactions";
 
@@ -30,18 +29,18 @@ test("a hit shows its damage once, whatever was hit", () => {
 });
 
 test("crossfire leaves the same cross on a pest whoever fired, and a plain hit leaves none", () => {
-  const cross = (event: Hit, own: boolean): number => {
-    const glowing = { emit: vi.fn() };
-    const other = { emit: vi.fn() };
-    const tools = { solid: other, puffs: other, glowing, numbers: { add: vi.fn() }, crowAt: () => null };
+  const crossed = (event: Hit, own: boolean): readonly unknown[] => {
+    const particles = { emit: vi.fn() };
+    const cross = vi.fn();
+    const tools = { solid: particles, puffs: particles, glowing: particles, numbers: { add: vi.fn(), cross }, crowAt: () => null };
     createReactions(tools as unknown as Parameters<typeof createReactions>[0]).react(event, own);
-    return glowing.emit.mock.calls.filter(([burst]) => burst === GLOWING.cross).length;
+    return cross.mock.calls.map(([, pest]) => pest as unknown);
   };
 
   for (const enemy of ["slug", "beetle"] as const) {
-    expect(cross({ ...HIT, enemy, crossed: true }, true)).toBe(4);
-    expect(cross({ ...HIT, enemy, crossed: true }, false)).toBe(4);
-    expect(cross({ ...HIT, enemy }, true)).toBe(0);
+    expect(crossed({ ...HIT, enemy, crossed: true }, true)).toEqual([HIT.id]);
+    expect(crossed({ ...HIT, enemy, crossed: true }, false)).toEqual([HIT.id]);
+    expect(crossed({ ...HIT, enemy }, true)).toEqual([]);
   }
 });
 
