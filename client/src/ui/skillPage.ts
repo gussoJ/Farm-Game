@@ -12,7 +12,7 @@ import { onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
 import { type Change, closingOf, lineSays, priceSays, startFrom, withKnack, withSteps } from "./skillDraft";
 import { createTree, isRank, neighborOf, type SkillId, stepsAfter } from "./skillTree";
-import { knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
+import { asTheirs, knackSays, leftSays, rankSays, type Seat, shapeSays, unbroken } from "./skillWords";
 import { createTabs } from "./tabs";
 
 export interface SkillState {
@@ -70,11 +70,11 @@ function createPicture() {
   const caption = element("#skill-farmer figcaption", HTMLElement);
   let sitter: Sitter = { slot: 0, tree: EMPTY_TREE };
   return {
-    draw(slot: Slot, own: Tree, draft: Tree): void {
+    draw(slot: Slot, own: Tree, draft: Tree, isOwn: boolean): void {
       sitter = { slot, tree: draft };
       post.style.setProperty("--was", String(hatAt(own)));
       post.style.setProperty("--now", String(hatAt(draft)));
-      setText(caption, shapeSays(draft));
+      setText(caption, isOwn ? shapeSays(draft) : asTheirs(shapeSays(draft)));
     },
     /** The canvas as large as it is shown, and who is to be drawn in it. */
     sitting(): { readonly canvas: HTMLCanvasElement; readonly sitter: Sitter } {
@@ -180,12 +180,14 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
   };
   const own = createTree(element("#own-skills", HTMLElement), {
     onRead: read,
+    voiced: (words) => words,
     onChoose: (id, seed) => {
       change(id, ({ points }) => (isRank(id) ? withSteps(draft, id, stepsAfter(draft.ranks[id], seed), points) : withKnack(draft, id, points)));
     },
   });
   const partners = createTree(element("#partner-skills", HTMLElement), {
     onRead: read,
+    voiced: asTheirs,
     onChoose: (id) => {
       read(id);
       refuse(notYours(), partners.buttonOf(id));
@@ -295,8 +297,9 @@ export function createSkillPage({ onSpend, onReady, onSkillSound, signal }: Opti
     left.classList.toggle("waiting", spare > 0);
     own.draw(skills.own, draft, (view.weapons.wobbler ?? 0) > 0);
     partners.draw(skills.partners, skills.partners, (theirs.weapons.wobbler ?? 0) > 0);
-    picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree);
-    const card = reading ? cardOf(reading, tree, seat) : { title: "", says: isOwn ? how : notYours() };
+    picture.draw(isOwn ? self.slot : other, isOwn ? skills.own : skills.partners, tree, isOwn);
+    const known = reading && cardOf(reading, tree, seat);
+    const card = known ? { ...known, says: isOwn ? known.says : asTheirs(known.says) } : { title: "", says: isOwn ? how : notYours() };
     dock.drawCard(refusal ? { ...card, says: refusal } : card, refusal !== null);
     const end = closing(now, skills);
     setText(dock.price, priceSays(end, view.money, isOwn));

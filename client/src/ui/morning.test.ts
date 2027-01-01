@@ -52,9 +52,13 @@ describe("skill trees that changed", () => {
     expect(skillsChanged(mine(EMPTY_TREE, grit(4)), mine(EMPTY_TREE, grit(1)), 1)).toBe("One rebuilt their skills: 45.");
   });
 
-  test("a partner who only spends gets no line, nor does what the player did alone", () => {
+  test("a player who took points back reads where the money went", () => {
+    expect(skillsChanged(mine(grit(4), EMPTY_TREE), mine(grit(1), EMPTY_TREE), 1)).toBe("You rebuilt your skills: 45.");
+  });
+
+  test("whoever only spends gets no line", () => {
     expect(skillsChanged(mine(EMPTY_TREE, grit(1)), mine(EMPTY_TREE, grit(4)), 1)).toBeNull();
-    expect(skillsChanged(mine(grit(4), EMPTY_TREE), mine(EMPTY_TREE, EMPTY_TREE), 1)).toBeNull();
+    expect(skillsChanged(mine(grit(1), EMPTY_TREE), mine(grit(4), EMPTY_TREE), 1)).toBeNull();
     expect(skillsChanged(mine(grit(4), grit(2)), mine(grit(4), grit(2), { money: 3 }), 1)).toBeNull();
   });
 

@@ -14,8 +14,8 @@ describe("the morning's line", () => {
     const { each } = closingOf(sturdy, sturdy, { day: 10, money: 0, isConnected: true });
 
     expect(each).toBe(15);
-    expect(lineSays({ own: sturdy, points: 9 }, { day: 10, book: night(1) })).toBe("1 skill point to spend. A point back costs 15.");
-    expect(lineSays({ own: sturdy, points: 8 }, { day: 10, book: night(2) })).toBe("Sturdy. A point back costs 15.");
+    expect(lineSays({ own: sturdy, points: 9 }, { day: 10, book: night(1) })).toBe("1 skill point to spend. A\u00a0point back costs 15.");
+    expect(lineSays({ own: sturdy, points: 8 }, { day: 10, book: night(2) })).toBe("Sturdy. A\u00a0point back costs 15.");
   });
 
   test("on any other morning is as it was", () => {

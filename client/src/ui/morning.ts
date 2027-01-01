@@ -56,7 +56,7 @@ export function fieldsNow({ tiles }: Pick<View, "tiles">): string | null {
 }
 
 /**
- * One line for a skill tree that changed between two messages. Read off the trees, because a client one release older trips over an
+ * One line for a skill tree that changed between two messages, the player's own too: a purse that only drops asks where it went. Read off the trees, because a client one release older trips over an
  * event it does not know. Both views are the player's own.
  */
 export function skillsChanged(before: View, after: View, self: Slot): string | null {
@@ -65,6 +65,8 @@ export function skillsChanged(before: View, after: View, self: Slot): string | n
     const isEmptied = costOf(before.skills[0]) > 0 && costOf(after.skills[0]) === 0;
     return isEmptied ? "Skills changed in an update. All your points are free to spend again." : null;
   }
+  const own = respecPrice(before.skills[0], after.skills[0], before.day);
+  if (own > 0) return `You rebuilt your skills: ${own}.`;
   const paid = respecPrice(before.skills[1], after.skills[1], before.day);
   const name = after.players.find(({ slot }) => slot !== self)?.name ?? "Your partner";
   return paid > 0 ? `${name} rebuilt their skills: ${paid}.` : null;

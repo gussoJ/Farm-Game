@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { cleanLook, DEFAULT_LOOKS, type Look, LOOKS, type Part } from "../../../shared/looks";
-import { inBody, keptLook, nextOpen, withPlace } from "./lookChoice";
+import { inBody, isDyed, keptLook, nextOpen, withPlace } from "./lookChoice";
 
 const MAN: Look = [0, 7, 1, 2, 4, 3, 1, 9, 0];
 const idOf = (rows: readonly Part[], place: number) => rows[place]?.id;
@@ -8,6 +8,17 @@ const idOf = (rows: readonly Part[], place: number) => rows[place]?.id;
 test("choosing one thing changes that number and leaves the look it came from alone", () => {
   expect(withPlace(MAN, 6, 4)).toEqual([0, 7, 1, 2, 4, 3, 4, 9, 0]);
   expect(MAN[6]).toBe(1);
+});
+
+test("a color is offered only where it shows: not under a rare suit, which keeps its own", () => {
+  const { heads, tops, trousers } = LOOKS.bodies[0];
+  const at = (rows: readonly Part[]) => rows.findIndex(({ id }) => id === "chickenSuit");
+  const places = [4, 5, 6, 7];
+
+  expect(places.map((place) => isDyed(MAN, place))).toEqual([true, true, true, true]);
+  expect(places.map((place) => isDyed(withPlace(MAN, 1, at(heads)), place))).toEqual([true, false, true, true]);
+  expect(places.map((place) => isDyed(withPlace(MAN, 2, at(tops)), place))).toEqual([true, true, false, true]);
+  expect(places.map((place) => isDyed(withPlace(MAN, 3, at(trousers)), place))).toEqual([true, true, true, false]);
 });
 
 test("the other body keeps every color, and the clothes both bodies have", () => {

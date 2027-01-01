@@ -1,7 +1,7 @@
 import { type Body, bodyIn, type Choice, extraOf, type Look, LOOKS, type Opened, type Part } from "../../../shared/looks";
 import { LOOK_COLORS } from "../art/palette";
 import { setText } from "./elements";
-import { hasChoice, inBody, nextOpen, withPlace } from "./lookChoice";
+import { hasChoice, inBody, isDyed, nextOpen, withPlace } from "./lookChoice";
 
 type Pieces = "heads" | "tops" | "trousers" | "extras";
 /** The rows of a list for whoever has this look. An extra goes on both bodies. */
@@ -109,7 +109,14 @@ function swatches(label: string, colors: readonly Choice[], place: number, onPic
   };
   const group = radios(label, colors, paint, onPick);
   group.element.classList.add("swatches");
-  return { element: group.element, show: (look) => { group.show(look[place] ?? 0); } };
+  return {
+    element: group.element,
+    show(look) {
+      group.show(look[place] ?? 0);
+      // Unseen and not gone, so the arrows above and below stay under the pointer.
+      group.element.parentElement?.classList.toggle("moot", !isDyed(look, place));
+    },
+  };
 }
 
 /** The pieces a look is made of, in words, for whoever cannot see the glass. */

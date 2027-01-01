@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { BRANCHES, EMPTY_TREE, KNACKS, type KnackId, type RankId, RANKS, type Tree } from "../../../shared/skills";
 import { NO_OUTFIT, NOTHING_FITTED } from "../../../shared/state";
 import { SLUG } from "../../../shared/tuning";
-import { buildSays, comingSays, knackSays, leftSays, lungesSay, rankSays, shapeSays, vineAt } from "./skillWords";
+import { asTheirs, buildSays, comingSays, knackSays, leftSays, lungesSay, rankSays, shapeSays, vineAt } from "./skillWords";
 
 const tree = (ranks: Partial<Record<RankId, number>>, knacks: readonly KnackId[] = []): Tree => ({ ranks: { ...EMPTY_TREE.ranks, ...ranks }, knacks });
 const bare = { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT };
@@ -165,6 +165,16 @@ describe("the build that is coming", () => {
     expect(comingSays(tree({ grit: 4, heavyHand: 4, quickHands: 4, steady: 3 }))?.gives).not.toContain("weapons are");
     expect(comingSays(tree({ grit: 4, heavyHand: 4, secondWind: 4 }))?.gives).not.toContain("weapons are");
   });
+});
+
+test("beside the partner's tree every word speaks of the partner, and not to the reader", () => {
+  const full = tree(Object.fromEntries(RANKS.map((id) => [id, 4])), KNACKS);
+  const builds = [full, tree({ grit: 4, heavyHand: 4, secondWind: 4 }, ["lastStand"]), tree({ wind: 4, spring: 4 })].flatMap((each) => [buildSays(each), comingSays(each)]);
+  const words = [...KNACKS.map(knackSays), ...RANKS.flatMap((id) => [rankSays(id, EMPTY_TREE, bare), rankSays(id, full, armed)]), shapeSays(EMPTY_TREE), ...builds.flatMap((each) => [each?.gives ?? "", each?.costs ?? ""])];
+
+  for (const said of words.map(asTheirs)) expect(said, said).not.toMatch(/\byou(r|rs)?\b|(throw|put|puts|makes) they/i);
+  expect(asTheirs(buildSays(tree({ wind: 4, spring: 4 })).costs)).toBe("Hits and recoil throw them 25% farther.");
+  expect(asTheirs("You have 2 more health. Your dodge is 0.6 m shorter.")).toBe("They have 2 more health. Their dodge is 0.6 m shorter.");
 });
 
 test("the body's change is told in plain shares, and what makes it when there is none", () => {

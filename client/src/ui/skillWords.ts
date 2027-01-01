@@ -19,6 +19,12 @@ const AS_FAR = "This is as far as it goes.";
 /** The same words with every number held to its unit, so that no line ends between the two. */
 export const unbroken = (words: string): string => words.replace(/(\d) (m|s)\b/g, "$1\u00a0$2");
 
+/** The words about a tree as they are read beside the partner's: "you" is the partner there. */
+export const asTheirs = (words: string): string =>
+  words
+    .replace(/\b(throw|puts?|makes?|devote) you\b/g, "$1 them")
+    .replace(/\b([Yy])ou(r?)\b/g, (_, first: string, own: string) => `${first === "Y" ? "T" : "t"}he${own ? "ir" : "y"}`);
+
 /** The end of the morning's one line about skills. */
 export function leftSays(left: number, points: number): string {
   if (points === 0) return "First point tomorrow";

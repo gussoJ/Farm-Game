@@ -11,17 +11,17 @@ const find = { slot: 1, thing: "chickenSuit", left: false } as const;
 const heard = { type: "rareFound", drop: "ribbonCrate", x: 0, z: 0, ...find } as const;
 
 test("the finder is told to put it on, and the partner whose it is", () => {
-  expect(foundSays(find, players, 1, true)).toBe("You found the chicken suit. Put it on.");
+  expect(foundSays(find, players, 1, true)).toBe("You found the chicken suit. Put\u00a0it\u00a0on.");
   expect(foundSays(find, players, 0, true)).toBe("Two found the chicken suit. Only Two can wear it.");
 });
 
 test("a thing that comes in a pair is spoken of as one", () => {
-  expect(foundSays({ ...find, thing: "fallenTrousers" }, players, 1, true)).toBe("You found the fallen trousers. Put them on.");
+  expect(foundSays({ ...find, thing: "fallenTrousers" }, players, 1, true)).toBe("You found the fallen trousers. Put\u00a0them\u00a0on.");
   expect(foundSays({ ...find, thing: "haloWings" }, players, 0, true)).toBe("Two found the halo and wings. Only Two can wear them.");
 });
 
 test("a crate nobody opened by dawn says so first, in the same line", () => {
-  expect(foundSays({ ...find, left: true }, players, 1, true)).toBe("A crate was left in the field. You got it: the chicken suit. Put it on.");
+  expect(foundSays({ ...find, left: true }, players, 1, true)).toBe("A crate was left in the field. You got it: the chicken suit. Put\u00a0it\u00a0on.");
   expect(foundSays({ ...find, left: true }, players, 0, true)).toBe("A crate was left in the field. Two got it: the chicken suit.");
 });
 

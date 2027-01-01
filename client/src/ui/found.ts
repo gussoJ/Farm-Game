@@ -27,11 +27,11 @@ export function findToday(heard: readonly Found[], view: View, self: Slot): Find
   return crates.find(({ slot }) => slot === self) ?? crates[0] ?? findInBook(view, self);
 }
 
-/** The find in one line. `hasMirror`: the server knows looks. */
+/** The find in one line. `hasMirror`: the server knows looks. The three words that ask for something stay on one line. */
 export function foundSays({ slot, thing, left }: Find, players: View["players"], self: Slot, hasMirror: boolean): string {
   const isOwn = slot === self;
   const who = isOwn ? "You" : (players.find((each) => each.slot === slot)?.name ?? "Your partner");
-  const putOn = isOwn && hasMirror ? ` Put ${rareIt(thing)} on.` : "";
+  const putOn = isOwn && hasMirror ? ` Put\u00a0${rareIt(thing)}\u00a0on.` : "";
   if (left) return `A crate was left in the field. ${who} got it: the ${RARE_NAMES[thing]}.${putOn}`;
   return `${who} found the ${RARE_NAMES[thing]}.${isOwn ? putOn : ` Only ${who} can wear ${rareIt(thing)}.`}`;
 }
