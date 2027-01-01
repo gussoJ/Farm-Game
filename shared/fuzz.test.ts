@@ -10,9 +10,9 @@ import { stepWorld } from "./simulation";
 import { KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
-import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type World } from "./state";
+import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type TechId, type World } from "./state";
 import { boxOf, canPickUp, inStock, solidsOf } from "./structures";
-import { canSize } from "./tech";
+import { canSize, nextPrice } from "./tech";
 import { EVERY_LAND, isBuildableGround, isOpen, LAND_IDS, SQUARE_COUNT, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
 import { specialFor } from "./orders";
 import {
@@ -26,7 +26,6 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
-  MAX_WALLS,
   MOST_BEETLES,
   MOST_SPITTERS,
   PLAYER_RADIUS,
@@ -54,6 +53,11 @@ const STICKY_FARM = 121;
 const TOY_FARMS = 4;
 /** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
 const CHOPPING_FARM = 18;
+/** This many farms are played once more by a pair that owns two of every make of turret and sets them down wherever it stands. */
+const MAKE_FARMS = 6;
+/** What such a pair is given, since random farms seldom reach the rounds and the materials the new makes are sold for. */
+const OWNED_MAKES = { turret: 2, mortarTurret: 2, boltThrower: 2, crowRattle: 2 } as const;
+const MAKE_ITEMS = Object.keys(OWNED_MAKES) as [keyof typeof OWNED_MAKES, ...(keyof typeof OWNED_MAKES)[]];
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -199,8 +203,10 @@ function attempt(dice: Dice, { farm }: World, player: Player, seq: number): Acti
 }
 
 /** What the events say happened to the money. */
-function earnings(events: readonly GameEvent[]): number {
-  return events.reduce((sum, event) => {
+function earnings(events: readonly GameEvent[], { tech }: Farm): number {
+  // Two bought in one tick: the second already cost more.
+  const boughtBefore = (index: number, id: TechId) => events.slice(0, index).filter((each) => each.type === "boughtTech" && each.tech === id).length;
+  return events.reduce((sum, event, index) => {
     if (event.type === "vanArrived") return sum + event.paid + event.tip;
     if (event.type === "delivered") return sum + event.paid;
     if (event.type === "bought") return sum - event.count * seedPrice(event.crop);
@@ -208,7 +214,7 @@ function earnings(events: readonly GameEvent[]): number {
     if (event.type === "boughtLand") return sum - LAND[event.land].price;
     if (event.type === "boughtBlueprint") return sum - BLUEPRINTS[event.blueprint].price;
     if (event.type === "boughtGear") return sum - GEAR[event.gear].price;
-    return event.type === "boughtTech" ? sum - TECH[event.tech].price : sum;
+    return event.type === "boughtTech" ? sum - nextPrice(event.tech, tech[event.tech] + boughtBefore(index, event.tech)) : sum;
   }, 0);
 }
 
@@ -223,16 +229,17 @@ const isOnWall = (player: Player, { structures }: Farm): boolean => structures.s
 /** Everything that must be true of any farm at any time. Returns what is wrong. */
 function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.second, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
-  const stock = (["wall", "turret", "sprinkler"] as const).map((item) => inStock(farm, item));
+  const stock = (["wall", "sprinkler", ...MAKE_ITEMS] as const).map((item) => inStock(farm, item));
   const inside = ({ x, z }: Point, margin = 0) =>
     x >= WORLD_BOUNDS.minX - margin && x <= WORLD_BOUNDS.maxX + margin && z >= WORLD_BOUNDS.minZ - margin && z <= WORLD_BOUNDS.maxZ + margin;
   const rules: Readonly<Record<string, boolean>> = {
     "a count is negative or broken": [...counts, ...stock, farm.money].every((count) => Number.isInteger(count) && count >= 0),
-    "owns too much": (Object.keys(TECH) as (keyof typeof TECH)[]).every((id) => farm.tech[id] <= TECH[id].limit) && farm.second.bigCan <= TECH.bigCan.limit,
+    "owns too much": farm.tech.bigCan <= TECH.bigCan.limit && farm.tech.quickStove <= TECH.quickStove.limit && farm.second.bigCan <= TECH.bigCan.limit,
     "a weapon is too good": [...Object.values(farm.weapons), ...Object.values(farm.second.weapons)].every((level) => level <= CROSSBOW.levels.length),
     "more fine crops than crops": (Object.keys(farm.crops) as CropId[]).every((crop) => farm.fine[crop].good + farm.fine[crop].golden <= farm.crops[crop]),
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
+    "something that is no turret has a make": farm.structures.every((each) => each.make === undefined || each.kind === "turret"),
     "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
     "more damaged walls in stock than walls": (["wall", "shellWall"] as const).every((item) => farm.chipped.filter((each) => each.item === item).length <= inStock(farm, item)) && farm.chipped.every(({ hp }) => hp > 0),
     "a player has odd health, breath or water": players.every(({ slot, hp, stamina, water }) => {
@@ -282,9 +289,11 @@ function stuckSlugs({ farm, players }: World, lastMoved: Map<number, { readonly 
   });
 }
 
-/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves, and get the book only when the phase changes. */
-const onTheWire = (view: View) =>
-  encode({ type: "welcome", slot: 0, view: { ...view, book: NEW_BOOK, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }) } });
+/** What both the client and the server can see, as it looks on the wire. Clients run the clock and stoves themselves, get the book only when the phase changes, and are never told how long a turret waits. */
+const onTheWire = (view: View) => {
+  const structures = view.structures.map((each) => ({ ...each, cooldown: 0 }));
+  return encode({ type: "welcome", slot: 0, view: { ...view, book: NEW_BOOK, tick: 0, secondsLeft: 0, stoves: view.stoves.map((pot) => pot && { ...pot, seconds: 0 }), structures } });
+};
 
 /** What must be true of the book after any tick. `beaten` holds every pest the rules said was killed so far. Returns what is wrong. */
 function bookProblems({ farm, events }: World, beaten: Set<number>): readonly string[] {
@@ -312,10 +321,13 @@ const randomTree = (dice: Dice): Tree => ({
   knacks: KNACKS.filter(() => dice.chance(0.5)),
 });
 
+/** As many walls as were once the most a farm could have standing. */
+const MOST_SCATTERED = 60;
+
 /** Walls scattered over the farm for Vault to go over, clear of where players start. Every second one is damaged, for a Mason to move. */
 function scatteredWalls(dice: Dice, { land }: Farm): readonly Structure[] {
   const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE, land) && Math.hypot(squareCenter(square).x, squareCenter(square).z - SPAWN_Z) > 3);
-  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
+  return squares.filter(() => dice.chance(0.06)).slice(0, MOST_SCATTERED).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
 }
 
 /** What the knacks and builds did in this tick, by names no event has. */
@@ -329,6 +341,10 @@ function knacksSeen({ farm, players, events }: World): readonly string[] {
   };
   return Object.keys(seen).filter((name) => seen[name]);
 }
+
+/** Which makes of turret were set down and which fired in this tick, each by a name no event has. */
+const makesSeen = ({ events }: World): readonly string[] =>
+  events.flatMap((event) => (event.type === "placed" ? [`placed.${event.item}`] : event.type === "turretShot" ? [`fired.${event.make ?? "scarecrow"}`] : []));
 
 /** The same farm, whose seats have each found the Pink Wobbler up to twice. */
 function withToys(world: World, toys: Dice): World {
@@ -349,10 +365,12 @@ interface Pair {
   readonly skilled?: boolean;
   /** Each seat owns the Pink Wobbler and swings it. */
   readonly hasToys?: boolean;
+  /** The farm owns two of every make of turret, and the pair sets them down. */
+  readonly hasMakes?: boolean;
 }
 
 /** Plays several days of two players doing random things, checking everything on the way. */
-function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { readonly world: World; readonly seen: ReadonlySet<string> } {
+function play(seed: number, { skilled = false, hasToys = false, hasMakes = false }: Pair = {}): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
@@ -362,6 +380,9 @@ function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { 
   const start = randomWorld(dice, kits);
   let world = hasToys ? withToys(start, toys) : start;
   const trees = createDice(seed * 15_485_863);
+  // Their own stream too, so the farms without them play out as they always did.
+  const makes = createDice(seed * 32_452_843);
+  if (hasMakes) world = { ...world, farm: { ...world.farm, tech: { ...world.farm.tech, ...OWNED_MAKES } } };
   if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
   /** What a client says of a move or dodge on top: Shift, and when it began. */
   const timed = () => (skilled ? { sprint: trees.chance(0.7), after: trees.below(8) } : {});
@@ -390,6 +411,8 @@ function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { 
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
       if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
+      if (hasMakes && makes.chance(0.1)) said.push({ type: "place", item: makes.pick(MAKE_ITEMS), square: squareAt({ x: player.x + makes.value() * 5 - 2.5, z: player.z + makes.value() * 5 - 2.5 }) ?? 0 });
+      if (hasMakes && makes.chance(0.02)) said.push({ type: "buyTech", tech: makes.pick(MAKE_ITEMS) });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -402,10 +425,10 @@ function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { 
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
-    if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
+    if (world.farm.money - before.farm.money !== earnings(world.events, before.farm)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = [...problemsOf(world), ...bookProblems(world, beaten)];
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
-    for (const name of [...world.events.map(({ type }) => type), ...knacksSeen(world)]) seen.add(name);
+    for (const name of [...world.events.map(({ type }) => type), ...knacksSeen(world), ...makesSeen(world)]) seen.add(name);
 
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, JSON.parse(encode({ type: "snapshot", ...snapshot })) as Snapshot);
@@ -441,7 +464,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
-    swung: true, rareDropped: true, rareFound: true,
+    swung: true, rareDropped: true, rareFound: true, rattled: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -450,7 +473,8 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", ...notYet]);
+  // A rattle claps only on a farm that owns one: the farms with every make, below, hear it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 
@@ -460,6 +484,13 @@ test("a dozen farms whose players have ranks and knacks survive it too: nobody h
 
   // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
   expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));
+});
+
+test("farms whose pair owns every make of turret survive it too: every make is set down and does its work", { timeout: 240_000 }, () => {
+  const seen = new Set(Array.from({ length: MAKE_FARMS }, (_, index) => index + 1).flatMap((seed) => [...play(seed, { hasMakes: true }).seen]));
+
+  const expected = [...MAKE_ITEMS.map((item) => `placed.${item}`), "fired.scarecrow", "fired.mortar", "fired.bolt", "rattled"];
+  expect(expected.filter((name) => !seen.has(name))).toEqual([]);
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

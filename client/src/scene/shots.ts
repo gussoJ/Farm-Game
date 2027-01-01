@@ -20,7 +20,9 @@ import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { Pose } from "../net/interpolation";
 import { arcHeight, BURST_PATIENCE, isFrom, pathAt, type ShotLook, speedOf, wantedHeight } from "./flight";
+import { roomFor } from "./room";
 
+/** Shots there is room for at first. With every one of them in the air the pool doubles. */
 const CAPACITY = 72;
 /** Seconds a shot takes to glide from the barrel onto the path the server has it on. */
 const SETTLE_SECONDS = 0.16;
@@ -67,9 +69,12 @@ interface Shot {
   live: boolean;
   /** Seconds left of being stuck in the ground. */
   stuck: number;
+  /** A turret's: it cannot hit a crow, so it never rises to one. */
+  low: boolean;
 }
 
-const blank = (): Shot => ({ look: "seed", slot: null, x: 0, z: 0, angle: 0, distance: 0, offset: new Vector3(), at: new Vector3(), pitch: 0, age: 0, live: false, stuck: 0 });
+const blank = (): Shot => ({ look: "seed", slot: null, x: 0, z: 0, angle: 0, distance: 0, offset: new Vector3(), at: new Vector3(), pitch: 0, age: 0, live: false, stuck: 0, low: false });
+const NO_CROWS: readonly never[] = [];
 
 /** A streak that starts at 0 and thins out toward -x, see-through at its tail. */
 function trail(): BufferGeometry {
@@ -107,7 +112,6 @@ export function createShots(models: Models) {
   const pool = Array.from({ length: CAPACITY }, blank);
   /** The tomatoes in the air, for their shadows. */
   let lobbed: readonly Vector3[] = [];
-  let next = 0;
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const euler = new Euler();
@@ -115,6 +119,7 @@ export function createShots(models: Models) {
   const plain = new Color(1, 1, 1);
 
   function draw(mesh: InstancedMesh, { at }: Shot, color: Color): void {
+    roomFor(mesh, mesh.count);
     mesh.setMatrixAt(mesh.count, matrix.compose(at, turn, stretch));
     mesh.setColorAt(mesh.count, color);
     mesh.count += 1;
@@ -167,7 +172,7 @@ export function createShots(models: Models) {
       at.y = arcHeight(distance === 0 ? 1 - left / (left + shot.age) : along / distance, offset.y, distance);
       return left > -BURST_PATIENCE;
     }
-    const wanted = wantedHeight(look, at, angle, distance - along, crows);
+    const wanted = wantedHeight(look, at, angle, distance - along, shot.low ? NO_CROWS : crows);
     at.y += (wanted - at.y) * (1 - Math.exp(-RISE_RATE * seconds));
     if (seconds > 0) shot.pitch = Math.atan2(at.y - before, speedOf(look, distance) * seconds);
     if (left > 0) return true;
@@ -175,6 +180,15 @@ export function createShots(models: Models) {
     shot.stuck = STUCK.seconds;
     shot.pitch = -STUCK.tip;
     return true;
+  }
+
+  /** A shot nobody is using. With all of them in the air there are twice as many, so one more never ends another early. */
+  function unused(): Shot | undefined {
+    const free = pool.find((shot) => !shot.live);
+    if (free) return free;
+    const more = Array.from({ length: pool.length }, blank);
+    pool.push(...more);
+    return more[0];
   }
 
   function closest(at: Point, fits: (shot: Shot) => boolean): Shot | undefined {
@@ -191,13 +205,12 @@ export function createShots(models: Models) {
   return {
     group,
     lobbed: (): readonly Vector3[] => lobbed,
-    /** Sends a shot along the server's path. It is drawn leaving the barrel at `muzzle`. `slot` is null for a turret. */
-    add(look: ShotLook, slot: Slot | null, { x, z, angle }: Pose, distance: number, muzzle: Vector3): void {
-      const shot = pool[next];
-      next = (next + 1) % CAPACITY;
+    /** Sends a shot along the server's path. It is drawn leaving the barrel at `muzzle`. `slot` is null for a turret, whose shots stay `low`. */
+    add(look: ShotLook, slot: Slot | null, { x, z, angle }: Pose, distance: number, muzzle: Vector3, low = false): void {
+      const shot = unused();
       if (!shot) return;
       const { along } = pathAt(look, distance, 0);
-      Object.assign(shot, { look, slot, x, z, angle, distance, pitch: 0, age: 0, live: true, stuck: 0 });
+      Object.assign(shot, { look, slot, x, z, angle, distance, pitch: 0, age: 0, live: true, stuck: 0, low });
       shot.offset.set(muzzle.x - x - Math.cos(angle) * along, muzzle.y, muzzle.z - z - Math.sin(angle) * along);
       shot.at.copy(muzzle);
     },

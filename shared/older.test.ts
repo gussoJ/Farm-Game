@@ -31,3 +31,26 @@ test("what holds nothing new goes out as it is, the very same object", () => {
   expect(forOlder(plain)).toBe(plain);
   expect(forOlder(bare)).toBe(bare);
 });
+
+const CLAP: GameEvent = { type: "rattled", turret: 7, crow: 9, x: 1, z: 1 };
+const BOUGHT_NEW: GameEvent = { type: "boughtTech", slot: 0, tech: "boltThrower" };
+const BOUGHT_OLD: GameEvent = { type: "boughtTech", slot: 0, tech: "turret" };
+const FIRED: GameEvent = { type: "turretShot", turret: 7, make: "mortar", angle: 0, distance: 6, x: 1, z: 1 };
+
+test("a client that knows phase 16 and not 17 keeps phase 16's events and drops, and is spared a rattle's clap and the purchase of a kind it cannot name", () => {
+  const told = forOlder({ tick: 4, events: [...NEW, CLAP, BOUGHT_NEW, BOUGHT_OLD, FIRED, PING], finds: [...DROPS, BRANCH] }, 16);
+
+  // A shot of a make it does not know it draws as a scarecrow's, which breaks nothing.
+  expect(told.events).toEqual([...NEW, BOUGHT_OLD, FIRED, PING]);
+  expect(told.finds).toEqual([...DROPS, BRANCH]);
+});
+
+test("a client of this build is told everything, in the very same object", () => {
+  const all = { tick: 4, events: [...NEW, CLAP, BOUGHT_NEW, PING], finds: [...DROPS, BRANCH] };
+
+  expect(forOlder(all, 17)).toBe(all);
+});
+
+test("a client from before phase 16 is spared phase 17's as well", () => {
+  expect(forOlder({ events: [CLAP, BOUGHT_NEW, BOUGHT_OLD, PING] }).events).toEqual([BOUGHT_OLD, PING]);
+});

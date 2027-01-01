@@ -5,7 +5,7 @@ import { type Loop, type LoopName, LOOPS, type Sound, type SoundName, SOUNDS } f
 import { generate, RATE } from "./synth";
 
 /** Copies of one sound that may play at once, unless its entry says otherwise. */
-const USUAL_VOICES = 3;
+export const USUAL_VOICES = 3;
 /** Time constant of every fade, in seconds. Short enough to feel instant, long enough not to click. */
 const FADE = 0.012;
 /** Keeps the densest night fight, at full volume, about 1.4 decibels short of clipping. Measured over whole simulated nights, so no limiter is needed. */

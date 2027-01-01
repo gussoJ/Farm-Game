@@ -154,8 +154,16 @@ test("whatever a downed player points at is a call for help, and sounds like one
 test("a turret is heard from where it stands, and a wall that breaks from anywhere", () => {
   const far = { ...ears, self: { x: -12, z: 12 } };
 
-  expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0 }, far).gain).toBeLessThan(0.3);
+  expect(first({ type: "turretShot", turret: 1, x: 12, z: -12, angle: 0, distance: 7 }, far).gain).toBeLessThan(0.3);
   expect(first({ type: "broken", square: 0 }, far).gain).toBe(1);
+});
+
+test("each make of turret is heard as what it is: the scarecrow's pop, a mortar's thump, a bolt's twang, and a rattle's clap from where it stands", () => {
+  const fired = { type: "turretShot", turret: 3, x: 4, z: 0, angle: 0, distance: 7 } as const;
+
+  expect([first(fired), first({ ...fired, make: "mortar" }), first({ ...fired, make: "bolt" })].map(({ name }) => name)).toEqual(["turretShot", "turretMortar", "turretBolt"]);
+  expect(first({ type: "rattled", turret: 3, crow: 9, x: 4, z: 0 })).toMatchObject({ name: "rattled", wait: 0 });
+  expect(first({ type: "rattled", turret: 3, crow: 9, x: 4, z: 0 }).pan).toBeGreaterThan(0);
 });
 
 describe("beetles, spitters and the queen", () => {

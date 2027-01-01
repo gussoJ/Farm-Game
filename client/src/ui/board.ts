@@ -1,13 +1,13 @@
 import { vanHasLeft } from "../../../shared/bell";
 import { fallen } from "../../../shared/book";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
-import type { NightView, View } from "../../../shared/snapshot";
-import { type CropId, type DefenseId, distance, type Phase, type Player, type Point } from "../../../shared/state";
+import type { View } from "../../../shared/snapshot";
+import { type CropId, type DefenseId, distance, type Phase, type Player, type Point, type TechId } from "../../../shared/state";
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
 import { createBook } from "./book";
 import { type BookTab, PAGE_FIRSTS } from "./bookPages";
-import { CROP_NAMES, TECH_NAMES } from "../names";
+import { coins, CROP_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
@@ -19,7 +19,7 @@ import { type Notice, noticeWhen } from "./notices";
 import { tipFor, vanStatus } from "./order";
 import { createOrderLines } from "./orderCard";
 import { customerOrder } from "./orderChoice";
-import { upgradeFor } from "./shop";
+import { PICTURES, type Upgrade, upgradeFor } from "./shop";
 import { clockText } from "./sky";
 import { createTabs } from "./tabs";
 import { tipsPage } from "./tipsPage";
@@ -41,9 +41,9 @@ export function shopWords(phase: Phase): string {
   return isShopOpen(phase) ? "Open now, at the crate by the gate. Closed at night" : "Closed for the night. It opens again in the morning";
 }
 
-/** Tonight, in the words of the line under the clock at dusk. */
-export function forecastWords(tonight: NightView | null): { readonly text: string; readonly from: string } {
-  const line = waveLine("dusk", tonight);
+/** Tonight, in the words of the line under the clock at dusk. By day the farm still holds last night's plan. */
+export function forecastWords({ phase, night }: Pick<View, "phase" | "night">): { readonly text: string; readonly from: string } {
+  const line = phase === "day" ? null : waveLine("dusk", night);
   return line ? { text: line.text, from: line.from ?? "" } : { text: "The forecast is pinned up at dusk", from: "" };
 }
 
@@ -76,26 +76,31 @@ export const SEED_SHELVES: readonly { readonly name: string; readonly label: str
   ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => ({ name: `seeds-${guard}`, label: `${guard} seeds`, price: DEFENSES[guard].seedPrice })),
 ];
 
-function shelf(name: string, label: string, price: number): HTMLElement {
+/** What the shop sells right now, each at what the next one costs. The can and the stove the farm has are left out, and kinds not sold yet. */
+export function pricesToday(view: View): readonly ({ readonly tech: TechId } & Pick<Upgrade, "price" | "also">)[] {
+  const rows = (Object.keys(TECH) as TechId[]).map((tech) => ({ tech, ...upgradeFor(view, tech) }));
+  return rows.filter(({ isFull, isSold }) => !isFull && isSold).map(({ tech, price, also }) => ({ tech, price, also }));
+}
+
+function shelf(name: string, label: string, price: number, also: Upgrade["also"] = null): HTMLElement {
   const line = document.createElement("li");
   const cost = document.createElement("strong");
-  setText(cost, String(price));
+  setText(cost, coins(price));
+  if (also) cost.append(" + ", String(also.count), " ", MATERIAL_NAMES[also.material]);
   line.append(icon(name), label, cost);
   return line;
 }
 
-/** What the shop sells right now. Upgrades the farm has in full are left out. */
 function createShelves(list: HTMLElement) {
   const draw = onChange<string>((json) => {
-    const sold = JSON.parse(json) as readonly (keyof typeof TECH)[];
+    const sold = JSON.parse(json) as ReturnType<typeof pricesToday>;
     list.replaceChildren(
       ...SEED_SHELVES.map(({ name, label, price }) => shelf(name, label, price)),
-      ...sold.map((tech) => shelf(tech, TECH_NAMES[tech], TECH[tech].price)),
+      ...sold.map(({ tech, price, also }) => shelf(PICTURES[tech], TECH_NAMES[tech], price, also)),
     );
   });
-  const techs = Object.keys(TECH) as (keyof typeof TECH)[];
   return (view: View): void => {
-    draw(JSON.stringify(techs.filter((tech) => !upgradeFor(view, tech).isFull)));
+    draw(JSON.stringify(pricesToday(view)));
   };
 }
 
@@ -126,7 +131,7 @@ function createPanel() {
     part("fields").replaceChildren(...lines);
   });
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
-    const forecast = forecastWords(view.night);
+    const forecast = forecastWords(view);
     part("lines").hidden = view.phase !== "day";
     const customer = view.phase === "day" ? customerOrder(view) : null;
     part("whose").hidden = customer === null;

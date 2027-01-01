@@ -188,6 +188,14 @@ describe("the gadgets", () => {
     expect(made.farm.materials).toEqual({ slime: 9 - GLUE_TRAP.cost.slime, feathers: 9, shell: 9 - SHELL_WALL.cost.shell });
   });
 
+  test("each costs the same however many walls the farm has", () => {
+    const walled = testWorld({ farm: { ...rich, walls: 200, gadgets: { glueTrap: 40, shellWall: 40 } }, one: { x: WORKBENCH.x, z: WORKBENCH.z + 1 } });
+    const made = applyAction(applyAction(walled, 0, { type: "makeGadget", gadget: "glueTrap" }), 0, { type: "makeGadget", gadget: "shellWall" });
+
+    expect(made.farm.gadgets).toEqual({ glueTrap: 41, shellWall: 41 });
+    expect(made.farm.materials).toEqual({ slime: 9 - 3, feathers: 9, shell: 9 - 3 });
+  });
+
   test("making one is work: not alone, not while down, not with a dish in hand", () => {
     const bench = { x: WORKBENCH.x, z: WORKBENCH.z + 1 };
     const make = { type: "makeGadget", gadget: "glueTrap" } as const;

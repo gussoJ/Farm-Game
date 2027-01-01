@@ -43,8 +43,8 @@ export type ServerMessage =
   | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
 
-/** What this build's client says it knows when it joins: phase 16's events and drops (older.ts). A later phase with new events raises it. */
-export const KNOWS = 16;
+/** What this build's client says it knows when it joins: the events and drops up to phase 17's (older.ts). A later phase with new events raises it. */
+export const KNOWS = 17;
 
 /** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
@@ -81,7 +81,7 @@ const isOneOf =
   <T extends string>(names: Readonly<Record<T, unknown>>) =>
   (value: unknown): value is T =>
     typeof value === "string" && Object.hasOwn(names, value);
-const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true };
+const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true, mortarTurret: true, boltThrower: true, crowRattle: true };
 const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, blunderbuss: true, wall: true };
 const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, wobbler: true, ...BUILDABLES });
 const isBuildable = isOneOf(BUILDABLES);

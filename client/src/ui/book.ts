@@ -108,6 +108,7 @@ export function createBook() {
     fill("pest-pages", ["pest", "elite"], { book, day }, "Not met yet");
     fill("crops", ["crop"], { book, day }, "Not grown yet");
     fill("dishes", ["dish"], { book, day }, "Not sold yet");
+    fill("turrets", ["tech"], { book, day }, "Not bought yet");
     fill("owned", ["blueprint", "gear"], { book, day }, "Not bought yet");
     addRare(part("owned"), rareEntry(book));
     const things = rareThings(book);

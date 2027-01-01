@@ -15,7 +15,6 @@ import {
   CLOSE_REPLACED,
   type ClientMessage,
   encode,
-  KNOWS,
   parseClientMessage,
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
@@ -33,7 +32,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
+import { fortified, gearedFor, sureDrop, withFinds, withPoints, withPurse, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -46,6 +45,12 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
   readonly DEV_START_DAY?: string;
   readonly DEV_SEED?: string;
+  /** Local testing only: new farms are the measured farm of round 21 with this many scarecrow turrets, 200 walls and 300 thornbushes (see dev.ts), whatever DEV_START_DAY says. */
+  readonly DEV_TURRETS?: string;
+  /** Local testing only: with DEV_TURRETS, the turrets are the four makes in turn. */
+  readonly DEV_MAKES?: string;
+  /** Local testing only: new farms start with this much money and ten of everything pests leave, to try what the shop sells. */
+  readonly DEV_PURSE?: string;
   /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
   readonly DEV_DROP?: string;
   /** Local testing only: on new farms the first player alone starts with the Pink Wobbler at this level. */
@@ -72,8 +77,8 @@ interface Session {
   readonly activeAt: number;
   /** Messages received during the clock second of `heardAt`. */
   readonly messagesThisSecond: number;
-  /** The client said so in joining: it can take phase 16's events and drops. One from before breaks on them. */
-  readonly knowsDrops: boolean;
+  /** The newest phase whose events and drops the client said in joining it can take; 0 from one before phase 16. It breaks on later ones. */
+  readonly knows: number;
 }
 
 const SAVE_KEY = "save";
@@ -114,7 +119,7 @@ export class FarmServer extends Server<Env> {
 
   override onConnect(connection: Connection): void {
     const now = Date.now();
-    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0, knowsDrops: false });
+    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0, knows: 0 });
     setTimeout(() => {
       if (this.sessions.get(connection.id)?.slot === null) this.drop(connection.id, CLOSE_IDLE, "Did not join");
     }, JOIN_LIMIT_MS);
@@ -186,11 +191,9 @@ export class FarmServer extends Server<Env> {
     this.change({ ...world, players: [...world.players, player] });
 
     const now = Date.now();
-    const knowsDrops = knows >= KNOWS;
-    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1, knowsDrops });
+    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1, knows });
     this.seats = { ...this.seats, [slot]: token };
-    const view = viewOf(this.world, this.tickCount);
-    connection.send(encode({ type: "welcome", slot, view: knowsDrops ? view : forOlder(view) }));
+    connection.send(encode({ type: "welcome", slot, view: forOlder(viewOf(this.world, this.tickCount), knows) }));
     this.save();
     this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
     this.loopAt ??= Date.now();
@@ -236,9 +239,12 @@ export class FarmServer extends Server<Env> {
     const snapshot = this.published && diff(this.published, told, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
-      const plain = forOlder(snapshot);
-      const older = plain === snapshot ? message : encode({ type: "snapshot", ...plain });
-      for (const [id, { slot, knowsDrops }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(knowsDrops ? message : older);
+      // Written out once more only for a client that must be spared some of it.
+      const messageFor = (knows: number): string => {
+        const plain = forOlder(snapshot, knows);
+        return plain === snapshot ? message : encode({ type: "snapshot", ...plain });
+      };
+      for (const [id, { slot, knows }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(messageFor(knows));
     }
     this.world = { ...told, events: [] };
     this.published = this.world;
@@ -246,8 +252,9 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    const { DEV_START_DAY, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
-    const geared = gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1));
+    const { DEV_START_DAY, DEV_TURRETS, DEV_MAKES, DEV_PURSE, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
+    const built = DEV_TURRETS === undefined ? gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1)) : fortified(newFarm(seed), Number(DEV_TURRETS), DEV_MAKES !== undefined);
+    const geared = DEV_PURSE === undefined ? built : withPurse(built, Number(DEV_PURSE));
     const pointed = DEV_POINTS === undefined ? geared : withPoints(geared, Number(DEV_POINTS));
     const farm = DEV_WEAR === undefined ? pointed : withFinds(pointed, DEV_WEAR);
     if (DEV_TOY !== undefined) return withToys(farm, Number(DEV_TOY), 0);

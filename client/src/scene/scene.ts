@@ -2,7 +2,8 @@ import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
 import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ, TURRET } from "../../../shared/tuning";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
+import type { TurretMake } from "../../../shared/turrets";
 import { isDrop } from "../../../shared/rare";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { takings } from "../../../shared/stealing";
@@ -54,6 +55,7 @@ import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
 import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
+import { showFarmersAtWork } from "./titleWork";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench, isBenchWeapon } from "./workbench";
 
@@ -161,6 +163,12 @@ const RICOCHET_HEIGHT = 0.6;
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 /** The blunderbuss's fan of seeds is drawn by `blunderbuss`; one of its shots that comes here is a slug shot's ball. */
 const SHOTS: Readonly<Record<WeaponHolder, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
+/** What each make of turret sends off: the scarecrow its pellet, the other two what the players' own mortar and crossbow do. A rattle sends nothing. */
+const TURRET_SHOTS: Readonly<Partial<Record<TurretMake, ShotLook>>> = { scarecrow: "pellet", mortar: "tomato", bolt: "bolt" };
+/** A crow a rattle turned flinches as from a light hit. */
+const RATTLED_JOLT = 0.5;
+/** Events this close together, in milliseconds, came in one message. */
+const SAME_BREATH_MS = 30;
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -170,20 +178,6 @@ const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_R
   watered: index % 3 !== 0,
 }));
 const SHOW_STOVES = COLD_STOVES;
-/** What the farmers do on the title screen. */
-const TITLE_WORK = {
-  idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, emptyHanded: false, rolling: false },
-  waterer: { x: -1.6, z: 0.9, angle: Math.PI },
-  /** From the waterer to where the title is seen from. */
-  toCamera: 0.85,
-  carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
-  from: { x: 0.6, z: -3.2 },
-  to: { x: 4.4, z: -8.6 },
-  toward: -0.95,
-  walkMs: 2_600,
-  waterMs: 2_200,
-} as const;
-
 export function createScene(canvas: HTMLCanvasElement, models: Models, settings: SettingsStore) {
   const stage = createStage(canvas);
   const ground = createGround();
@@ -293,6 +287,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   let ownSkills: Farm["skills"] | undefined;
   let lastFitted: Farm["fitted"] | undefined;
   let lastPhase: Phase | null = null;
+  /** When a beetle last ran into something, on the page's clock. */
+  let rammedAt = -Infinity;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
@@ -360,6 +356,16 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "sprinkled":
         structures.sprinkle(event.square);
         break;
+      case "rattled":
+        rattle(event);
+        break;
+      // A beetle that ran into a turret says so first and in the same breath: that one is stopped by the blow, and no slime lies on it.
+      case "crashed":
+        rammedAt = performance.now();
+        break;
+      case "jammed":
+        structures.turret(event.turret)?.jam(performance.now() - rammedAt > SAME_BREATH_MS);
+        break;
       case "crafted":
         workbench.craft(event.recipe, event.slot);
         break;
@@ -422,21 +428,6 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     }
   }
 
-  /** On the title screen: one farmer waters a plot, the other carries soup to the kitchen and back. */
-  function showFarmersAtWork(now: number, seconds: number, isChoosing: boolean): void {
-    const walked = (Math.sin(now / TITLE_WORK.walkMs) + 1) / 2;
-    const shown = [
-      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z, ...(isChoosing && { angle: TITLE_WORK.toCamera }), skills: ownSkills },
-      { ...TITLE_WORK.carrier, x: TITLE_WORK.from.x + (TITLE_WORK.to.x - TITLE_WORK.from.x) * walked, z: TITLE_WORK.from.z + (TITLE_WORK.to.z - TITLE_WORK.from.z) * walked, angle: Math.cos(now / TITLE_WORK.walkMs) > 0 ? TITLE_WORK.toward : TITLE_WORK.toward + Math.PI },
-    ];
-    shown.forEach((state, index) => {
-      const slot: Slot = index === 0 ? 0 : 1;
-      farmers[slot].root.visible = true;
-      farmers[slot].update({ ...TITLE_WORK.idle, ...state }, () => hands(slot, new Vector3()), seconds);
-    });
-    if (!isChoosing && Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
-  }
-
   /** Sends off the picture of a shot. */
   function fire(event: GameEvent): void {
     if (event.type === "shot") {
@@ -447,8 +438,17 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       if (!turret) return;
       turret.shoot(event.angle);
       turret.muzzle(barrel);
-      shots.add("pellet", null, event, TURRET.range, barrel);
+      const look = TURRET_SHOTS[event.make ?? "scarecrow"];
+      if (look) shots.add(look, null, event, event.distance, barrel, true);
     }
+  }
+
+  /** A rattle whirls toward the crow it claps at, and the crow starts away from it. */
+  function rattle({ turret, crow, x, z }: Extract<GameEvent, { type: "rattled" }>): void {
+    const flying = crows.at(crow);
+    const angle = flying ? Math.atan2(flying.z - z, flying.x - x) : 0;
+    structures.turret(turret)?.shoot(angle);
+    crows.hit(crow, angle, RATTLED_JOLT);
   }
 
   /** Beetles, spitters and the new moves. */
@@ -738,7 +738,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(seconds, frame.crows);
       for (const at of shots.lobbed()) effects.drip(at, seconds);
       const turretFit = frame.fitted?.turret;
-      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null);
+      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters]);
       lastActors = actors;
       lastFitted = frame.fitted;
       farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame), secondsLeft: frame.secondsLeft }, seconds);
@@ -785,7 +785,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       van.update(timeOfDay("morning", 0), seconds);
       gates.update(false, 0, seconds);
       for (const slot of PLAYER_SLOTS) wear(slot, looks[slot]);
-      showFarmersAtWork(now, seconds, isChoosing);
+      showFarmersAtWork(farmers, ownSkills, now, seconds, isChoosing);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });

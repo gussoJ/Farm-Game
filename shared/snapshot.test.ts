@@ -6,9 +6,9 @@ import { encode } from "./protocol";
 import { stepWorld } from "./simulation";
 import { EMPTY_TREE, KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World } from "./state";
+import { distance, EMPTY_TILE, nearest, newFarm, newPlayer, NO_OUTFIT, seatFarm, type World, NO_TECH } from "./state";
 import { aCrow, aSlug, aStructure, QUIET_NIGHT, testWorld } from "./testWorld";
-import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH, WALL } from "./tuning";
+import { DAY_SECONDS, DUSK_SECONDS, KITCHEN, NIGHT_SECONDS, SKILLS, SPITTER, TICK_HZ, WORKBENCH } from "./tuning";
 
 const start: World = {
   farm: { ...newFarm(7), phase: "dusk", secondsLeft: DUSK_SECONDS, byproducts: { carrot: 500, tomato: 0, pumpkin: 0, mushroom: 0 } },
@@ -17,8 +17,10 @@ const start: World = {
   events: [],
 };
 
-/** Everything a client can see, without the clock it runs itself. */
-const visible = (world: World) => ({ ...viewOf(world, 0), secondsLeft: 0 });
+/** What a client has, without the clock it runs itself and the turrets' waits it is never told. */
+const shown = (view: ReturnType<typeof viewOf>) => ({ ...view, tick: 0, secondsLeft: 0, structures: view.structures.map((each) => ({ ...each, cooldown: 0 })) });
+/** Everything a client can see. */
+const visible = (world: World) => shown(viewOf(world, 0));
 
 test("a quiet farm sends only the clock, and only once a second", () => {
   let world = start;
@@ -62,7 +64,7 @@ test("a client that only gets the differences always matches the server, through
     for (const event of world.events) seen.add(event.type);
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, snapshot);
-    expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(world));
+    expect(shown(view)).toEqual(visible(world));
   }
 
   expect(world.farm.phase).toBe("morning");
@@ -79,7 +81,7 @@ test("an enemy that only moved is sent as a few numbers, and the client counts i
   expect(snapshot?.slugs).toBeUndefined();
   expect(snapshot?.crows).toBeUndefined();
   const view = applySnapshot(viewOf(before, 0), snapshot ?? { tick: 1 });
-  expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(after));
+  expect(shown(view)).toEqual(visible(after));
 });
 
 test("a player who only walked sends only what changed, and joining sends them whole", () => {
@@ -151,7 +153,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
       byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 },
       weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 },
       second: { byproducts: { carrot: 500, tomato: 500, pumpkin: 500, mushroom: 0 }, weapons: { crossbow: 2, mortar: 1, blunderbuss: 0 }, bigCan: 1, outfit: NO_OUTFIT },
-      tech: { bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
+      tech: { ...NO_TECH, bigCan: 1, quickStove: 1, sprinkler: 1, turret: 2 },
       walls: 3,
       // Last night was a swarm, so tonight's slugs are not the kind that fall to one bolt.
       tonight: { kind: "swarm", waves: [], next: 1, countdown: 0 },
@@ -184,7 +186,7 @@ test("a defended night reaches the client too: weapons, walls, turrets, crows, r
     for (const event of world.events) seen.add(event.type);
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, snapshot);
-    expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(world));
+    expect(shown(view)).toEqual(visible(world));
   }
 
   expect(world.farm.phase).toBe("morning");
@@ -213,11 +215,11 @@ test("buying, crafting and sprinkling reach the client as well", () => {
     world = stepWorld(world, 1 / TICK_HZ);
     const snapshot = diff(before, world, 1);
     if (snapshot) view = applySnapshot(view, snapshot);
-    expect({ ...view, tick: 0, secondsLeft: 0 }).toEqual(visible(world));
+    expect(shown(view)).toEqual(visible(world));
   }
 
   // Each of the two made walls once.
-  expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2 * WALL.perPumpkin, weapons: { mortar: 1 }, phase: "day" });
+  expect(view).toMatchObject({ tech: { turret: 2 }, walls: 2 * 3, weapons: { mortar: 1 }, phase: "day" });
 });
 
 test("tonight reaches the client as only what the screen says: the kind, its elite, the next wave, its way in, and whether it is close", () => {
@@ -383,4 +385,37 @@ test("money still owed for the fine dishes in the crate reaches the client", () 
 
   expect(snapshot?.header?.crateBonus).toBe(6);
   expect(applySnapshot(viewOf(start, 0), snapshot ?? { tick: 1 }).crateBonus).toBe(6);
+});
+
+describe("a turret's cooldown stays off the wire, since a client draws its shots from what it is told and never reads the wait", () => {
+  const post = squareAt({ x: 0, z: 9 }) ?? 0;
+  const turret = aStructure({ id: 901, kind: "turret", square: post, hp: 0 });
+  const wall = aStructure({ id: 902, square: post + 3, hp: 40 });
+
+  test("a turret that only cools down sends nothing", () => {
+    const before = testWorld({ farm: { ...QUIET_NIGHT, structures: [{ ...turret, cooldown: 0.4 }, wall] } });
+
+    const after = stepWorld(before, 1 / TICK_HZ);
+
+    expect(after.farm.structures[0]?.cooldown).toBeLessThan(0.4);
+    expect(diff(before, after, 1)?.structures).toBeUndefined();
+  });
+
+  test("a turret that fires sends its shot, and not itself", () => {
+    const before = testWorld({ farm: { ...QUIET_NIGHT, structures: [turret, wall], slugs: [aSlug({ x: 3, z: 9 })] } });
+
+    const after = stepWorld(before, 1 / TICK_HZ);
+    const snapshot = diff(before, after, 1);
+
+    expect(snapshot?.events).toEqual(expect.arrayContaining([expect.objectContaining({ type: "turretShot", turret: 901 })]));
+    expect(snapshot?.structures).toBeUndefined();
+  });
+
+  test("whatever else changes about something built is sent, whole", () => {
+    const before = testWorld({ farm: { ...QUIET_NIGHT, structures: [{ ...turret, cooldown: 0.4 }, wall] } });
+    const bitten = { ...wall, hp: 30, cooldown: 0.2 };
+    const after = { ...before, farm: { ...before.farm, structures: [{ ...turret, cooldown: 0.35 }, bitten] } };
+
+    expect(diff(before, after, 1)?.structures).toEqual([bitten]);
+  });
 });

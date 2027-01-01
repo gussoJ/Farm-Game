@@ -13,7 +13,7 @@ import { createFoundLine, type Found } from "./found";
 import { createMorningTip } from "./morningTip";
 import { createOrderChoice } from "./orderChoice";
 import { reachLine } from "./reach";
-import { createShop, type Purchase } from "./shop";
+import { createShop, newInShop, newPicture, type Purchase } from "./shop";
 import { createStars } from "./stars";
 import { createStreak } from "./streak";
 
@@ -179,6 +179,8 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
   const drawCrowsSoon = createNotice("#crows-soon");
   const drawFields = createNotice("#fields-now");
   const drawReach = createNotice("#reach");
+  const drawNew = createNotice("#shop-new");
+  const newKind = element("#shop-new img", HTMLImageElement);
   const drawSkills = createNotice("#skills-changed");
   const drawBest = createNotice("#best-fell");
   const drawLeft = createNotice("#left-over");
@@ -233,6 +235,9 @@ export function createMorning({ onReady, onChooseOrder, ...shopping }: Options) 
       drawCrowsSoon(crowsSoon(view));
       drawFields(fieldsNow(view));
       drawReach(reachLine(view));
+      const picture = newPicture(view);
+      if (picture && !newKind.src.endsWith(picture)) newKind.src = picture;
+      drawNew(newInShop(view));
       drawSkills(skills?.day === view.day ? skills.line : null);
       shop.update(view);
       drawWho(view.players);

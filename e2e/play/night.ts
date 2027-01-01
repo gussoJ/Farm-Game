@@ -22,8 +22,8 @@ const SWING_FROM = WOBBLER.reach + 1;
 const KEEP_AWAY = SLUG.reach;
 /** How far ahead it looks for something in its way, in meters. */
 const LOOK_AHEAD = 0.8;
-/** How far in from a wall's square the player stands to build it, in meters: in reach with half a meter to spare, and off the square it would block. */
-const BUILD_FROM = 2;
+/** How far from its square the player stands to build something, in meters: in reach with half a meter to spare, and off the square it would block. */
+export const BUILD_FROM = 2;
 
 /** What the player needs to know of any enemy to choose one. */
 interface Enemy extends Point {

@@ -29,6 +29,7 @@ import { SAVED_IN_P1 } from "../../shared/savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "../../shared/savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "../../shared/savedInP4";
 import { SAVED_IN_P5, SAVED_IN_P5_AT_NIGHT } from "../../shared/savedInP5";
+import { SAVED_IN_P16, SAVED_IN_P16_AT_NIGHT } from "../../shared/savedInP16";
 import { squareAt, tileCenter } from "../../shared/field";
 import { upgradeFarm } from "../../shared/migrate";
 import { isInside } from "../../shared/movement";
@@ -70,7 +71,7 @@ let saved: Map<string, unknown>;
 let farm: FarmServer;
 let nextConnection = 0;
 
-async function boot(): Promise<FarmServer> {
+async function boot(switches: Readonly<Record<string, string>> = {}): Promise<FarmServer> {
   const storage = {
     get: (key: string) => Promise.resolve(structuredClone(saved.get(key))),
     put: (key: string, value: unknown) => {
@@ -78,7 +79,7 @@ async function boot(): Promise<FarmServer> {
       return Promise.resolve();
     },
   };
-  const server = new FarmServer({ storage } as never, {} as never);
+  const server = new FarmServer({ storage } as never, switches as never);
   await server.onStart();
   return server;
 }
@@ -390,9 +391,9 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   // It was saved at night, so it wakes up the next morning.
   expect(welcome.view).toMatchObject({ day: 6, phase: "morning", crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 test("a farm saved in milestone 3 opens with everything it had, and the old save is kept", async () => {
@@ -406,8 +407,8 @@ test("a farm saved in milestone 3 opens with everything it had, and the old save
   const { day, money, raises, seeds, crops, weapons } = SAVED_IN_M3;
   expect(welcome.slot).toBe(1);
   expect(welcome.view).toMatchObject({ day: day + 1, money, raises, seeds, crops, weapons, slugs: [], crows: [] });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, money } });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, money } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 /** What the live game saves: version 4 with phase 2's blunderbuss and enemies, and one kit for the whole farm. */
@@ -416,7 +417,7 @@ const LIVE_V4 = { ...SAVED_IN_P1, weapons: { crossbow: 2, mortar: 1, blunderbuss
 test.each([
   ["by day", LIVE_V4],
   ["at night", { ...LIVE_V4, phase: "night", secondsLeft: 30 }],
-])("a live version 4 farm saved %s opens as version 8 with both seats armed, and the old save is kept", async (_, live) => {
+])("a live version 4 farm saved %s opens as version 9 with both seats armed, and the old save is kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -424,14 +425,14 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ money: live.money, weapons: live.weapons });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, weapons: live.weapons, second: { weapons: live.weapons } } });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, weapons: live.weapons, second: { weapons: live.weapons } } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 test.each([
   ["by day", SAVED_IN_P3],
   ["at night", SAVED_IN_P3_AT_NIGHT],
-])("a live version 5 farm saved %s opens as version 8 with each seat's own things, no blueprints or gear, and the old save kept", async (_, live) => {
+])("a live version 5 farm saved %s opens as version 9 with each seat's own things, no blueprints or gear, and the old save kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -439,14 +440,14 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ phase: live.phase, money: live.money, weapons: live.weapons, second: { weapons: live.second.weapons, outfit: NO_OUTFIT }, outfit: NO_OUTFIT });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, second: { weapons: live.second.weapons, bigCan: live.second.bigCan, outfit: NO_OUTFIT }, outfit: NO_OUTFIT } });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, phase: live.phase, second: { weapons: live.second.weapons, bigCan: live.second.bigCan, outfit: NO_OUTFIT }, outfit: NO_OUTFIT } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 test.each([
   ["by day", SAVED_IN_P4],
   ["in the middle of a night", SAVED_IN_P4_AT_NIGHT],
-])("a live version 6 farm saved %s opens as version 8 with its book begun, and the old save is kept", async (_, live) => {
+])("a live version 6 farm saved %s opens as version 9 with its book begun, and the old save is kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -454,14 +455,14 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, land: live.land, materials: live.materials });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 test.each([
   ["by day", SAVED_IN_P5],
   ["in the middle of a night", SAVED_IN_P5_AT_NIGHT],
-])("a live version 7 farm saved %s opens as version 8 with an empty tree for each seat, and both older saves are kept", async (_, live) => {
+])("a live version 7 farm saved %s opens as version 9 with an empty tree for each seat, and both older saves are kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   const older = { farm: SAVED_IN_P4, seats: before.seats };
   saved.set("save", before);
@@ -471,23 +472,42 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, book: live.book, outfit: live.outfit, second: live.second });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, skills: [EMPTY_TREE, EMPTY_TREE], book: live.book } });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, phase: live.phase, skills: [EMPTY_TREE, EMPTY_TREE], book: live.book } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
   expect(saved.get("save-before-version-7")).toEqual(older);
 });
 
-test("a version 8 farm that opening changes leaves the kept older save as it was", async () => {
+test.each([
+  ["by day", SAVED_IN_P16],
+  ["in the middle of a night", SAVED_IN_P16_AT_NIGHT],
+])("a version 8 farm saved %s opens as version 9 with all it built and none of the new turrets, and both older saves are kept", async (_, live) => {
+  const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  const older = { farm: SAVED_IN_P5, seats: before.seats };
+  saved.set("save", before);
+  saved.set("save-before-version-8", older);
+  farm = await boot();
+
+  const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
+
+  const tech = { ...live.tech, mortarTurret: 0, boltThrower: 0, crowRattle: 0 };
+  for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, walls: live.walls, structures: live.structures, tech });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 9, phase: live.phase, walls: live.walls, structures: live.structures, tech } });
+  expect(saved.get("save-before-version-9")).toEqual(before);
+  expect(saved.get("save-before-version-8")).toEqual(older);
+});
+
+test("a version 9 farm that opening changes leaves the kept older save as it was", async () => {
   const before = { farm: SAVED_IN_P5, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   const live = upgradeFarm(SAVED_IN_P5);
-  // What a later obstacle, or a board that moves, makes of a version 8 farm: a wall where the notice board stands.
+  // What a later obstacle, or a board that moves, makes of a version 9 farm: a wall where the notice board stands.
   const covered = { ...live, structures: [{ id: 999, kind: "wall", square: squareAt(NOTICE_BOARD) ?? -1, hp: 100, cooldown: 0 }] };
   saved.set("save", { ...before, farm: covered });
-  saved.set("save-before-version-8", before);
+  saved.set("save-before-version-9", before);
 
   farm = await boot();
 
   expect((farm as unknown as { world: World }).world.farm).toMatchObject({ structures: [], walls: live.walls + 1 });
-  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save-before-version-9")).toEqual(before);
 });
 
 test("counts what happens into the book it saves, and tells nobody until the phase changes", async () => {
@@ -736,6 +756,25 @@ test("a client from before phase 16 hears of no event and no drop it does not kn
   expect(lying(knowing("ann"))).toContain("wobbler");
 });
 
+test("a client one release behind, which knows phase 16 and not 17, still hears of a drop and hears of no clap, while its partner hears both", () => {
+  const knowing = (who: Who, knows: number): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, knows });
+    return connection;
+  };
+  const [ann, bob] = [knowing("ann", KNOWS), knowing("bob", 16)];
+  const server = farm as unknown as { world: World };
+  const news: World["events"] = [{ type: "rareDropped", drop: "wobbler", x: 30, z: 30 }, { type: "rattled", turret: 7, crow: 9, x: 1, z: 1 }, { type: "boughtTech", slot: 0, tech: "crowRattle" }];
+  server.world = { ...server.world, events: news };
+
+  vi.advanceTimersByTime(100);
+
+  const heard = (connection: FakeConnection) => snapshots(connection).flatMap(({ events }) => events ?? []).map(({ type }) => type);
+  expect(KNOWS).toBe(17);
+  expect(heard(ann)).toEqual(["rareDropped", "rattled", "boughtTech"]);
+  expect(heard(bob)).toEqual(["rareDropped"]);
+});
+
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {
   const ann = join("ann");
   const bob = join("bob");
@@ -840,4 +879,17 @@ test("cuts off a connection that floods the server", () => {
 
   say(flooder, { type: "ping", t: 0 });
   expect(flooder.closedWith).toBe(CLOSE_BAD_MESSAGE);
+});
+
+test("the switch for the measured farm starts a new farm at round 21 with that many turrets, 200 walls and 300 thornbushes, and is not the game's own start", async () => {
+  const usual = join("ann").received[0];
+  saved = new Map();
+  farm = await boot({ DEV_TURRETS: "80" });
+
+  const [welcome] = join("bob").received;
+  const count = (kind: Structure["kind"]) => (welcome?.type === "welcome" ? welcome.view.structures.filter((each) => each.kind === kind).length : 0);
+
+  expect(welcome?.type === "welcome" && [welcome.view.day, welcome.view.thorns.length]).toEqual([21, 300]);
+  expect([count("turret"), count("wall")]).toEqual([80, 200]);
+  expect(usual?.type === "welcome" && [usual.view.day, usual.view.structures]).toEqual([1, []]);
 });

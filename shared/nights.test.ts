@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { eatersOf, planNight, spawnSlugs, split } from "./nights";
 import { enemiesTonight, slugSpeed } from "./phases";
 import { stepWorld } from "./simulation";
-import { EMPTY_TILE, type Farm, type GameEvent, type Night, type Tile, type World } from "./state";
+import { EMPTY_TILE, type Farm, type GameEvent, type Night, type Tile, type World, NO_TECH } from "./state";
 import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { CROWS_FROM_DAY, FINAL_BOLD, PINCER_LATE, DAWN_AFTER_LAST, FIRST_WAVE_SECONDS, NIGHT_MOST_PER_CROP, TICK_HZ, WAVE_SHORTEST_SECONDS, WAVE_WARNING_SECONDS, WAVES } from "./tuning";
 
@@ -107,7 +107,7 @@ describe("a night's plan", () => {
   });
 
   test("never brings more than two enemies for three crops, however late, so a bad night cannot ruin the farm", () => {
-    const turrets = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 2 };
+    const turrets = { ...NO_TECH, turret: 2 };
     for (let day = 1; day <= 40; day += 1) {
       for (const crops of [3, 6, 12, 24]) {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));

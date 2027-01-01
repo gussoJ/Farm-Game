@@ -1,12 +1,15 @@
 import { type CropCounts, type CropId, distance, type Farm, NO_CROPS, type Player, type Recipe, type World } from "./state";
 import { spend, type Store } from "./quality";
-import { BLUNDERBUSS, CROSSBOW, MORTAR, WALL, WORKBENCH, WORKBENCH_REACH } from "./tuning";
+import { pumpkinWalls, wallsFor } from "./tech";
+import { BLUNDERBUSS, CROSSBOW, MORTAR, WORKBENCH, WORKBENCH_REACH } from "./tuning";
 
-type Crafter = Pick<Farm, "weapons" | "crops">;
+type Priced = Pick<Farm, "weapons" | "walls" | "structures">;
+type Crafter = Priced & Pick<Farm, "crops">;
 
 /** Whole crops for a go at walls, or for the weapon's next level. Null once a weapon cannot get any better. */
-export function craftCost({ weapons }: Pick<Farm, "weapons">, recipe: Recipe): CropCounts | null {
-  if (recipe === "wall") return { ...NO_CROPS, ...WALL.cost };
+export function craftCost(farm: Priced, recipe: Recipe): CropCounts | null {
+  const { weapons } = farm;
+  if (recipe === "wall") return { ...NO_CROPS, pumpkin: wallsFor(pumpkinWalls(farm)).pumpkins };
   const next = { crossbow: CROSSBOW, mortar: MORTAR, blunderbuss: BLUNDERBUSS }[recipe].levels[weapons[recipe]];
   return next ? { ...NO_CROPS, ...next.cost } : null;
 }
@@ -27,7 +30,7 @@ export function craft(world: World, player: Player, recipe: Recipe): World {
   // Weapons and walls take the plainest crops, leaving the fine ones for the kitchen.
   const { crops, fine } = (Object.keys(cost) as CropId[]).reduce<Store>((left, crop) => spend(left, crop, cost[crop], false), farm);
   const level = recipe === "wall" ? 1 : farm.weapons[recipe] + 1;
-  const made = recipe === "wall" ? { walls: farm.walls + WALL.perPumpkin } : { weapons: { ...farm.weapons, [recipe]: level } };
+  const made = recipe === "wall" ? { walls: farm.walls + wallsFor(pumpkinWalls(farm)).walls } : { weapons: { ...farm.weapons, [recipe]: level } };
   return {
     ...world,
     farm: { ...farm, ...made, crops, fine },

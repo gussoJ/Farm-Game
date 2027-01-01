@@ -3,6 +3,7 @@ import { orderFor } from "./economy";
 import { placeFinds } from "./finds";
 import { DEFAULT_LOOKS, type Look, type RareId } from "./looks";
 import { type Body, bodyIn, type DamageShares, EMPTY_TREE, type Tree, USUAL_BODY } from "./skills";
+import type { TurretMake } from "./turrets";
 import { type EntranceId, zoneOfTile } from "./world";
 import {
   CAN_USES,
@@ -62,8 +63,8 @@ export type WeaponLevels = Readonly<Record<CraftedWeapon, number>> & { readonly 
 /** What can be made at the workbench. */
 export type Recipe = CraftedWeapon | "wall";
 export type TechId = keyof typeof TECH;
-/** Things that stand on a square of the farm. */
-export type Buildable = "wall" | "turret" | "sprinkler" | "glueTrap" | "shellWall";
+/** Things that stand on a square of the farm. The last three stand as a turret with a make, as a shell wall stands as a wall. */
+export type Buildable = "wall" | "turret" | "sprinkler" | "glueTrap" | "shellWall" | "mortarTurret" | "boltThrower" | "crowRattle";
 /** Built from materials at the workbench and kept in stock until placed. */
 export type Gadget = "glueTrap" | "shellWall";
 
@@ -450,6 +451,8 @@ export interface Structure {
   readonly shell?: boolean;
   /** Most health of a wall, or most uses of a glue trap, that the build of whoever set it down made better. Left out means a plain one. */
   readonly most?: number;
+  /** What a turret is made to do: a turret in every way, with a job of its own. Left out means a scarecrow turret. */
+  readonly make?: Exclude<TurretMake, "scarecrow">;
 }
 
 /** A damaged wall that a Mason picked up. It waits in stock, and is set down again no better than it was. */
@@ -510,7 +513,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 8;
+  readonly version: 9;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -696,6 +699,8 @@ export interface Gun {
   /** Spotter: what it hits on a weak point is marked. Follow through: its first kill sends it on once, weaker. */
   readonly spots?: boolean;
   readonly follows?: boolean;
+  /** A plant's: nobody pulled a trigger, yet unlike a turret's it does all that a player's hit does. Left out: it is no plant's. */
+  readonly plant?: true;
   /** Swung by hand: nothing flies, and everything within `reach` meters and `arc` radians in front is hit at once. */
   readonly swing?: { readonly reach: number; readonly arc: number };
 }
@@ -807,7 +812,10 @@ export type GameEvent =
   | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: "wobbler"; readonly level: number; readonly left: boolean } & Point)
   /** The same for a crate: `thing` was in it, and `slot` alone can wear it. */
   | ({ readonly type: "rareFound"; readonly slot: Slot; readonly drop: "ribbonCrate"; readonly thing: RareId; readonly left: boolean } & Point)
-  | ({ readonly type: "turretShot"; readonly turret: number; readonly angle: number } & Point)
+  /** A turret fired from here. `make`: left out for a scarecrow turret. `distance`: how far its shot flies if nothing stops it; a mortar turret's shell bursts there. */
+  | ({ readonly type: "turretShot"; readonly turret: number; readonly make?: Exclude<TurretMake, "scarecrow">; readonly angle: number; readonly distance: number } & Point)
+  /** A crow rattle clapped, here, and `crow` turned from the crop it had picked. */
+  | ({ readonly type: "rattled"; readonly turret: number; readonly crow: number } & Point)
   /** A mortar shot came down. */
   | ({ readonly type: "burst"; readonly slot: Slot | null; readonly radius: number } & Point)
   /** A shot stopped by an oak, a boulder or the hay, where it stopped. */
@@ -986,6 +994,10 @@ export const PHASE_16_START = {
   chipped: [],
   found: [],
 } as const satisfies Partial<Farm>;
+/** The three kinds of turret phase 17 sells, which every older save is given none of (version 9). */
+export const NO_NEW_TURRETS = { mortarTurret: 0, boltThrower: 0, crowRattle: 0 } as const satisfies Partial<Farm["tech"]>;
+/** Nothing bought with money yet. */
+export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };
 /** The kitchen's stoves, then the barn's. */
 export const STOVES: readonly Point[] = [...KITCHEN.stoves, BARN.stove];
 export const COLD_STOVES: readonly null[] = STOVES.map(() => null);
@@ -1004,7 +1016,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 8,
+    version: 9,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -1026,7 +1038,7 @@ function unfoundFarm(seed: number): Farm {
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
     second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [] },
-    tech: { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0 },
+    tech: NO_TECH,
     walls: 0,
     structures: [],
     thorns: [],

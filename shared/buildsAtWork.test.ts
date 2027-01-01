@@ -6,7 +6,7 @@ import { upgradeFarm } from "./migrate";
 import { SAVED_IN_P5 } from "./savedInP5";
 import type { Tree } from "./skills";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { type CropId, EMPTY_TILE, type Farm, fullHp, newFarm, NO_OUTFIT, type Player, type Pot, seatFarm, type Slot, type World } from "./state";
+import { type CropId, EMPTY_TILE, type Farm, fullHp, newFarm, NO_OUTFIT, type Player, type Pot, seatFarm, type Slot, type World, NO_TECH } from "./state";
 import { inStock } from "./structures";
 import { aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
 import { COOK_SECONDS, CROPS, GLUE_TRAP, GRID, KITCHEN, QUICK_STOVE_SPEED, SHELL_WALL, TICK_HZ, TILE_SIZE, WALL } from "./tuning";
@@ -198,7 +198,7 @@ describe.each<Slot>([0, 1])("in seat %i", (slot) => {
     }
 
     test("cook 15% faster, on a Quick Stove as well, and stay so when they leave the stove to someone else", () => {
-      const quick = { tech: { bigCan: 0, quickStove: 1, sprinkler: 0, turret: 0 } };
+      const quick = { tech: { ...NO_TECH, quickStove: 1 } };
 
       expect(doneAfter(cooking(HOMESTEADER))).toBeCloseTo(COOK_SECONDS / 1.15, 1);
       expect(doneAfter(cooking(HOMESTEADER, slot, quick))).toBeCloseTo(COOK_SECONDS / 1.15 / QUICK_STOVE_SPEED, 1);

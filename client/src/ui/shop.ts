@@ -1,12 +1,14 @@
 import { DISH_IDS } from "../../../shared/economy";
 import type { View } from "../../../shared/snapshot";
 import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Material, SeedId, Slot, TechId } from "../../../shared/state";
-import { canBuyTech } from "../../../shared/tech";
-import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
-import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES } from "../names";
+import { canBuyTech, isSold, limitOf, nextMaterial, nextPrice, ownedOf, soldFrom } from "../../../shared/tech";
+import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, MORTAR_TURRET, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
+import { TURRET_ITEMS } from "../../../shared/turrets";
+import { BLUEPRINT_NAMES, coins, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
 import { SOLD_CROPS } from "../recipe";
-import { copyOf, icon, iconOf, play, shirt } from "./draw";
+import { copyOf, icon, iconOf, onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
+import type { Notice } from "./notices";
 import { nextInShop } from "./reach";
 import { createTabs } from "./tabs";
 import { createWares, FARM_HOLDERS, type WareOptions } from "./wares";
@@ -37,43 +39,124 @@ export function addPurchase(list: readonly Purchase[], { slot, what, count }: Pu
 }
 
 /** For example "5 carrot seeds" or "a Sprinkler". */
-export function purchaseWords({ what, count }: Omit<Purchase, "slot">): string {
+export function purchaseWords({ what, count }: Omit<Purchase, "slot">, tech: Readonly<Partial<Record<TechId, number>>> = {}): string {
   if (what in CROPS) return `${count} ${CROP_NAMES[what as CropId].one} ${count === 1 ? "seed" : "seeds"}`;
   if (what in DEFENSES) return `${count} ${what} ${count === 1 ? "seed" : "seeds"}`;
   if (what in BLUEPRINTS) return `the ${BLUEPRINT_NAMES[what as BlueprintId]} blueprint`;
   if (what in GEAR) return `the ${GEAR_NAMES[what as GearId]}`;
-  const tech = what as TechId;
-  if (count > 1) return `${count} ${TECH_NAMES[tech]}s`;
-  return `${TECH[tech].limit === 1 ? "the" : "a"} ${TECH_NAMES[tech]}`;
+  const id = what as TechId;
+  if (count > 1) return `${count} ${TECH_NAMES[id]}s`;
+  return `${techArticle(tech, id)} ${TECH_NAMES[id]}`;
 }
 
 const SPRINKLED = SPRINKLER_REACH * 2 + 1;
-/** What each upgrade does, in one short line. */
+/** What each is for, in one short line. */
 export const DOES: Readonly<Record<TechId, string>> = {
   bigCan: `Your own can holds ${CAN_USES * BIG_CAN_FACTOR}, not ${CAN_USES}.`,
   quickStove: `Stoves ${Math.round((QUICK_STOVE_SPEED - 1) * 100)}% faster.`,
   sprinkler: `Waters ${SPRINKLED} by ${SPRINKLED} each morning.`,
-  turret: "Shoots slugs, not crows.",
+  turret: "Shoots the nearest slug, beetle or spitter.",
+  mortarTurret: `Shells a pack of ${MORTAR_TURRET.pack} or more.`,
+  boltThrower: "Shoots beetles and spitters through armor.",
+  crowRattle: "Scares one crow at a time off nearby crops.",
 };
 
+/** What each kind of turret cannot do, so a pair sees which gap it leaves open. */
+export const CANNOT: Readonly<Partial<Record<TechId, string>>> = {
+  turret: "Cannot hit crows or get through armor.",
+  mortarTurret: `Cannot aim at crows, or closer than ${MORTAR_TURRET.nearest} m.`,
+  boltThrower: "Cannot aim at slugs or crows.",
+  crowRattle: "Cannot hurt, or turn the Magpie Queen.",
+};
+
+/** The lines of a kind's card: what it is for, then what it cannot do. */
+export function aboutOf(tech: TechId): readonly string[] {
+  const cannot = CANNOT[tech];
+  return cannot ? [DOES[tech], cannot] : [DOES[tech]];
+}
+
+/** The picture of each: its own icon, by its own name. */
+export const PICTURES: Readonly<Record<TechId, string>> = {
+  ...{ bigCan: "bigCan", quickStove: "quickStove", sprinkler: "sprinkler", turret: "turret" },
+  ...{ mortarTurret: "mortarTurret", boltThrower: "boltThrower", crowRattle: "crowRattle" },
+};
+
+const TURRET_TECH: ReadonlySet<TechId> = new Set(Object.values(TURRET_ITEMS));
+/** The farm shelf's rows from the top: the turrets first, since a farm keeps buying those, and what it buys once last. */
+export const SHELF: readonly TechId[] = [...TURRET_TECH, "sprinkler", "bigCan", "quickStove"];
+
+/** The kinds first sold today. None on day 1, when all there is is new, and never one the server does not count. */
+const newKinds = ({ day, tech }: Pick<View, "day" | "tech">): readonly TechId[] => SHELF.filter((id) => id in tech && day > 1 && soldFrom(id) === day);
+
+/** What the shop says on the morning a kind is first sold. Null on every other day. */
+export function newInShop(view: Pick<View, "day" | "tech">): string | null {
+  const names = newKinds(view).map((id) => `the ${TECH_NAMES[id].toLowerCase()}`);
+  return names.length > 0 ? `New in the shop: ${names.join(" and ")}.` : null;
+}
+
+/** The same line as the notice board keeps it that day, with what the kind is for and what it cannot do under it. */
+export function shopNotice(view: Pick<View, "day" | "tech">): Notice | null {
+  const title = newInShop(view);
+  return title === null ? null : { title, detail: newKinds(view).flatMap(aboutOf).join(" "), day: view.day, phase: "morning" };
+}
+
+/** The picture for that line: the first new kind's own. */
+export const newPicture = (view: Pick<View, "day" | "tech">): string | null => newKinds(view).map((id) => iconOf(PICTURES[id]))[0] ?? null;
+
+/** The kinds the shop does not sell yet, each with the day it comes, the soonest first. One the server does not count never comes. */
+export function comingKinds(view: Pick<View, "day" | "tech">): readonly { readonly tech: TechId; readonly day: number }[] {
+  const waiting = SHELF.filter((tech) => tech in view.tech && !isSold(view, tech));
+  return waiting.map((tech) => ({ tech, day: soldFrom(tech) })).toSorted((a, b) => a.day - b.day);
+}
+
 export interface Upgrade {
-  /** How many of how many, for example "1 of 2". */
+  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. Of a first one that waits for its material, how much of that. */
   readonly owned: string;
-  /** The farm has as many as it can. */
+  /** Money for the next one. */
+  readonly price: number;
+  /** What the first of a kind also costs. Null: money alone. */
+  readonly also: { readonly material: Material; readonly count: number } | null;
+  /** The farm has the one it can have. Never true of anything built. */
   readonly isFull: boolean;
+  /** The server counts this kind. One a release behind does not, and would not understand an order for it. */
+  readonly isKnown: boolean;
+  /** On sale today. */
+  readonly isSold: boolean;
+  /** The day it is first sold. */
+  readonly soldFrom: number;
   readonly canBuy: boolean;
   /** For screen readers. */
   readonly label: string;
 }
 
+/** Whether the first of a kind waits for its material. */
+const isShortOf = (view: View, also: Upgrade["also"]): also is NonNullable<Upgrade["also"]> => also !== null && view.materials[also.material] < also.count;
+
+/** Why the offer cannot be taken, for a screen reader: the money first, then the material. */
+function lacking(view: View, price: number, also: Upgrade["also"]): string {
+  if (view.money < price) return ". Not enough money";
+  return isShortOf(view, also) ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
+}
+
 export function upgradeFor(view: View, tech: TechId): Upgrade {
-  const { limit, price } = TECH[tech];
-  const have = view.tech[tech];
-  const isFull = have >= limit;
-  const canBuy = canBuyTech(view, tech);
-  const offer = `Buy ${purchaseWords({ what: tech, count: 1 })} for ${price}${canBuy ? "" : ". Not enough money"}`;
-  const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : offer;
-  return { owned: `${have} of ${limit}`, isFull, canBuy, label };
+  const have = ownedOf(view.tech, tech);
+  const limit = limitOf(tech);
+  const [price, also] = [nextPrice(tech, have), nextMaterial(tech, have)];
+  const isFull = limit !== null && have >= limit;
+  const isOnSale = isSold(view, tech);
+  const cost = `${price}${also ? ` and ${also.count} ${MATERIAL_NAMES[also.material]}` : ""}`;
+  const offer = `Buy ${purchaseWords({ what: tech, count: 1 }, view.tech)} for ${cost}${lacking(view, price, also)}`;
+  // Until its day a kind is a grey shape, which keeps its name to itself.
+  const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : isOnSale ? offer : `Sold from day ${soldFrom(tech)}`;
+  const built = isShortOf(view, also) ? `You have ${view.materials[also.material]} of ${also.count} ${MATERIAL_NAMES[also.material]}.` : `You have ${have}.`;
+  return {
+    owned: limit === null ? built : `${have} of ${limit}`,
+    ...{ price, also, isFull, label },
+    isKnown: tech in view.tech,
+    isSold: isOnSale,
+    soldFrom: soldFrom(tech),
+    canBuy: canBuyTech(view, tech),
+  };
 }
 
 /** What each plant that guards the field does, in one honest line. */
@@ -125,29 +208,84 @@ function createPacket(list: HTMLElement, crop: SeedId, onBuy: (crop: SeedId, cou
   };
 }
 
+/** How far up, in pixels, a card moves so the scrolling shelf does not cut it. */
+export function liftOf(card: Pick<DOMRect, "top" | "bottom">, shelf: Pick<DOMRect, "top" | "bottom">): number {
+  return Math.max(0, Math.min(card.bottom - shelf.bottom, card.top - shelf.top));
+}
+
 function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) => void) {
   const row = copyOf("#upgrade");
   const button = element("button", HTMLButtonElement, row);
   const words = element(".words", HTMLElement, row);
   const owned = element(".owned", HTMLElement, row);
-  element("img", HTMLImageElement, row).src = iconOf(tech);
+  const cost = element(".cost", HTMLElement, row);
+  // What the first of a kind also costs, beside its price.
+  const alsoIcon = element(".material", HTMLImageElement, row);
+  const alsoCount = element(".also", HTMLElement, row);
+  const card = element(".card", HTMLElement, row);
+  card.id = `about-${tech}`;
+  card.append(...aboutOf(tech).map((line) => Object.assign(document.createElement("span"), { textContent: line })));
+  button.setAttribute("aria-describedby", card.id);
+  element("img", HTMLImageElement, row).src = iconOf(PICTURES[tech]);
   setText(element(".tech-name", HTMLElement, row), TECH_NAMES[tech]);
-  setText(element(".does", HTMLElement, row), DOES[tech]);
-  setText(element(".cost", HTMLElement, row), String(TECH[tech].price));
+  // Never switched off for good: a button the keyboard cannot reach would keep its card from whoever cannot pay yet.
   button.addEventListener("click", () => {
-    onBuy(tech);
+    if (button.ariaDisabled !== "true") onBuy(tech);
   });
   list.append(row);
+  // A frame later, when the shelf has scrolled to a row the keyboard reached.
+  const keepWhole = () => requestAnimationFrame(() => {
+    card.style.setProperty("--lift", "0px");
+    const shelf = row.closest(".shelf");
+    if (shelf) card.style.setProperty("--lift", `${liftOf(card.getBoundingClientRect(), shelf.getBoundingClientRect())}px`);
+  });
+  row.addEventListener("pointerenter", keepWhole);
+  row.addEventListener("focusin", keepWhole);
 
   /** `short`: coins missing, if this is the one thing the shop marks. */
   return (view: View, short: number | null): void => {
     const now = upgradeFor(view, tech);
+    const isShown = now.isKnown && now.isSold;
+    if (row.hidden === isShown) row.hidden = !isShown;
+    if (!isShown) return;
     setText(owned, now.owned);
-    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${short} more`);
+    setText(cost, coins(now.price));
+    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${coins(short)} more`);
+    if (alsoIcon.hidden !== (now.also === null)) alsoIcon.hidden = alsoCount.hidden = now.also === null;
+    if (now.also) {
+      const src = iconOf(now.also.material);
+      if (!alsoIcon.src.endsWith(src)) alsoIcon.src = src;
+      setText(alsoCount, String(now.also.count));
+    }
     row.classList.toggle("full", now.isFull);
     row.classList.toggle("next", short !== null);
-    if (button.disabled === now.canBuy) button.disabled = !now.canBuy;
+    const off = String(!now.canBuy);
+    if (button.ariaDisabled !== off) button.ariaDisabled = off;
     if (button.ariaLabel !== now.label) button.ariaLabel = now.label;
+  };
+}
+
+/** The kinds not sold yet, side by side as grey shapes with the day each comes, as the book shows what is not met. */
+function createComing(list: HTMLElement) {
+  const row = document.createElement("li");
+  row.className = "later";
+  list.append(row);
+  const draw = onChange<string>((json) => {
+    const kinds = JSON.parse(json) as readonly { readonly tech: TechId; readonly day: number; readonly label: string }[];
+    row.hidden = kinds.length === 0;
+    row.replaceChildren(
+      ...kinds.map(({ tech, day, label }) => {
+        const [shape, when] = [document.createElement("span"), document.createElement("small")];
+        // The picture's name says it whole, so the short words under it are for the eye alone.
+        when.ariaHidden = "true";
+        setText(when, `Day ${day}`);
+        shape.append(icon(PICTURES[tech], label), when);
+        return shape;
+      }),
+    );
+  });
+  return (view: View): void => {
+    draw(JSON.stringify(comingKinds(view).map((kind) => ({ ...kind, label: upgradeFor(view, kind.tech).label }))));
   };
 }
 
@@ -197,7 +335,12 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
     ...SOLD_CROPS.map((crop) => createPacket(element("#packets", HTMLElement), crop, onBuy)),
     ...(Object.keys(DEFENSES) as DefenseId[]).map((guard) => createPacket(element("#guards", HTMLElement), guard, onBuy)),
   ];
-  const upgrades = (Object.keys(TECH) as TechId[]).map((tech) => ({ tech, draw: createUpgrade(element("#upgrades", HTMLElement), tech, onBuyTech) }));
+  const shelf = element("#upgrades", HTMLElement);
+  const row = (tech: TechId) => ({ tech, draw: createUpgrade(shelf, tech, onBuyTech) });
+  const turrets = SHELF.filter((tech) => TURRET_TECH.has(tech)).map(row);
+  // The kinds to come are turrets, so their shapes follow the turrets on sale.
+  const drawComing = createComing(shelf);
+  const upgrades = [...turrets, ...SHELF.filter((tech) => !(TURRET_TECH.has(tech))).map(row)];
   const drawWares = createWares(wareOptions);
   const tabs = [...document.querySelectorAll<HTMLElement>("#shop .shop-tabs [role=tab]")];
   let purchases: readonly Purchase[] = [];
@@ -216,10 +359,11 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
         purchases = [];
         log.replaceChildren();
       }
-      setText(money, String(view.money));
+      setText(money, coins(view.money));
       const next = nextInShop(view);
       for (const draw of packets) draw(view);
       for (const { tech, draw } of upgrades) draw(view, next?.id === tech ? next.short : null);
+      drawComing(view);
       drawWares(view, next?.id ?? null);
       materials.draw(view.materials);
       for (const tab of tabs) tab.classList.toggle("has-next", next !== null && tabOf(next.id) === tab.id);

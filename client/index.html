@@ -143,10 +143,11 @@
           <img alt="" />
           <div class="about">
             <h4 class="tech-name"></h4>
-            <p><span class="does"></span> <strong class="owned"></strong></p>
+            <p class="owned"></p>
+            <p class="card" role="tooltip"></p>
           </div>
           <div class="buy">
-            <button><span class="words"></span><span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span></span></button>
+            <button><span class="words"></span><span class="price"><img src="/assets/icons/coin.png" alt="" /><span class="cost"></span><img class="material" alt="" hidden /><span class="also" hidden></span></span></button>
           </div>
         </li>
       </template>
@@ -281,8 +282,10 @@
       <section id="morning" class="sign" aria-labelledby="morning-title" hidden>
         <div class="pages">
           <div id="ledger">
-            <h2 id="morning-title"></h2>
-            <button id="open-book" aria-label="Open the farm's book">Book</button>
+            <div class="title-row">
+              <h2 id="morning-title"></h2>
+              <button id="open-book" aria-label="Open the farm's book">Book</button>
+            </div>
             <button id="open-skills" hidden><svg aria-hidden="true"><use href="#i-sprout" /></svg><strong>Skills</strong> <span></span></button>
             <button id="rare-found" hidden><img alt="" /><span></span></button>
             <section id="welcome" hidden>
@@ -348,6 +351,7 @@
             <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
             <div id="notices">
               <p id="skills-changed" role="status" hidden><svg aria-hidden="true"><use href="#i-sprout" /></svg><span></span></p>
+              <p id="shop-new" hidden><img alt="" /><span></span></p>
               <p id="reach"><img src="/assets/icons/coin.png" alt="" /><span></span></p>
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
@@ -473,6 +477,10 @@
             <section>
               <h3>Dishes</h3>
               <ul id="book-dishes" class="entries"></ul>
+            </section>
+            <section>
+              <h3>Turrets</h3>
+              <ul id="book-turrets" class="entries"></ul>
             </section>
             <section>
               <h3>Blueprints and gear</h3>

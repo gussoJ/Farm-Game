@@ -6,6 +6,7 @@
 // band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
+import { ownedBy } from "../../shared/heldFarm";
 import { PLANNED, treeWith } from "../../shared/testWorld";
 import { type Brings, type NightResult, playNight } from "./headless";
 import type { SkillLevel } from "./options";
@@ -123,5 +124,40 @@ describe("a clumsy pair, which stands still to shoot, over twenty rounds", () =>
   test("loses no more than 8 crops a night over the first ten rounds, and never more than 60% of the field", () => {
     expect(cropsLost(rounds(nights, 1, 10))).toBeLessThanOrEqual(8);
     for (const night of nights) expect(night.crops).toBeLessThanOrEqual(0.6 * night.planted);
+  });
+});
+
+/**
+ * Pairs whose turrets stand at tonight's ways in, what docs/PHASE17.md has such a pair own by then: two scarecrow and a mortar turret at
+ * round 12, all twelve at round 20, played on round 19 since every fifth night is an elite's. 200 farms read:
+ *                                   health   someone down   crops lost
+ *   average, round 12, none           85         27%           6.9
+ *   average, round 12, two scarecrow  50         15%           5.5
+ *   average, round 12                 36         11.5%         4.7
+ *   average, round 19, none           93         33%           8.0
+ *   average, round 19                 21          6%           1.8
+ *   clumsy, round 12                 112         46%           5.9   (none: 171, 64.5%, 7.5)
+ *   clumsy, round 19                  78         31.5%         2.7   (none: 193, 77%, 7.8)
+ * The five farms above cannot tell these apart, so this is only played on many.
+ */
+describe.runIf(MANY > 0)("a pair with its turrets standing", () => {
+  const turreted = (day: number, level: SkillLevel, round: number) => playedOn([day], level, { turrets: ownedBy(round) });
+
+  test("an average one still has a fight at round 12", { timeout: SLOW }, async () => {
+    const nights = await turreted(12, "average", 12);
+
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.1);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.3);
+    expect(cropsLost(nights)).toBeGreaterThanOrEqual(2);
+    expect(cropsLost(nights)).toBeLessThanOrEqual(5);
+  });
+
+  test.each([[12, 12], [19, 20]])("a clumsy one is down on no more than every second night at round %i", { timeout: SLOW }, async (day, round) => {
+    expect(downOn(await turreted(day, "clumsy", round))).toBeLessThanOrEqual(0.5);
+  });
+
+  // Not met: the turrets that hold a night alone at round 21 leave a pair that fights beside them little to do.
+  test.fails("an average one still has a fight around round 20", { timeout: SLOW }, async () => {
+    expect(downOn(await turreted(19, "average", 20))).toBeGreaterThanOrEqual(0.2);
   });
 });

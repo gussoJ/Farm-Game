@@ -16,11 +16,29 @@ import {
   seatFarm,
 } from "./state";
 import { wears } from "./workshop";
-import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, MAX_WALLS, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET } from "./tuning";
+import { BUILD_CLEARANCE, BUILD_REACH, GLUE_TRAP, PLAYER_RADIUS, SLUG, TILE_SIZE, TURRET } from "./tuning";
+import { makeOf, makeOfItem, TURRET_ITEMS, type TurretItem } from "./turrets";
 import { closedLand, isBuildableGround, SQUARE_COUNT, squareBox, WORLD_OBSTACLES } from "./world";
 
 /** How much of its square each thing fills, from the middle out. Nobody can bump into a sprinkler. */
-const HALF_WIDTH = { wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, turret: TURRET.halfWidth, sprinkler: 0, glueTrap: 0 } as const;
+const HALF_WIDTH: Readonly<Record<Buildable, number>> = {
+  ...{ wall: TILE_SIZE / 2, shellWall: TILE_SIZE / 2, sprinkler: 0, glueTrap: 0 },
+  ...{ turret: TURRET.halfWidth, mortarTurret: TURRET.halfWidth, boltThrower: TURRET.halfWidth, crowRattle: TURRET.halfWidth },
+};
+
+/** What a standing thing is held, bought and counted as: a shell wall and each make of turret as itself, not as what it stands as. */
+export function itemOf({ kind, shell, make }: Pick<Structure, "kind" | "shell" | "make">): Buildable {
+  if (shell) return "shellWall";
+  return kind === "turret" ? TURRET_ITEMS[makeOf({ make })] : kind;
+}
+
+/** How a thing stands once set down: a shell wall as a wall, a make of turret as a turret, so whatever deals with those deals with it. */
+function shapeOf(item: Buildable): Pick<Structure, "kind" | "shell" | "make"> {
+  if (item === "shellWall") return { kind: "wall", shell: true };
+  const make = makeOfItem(item);
+  if (make === null) return { kind: item };
+  return make === "scarecrow" ? { kind: "turret" } : { kind: "turret", make };
+}
 
 type Built = Pick<Farm, "structures">;
 
@@ -80,7 +98,9 @@ export function wallInTheWay({ structures }: Built, from: Point, to: Point): Str
 export function inStock({ walls, tech, gadgets, structures }: Pick<Farm, "walls" | "tech" | "gadgets" | "structures">, item: Buildable): number {
   if (item === "wall") return walls;
   if (item === "glueTrap" || item === "shellWall") return gadgets[item];
-  return tech[item] - structures.filter(({ kind }) => kind === item).length;
+  // Each make of turret has a stock of its own.
+  const owned: "sprinkler" | TurretItem = item;
+  return tech[owned] - structures.filter((each) => itemOf(each) === item).length;
 }
 
 /**
@@ -95,14 +115,13 @@ export function canBuildNow(farm: Pick<Farm, "phase"> & Turned, item: Buildable)
 /** Sprinklers go on soil, everything else on open ground that is free, clear of the kitchen, crate, well and bench, and out of the van's way. */
 export function canPlace({ farm, players }: World, player: Player, item: Buildable, square: number): boolean {
   if (!canBuildNow(farm, item) || inStock(farm, item) <= 0) return false;
-  if (item === "wall" && farm.structures.filter(({ kind }) => kind === "wall").length >= MAX_WALLS) return false;
   if (!isBuildableGround(square, item === "sprinkler", BUILD_CLEARANCE, farm.land)) return false;
   if (distance(player, squareCenter(square)) > BUILD_REACH || farm.structures.some((each) => each.square === square)) return false;
   // A thornbush holds its square, as a wall would hold it against the thornbush.
   if (farm.thorns.some((each) => each.square === square)) return false;
   if (item === "sprinkler") return true;
   const space = squareBox(square);
-  const solids = item === "glueTrap" ? [] : [...solidsOf(farm), { ...space, wall: item !== "turret" }];
+  const solids = item === "glueTrap" ? [] : [...solidsOf(farm), { ...space, wall: shapeOf(item).kind === "wall" }];
   // The farm is this player's seat's, so the partner's body is the other seat's.
   const cutsOff = (each: Player) => isCutOff(each, solids, bodyIn(each.slot === player.slot ? farm : seatFarm(farm, 1)));
   return !players.some((each) => isInside(each, space, PLAYER_RADIUS) || cutsOff(each));
@@ -118,8 +137,7 @@ function builtHp(farm: Turned, shape: Pick<Structure, "kind" | "shell">): number
 export function place(world: World, player: Player, item: Buildable, square: number): World {
   if (!canPlace(world, player, item, square)) return world;
   const { farm } = world;
-  // A shell wall stands as a wall, so everything that deals with walls deals with it.
-  const shape = item === "shellWall" ? { kind: "wall", shell: true } as const : { kind: item };
+  const shape = shapeOf(item);
   const most = builtHp(farm, shape);
   // A damaged wall picked up last goes down first, no better than it was and never whole: in weaker hands it would lose its mark, and a Mason could move it again as new.
   const chipped = farm.chipped.findLast((each) => each.item === item);
@@ -167,7 +185,7 @@ export function pickUp(world: World, player: Player, square: number): World {
       chipped: wall && isKept && built.hp < fullHp(built) ? [...farm.chipped, { item: wall, hp: built.hp }] : farm.chipped,
       structures: farm.structures.filter((each) => each !== built),
     },
-    events: [...world.events, { type: "pickedUp", slot: player.slot, item: built.kind, square }],
+    events: [...world.events, { type: "pickedUp", slot: player.slot, item: itemOf(built), square }],
   };
 }
 

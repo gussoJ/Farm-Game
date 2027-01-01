@@ -1,6 +1,7 @@
 import type { RareId } from "../../shared/looks";
 import type { Branch, HybridId, KnackId, RankId } from "../../shared/skills";
 import type { BlueprintId, Buildable, CropCounts, CropId, DishId, DropKind, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import { limitOf, ownedOf } from "../../shared/tech";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -69,6 +70,9 @@ export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   sprinkler: "Sprinkler",
   glueTrap: "Glue Trap",
   shellWall: "Shell Wall",
+  mortarTurret: "Mortar Turret",
+  boltThrower: "Bolt Thrower",
+  crowRattle: "Crow Rattle",
 };
 
 export const RECIPE_NAMES: Readonly<Record<Recipe, string>> = { ...WEAPON_NAMES, wall: BUILD_NAMES.wall };
@@ -78,7 +82,16 @@ export const TECH_NAMES: Readonly<Record<TechId, string>> = {
   quickStove: "Quick Stove",
   sprinkler: BUILD_NAMES.sprinkler,
   turret: BUILD_NAMES.turret,
+  mortarTurret: BUILD_NAMES.mortarTurret,
+  boltThrower: BUILD_NAMES.boltThrower,
+  crowRattle: BUILD_NAMES.crowRattle,
 };
+
+/** "the" for the one can or stove a farm has, "a" for the first of what it can have any number of, and "another" after that. */
+export function techArticle(tech: Readonly<Partial<Record<TechId, number>>>, id: TechId): "the" | "a" | "another" {
+  if (limitOf(id) === 1) return "the";
+  return ownedOf(tech, id) > 0 ? "another" : "a";
+}
 
 export const LAND_NAMES: Readonly<Record<LandId, string>> = {
   south: "South Paddock",
@@ -86,6 +99,9 @@ export const LAND_NAMES: Readonly<Record<LandId, string>> = {
   west: "West Woodland",
   north: "North Grounds",
 };
+
+/** Money as it is read: "18,775". */
+export const coins = (money: number): string => money.toLocaleString("en-US");
 
 export const MATERIAL_NAMES: Readonly<Record<Material, string>> = { slime: "slime", feathers: "feathers", shell: "shell" };
 

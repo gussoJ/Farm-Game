@@ -10,7 +10,8 @@ import type { View } from "../../shared/snapshot";
 import { type CropId, type DishId, distance, type Find, fullHp, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
-import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, SIGN_REACH, WALL, WELL, WORKBENCH } from "../../shared/tuning";
+import { pumpkinWalls, wallsFor } from "../../shared/tech";
+import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, SIGN_REACH, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_IDS } from "../../shared/world";
 import { BYPRODUCT_NAMES, CROP_NAMES, DISH_NAMES, ingredients, LAND_NAMES, listCrops, RECIPE_NAMES } from "./names";
 import { worldOf } from "./net/farmClient";
@@ -202,7 +203,8 @@ function describeCraft(view: View, recipe: Recipe): Prompt {
   const cost = craftCost(view, recipe);
   if (!cost) return hint(`The ${name} is as good as it gets`);
   if (!canAfford(view, recipe)) return { ...hint(`${name} needs ${listCrops(cost)}`), at: WORKBENCH };
-  const what = recipe === "wall" ? `Make ${WALL.perPumpkin} ${name}s` : level > 0 ? `Improve the ${name}` : `Make a ${name}`;
+  const { walls } = wallsFor(pumpkinWalls(view));
+  const what = recipe === "wall" && walls > 1 ? `Make ${walls} ${name}s` : level > 0 ? `Improve the ${name}` : `Make a ${name}`;
   return { ...tap(`${what} for ${listCrops(cost)}`), at: WORKBENCH };
 }
 

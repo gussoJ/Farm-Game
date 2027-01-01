@@ -8,9 +8,11 @@ import { type CropId, type DishId, type LandId, nearest, type Player, type Point
 import { BELL_SECONDS, CHOP_SECONDS, COMPOST, COMPOST_HEAP, COOK_SECONDS, CROPS, DEFENSES, DISHES, KITCHEN, LAND, SIGN_REACH, TECH, WELL, WORKBENCH } from "../../shared/tuning";
 import { isTileOpen } from "../../shared/world";
 import { owedChoices } from "../../shared/workshop";
+import { TECH_NAMES } from "../../client/src/names";
 import { suggestDish, underWay } from "../../client/src/recipe";
-import type { Hands } from "./hands";
+import { type Hands, sleep } from "./hands";
 import { feedTarget, isCompostWanted, sowableFor } from "./sowing";
+import { turretToBuy } from "./turrets";
 
 /** Where the player stands to use something: in front of it, toward the farm, in meters. */
 const IN_FRONT = 0.9;
@@ -25,6 +27,8 @@ const BUY_COUNT = 5;
 const LAND_HOLD_MS = 1400;
 /** How long a shop tab or a Buy button may take to answer a click, in milliseconds. */
 const TAB_MS = 5000;
+/** How often it looks whether a purchase has gone through, in milliseconds. */
+const SETTLES_MS = 100;
 
 export interface Job {
   /** Same key, same job: no new reaction needed. */
@@ -148,6 +152,26 @@ export async function shop(page: Page, view: View): Promise<string | null> {
   const can = shopPanel.getByRole("button", { name: new RegExp(`^Buy the Big Watering Can for ${TECH.bigCan.price}$`) });
   if ((await can.count()) === 0) return null;
   return (await buys(can.first())) ? "the Big Watering Can" : null;
+}
+
+/** Buys turrets one after the other in the order a pair would, for as long as there is money. `farm` is the farm as it is at that moment. Returns what it bought. */
+export async function shopForTurrets(page: Page, farm: () => View | null): Promise<string | null> {
+  const shopPanel = page.locator("#shop");
+  const bought: string[] = [];
+  for (let view = farm(); view?.phase === "morning"; view = farm()) {
+    const id = turretToBuy(view);
+    if (!id) break;
+    const owned = view.tech[id];
+    await shopPanel.getByRole("tab", { name: "Farm", exact: true }).click({ timeout: TAB_MS });
+    const row = shopPanel.locator("#upgrades > li").filter({ has: page.getByText(TECH_NAMES[id], { exact: true }) });
+    if (!(await buys(row.getByRole("button")))) break;
+    // The server has the last word, and the next price follows from it.
+    const until = Date.now() + TAB_MS;
+    while ((farm()?.tech[id] ?? 0) <= owned && Date.now() < until) await sleep(SETTLES_MS);
+    if ((farm()?.tech[id] ?? 0) <= owned) break;
+    bought.push(TECH_NAMES[id]);
+  }
+  return bought.join(", ") || null;
 }
 
 /** Buys this player one thing of their own from the Gear tab: something to wear, or a weapon's blueprint. Returns what it bought. */

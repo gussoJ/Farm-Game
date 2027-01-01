@@ -8,6 +8,9 @@ const EASE_RATE = 13;
 const ON_SOIL = 0.18;
 const ON_GRASS = 0.05;
 
+/** A ring wider than this, in meters, leaves most screens at their top and bottom. */
+const WIDE_RING = 8;
+
 const vertexShader = /* glsl */ `
   uniform float reach;
   varying vec2 spot;
@@ -54,13 +57,20 @@ const SHAPES = {
     float fill = (1.0 - smoothstep(size - 0.05, size, away)) * (0.03 + 0.1 * away / size);
     return max(max(inner, smoothLine(cross, 0.035)), fill);
   `,
-  /** How far a turret reaches: long dashes. */
+  /**
+   * How far a turret reaches: long dashes. A ring too wide to see whole on a screen tints all it reaches, so what shows of it still says
+   * "in reach". \`look\` meters from the middle it cannot aim: that hole is left untinted, inside faint dashes of its own, so the reach stays the bold line.
+   */
   range: /* glsl */ `
     float away = length(spot);
     float turn = atan(spot.y, spot.x) / 6.2831853 + clock * 0.008;
     float dash = smoothstep(0.28, 0.32, abs(fract(turn * 36.0) - 0.5) * 2.0);
-    float fill = (1.0 - smoothstep(size - 0.02, size, away)) * smoothstep(size * 0.45, size, away) * 0.09;
-    return max(smoothLine(away - size, 0.05) * dash, fill);
+    float inside = 1.0 - smoothstep(size - 0.02, size, away);
+    float band = inside * smoothstep(size * 0.45, size, away) * 0.09;
+    float wash = inside * smoothstep(look - 0.02, look, away) * 0.15;
+    float nearDash = smoothstep(0.28, 0.32, abs(fract(turn * 12.0) - 0.5) * 2.0);
+    float hole = look > 0.0 ? smoothLine(away - look, 0.03) * nearDash * 0.4 : 0.0;
+    return max(max(smoothLine(away - size, size > ${WIDE_RING.toFixed(1)} ? 0.1 : 0.05) * dash, hole), size > ${WIDE_RING.toFixed(1)} ? wash : band);
   `,
   /** The soil a sprinkler waters: a rounded square with little waves running outward. */
   area: /* glsl */ `

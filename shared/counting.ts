@@ -2,6 +2,7 @@
 import { type BestName, type Book, type Counts, type FirstName, isThreeStars, NEW_NIGHT, type NightTally, starsOf, sum } from "./book";
 import { twistOf } from "./enemies";
 import type { Buildable, EliteId, Farm, GameEvent } from "./state";
+import { itemOf } from "./structures";
 import { CROPS, QUALITY } from "./tuning";
 
 /** The events of one type. Some share their shape with another type, so `Extract` alone finds nothing. */
@@ -90,7 +91,7 @@ function countVanLeft(book: Book, { orderMet }: Of<"vanLeft">, { before, after }
 
 function countBroken(book: Book, { square }: Of<"broken">, { before }: Tick): Book {
   const stood = before.structures.find((each) => each.square === square);
-  const kind: Buildable = stood?.shell ? "shellWall" : (stood?.kind ?? "wall");
+  const kind: Buildable = stood ? itemOf(stood) : "wall";
   return { ...book, wrecked: bump(book.wrecked, kind) };
 }
 
@@ -150,7 +151,7 @@ export function ownedFirsts({ weapons, second, tech, land, blueprints, outfit, s
     ...named("blueprint", [...blueprints, ...outfit.blueprints, ...second.outfit.blueprints]),
     ...named("gear", [...outfit.gear, ...second.outfit.gear]),
     ...named("found", [...found, ...(second.found ?? [])]),
-    ...named("built", structures.map(({ kind, shell }): Buildable => (shell ? "shellWall" : kind))),
+    ...named("built", structures.map(itemOf)),
   ];
 }
 

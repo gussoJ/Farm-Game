@@ -11,6 +11,20 @@ const cog = (color, width, height, at, lean) => ({ from: "Base", colors: { Light
 export const straw = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "Yellow" }, size, at, lean });
 
 const moved = (piece, [x, y, z]) => ({ ...piece, at: [(piece.at?.[0] ?? 0) + x, (piece.at?.[1] ?? 0) + y, (piece.at?.[2] ?? 0) + z] });
+/** Pieces made larger or smaller about the origin. */
+export const sized = (pieces, factor) => pieces.map((piece) => ({ ...piece, size: piece.size.map((each) => each * factor), at: (piece.at ?? [0, 0, 0]).map((each) => each * factor) }));
+/** Pieces that point along +z, tipped up by some degrees about the origin. */
+export function raised(pieces, degrees) {
+  const [sin, cos] = [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
+  return pieces.map(({ at: [x, y, z] = [0, 0, 0], lean: [tip, ...rest] = [0, 0, 0], ...piece }) => ({ ...piece, at: [x, y * cos + z * sin, z * cos - y * sin], lean: [tip - degrees, ...rest] }));
+}
+/** A tuft of crow feathers, standing on its quills. */
+export const plume = (color, size, at, lean) => ({ from: "Grass_Short", colors: { Green: color }, size, at, lean });
+/** A plank lying along z. */
+const rail = (color, width, height, length, at) => plank(color, [length, height, width], at, [0, 90, 0]);
+
+/** The crossbow without its two grips, for what stands on a post. */
+const gripless = (pieces) => pieces.filter(({ colors }) => !Object.values(colors).includes("DarkWood"));
 
 /** Everything of the crossbow but its string, which is drawn by itself so a shot can snap it flat. */
 const crossbowFrame = [
@@ -28,14 +42,19 @@ const crossbowFrame = [
 ];
 const crossbow = [...crossbowFrame, ...[-1, 1].map((side) => plank("White", [0.72, 0.03, 0.03], [side * 0.34, 0.07, 0.24], [0, side * -25, 0]))];
 
-const mortar = [
+/** The mortar's barrel, from its tomato to its mouth, without the grips. */
+const mortarBarrel = [
   tomato([0.46, 0.42, 0.46], [0, 0.04, -0.3], [90, 0, 0]),
   pipe("Red", "Grey", 0.33, 0.46, [0, 0.04, 0]),
   pipe("Grey", "Yellow", 0.39, 0.16, [0, 0.04, 0.4]),
   bowl("Grey", "DarkWood", [0.54, 0.2, 0.54], [0, 0.04, 0.5], [90, 0, 0]),
+  leaves([0.42, 0.3, 0.1], [0, 0.14, -0.28], [-40, 0, 0]),
+];
+const mortar = [
+  ...mortarBarrel.slice(0, 4),
   post("DarkWood", [0.09, 0.24, 0.1], [0, -0.3, 0.02], [12, 0, 0]),
   post("DarkWood", [0.09, 0.22, 0.1], [0, -0.28, 0.34], [-8, 0, 0]),
-  leaves([0.42, 0.3, 0.1], [0, 0.14, -0.28], [-40, 0, 0]),
+  mortarBarrel[4],
 ];
 
 /** A wooden stock and a stout barrel that opens into half a pumpkin. The two are also drawn apart, so the gun can break open. */
@@ -170,6 +189,35 @@ export const defense = {
   TurretEyes: [
     ...[-1, 1].map((side) => disc("Yellow", 0.15, 0.06, [side * 0.14, 0.34, 0.27], [78, side * 22, 0])),
     ...[-1, 1].map((side) => plank("Yellow", [0.17, 0.045, 0.04], [side * 0.075, 0.17, 0.28], [0, side * 12, side * 16])),
+  ],
+
+  // The three other makes stand on TurretBase where TurretBody does, 0.74 m up, and point along +z as the gun does.
+  // The players' mortar, half again as big, tipped up between two cheeks.
+  TurretMortar: [
+    ...raised(sized(mortarBarrel, 1.45), 52).map((each) => moved(each, [0, 0.46, -0.06])),
+    ...raised([tomato([0.52, 0.44, 0.52], [0, 0.06, 0.84], [90, 0, 0])], 52).map((each) => moved(each, [0, 0.46, -0.06])),
+    ...[-1, 1].flatMap((side) => [
+      post("DarkWood", [0.13, 0.62, 0.3], [side * 0.36, 0, -0.04], [0, 0, side * -5]),
+      disc("Yellow", 0.24, 0.1, [side * 0.44, 0.48, -0.04], [0, 0, side * -90]),
+    ]),
+  ],
+  // The players' crossbow, half again as big, loaded, on a short post.
+  TurretBolt: [
+    ...sized(gripless(crossbow), 1.5).map((each) => moved(each, [0, 0.5, -0.5])),
+    tub("Wood", "DarkWood", [0.2, 0.5, 0.2], [0, 0, 0]),
+    disc("Yellow", 0.3, 0.1, [0, 0.4, 0]),
+  ],
+  // A ratchet rattle on a post: a frame reaches out from the cog, and its tongue clacks over the teeth. Crow feathers at both ends.
+  TurretRattle: [
+    tub("Wood", "DarkWood", [0.2, 0.96, 0.2], [0, 0, 0]),
+    cog("Yellow", 0.74, 0.16, [0, 0.78, 0]),
+    ...[-1, 1].map((side) => rail("DarkWood", 0.1, 0.12, 1.2, [side * 0.26, 0.8, 0.5])),
+    plank("DarkWood", [0.64, 0.2, 0.14], [0, 0.76, 1.1]),
+    rail("White", 0.26, 0.06, 0.74, [0, 0.9, 0.7]),
+    disc("Red", 0.3, 0.12, [0, 0.94, 0]),
+    plume("Grey", [0.5, 0.62, 0.5], [0, 1.02, 0]),
+    plume("White", [0.3, 0.4, 0.3], [0.03, 1.04, 0.02], [0, 40, 0]),
+    plume("Grey", [0.4, 0.5, 0.4], [0, 0.72, 1.12], [150, 0, 0]),
   ],
 
   Sprinkler: [

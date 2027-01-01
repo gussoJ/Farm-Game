@@ -31,7 +31,7 @@ import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
 import { createPurse } from "./purse";
 import { createRecipePicker } from "./recipePicker";
-import { purchaseOf } from "./shop";
+import { purchaseOf, shopNotice } from "./shop";
 import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
 import { partnerVoice } from "./showing";
@@ -328,6 +328,8 @@ export function createHud(options: Options) {
   let isTabbed = false;
   // News goes away by itself, so it is kept here for the notice board. A new farm starts with none.
   let notices: readonly Notice[] = [];
+  // The day whose news of the shop is pinned up already.
+  let shopToldOn = 0;
   // Tab opens the whole order. In the morning it moves between buttons as usual.
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Tab" || hud.dataset["phase"] === "morning" || document.querySelector("dialog[open]")) return;
@@ -365,6 +367,11 @@ export function createHud(options: Options) {
       const isMorning = view.phase === "morning";
       const pointAt = (spot: Point, isUrgent?: boolean) => (isMorning ? null : lookout.arrowTo(screenAt(spot), isUrgent));
       drawPhase(view.phase);
+      if (view.day !== shopToldOn) {
+        shopToldOn = view.day;
+        const fresh = shopNotice(view);
+        if (fresh) notices = addNotice(notices, fresh);
+      }
       const pingedBy = pings.update(view, screenAt, lookout.signs());
       const partnerHasMarker = partner !== undefined && pingedBy.includes(partner.slot);
       drawPartner(state, isMorning || !state.partnerAt || partnerHasMarker ? null : lookout.arrowTo(state.partnerAt));

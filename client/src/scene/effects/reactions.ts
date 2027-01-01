@@ -91,10 +91,10 @@ interface Tools extends Surroundings {
 type FieldEvent = Extract<GameEvent, { tile: number }>;
 type KitchenEvent = Extract<GameEvent, { dish: DishId } | { stove: number }>;
 type VanEvent = Extract<GameEvent, { type: "vanArrived" | "vanLeft" }>;
-type DefenseEvent = Extract<GameEvent, { type: "crafted" | "placed" | "pickedUp" | "repaired" | "broken" | "burst" | "turretShot" | "hit" | "killed" }>;
+type DefenseEvent = Extract<GameEvent, { type: "crafted" | "placed" | "pickedUp" | "repaired" | "broken" | "burst" | "turretShot" | "rattled" | "hit" | "killed" }>;
 type PlayerEvent = Exclude<GameEvent, FieldEvent | KitchenEvent | VanEvent | DefenseEvent>;
 
-const DEFENSE: ReadonlySet<GameEvent["type"]> = new Set<DefenseEvent["type"]>(["crafted", "placed", "pickedUp", "repaired", "broken", "burst", "turretShot", "hit", "killed"]);
+const DEFENSE: ReadonlySet<GameEvent["type"]> = new Set<DefenseEvent["type"]>(["crafted", "placed", "pickedUp", "repaired", "broken", "burst", "turretShot", "rattled", "hit", "killed"]);
 const isDefense = (event: GameEvent): event is DefenseEvent => DEFENSE.has(event.type);
 
 /** Decides what each event looks like. */
@@ -177,8 +177,26 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         const angle = turretMuzzle(event.turret, at);
         if (angle === null) break;
         push.set(Math.cos(angle) * SPARK_SPEED, 0.3, Math.sin(angle) * SPARK_SPEED);
-        glowing.emit(GLOWING.sparks, at, push);
-        puffs.emit(PUFFS.click, at);
+        // Each make leaves its muzzle as the weapon it is made from does.
+        if (event.make === "mortar") {
+          puffs.emit(PUFFS.blast, at, push.setY(2.2).multiplyScalar(0.5));
+          solid.emit(SOLID.drips, at, push);
+        } else if (event.make === "bolt") {
+          solid.emit(SOLID.twang, at, push.multiplyScalar(0.4));
+        } else {
+          glowing.emit(GLOWING.sparks, at, push);
+          puffs.emit(PUFFS.click, at);
+        }
+        break;
+      }
+      // A clap: a bright crack and chips off the wood, seen from across the farm at night, and a few feathers off the crow it turned.
+      case "rattled": {
+        const crow = crowAt(event.crow);
+        if (turretMuzzle(event.turret, at) !== null) {
+          glowing.emit(GLOWING.bang, at);
+          solid.emit(SOLID.sawdust, at);
+        }
+        if (crow) solid.emit(SOLID.feathers, crow, push.set(crow.x - event.x, 0, crow.z - event.z).setLength(HIT_PUSH));
         break;
       }
       case "crafted":

@@ -681,7 +681,7 @@
   background: transparent;
 }
 /* The one thing a little more money would buy: its button says how much is missing, in gold. */
-#shop .next button:disabled {
+#shop .next button:is(:disabled, [aria-disabled="true"]) {
   opacity: 1;
   box-shadow: inset 0 0 0 2px var(--gold);
   background: transparent;
@@ -797,8 +797,119 @@
 .buy button:disabled {
   box-shadow: none;
 }
+/* The farm shelf's rows are short, so the turrets a farm keeps buying stand above the fold. What each is for waits in its card. */
+#upgrades {
+  position: relative;
+}
+#upgrades li {
+  position: relative;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  min-height: 50px;
+  padding: 2px 0;
+}
+#upgrades li > img {
+  width: 40px;
+  height: 40px;
+}
+/* As wide as the others, and wider only for a price of five figures or for what the first of a kind also costs. */
 #upgrades .buy button {
-  width: 4.5rem;
+  width: auto;
+  min-width: 4.5rem;
+  padding-inline: 6px;
+}
+#upgrades .price .material {
+  margin-left: 4px;
+}
+/* A price that cannot be paid is quiet. Its button stays in reach of the keyboard, so the card can be read from it, and takes no click. */
+#upgrades button[aria-disabled="true"] {
+  opacity: 0.55;
+  box-shadow: none;
+  pointer-events: none;
+}
+/* What a kind is for and what it cannot do, a line each. Without a pointer to rest on the row, they stand in it. */
+#upgrades .card {
+  display: grid;
+  margin-top: 2px;
+  opacity: 0.8;
+}
+@media (min-width: 50.01em) and (hover: hover) and (pointer: fine) {
+  /* A paper note beside the row, over the blueprints, so it never hides the row the pointer goes to next. */
+  #upgrades .card {
+    position: absolute;
+    /* Over the fade at the shelf's bottom, which lies over the rows. */
+    z-index: 1;
+    top: calc(-1 * var(--lift, 0px));
+    left: calc(100% + 20px);
+    align-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+    background: var(--cream);
+    box-shadow: 0 0 0 3px var(--enamel-deep);
+    opacity: 0;
+    visibility: hidden;
+    translate: -6px 0;
+    pointer-events: none;
+  }
+  #upgrades .card::before {
+    content: "";
+    position: absolute;
+    top: calc(20px + var(--lift, 0px));
+    left: -5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: inherit;
+    rotate: 45deg;
+  }
+  #upgrades .card span + span {
+    font-weight: 500;
+  }
+  #upgrades li:hover .card,
+  #upgrades li:has(button:focus-visible) .card {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+  }
+  /* Under the pointer it comes in softly. Reached by the keyboard it is simply there, and it is gone at once either way. */
+  #upgrades li:hover .card {
+    transition:
+      opacity 140ms ease-out,
+      translate var(--settle);
+  }
+  /* It makes way for the row under the pointer. */
+  #upgrades:has(li:hover) li:not(:hover) .card {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* Kinds the shop does not sell yet: grey shapes side by side, and nothing but the day each comes. */
+#upgrades .later {
+  display: flex;
+  gap: 24px;
+  min-height: 0;
+}
+#upgrades .later span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#upgrades .later img {
+  width: 32px;
+  height: 32px;
+  filter: brightness(0) invert(1);
+  opacity: 0.3;
+}
+#upgrades .later small {
+  font: 700 0.8125rem/1.2 var(--lettering);
+  opacity: 0.75;
 }
 #upgrades .full button {
   color: var(--ink);
@@ -813,6 +924,9 @@
   align-items: center;
   gap: 4px;
   font: 800 0.9375rem/1.2 "Figtree", sans-serif;
+}
+.price[hidden] {
+  display: none;
 }
 .price img {
   width: 18px;
@@ -847,6 +961,10 @@
   width: 36px;
   height: 36px;
   object-fit: contain;
+}
+/* On the morning a new kind is first sold, that news has the tip's place: a third notice would take a row from the shelf it is about. */
+#notices:has(#shop-new:not([hidden])) #morning-tip {
+  display: none;
 }
 /* The morning's one tip is the longest of the notices, so it takes the most of a row it shares. */
 #notices #morning-tip {

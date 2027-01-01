@@ -269,6 +269,9 @@ function wall(models) {
   return row;
 }
 
+/** A make of turret on the base they share. It stands where the scarecrow's body does, this many meters up (BODY in client/src/scene/turret.ts). */
+const onBase = (models, make) => merge([models.prop("TurretBase"), models.prop(make).clone().translate(0, 0.74, 0)]);
+
 const BOOTS_AND_BELTS = [
   ...[["boots-light", "BootLight"], ["boots-grippy", "BootGrippy"], ["boots-muddy", "BootMuddy"]],
   ...[["belt-medic", "BeltMedic"], ["belt-ammo", "BeltAmmo"], ["belt-chef", "BeltChef"], ["belt-builder", "BeltBuilder"]],
@@ -305,6 +308,9 @@ window.drawIcons = async (folder) => {
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
     magpie: [monster(models.magpie, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
+    mortarTurret: [onBase(models, "TurretMortar"), { tilt: 0.3, turn: 0.7, roll: 0 }],
+    boltThrower: [onBase(models, "TurretBolt"), { tilt: 0.5, turn: 0.75, roll: 0 }],
+    crowRattle: [onBase(models, "TurretRattle"), { tilt: 0.4, turn: 0.9, roll: 0 }],
     bigCan: [models.prop("BigWateringCan"), { tilt: 0.35, turn: -0.9, roll: 0 }],
     // Brass parts for a plain stove, so it needs one underneath.
     quickStove: [merge([models.prop("Stove"), models.prop("QuickStove")]), { tilt: 0.4, turn: 0.35, roll: 0 }],

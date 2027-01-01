@@ -14,6 +14,7 @@ import {
   EMPTY_TILE,
   type Farm,
   newFarm,
+  NO_NEW_TURRETS,
   NO_CROPS,
   NO_DISHES,
   NO_FINE,
@@ -30,7 +31,7 @@ import {
   type Structure,
   type Tile,
 } from "./state";
-import { BUILD_CLEARANCE, MAX_WALLS, START_MONEY, TILE_COUNT } from "./tuning";
+import { BUILD_CLEARANCE, START_MONEY, TILE_COUNT } from "./tuning";
 import { isBuildableGround, squareAt, tileCenter } from "./world";
 
 /** A tile as versions 1 to 4 saved it. */
@@ -113,11 +114,14 @@ function fromV1({ seeds, carrots, ammo, report, slugs, ...kept }: FarmV1): FarmV
   };
 }
 
+/** Tech as versions 3 to 8 saved it: the four things sold before phase 17. */
+type TechV8 = Readonly<Record<"bigCan" | "quickStove" | "sprinkler" | "turret", number>>;
+
 /** What milestone 3 saved. Never change this either. */
 interface FarmV3 extends Omit<FarmV2, "version" | "slugs"> {
   readonly version: 3;
   readonly weapons: Farm["weapons"];
-  readonly tech: Farm["tech"];
+  readonly tech: TechV8;
   readonly walls: number;
   readonly structures: readonly Structure[];
   readonly slugs: readonly SlugV3[];
@@ -166,8 +170,7 @@ function rebuild(structures: readonly Structure[], walls: number): Pick<Farm, "s
   const kept = structures.reduce<readonly Structure[]>((placed, each) => {
     const square = resettled(each);
     const isFree = square !== null && !placed.some((other) => other.square === square);
-    const isWallTooMany = each.kind === "wall" && placed.filter(({ kind }) => kind === "wall").length >= MAX_WALLS;
-    return isFree && !isWallTooMany ? [...placed, { ...each, square }] : placed;
+    return isFree ? [...placed, { ...each, square }] : placed;
   }, []);
   const wallsBack = structures.filter(({ kind }) => kind === "wall").length - kept.filter(({ kind }) => kind === "wall").length;
   return { structures: kept, walls: walls + wallsBack };
@@ -203,8 +206,11 @@ interface FarmV5
 /** A seat's own things as versions 6 and 7 saved them. */
 type KitV7 = Pick<Kit, "weapons" | "byproducts" | "bigCan" | "outfit">;
 
-/** What phases 5 and 21 saved: everything but what phase 16 adds. Never change this, and when Farm changes again, write the old fields out here. */
-type FarmV7 = Omit<Farm, "version" | "second" | keyof typeof PHASE_16_START> & { readonly version: 7; readonly second: KitV7 };
+/** What phase 16 saved: no tech for the three kinds of turret phase 17 sells. Never change this, and when Farm changes again, write the old fields out here. */
+type FarmV8 = Omit<Farm, "version" | "tech"> & { readonly version: 8; readonly tech: TechV8 };
+
+/** What phases 5 and 21 saved: everything but what phase 16 adds. Never change this either. */
+type FarmV7 = Omit<FarmV8, "version" | "second" | keyof typeof PHASE_16_START> & { readonly version: 7; readonly second: KitV7 };
 
 /** What phase 4 saved: everything but the book. Never change this either. */
 type FarmV6 = Omit<FarmV7, "version" | "book"> & { readonly version: 6 };
@@ -213,16 +219,24 @@ type FarmV6 = Omit<FarmV7, "version" | "book"> & { readonly version: 6 };
  * Phase 16, the whole of it: version 8 is not live before the phase is, so whatever a later part of it saves starts here too.
  * A field of the farm goes into PHASE_16_START. One that each seat has for itself also goes into `second`, here.
  */
-function fromV7(old: FarmV7): Farm {
+function fromV7(old: FarmV7): FarmV8 {
   const { weapons, second } = old;
   return { ...old, ...PHASE_16_START, version: 8, weapons: withNoToy(weapons), second: { ...second, weapons: withNoToy(second.weapons), found: PHASE_16_START.found } };
+}
+
+/**
+ * Phase 17, the whole of it: version 9 is not live before the phase is, so whatever a later part of it saves starts here too.
+ * Every turret, sprinkler and wall stays, and a turret keeps its make. A field the phase adds to the farm is given its empty value here.
+ */
+function fromV8(old: FarmV8): Farm {
+  return { ...old, version: 9, tech: { ...NO_NEW_TURRETS, ...old.tech } };
 }
 
 /** Nobody has found the Pink Wobbler yet. */
 const withNoToy = (weapons: Farm["weapons"]): Farm["weapons"] => ({ ...weapons, wobbler: 0 });
 
 /** The farm without the ranks and knacks the game no longer knows. */
-function withKnownSkills(farm: Farm): Farm {
+function withKnownSkills<Saved extends Pick<Farm, "skills">>(farm: Saved): Saved {
   const [first, second] = farm.skills;
   const known = [knownTree(first), knownTree(second)] as const;
   return known[0] === first && known[1] === second ? farm : { ...farm, skills: known };
@@ -243,7 +257,7 @@ function withKnownFinds(farm: Farm): Farm {
 
 /** What a save proves: a night for every day before this one, and a first, dated today, for all the farm owns. Nothing else was counted. */
 function provenBook(old: FarmV6): Book {
-  const firsts = Object.fromEntries(ownedFirsts(old).map((name) => [name, old.day]));
+  const firsts = Object.fromEntries(ownedFirsts({ ...old, tech: { ...NO_NEW_TURRETS, ...old.tech } }).map((name) => [name, old.day]));
   // Every release emptied the report as the day began and added to its losses only at night, so at night they are that night's alone.
   const lost = gone(old);
   // A farm saved at night counts that night from the crops still standing and those already lost, and as the swarm it is.
@@ -324,7 +338,9 @@ function fromV3(old: FarmV3): FarmV6 {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report } = old;
   const farm: Farm = {
     ...newFarm(old.random),
-    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, tech, report },
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, stoves, weapons, report },
+    // The night it may wake up from is stepped by today's rules, which ask for today's tech.
+    tech: { ...NO_NEW_TURRETS, ...tech },
     ...rebuild(old.structures, old.walls),
     ...shareKits(weapons, byproducts, tech.bigCan),
     seeds: { ...NO_SEEDS, ...seeds },
@@ -363,7 +379,9 @@ export function upgradeFarm(saved: unknown): Farm {
 
 function upgraded(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  return version === 8 ? withKnownFinds(withKnownSkills(saved as Farm)) : fromV7(withPhase2(toV7(saved, version)));
+  if (version === 9) return withKnownFinds(withKnownSkills(saved as Farm));
+  // Finds are looked through once the farm is of today, whichever version it came from.
+  return withKnownFinds(fromV8(version === 8 ? withKnownSkills(saved as FarmV8) : fromV7(withPhase2(toV7(saved, version)))));
 }
 
 function toV7(saved: unknown, version: unknown): FarmV7 {

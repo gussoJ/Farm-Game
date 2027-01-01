@@ -1,11 +1,12 @@
 import { type BufferGeometry, Color, Group, Matrix4, Mesh } from "three";
 import { squareCenter } from "../../../shared/field";
-import { SPRINKLER_REACH, TILE_SIZE, TURRET } from "../../../shared/tuning";
+import { BOLT_THROWER, CROW_RATTLE, MORTAR_TURRET, SPRINKLER_REACH, TILE_SIZE, TURRET } from "../../../shared/tuning";
 import { merge, type Models } from "../art/models";
 import { PALETTE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
 import type { BuildSpot } from "../controls";
 import { createGroundMark } from "./groundMark";
+import { MAKE_PARTS } from "./turret";
 
 type Click = BuildSpot["click"];
 
@@ -27,6 +28,18 @@ const FOLLOW_RATE = 26;
 /** The ghost floats a little and comes down when placed, in meters. */
 const HOVER = { height: 0.09, sway: 0.035, rate: 3.2 } as const;
 
+/** How far each make of turret reaches from its post, in meters, and how near it cannot aim: the mortar turret's ring has a hole. */
+const REACH: Readonly<Partial<Record<BuildSpot["item"], { readonly outer: number; readonly hole: number }>>> = {
+  turret: { outer: TURRET.range, hole: 0 },
+  mortarTurret: { outer: MORTAR_TURRET.range, hole: MORTAR_TURRET.nearest },
+  boltThrower: { outer: BOLT_THROWER.range, hole: 0 },
+  crowRattle: { outer: CROW_RATTLE.range, hole: 0 },
+};
+/** The ring shown while this is placed. Null for what has no reach. */
+export const reachOf = (item: BuildSpot["item"]): { readonly outer: number; readonly hole: number } | null => REACH[item] ?? null;
+/** How far from its middle the ring's mark draws, in meters: past the widest ring. */
+export const RING_REACH = Math.max(...Object.values(REACH).map(({ outer }) => outer)) + 0.3;
+
 const partsOf = (models: Models) => (name: string, x: number, y: number, z: number) => models.prop(name).clone().applyMatrix4(new Matrix4().makeTranslation(x, y, z));
 
 /** A turret in one piece, standing still. */
@@ -35,12 +48,18 @@ export function wholeTurret(models: Models): BufferGeometry {
   return merge([part("TurretBase", 0, 0, 0), part("TurretBody", 0, 0.74, 0), part("TurretGun", 0, 1.1, 0.1), part("TurretHead", 0, 1.42, 0)]);
 }
 
+/** Another make in one piece: its one model on the base it shares with the scarecrow. */
+export function wholeMake(models: Models, make: keyof typeof MAKE_PARTS): BufferGeometry {
+  const part = partsOf(models);
+  return merge([part("TurretBase", 0, 0, 0), part(MAKE_PARTS[make], 0, 0.74, 0)]);
+}
+
 function ghosts(models: Models): Readonly<Record<BuildSpot["item"], BufferGeometry>> {
   const part = partsOf(models);
   const corner = -TILE_SIZE * 0.41;
   return {
     wall: models.prop("WallWhole"),
-    turret: wholeTurret(models),
+    ...{ turret: wholeTurret(models), mortarTurret: wholeMake(models, "mortar"), boltThrower: wholeMake(models, "bolt"), crowRattle: wholeMake(models, "rattle") },
     sprinkler: merge([part("Sprinkler", corner, 0, corner), part("SprinklerHead", corner, 0.98, corner)]),
     thornbush: models.prop("Thornbush_3"),
     glueTrap: merge([models.prop("GlueTray"), models.prop("GlueGoo")]),
@@ -56,7 +75,7 @@ export function createBuildPreview(models: Models) {
   ghost.visible = false;
   const square = createGroundMark("square", TILE_SIZE, FOLLOW_RATE);
   const grid = createGroundMark("grid", GRID_REACH);
-  const range = createGroundMark("range", TURRET.range + 0.3, FOLLOW_RATE);
+  const range = createGroundMark("range", RING_REACH, FOLLOW_RATE);
   const area = createGroundMark("area", TILE_SIZE * 3, FOLLOW_RATE);
   const group = new Group();
   group.add(ghost, square.mesh, grid.mesh, range.mesh, area.mesh);
@@ -84,9 +103,10 @@ export function createBuildPreview(models: Models) {
       const strength = click === "nothing" ? 0.55 : 1;
       square.update(center && { ...center, size: TILE_SIZE / 2 - 0.03, color, strength: 0.95, look: LOOKS[click] }, seconds);
       grid.update(center && { x: center.x, z: center.z, size: TILE_SIZE, color: COLORS.place, strength: 0.5 }, seconds);
-      range.update(center && spot.item === "turret" && click !== "pickUp" ? { ...center, size: TURRET.range, color, strength: strength * 0.8 } : null, seconds);
-      const reach = (SPRINKLER_REACH + 0.5) * TILE_SIZE;
-      area.update(center && spot.item === "sprinkler" && click !== "pickUp" ? { ...center, size: reach, color, strength: strength * 0.8 } : null, seconds);
+      const reach = spot && click !== "pickUp" ? reachOf(spot.item) : null;
+      range.update(center && reach ? { ...center, size: reach.outer, look: reach.hole, color, strength: strength * 0.8 } : null, seconds);
+      const watered = (SPRINKLER_REACH + 0.5) * TILE_SIZE;
+      area.update(center && spot.item === "sprinkler" && click !== "pickUp" ? { ...center, size: watered, color, strength: strength * 0.8 } : null, seconds);
     },
     reset(): void {
       material.opacity = 0;

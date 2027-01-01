@@ -2,17 +2,16 @@
 //   node tools/models/convert.mjs <folder with the unzipped packs> [names of the files to make, such as defense.glb]
 // Without names it makes everything, and the icons too.
 // The packs are not in this repository. docs/PROGRESS.md says where to get them.
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
-import { createServer } from "vite";
 import { compact } from "./compact.mjs";
 import { defense } from "./defense.mjs";
 import { extras } from "./extras.mjs";
 import { garden } from "./garden.mjs";
 import { kitchen, tools, van } from "./kits.mjs";
 import { land } from "./land.mjs";
+import { openPacks, withConverter } from "./packs.mjs";
 import { farmers } from "./wardrobe.mjs";
 import { world, worldProps } from "./world.mjs";
 
@@ -21,13 +20,7 @@ const output = path.resolve(here, "../../client/public/assets/models");
 const packs = process.argv[2] && path.resolve(process.argv[2]);
 if (!packs) throw new Error("Usage: node tools/models/convert.mjs <folder with the unzipped packs>");
 
-const files = (await readdir(packs, { recursive: true })).map((file) => path.join(packs, file));
-/** Finds a source file by the end of its path, so pack folder names do not matter. */
-function find(ending) {
-  const matches = files.filter((file) => file.endsWith(`/${ending}`) && !file.includes("Humanoid Rig"));
-  if (matches.length !== 1) throw new Error(`Expected one ${ending}, found ${matches.length}`);
-  return matches[0];
-}
+const { find, prop, kits } = await openPacks(packs);
 
 const props = [
   ...["Carrot", "Tomato", "Pumpkin"].flatMap((crop) => ["1", "2", "3", "4", "Crop"].map((stage) => `${crop}_${stage}`)),
@@ -40,8 +33,6 @@ const fruit = {
   Tomato_4: { material: "Red", size: 2.6 },
   Pumpkin_4: { material: "Orange", size: 1.6 },
 };
-const prop = ({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) });
-const kits = (models) => ({ kind: "props", models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(prop) })) });
 /** Cut from a character, or put together from props, or one of the pests this tool made before. */
 const worn = (each) => (each.gltf ? { ...each, file: find(each.gltf) } : each.pest ? { ...each, file: path.join(output, `${each.pest}.glb`) } : prop(each));
 const farmer = ({ skeleton, shooter, parts, ...body }) => ({
@@ -88,18 +79,10 @@ const jobs = {
 const wanted = process.argv.slice(3);
 for (const name of wanted) if (!jobs[name]) throw new Error(`There is no ${name}. Choose from ${Object.keys(jobs).join(", ")}`);
 
-const server = await createServer({ root: here, configFile: false, logLevel: "error", server: { port: 0, host: "127.0.0.1", fs: { strict: false } } });
-await server.listen();
-const browser = await chromium.launch();
-try {
-  const page = await browser.newPage();
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/convert.html`);
-  await page.waitForFunction(() => "convert" in window && "drawIcons" in window);
+await withConverter(async ({ page, convert }) => {
   await mkdir(output, { recursive: true });
   for (const [name, job] of Object.entries(jobs).filter(([each]) => wanted.length === 0 || wanted.includes(each))) {
-    const { data, notes } = await page.evaluate((each) => window.convert(each), job);
-    const written = Buffer.from(data, "base64");
+    const { bytes: written, notes } = await convert(job);
     const bytes = job.kind === "farmer" ? compact(written) : written;
     await writeFile(path.join(output, name), bytes);
     console.log(`${name}  ${(bytes.length / 1024).toFixed(0)} KB`);
@@ -112,7 +95,4 @@ try {
     await writeFile(path.join(icons, `${name}.png`), Buffer.from(data, "base64"));
     console.log(`${name}.png`);
   }
-} finally {
-  await browser.close();
-  await server.close();
-}
+});

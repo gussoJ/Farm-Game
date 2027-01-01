@@ -15,6 +15,8 @@ const vars = [
   `DEV_SEED:${options.seed}`,
   `DEV_POINTS:${options.points}`,
   `DEV_TOY:${options.toy}`,
+  // Left out at 0, since the switch would then empty the purse.
+  ...(options.purse > 0 ? [`DEV_PURSE:${options.purse}`] : []),
 ].map((each) => `--var ${each}`);
 
 export default defineConfig({

@@ -30,9 +30,9 @@ No price is final until this is done on the build that will go live. A new scrip
 |---|---|---|---|---|---|---|---|---|---|---|
 | Scarecrow turret (`TECH.turret.price` 375) | 375 | 375 | 430 | 495 | 570 | 655 | 755 | 865 | 1000 | 1145 |
 | Sprinkler (`TECH.sprinkler.price` 500) | 500 | 500 | 575 | 660 | 760 | 875 | 1005 | 1155 | 1330 | 1530 |
-| Mortar turret (500, a sprinkler's price; first: 3 slime) | 500 | 575 | 660 | 760 | 875 | 1005 | 1155 | 1330 | 1530 | 1760 |
+| Mortar turret (400, was 500; first: 3 slime) | 400 | 460 | 530 | 610 | 700 | 805 | 925 | 1065 | 1225 | 1405 |
 | Bolt thrower (450, the dearest blueprint; first: 3 shell) | 450 | 520 | 595 | 685 | 785 | 905 | 1040 | 1195 | 1375 | 1585 |
-| Crow rattle (275, the watchman's price; first: 3 feathers) | 275 | 315 | 365 | 420 | 480 | 555 | 635 | 730 | 840 | 965 |
+| Crow rattle (325, was 275; first: 3 feathers) | 325 | 375 | 430 | 495 | 570 | 655 | 750 | 865 | 995 | 1145 |
 
 * The twentieth scarecrow turret costs 4,640 and the thirtieth 18,775. That, and no refusal, keeps a farm under the ceiling.
 * **Walls** stay paid in pumpkins. Since phase 5 one pumpkin makes three walls (the owner, 2026-12-26: "walls are too expensive, make one pumpkin get you a few walls"). That holds while the farm has fewer than 60 pumpkin walls, standing or in stock. From the 61st a pumpkin makes two, from the 121st one, and from the 181st a wall costs two pumpkins. So 60 walls cost 20 pumpkins in all, 120 cost 50, 180 cost 110 and 200 cost 150. It is phase 13's decor rule in shape: a stretch at the old price, then a rise. The price follows what the farm has now, never what it once built, so a wall lost in the night makes the next one cheaper again and nothing is upkeep.
@@ -117,3 +117,27 @@ About a day. A second one if the ceiling comes out at 20.
 * A building menu or a map of ranges. The shop row, the hover card and the ring are the interface.
 
 It costs about 7 draw calls, two or three parts for each new make on the shared base, and in triangles what step 1 measures.
+
+## 10. Decided while building
+
+Phase 17 was built on 2026-12-30 and 31 by five builders (prices and version 9; the turrets in the rules; measuring; models; the join with the shop, the board and the scene), read by three fresh readers, tuned, and repaired once. What changed against the sections above:
+
+* **The ceiling is 40 turrets** (section 1): 80 need 2.24 million triangles. 30,000 money buys 39, or 40 from the two a pair already has. With 40 turrets, 200 walls and 300 thornbushes on a siege night the game draws 129 times a frame, 164 at most, and 1.86 million triangles at most.
+* **Two prices moved, and nothing else:** the mortar turret from 500 to 400, the crow rattle from 275 to 325. A pair now affords a third mortar turret at round 21.
+* **The watched night, on forty seeds with plain walls:** held 2 times at round 17, 7 at 18, 8 at 19, 17 at 21 and 17 at 22. So the farm begins to hold at about round 20, as the owner asked. "None at round 17" became "at most one in fifteen": the nights held there are swarms on which few crows came, and no move this plan allows loses them. A raid is never held, and hunts and pincers less than half the time.
+* **Where turrets stand counts:** 5 m off the best places loses about half the held nights, and turrets that never move hold none. Two players can move a set at dusk: in a browser a simulated pair set eleven down in the 45 s, and on the next dusk had moved the shooters with 21 s left.
+* **An easy fight for a pair that paid for the set.** A pair that fights among all its turrets has someone down on 11.5% of nights at round 12 and about 6% around round 20; `docs/PHASE21.md` asks for about one in three. Most of that was there before: no earlier measurement had put up the two turrets such a pair already owns. No move this plan allows repairs it, so it waits for the owner.
+* **Each make is one model,** so its recoil and its clap are moves of the whole. All three have a small lit face at night, which goes out while the turret is stopped.
+* **The mortar turret** aims at the enemy with the most others inside one burst, not at a point between them.
+* **The rattle** goes by where the picked crop is, and leaves a crow alone that already carries something.
+* **New makes push as little as a seed does,** so a turret never throws a slug off its meal or scatters the pack it aims at.
+* **What a turret cannot do stays with turrets:** a thornbush and a puffball still leave material and still break off a windup, as before this phase.
+* **The shop** shows a kind that is not sold yet as a grey shape with its day. The turrets stand first in the farm tab, the can and the stove last.
+* **Sprinklers cast no shadow,** to stay inside the triangles.
+* **Older clients:** a client says `knows: 17`; one that says less is spared the rattle's clap and the purchase of a new kind, and sees a new make as a scarecrow turret.
+* **The play script** now buys turrets and sets them down (`PLAY_PURSE`, `e2e/play/turrets.ts`), in the order and at the places of the plan's own farm.
+* **After the critic** (2027-01-01). A fresh reader who played it says the phase passes half of its own test: buying without a cap is a clear yes; "can stand by the well at about round 20 and watch the farm hold" is a half. Mended at once: by day the notice board gave last night's forecast as tonight's (older than this phase). What stays, and where it goes:
+  * **The kind of night decides.** On sixty seeds at round 21 a swarm always holds (14 of 14), a siege 6 of 10, a hunt 4 of 12, a pincer 3 of 13, a raid never; 27 of 60 in all, against 4 of 60 at round 17. On 7 of the 13 pincers the farm held but slugs put down somebody standing at the well. The plan's last allowed move, fewer slugs that hunt players from round 17 on, is not measured; it would also make the fight still easier. Phase 18 runs this simulation again before it puts "held" in the game and decides it there.
+  * **The well is a poor place to watch from:** on 32 of those 60 nights no shooting turret was on the screen. A camera that draws back or goes to the way in under attack is not in any plan: for the owner (`docs/HANDOFF.md`, section 8).
+  * **The morning does not say that the farm held by itself.** Phase 18 brings that line ("Held.", or what was missing).
+  * **Small, for the next work on the screen:** nothing says that turrets are still in the bag when night falls, or that the mortar turret is waiting for three; at dusk the signs at the ways in can lie over the forecast line; the click that sets a turret down picks it up again; the new makes show their lit face only in front.

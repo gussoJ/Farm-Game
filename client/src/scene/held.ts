@@ -108,10 +108,12 @@ const BREAK = { hinge: [0, -0.05, 0.12], breech: [0, 0.06, 0.05], angle: 0.85, s
 const TAMP = { into: 0.1, sink: 0.1 } as const;
 /** What is carried lies this far above the wrist, in meters. */
 const PALM = 0.07;
-/** A small one of whatever is about to be built, carried like a dish. */
+/** A small one of whatever is about to be built, carried like a dish. Every make of turret is as small. */
+const SMALL = 0.24;
 export const CARRIED: Readonly<Record<Buildable, { readonly item: ItemKind; readonly scale: number }>> = {
   wall: { item: "WallWhole", scale: 0.4 },
-  turret: { item: "Turret", scale: 0.24 },
+  ...{ turret: { item: "Turret", scale: SMALL }, mortarTurret: { item: "MortarTurret", scale: SMALL } },
+  ...{ boltThrower: { item: "BoltThrower", scale: SMALL }, crowRattle: { item: "CrowRattle", scale: SMALL } },
   sprinkler: { item: "SprinklerHead", scale: 0.9 },
   glueTrap: { item: "GlueTray", scale: 0.4 },
   shellWall: { item: "ShellWall", scale: 0.4 },

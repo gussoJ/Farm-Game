@@ -1,6 +1,7 @@
 import { squareCenter, tileCenter } from "../../../shared/field";
 import type { FindKind, GameEvent, Material, Point, Slot, Surprise, Weapon } from "../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, WELL, WORKBENCH } from "../../../shared/tuning";
+import type { TurretMake } from "../../../shared/turrets";
 import { type Placement, placeFrom } from "./mix";
 import { type SoundName, SOUNDS } from "./sounds";
 
@@ -56,6 +57,7 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "swelled":
     case "splashed":
     case "called":
+    case "rattled":
       return event;
     case "jammed":
       return null;
@@ -161,6 +163,9 @@ function squeakOf(event: GameEvent, cue: Cue, toys: Ears["toys"] = []): readonly
   return isHit ? [{ ...cue, name: "squeak" }] : [];
 }
 
+/** What each make of turret is heard as when it does its one thing. */
+const TURRETS = { scarecrow: "turretShot", mortar: "turretMortar", bolt: "turretBolt", rattle: "rattled" } as const satisfies Readonly<Record<TurretMake, SoundName>>;
+
 /** The weapons that shoot. */
 type Gun = Exclude<Weapon, "wobbler">;
 const SHOTS: Readonly<Record<Gun, SoundName>> = { shooter: "shot", crossbow: "shotCrossbow", mortar: "shotMortar", blunderbuss: "blunderbuss" };
@@ -184,6 +189,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   switch (event.type) {
     case "shot":
       return SHOTS[event.weapon];
+    case "turretShot":
+      return TURRETS[event.make ?? "scarecrow"];
     case "hit":
       // A shoulder in its side: the soft wet thump of an armful on the heap.
       if (event.damage === 0) return "composted";

@@ -115,7 +115,7 @@ function solidAt(farm: Farm, spot: Point, radius: number): Solid | undefined {
 function rammed(farm: Farm, structure: Structure | undefined): Farm {
   if (!structure) return farm;
   const hit: Structure | null =
-    structure.kind === "wall" ? (structure.hp > BEETLE.wallDamage ? { ...structure, hp: structure.hp - BEETLE.wallDamage } : null) : { ...structure, cooldown: SPITTER.jamSeconds };
+    structure.kind === "wall" ? (structure.hp > BEETLE.wallDamage ? { ...structure, hp: structure.hp - BEETLE.wallDamage } : null) : { ...structure, cooldown: Math.max(structure.cooldown, SPITTER.jamSeconds) };
   return { ...farm, structures: farm.structures.flatMap((each) => (each !== structure ? [each] : hit ? [hit] : [])) };
 }
 
@@ -123,7 +123,9 @@ function rammed(farm: Farm, structure: Structure | undefined): Farm {
 function crash(moved: Moved, beetle: Beetle, solid: Solid): Moved {
   const flips = !beetle.elite || beetle.charges >= IRONBACK.charges;
   const broke = solid.structure?.kind === "wall" && solid.structure.hp <= BEETLE.wallDamage ? [{ type: "broken", square: solid.structure.square } as const] : [];
-  const events = [...moved.events, { type: "crashed", id: beetle.id, flipped: flips, x: beetle.x, z: beetle.z } as const, ...broke];
+  // A turret's wait is not sent, so a screen learns from this alone that one stands stopped.
+  const stopped = solid.structure?.kind === "turret" ? [{ type: "jammed", turret: solid.structure.id } as const] : [];
+  const events = [...moved.events, { type: "crashed", id: beetle.id, flipped: flips, x: beetle.x, z: beetle.z } as const, ...broke, ...stopped];
   const farm = rammed(moved.farm, solid.structure);
   return withBeetle({ ...moved, farm, events }, flips ? become(beetle, "flipped", { charges: 0 }) : become(beetle, "scrape", { angle: beetle.angle + Math.PI }));
 }
