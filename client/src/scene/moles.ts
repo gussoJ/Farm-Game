@@ -93,7 +93,8 @@ function createMole(model: AnimatedModel, first: MoleState) {
   const plain = toonMaterial();
   for (const mesh of meshesIn(root)) {
     mesh.material = mesh instanceof SkinnedMesh ? material : plain;
-    mesh.castShadow = true;
+    // Its teeth and claws lie within the body's shadow, and every shadow is one more draw.
+    mesh.castShadow = mesh instanceof SkinnedMesh;
     mesh.frustumCulled = false;
   }
   const holder = new Group();

@@ -70,6 +70,8 @@ function createThief(models: Models, geometry: BufferGeometry, isGold: boolean) 
   };
   const ears = held("ThiefEars", isGold);
   const tail = held("ThiefTail", isGold);
+  // Too small for a shadow to be missed, and every shadow is one more draw.
+  for (const small of [ears, tail]) small.castShadow = false;
   const sack = isGold ? held("GoldSack") : null;
   let loot: { readonly crop: CropId; readonly mesh: Mesh } | null = null;
 
