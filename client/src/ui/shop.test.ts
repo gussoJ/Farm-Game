@@ -63,6 +63,15 @@ describe("a farm upgrade", () => {
     expect(upgradeFor(viewWith({ money: 429, tech: { ...none, turret: 2 } }), "turret")).toMatchObject({ canBuy: false, isFull: false });
   });
 
+  test("says what is missing when the first of a kind waits for its material, however full the purse", () => {
+    const short = viewWith({ money: 30_000, materials: { slime: 0, feathers: 1, shell: 3 } });
+
+    expect(upgradeFor(short, "mortarTurret").owned).toBe("You have 0 of 3 slime.");
+    expect(upgradeFor(short, "crowRattle").owned).toBe("You have 1 of 3 feathers.");
+    expect(upgradeFor(short, "boltThrower").owned).toBe("You have 0.");
+    expect(upgradeFor(viewWith({ tech: { ...none, crowRattle: 1 } }), "crowRattle").owned).toBe("You have 1.");
+  });
+
   test("the can and the stove stay one each", () => {
     expect(upgradeFor(viewWith({ money: 1000 }), "quickStove")).toMatchObject({ canBuy: true, isFull: false, owned: "0 of 1", price: TECH.quickStove.price });
     expect(upgradeFor(viewWith({ money: 1000, tech: { ...none, quickStove: 1 } }), "quickStove")).toMatchObject({ canBuy: false, isFull: true, owned: "1 of 1" });

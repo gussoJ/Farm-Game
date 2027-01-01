@@ -110,7 +110,7 @@ export function comingKinds(view: Pick<View, "day" | "tech">): readonly { readon
 }
 
 export interface Upgrade {
-  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. */
+  /** How many the farm has: "1 of 1" for the can and the stove, "You have 2." for what is built. Of a first one that waits for its material, how much of that. */
   readonly owned: string;
   /** Money for the next one. */
   readonly price: number;
@@ -129,10 +129,13 @@ export interface Upgrade {
   readonly label: string;
 }
 
+/** Whether the first of a kind waits for its material. */
+const isShortOf = (view: View, also: Upgrade["also"]): also is NonNullable<Upgrade["also"]> => also !== null && view.materials[also.material] < also.count;
+
 /** Why the offer cannot be taken, for a screen reader: the money first, then the material. */
 function lacking(view: View, price: number, also: Upgrade["also"]): string {
   if (view.money < price) return ". Not enough money";
-  return also && view.materials[also.material] < also.count ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
+  return isShortOf(view, also) ? `. Not enough ${MATERIAL_NAMES[also.material]}` : "";
 }
 
 export function upgradeFor(view: View, tech: TechId): Upgrade {
@@ -145,8 +148,9 @@ export function upgradeFor(view: View, tech: TechId): Upgrade {
   const offer = `Buy ${purchaseWords({ what: tech, count: 1 }, view.tech)} for ${cost}${lacking(view, price, also)}`;
   // Until its day a kind is a grey shape, which keeps its name to itself.
   const label = isFull ? `${TECH_NAMES[tech]}: you have ${have}, and that is the most a farm can have` : isOnSale ? offer : `Sold from day ${soldFrom(tech)}`;
+  const built = isShortOf(view, also) ? `You have ${view.materials[also.material]} of ${also.count} ${MATERIAL_NAMES[also.material]}.` : `You have ${have}.`;
   return {
-    owned: limit === null ? `You have ${have}.` : `${have} of ${limit}`,
+    owned: limit === null ? built : `${have} of ${limit}`,
     ...{ price, also, isFull, label },
     isKnown: tech in view.tech,
     isSold: isOnSale,
