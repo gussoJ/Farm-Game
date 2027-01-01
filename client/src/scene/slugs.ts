@@ -100,16 +100,21 @@ function rippling(material: MeshToonMaterial, { wave, effort, ball }: Crawl): Me
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { wave, effort, ball });
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wave;\nuniform float effort;\nuniform float ball;").replace(
+      "#include <skinning_vertex>",
+      // The ball comes after the bones, or those that move its mouth would pull bits of it off the ball.
+      /* glsl */ `#include <skinning_vertex>
+      vec3 body = transformed - ripple;
+      body = mix(body, ${MIDDLE} + normalize(body - ${MIDDLE}) * ${glsl(BALL.radius)}, round);
+      if (round > 0.0) transformed = vec3(body.x, max(body.y, 0.0), body.z) + ripple;`,
+    ).replace(
       "#include <begin_vertex>",
       /* glsl */ `#include <begin_vertex>
-      vec3 outward = transformed - ${MIDDLE};
       float round = ball * (1.0 - smoothstep(${BALL.stalks.map(glsl).join(", ")}, transformed.y));
-      transformed = mix(transformed, ${MIDDLE} + normalize(outward) * ${glsl(BALL.radius)}, round);
-      transformed.y = max(transformed.y, 0.0);
       float low = (1.0 - smoothstep(0.2, 1.5, position.y)) * effort;
       float swell = sin(position.z * 6.5 - wave);
       transformed.x *= 1.0 + swell * 0.17 * low;
-      transformed.y += (swell + 1.0) * 0.1 * low * smoothstep(0.0, 0.3, position.y);`,
+      transformed.y += (swell + 1.0) * 0.1 * low * smoothstep(0.0, 0.3, position.y);
+      vec3 ripple = transformed - position;`,
     );
   };
   return material;
