@@ -113,6 +113,19 @@ test("a turret already stopped when this player joins hangs until the rules let 
   expect(leanOf(1.2, 1)).toBeLessThan(0.05);
 });
 
+test("each new make has one lit part, out while it is stopped, in the draw the scarecrows' eyes have already", () => {
+  const structures = createStructures(models, quiet);
+  const turrets = [...made("mortar", 1, 0), ...made("bolt", 1, 1), ...made("rattle", 1, 2)];
+  const lit = (): number => poolsIn(structures.group).find(({ geometry }) => geometry.name === "TurretEyes")?.count ?? 0;
+
+  structures.update(turrets, [], 1, 0.05);
+  expect(lit()).toBe(3);
+
+  structures.turret(1)?.jam();
+  for (let passed = 0; passed < 1; passed += 0.05) structures.update(turrets, [], 1, 0.05);
+  expect(lit()).toBe(2);
+});
+
 test("sprinklers cast no shadow: a farm may own over a hundred, and each would be drawn twice", () => {
   const shadows = (name: string) => poolsIn(createStructures(models, quiet).group).find(({ geometry }) => geometry.name === name)?.castShadow;
 

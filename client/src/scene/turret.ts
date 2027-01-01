@@ -42,6 +42,13 @@ const MOVES: Readonly<Record<TurretMake, { readonly muzzle: readonly [ahead: num
   rattle: { muzzle: [0, 1.7], seconds: 0.55, back: 0, sink: 0, tip: 0, whirl: Math.PI * 4, top: 1.78, sees: 0 },
 };
 
+/** The scarecrow's pair of eyes again, small, as the lamp of each new make: how far up and ahead it sits on the model, how far it is tipped to face the sky, and its size. */
+const LAMPS: Readonly<Record<NewMake, { readonly up: number; readonly ahead: number; readonly tip: number; readonly size: number }>> = {
+  mortar: { up: 0.2, ahead: 0.16, tip: -0.5, size: 0.8 },
+  bolt: { up: 0.72, ahead: -0.2, tip: -0.9, size: 0.8 },
+  rattle: { up: 0.98, ahead: 0, tip: -0.9, size: 0.8 },
+};
+
 interface Scene {
   readonly slugs: readonly Point[];
   /** Beetles and spitters: all a bolt thrower turns to. */
@@ -96,6 +103,26 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
     draw(kind, matrix.multiplyMatrices(root, part));
   };
 
+  /** One pair of lights at `matrix`, golden, or red at the thing it hunts, and out as it hangs. */
+  function light(eyes: InstancedMesh, lamps: number, at: Matrix4): void {
+    roomFor(eyes, eyes.count);
+    eyes.setMatrixAt(eyes.count, at);
+    eyes.setColorAt(eyes.count, color.lerpColors(EYES.calm, EYES.hunting, alert).multiplyScalar((EYES.day + (EYES.night - EYES.day) * lamps) * (1 - hang)));
+    eyes.count += 1;
+    eyes.instanceMatrix.needsUpdate = true;
+    if (eyes.instanceColor) eyes.instanceColor.needsUpdate = true;
+  }
+
+  /** A new make's one model, and its lamp unless it stands stopped. */
+  function drawMake(kind: NewMake, draw: (kind: Part, at: Matrix4) => void, eyes: InstancedMesh, lamps: number): void {
+    const kick = recoil * recoil;
+    offset(MAKE_PARTS[kind], BODY - kick * move.sink, -kick * move.back, 0, 0, draw);
+    if (hang > 0.5) return;
+    const lamp = LAMPS[kind];
+    turn.setFromEuler(euler.set(lamp.tip, 0, 0));
+    light(eyes, lamps, matrix.multiply(part.compose(place.set(0, lamp.up, lamp.ahead), turn, size.setScalar(lamp.size))));
+  }
+
   /** The scarecrow's own three parts on the root, and its eyes unless it blinks or stands stopped. */
   function drawScarecrow(draw: (kind: Part, at: Matrix4) => void, eyes: InstancedMesh, { lamps, fit }: Scene, own: number, sway: number): void {
     const kick = recoil * recoil;
@@ -105,12 +132,7 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
     offset("TurretHead", HEAD, 0, look, 0.06 + sway * 1.5 + kick * 0.2, draw);
     fit?.(matrix);
     if (own % BLINK.every < BLINK.seconds || hang > 0.5) return;
-    roomFor(eyes, eyes.count);
-    eyes.setMatrixAt(eyes.count, matrix);
-    eyes.setColorAt(eyes.count, color.lerpColors(EYES.calm, EYES.hunting, alert).multiplyScalar((EYES.day + (EYES.night - EYES.day) * lamps) * (1 - hang)));
-    eyes.count += 1;
-    eyes.instanceMatrix.needsUpdate = true;
-    if (eyes.instanceColor) eyes.instanceColor.needsUpdate = true;
+    light(eyes, lamps, matrix);
   }
 
   return {
@@ -153,7 +175,7 @@ export function createTurret(at: Point, id: number, make: TurretMake = "scarecro
       turn.setFromEuler(euler.set(hang * STOPPED.hang - kick * move.tip, Math.PI / 2 - facing - whirl, sway * (1 - alert), "YXZ"));
       root.compose(place.set(at.x, 0, at.z), turn, size);
       if (make === "scarecrow") drawScarecrow(draw, eyes, scene, own, sway);
-      else offset(MAKE_PARTS[make], BODY - kick * move.sink, -kick * move.back, 0, 0, draw);
+      else drawMake(make, draw, eyes, scene.lamps);
       if (hang < 0.05 || !slimed) return;
       part.compose(place.set(0, move.top, 0.06), turn.identity(), size.setScalar(STOPPED.goo * hang));
       scene.goo(matrix.multiplyMatrices(root, part));
