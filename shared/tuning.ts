@@ -1173,7 +1173,7 @@ export const LONERS = {
   harvester: { fromDay: 18, worth: 1, eats: 1, perNight: 2 },
   loaded: { fromDay: 26, worth: 1, eats: 0, perNight: 1 },
   // One, not the plan's two, for the same reason: its burst serves the pair as often as it hurts them. From round 30, with two kinds a
-  // night, the average pair went down on 18% of ordinary nights with two and on 23% with one, where 28% stood before phase 8.
+  // night, the average pair went down on 18% of nights with two and on 22% with one (dig nights aside), and on 28% before phase 8.
   bloated: { fromDay: 28, worth: 1, eats: 0, perNight: 3 },
 } as const;
 /** The share of nights with a gold sack, once a harvester pest was beaten. */
