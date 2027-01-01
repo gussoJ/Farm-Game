@@ -2,7 +2,7 @@
 import type { FirstName } from "./book";
 import { nextRandom } from "./random";
 import type { Farm, LonerId, NightKind, Squad, Temper, Wave } from "./state";
-import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, SQUAD_WORTH, TWO_LONERS_FROM_DAY } from "./tuning";
+import { type COMES, DIG_NIGHT, LOADED_SHARE, LONERS, MOST_MOLES, QUIET_SHARE, SQUAD_WORTH, TWO_LONERS_FROM_DAY } from "./tuning";
 
 /** Which of them the game has yet. */
 export type Comes = typeof COMES;
@@ -15,8 +15,11 @@ const LONER_KINDS = (Object.keys(LONERS) as LonerId[]).filter((id): id is LonerK
 
 type Planned = Pick<Farm, "day" | "book">;
 
+/** The kind whose first round this is. That night it comes alone, as a lesson. */
+const lessonOn = (day: number, comes: Comes): LonerKind | undefined => LONER_KINDS.find((kind) => comes[kind] && LONERS[kind].fromDay === day);
+
 export function canDig({ day, book }: Planned, comes: Comes): boolean {
-  return comes.dig && comes.mole && day >= DIG_NIGHT.fromDay && OPENED_BY.dig in book.firsts;
+  return comes.dig && comes.mole && day >= DIG_NIGHT.fromDay && OPENED_BY.dig in book.firsts && !lessonOn(day, comes);
 }
 
 function canLoad({ day, book }: Planned, comes: Comes): boolean {
@@ -36,7 +39,7 @@ function drawKind(kind: LonerKind, isLesson: boolean, isLoaded: boolean, random:
 function drawLoners(farm: Planned, comes: Comes, start: number): Drawn {
   const open = LONER_KINDS.filter((kind) => comes[kind] && farm.day >= LONERS[kind].fromDay);
   if (open.length === 0) return [[], start];
-  const lesson = open.find((kind) => LONERS[kind].fromDay === farm.day);
+  const lesson = lessonOn(farm.day, comes);
   if (lesson) return drawKind(lesson, true, false, start);
   let random = start;
   const roll = (): number => {
@@ -45,6 +48,7 @@ function drawLoners(farm: Planned, comes: Comes, start: number): Drawn {
     return value;
   };
   const isLoaded = canLoad(farm, comes) && roll() < LOADED_SHARE;
+  if (!isLoaded && roll() < QUIET_SHARE) return [[], random];
   let kinds: readonly LonerKind[] = isLoaded ? ["harvester"] : [];
   while (kinds.length < Math.min(open.length, farm.day >= TWO_LONERS_FROM_DAY ? 2 : 1)) {
     const left = open.filter((kind) => !kinds.includes(kind));
@@ -57,11 +61,11 @@ function drawLoners(farm: Planned, comes: Comes, start: number): Drawn {
   }, [[], random]);
 }
 
-/** How many moles tonight's squads may bring on top of these: never a third, and never a kind more than the night may have. */
+/** How many moles tonight's squads may bring on top of these: never a third, never a kind more than the night may have, and none on a night without any. */
 export function molesLeft(farm: Planned, kind: NightKind, loners: readonly LonerId[], comes: Comes): number {
   const others = new Set(loners.filter((id) => id !== "mole").map((id) => (id === "loaded" ? "harvester" : id)));
   const isFull = others.size >= (farm.day >= TWO_LONERS_FROM_DAY ? 2 : 1);
-  if (!comes.mole || kind === "dig" || farm.day <= LONERS.mole.fromDay || LONER_KINDS.some((each) => comes[each] && LONERS[each].fromDay === farm.day) || isFull) return 0;
+  if (!comes.mole || kind === "dig" || loners.length === 0 || lessonOn(farm.day, comes) || isFull) return 0;
   return LONERS.mole.perNight - loners.filter((id) => id === "mole").length;
 }
 

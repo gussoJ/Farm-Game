@@ -50,7 +50,23 @@ describe("the pests of phase 8 in a night's plan", () => {
   test("come alone on the first night of their round, as a lesson", () => {
     for (const night of nightsOn(9)) expect(lonersIn(night)).toEqual(["mole"]);
     for (const night of nightsOn(18)) expect(lonersIn(night)).toEqual(["harvester"]);
-    for (const night of nightsOn(28).filter(ordinary)) expect(lonersIn(night)).toEqual(["bloated"]);
+    // Not even a dig night takes the place of a lesson.
+    for (const night of nightsOn(28)) expect(lonersIn(night)).toEqual(["bloated"]);
+  });
+
+  test("leave about one night in three to the older pests, a tunnel's mole too, so the same one does not come night after night", () => {
+    const without = (days: readonly number[]) => {
+      const nights = days.flatMap((day) => nightsOn(day)).filter(ordinary);
+      return nights.filter((night) => lonersIn(night).length === 0).length / nights.length;
+    };
+
+    for (const days of [[10, 11, 12, 13, 14, 16, 17], [19, 21, 23, 24]]) {
+      expect(without(days)).toBeGreaterThan(0.27);
+      expect(without(days)).toBeLessThan(0.4);
+    }
+    // A gold sack comes on a third of nights by itself, and the quiet ones are among the rest.
+    expect(without([27, 29, 31, 33, 36])).toBeGreaterThan(0.15);
+    expect(without([27, 29, 31, 33, 36])).toBeLessThan(0.3);
   });
 
   test("are of one kind a night until round 30, then of two", () => {

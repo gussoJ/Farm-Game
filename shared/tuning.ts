@@ -1178,6 +1178,8 @@ export const LONERS = {
 } as const;
 /** The share of nights with a gold sack, once a harvester pest was beaten. */
 export const LOADED_SHARE = 1 / 3;
+/** The share of nights without a gold sack that bring none of them, so the same one does not come night after night. */
+export const QUIET_SHARE = 1 / 3;
 /** One kind of them a night, and two from this day on. */
 export const TWO_LONERS_FROM_DAY = 30;
 /** Most moles on the farm at once, like beetles. */
