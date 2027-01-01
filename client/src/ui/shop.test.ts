@@ -5,7 +5,7 @@ import { testWorld } from "../../../shared/testWorld";
 import { MORTAR_TURRET, TECH } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
 import { coins } from "../names";
-import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
+import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, liftOf, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
   const list = [
@@ -81,6 +81,14 @@ describe("a farm upgrade", () => {
   test("writes a long price with a thousands mark", () => {
     expect(coins(18_775)).toBe("18,775");
     expect(coins(430)).toBe("430");
+  });
+
+  test("a card that would pass the shelf's bottom edge is lifted by as much, and never out of its top", () => {
+    const shelf = { top: 100, bottom: 400 };
+
+    expect(liftOf({ top: 200, bottom: 292 }, shelf)).toBe(0);
+    expect(liftOf({ top: 350, bottom: 442 }, shelf)).toBe(42);
+    expect(liftOf({ top: 110, bottom: 202 }, { top: 100, bottom: 180 })).toBe(10);
   });
 
   test("the can's button reads as the play script looks for it", () => {

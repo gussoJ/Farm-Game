@@ -208,6 +208,11 @@ function createPacket(list: HTMLElement, crop: SeedId, onBuy: (crop: SeedId, cou
   };
 }
 
+/** How far up, in pixels, a card moves so the scrolling shelf does not cut it. */
+export function liftOf(card: Pick<DOMRect, "top" | "bottom">, shelf: Pick<DOMRect, "top" | "bottom">): number {
+  return Math.max(0, Math.min(card.bottom - shelf.bottom, card.top - shelf.top));
+}
+
 function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) => void) {
   const row = copyOf("#upgrade");
   const button = element("button", HTMLButtonElement, row);
@@ -228,6 +233,14 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
     if (button.ariaDisabled !== "true") onBuy(tech);
   });
   list.append(row);
+  // A frame later, when the shelf has scrolled to a row the keyboard reached.
+  const keepWhole = () => requestAnimationFrame(() => {
+    card.style.setProperty("--lift", "0px");
+    const shelf = row.closest(".shelf");
+    if (shelf) card.style.setProperty("--lift", `${liftOf(card.getBoundingClientRect(), shelf.getBoundingClientRect())}px`);
+  });
+  row.addEventListener("pointerenter", keepWhole);
+  row.addEventListener("focusin", keepWhole);
 
   /** `short`: coins missing, if this is the one thing the shop marks. */
   return (view: View, short: number | null): void => {

@@ -777,7 +777,6 @@
 /* The farm shelf's rows are short, so the turrets a farm keeps buying stand above the fold. What each is for waits in its card. */
 #upgrades {
   position: relative;
-  z-index: 1;
 }
 #upgrades li {
   position: relative;
@@ -814,7 +813,9 @@
   /* A paper note beside the row, over the blueprints, so it never hides the row the pointer goes to next. */
   #upgrades .card {
     position: absolute;
-    top: 0;
+    /* Over the fade at the shelf's bottom, which lies over the rows. */
+    z-index: 1;
+    top: calc(-1 * var(--lift, 0px));
     left: calc(100% + 20px);
     align-content: center;
     gap: 2px;
@@ -837,7 +838,7 @@
   #upgrades .card::before {
     content: "";
     position: absolute;
-    top: 20px;
+    top: calc(20px + var(--lift, 0px));
     left: -5px;
     width: 12px;
     height: 12px;
