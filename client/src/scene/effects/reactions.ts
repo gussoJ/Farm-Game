@@ -176,7 +176,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   function spill({ x, z }: Point): void {
     above({ x, z }, SLUG_MIDDLE);
     solid.emit(SOLID.gore, at);
-    puffs.emit(PUFFS.gas, at);
+    solid.emit(SOLID.globs, at);
     glowing.emit(GLOWING.gleam, at);
     stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: SPILT.size, width: SPILT.size, color: SPILT.color, strength: SPILT.strength, life: SPILT.life });
     const spot = ownSpot();

@@ -19,7 +19,8 @@ const RIND = tint(PALETTE.carrot, PALETTE.gold, PALETTE.carrot, PALETTE.leaf);
 const SHELL = tint(0x3a3350, 0x55507a, 0xf4c7a1);
 const SPIT = [new Color(0x9ccc5a), between(0x9ccc5a, PALETTE.gold, 0.5), new Color(PALETTE.pine)];
 
-const BLOAT = [new Color(BLOATED_COLORS.goo), between(BLOATED_COLORS.goo, PALETTE.cream, 0.4), between(BLOATED_COLORS.goo, PALETTE.pine, 0.5), new Color(SLUG_COLOR)];
+// Brighter than its palette, since it comes out of something lit from within.
+const BLOAT = glow(BLOATED_COLORS.goo, BLOATED_COLORS.goo, 0x7fc22e);
 
 /** Lit by the sun and the lamps, like everything else on the farm. */
 export const SOLID = {
@@ -69,8 +70,9 @@ export const SOLID = {
   spit: { colors: SPIT, count: 9, from: 0.15, out: 1.6, up: 2.4, size: 0.09, life: 0.5, gravity: 9, kind: "lump" },
   slimed: { colors: SPIT, count: 30, from: 0.35, out: 3.2, up: 3.6, size: 0.12, life: 0.75, gravity: 10, kind: "lump" },
   pulp: { colors: tint(PALETTE.carrot, PALETTE.gold, PALETTE.cream), count: 16, from: 0.3, out: 2.2, up: 3, size: 0.09, life: 0.6, gravity: 10, kind: "lump" },
-  /** A bloated slug gone off: goo thrown as far as its ring. */
-  gore: { colors: BLOAT, count: 46, from: 0.4, out: 3.4, up: 4.6, size: 0.17, life: 0.85, gravity: 11, kind: "lump" },
+  /** A bloated slug gone off: drops of goo thrown as far as its ring, drawn out the way they fly, and a few fat ones that fall nearer. */
+  gore: { colors: BLOAT, count: 48, from: 0.4, out: 3.5, up: 4.4, size: 0.1, life: 0.9, gravity: 12, kind: "streak" },
+  globs: { colors: BLOAT, count: 16, from: 0.5, out: 2, up: 3.4, size: 0.2, life: 0.9, gravity: 12, kind: "lump" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
 /** Soft clouds. */
@@ -97,8 +99,6 @@ export const PUFFS = {
   scent: { colors: [between(PALETTE.carrot, PALETTE.cream, 0.55)], count: 2, from: 0.1, out: 0.15, up: 0.35, size: 0.1, life: 0.9, gravity: -0.3, kind: "puff" },
   /** The ring over a crop bursting: a small pale puff going outward. */
   pop: { colors: [new Color(PALETTE.cream), between(PALETTE.red, PALETTE.cream, 0.65)], count: 7, from: 0.3, out: 1.7, up: 0.4, size: 0.16, life: 0.4, gravity: -0.4, kind: "puff" },
-  /** The gas out of a bloated slug. */
-  gas: { colors: [between(BLOATED_COLORS.goo, PALETTE.cream, 0.35), between(BLOATED_COLORS.goo, PALETTE.pine, 0.3)], count: 15, from: 0.4, out: 3.3, up: 0.9, size: 0.36, life: 0.6, gravity: -0.3, kind: "puff" },
   smoke: { colors: [between(PALETTE.slate, PALETTE.mud, 0.5).multiplyScalar(0.55), new Color(PALETTE.slate).multiplyScalar(0.66), new Color(PALETTE.slate).multiplyScalar(0.42)], count: 22, from: 0.25, out: 0.9, up: 2.2, size: 0.3, life: 1.8, gravity: -0.9, kind: "puff" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
