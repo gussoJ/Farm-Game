@@ -9,9 +9,8 @@ import { BUILD_REACH, PLAYER_RADIUS } from "../../shared/tuning";
 import { makeOf, type TurretItem } from "../../shared/turrets";
 import { entranceById, type EntranceId, isOpen, squareCenter } from "../../shared/world";
 import type { Job } from "./day";
+import { BUILD_FROM } from "./night";
 
-/** How far from its square the player stands to build something, in meters: in reach with half a meter to spare, and off the square it would block. */
-export const BUILD_FROM = 2;
 /** A turret that shoots and stands further than this from every way in of tonight has nothing to shoot at, in meters. */
 const ASTRAY = 9;
 /** The order they are set down in: those nearest the gap first, so the player backs away from what stands. */

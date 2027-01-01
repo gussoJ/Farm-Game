@@ -9,6 +9,7 @@ import { duskJob, nightJob, waitSpot } from "./night";
 import { createNotes, type Notes } from "./notes";
 import { createDice, type Options, readOptions, SKILLS } from "./options";
 import { spendPoints } from "./skills";
+import { turretJob } from "./turrets";
 
 /** Looks at the farm this often, in ms. */
 const LOOK_MS = 100;
@@ -145,7 +146,7 @@ function pick(who: Player, walls: Map<string, number>): Job | null {
   const me = who.eyes.me();
   if (!view || !me) return null;
   if (view.phase === "day") return dayJob(view, me);
-  if (view.phase === "dusk") return duskJob(view, me, (id) => (walls.get(id) ?? 0) >= MOST_TRIES);
+  if (view.phase === "dusk") return turretJob(view, me) ?? duskJob(view, me, (id) => (walls.get(id) ?? 0) >= MOST_TRIES);
   return nightJob(view, me, who.eyes.partner());
 }
 
