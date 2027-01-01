@@ -31,7 +31,7 @@ const POSE_RATE = 24;
 /** It turns this quickly, per second, and whips round to bite. */
 const TURN_RATE = { usual: 12, bite: 34 } as const;
 /** Its face stays within this many radians of the camera's side while it blinks, or nobody would see it blink. */
-const FACING = 0.95;
+const FACING = 0.6;
 const FLASH = { seconds: 0.12, strength: 0.8 } as const;
 const JOLT = { meters: 0.16, rate: 10 } as const;
 const SHIVER = 0.05;
