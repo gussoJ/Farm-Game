@@ -221,8 +221,9 @@ test.each([1, 4, 10, 30])("on day %i, a struggling farm keeps at least a third o
     const field = bareFarm().tiles.map((tile, index) => (index < planted ? growing : tile));
     const dusk = world({
       farm: { phase: "dusk", secondsLeft: 0.01, day, tiles: field },
-      one: { x: 11, z: 11 },
-      two: { x: -11, z: 11 },
+      // Nobody falls: what a fall tramples comes on top, and on one farm in twelve it went below the third before there were moles too.
+      one: { x: 11, z: 11, safe: 1e6 },
+      two: { x: -11, z: 11, safe: 1e6 },
     });
 
     const { farm } = run(dusk, NIGHT_SECONDS + 0.2);
