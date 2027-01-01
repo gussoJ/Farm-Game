@@ -169,9 +169,9 @@ describe("a farm upgrade", () => {
       expect(cannot).toMatch(/^Cannot /);
       expect(more).toEqual([]);
       // Short enough for one line of its card each, in the narrowest window the game is made for.
-      for (const line of [does, cannot]) expect(line?.length).toBeLessThanOrEqual(44);
+      for (const line of [does, cannot]) expect(line?.length).toBeLessThanOrEqual(43);
     }
-    expect(aboutOf("mortarTurret")).toEqual([`Shells a pack of ${MORTAR_TURRET.pack} or more.`, `Cannot hit crows, or anything within ${MORTAR_TURRET.nearest} m.`]);
+    expect(aboutOf("mortarTurret")).toEqual([`Shells a pack of ${MORTAR_TURRET.pack} or more.`, `Cannot aim at crows, or closer than ${MORTAR_TURRET.nearest} m.`]);
     expect(aboutOf("bigCan")).toEqual([DOES.bigCan]);
   });
 

@@ -64,9 +64,9 @@ export const DOES: Readonly<Record<TechId, string>> = {
 /** What each kind of turret cannot do, so a pair sees which gap it leaves open. */
 export const CANNOT: Readonly<Partial<Record<TechId, string>>> = {
   turret: "Cannot hit crows or get through armor.",
-  mortarTurret: `Cannot hit crows, or anything within ${MORTAR_TURRET.nearest} m.`,
+  mortarTurret: `Cannot aim at crows, or closer than ${MORTAR_TURRET.nearest} m.`,
   boltThrower: "Cannot aim at slugs or crows.",
-  crowRattle: "Cannot turn the Magpie Queen. Hurts nothing.",
+  crowRattle: "Cannot hurt, or turn the Magpie Queen.",
 };
 
 /** The lines of a kind's card: what it is for, then what it cannot do. */
