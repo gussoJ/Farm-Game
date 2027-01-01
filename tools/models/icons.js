@@ -4,7 +4,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { DEFAULT_LOOKS } from "../../shared/looks";
 import { SPECIAL } from "../../shared/tuning";
 import { BLOATED_COLORS, PALETTE, SLUG_SHAPE } from "../../client/src/art/palette";
-import { BLOATED_LOOK } from "../../client/src/scene/bloat";
+import { BALL, BLOATED_LOOK } from "../../client/src/scene/bloat";
 import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
@@ -150,10 +150,26 @@ function monster({ root, clips }, name) {
   return root;
 }
 
+/** A slug's shape drawn out to a ball but for its eyestalks, as the game's shader does it. */
+function rounded(geometry, share) {
+  const round = geometry.clone();
+  const position = round.getAttribute("position");
+  const middle = new THREE.Vector3(0, BALL.up, BALL.along);
+  const at = new THREE.Vector3();
+  for (let index = 0; index < position.count; index += 1) {
+    at.fromBufferAttribute(position, index);
+    const onBall = at.clone().sub(middle).setLength(BALL.radius).add(middle);
+    at.lerp(onBall, share * (1 - THREE.MathUtils.smoothstep(at.y, ...BALL.stalks)));
+    position.setXYZ(index, at.x, Math.max(0, at.y), at.z);
+  }
+  return round;
+}
+
 /** The slug as the game swells and tints it (client/src/scene/slugs.ts), lit from within. */
 function bloated({ root, clips }) {
   const body = monster({ root: clone(root), clips }, "Walk");
   for (const mesh of skinnedIn(body)) {
+    mesh.geometry = rounded(mesh.geometry, 0.75);
     mesh.material.color.setRGB(...BLOATED_COLORS.skin);
     mesh.material.emissive.set(BLOATED_COLORS.goo).multiplyScalar(0.25);
   }

@@ -5,7 +5,7 @@ import { NIGHT_MAX_SLUGS, POISE } from "../../../shared/tuning";
 import { type AnimatedModel, merge, type Models, skinnedIn } from "../art/models";
 import { BLOATED_COLORS, PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
-import { beatOf, BLOATED_LOOK, bloatedPose, glowOf } from "./bloat";
+import { BALL, ballOf, beatOf, BLOATED_LOOK, bloatedPose, glowOf } from "./bloat";
 import type { Decals } from "./decals";
 import { dazedPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 import { stunFlash } from "./stunned";
@@ -58,7 +58,7 @@ const SAUCE = { skin: new Color(1, 0.45, 0.4), wide: 0.74, tall: 0.72, long: 0.9
 /** A bloated slug: its skin, the light it gives off, and how strongly its body shows that light. */
 const BLOATED_SKIN = new Color(...BLOATED_COLORS.skin);
 const GOO = new Color(BLOATED_COLORS.goo);
-const INNER_LIGHT = 0.85;
+const INNER_LIGHT = { calm: 0.45, last: 0.8 } as const;
 const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export interface SlugState extends Point {
@@ -88,15 +88,24 @@ export interface SlugState extends Point {
 interface Crawl {
   readonly wave: { value: number };
   readonly effort: { value: number };
+  /** How far the body is drawn out to a ball, from 0 to 1. Only a bloated one's is. */
+  readonly ball: { value: number };
 }
 
-/** Makes the lower half of the body swell and shrink in waves. All the work is on the graphics card. */
-function rippling(material: MeshToonMaterial, { wave, effort }: Crawl): MeshToonMaterial {
+const glsl = (value: number): string => value.toFixed(3);
+const MIDDLE = `vec3(0.0, ${glsl(BALL.up)}, ${glsl(BALL.along)})`;
+
+/** Makes the lower half of the body swell and shrink in waves, and a bloated one round. All the work is on the graphics card. */
+function rippling(material: MeshToonMaterial, { wave, effort, ball }: Crawl): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { wave, effort });
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wave;\nuniform float effort;").replace(
+    Object.assign(shader.uniforms, { wave, effort, ball });
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wave;\nuniform float effort;\nuniform float ball;").replace(
       "#include <begin_vertex>",
       /* glsl */ `#include <begin_vertex>
+      vec3 outward = transformed - ${MIDDLE};
+      float round = ball * (1.0 - smoothstep(${BALL.stalks.map(glsl).join(", ")}, transformed.y));
+      transformed = mix(transformed, ${MIDDLE} + normalize(outward) * ${glsl(BALL.radius)}, round);
+      transformed.y = max(transformed.y, 0.0);
       float low = (1.0 - smoothstep(0.2, 1.5, position.y)) * effort;
       float swell = sin(position.z * 6.5 - wave);
       transformed.x *= 1.0 + swell * 0.17 * low;
@@ -111,7 +120,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   const parts = skinnedIn(root);
   const [first] = parts;
   if (!first) throw new Error("The slug model has no parts");
-  const crawl: Crawl = { wave: { value: 0 }, effort: { value: 0 } };
+  const crawl: Crawl = { wave: { value: 0 }, effort: { value: 0 }, ball: { value: 0 } };
   const material = rippling(toonMaterial(), crawl);
   const mesh = new SkinnedMesh(geometry, material);
   first.parent?.add(mesh);
@@ -280,7 +289,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       material.emissive.copy(STUN_FLASH.color).multiplyScalar(lit).addScalar((flash / FLASH_SECONDS) * FLASH_STRENGTH);
       if (isBloated) {
         beats += beatOf(fuse) * seconds;
-        glowing.copy(GOO).multiplyScalar(glowOf(fuse, beats) * INNER_LIGHT);
+        crawl.ball.value = ballOf(pose.wide);
+        glowing.copy(GOO).multiplyScalar(glowOf(fuse, beats) * (INNER_LIGHT.calm + (INNER_LIGHT.last - INNER_LIGHT.calm) * fuse));
         material.emissive.add(glowing);
       }
       jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-KNOCKBACK_RATE * seconds);

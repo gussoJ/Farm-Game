@@ -133,7 +133,7 @@ export const SLUG_COLOR = 0xf0788c;
 /** Painted on by tools/models/convert.mjs, like the crow's. */
 export const SLUG_COLORS = { body: SLUG_COLOR, saddle: 0xc44a68, foot: 0xffb8ac, eye: PALETTE.cream, pupil: INK } as const;
 /** The sick yellow-green of a bloated slug's skin, which multiplies the painted one and may be above 1, and of what it is full of. */
-export const BLOATED_COLORS = { skin: [0.62, 2.1, 0.42], goo: 0xa8e03a } as const;
+export const BLOATED_COLORS = { skin: [0.4, 2.7, 0.4], goo: 0xa8e03a } as const;
 /** How far the slug model is pulled wide, tall and long. */
 export const SLUG_SHAPE = [0.42, 0.34, 0.72] as const;
 
