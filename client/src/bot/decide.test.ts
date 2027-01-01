@@ -91,6 +91,12 @@ describe("the bot", () => {
     expect(thinkIn(night(true)).kind).not.toBe("shoot");
   });
 
+  test("steps away from a bloated slug that swells beside it, whichever way that faces", () => {
+    const swelling = world({ ...QUIET_NIGHT, slugs: [aSlug({ x: botAt.x - 1.5, z: botAt.z, act: "windup", angle: Math.PI, bloated: true })] });
+
+    expect(JSON.stringify(thinkIn(swelling))).toContain('"x":1,"z":0');
+  });
+
   test("steps sideways out of a slug's lunge lane, and now and then rolls", () => {
     const rearing = world({ ...QUIET_NIGHT, slugs: [aSlug({ x: botAt.x - 2, z: botAt.z, act: "windup", angle: 0 })] });
     expect(thinkIn(rearing, 0.9)).toMatchObject({ kind: "dodge", roll: false, way: { x: 0 } });

@@ -33,6 +33,7 @@ interface Enemy extends Point {
   readonly act: string;
   readonly foe: number | null;
   readonly staggered?: number;
+  readonly bloated?: boolean;
 }
 
 const INWARD: Readonly<Record<string, Point>> = { west: { x: 1, z: 0 }, east: { x: -1, z: 0 }, north: { x: 0, z: 1 }, south: { x: 0, z: -1 } };
@@ -94,9 +95,12 @@ function find(view: View, enemy: Enemy): Point | undefined {
 /** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
 const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
 
+/** A bloated slug is shot before it is near, like a spitter. */
+const SHOT_EARLY = 2.8;
+
 /** Bigger is sooner: what is eating, stealing or lying open now, then spitters, then what goes for a player; nearer first. */
 function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number {
-  const base = PRESSING[enemy.act] ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
+  const base = PRESSING[enemy.act] ?? (enemy.bloated ? SHOT_EARLY : undefined) ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
   return base / (1 + distance(enemy, me) / 12);
 }
 

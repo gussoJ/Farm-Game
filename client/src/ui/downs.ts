@@ -33,6 +33,7 @@ export function createDowns(): Downs {
   return {
     react(event, view) {
       if (event.type === "killed") dead.set(event.id, event.enemy);
+      if (event.type === "popped") dead.set(event.id, "bloated");
       if (event.type !== "hurt") return;
       const kind = sightedEnemies(view).find(({ id }) => id === event.by)?.enemy ?? dead.get(event.by);
       if (kind) culprits.set(event.slot, NAMES[kind]);

@@ -44,7 +44,7 @@ import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
-import { finishable, finishOff, fling } from "./hits";
+import { finishable, finishOff, fling, pop } from "./hits";
 
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -151,13 +151,17 @@ export function finish(world: World, player: Player, enemy: EnemyKind, id: numbe
   const angle = Math.atan2(at.z - player.z, at.x - player.x);
   const body = bodyIn(world.farm);
   const flung = body.build.hybrids.includes("brawler") ? fling(left, id, at, angle, slot) : null;
-  const farm = flung?.farm ?? left;
+  const landed = flung?.farm ?? left;
+  // A bloated slug bursts where the boot sends it, and hurts only pests.
+  const bloated = world.farm.slugs.find((each) => each.id === id && each.bloated);
+  const popped = bloated ? pop(landed, bloated, flung?.to ?? at, slot) : { farm: landed, events: [] };
+  const { farm } = popped;
   const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);
   const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
   const marks = { poise: 0, weak: false, armored: false };
   // A beetle with more health than the boot takes gets up again, and the book counts what this says.
   const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
-  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? [])];
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? []), ...popped.events];
   const change = {
     hp: Math.min(body.hp, player.hp + FINISH.hp),
     stamina: Math.min(body.stamina, player.stamina + body.kickStamina),

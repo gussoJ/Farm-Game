@@ -1,3 +1,4 @@
+import { BLOATED_SOUNDS } from "./bloatedSounds";
 import { COMBAT_SOUNDS } from "./combatSounds";
 import { GARDEN_SOUNDS } from "./gardenSounds";
 import { LAND_SOUNDS } from "./landSounds";
@@ -99,6 +100,7 @@ export const SOUNDS = named({
   ...LAND_SOUNDS,
   ...RELOAD_SOUNDS,
   ...TOY_SOUNDS,
+  ...BLOATED_SOUNDS,
   // --- Farming ---
   planted: {
     note: "A seed pressed into loose soil: a soft pat, then crumbs.",

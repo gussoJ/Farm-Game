@@ -1093,8 +1093,20 @@ export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 
 /** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
 export const MOLE = { hp: 50, radius: 0.55 } as const;
 export const HARVESTER = { hp: 35, radius: 0.5 } as const;
-/** A bloated slug's health; its size is a slug's. */
-export const BLOATED = { hp: 20 } as const;
+/** The bloated slug; its size is a slug's. */
+export const BLOATED = {
+  hp: 20,
+  /** Meters to a player, or to the side of a wall, at which it stops and swells. */
+  reach: 1.5,
+  /** Seconds it swells before it bursts. */
+  swellSeconds: 1.2,
+  /** Meters its burst reaches, as its ring shows. */
+  radius: 2,
+  /** Health its burst takes from a player, from a wall and from any other pest. Shot, it hurts only pests. */
+  playerDamage: 25,
+  wallDamage: 40,
+  pestDamage: 25,
+} as const;
 /**
  * The pests that come by themselves. `worth`: how many loose slugs each stands in for, so a night never grows. `eats`: crops it can
  * cost at most. `perNight`: the most of them on a night, dig nights aside. On its first day each comes alone, as a lesson.
@@ -1119,7 +1131,7 @@ export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
   dig: false,
   harvester: false,
   loaded: false,
-  bloated: false,
+  bloated: true,
 };
 
 /** Seconds the pack of a bait comes after its beetle. */

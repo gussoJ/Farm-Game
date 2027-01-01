@@ -3,7 +3,7 @@ import { tileAt } from "./field";
 import { isUp } from "./moles";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Harvester, mapChanged, type Mole, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, BLOATED, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
 import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
@@ -133,6 +133,9 @@ function knockOf({ gun: { splash, pierces, push }, knock }: Blow): number {
   return pierces ? KNOCKBACK.bolt : KNOCKBACK.seed;
 }
 
+/** Meters a burst shoves what lies this share of the way from its middle to its edge. */
+export const burstKnock = (share: number): number => KNOCKBACK.burst + (KNOCKBACK.edge - KNOCKBACK.burst) * Math.min(1, share);
+
 /** A player's bolts and bursts break off a windup or a spit; seeds do not, and neither does anything a turret or a plant sends. */
 const isHeavy = ({ gun: { splash, pierces }, slot }: Blow) => slot !== null && (splash > 0 || pierces);
 
@@ -161,7 +164,11 @@ function strikeSlug(farm: Farm, slug: Slug, blow: Blow): Struck {
   // Turrets alone cannot keep a slug from its meal: only a player's hit throws it off and undoes what it ate.
   const isThief = slug.act === "eat" && blow.slot !== null;
   const off = isThief ? thrownOff("slug", slug.id, tileAt(slug)) : [];
-  if (hp <= 0) return { farm: { ...farm, slugs: farm.slugs.filter((each) => each !== slug) }, events: off, damage: slug.hp, ...marks };
+  if (hp <= 0) {
+    const left = { ...farm, slugs: farm.slugs.filter((each) => each !== slug) };
+    const popped = slug.bloated ? pop(left, slug, slug, blow.slot) : { farm: left, events: [] };
+    return { farm: popped.farm, events: [...off, ...popped.events], damage: slug.hp, ...marks };
+  }
   const meters = isThief ? Math.max(STEALING.knock, knockOf(blow)) : knockOf(blow);
   const { x, z } = knockedTo(farm, slug, blow.angle, meters);
   const reacted = reaction(slug, blow);
@@ -268,6 +275,30 @@ export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number,
   return struck.weak && blow.slot !== null ? withMaterial(farm, struck, id, blow.slot) : struck;
 }
 
+/** Whether the enemy `id` is still on the farm: one blow can take several. */
+export const isHere = ({ slugs, crows, beetles, spitters, moles, harvesters }: Farm, id: number): boolean =>
+  [slugs, crows, beetles, spitters, moles, harvesters].some((herd) => herd.some((each) => each.id === id));
+
+/** A bloated slug's burst, as a hit. It takes no poise: staggers stay with the players' weapons. */
+const GOO: Gun = { damage: BLOATED.pestDamage, cooldown: 0, pierces: false, splash: BLOATED.radius, slowSeconds: 0 };
+
+/** What a bloated slug that is off the farm already does to the pests around `at`, as a hit by `slot`: each is hurt and thrown outward. */
+export function pop(farm: Farm, { id }: Pick<Slug, "id">, { x, z }: Point, slot: Slot | null, swelled = false): Pick<Struck, "farm" | "events"> {
+  const { slugs, crows, beetles, spitters, moles, harvesters } = farm;
+  const low = crows.filter(({ height }) => height < CROW.reachHeight);
+  const herds = [["slug", slugs], ["crow", low], ["beetle", beetles], ["spitter", spitters], ["mole", moles.filter(isUp)], ["harvester", harvesters]] as const;
+  const caught = herds.flatMap(([enemy, herd]) => herd.filter((each) => distance(each, { x, z }) <= BLOATED.radius).map((each) => ({ enemy, id: each.id, x: each.x, z: each.z })));
+  const said: GameEvent = { type: "popped", id, x, z, ...(swelled && { swelled }) };
+  return caught.reduce<Pick<Struck, "farm" | "events">>((now, pest) => {
+    // Another bloated one it set off may have taken it already.
+    if (!isHere(now.farm, pest.id)) return now;
+    const angle = Math.atan2(pest.z - z, pest.x - x);
+    const { farm: next, events, damage, poise, weak, armored } = strikeEnemy(now.farm, [], pest.id, { gun: GOO, angle, slot, knock: burstKnock(distance(pest, { x, z }) / BLOATED.radius) });
+    const hit: GameEvent = { type: isHere(next, pest.id) ? "hit" : "killed", ...pest, slot, damage, poise, weak, armored, angle };
+    return { farm: next, events: [...now.events, hit, ...events] };
+  }, { farm, events: [said] });
+}
+
 /** The farm with the enemy `id` changed, whatever kind it is. */
 export function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(enemy: T, kind: EnemyKind) => T): Farm {
   const each = (kind: EnemyKind) => <T extends Wounded>(enemy: T): T => (enemy.id === id ? change(enemy, kind) : enemy);
@@ -319,7 +350,12 @@ export function bleedOut(farm: Farm, seconds: number): Bled {
   if (!isBeat) return { farm, events: [] };
   const of = (kind: EnemyKind, herd: readonly Wounded[]) => herd.filter((each) => isBleeding(farm, each)).map((enemy) => ({ kind, enemy }));
   const bleeding = [...of("slug", farm.slugs), ...of("crow", farm.crows), ...of("beetle", farm.beetles), ...of("spitter", farm.spitters), ...of("mole", farm.moles), ...of("harvester", farm.harvesters)];
-  return bleeding.reduce<Bled>((bled, { kind, enemy }) => bleed(bled, kind, enemy), { farm, events: [] });
+  return bleeding.reduce<Bled>((bled, { kind, enemy: { id } }) => {
+    // As it is now: a bloated slug that bled to death may have hurt or taken it.
+    const { slugs, crows, beetles, spitters, moles, harvesters } = bled.farm;
+    const enemy = [slugs, crows, beetles, spitters, moles, harvesters].flatMap((herd): readonly Wounded[] => herd).find((each) => each.id === id);
+    return enemy ? bleed(bled, kind, enemy) : bled;
+  }, { farm, events: [] });
 }
 
 /** A kill by a weak-point hit leaves a piece of the enemy's material. */
