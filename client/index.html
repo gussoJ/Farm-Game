@@ -18,7 +18,10 @@
       <form id="lobby" class="sign" novalidate>
         <button id="continue" type="button" hidden>Continue <span></span></button>
         <label for="name">Your name</label>
-        <input id="name" autocomplete="nickname" />
+        <div class="join">
+          <input id="name" autocomplete="nickname" />
+          <button id="open-look" type="button">Your look</button>
+        </div>
         <button id="create" class="primary">Create a farm</button>
         <label for="code">Farm code</label>
         <div class="join">
@@ -27,6 +30,14 @@
         </div>
         <p id="lobby-message" role="status"></p>
       </form>
+      <!-- The same choices as at the notice board's mirror: ui/titleLook.ts, ui/lookPanel.ts, ui/look.css -->
+      <section id="title-look" class="sign" aria-labelledby="title-look-name" hidden>
+        <header>
+          <h2 id="title-look-name">Your look</h2>
+          <button id="look-done" class="primary" type="button">Done</button>
+        </header>
+        <div id="title-mirror"></div>
+      </section>
     </main>
 
     <div id="hud" hidden>
@@ -39,6 +50,11 @@
           <path style="fill: var(--star, none); stroke: none" d="m16 8.5 2.1 4.4 4.8.6-3.5 3.3.9 4.8-4.3-2.4-4.3 2.4.9-4.8-3.5-3.3 4.8-.6z" />
         </symbol>
         <symbol id="i-star" viewBox="0 0 32 32"><path d="m16 3.2 3.9 8 8.8 1.2-6.4 6.2 1.6 8.7L16 23.1l-7.9 4.2 1.6-8.7-6.4-6.2 8.8-1.2z" /></symbol>
+        <symbol id="i-sprout" viewBox="0 0 32 32">
+          <path style="fill: none; stroke: var(--stalk, currentColor); stroke-width: 3; stroke-linecap: round" d="M16 29c0-6 .4-9 0-14" />
+          <path d="M16 19C15.500 11.500 10.500 7.500 3 7.500 3 15 8 19.500 16 19z" />
+          <path d="M16 15.500C15.500 8 20.500 3 29 3c0 8-5 13-13 12.500z" />
+        </symbol>
         <symbol id="i-smoke" viewBox="0 0 48 48">
           <path d="M14 44c-7 0-11-4-11-9 0-4 3-7 7-8-2-6 2-12 8-12 1-6 6-10 12-9 6 0 9 5 9 10 4 2 6 5 6 9 0 3-1 5-3 7 1 7-4 12-11 12z" />
         </symbol>
@@ -112,6 +128,12 @@
       </template>
       <template id="enemy-arrow">
         <div class="pointer enemy" aria-hidden="true" hidden>
+          <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
+          <img alt="" />
+        </div>
+      </template>
+      <template id="rare-arrow">
+        <div class="pointer enemy rare" aria-hidden="true" hidden>
           <svg viewBox="0 0 64 64"><path d="M58 32 34 12v12H8v16h26v12z" /></svg>
           <img alt="" />
         </div>
@@ -203,6 +225,7 @@
               ></span>
             </p>
             <div id="news" class="sign" role="status">
+              <img alt="" hidden />
               <strong id="news-title"></strong>
               <span id="news-detail"></span>
             </div>
@@ -260,6 +283,8 @@
           <div id="ledger">
             <h2 id="morning-title"></h2>
             <button id="open-book" aria-label="Open the farm's book">Book</button>
+            <button id="open-skills" hidden><svg aria-hidden="true"><use href="#i-sprout" /></svg><strong>Skills</strong> <span></span></button>
+            <button id="rare-found" hidden><img alt="" /><span></span></button>
             <section id="welcome" hidden>
               <h3>Each day</h3>
               <ol>
@@ -283,6 +308,7 @@
               <p id="stars-pay" hidden><img alt="" /><span></span></p>
             </section>
             <button id="best-fell" hidden><svg aria-hidden="true"><use href="#i-rosette" /></svg><span></span><span class="unseen"> Opens the farm's book.</span></button>
+            <p id="left-over" hidden><img src="/assets/icons/wobbler.png" alt="" /><span></span></p>
             <section id="yesterday" hidden>
               <header>
                 <h3>Yesterday</h3>
@@ -321,6 +347,7 @@
             </div>
             <ul id="purchases" role="log" aria-label="Bought this morning"></ul>
             <div id="notices">
+              <p id="skills-changed" role="status" hidden><svg aria-hidden="true"><use href="#i-sprout" /></svg><span></span></p>
               <p id="reach"><img src="/assets/icons/coin.png" alt="" /><span></span></p>
               <p id="dish-soon"><img src="/assets/icons/van.svg" alt="" /><span></span></p>
               <p id="crows-soon"><img src="/assets/icons/crow.png" alt="" /><span></span></p>
@@ -337,6 +364,41 @@
         </footer>
       </section>
 
+      <!-- The skill tree, opened from the morning's line: ui/skillPage.ts, ui/skillTree.ts, ui/skills.css -->
+      <section id="skill-page" class="sign" aria-labelledby="skill-title" hidden>
+        <div class="scroll">
+          <div class="sheet">
+            <h2 id="skill-title">Skills</h2>
+            <div id="skill-tabs" role="tablist" aria-label="Whose skills">
+              <button role="tab" id="own-skills-tab" aria-controls="own-skills" aria-selected="true"></button>
+              <button role="tab" id="partner-skills-tab" aria-controls="partner-skills" aria-selected="false" tabindex="-1"></button>
+            </div>
+            <p id="skill-left" role="status"></p>
+            <figure id="skill-farmer">
+              <div class="window">
+                <canvas aria-hidden="true"></canvas>
+                <div class="post" aria-hidden="true"><i class="was"></i><i class="now"></i></div>
+              </div>
+              <figcaption></figcaption>
+            </figure>
+            <div id="own-skills" class="skill-leaf" role="tabpanel" aria-labelledby="own-skills-tab">
+              <div class="build"></div>
+              <div class="columns"></div>
+            </div>
+            <div id="partner-skills" class="skill-leaf" role="tabpanel" aria-labelledby="partner-skills-tab" hidden>
+              <div class="build"></div>
+              <div class="columns"></div>
+            </div>
+            <footer id="skill-dock">
+              <div id="skill-card" role="status"><strong></strong> <span></span></div>
+              <p id="skill-price" role="status"></p>
+              <button id="skill-undo" hidden>Undo changes</button>
+              <button id="skill-done" class="primary">Done</button>
+            </footer>
+          </div>
+        </div>
+      </section>
+
       <section id="stall" class="sign" aria-label="The shop at the crate" hidden>
         <button id="stall-close" aria-label="Close the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
       </section>
@@ -348,6 +410,7 @@
             <button role="tab" id="today-tab" aria-controls="board-today" aria-selected="true">Today</button>
             <button role="tab" id="book-tab" aria-controls="board-book" aria-selected="false" tabindex="-1">Book</button>
             <button role="tab" id="tips-tab" aria-controls="board-tips" aria-selected="false" tabindex="-1">Tips</button>
+            <button role="tab" id="mirror-tab" aria-controls="board-mirror" aria-selected="false" tabindex="-1">Mirror</button>
           </div>
           <button id="board-close" aria-label="Close the notice board"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross" /></svg></button>
         </header>
@@ -415,9 +478,18 @@
               <h3>Blueprints and gear</h3>
               <ul id="book-owned" class="entries"></ul>
             </section>
+            <section>
+              <h3>Rare things</h3>
+              <ul id="book-rare" class="entries"></ul>
+            </section>
           </div>
         </div>
         <div id="board-tips" role="tabpanel" aria-labelledby="tips-tab" hidden></div>
+        <div id="board-mirror" role="tabpanel" aria-labelledby="mirror-tab" hidden>
+          <p id="mirror-dark" hidden>It is too dark to see yourself. Come back by day.</p>
+          <div id="mirror-look"></div>
+          <p id="mirror-rare" hidden></p>
+        </div>
       </section>
 
       <div id="partner-arrow" class="pointer" hidden>

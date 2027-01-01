@@ -4,25 +4,27 @@ import { isReady } from "./field";
 import { stepClearing, stopClearing } from "./land";
 import { store } from "./quality";
 import { wears } from "./workshop";
+import { bodyIn, type Turned } from "./skills";
 import { cleared, qualityOf } from "./soil";
-import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Slot, type World } from "./state";
-import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SOIL, TILE_REACH } from "./tuning";
+import { asSeat, distance, type GameEvent, nearest, type Picker, type Player, type Point, type Slot, type World } from "./state";
+import { CROPS, GEAR_EFFECTS, GIANT_BYPRODUCTS, PICK, PLOT_COLUMNS, ROW_LENGTH, SKILLS, SOIL } from "./tuning";
 import { tileCenter } from "./world";
 
-function canReach(player: Player, tile: number): boolean {
-  return distance(player, tileCenter(tile)) <= TILE_REACH;
+/** Whether this seat's player plants, waters and picks a tile from here. Inside an action the farm is the acting seat's; elsewhere pass `seatFarm(farm, slot)`. */
+export function reachesTile(farm: Turned, from: Point, tile: number): boolean {
+  return distance(from, tileCenter(tile)) <= bodyIn(farm).reach;
 }
 
-/** The ripe crop to pick: the one pointed at if it is in reach, else the nearest in reach. */
-export function ripeInReach(world: World, player: Player, pointed: number | null): number | null {
-  const { tiles } = world.farm;
+/** The ripe crop to pick: the one pointed at if it is in reach, else the nearest in reach. The farm is the player's seat's. */
+export function ripeInReach({ farm }: World, player: Player, pointed: number | null): number | null {
+  const { tiles } = farm;
   const pointedTile = pointed === null ? undefined : tiles[pointed];
-  if (pointed !== null && pointedTile && isReady(pointedTile) && canReach(player, pointed)) return pointed;
-  const ripe = tiles.flatMap((tile, index) => (isReady(tile) && canReach(player, index) ? [{ ...tileCenter(index), index }] : []));
+  if (pointed !== null && pointedTile && isReady(pointedTile) && reachesTile(farm, player, pointed)) return pointed;
+  const ripe = tiles.flatMap((tile, index) => (isReady(tile) && reachesTile(farm, player, index) ? [{ ...tileCenter(index), index }] : []));
   return nearest(player, ripe)?.index ?? null;
 }
 
-/** The tile and the ripe crops of its kind beside it in its plot row, if they make a row; else the tile alone. */
+/** The tile and the ripe crops of its kind beside it in its plot row, if they make a row; else the tile alone. With Short rows, two are one. The farm is the picker's seat's. */
 export function rowOf(world: World, tile: number): readonly number[] {
   const { tiles } = world.farm;
   const crop = tiles[tile]?.crop;
@@ -33,7 +35,8 @@ export function rowOf(world: World, tile: number): readonly number[] {
   };
   const run = Array.from({ length: PLOT_COLUMNS }, (_, offset) => start + offset).filter(same);
   const linked = run.filter((index) => Array.from({ length: Math.abs(index - tile) + 1 }, (_, step) => Math.min(index, tile) + step).every(same));
-  return linked.length >= ROW_LENGTH ? linked : [tile];
+  const least = bodyIn(world.farm).knacks.shortRows ? SKILLS.knacks.shortRows.crops : ROW_LENGTH;
+  return linked.length >= least ? linked : [tile];
 }
 
 /** One ripe tile comes up. `note` is its place in the picker's streak. */
@@ -45,9 +48,9 @@ function pickOne(world: World, slot: Slot, tile: number, note: number): World {
   const quality = qualityOf(here);
   const count = surprise === "twin" ? 2 : 1;
   const extra = (note + 1) % PICK.extraEvery === 0 ? 1 : 0;
-  // The ammo belt gets half again from every harvest of whoever wears it.
-  const belt = wears(farm, "ammo") ? GEAR_EFFECTS.ammoShare : 1;
-  const byproduct = Math.round(CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) * belt) + extra;
+  // The ammo belt gets half again from every harvest of whoever wears it, and Handy and Homesteader get more as well.
+  const more = (wears(farm, "ammo") ? GEAR_EFFECTS.ammoShare : 1) * bodyIn(farm).ammo;
+  const byproduct = Math.round(CROPS[crop].byproduct * (surprise === "giant" ? GIANT_BYPRODUCTS : 1) * more) + extra;
   const soil = here.last === crop ? Math.max(0, here.soil - SOIL.tired) : here.soil;
   const event: GameEvent = { type: "harvested", slot, tile, crop, quality, count, extra, note, surprise };
   return {
@@ -117,9 +120,10 @@ export function stepPickers(world: World, seconds: number): World {
       return withPicker(now, { ...picker, holding: false, queued: null });
     }
     if (picker.wait > 0) return withPicker(now, picker);
-    const next = ripeInReach(now, player, picker.queued);
-    const done = { ...picker, queued: null };
-    // The tops go to the picker's own ammunition.
-    return next === null ? withPicker(now, done) : asSeat(withPicker(now, done), player.slot, (seated) => harvestAt(seated, player.slot, next));
+    // The reach is the picker's own, and the tops go to their own ammunition.
+    return asSeat(withPicker(now, { ...picker, queued: null }), player.slot, (seated) => {
+      const next = ripeInReach(seated, player, picker.queued);
+      return next === null ? seated : harvestAt(seated, player.slot, next);
+    });
   }, stepClearing(world, seconds));
 }

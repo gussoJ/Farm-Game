@@ -51,6 +51,26 @@ describe("play at night", () => {
 
     expect(nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.key).toBe("shoot crow 2");
   });
+
+  it("swings the Pink Wobbler, standing, at what comes close to whoever carries it, and shoots at the rest", async () => {
+    const taken: string[] = [];
+    const follows: boolean[] = [];
+    const hands = {
+      take: (tool: string) => Promise.resolve(taken.push(tool) > 0),
+      fire: (_spot: Point, _holdMs: number, follow?: unknown) => Promise.resolve(void follows.push(follow !== undefined)),
+    } as unknown as Hands;
+    const meets = async (x: number, wobbler: number) => {
+      const night = testWorld({ farm: { phase: "night", slugs: [aSlug({ id: 1, x, z: 0 })], weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler } }, one: { x: 0, z: 0 }, two: { x: 11, z: 11 } });
+      await nightJob(viewOf(night, 0), playerIn(night, 0), playerIn(night, 1))?.act(hands, viewOf(night, 0));
+    };
+
+    await meets(2, 1);
+    await meets(6, 1);
+    await meets(2, 0);
+
+    expect(taken).toEqual(["wobbler", "shooter", "shooter"]);
+    expect(follows).toEqual([false, true, true]);
+  });
 });
 
 describe("walking while shooting", () => {

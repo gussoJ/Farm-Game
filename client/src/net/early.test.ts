@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { type Action, applyAction } from "../../../shared/actions";
 import { tileCenter } from "../../../shared/field";
 import { viewOf } from "../../../shared/snapshot";
-import { EMPTY_TILE, type Farm, NO_CROPS, NO_OUTFIT, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
-import { playerIn, testWorld } from "../../../shared/testWorld";
+import { EMPTY_TILE, type Farm, type GameEvent, NO_CROPS, NO_OUTFIT, NO_SEEDS, type Player, seatFarm } from "../../../shared/state";
+import { aSlug, playerIn, QUIET_NIGHT, testWorld, treeIn, treeWith } from "../../../shared/testWorld";
 import { COOK_SECONDS, KITCHEN } from "../../../shared/tuning";
 import { createEarly } from "./early";
 
@@ -169,6 +169,18 @@ test("taking a dish is confirmed only by the stove it was taken from", () => {
   expect(early.confirm({ type: "taken", slot: 0, stove: 0, dish: "soup" }, 50)).toBe(true);
 });
 
+test("a hit on another pest is news while a Brawler's kick waits for its answer, and what the kick did is not", () => {
+  const slugs = [aSlug({ id: 1, x: 1, z: 0, staggered: 1 }), aSlug({ id: 2, x: 3, z: 0 })];
+  const { view, self, early } = start({ ...QUIET_NIGHT, slugs, ...treeIn(0, treeWith({ agility: 8, strength: 8 })) }, { x: 0, z: 0 });
+  const caused = early.foreseeAll(view, self, { type: "interact", down: true, tile: null, dish: null }, 0);
+  const landed = caused.find((event) => event.type === "hit" && event.id === 2);
+  if (!landed) throw new Error("the kick landed on nothing");
+
+  expect(early.confirm({ ...landed, id: 3 } as GameEvent, 10)).toBe(false);
+  for (const event of caused) expect(early.confirm(event, 20)).toBe(true);
+  expect(early.confirm(landed, 30)).toBe(false);
+});
+
 test("the last seed cannot be planted twice while waiting for the server", () => {
   const { view, self, early } = start({ seeds: { ...NO_SEEDS, carrot: 1 } });
 
@@ -202,6 +214,18 @@ describe("shooting", () => {
     expect(early.confirm(seed, 80)).toBe(true);
     expect(early.confirm(seed, 380)).toBe(true);
     expect(early.confirm(seed, 680)).toBe(false);
+  });
+
+  test("a swing the trigger showed takes the server's own as its answer, and undoes nothing else waiting for one", () => {
+    const { early, view, self } = start({ slugs: [], weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 1 } }, { tool: "wobbler" });
+    const swung = { type: "swung", slot: 0, x: 0, z: 0, angle: 0 } as const;
+    early.fired(swung, 0);
+
+    expect(early.apply(view, self, 10).players.find(({ slot }) => slot === 0)?.firing).toBe(true);
+    expect(early.confirm(seed, 40)).toBe(false);
+    expect(early.confirm({ ...swung, slot: 1 }, 40)).toBe(false);
+    expect(early.confirm({ ...swung, x: 0.1, angle: 0.2 }, 80)).toBe(true);
+    expect(early.confirm(swung, 530)).toBe(false);
   });
 
   test("an empty weapon still says so at once", () => {

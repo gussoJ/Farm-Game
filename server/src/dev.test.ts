@@ -1,8 +1,54 @@
 import { describe, expect, it } from "vitest";
 import { orderFor } from "../../shared/economy";
+import { RARES } from "../../shared/looks";
+import { pointsOf } from "../../shared/skills";
 import { newFarm } from "../../shared/state";
+import { QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { isTileOpen } from "../../shared/world";
-import { gearedFor } from "./dev";
+import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
+
+describe("a sure drop, for trying it out", () => {
+  const killed = { type: "killed", enemy: "slug", id: 7, slot: 0, damage: 1, angle: 0, poise: 0, weak: false, armored: false, x: 3, z: 4 } as const;
+  const night = testWorld({ farm: QUIET_NIGHT });
+
+  it("lies where the next pest dies, and no second one while it lies there", () => {
+    const first = sureDrop({ ...night, events: [killed] });
+
+    expect(first.farm.finds).toMatchObject([{ kind: "wobbler", x: 3, z: 4 }]);
+    expect(first.events.at(-1)).toMatchObject({ type: "rareDropped" });
+    expect(sureDrop({ ...first, events: [killed] }).farm.finds).toHaveLength(1);
+  });
+
+  it("can come with one in both players' hands, at any level", () => {
+    const { weapons, second } = withToys(newFarm(1), 2);
+
+    expect([weapons.wobbler, second.weapons.wobbler]).toEqual([2, 2]);
+  });
+
+  it("can come in the first player's hands alone, for a pair in which one carries it", () => {
+    const { weapons, second } = withToys(newFarm(1), 1, 0);
+
+    expect([weapons.wobbler, second.weapons.wobbler]).toEqual([1, 0]);
+  });
+
+  it("can be a crate instead, beside a weapon that lies there, and chosen things can be found from the start", () => {
+    const armed = sureDrop({ ...night, events: [killed] });
+    const both = sureDrop({ ...armed, events: [killed] }, "ribbonCrate");
+    const { found, second } = withFinds(newFarm(1), "pegLeg,no such thing,plunger");
+
+    expect(both.farm.finds.map(({ kind }) => kind)).toEqual(["wobbler", "ribbonCrate"]);
+    expect(sureDrop({ ...both, events: [killed] }, "ribbonCrate").farm.finds).toHaveLength(2);
+    expect([found, second.found]).toEqual([["pegLeg", "plunger"], ["pegLeg", "plunger"]]);
+    expect(withFinds(newFarm(1), "all").found).toEqual(RARES);
+  });
+
+  it("needs a pest to die, at night", () => {
+    const day = { ...testWorld(), events: [killed] };
+
+    expect(sureDrop(night)).toBe(night);
+    expect(sureDrop(day)).toBe(day);
+  });
+});
 
 describe("a farm started on a later day", () => {
   it("is left alone on day 1", () => {
@@ -16,9 +62,19 @@ describe("a farm started on a later day", () => {
 
     expect(farm.day).toBe(8);
     expect(farm.weapons).toEqual({ crossbow: 3, mortar: 2, blunderbuss: 1 });
-    expect(farm.second).toEqual({ weapons: farm.weapons, byproducts: farm.byproducts, bigCan: farm.tech.bigCan, outfit: farm.outfit });
+    expect(farm.second).toEqual({ weapons: farm.weapons, byproducts: farm.byproducts, bigCan: farm.tech.bigCan, outfit: farm.outfit, found: [] });
     expect(farm.walls).toBe(10);
     expect(farm.tech.turret).toBe(2);
+  });
+
+  it("has a skill point for every night before that day, so they can be tried", () => {
+    expect(pointsOf(gearedFor(newFarm(1), 8).book)).toBe(7);
+  });
+
+  it("can have a book that proves as many skill points as asked for, and never fewer than its nights do", () => {
+    const farm = gearedFor(newFarm(1), 20);
+
+    expect([30, 0].map((points) => pointsOf(withPoints(farm, points).book))).toEqual([30, 19]);
   });
 
   it("asks for that day's order, not the first day's", () => {

@@ -1,6 +1,33 @@
 import { orderFor } from "../../shared/economy";
-import type { Farm } from "../../shared/state";
+import { RARES } from "../../shared/looks";
+import { leave } from "../../shared/rare";
+import { pointsOf } from "../../shared/skills";
+import type { DropKind, Farm, World } from "../../shared/state";
 import { isTileOpen } from "../../shared/world";
+
+/** Every pest that dies at night leaves one of these while none lies there, so nobody waits twenty nights to see it. Local testing only, through DEV_DROP and DEV_WEAR. */
+export function sureDrop(world: World, kind: DropKind = "wobbler"): World {
+  const died = world.events.find((event) => event.type === "killed");
+  if (!died || !("x" in died) || world.farm.phase !== "night" || world.farm.finds.some((find) => find.kind === kind)) return world;
+  return leave(world, kind, died);
+}
+
+/** A farm on which both seats have found these rare things to wear: their ids with commas between, or "all". Local testing only, through DEV_WEAR too. */
+export function withFinds(farm: Farm, wanted: string): Farm {
+  const found = RARES.filter((id) => wanted === "all" || wanted.split(",").includes(id));
+  return { ...farm, found, second: { ...farm.second, found } };
+}
+
+/** A farm whose players start with the Pink Wobbler at these levels, 0 for none. Local testing only, through DEV_DROP too, and DEV_TOY for the first player alone. */
+export function withToys(farm: Farm, first: number, second = first): Farm {
+  return { ...farm, weapons: { ...farm.weapons, wobbler: first }, second: { ...farm.second, weapons: { ...farm.second.weapons, wobbler: second } } };
+}
+
+/** A farm whose book proves this many skill points: what its nights do not, three-star nights make up. Local testing only, through DEV_POINTS. */
+export function withPoints(farm: Farm, points: number): Farm {
+  const missing = Math.max(0, points - pointsOf(farm.book));
+  return { ...farm, book: { ...farm.book, threeStarNights: farm.book.threeStarNights + missing } };
+}
 
 /** Up to three levels, one more every `every` days from `from`. */
 const levelOn = (day: number, from: number, every: number): number => (day < from ? 0 : Math.min(3, 1 + Math.floor((day - from) / every)));
@@ -23,6 +50,8 @@ export function gearedFor(farm: Farm, day: number): Farm {
   return {
     ...farm,
     day,
+    // Skill points are counted from these.
+    book: { ...farm.book, nights: day - 1 },
     order,
     random,
     money: farm.money + 25 * day,

@@ -3,6 +3,8 @@ import { applyAction } from "../../shared/actions";
 import { vanArrives } from "../../shared/economy";
 import { forgetPicker } from "../../shared/harvest";
 import { dawnAfterFall } from "../../shared/lastFall";
+import { cleanLook } from "../../shared/looks";
+import { forOlder } from "../../shared/older";
 import { noteSeen } from "../../shared/past";
 import { upgradeFarm } from "../../shared/migrate";
 import {
@@ -13,12 +15,14 @@ import {
   CLOSE_REPLACED,
   type ClientMessage,
   encode,
+  KNOWS,
   parseClientMessage,
 } from "../../shared/protocol";
 import { stepWorld } from "../../shared/simulation";
 import { diff, viewOf } from "../../shared/snapshot";
+import { emptyUnpaid } from "../../shared/spending";
 import { countTick } from "../../shared/stars";
-import { type Farm, newFarm, newPlayer, type Phase, type Player, type Slot, type World } from "../../shared/state";
+import { bodyOfSeat, type Farm, newFarm, newPlayer, type Phase, type Player, seatFarm, type Slot, type World } from "../../shared/state";
 import { freeSpot } from "../../shared/structures";
 import {
   DAY_SECONDS,
@@ -29,7 +33,7 @@ import {
   SILENT_LIMIT_MS,
   TICK_HZ,
 } from "../../shared/tuning";
-import { gearedFor } from "./dev";
+import { gearedFor, sureDrop, withFinds, withPoints, withToys } from "./dev";
 import { pickSeat, type Seats } from "./seats";
 
 export interface Env extends Cloudflare.Env {
@@ -42,6 +46,14 @@ export interface Env extends Cloudflare.Env {
   /** Local testing only: new farms start on this day, with the gear of an average pair (see dev.ts), and from this seed. */
   readonly DEV_START_DAY?: string;
   readonly DEV_SEED?: string;
+  /** Local testing only: every pest that dies leaves the Pink Wobbler while none lies there, and new farms start with it at this level for both. 0 for none. */
+  readonly DEV_DROP?: string;
+  /** Local testing only: on new farms the first player alone starts with the Pink Wobbler at this level. */
+  readonly DEV_TOY?: string;
+  /** Local testing only: the book of new farms proves at least this many skill points. */
+  readonly DEV_POINTS?: string;
+  /** Local testing only: every pest that dies leaves a crate with something to wear while none lies there, and on new farms both have found these: ids with commas between, "all", or nothing. */
+  readonly DEV_WEAR?: string;
 }
 
 interface Save {
@@ -60,6 +72,8 @@ interface Session {
   readonly activeAt: number;
   /** Messages received during the clock second of `heardAt`. */
   readonly messagesThisSecond: number;
+  /** The client said so in joining: it can take phase 16's events and drops. One from before breaks on them. */
+  readonly knowsDrops: boolean;
 }
 
 const SAVE_KEY = "save";
@@ -100,7 +114,7 @@ export class FarmServer extends Server<Env> {
 
   override onConnect(connection: Connection): void {
     const now = Date.now();
-    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0 });
+    this.sessions.set(connection.id, { slot: null, token: "", heardAt: now, activeAt: now, messagesThisSecond: 0, knowsDrops: false });
     setTimeout(() => {
       if (this.sessions.get(connection.id)?.slot === null) this.drop(connection.id, CLOSE_IDLE, "Did not join");
     }, JOIN_LIMIT_MS);
@@ -144,7 +158,7 @@ export class FarmServer extends Server<Env> {
     this.remove(connection.id);
   }
 
-  private join(connection: Connection, { token, name, create }: Extract<ClientMessage, { type: "join" }>): void {
+  private join(connection: Connection, { token, name, create, look, knows = 0 }: Extract<ClientMessage, { type: "join" }>): void {
     if (!this.world && !create) {
       this.drop(connection.id, CLOSE_NO_FARM, "No farm has this code");
       return;
@@ -159,18 +173,24 @@ export class FarmServer extends Server<Env> {
     if (previous) this.drop(previous.id, CLOSE_REPLACED, "Joined from somewhere else");
 
     const world = this.world ?? { farm: this.newDevFarm(), players: [], shots: [], events: [] };
-    const known = this.away.get(token) ?? newPlayer(slot, name);
+    // The tree is the seat's, and the seat may have changed hands or trees since this player was here.
+    const full = bodyOfSeat(world.farm, slot);
+    const known = this.away.get(token) ?? newPlayer(slot, name, full);
     const { x, z } = freeSpot(world.farm, known, world.players.filter((each) => each.slot !== slot));
-    const player: Player = { ...known, x, z, slot, name };
+    const opened = { firsts: world.farm.book.firsts, found: seatFarm(world.farm, slot).found };
+    const fit = { hp: Math.min(known.hp, full.hp), stamina: Math.min(known.stamina, full.stamina) };
+    const player: Player = { ...known, ...fit, x, z, slot, name, look: cleanLook(look, slot, opened) };
     this.away.delete(token);
     // Publish what is pending first, so the newcomer's full copy and everyone's differences line up.
     this.world = world;
     this.change({ ...world, players: [...world.players, player] });
 
     const now = Date.now();
-    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1 });
+    const knowsDrops = knows >= KNOWS;
+    this.sessions.set(connection.id, { slot, token, heardAt: now, activeAt: now, messagesThisSecond: 1, knowsDrops });
     this.seats = { ...this.seats, [slot]: token };
-    connection.send(encode({ type: "welcome", slot, view: viewOf(this.world, this.tickCount) }));
+    const view = viewOf(this.world, this.tickCount);
+    connection.send(encode({ type: "welcome", slot, view: knowsDrops ? view : forOlder(view) }));
     this.save();
     this.clockFrom ??= Date.now() - this.tickCount * (1000 / TICK_HZ);
     this.loopAt ??= Date.now();
@@ -202,7 +222,9 @@ export class FarmServer extends Server<Env> {
     if (!this.world) return;
     this.tickCount += 1;
     const phase = this.world.farm.phase;
-    this.change(this.fastForward(stepWorld(this.world, 1 / TICK_HZ)));
+    const stepped = stepWorld(this.world, 1 / TICK_HZ);
+    const armed = this.env.DEV_DROP === undefined ? stepped : sureDrop(stepped);
+    this.change(this.fastForward(this.env.DEV_WEAR === undefined ? armed : sureDrop(armed, "ribbonCrate")));
     if (phase !== this.world.farm.phase || now - this.savedAt > SAVE_EVERY_MS) this.save();
   }
 
@@ -214,7 +236,9 @@ export class FarmServer extends Server<Env> {
     const snapshot = this.published && diff(this.published, told, this.tickCount);
     if (snapshot) {
       const message = encode({ type: "snapshot", ...snapshot });
-      for (const [id, { slot }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(message);
+      const plain = forOlder(snapshot);
+      const older = plain === snapshot ? message : encode({ type: "snapshot", ...plain });
+      for (const [id, { slot, knowsDrops }] of this.sessions) if (slot !== null) this.getConnection(id)?.send(knowsDrops ? message : older);
     }
     this.world = { ...told, events: [] };
     this.published = this.world;
@@ -222,7 +246,12 @@ export class FarmServer extends Server<Env> {
 
   private newDevFarm(): Farm {
     const seed = this.env.DEV_SEED === undefined ? randomSeed() : Number(this.env.DEV_SEED);
-    return gearedFor(newFarm(seed), Number(this.env.DEV_START_DAY ?? 1));
+    const { DEV_START_DAY, DEV_WEAR, DEV_DROP, DEV_TOY, DEV_POINTS } = this.env;
+    const geared = gearedFor(newFarm(seed), Number(DEV_START_DAY ?? 1));
+    const pointed = DEV_POINTS === undefined ? geared : withPoints(geared, Number(DEV_POINTS));
+    const farm = DEV_WEAR === undefined ? pointed : withFinds(pointed, DEV_WEAR);
+    if (DEV_TOY !== undefined) return withToys(farm, Number(DEV_TOY), 0);
+    return DEV_DROP === undefined ? farm : withToys(farm, Number(DEV_DROP));
   }
 
   private speedOf(phase: Phase): number {
@@ -278,10 +307,10 @@ export class FarmServer extends Server<Env> {
   }
 }
 
-/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid. */
+/** `next` with its book counting what happened since players were last told, and at dawn with the night's stars paid and no tree left that costs too much. */
 function counted(before: World, next: World): World {
   const farm = countTick(before.farm, next.events, next.farm);
-  return farm === next.farm ? next : { ...next, farm };
+  return emptyUnpaid(before.farm, farm === next.farm ? next : { ...next, farm });
 }
 
 function countMessage(session: Session, now: number): number {

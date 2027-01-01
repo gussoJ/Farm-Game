@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyAction } from "./actions";
 import { upgradeFarm } from "./migrate";
 import { parseClientMessage } from "./protocol";
-import { type Farm, newFarm, NO_CROPS, NO_OUTFIT, type Outfit, seatFarm } from "./state";
+import { type Farm, newFarm, NO_CROPS, NO_OUTFIT, type Outfit, PHASE_16_START, seatFarm } from "./state";
 import { testWorld } from "./testWorld";
 import { BLUEPRINTS, CHOICE_LEVEL, CROSSBOW, WORKBENCH } from "./tuning";
 import { canBuyBlueprint, fittedTo, owedChoices, specialsOf } from "./workshop";
@@ -100,15 +100,15 @@ describe("the free pick at level 2", () => {
   });
 });
 
-// The shape of a save has not changed since the live game began writing version 7, so a new farm read back from JSON is one.
+// A version 7 save is a new farm without the skills, read back from JSON.
 describe("a farm the live game saved as version 7, with a level-3 crossbow, a level-2 mortar and no special for either", () => {
-  const live = { ...newFarm(7), day: 12, phase: "day", weapons: levels(3, 2), outfit: owning("rapid"), second: { ...newFarm(7).second, weapons: levels(0, 2), outfit: owning("sticky") } } as const;
-  const saved: unknown = JSON.parse(JSON.stringify(live));
-  const farm = upgradeFarm(saved);
+  const { skills: _, ...old } = newFarm(7);
+  const live = { ...old, version: 7, day: 12, phase: "day", weapons: levels(3, 2), outfit: owning("rapid"), second: { ...old.second, weapons: levels(0, 2), outfit: owning("sticky") } } as const;
+  const farm = upgradeFarm(JSON.parse(JSON.stringify(live)));
 
-  test("opens unchanged, still as version 7", () => {
-    expect(farm).toEqual(saved);
-    expect(farm.version).toBe(7);
+  test("opens with everything it had, as version 8", () => {
+    const toEach = { weapons: { ...live.weapons, wobbler: 0 }, second: { ...live.second, weapons: { ...live.second.weapons, wobbler: 0 } } };
+    expect(farm).toEqual({ ...live, ...PHASE_16_START, version: 8, ...toEach });
   });
 
   test("is offered the pick for both weapons on the next visit to the workbench, and its partner for neither", () => {
@@ -123,7 +123,7 @@ describe("a farm the live game saved as version 7, with a level-3 crossbow, a le
 
     expect(picked.farm.outfit).toMatchObject({ blueprints: ["rapid", "twinBolts", "triple"], fitted: { crossbow: "twinBolts", mortar: "triple", shooter: null } });
     const again = JSON.parse(JSON.stringify(picked.farm)) as Farm;
-    expect(Object.keys(again).sort()).toEqual(Object.keys(saved as Farm).sort());
+    expect(Object.keys(again).sort()).toEqual(Object.keys(farm).sort());
     expect(Object.keys(again.outfit).sort()).toEqual(Object.keys(live.outfit).sort());
     expect(upgradeFarm(again)).toEqual(again);
   });

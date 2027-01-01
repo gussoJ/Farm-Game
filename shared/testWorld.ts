@@ -1,6 +1,7 @@
 import { stepWorld } from "./simulation";
-import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slug, type Structure, type World } from "./state";
-import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SLUG, TICK_HZ, WALL } from "./tuning";
+import { type Branch, BRANCHES, EMPTY_TREE, KNACKS, type RankId, RANKS, type Tree } from "./skills";
+import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slot, type Slug, type Structure, type World } from "./state";
+import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SKILLS, SLUG, TICK_HZ, WALL } from "./tuning";
 
 /** A farm with nothing planted and nothing lying about, so tests only meet the crops and finds they put there. */
 export function bareFarm(): Farm {
@@ -13,6 +14,7 @@ export function bareFarm(): Farm {
 function armBoth(farm: Farm, { weapons, byproducts, tech, outfit, second }: Partial<Farm>): Farm {
   if (second) return farm;
   const kit = {
+    ...farm.second,
     weapons: weapons ?? farm.second.weapons,
     byproducts: byproducts ?? farm.second.byproducts,
     bigCan: tech?.bigCan ?? farm.second.bigCan,
@@ -44,6 +46,30 @@ export function playerIn(world: World, slot: number): Player {
   if (!found) throw new Error(`no player ${slot}`);
   return found;
 }
+
+/** A legal tree with this many points in each branch: its ranks from the left, but none of those in `without`, and as few knacks as that leaves. */
+export function treeWith(points: Partial<Record<Branch, number>>, without: readonly RankId[] = []): Tree {
+  return BRANCHES.reduce((sum, branch) => {
+    const all = points[branch] ?? 0;
+    const ranks = RANKS.filter((id) => SKILLS.ranks[id].branch === branch && !without.includes(id));
+    const held = Math.max(0, Math.ceil((all - ranks.length * SKILLS.steps) / SKILLS.cost.knack));
+    const steps = ranks.map((id, index) => [id, Math.min(SKILLS.steps, Math.max(0, all - SKILLS.cost.knack * held - SKILLS.steps * index))] as const);
+    const knacks = KNACKS.filter((id) => SKILLS.knacks[id].branch === branch).slice(0, held);
+    return { ranks: { ...sum.ranks, ...Object.fromEntries(steps) }, knacks: [...sum.knacks, ...knacks] };
+  }, EMPTY_TREE);
+}
+
+/** The farm's trees with this one in one seat, and none in the other. */
+export const treeIn = (slot: Slot, tree: Tree): Pick<Farm, "skills"> => ({ skills: slot === 0 ? [tree, EMPTY_TREE] : [EMPTY_TREE, tree] });
+
+/** The builds of docs/SKILLS.md, section 6, which the owner named. */
+export const PLANNED = {
+  dancer: { agility: 20, aim: 8 },
+  tank: { strength: 20, craft: 8 },
+  gunner: { strength: 14, aim: 14 },
+  homesteader: { craft: 20, strength: 8 },
+  allRounder: { agility: 8, strength: 8, aim: 8, craft: 7 },
+} as const;
 
 /** The middle of a night that brings nobody by itself. */
 export const QUIET_NIGHT = { phase: "night", secondsLeft: NIGHT_SECONDS, slugsToCome: 0, crowsToCome: 0 } as const;

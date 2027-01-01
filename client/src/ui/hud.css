@@ -363,6 +363,8 @@
   top: -4px;
   left: 50%;
   display: grid;
+  /* A picture, where the news has one, stands left of both lines. Without one its column is empty and takes no room. */
+  grid-template-columns: auto 1fr;
   justify-items: center;
   width: max-content;
   /* Stops short of the settings button beside the right column, even with big text. */
@@ -381,6 +383,17 @@
 #news.shown {
   opacity: 1;
   transform: none;
+}
+#news img {
+  grid-area: 1 / 1 / span 2 / 2;
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  margin-right: 14px;
+}
+#news-title,
+#news-detail {
+  grid-column: 2;
 }
 #news-title {
   font: 800 1.625rem/1.15 var(--lettering);

@@ -1,4 +1,5 @@
 import type { Action } from "./actions";
+import { KNACKS, RANKS } from "./skills";
 import type { Snapshot, View } from "./snapshot";
 import {
   type Axis,
@@ -22,11 +23,15 @@ import {
   type TechId,
   type Tool,
 } from "./state";
-import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, TECH } from "./tuning";
+import { BLUEPRINTS, GEAR, LAND, MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, SKILLS, TECH } from "./tuning";
 
 export type ClientMessage =
-  /** Always first. The token is this browser's secret identity; `create` allows starting a new farm. */
-  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean }
+  /**
+   * Always first. The token is this browser's secret identity; `create` allows starting a new farm. The look is taken as it
+   * comes, because only the farm knows what is open on it (`cleanLook`), and a client from before looks sends none. `knows` is the
+   * newest phase whose events and drops this client can take (`KNOWS`); one from before phase 16 sends none and is sent none of them.
+   */
+  | { readonly type: "join"; readonly token: string; readonly name: string; readonly create: boolean; readonly look?: unknown; readonly knows?: number }
   /** The heartbeat, answered with a pong. A player's ping has the same type but carries a spot instead of a time. */
   | { readonly type: "ping"; readonly t: number }
   | Action;
@@ -37,6 +42,9 @@ export type ServerMessage =
   /** Only what changed since the last one. */
   | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
+
+/** What this build's client says it knows when it joins: phase 16's events and drops (older.ts). A later phase with new events raises it. */
+export const KNOWS = 16;
 
 /** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
@@ -75,7 +83,7 @@ const isOneOf =
     typeof value === "string" && Object.hasOwn(names, value);
 const BUILDABLES: Readonly<Record<Buildable, true>> = { wall: true, turret: true, sprinkler: true, glueTrap: true, shellWall: true };
 const RECIPES: Readonly<Record<Recipe, true>> = { crossbow: true, mortar: true, blunderbuss: true, wall: true };
-const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, ...BUILDABLES });
+const isTool = isOneOf<Tool>({ seeds: true, can: true, shooter: true, crossbow: true, mortar: true, blunderbuss: true, wobbler: true, ...BUILDABLES });
 const isBuildable = isOneOf(BUILDABLES);
 const isRecipe = isOneOf(RECIPES);
 const isTech = isOneOf<TechId>(TECH);
@@ -92,6 +100,9 @@ const isDish = isOneOf<DishId>(NO_DISHES);
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+/** The steps of every rank, and places in the list of knacks, each at most once. Whether the seat may have them is the rules' to say. */
+const isSteps = (value: unknown): value is readonly number[] => Array.isArray(value) && value.length === RANKS.length && value.every((steps) => isWhole(steps) && steps <= SKILLS.steps);
+const isPlaces = (value: unknown): value is readonly number[] => Array.isArray(value) && value.every((place) => isWhole(place) && place < KNACKS.length) && new Set(value).size === value.length;
 
 /** More ticks than any move lasts in a day, so `after` cannot be absurd. */
 const MOST_AFTER = 1e7;
@@ -125,7 +136,7 @@ function parseSpring(fields: Record<string, unknown>): Action | null {
 /** Checks everything a player can do. Returns only the fields that belong to the action. */
 function parseAction(type: unknown, fields: Record<string, unknown>): Action | null {
   const { x, z, angle, distance, tool, tile, down, ready, crop, dish, count } = fields;
-  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget } = fields;
+  const { recipe, item, square, tech, land, special, blueprint, holder, gear, gearSlot, gadget, r, k } = fields;
   const seen = optional(fields)?.seen;
   if (fields["seen"] !== undefined && seen === undefined) return null;
   const extra = seen === undefined ? {} : { seen };
@@ -181,6 +192,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
       return isGearSlot(gearSlot) && (gear === null || isGear(gear)) ? { type, gearSlot, gear } : null;
     case "makeGadget":
       return isGadget(gadget) ? { type, gadget } : null;
+    case "skills":
+      return isSteps(r) && isPlaces(k) ? { type, r, k } : null;
     default:
       return null;
   }
@@ -197,12 +210,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   }
   if (typeof data !== "object" || data === null) return null;
   const { type, ...rest } = data as Record<string, unknown>;
-  const { token, create, t } = rest;
+  const { token, create, t, look, knows } = rest;
   if (type === "join") {
     const name = cleanName(rest["name"]);
     const validToken = typeof token === "string" && /^[0-9a-f-]{36}$/.test(token);
-    return validToken && name !== null && isFlag(create) ? { type, token, name, create } : null;
+    return validToken && name !== null && isFlag(create) ? { type, token, name, create, ...(look !== undefined && { look }), ...(isWhole(knows) && { knows }) } : null;
   }
+  if (type === "look") return { type, look };
   if (type === "ping" && t !== undefined) return isNumber(t) ? { type, t } : null;
   return parseAction(type, rest);
 }

@@ -8,6 +8,7 @@ import { createHands, type Hands, sleep } from "./hands";
 import { duskJob, nightJob, waitSpot } from "./night";
 import { createNotes, type Notes } from "./notes";
 import { createDice, type Options, readOptions, SKILLS } from "./options";
+import { spendPoints } from "./skills";
 
 /** Looks at the farm this often, in ms. */
 const LOOK_MS = 100;
@@ -106,7 +107,7 @@ async function play(who: Player, options: Options): Promise<void> {
       await page.screenshot({ path: `${options.out}/${who.name}-day${view.day}-${view.phase}-${Math.round(view.secondsLeft)}.png` });
     }
     if (view.phase === "morning") {
-      bought = (await morning(who, view, options.pictureEvery > 0 ? options.out : null)) ?? bought;
+      bought = (await morning(who, options)) ?? bought;
       continue;
     }
     if (me.hp === 0) {
@@ -196,21 +197,22 @@ async function signPicture({ page, name, eyes }: Player, out: string): Promise<v
   if (await ready.isVisible()) await page.screenshot({ path });
 }
 
-/** Buys one sensible thing for the farm and one for this player, then says it is ready. `out`: where its picture of the sign goes. */
-async function morning(who: Player, view: NonNullable<ReturnType<Eyes["view"]>>, out: string | null): Promise<string | null> {
+/** Buys one sensible thing for the farm and one for this player, spends its skill points if it is to, then says it is ready. */
+async function morning(who: Player, { pictureEvery, points, out }: Options): Promise<string | null> {
   const ready = who.page.locator("#ready");
   // Asked afresh: the day may have begun since the loop last looked, and a shop that has closed fails the run.
-  const isOver = who.eyes.view()?.phase !== "morning";
-  if (isOver || who.eyes.me()?.ready || !(await ready.isVisible())) {
+  const view = who.eyes.view();
+  if (view?.phase !== "morning" || who.eyes.me()?.ready || !(await ready.isVisible())) {
     await sleep(LOOK_MS * 3);
     return null;
   }
   await who.hands.reaction();
-  if (out) await signPicture(who, out);
+  if (pictureEvery > 0) await signPicture(who, out);
+  const skills = points > 0 ? await spendPoints(who.page, view) : [];
   // One shopper is enough for the farm: two would spend its shared money twice on the same thing. Gear is each player's own.
   const forFarm = who.name === "ann" ? await shop(who.page, view) : null;
   const forSelf = await shopForSelf(who.page, who.name === "ann" ? "blueprint" : "wear");
-  const bought = [forFarm, forSelf].filter((each) => each !== null).join(" and ") || null;
+  const bought = [forFarm, forSelf, skills.length > 0 ? `the skills ${skills.join(", ")}` : null].filter((each) => each !== null).join(" and ") || null;
   if (bought) await sleep(400);
   await ready.click();
   await sleep(500);

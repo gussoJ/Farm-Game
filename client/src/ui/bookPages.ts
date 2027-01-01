@@ -1,10 +1,11 @@
 // The book's entries: what the unlock table lists, as a page for each thing met and a shape for the next few that are not.
 import { type Book, type FirstName, isPageFinished, sum, withSkill } from "../../../shared/book";
+import { type RareId, RARES } from "../../../shared/looks";
 import type { BlueprintId, Buildable, CraftedWeapon, CropId, DefenseId, DishId, EliteId, EnemyKind, GearId, LandId, Quality, TechId } from "../../../shared/state";
-import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES } from "../../../shared/tuning";
+import { BLUEPRINTS, BOOK_PAGE, CROPS, DISHES, ELITE_REWARD, GEAR, LIKES, WOBBLER } from "../../../shared/tuning";
 import { type Unlock, type UnlockKind, UNLOCKS, isMet } from "../../../shared/unlocks";
 import { MATERIAL_OF } from "../../../shared/workshop";
-import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
+import { BLUEPRINT_NAMES, BUILD_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, HOLDER_NAMES, ingredients, LAND_NAMES, MATERIAL_NAMES, RARE_NAMES, TECH_NAMES, WEAPON_NAMES } from "../names";
 import { capital, ELITE_ICONS, times } from "./bookWords";
 import { BLUEPRINT_DOES, GEAR_DOES } from "./does";
 import { MEETINGS } from "./lessons";
@@ -105,8 +106,34 @@ export type PageKind = keyof typeof PAGES;
 export type BookTab = "farm" | "pests" | "field";
 const TAB_OF: Readonly<Record<PageKind, BookTab>> = { pest: "pests", elite: "pests", crop: "field", dish: "field", blueprint: "field", gear: "field" };
 
+/** The day either player first had the Pink Wobbler. It is no row of the unlock table, because nothing dates it. */
+const RARE_FIRST = "weapon.wobbler" satisfies FirstName;
+/** What stands under its grey shape until then. */
+export const RARE_WORDS = "Something rare. Pests drop it, now and then.";
+
+/** The page of the thing that only drops: a grey shape from the first day. */
+export function rareEntry({ firsts }: Pick<Book, "firsts">): Entry {
+  const day = firsts[RARE_FIRST];
+  const entry = { icon: "wobbler", stamp: null, opened: null };
+  if (day === undefined) return { ...entry, name: null, lines: [] };
+  const lines = ["Swing it, and it hits everything close in front.", `Another makes its finder's better, up to level ${WOBBLER.levels.length}.`, `First found on day ${day}`];
+  return { ...entry, name: WEAPON_NAMES.wobbler, lines };
+}
+
+/** The rare things to wear that either player has found, in the order they were. No row of the unlock table, for the same reason. */
+export function rareThings({ firsts }: Pick<Book, "firsts">): readonly Entry[] {
+  return Object.entries(firsts).flatMap(([first, day]) => {
+    const id = RARES.find((each) => first === `found.${each}`);
+    return id ? [{ icon: id, name: capital(RARE_NAMES[id]), lines: [`First found on day ${day}`], stamp: null, opened: null }] : [];
+  });
+}
+
 /** The firsts that bring a page to the book, each with the tab its page stands on. A first for anything else is no news in it. */
-export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map(UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [[first, TAB_OF[kind as PageKind]] as const] : [])));
+export const PAGE_FIRSTS: ReadonlyMap<string, BookTab> = new Map<string, BookTab>([
+  ...UNLOCKS.flatMap(({ kind, first }) => (kind in PAGES && first ? [[first, TAB_OF[kind as PageKind]] as const] : [])),
+  [RARE_FIRST, "field"],
+  ...RARES.map((id) => [`found.${id}`, "field"] as const),
+]);
 
 /** What the pair did to open something, said to whoever has not done it yet. */
 const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.${string}` ? Kind : never]: (name: string) => string } = {
@@ -121,6 +148,7 @@ const OPENERS: { readonly [Prefix in FirstName as Prefix extends `${infer Kind}.
   weapon: (weapon) => `making a ${WEAPON_NAMES[weapon as CraftedWeapon]}`,
   tech: (tech) => `buying a ${TECH_NAMES[tech as TechId]}`,
   gear: (gear) => `buying ${GEAR_NAMES[gear as GearId]}`,
+  found: (thing) => `finding the ${RARE_NAMES[thing as RareId]}`,
 };
 
 export function openedBy(first: FirstName): string {

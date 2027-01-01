@@ -16,8 +16,8 @@ const MIDDLE = { beetle: 0.6, spitter: 0.55 } as const;
 const ABOVE = 1.2;
 /** A weak point's number is this much bigger again than a gold one. */
 const WEAK_SIZE = 1.45;
-/** How long the next shot glows in the barrel after a perfect dodge, in seconds, and glints a second. */
-const CHARGED = { seconds: 2, glints: 30 } as const;
+/** Glints a second out of the barrel while the next shot is doubled after a perfect dodge. */
+const GLINTS = 30;
 const PERFECT_HOLD = 0.15;
 const PUDDLE = { color: new Color(0x7fb34a), size: 1.9, strength: 0.7, life: 3 } as const;
 const PUSH = { hit: 1.4, kill: 2.2 } as const;
@@ -39,6 +39,12 @@ interface Tools {
   readonly ownSpot: () => Point | null;
 }
 
+/** A player, and whether the doubled shot of a perfect dodge is in their hands. */
+export interface Shooter {
+  readonly slot: Slot;
+  readonly empowered?: boolean;
+}
+
 type Struck = Extract<Phase2Event, { type: "struck" }>;
 type Felled = Extract<Phase2Event, { type: "felled" }>;
 
@@ -46,8 +52,10 @@ type Felled = Extract<Phase2Event, { type: "felled" }>;
 export function createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, hold, muzzle, enemyAt, ownSpot }: Tools) {
   const at = new Vector3();
   const push = new Vector3();
-  /** Seconds left of the glow in each player's barrel. */
-  const charged = new Map<Slot, number>();
+  /** Whose barrel glows. */
+  const charged = new Set<Slot>();
+  /** Red rings that wait for the held breath to end. */
+  let standing: { readonly spotOf: () => Point; readonly wait: number }[] = [];
 
   const middleOf = (enemy: "beetle" | "spitter", id: number, fallback: Point): Vector3 => {
     const { x, z } = enemyAt(enemy, id) ?? fallback;
@@ -55,7 +63,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
   };
   const toward = (angle: number, speed: number) => push.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(speed);
 
-  /** A shot off armor clinks and sparks with no number; a weak point gets a big gold one and a rich burst. */
+  /** A shot off armor clinks and sparks with no number; one that goes through breaks pieces off it; a weak point gets a big gold number and a rich burst. */
   function struck(event: Struck): void {
     middleOf(event.enemy, event.id, event);
     toward(event.angle, PUSH.hit);
@@ -63,7 +71,13 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       glowing.emit(GLOWING.clink, at, push.multiplyScalar(-0.6));
       return;
     }
-    solid.emit(event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    // A shoulder in the side shoves and hurts nothing: dust, and no number.
+    if (event.damage === 0) {
+      puffs.emit(PUFFS.scuff, at, push);
+      return;
+    }
+    solid.emit(event.through ? SOLID.shell : event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    if (event.through) glowing.emit(GLOWING.clink, at);
     glowing.emit(event.weak ? GLOWING.weak : GLOWING.impact, at);
     numbers.add(event.damage, at.setY(ABOVE), event.weak, event.weak ? WEAK_SIZE : 1);
   }
@@ -113,7 +127,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
         case "perfectDodge":
           if (!own) return;
           hold(PERFECT_HOLD);
-          charged.set(event.slot, CHARGED.seconds);
+          charged.add(event.slot);
           return;
         case "finish":
           return;
@@ -122,6 +136,11 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
     /** A ring of light at a perfect dodge. Everyone sees the ring; only the dodger's screen holds still. */
     halo(spot: Point): void {
       glowing.emit(GLOWING.halo, at.set(spot.x, 0.5, spot.z));
+    },
+    /** Last stand: the same held breath for whoever still stands, and then the perfect dodge's ring in red, for everyone. `spotOf` is where that farmer is by then, since the blow threw them. */
+    stood(spotOf: () => Point, own: boolean): void {
+      if (own) hold(PERFECT_HOLD);
+      standing.push({ spotOf, wait: PERFECT_HOLD });
     },
     /** The blunderbuss goes off: a cloud of seed dust in a cone, and a big kick for the one who fired. */
     blunderbuss(slot: Slot, own: boolean): void {
@@ -140,14 +159,20 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
     fired(slot: Slot): void {
       charged.delete(slot);
     },
-    update(seconds: number): void {
-      for (const [slot, left] of charged) {
-        if (left <= 0) {
+    /** `actors` say who still has the doubled shot: Steady keeps it longer, and Flow spends it on a dodge. */
+    update(seconds: number, actors: readonly Shooter[]): void {
+      standing = standing.flatMap(({ spotOf, wait }) => {
+        if (wait > seconds) return [{ spotOf, wait: wait - seconds }];
+        const { x, z } = spotOf();
+        glowing.emit(GLOWING.stood, at.set(x, 0.5, z));
+        return [];
+      });
+      for (const slot of charged) {
+        if (!actors.some((each) => each.slot === slot && each.empowered)) {
           charged.delete(slot);
           continue;
         }
-        charged.set(slot, left - seconds);
-        if (Math.random() > CHARGED.glints * seconds) continue;
+        if (Math.random() > GLINTS * seconds) continue;
         muzzle(slot, at);
         glowing.emit(GLOWING.charged, at);
       }

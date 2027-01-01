@@ -137,18 +137,19 @@ function countLost(book: Book, tick: Tick): Book {
   return tonight({ ...book, lost: book.lost + lost }, tick, (night) => ({ ...night, lost: night.lost + lost }));
 }
 
-type Owns = Pick<Farm, "weapons" | "second" | "tech" | "land" | "blueprints" | "outfit" | "structures">;
+type Owns = Pick<Farm, "weapons" | "second" | "tech" | "land" | "blueprints" | "outfit" | "structures" | "found">;
 const named = <Prefix extends string, Id extends string>(prefix: Prefix, ids: readonly Id[]) => ids.map((id) => `${prefix}.${id}` as const);
 const held = <Id extends string>(counts: Readonly<Partial<Record<Id, number | boolean>>>): readonly Id[] => (Object.keys(counts) as Id[]).filter((id) => Number(counts[id] ?? 0) > 0);
 
 /** A first for everything the farm owns or has standing, either seat's: all a save can prove. */
-export function ownedFirsts({ weapons, second, tech, land, blueprints, outfit, structures }: Owns): readonly FirstName[] {
+export function ownedFirsts({ weapons, second, tech, land, blueprints, outfit, structures, found = [] }: Owns): readonly FirstName[] {
   return [
     ...named("weapon", [...held(weapons), ...held(second.weapons)]),
     ...named("tech", [...held(tech), ...held({ bigCan: second.bigCan })]),
     ...named("land", held(land)),
     ...named("blueprint", [...blueprints, ...outfit.blueprints, ...second.outfit.blueprints]),
     ...named("gear", [...outfit.gear, ...second.outfit.gear]),
+    ...named("found", [...found, ...(second.found ?? [])]),
     ...named("built", structures.map(({ kind, shell }): Buildable => (shell ? "shellWall" : kind))),
   ];
 }

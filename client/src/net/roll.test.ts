@@ -1,92 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { type Action, applyAction } from "../../../shared/actions";
 import { squareAt, squareCenter } from "../../../shared/field";
-import { isCalm, puddlesOf } from "../../../shared/movement";
-import { solidsOf } from "../../../shared/structures";
-import { type Farm, type GearId, type MoveInput, NO_OUTFIT, type Patch, type Player, type Point, type Structure, type World } from "../../../shared/state";
-import { hurtPlayers } from "../../../shared/past";
-import { playerIn, QUIET_NIGHT, run, testWorld } from "../../../shared/testWorld";
-import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, HIT, PLAYER_SPEED, ROLL, SPITTER, TICK_HZ, WELL } from "../../../shared/tuning";
-import { createWalker, type RollAnswer } from "./walker";
+import { EMPTY_TREE, type RankId } from "../../../shared/skills";
+import { type Farm, type GearId, NO_OUTFIT, type Patch, type Structure } from "../../../shared/state";
+import { QUIET_NIGHT } from "../../../shared/testWorld";
+import { BLUEPRINT_EFFECTS, GEAR_EFFECTS, HIT, PLAYER_SPEED, ROLL, SPITTER, WELL } from "../../../shared/tuning";
+import { error, even, FRAME_MS, jittery, type Key, OPEN, play, RIGHT, STOP, TICK_MS } from "./testPlay";
 
-const FRAME_MS = 1000 / 60;
-const TICK_MS = 1000 / TICK_HZ;
-const STOP = { x: 0, z: 0 } as const;
-const RIGHT = { x: 1, z: 0 } as const;
-const OPEN = { x: 2.5, z: -5 } as const;
 const ROLL_METERS = ROLL.steps.reduce((sum, step) => sum + step, 0);
-/** Where a spring stock is aimed in these tests: up the screen, so it throws the shooter down it. */
-const SPRING_AIM = -Math.PI / 2;
-
-type Key = readonly [atMs: number, key: MoveInput | "roll" | "spring" | "shift" | "unshift"];
-
-interface Options {
-  readonly from?: Point;
-  /** One-way delay of each message, so the connection can be uneven. Messages still arrive in order. */
-  readonly delay: (count: number) => number;
-  /** Milliseconds between the client's first frame and the server's first tick. */
-  readonly offset?: number;
-  readonly structures?: readonly Structure[];
-  readonly start?: Partial<Player>;
-  /** When an enemy's attack lands on the player, in milliseconds. */
-  readonly hitAt?: number;
-  readonly farm?: Partial<Farm>;
-}
-
-/** Plays `keys` on a predicting client and a real server. Returns the drawn path, and what it is without any server. */
-function play(keys: readonly Key[], totalMs: number, { from = OPEN, delay, offset = 0, structures = [], start = {}, hitAt, farm = {} }: Options) {
-  let server: World = testWorld({ farm: { structures, ...farm }, one: { ...from, ...start }, two: { x: 11, z: 11 } });
-  const inbox: { at: number; action: Action }[] = [];
-  const outbox: { at: number; player: Player }[] = [];
-  const answers: RollAnswer[] = [];
-  let count = 0;
-  let sentAt = 0;
-  const walker = createWalker(playerIn(server, 0), 0, (action) => {
-    count += 1;
-    inbox.push({ at: Math.max(sentAt + delay(count), inbox.at(-1)?.at ?? 0), action });
-  });
-  const alone = createWalker(playerIn(server, 0), 0, () => undefined);
-  const solids = solidsOf({ structures });
-  const path: { at: number; drawn: Point; alone: Point }[] = [];
-  const pending = [...keys];
-  let nextTick = offset;
-  for (let now = 0; now < totalMs; now += FRAME_MS) {
-    sentAt = now;
-    for (const each of [walker, alone]) {
-      // As the game does every frame: running is free by day, puddles slow, and the boots are the seat's own.
-      each.calm(isCalm(server.farm));
-      each.wet(puddlesOf(server.farm.patches));
-      each.boots(server.farm.outfit.worn.boots);
-      each.frame(now, solids);
-    }
-    for (const [, key] of pending.splice(0, pending.filter(([at]) => at <= now).length)) {
-      for (const each of [walker, alone]) {
-        if (key === "roll") answers.push(each.roll(Math.PI / 2, now));
-        else if (key === "spring") each.spring(SPRING_AIM, now);
-        else if (key === "shift" || key === "unshift") each.setSprint(key === "shift", now);
-        else each.press(key, now);
-      }
-    }
-    for (; nextTick <= now; nextTick += TICK_MS) {
-      for (const { action } of inbox.splice(0, inbox.filter(({ at }) => at <= nextTick).length)) server = applyAction(server, 0, action);
-      server = run(server, 1 / TICK_HZ);
-      if (hitAt !== undefined && nextTick >= hitAt && nextTick < hitAt + TICK_MS) {
-        server = hurtPlayers(server, [{ ...playerIn(server, 0), radius: 1, damage: 10, by: 1, angle: 0 }]);
-      }
-      count += 1;
-      outbox.push({ at: Math.max(nextTick + delay(count), outbox.at(-1)?.at ?? 0), player: playerIn(server, 0) });
-    }
-    for (const { player } of outbox.splice(0, outbox.filter(({ at }) => at <= now).length)) walker.reconcile(player, now);
-    path.push({ at: now, drawn: walker.frame(now, solids).drawn, alone: alone.frame(now, solids).drawn });
-  }
-  return { path, server: playerIn(server, 0), rolled: server.events.filter((event) => event.type === "rolled").length, answers, sent: count };
-}
-
-const even = (ms: number) => () => ms;
-/** 80 ms there and back, each way up to 20 ms more or less, differently for each message. */
-const jittery = (count: number) => 40 + ((count * 37) % 41) - 20;
-const error = (path: readonly { readonly drawn: Point; readonly alone: Point }[]) =>
-  Math.max(...path.map(({ drawn, alone }) => Math.hypot(drawn.x - alone.x, drawn.z - alone.z)));
 const oneTickOfWalking = (TICK_MS / 1000) * PLAYER_SPEED;
 
 describe("a predicted dodge", () => {
@@ -102,6 +22,21 @@ describe("a predicted dodge", () => {
     // Facing a quarter turn, which is toward the camera.
     expect(server.z).toBeCloseTo(OPEN.z + ROLL_METERS);
     expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 6);
+  });
+
+  // From rest the server starts a move on the tick before the one it arrived in, which on such a connection is before the key was pressed here.
+  test.each([10, 20, 30, 40])("on a connection quicker than a tick, with the server's tick %i ms after the key: its first word moves what is drawn, and no later word does", (offset) => {
+    const { corrections, server, path } = play([[100, "roll"]], 1500, { delay: even(1), offset });
+
+    expect(corrections.filter((meters) => meters > 1e-6).length).toBeLessThanOrEqual(1);
+    expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 6);
+  });
+
+  test("the same when walking off from rest", () => {
+    const { corrections, server, path } = play([[100, RIGHT], [700, STOP]], 1500, { delay: even(1), offset: 10 });
+
+    expect(corrections.filter((meters) => meters > 1e-6).length).toBeLessThanOrEqual(1);
+    expect(path.at(-1)?.drawn.x).toBeCloseTo(server.x, 6);
   });
 
   test("moves on the very next frame", () => {
@@ -246,6 +181,46 @@ describe("boots, predicted at 80 ms ping with jitter", () => {
     expect(error(muddy.path)).toBeLessThan(1e-6);
     expect(slowed.server.x).toBeLessThan(plain.server.x - 0.3);
     expect(muddy.server.x).toBeCloseTo(plain.server.x, 6);
+  });
+});
+
+describe("the ranks of agility, predicted at 80 ms ping with jitter", () => {
+  const outfit = (boots: GearId | null) => ({ ...NO_OUTFIT, worn: { boots, belt: null } });
+  const skills = (ranks: Partial<Record<RankId, number>>): Farm["skills"] => [{ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, ...ranks } }, EMPTY_TREE];
+  const DODGES = [0, 1, 2, 3, 4].flatMap((spring) => ([null, "light", "grippy", "muddy"] as const).map((boots) => [spring, boots] as const));
+
+  test.each(DODGES)("Spring at step %i with %s boots: both sides end every dodge on the same spot, with no correction", (spring, boots) => {
+    const farm = { outfit: outfit(boots), skills: skills({ spring }) };
+    const meters = ROLL_METERS + 0.15 * spring + (boots === "grippy" ? GEAR_EFFECTS.grippyDodge : 0);
+
+    for (const offset of [0, 13, 31]) {
+      const { path, server } = play([[100, "roll"]], 1500, { delay: jittery, offset, farm });
+      expect(error(path)).toBeLessThan(1e-6);
+      expect(server.z).toBeCloseTo(OPEN.z + meters);
+      expect(path.at(-1)?.drawn.z).toBeCloseTo(server.z, 9);
+    }
+    // Two in a row, and out of the keys held.
+    const twice = play([[0, "roll"], [ROLL.recovery * TICK_MS + 5, "roll"], [600, RIGHT], [1400, STOP]], 2200, { delay: jittery, offset: 13, farm, from: { x: -3, z: -5.5 } });
+    expect(error(twice.path)).toBeLessThan(1e-6);
+    expect(twice.path.at(-1)?.drawn).toEqual({ x: twice.server.x, z: twice.server.z });
+  });
+
+  test("Stride and Wind at night: a longer sprint, with no more correction than without them", () => {
+    const run = (farm: Partial<Farm>) => play([[0, "shift"], [10, RIGHT], [3000, STOP]], 3500, { delay: jittery, offset: 7, from: { x: -11, z: -5 }, start: { stamina: 30 }, farm: { ...QUIET_NIGHT, ...farm } });
+    const plain = run({});
+    const strong = run({ skills: skills({ stride: 4, wind: 4 }) });
+
+    expect(error(strong.path)).toBeLessThan(1e-6);
+    expect(strong.path.at(-1)?.drawn.x).toBeCloseTo(strong.server.x, 3);
+    // Plain, 30 stamina lasts 1.9 s of the three; with Stride all of them.
+    expect(strong.server.x).toBeGreaterThan(plain.server.x + 1);
+  });
+
+  test("Wind: standing still, both sides fill the bar to 120 and no further", () => {
+    const { server, path } = play([], 1500, { delay: jittery, offset: 13, start: { stamina: 95 }, farm: { skills: skills({ wind: 4 }) } });
+
+    expect(server.stamina).toBe(120);
+    expect(error(path)).toBe(0);
   });
 });
 

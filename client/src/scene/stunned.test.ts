@@ -110,10 +110,22 @@ describe("several stunned pests lying together", () => {
     expect(of(marks, "star").filter(({ gold }) => gold)).toHaveLength(3);
   });
 
-  test("with nobody near enough to kick, the heap still has one ring, on the same pest wherever this player walks", () => {
-    const rings = [null, runner(40), runner(-40), runner(2, 60)].map((self) => of(stunMarks(heap, self, 0), "ring").map(({ x }) => x));
+  test("with nobody near enough to kick, the heap still has one ring: on the pest nearest to this player, and with no boot", () => {
+    const marks = [null, runner(40), runner(-40)].map((self) => stunMarks(heap, self, 0));
 
-    expect(rings).toEqual([[1], [1], [1], [1]]);
+    expect(marks.map((each) => of(each, "ring").map(({ x }) => x))).toEqual([[1], [3], [1]]);
+    expect(marks.flatMap((each) => of(each, "boot"))).toEqual([]);
+  });
+
+  test("the ring stays on the nearest pest when the stagger runs too low for this player to get there", () => {
+    const waking = heap.map((each) => ({ ...each, seconds: 0.2 }));
+
+    const before = stunMarks(heap, runner(6), 0);
+    const after = stunMarks(waking, runner(6), 0);
+
+    expect(of(before, "ring").map(({ x }) => x)).toEqual([3]);
+    expect(of(after, "ring").map(({ x }) => x)).toEqual([3]);
+    expect(of(after, "boot")).toEqual([]);
   });
 
   test("one lying apart from the heap keeps a ring of its own", () => {

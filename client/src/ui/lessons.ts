@@ -171,6 +171,7 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   taken: "cook",
   delivered: "deliver",
   shot: "shoot",
+  swung: "shoot",
   rolled: "dodge",
   pinged: "ping",
   found: "finds",

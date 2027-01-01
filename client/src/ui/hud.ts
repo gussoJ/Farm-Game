@@ -1,9 +1,11 @@
+import { bodyIn } from "../../../shared/skills";
 import type { View } from "../../../shared/snapshot";
-import { type BlueprintId, type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
+import { type BlueprintId, type DishId, type Gadget, type GameEvent, type LandId, type Player, type Point, type Pot, type Recipe, seatFarm, type Slot, type Sowable, STOVES, type Tool } from "../../../shared/state";
 import { tileCenter } from "../../../shared/field";
 import { PLAYER_MAX_HP, ROLL, STAMINA } from "../../../shared/tuning";
 import type { BuildSpot, SpecialChoice } from "../controls";
 import type { Status } from "../net/connection";
+import type { Skills } from "../net/farmClient";
 import type { Prompt } from "../prompts";
 import type { Pixel } from "../scene/stage";
 import type { ToolSlot } from "../toolbelt";
@@ -16,6 +18,7 @@ import { element, setText } from "./elements";
 import { createHands } from "./hands";
 import { createHotbar } from "./hotbar";
 import { createHurtEdge } from "./hurtEdge";
+import type { MirrorSide } from "./mirror";
 import { createMorning } from "./morning";
 import { createNews, newsFor } from "./news";
 import { createNight } from "./night";
@@ -32,8 +35,9 @@ import { purchaseOf } from "./shop";
 import { createReadyVote } from "./readyVote";
 import { createSky } from "./sky";
 import { partnerVoice } from "./showing";
+import { createSkillPage } from "./skillPage";
 import { createStoveDials } from "./stoveDials";
-import { isLow } from "./health";
+import { isLow, meterOf, standsReady } from "./health";
 import { createStall } from "./stall";
 import { createPickCount } from "./picking";
 import { createTileLine, tileLine } from "./tileLine";
@@ -72,10 +76,12 @@ export interface HudState {
   /** Where the partner is on the screen, in pixels. */
   readonly partnerAt: Pixel | null;
   readonly screenAt: (spot: Point) => Pixel;
+  /** Both seats' trees, only in the morning. Null on a server that knows none. */
+  readonly skills: Skills | null;
 }
 
-/** With everything the morning sign and its shop can ask for. */
-type Options = Parameters<typeof createMorning>[0] & {
+/** With everything the morning sign, its shop and the skill page can ask for. */
+type Options = Parameters<typeof createMorning>[0] & Parameters<typeof createSkillPage>[0] & {
   readonly code: string;
   readonly onPick: (tool: Tool) => void;
   readonly onPickCrop: (crop: Sowable) => void;
@@ -91,6 +97,8 @@ type Options = Parameters<typeof createMorning>[0] & {
   readonly onTakeSpecial: () => void;
   /** Buys land, once E has been held at its sign. */
   readonly onBuyLand: (land: LandId) => void;
+  /** Hears what is tried on and chosen at the notice board's mirror. */
+  readonly atMirror: MirrorSide;
   /** Aborted when the player leaves the farm. */
   readonly signal: AbortSignal;
 };
@@ -120,13 +128,19 @@ function statusText(state: HudState, downs: Downs): string {
 function createBar(selector: string) {
   const bar = element(selector, HTMLElement);
   const level = element(`${selector} span`, HTMLElement);
-  return onChange<number>((hp) => {
-    const share = hp / PLAYER_MAX_HP;
-    level.style.transform = `scaleX(${share})`;
-    bar.classList.toggle("low", isLow(hp));
-    bar.ariaValueMax = String(PLAYER_MAX_HP);
+  const draw = onChange<string>((json) => {
+    const [hp, most] = JSON.parse(json) as [number, number];
+    const { long, full } = meterOf(hp, most, PLAYER_MAX_HP);
+    bar.style.setProperty("--long", String(long));
+    level.style.transform = `scaleX(${full})`;
+    bar.classList.toggle("low", isLow(hp, most));
+    bar.ariaValueMax = String(most);
     bar.ariaValueNow = String(hp);
   });
+  /** Someone's health, and the most their body can have. */
+  return (hp: number, most: number): void => {
+    draw(JSON.stringify([Math.ceil(hp), most]));
+  };
 }
 
 function createInvite(code: string): void {
@@ -164,12 +178,14 @@ function createPartnerSign(code: string, downs: Downs) {
   /** `pointer` is null while the partner can be seen. */
   return (state: HudState, pointer: Pointer | null): void => {
     const { partner } = state;
+    // The view holds this player's own things; with the seats changed over it is the partner's.
+    const { hp: most } = bodyIn(seatFarm(state.view, 1));
     setText(status, statusText(state, downs));
-    sign.dataset["voice"] = partner ? partnerVoice(partner) : "calm";
+    sign.dataset["voice"] = partner ? partnerVoice(partner, most) : "calm";
     placeInvite(state.view.phase === "morning");
     invite.hidden = partner !== undefined;
     bar.hidden = partner === undefined;
-    if (partner) drawHealth(Math.ceil(partner.hp));
+    if (partner) drawHealth(partner.hp, most);
     drawArrow(partner, pointer);
   };
 }
@@ -234,11 +250,14 @@ function createStamina(signal: AbortSignal) {
     line.classList.add("blink");
     setTimeout(() => { line.classList.remove("blink"); }, BLINK_MS);
   }, { signal });
+  const drawLong = onChange<number>((long) => { line.style.setProperty("--long", String(long)); });
   const draw = onChange<string>((share) => (level.style.transform = `scaleX(${share})`));
-  return (self: Player): void => {
-    stamina = self.stamina;
-    line.classList.toggle("shown", self.hp > 0 && stamina < STAMINA.max);
-    draw((stamina / STAMINA.max).toFixed(3));
+  return (self: Player, most: number): void => {
+    ({ stamina } = self);
+    line.classList.toggle("shown", self.hp > 0 && stamina < most);
+    const { long, full } = meterOf(stamina, most, STAMINA.max);
+    drawLong(long);
+    draw(full.toFixed(3));
   };
 }
 
@@ -248,10 +267,13 @@ function createBottom(options: Options) {
   const drawStamina = createStamina(options.signal);
   const drawTray = createTray(options);
   const hud = element("#hud", HTMLElement);
+  const health = element("#health", HTMLElement);
   return (state: HudState): void => {
-    drawHealth(Math.ceil(state.self.hp));
-    hud.classList.toggle("hurting", isLow(state.self.hp));
-    drawStamina(state.self);
+    const most = bodyIn(state.view);
+    drawHealth(state.self.hp, most.hp);
+    health.classList.toggle("stand", standsReady(state.view, state.self.slot));
+    hud.classList.toggle("hurting", isLow(state.self.hp, most.hp));
+    drawStamina(state.self, most.stamina);
     drawTray(state);
   };
 }
@@ -297,7 +319,8 @@ export function createHud(options: Options) {
   const news = createNews();
   const morning = createMorning(options);
   const drawStall = createStall(morning.shop, options.signal);
-  const drawBoard = createBoard(options.signal);
+  const board = createBoard(options.signal, options.atMirror);
+  const skillPage = createSkillPage(options);
   const holdLand = createLandHold(options.onBuyLand);
   const isEDown = createEKey(options.signal);
   const drawPhase = onChange<string>((phase) => (hud.dataset["phase"] = phase));
@@ -329,6 +352,11 @@ export function createHud(options: Options) {
       news.show(item);
       notices = addNotice(notices, { title: item.title, detail: item.detail, day: view.day, phase: view.phase });
       if (item.party) purse.shower(news.sign);
+    },
+
+    /** Notes what a new message changed that comes in no event. Both views are the player's own. */
+    compare(before: View, after: View, self: Slot): void {
+      morning.compare(before, after, self);
     },
 
     /** Runs once a frame. Everything below touches the page only where a value changed. */
@@ -363,7 +391,14 @@ export function createHud(options: Options) {
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy: isBusy || isPicking }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);
       morning.update(view, self, partner);
-      drawBoard(view, self, secondsLeft, notices);
+      board.update(view, self, secondsLeft, notices);
+      skillPage.update({ view, self, partner, skills: state.skills, isConnected: state.status === "connected" });
     },
+
+    /** The farmer to draw on the skill page, and where, while it is open. */
+    portrait: skillPage.portrait,
+
+    /** The mirror's glass to draw this player's farmer in, while they stand before it. */
+    glass: board.glass,
   };
 }

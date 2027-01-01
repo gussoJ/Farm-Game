@@ -39,6 +39,10 @@ export interface Options {
   /** A picture every this many seconds. 0 for none. */
   readonly pictureEvery: number;
   readonly skill: SkillLevel;
+  /** Skill points the farm starts with, which both players then spend each morning from the list in skills.ts. 0: nobody spends any. */
+  readonly points: number;
+  /** The level at which Ann alone starts with the Pink Wobbler, which she then swings at what comes close. 0 for none. */
+  readonly toy: number;
   /** 1: one page with the game's own bot as partner. 2: two pages, both played by this script. */
   readonly pages: 1 | 2;
   /** Each run writes its pictures and log to a folder of its own under this one. */
@@ -69,6 +73,8 @@ export function readOptions(): Options {
     nightSpeed: numberFrom("PLAY_NIGHT_SPEED", 1.6),
     pictureEvery: numberFrom("PLAY_PICTURES", 20),
     skill: skillFrom(process.env["PLAY_SKILL"]),
+    points: numberFrom("PLAY_POINTS", 0),
+    toy: numberFrom("PLAY_TOY", 0),
     pages: process.env["PLAY_PAGES"] === "1" ? 1 : 2,
     out: process.env["PLAY_OUT"] ?? "test-results/play",
     limit: numberFrom("PLAY_LIMIT", 900),

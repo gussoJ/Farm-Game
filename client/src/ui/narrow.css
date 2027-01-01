@@ -134,10 +134,8 @@
     margin-inline: 0;
   }
   #body {
+    --bar: min(272px, 60vw);
     justify-self: center;
-  }
-  #health {
-    width: min(272px, 60vw);
   }
   #prompt,
   #note {

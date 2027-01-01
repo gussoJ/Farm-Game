@@ -3,8 +3,8 @@ import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
-import { distance, type EnemyKind, type Farm, type GameEvent, nearest, type Player, type Point, type Shot, type World } from "./state";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, KNOCKBACK, SLUG, SPITTER } from "./tuning";
+import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, nearest, type Player, type Point, type Shot, type World } from "./state";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, KNOCKBACK, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
@@ -73,16 +73,36 @@ function hitsOf(from: Shot, to: Shot, targets: readonly Target[]): readonly Targ
   return first ? [first] : [];
 }
 
-/** A level 3 bolt that killed flies on once from the kill to the nearest enemy it has not struck, if one is near. */
-function bounce(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): { readonly shot: Shot; readonly to: Point } | null {
-  const reach = shot.gun.ricochet ?? 0;
+/** Where a shot that killed flies on to. */
+interface Onward {
+  readonly shot: Shot;
+  readonly to: Point;
+}
+
+/** `shot` sent on from a kill to the nearest enemy within `reach` meters that it has not struck, if there is one. */
+function sendOn(farm: Farm, shot: Shot, kill: Target, reach: number, seen: ReadonlyMap<number, Point>): Onward | null {
   const next = nearest(kill, targetsOf(farm, shot, seen).filter((each) => distance(kill, each) <= reach));
   if (!next) return null;
   const from = { x: kill.x, z: kill.z };
   const angle = Math.atan2(next.z - from.z, next.x - from.x);
   // A little past the target, so it is not stopped short by rounding.
   const seconds = (distance(from, next) + next.radius) / shot.speed;
-  return { shot: { ...shot, ...from, from, angle, seconds, gun: { ...shot.gun, ricochet: 0 } }, to: { x: next.x, z: next.z } };
+  return { shot: { ...shot, ...from, from, origin: shot.origin ?? shot.from, angle, seconds }, to: { x: next.x, z: next.z } };
+}
+
+/** A level 3 bolt that killed flies on once from the kill, as strong as before. */
+const bounce = (farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): Onward | null =>
+  sendOn(farm, { ...shot, gun: { ...shot.gun, ricochet: 0 } }, kill, shot.gun.ricochet ?? 0, seen);
+
+/** Follow through: what is left of a shot after its first kill, one plain hit that bursts, clings and throws nobody. */
+function followOn(farm: Farm, shot: Shot, kill: Target, seen: ReadonlyMap<number, Point>): Onward | null {
+  const { gun } = shot;
+  // A swing sends nothing flying that could go on.
+  if (!gun.follows || gun.swing) return null;
+  const { reach, share } = SKILLS.knacks.followThrough;
+  const left: Gun = { ...gun, damage: gun.damage * share, splash: 0, pulp: 0, staggersWithin: 0, blastWithin: 0, sticks: false, follows: false };
+  // A burst stands still where it is, so what flies on from it goes as fast as a seed.
+  return sendOn(farm, { ...shot, gun: left, stuckTo: undefined, speed: gun.splash > 0 ? SHOOTER.speed : shot.speed }, kill, reach, seen);
 }
 
 /** A level 3 mortar's tomato leaves pulp where it bursts. */
@@ -107,6 +127,8 @@ interface Flown {
   readonly shots: readonly Shot[];
   /** Whom a blunderbuss threw in this tick, and whose it was. */
   readonly blasted: readonly Blasted[];
+  /** The shot now flying has been sent on by Follow through, which happens once. */
+  readonly followed?: boolean;
 }
 
 interface Blasted {
@@ -130,6 +152,8 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
   // The clinging shell sits on its host, so the push comes from the shooter instead.
   const centre = id === shot.stuckTo ? from : shot;
   const outward = (middle: Point) => Math.atan2(z - middle.z, x - middle.x);
+  // A swing sweeps, so each thing it meets goes straight away from whoever swung.
+  if (gun.swing) return { angle: outward(from) };
   if (gun.splash > 0) {
     // Its own host gets the edge's shove: thrown the middle's 2 m, the next shell in the air would miss it.
     const share = id === shot.stuckTo ? 1 : Math.min(1, distance(shot, { x, z }) / gun.splash);
@@ -146,14 +170,17 @@ function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow:
   const { gun, slot } = shot;
   const { enemy, id, x, z } = target;
   const { angle, knock, blasts } = shoveOf(flown, shot, target);
-  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
-  const { farm, damage, poise, weak, armored } = struck;
+  const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, away: distance(shot.origin ?? shot.from, target), ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
+  const { farm, damage, poise, weak, armored, through } = struck;
   const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters].some((each) => each.id === id);
-  const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, angle, x, z };
-  const next = survived ? null : bounce(farm, { ...shot, struck: struckNow }, target, tick.sight(slot));
-  const flying: readonly GameEvent[] = next ? [{ type: "ricochet", from: next.shot.from, to: next.to, ...next.shot.from }] : [];
+  const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, ...(through && { through }), angle, x, z };
+  const spent = { ...shot, struck: struckNow };
+  const bounced = survived ? null : bounce(farm, spent, target, tick.sight(slot));
+  const followed = survived || bounced || flown.followed ? null : followOn(farm, spent, target, tick.sight(slot));
+  const next = bounced ?? followed;
+  const flying: readonly GameEvent[] = next ? [{ type: "ricochet", from: next.shot.from, to: next.to, ...(!gun.pierces && { seed: true }), ...next.shot.from }] : [];
   const blasted = blasts ? [...flown.blasted, { slot, id }] : flown.blasted;
-  return { farm, events: [...flown.events, said, ...struck.events, ...flying], shots: next ? [...flown.shots, next.shot] : flown.shots, blasted };
+  return { farm, events: [...flown.events, said, ...struck.events, ...flying], shots: next ? [...flown.shots, next.shot] : flown.shots, blasted, followed: flown.followed === true || followed !== null };
 }
 
 /** The seeds of a pull still in the air are told whom it threw, so they throw nobody twice in a later tick. */
@@ -197,9 +224,17 @@ function ride(tick: Tick, flown: Flown, shot: Shot): Flown {
   return riding.seconds > LANDED ? { ...flown, shots: [...flown.shots, riding] } : burst(tick, flown, riding, targets);
 }
 
-/** Moves one shot along, and does what it does to whatever it meets. */
+/** Everyone a swing meets: within its reach and its arc, and of the crows only one in its dive. */
+function inSwing({ crows }: Farm, { angle, from }: Shot, { reach, arc }: NonNullable<Gun["swing"]>, targets: readonly Target[]): readonly Target[] {
+  const isAloft = (id: number) => crows.some((crow) => crow.id === id && crow.act !== "dive");
+  return targets.filter(({ id, x, z }) => distance(from, { x, z }) <= reach && Math.cos(Math.atan2(z - from.z, x - from.x) - angle) >= Math.cos(arc / 2) && !isAloft(id));
+}
+
+/** Moves one shot along, and does what it does to whatever it meets. A swing goes nowhere: it is over at once. */
 function fly(tick: Tick, flown: Flown, shot: Shot): Flown {
   if (shot.stuckTo !== undefined) return ride(tick, flown, shot);
+  const { swing } = shot.gun;
+  if (swing) return strikeAll(tick, flown, shot, inSwing(flown.farm, shot, swing, targetsOf(flown.farm, shot, tick.sight(shot.slot))));
   const { slot, gun, angle, speed } = shot;
   const time = Math.min(shot.seconds, tick.seconds);
   const wanted = { x: shot.x + Math.cos(angle) * speed * time, z: shot.z + Math.sin(angle) * speed * time };
@@ -214,7 +249,8 @@ function fly(tick: Tick, flown: Flown, shot: Shot): Flown {
   const stopped: readonly GameEvent[] = blocked !== null && hits.length === 0 ? [{ type: "blocked", slot, x: moved.x, z: moved.z }] : [];
   const struck = strikeAll(tick, { ...flown, events: [...flown.events, ...stopped] }, moved, hits);
   if (hasLanded || (hits.length > 0 && !gun.pierces)) return struck;
-  return { ...struck, shots: [...struck.shots, { ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)] }] };
+  const onward = { ...moved, struck: [...shot.struck, ...hits.map(({ id }) => id)], ...(struck.followed && { gun: { ...gun, follows: false } }) };
+  return { ...struck, shots: [...struck.shots, onward] };
 }
 
 /** Moves every shot along, whoever or whatever fired it. */
@@ -223,6 +259,6 @@ export function flyShots(world: World, seconds: number): World {
   const seenBy = new Map<Shot["slot"], ReadonlyMap<number, Point>>();
   const sight = (slot: Shot["slot"]) => seenBy.get(slot) ?? seenBy.set(slot, enemiesSeenBy(world, slot)).get(slot) ?? new Map<number, Point>();
   const tick: Tick = { players: world.players, seconds, sight };
-  const { farm, events, shots, blasted } = world.shots.reduce<Flown>((flown, shot) => fly(tick, flown, shot), { farm: world.farm, events: world.events, shots: [], blasted: [] });
+  const { farm, events, shots, blasted } = world.shots.reduce<Flown>((flown, shot) => fly(tick, { ...flown, followed: false }, shot), { farm: world.farm, events: world.events, shots: [], blasted: [] });
   return { ...world, farm, shots: remembering(shots, blasted), events };
 }

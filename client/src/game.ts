@@ -1,8 +1,10 @@
 import type { Action } from "../../shared/actions";
+import { extraOf, type Look, lookOf } from "../../shared/looks";
 import type { View } from "../../shared/snapshot";
 import { type GameEvent, type Player, type Point, seatFarm, type Tool } from "../../shared/state";
 import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved, walkingSpeed } from "../../shared/movement";
+import { bodyIn } from "../../shared/skills";
 import { inStock, solidsOf } from "../../shared/structures";
 import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
 import { flightDistance, gunOf, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
@@ -10,6 +12,7 @@ import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
 import { startBot } from "./bot";
 import { createControls, type Pointing } from "./controls";
+import { foundAt, rememberFound, saveLook } from "./identity";
 import { trackMovement } from "./input";
 import type { Identity, Status } from "./net/connection";
 import { createEarly } from "./net/early";
@@ -25,6 +28,7 @@ import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
 import { element } from "./ui/elements";
+import { isLow } from "./ui/health";
 import { createHud } from "./ui/hud";
 
 /** How long the stamina bar blinks after a dodge it could not pay for, in milliseconds. */
@@ -37,19 +41,24 @@ const SEEN_MOVE = 0.002;
 /** Everything about a player that shows, except where they are. `farm` is the farm as that player owns it. */
 const looks = (player: Player, farm: View) => {
   const { slot, tool, hp, revive, carrying, chopping, roll } = player;
+  const body = bodyIn(farm);
   return {
+    knacks: body.knacks,
+    empowered: player.empowered > 0,
     weapons: farm.weapons,
     bigCan: farm.tech.bigCan > 0,
     fits: farm.outfit.fitted,
     worn: farm.outfit.worn,
+    skills: farm.skills,
     emptyHanded: isBuildable(tool) && inStock(farm, tool) === 0,
     // A spring stock's throw flings the farmer back without a tumble.
     rolling: roll > 0 && !player.thrown,
     thrown: roll > 0 && player.thrown,
     dodge: rollStage(player),
-    sprinting: isSprinting(player),
+    sprinting: isSprinting(player, body),
     safe: isSafe(player),
     ...{ slot, tool, hp, carrying, chopping },
+    look: lookOf(player),
     downed: hp === 0,
     // The helper is the partner, whose own things are the other seat's.
     revive: revive / reviveTime(seatFarm(farm, 1)),
@@ -90,7 +99,13 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
   const finishing = new Set<number>();
   let started = false;
   let partnerBefore: Player | undefined;
+  /** The farm as the last message left it. */
+  let viewBefore: View | null = null;
   let toolBefore: Tool | null = null;
+  /** The rare things last heard of, as text. */
+  let foundBefore: string | null = null;
+  /** Tried on at the mirror, and shown over the look the server last told until it tells another. */
+  let tried: { readonly look: Look; readonly over: Look | undefined } | null = null;
   /** When a dodge was last refused for want of stamina. */
   let tiredAt = -Infinity;
   const feels = createPain();
@@ -210,6 +225,20 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       onMakeGadget: (gadget) => {
         act({ type: "makeGadget", gadget });
       },
+      onSpend: client.spend,
+      onSkillSound: (sound) => {
+        audio.ui(sound);
+      },
+      atMirror: {
+        onTry: (look, kept) => {
+          // Kept at once, so even a connection lost at the mirror brings it along on joining again.
+          saveLook(kept);
+          tried = { look, over: client.self()?.look };
+        },
+        onWear: (look) => {
+          act({ type: "look", look });
+        },
+      },
     });
     if (withBot) startBot(code, signal);
     last = performance.now();
@@ -223,8 +252,16 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     else if (!partnerBefore?.ready && now?.ready) audio.ui("ready");
   }
 
+  /** Keeps what this player's own seat has found here, so the title can offer it when this farm's code is typed. */
+  function keepFound(found: NonNullable<View["found"]>): void {
+    if (String(found) === foundBefore) return;
+    foundBefore = String(found);
+    if (String(foundAt(code)) !== foundBefore) rememberFound(code, found);
+  }
+
   function receive(view: View, joined: boolean): void {
     const now = performance.now();
+    keepFound(view.found ?? []);
     const self = client.self();
     const partner = client.partner();
     if (joined) {
@@ -234,6 +271,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       walker = self ? createWalker(self, now, act) : null;
     }
     if (!joined) hearPartner(partner);
+    if (!joined && self && viewBefore) hud?.compare(viewBefore, view, self.slot);
+    viewBefore = view;
     partnerBefore = partner;
     audio.setPhase(view.phase);
     if (joined) clock.restart();
@@ -299,7 +338,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (pictured) scene.reactPhase2(pictured);
   }
 
-  /** The player's own shot, shown at once: the server fires the same, and its copies are not shown again. Twin bolts and triple shells are several. */
+  /** The player's own shot or swing, shown at once: the server does the same, and its copies are not shown again. Twin bolts and triple shells are several. */
   function fireOwn(self: Player, { x, z, angle }: Point & { readonly angle: number }, { tool, aim }: Pointing, now: number): void {
     const own = client.view();
     if (!isWeapon(tool) || !own) return;
@@ -309,7 +348,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const events = shotEvents(own, { slot: self.slot, x, z, angle, aimDistance }, tool);
     for (const event of events) {
       early.fired(event, now);
-      ownShots.add(event, now, flightDistance(tool, aimDistance, own));
+      if (event.type === "shot") ownShots.add(event, now, flightDistance(tool, aimDistance, own));
       show(event, "early");
     }
     // The server throws the shooter back by the same rule, so the step is shown now and its word takes over.
@@ -333,7 +372,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const told = view.players.find(({ slot }) => slot === knownSelf.slot) ?? knownSelf;
     walker.wet(puddlesOf(view.patches));
     walker.calm(isCalm(view));
-    walker.boots(view.outfit.worn.boots);
+    const body = bodyIn(view);
+    walker.body(body);
     const predicted = walker.frame(now, solidsOf(view));
     const { stamina, sprinting, roll, thrown, safe, rest, velocity } = predicted.state;
     // The predicted body: where it is, how out of breath, how far into a dodge, and whether a spring stock threw it.
@@ -351,6 +391,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const pointing = controls.update(view, self, at, now);
     if (toolBefore !== null && pointing.tool !== toolBefore) audio.ui("switched");
     toolBefore = pointing.tool;
+    if (pointing.loaded) {
+      audio.ui("reloaded");
+      scene.loaded(self.slot);
+    }
     if (feels(self.hp, seconds) && self.hp > 0) audio.ui("bitten");
     const tick = clock.tickAt(now) - INTERPOLATION_TICKS;
     const partnerPose = partner && partnerTrack.at(tick);
@@ -360,7 +404,10 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     const angle = self.hp > 0 ? (pointing.angle ?? self.angle) : self.angle;
     // A shot that cannot be sent is never fired, so it is not seen, heard or felt either.
     if (pointing.fired && status === "connected" && isWeapon(pointing.tool)) fireOwn(self, { ...at, angle }, pointing, now);
-    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, tool: pointing.tool }, view) }];
+    const look = tried?.over === self.look && tried ? tried.look : lookOf(self);
+    const glass = hud?.glass();
+    if (glass) scene.drawGlass(glass, look, seconds);
+    const actors: Actor[] = [{ ...at, angle, ...looks({ ...self, look, tool: pointing.tool }, view) }];
     if (partner && partnerPose) {
       // The view holds this player's own kit; with the kits changed over it is the partner's.
       actors.push({ ...partnerPose, ...looks(partner, seatFarm(view, 1)) });
@@ -374,17 +421,19 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
-    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, hp: self.hp }, partnerPose ?? null);
+    audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, isLow: isLow(self.hp, body.hp), extra: extraOf(look) }, partnerPose ?? null);
     // Without a connection everything stands still, and so do its sounds.
     audio.setKitchen(view.stoves, status === "connected" ? view.players : []);
     audio.setNight(status === "connected" ? view : null);
+    const portrait = hud?.portrait();
+    if (portrait) scene.drawPortrait(portrait.canvas, portrait.sitter, seconds);
     scene.render({
       seconds,
       self: self.slot,
       phase: view.phase,
       focus: at,
       aim: pointing.aim,
-      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, view.outfit.worn.boots),
+      pace: walkingSpeed({ ...self, sprinting: true, firing: false, chopping: null, roll: 0, input: { x: 1, z: 0 } }, body),
       actors,
       slugs: view.slugs.map((slug) => ({ ...slug, ...spotOf(slug), slowed: slug.slowed > 0 })),
       crows: view.crows.map((crow) => ({ ...crow, ...spotOf(crow), slowed: crow.slowed > 0 })),
@@ -429,6 +478,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       build: pointing.build,
       partnerAt: partnerPose ? scene.screenAt(partnerPose) : null,
       screenAt: scene.screenAt,
+      skills: view.phase === "morning" ? client.skills() : null,
     });
   }
 

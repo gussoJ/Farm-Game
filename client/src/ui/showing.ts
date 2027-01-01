@@ -1,7 +1,7 @@
 import { boardsOf } from "../../../shared/kitchen";
 import type { View } from "../../../shared/snapshot";
 import { type CropId, distance, NO_LAND, type Phase, type Player, type Point, STOVES } from "../../../shared/state";
-import { CROPS, KITCHEN, PLAYER_MAX_HP, WORKBENCH } from "../../../shared/tuning";
+import { CROPS, KITCHEN, WORKBENCH } from "../../../shared/tuning";
 
 /** Close enough to a place to be busy there, in meters. */
 const NEAR = 3;
@@ -32,7 +32,8 @@ export function showsStore({ crops, land }: Pick<View, "crops" | "land">, crop: 
 
 export type Voice = "calm" | "hurt" | "down";
 
-export function partnerVoice({ hp }: Pick<Player, "hp">): Voice {
+/** `most` is the health the partner's own body can have. */
+export function partnerVoice({ hp }: Pick<Player, "hp">, most: number): Voice {
   if (hp === 0) return "down";
-  return hp < PLAYER_MAX_HP * HURT ? "hurt" : "calm";
+  return hp < most * HURT ? "hurt" : "calm";
 }

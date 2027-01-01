@@ -21,8 +21,8 @@ test("what a new pest does stands in the corner under the partner's sign, never 
   expect(corner.indexOf('id="meeting"')).toBeGreaterThan(corner.indexOf('id="farm"'));
 });
 
-test("the notice board's pages are today, the book and the tips already read", () => {
+test("the notice board's pages are today, the book, the tips already read and the mirror", () => {
   const [, pages = ""] = /id="board-pages"[^>]*>(.*?)<\/div>/s.exec(readFileSync("client/index.html", "utf8")) ?? [];
 
-  expect([...pages.matchAll(/<button[^>]*>([^<]+)</g)].map((found) => found[1])).toEqual(["Today", "Book", "Tips"]);
+  expect([...pages.matchAll(/<button[^>]*>([^<]+)</g)].map((found) => found[1])).toEqual(["Today", "Book", "Tips", "Mirror"]);
 });

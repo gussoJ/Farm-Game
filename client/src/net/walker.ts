@@ -1,5 +1,6 @@
 import type { Action } from "../../../shared/actions";
-import { type Boots, type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
+import { type Box, canRoll, type Move, type Puddle, rollDirection } from "../../../shared/movement";
+import { type Body, USUAL_BODY } from "../../../shared/skills";
 import type { MoveInput, Player, Point } from "../../../shared/state";
 import { ROLL } from "../../../shared/tuning";
 import { createPrediction, type Predicted } from "./prediction";
@@ -16,6 +17,7 @@ export type RollAnswer = "rolled" | "remembered" | "tired" | "ignored";
 export function createWalker(start: Player, startedAt: number, send: (action: Action) => void) {
   const prediction = createPrediction(start, startedAt);
   let solids: readonly Box[] = [];
+  let body = USUAL_BODY;
   let keys = STANDING;
   let sprint = false;
   let seq = start.moveSeq;
@@ -65,7 +67,7 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
     roll(facing: number, at: number): RollAnswer {
       const { state } = now(at);
       if (state.roll > 0 && state.roll < ROLL.recovery) return "ignored";
-      if (state.roll === 0 && !canRoll(state)) return state.hp > 0 ? "tired" : "ignored";
+      if (state.roll === 0 && !canRoll(state, body)) return state.hp > 0 ? "tired" : "ignored";
       go(rollDirection(keys, facing), true, at);
       // What to do after it, so the server can start it on the very tick the dodge ends.
       go(keys, false, at);
@@ -101,8 +103,9 @@ export function createWalker(start: Player, startedAt: number, send: (action: Ac
       prediction.calm(now);
     },
 
-    boots(now: Boots): void {
-      prediction.boots(now);
+    body(now: Body): void {
+      body = now;
+      prediction.body(now);
     },
 
     /** The player as last drawn. */

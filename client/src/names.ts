@@ -1,4 +1,6 @@
-import type { BlueprintId, Buildable, CropCounts, CropId, DishId, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
+import type { RareId } from "../../shared/looks";
+import type { Branch, HybridId, KnackId, RankId } from "../../shared/skills";
+import type { BlueprintId, Buildable, CropCounts, CropId, DishId, DropKind, GearId, Holder, LandId, Material, Recipe, DefenseId, SeedId, TechId, Weapon } from "../../shared/state";
 import { DISHES } from "../../shared/tuning";
 
 export const CROP_NAMES: Readonly<Record<CropId, { readonly one: string; readonly many: string }>> = {
@@ -47,7 +49,19 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   crossbow: "Carrot Crossbow",
   mortar: "Tomato Mortar",
   blunderbuss: "Pumpkin Blunderbuss",
+  wobbler: "Pink Wobbler",
 };
+
+/** The icon of each thing a pest may drop. */
+export const DROP_ICONS: Readonly<Record<DropKind, string>> = { wobbler: "wobbler", ribbonCrate: "ribbonCrate" };
+
+/** The rare things to wear, as they are written after "the". The icon of each bears its id. */
+export const RARE_NAMES: Readonly<Record<RareId, string>> = {
+  ...{ chickenSuit: "chicken suit", gimpSuit: "gimp suit", figLeaf: "fig leaf", fallenTrousers: "fallen trousers", tomatoBikini: "tomato bikini" },
+  ...{ unicornHorn: "unicorn horn", pegLeg: "pink peg leg", plunger: "plunger", haloWings: "halo and wings", underpantsHat: "underpants hat", whoopee: "whoopee cushion" },
+};
+/** What a rare thing is called the second time. */
+export const rareIt = (thing: RareId): "it" | "them" => (thing === "fallenTrousers" || thing === "haloWings" ? "them" : "it");
 
 export const BUILD_NAMES: Readonly<Record<Buildable, string>> = {
   wall: "Pumpkin Wall",
@@ -103,6 +117,54 @@ export const GEAR_NAMES: Readonly<Record<GearId, string>> = {
   ammo: "Ammo Belt",
   chef: "Chef's Belt",
   builder: "Builder's Belt",
+};
+
+export const BRANCH_NAMES: Readonly<Record<Branch, string>> = { agility: "Agility", strength: "Strength", aim: "Aim", craft: "Craft" };
+
+export const RANK_NAMES: Readonly<Record<RankId, string>> = {
+  wind: "Wind",
+  spring: "Spring",
+  stride: "Stride",
+  grit: "Grit",
+  heavyHand: "Heavy hand",
+  secondWind: "Second wind",
+  quickHands: "Quick hands",
+  steady: "Steady",
+  keenEye: "Keen eye",
+  sharpKnife: "Sharp knife",
+  longArm: "Long arm",
+  mender: "Mender",
+};
+
+export const KNACK_NAMES: Readonly<Record<KnackId, string>> = {
+  runAndGun: "Run and gun",
+  vault: "Vault",
+  flow: "Flow",
+  sweep: "Sweep",
+  lendAHand: "Lend a hand",
+  strongBack: "Strong back",
+  lastStand: "Last stand",
+  shoulder: "Shoulder",
+  tumbleLoad: "Tumble load",
+  spotter: "Spotter",
+  sharpShot: "Sharp shot",
+  followThrough: "Follow through",
+  shortRows: "Short rows",
+  longPour: "Long pour",
+  trapper: "Trapper",
+  greenThumb: "Green thumb",
+};
+
+/** What a farmer is called who leans to a branch, who is devoted to it, and who leans to two. */
+export const LEANING_NAMES: Readonly<Record<Branch, string>> = { agility: "Light-footed", strength: "Sturdy", aim: "Sharp", craft: "Handy" };
+export const DEVOTION_NAMES: Readonly<Record<Branch, string>> = { agility: "Dancer", strength: "Tank", aim: "Marksman", craft: "Homesteader" };
+export const HYBRID_NAMES: Readonly<Record<HybridId, string>> = {
+  brawler: "Brawler",
+  skirmisher: "Skirmisher",
+  runner: "Runner",
+  gunner: "Gunner",
+  mason: "Mason",
+  snare: "Snare",
 };
 
 /** For example "1 pumpkin and 1 carrot". */

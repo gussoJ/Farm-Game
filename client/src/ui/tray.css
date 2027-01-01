@@ -217,16 +217,17 @@
   display: none;
 }
 
+/* Both lines are as long as what the player's body can hold: --long is that, as a share of a body without skill points. */
 #body {
+  --bar: 240px;
   position: relative;
-}
-#body {
   display: grid;
+  justify-items: center;
   gap: 4px;
 }
 /* Sturdy enough to read from the corner of an eye in a fight. */
 #health {
-  width: 240px;
+  width: calc(var(--bar) * var(--long, 1));
   height: 16px;
   padding: 3px;
   border-radius: 10px;
@@ -237,10 +238,23 @@
 #health span {
   border-radius: 7px;
 }
+/* Last stand still waits tonight: the bar's first sliver, the health it would leave, stands in the red of its ring. A hit that uses it up takes it away. */
+#health.stand {
+  position: relative;
+}
+#health.stand::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 6px;
+  border-radius: 7px 2px 2px 7px;
+  background: var(--danger);
+  box-shadow: 2px 0 0 var(--enamel-deep);
+}
 /* A thin line under the health, only while running or dodging has used some up. */
 #stamina {
+  width: calc((var(--bar) - 16px) * var(--long, 1));
   height: 4px;
-  margin-inline: 8px;
   border-radius: 2px;
   background: rgb(23 58 48 / 70%);
   opacity: 0;

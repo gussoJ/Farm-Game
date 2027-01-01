@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { type Book, NEW_BOOK } from "../../../shared/book";
+import { RARES } from "../../../shared/looks";
 import { UNLOCKS } from "../../../shared/unlocks";
 import { BOOK_PAGE, ELITE_REWARD } from "../../../shared/tuning";
-import { entriesOf, NEXT_SHOWN, openedBy, type Row } from "./bookPages";
+import { DROP_ICONS } from "../names";
+import { entriesOf, NEXT_SHOWN, openedBy, PAGE_FIRSTS, rareEntry, rareThings, type Row } from "./bookPages";
 
 const book = (more: Partial<Book>): Book => ({ ...NEW_BOOK, ...more });
 const named = (entries: ReturnType<typeof entriesOf>, name: string) => entries.find((each) => each.name === name);
@@ -91,6 +93,53 @@ describe("what the book shows of things not met", () => {
       "Opened by buying a Quick Stove",
       "Opened by buying Light Boots",
     ]);
+  });
+});
+
+describe("the thing that only drops", () => {
+  test("is a grey shape from the first day, and no row of the unlock table", () => {
+    expect(rareEntry(book({}))).toEqual({ icon: "wobbler", name: null, lines: [], stamp: null, opened: null });
+    expect(UNLOCKS.some(({ id }) => id.endsWith(".wobbler"))).toBe(false);
+    expect(existsSync("client/public/assets/icons/wobbler.png")).toBe(true);
+  });
+
+  test("has its page once either player has found one, and is news on that page's tab", () => {
+    expect(rareEntry(book({ firsts: { "weapon.wobbler": 9 } }))).toEqual({
+      icon: "wobbler",
+      name: "Pink Wobbler",
+      lines: ["Swing it, and it hits everything close in front.", "Another makes its finder's better, up to level 3.", "First found on day 9"],
+      stamp: null,
+      opened: null,
+    });
+    expect(PAGE_FIRSTS.get("weapon.wobbler")).toBe("field");
+  });
+});
+
+describe("the rare things to wear", () => {
+  test("stand in the book once either player found them, by name and picture, in the order of their finding", () => {
+    const things = rareThings(book({ firsts: { "found.pegLeg": 7, "beaten.slug": 7, "found.chickenSuit": 12 } }));
+
+    expect(things).toEqual([
+      { icon: "pegLeg", name: "Pink peg leg", lines: ["First found on day 7"], stamp: null, opened: null },
+      { icon: "chickenSuit", name: "Chicken suit", lines: ["First found on day 12"], stamp: null, opened: null },
+    ]);
+    expect(rareThings(book({}))).toEqual([]);
+  });
+
+  test("have a picture each, and so has the crate they come in: none borrows the ordinary crate's or the Pink Wobbler's", () => {
+    const things = rareThings(book({ firsts: Object.fromEntries(RARES.map((id, day) => [`found.${id}`, day + 1])) }));
+    const icons = [...things.map(({ icon }) => icon), DROP_ICONS.ribbonCrate];
+
+    expect(new Set(icons).size).toBe(RARES.length + 1);
+    expect(icons.filter((icon) => icon === "crate" || icon === "wobbler")).toEqual([]);
+    for (const icon of icons) expect(existsSync(`client/public/assets/icons/${icon}.png`), icon).toBe(true);
+  });
+
+  test("are no rows of the unlock table, and each is news on that tab the first time", () => {
+    for (const id of RARES) {
+      expect(UNLOCKS.some((row) => row.first === `found.${id}` || row.id.endsWith(`.${id}`))).toBe(false);
+      expect(PAGE_FIRSTS.get(`found.${id}`)).toBe("field");
+    }
   });
 });
 

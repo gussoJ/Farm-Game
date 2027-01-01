@@ -1,8 +1,8 @@
 import { squareCenter, tileAt } from "../../../shared/field";
 import type { View } from "../../../shared/snapshot";
-import type { Buildable, Player, Recipe, Slot, Tool } from "../../../shared/state";
-import { canPickUp, canPlace, inStock } from "../../../shared/structures";
-import { PLAYER_SLOTS, WALL } from "../../../shared/tuning";
+import { type Buildable, fullHp, type Player, type Recipe, type Slot, type Tool } from "../../../shared/state";
+import { canBuildNow, canMove, canPickUp, canPlace, inStock } from "../../../shared/structures";
+import { PLAYER_SLOTS } from "../../../shared/tuning";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import type { BuildSpot } from "../controls";
 import { BUILD_NAMES, countCrops } from "../names";
@@ -28,7 +28,7 @@ function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot
   const standing = view.structures.find((each) => each.square === square);
   const isOnSoil = tileAt(squareCenter(square)) !== null;
   if (standing && canPickUp(world, closer, square)) return "Too far away. Walk closer";
-  if (view.phase === "night" && (standing?.kind ?? item) !== "wall") return "Only walls can be moved at night";
+  if (!canBuildNow(view, standing?.kind ?? item)) return "Only walls can be moved at night";
   if (inStock(view, item) === 0) return "None left to place. Click one to move it";
   if (canPlace(world, closer, item, square)) return "Too far away. Walk closer";
   if (item === "sprinkler") return "Sprinklers go on the field";
@@ -39,17 +39,21 @@ function whyNot(view: View, self: Player, item: Buildable, { square }: BuildSpot
   return without() ? `${partner?.name ?? "Someone"} is standing there` : "There is no room here";
 }
 
-const placeWords = (item: Buildable): string => `Place the ${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+function placeWords(view: View, item: Buildable): string {
+  const isDamaged = worldOf(view).farm.chipped.some((each) => each.item === item);
+  return `Place the ${isDamaged ? "damaged " : ""}${BUILD_NAMES[item]}${item === "sprinkler" ? ". It starts tomorrow" : ""}`;
+}
 
 function buildNote(view: View, self: Player, item: Buildable, spot: BuildSpot | null): Note {
   const left = inStock(view, item);
   if (view.players.length < PLAYER_SLOTS.length) return { kind: "hint", text: "Building waits for your partner", left };
   if (!spot) return { kind: "hint", text: "Point at a square close to you", left };
   const standing = view.structures.find((each) => each.square === spot.square);
-  if (spot.click === "place") return { kind: "click", text: placeWords(item), left };
+  if (spot.click === "place") return { kind: "click", text: placeWords(view, item), left };
   if (spot.click === "nothing" || !standing) return { kind: "hint", text: whyNot(view, self, item, spot), left };
-  const isDamaged = standing.kind === "wall" && standing.hp < WALL.hp;
-  return { kind: "click", text: isDamaged ? "Tear down the damaged wall. Nothing is left of it" : `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+  const isDamaged = standing.kind === "wall" && standing.hp < fullHp(standing);
+  if (!isDamaged) return { kind: "click", text: `Pick up the ${BUILD_NAMES[standing.kind]}`, left };
+  return { kind: "click", text: canMove(view, standing) ? "Pick up the damaged wall. It stays damaged" : "Tear down the damaged wall. Nothing is left of it", left };
 }
 
 /** Crafting may take what the order needs, but not without saying so first. */

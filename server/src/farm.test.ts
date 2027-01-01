@@ -7,6 +7,7 @@ import {
   CLOSE_NO_FARM,
   CLOSE_REPLACED,
   type ClientMessage,
+  KNOWS,
   type ServerMessage,
 } from "../../shared/protocol";
 import {
@@ -21,15 +22,20 @@ import {
   SAVE_EVERY_MS,
   SILENT_LIMIT_MS,
 } from "../../shared/tuning";
+import { DEFAULT_LOOKS, type Look } from "../../shared/looks";
 import { SAVED_IN_M1 } from "../../shared/savedInM1";
 import { SAVED_IN_M3 } from "../../shared/savedInM3";
 import { SAVED_IN_P1 } from "../../shared/savedInP1";
 import { SAVED_IN_P3, SAVED_IN_P3_AT_NIGHT } from "../../shared/savedInP3";
 import { SAVED_IN_P4, SAVED_IN_P4_AT_NIGHT } from "../../shared/savedInP4";
+import { SAVED_IN_P5, SAVED_IN_P5_AT_NIGHT } from "../../shared/savedInP5";
 import { squareAt, tileCenter } from "../../shared/field";
 import { upgradeFarm } from "../../shared/migrate";
 import { isInside } from "../../shared/movement";
-import { newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
+import { NEW_BOOK } from "../../shared/book";
+import { EMPTY_TREE, type Tree } from "../../shared/skills";
+import { skillsMessage } from "../../shared/spending";
+import { type Farm, newFarm, newPlayer, NO_OUTFIT, type Player, type Structure, type World } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { FarmServer } from "./farm";
 
@@ -343,6 +349,18 @@ test("a farm comes back after everyone leaves and the server restarts", async ()
   expect(welcome.view.tiles[2]?.crop).toBe("carrot");
 });
 
+test("whoever sits down is as healthy and rested as their own seat's skills allow", async () => {
+  const strong = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: 4, wind: 2 } };
+  saved.set("save", { farm: { ...newFarm(1), skills: [EMPTY_TREE, strong] }, seats: {} });
+  farm = await boot();
+
+  join("ann", false);
+  const [welcome] = join("bob", false).received;
+
+  if (welcome?.type !== "welcome") throw new Error("expected a welcome");
+  expect(welcome.view.players.map(({ hp, stamina }) => [hp, stamina])).toEqual([[100, 100], [108, 110]]);
+});
+
 test("a server that stopped while someone held E to pick comes back with nobody picking", async () => {
   const grip = { slot: 0, holding: true, wait: 0, streak: 2, since: 0.1, queued: 3 } as const;
   saved.set("save", { farm: { ...newFarm(1), phase: "day", secondsLeft: 100, pickers: [grip] }, seats: {} });
@@ -372,9 +390,9 @@ test("a farm saved in milestone 1 opens, keeps its carrots, and is saved in the 
   if (welcome?.type !== "welcome") throw new Error("expected a welcome");
   // It was saved at night, so it wakes up the next morning.
   expect(welcome.view).toMatchObject({ day: 6, phase: "morning", crops: { carrot: 9 }, seeds: { carrot: 7 } });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 7, crops: { carrot: 9 } } });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, crops: { carrot: 9 } } });
   // The old save stays, in case the new version of the game has to be taken back.
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
 test("a farm saved in milestone 3 opens with everything it had, and the old save is kept", async () => {
@@ -388,8 +406,8 @@ test("a farm saved in milestone 3 opens with everything it had, and the old save
   const { day, money, raises, seeds, crops, weapons } = SAVED_IN_M3;
   expect(welcome.slot).toBe(1);
   expect(welcome.view).toMatchObject({ day: day + 1, money, raises, seeds, crops, weapons, slugs: [], crows: [] });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 7, money } });
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, money } });
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
 /** What the live game saves: version 4 with phase 2's blunderbuss and enemies, and one kit for the whole farm. */
@@ -398,7 +416,7 @@ const LIVE_V4 = { ...SAVED_IN_P1, weapons: { crossbow: 2, mortar: 1, blunderbuss
 test.each([
   ["by day", LIVE_V4],
   ["at night", { ...LIVE_V4, phase: "night", secondsLeft: 30 }],
-])("a live version 4 farm saved %s opens as version 7 with both seats armed, and the old save is kept", async (_, live) => {
+])("a live version 4 farm saved %s opens as version 8 with both seats armed, and the old save is kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -406,14 +424,14 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ money: live.money, weapons: live.weapons });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 7, weapons: live.weapons, second: { weapons: live.weapons } } });
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, weapons: live.weapons, second: { weapons: live.weapons } } });
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
 test.each([
   ["by day", SAVED_IN_P3],
   ["at night", SAVED_IN_P3_AT_NIGHT],
-])("a live version 5 farm saved %s opens as version 7 with each seat's own things, no blueprints or gear, and the old save kept", async (_, live) => {
+])("a live version 5 farm saved %s opens as version 8 with each seat's own things, no blueprints or gear, and the old save kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -421,14 +439,14 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ phase: live.phase, money: live.money, weapons: live.weapons, second: { weapons: live.second.weapons, outfit: NO_OUTFIT }, outfit: NO_OUTFIT });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 7, phase: live.phase, second: { weapons: live.second.weapons, bigCan: live.second.bigCan, outfit: NO_OUTFIT }, outfit: NO_OUTFIT } });
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, second: { weapons: live.second.weapons, bigCan: live.second.bigCan, outfit: NO_OUTFIT }, outfit: NO_OUTFIT } });
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
 test.each([
   ["by day", SAVED_IN_P4],
   ["in the middle of a night", SAVED_IN_P4_AT_NIGHT],
-])("a live version 6 farm saved %s opens as version 7 with its book begun, and the old save is kept", async (_, live) => {
+])("a live version 6 farm saved %s opens as version 8 with its book begun, and the old save is kept", async (_, live) => {
   const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
   saved.set("save", before);
   farm = await boot();
@@ -436,22 +454,40 @@ test.each([
   const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
 
   for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, land: live.land, materials: live.materials });
-  expect(saved.get("save")).toMatchObject({ farm: { version: 7, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, blueprints: live.blueprints, book: { nights: live.day - 1, firsts: { "land.south": live.day } } } });
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
-test("a version 7 farm that opening changes leaves the kept version 6 save as it was", async () => {
-  const before = { farm: SAVED_IN_P4, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
-  const live = upgradeFarm(SAVED_IN_P4);
-  // What a later obstacle, or a board that moves, makes of a live version 7 farm: a wall where the notice board stands.
+test.each([
+  ["by day", SAVED_IN_P5],
+  ["in the middle of a night", SAVED_IN_P5_AT_NIGHT],
+])("a live version 7 farm saved %s opens as version 8 with an empty tree for each seat, and both older saves are kept", async (_, live) => {
+  const before = { farm: live, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  const older = { farm: SAVED_IN_P4, seats: before.seats };
+  saved.set("save", before);
+  saved.set("save-before-version-7", older);
+  farm = await boot();
+
+  const views = [join("ann", false), join("bob", false)].map(({ received: [welcome] }) => (welcome?.type === "welcome" ? welcome.view : null));
+
+  for (const view of views) expect(view).toMatchObject({ day: live.day, phase: live.phase, money: live.money, book: live.book, outfit: live.outfit, second: live.second });
+  expect(saved.get("save")).toMatchObject({ farm: { version: 8, phase: live.phase, skills: [EMPTY_TREE, EMPTY_TREE], book: live.book } });
+  expect(saved.get("save-before-version-8")).toEqual(before);
+  expect(saved.get("save-before-version-7")).toEqual(older);
+});
+
+test("a version 8 farm that opening changes leaves the kept older save as it was", async () => {
+  const before = { farm: SAVED_IN_P5, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } };
+  const live = upgradeFarm(SAVED_IN_P5);
+  // What a later obstacle, or a board that moves, makes of a version 8 farm: a wall where the notice board stands.
   const covered = { ...live, structures: [{ id: 999, kind: "wall", square: squareAt(NOTICE_BOARD) ?? -1, hp: 100, cooldown: 0 }] };
   saved.set("save", { ...before, farm: covered });
-  saved.set("save-before-version-7", before);
+  saved.set("save-before-version-8", before);
 
   farm = await boot();
 
   expect((farm as unknown as { world: World }).world.farm).toMatchObject({ structures: [], walls: live.walls + 1 });
-  expect(saved.get("save-before-version-7")).toEqual(before);
+  expect(saved.get("save-before-version-8")).toEqual(before);
 });
 
 test("counts what happens into the book it saves, and tells nobody until the phase changes", async () => {
@@ -511,6 +547,193 @@ test("a player who joins gets the book in the welcome, whenever that is", async 
   const [welcome] = join("ann", false).received;
 
   expect(welcome).toMatchObject({ type: "welcome", view: { book: { nights: SAVED_IN_P4.day - 1, firsts: { "gear.medic": SAVED_IN_P4.day } } } });
+});
+
+describe("skill points", () => {
+  const grit = (steps: number): Tree => ({ ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, grit: steps } });
+  const inside = () => (farm as unknown as { world: World }).world;
+  /** A farm on round 10 with this many points for each seat, and both players on it. */
+  async function open(points: number, changes: Partial<Farm> = {}): Promise<readonly [FakeConnection, FakeConnection]> {
+    saved.set("save", { farm: { ...newFarm(1), day: 10, money: 200, book: { ...NEW_BOOK, threeStarNights: points }, ...changes }, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+    farm = await boot();
+    return [join("ann", false), join("bob", false)];
+  }
+
+  test("are spent on the seat of whoever sent the tree, saved, and there for whoever sits there next", async () => {
+    const [ann, bob] = await open(4);
+
+    say(bob, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+    leave(ann);
+    leave(bob);
+
+    expect(saved.get("save")).toMatchObject({ farm: { money: 200, skills: [EMPTY_TREE, grit(4)] } });
+    farm = await boot();
+    join("ann", false);
+    const [welcome] = join("cat", false).received;
+    expect(welcome).toMatchObject({ slot: 1 });
+    expect(inside().players.map(({ hp }) => hp)).toEqual([100, 108]);
+  });
+
+  test("both players hear of a new tree at once, by itself and in no event, since a client one release older knows neither", async () => {
+    const [ann, bob] = await open(4);
+    const heardBefore = [ann, bob].map((each) => snapshots(each).length);
+
+    say(ann, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+
+    for (const [index, each] of [ann, bob].entries()) {
+      const heard = snapshots(each).slice(heardBefore[index]);
+      expect(heard).toHaveLength(1);
+      expect(heard[0]).toEqual({ type: "snapshot", tick: expect.any(Number) as number, slow: { skills: [grit(4), EMPTY_TREE] }, players: [{ slot: 0, hp: 108 }] });
+    }
+    leave(bob);
+    expect(join("bob", false).received[0]).toMatchObject({ type: "welcome", view: { skills: [grit(4), EMPTY_TREE] } });
+  });
+
+  test("a tree the farm has no points for is refused, and the player stays connected", async () => {
+    const [ann] = await open(3);
+
+    say(ann, skillsMessage(grit(4)));
+    vi.advanceTimersByTime(100);
+
+    expect(inside().farm.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
+    expect(ann.closedWith).toBeNull();
+  });
+
+  test("someone who comes back to a seat that can have less health since then has no more than that", async () => {
+    const [ann] = await open(4, { skills: [grit(4), EMPTY_TREE] });
+    const hpOfFirst = () => inside().players.find(({ slot }) => slot === 0)?.hp;
+    expect(hpOfFirst()).toBe(108);
+    leave(ann);
+    const cat = join("cat", false);
+    say(cat, skillsMessage(EMPTY_TREE));
+    vi.advanceTimersByTime(100);
+    leave(cat);
+
+    join("ann", false);
+
+    expect(hpOfFirst()).toBe(100);
+  });
+
+  const lastSecond: Partial<Farm> = { phase: "night", secondsLeft: 1 };
+
+  test("dawn empties a tree that costs more than the farm has, for free", async () => {
+    const players = await open(1, { ...lastSecond, skills: [grit(4), grit(1)] });
+
+    wait(HEARTBEAT_MS, players);
+
+    expect(inside().farm).toMatchObject({ phase: "morning", money: 200, skills: [EMPTY_TREE, grit(1)] });
+  });
+
+  test("the night that just ended pays its point before dawn looks", async () => {
+    const players = await open(3, { ...lastSecond, skills: [grit(4), EMPTY_TREE] });
+
+    wait(HEARTBEAT_MS, players);
+
+    expect(inside().farm).toMatchObject({ phase: "morning", book: { nights: 1 }, skills: [grit(4), EMPTY_TREE] });
+  });
+});
+
+describe("looks", () => {
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9, 0];
+  const joinIn = (who: Who, look: unknown): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, look });
+    return connection;
+  };
+  const looksTold = (connection: FakeConnection) => {
+    const [first] = connection.received;
+    return first?.type === "welcome" ? first.view.players.map(({ look }) => look) : [];
+  };
+  const looksSent = (connection: FakeConnection) => snapshots(connection).flatMap(({ players }) => (players ?? []).flatMap(({ look }) => (look ? [look] : [])));
+
+  test("a player joins in the look their browser kept, and both see it", () => {
+    const ann = joinIn("ann", SUIT);
+    const bob = join("bob");
+
+    expect(looksTold(ann)).toEqual([SUIT]);
+    // Bob's client is from before looks and sent none, so he is the blueberry farmer.
+    expect(looksTold(bob)).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+    expect(looksSent(ann)).toEqual([DEFAULT_LOOKS[1]]);
+  });
+
+  test("nobody is refused for a look: what is not in the lists becomes the seat's own", () => {
+    const ann = joinIn("ann", "an emperor");
+    const bob = joinIn("bob", [0, 99, 7, -1, 4, 3, 1, 0.5]);
+    say(ann, { type: "look", look: { crown: true } });
+    vi.advanceTimersByTime(100);
+
+    expect([ann.closedWith, bob.closedWith]).toEqual([null, null]);
+    expect(looksTold(bob)).toEqual([DEFAULT_LOOKS[0], [0, 0, 7, 0, 4, 3, 1, DEFAULT_LOOKS[1][7], 0]]);
+  });
+
+  test("a look changed at the mirror reaches the partner once, at any hour, and the same look again is no news", () => {
+    const ann = join("ann");
+    const bob = join("bob");
+
+    say(ann, { type: "look", look: SUIT });
+    vi.advanceTimersByTime(100);
+    say(ann, { type: "look", look: SUIT });
+    vi.advanceTimersByTime(100);
+
+    expect(looksSent(bob)).toEqual([SUIT]);
+  });
+
+  test("whoever drops out comes back in the look their browser has now", () => {
+    leave(joinIn("ann", SUIT));
+
+    expect(looksTold(join("ann"))).toEqual([DEFAULT_LOOKS[0]]);
+    expect(looksTold(joinIn("bob", SUIT))).toEqual([DEFAULT_LOOKS[0], SUIT]);
+  });
+
+  test("a rare thing is worn by the seat that found it, from a saved farm on, and the partner who sends the same is given none", async () => {
+    const fresh = newFarm(1);
+    saved.set("save", { farm: { ...fresh, second: { ...fresh.second, found: ["unicornHorn"] } }, seats: { 0: tokenOf("ann"), 1: tokenOf("bob") } });
+    farm = await boot();
+    const horned: Look = [0, 7, 7, 7, 4, 3, 1, 9, 1];
+
+    joinIn("ann", horned);
+    const bob = joinIn("bob", horned);
+
+    expect(looksTold(bob)).toEqual([SUIT, horned]);
+    expect(bob.received[0]).toMatchObject({ view: { found: [], second: { found: ["unicornHorn"] } } });
+  });
+
+  test("the farm never saves a look", () => {
+    leave(joinIn("ann", SUIT));
+
+    expect(JSON.stringify(saved.get("save"))).not.toContain(JSON.stringify(SUIT));
+    expect(JSON.stringify(saved.get("save"))).not.toContain('"look"');
+  });
+});
+
+test("a client from before phase 16 hears of no event and no drop it does not know, and still of all the rest, while its partner hears everything", () => {
+  const knowing = (who: Who): FakeConnection => {
+    const connection = connect();
+    say(connection, { type: "join", token: tokenOf(who), name: who, create: true, knows: KNOWS });
+    return connection;
+  };
+  const [ann, bob] = [knowing("ann"), join("bob")];
+  const server = farm as unknown as { world: World };
+  const toy = { id: 900, kind: "wobbler", crop: "carrot", x: 30, z: 30 } as const;
+  const news: World["events"] = [{ type: "rareDropped", drop: "wobbler", x: 30, z: 30 }, { type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 1 }];
+  server.world = { ...server.world, farm: { ...server.world.farm, finds: [...server.world.farm.finds, toy] }, events: news };
+
+  vi.advanceTimersByTime(100);
+
+  const heard = (connection: FakeConnection) => snapshots(connection).flatMap(({ events }) => events ?? []).map(({ type }) => type);
+  const seen = (connection: FakeConnection) => snapshots(connection).flatMap(({ finds }) => finds ?? []).map(({ kind }) => kind);
+  expect(heard(ann)).toEqual(["rareDropped", "pinged"]);
+  expect(seen(ann)).toEqual(["wobbler"]);
+  expect(heard(bob)).toEqual(["pinged"]);
+  expect(seen(bob)).toEqual([]);
+
+  leave(bob);
+  leave(ann);
+  const lying = (connection: FakeConnection) => (connection.received[0]?.type === "welcome" ? connection.received[0].view.finds.map(({ kind }) => kind) : null);
+  expect(lying(join("bob", false))).not.toContain("wobbler");
+  expect(lying(knowing("ann"))).toContain("wobbler");
 });
 
 test("a ping on the map reaches the partner, while a heartbeat is only answered", () => {

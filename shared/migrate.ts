@@ -4,6 +4,8 @@ import { gone, ownedFirsts } from "./counting";
 import { orderFor } from "./economy";
 import { twistOf } from "./enemies";
 import { endNight } from "./phases";
+import { type RareId, RARES } from "./looks";
+import { knownTree } from "./skills";
 import {
   COLD_STOVES,
   type CropCounts,
@@ -20,6 +22,7 @@ import {
   type DefenseId,
   type Fine,
   type Kit,
+  PHASE_16_START,
   PHASE_4_START,
   type Pot,
   type Report,
@@ -190,15 +193,53 @@ interface FarmV5
   readonly seeds: Readonly<Record<OldCrop | DefenseId, number>>;
   readonly crops: OldCounts;
   readonly byproducts: OldCounts;
-  readonly second: Omit<Kit, "byproducts" | "outfit"> & { readonly byproducts: OldCounts };
+  readonly second: Omit<KitV7, "byproducts" | "outfit"> & { readonly byproducts: OldCounts };
   readonly fine: Readonly<Record<OldCrop, Fine>>;
   readonly order: OldDishes;
   readonly crate: OldDishes;
   readonly tiles: readonly Omit<Tile, "overgrown">[];
 }
 
-/** What phase 4 saved: everything but the book. Never change this, and when Farm changes again, write the old fields out here. */
-type FarmV6 = Omit<Farm, "version" | "book"> & { readonly version: 6 };
+/** A seat's own things as versions 6 and 7 saved them. */
+type KitV7 = Pick<Kit, "weapons" | "byproducts" | "bigCan" | "outfit">;
+
+/** What phases 5 and 21 saved: everything but what phase 16 adds. Never change this, and when Farm changes again, write the old fields out here. */
+type FarmV7 = Omit<Farm, "version" | "second" | keyof typeof PHASE_16_START> & { readonly version: 7; readonly second: KitV7 };
+
+/** What phase 4 saved: everything but the book. Never change this either. */
+type FarmV6 = Omit<FarmV7, "version" | "book"> & { readonly version: 6 };
+
+/**
+ * Phase 16, the whole of it: version 8 is not live before the phase is, so whatever a later part of it saves starts here too.
+ * A field of the farm goes into PHASE_16_START. One that each seat has for itself also goes into `second`, here.
+ */
+function fromV7(old: FarmV7): Farm {
+  const { weapons, second } = old;
+  return { ...old, ...PHASE_16_START, version: 8, weapons: withNoToy(weapons), second: { ...second, weapons: withNoToy(second.weapons), found: PHASE_16_START.found } };
+}
+
+/** Nobody has found the Pink Wobbler yet. */
+const withNoToy = (weapons: Farm["weapons"]): Farm["weapons"] => ({ ...weapons, wobbler: 0 });
+
+/** The farm without the ranks and knacks the game no longer knows. */
+function withKnownSkills(farm: Farm): Farm {
+  const [first, second] = farm.skills;
+  const known = [knownTree(first), knownTree(second)] as const;
+  return known[0] === first && known[1] === second ? farm : { ...farm, skills: known };
+}
+
+const isRare = (id: string): boolean => RARES.some((rare) => rare === id);
+
+/** The same list if the game knows every rare thing in it, else the list without the others: the mirror would count them, and the book would get a first for them. */
+function knownFinds(found: readonly RareId[] | undefined): readonly RareId[] | undefined {
+  return !found || found.every(isRare) ? found : found.filter(isRare);
+}
+
+/** The farm without the rare things the game no longer knows, in either seat. */
+function withKnownFinds(farm: Farm): Farm {
+  const [first, second] = [knownFinds(farm.found), knownFinds(farm.second.found)];
+  return first === farm.found && second === farm.second.found ? farm : { ...farm, found: first, second: { ...farm.second, found: second } };
+}
 
 /** What a save proves: a night for every day before this one, and a first, dated today, for all the farm owns. Nothing else was counted. */
 function provenBook(old: FarmV6): Book {
@@ -211,7 +252,7 @@ function provenBook(old: FarmV6): Book {
 }
 
 /** The book of phase 5. Counting starts here. */
-function fromV6(old: FarmV6): Farm {
+function fromV6(old: FarmV6): FarmV7 {
   return { ...old, version: 7, book: provenBook(old) };
 }
 
@@ -300,7 +341,8 @@ function fromV3(old: FarmV3): FarmV6 {
   return { ...woken, version: 6 };
 }
 
-function withPhase2(farm: Farm): Farm {
+/** Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs. Phase 3 and 4 saves may lack them too. */
+function withPhase2(farm: FarmV7): FarmV7 {
   const saved: Partial<Pick<Farm, "patches" | "beetles" | "spitters" | "lobs">> & { readonly weapons: Partial<Farm["weapons"]> } = farm;
   if (saved.weapons.blunderbuss !== undefined && saved.patches && saved.beetles && saved.spitters && saved.lobs) return farm;
   return {
@@ -321,13 +363,16 @@ export function upgradeFarm(saved: unknown): Farm {
 
 function upgraded(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  // Phase 2 added to version 4 before it went live: the blunderbuss, patches, beetles, spitters and lobs. Phase 3 and 4 saves may lack them too.
-  if (version === 7) return withPhase2(saved as Farm);
-  if (version === 6) return withPhase2(fromV6(saved as FarmV6));
-  if (version === 5) return withPhase2(fromV6(fromV5(saved as FarmV5)));
-  if (version === 4) return withPhase2(fromV6(fromV5(fromV4(saved as FarmV4))));
-  if (version === 3) return withPhase2(fromV6(fromV3(saved as FarmV3)));
-  if (version === 2) return withPhase2(fromV6(fromV3(fromV2(saved as FarmV2))));
-  if (version === 1) return withPhase2(fromV6(fromV3(fromV2(fromV1(saved as FarmV1)))));
+  return version === 8 ? withKnownFinds(withKnownSkills(saved as Farm)) : fromV7(withPhase2(toV7(saved, version)));
+}
+
+function toV7(saved: unknown, version: unknown): FarmV7 {
+  if (version === 7) return saved as FarmV7;
+  if (version === 6) return fromV6(saved as FarmV6);
+  if (version === 5) return fromV6(fromV5(saved as FarmV5));
+  if (version === 4) return fromV6(fromV5(fromV4(saved as FarmV4)));
+  if (version === 3) return fromV6(fromV3(saved as FarmV3));
+  if (version === 2) return fromV6(fromV3(fromV2(saved as FarmV2)));
+  if (version === 1) return fromV6(fromV3(fromV2(fromV1(saved as FarmV1))));
   throw new Error(`Unknown save version ${String(version)}`);
 }

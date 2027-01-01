@@ -5,7 +5,7 @@ import { distance, type EnemyKind, type MoveInput, nearest, type Player, type Po
 import { solidsOf } from "../../shared/structures";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
 import { clampToOpen, entranceById, isBuildableGround, isOpen, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG } from "../../shared/tuning";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
 import { type Attack, wayOutOf } from "./danger";
 import type { Job } from "./day";
 
@@ -16,6 +16,8 @@ const WALLS_PER_WAY = 3;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
+/** Whoever carries the Pink Wobbler swings it at what is closer than this, in meters: a step away from its reach. */
+const SWING_FROM = WOBBLER.reach + 1;
 /** A player who keeps moving backs off from a hunter closer than this, in meters: where a slug rears up for a lunge. */
 const KEEP_AWAY = SLUG.reach;
 /** How far ahead it looks for something in its way, in meters. */
@@ -95,6 +97,12 @@ function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number 
   return base / (1 + distance(enemy, me) / 12);
 }
 
+/** What whoever carries the Pink Wobbler goes for first: the nearest slug or spitter a step away. It does nothing to a beetle's shell and seldom meets a crow. */
+function swungAt(view: View, all: readonly Enemy[], me: Player): Enemy | undefined {
+  if (!gunOf("wobbler", view)) return undefined;
+  return nearest(me, all.filter((each) => (each.kind === "slug" || each.kind === "spitter") && distance(each, me) < SWING_FROM));
+}
+
 /** The weapon for this enemy: the blunderbuss up close, the mortar on a crowd, the crossbow if there is one, else the Seed Shooter. */
 function weaponFor(view: View, enemy: Enemy, all: readonly Enemy[], me: Player): Weapon {
   const has = (weapon: Weapon) => gunOf(weapon, view) !== null && ammoFor(weapon, view.byproducts) > 0;
@@ -148,9 +156,10 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
   const all = enemiesOf(view);
   const staggered = nearest(me, all.filter((each) => (each.staggered ?? 0) > 0.3 && distance(each, me) < 6));
   if (staggered) return { key: `finish ${staggered.id}`, to: staggered, near: FINISH.reach - 0.5, act: (hands) => hands.key("KeyE", 80) };
-  const target = [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
+  const swung = swungAt(view, all, me);
+  const target = swung ?? [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
   if (!target) return null;
-  const weapon = weaponFor(view, target, all, me);
+  const weapon = swung ? "wobbler" : weaponFor(view, target, all, me);
   const range = flightDistance(weapon, distance(me, target), view) * 0.85;
   // A beetle slams whoever stands close for long, so it is fought from further off.
   const keep = target.kind === "beetle" ? BEETLE.slamReach + 1 : 0;
@@ -160,7 +169,8 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
     near: 0.8,
     act: async (hands, now) => {
       const still = find(now, target);
-      if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350, (later) => find(later, target));
+      // Going round what it swings at would carry a player out of reach of it.
+      if (still && (await hands.take(weapon, "weapon"))) await hands.fire(still, 350, weapon === "wobbler" ? undefined : (later) => find(later, target));
     },
   };
 }

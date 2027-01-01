@@ -5,8 +5,9 @@ import { reviveTime } from "../../shared/combat";
 import { canAfford, craftCost } from "../../shared/crafting";
 import { boardsOf, hasCropsFor } from "../../shared/kitchen";
 import { canBuyLand } from "../../shared/land";
+import { bodyIn } from "../../shared/skills";
 import type { View } from "../../shared/snapshot";
-import { type CropId, type DishId, distance, type Find, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
+import { type CropId, type DishId, distance, type Find, fullHp, type LandId, nearest, type Player, type Point, type Recipe } from "../../shared/state";
 import { wallToRepair } from "../../shared/structures";
 import { squareCenter, tileCenter } from "../../shared/field";
 import { BELL_SECONDS, CHOP_SECONDS, CLEARING, COMPOST, COMPOST_HEAP, FINDS, KITCHEN, KITCHEN_REACH, LAND, SIGN_REACH, WALL, WELL, WORKBENCH } from "../../shared/tuning";
@@ -56,14 +57,16 @@ export function isAtBoard(view: View, player: Player): boolean {
 }
 
 /** What it still takes to make the wall whole again. Each seed mends a bit of it. */
-function describeRepair({ structures, byproducts }: View, { repairing }: Player, id: number): Prompt {
-  const damage = WALL.hp - (structures.find((each) => each.id === id)?.hp ?? WALL.hp);
-  const seeds = Math.ceil(damage / WALL.repairHp);
+function describeRepair(view: View, { repairing }: Player, id: number): Prompt {
+  const { structures, byproducts } = view;
+  const { mend, repairSeconds } = bodyIn(view);
+  const wall = structures.find((each) => each.id === id);
+  const seeds = wall ? Math.ceil((fullHp(wall) - wall.hp) / mend) : 0;
   return {
     text: `Mend the wall for ${seeds} pumpkin ${seeds === 1 ? "seed" : "seeds"}`,
     hold: true,
     usable: true,
-    progress: (repairing?.seconds ?? 0) / WALL.repairSeconds,
+    progress: (repairing?.seconds ?? 0) / repairSeconds,
     left: byproducts.pumpkin,
   };
 }

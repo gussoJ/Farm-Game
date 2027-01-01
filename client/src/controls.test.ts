@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { squareAt, squareCenter } from "../../shared/field";
+import { squareAt, squareCenter, tileCenter } from "../../shared/field";
+import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_OUTFIT, type Player } from "../../shared/state";
-import { playerIn, testWorld } from "../../shared/testWorld";
-import { MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
+import { bareFarm, playerIn, testWorld } from "../../shared/testWorld";
+import { CROPS, MAX_MESSAGES_PER_SECOND, MORTAR, TICK_HZ, WELL, WORKBENCH } from "../../shared/tuning";
 import { createControls } from "./controls";
 import { fakeWindow } from "./testWindow";
 
@@ -99,6 +100,17 @@ describe("on the farm", () => {
     frame();
 
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "interact", down: true }));
+  });
+
+  test("the ripe crop pointed at comes before a nearer one as far off as Long arm reaches: 3 m, not 2.4", () => {
+    const [near, far] = [4, 5];
+    const tiles = bareFarm().tiles.map((tile, index) => (index === near || index === far ? { ...tile, crop: "carrot" as const, grown: CROPS.carrot.days } : tile));
+    const longArm = { ...EMPTY_TREE, ranks: { ...EMPTY_TREE.ranks, longArm: 4 } };
+    const { frame, point } = play({ x: tileCenter(far).x - 2.9, z: tileCenter(far).z }, { tiles });
+    point(tileCenter(far));
+
+    expect(frame().target).toEqual({ kind: "harvest", tile: near });
+    expect(frame(1000, { skills: [longArm, EMPTY_TREE] }).target).toEqual({ kind: "harvest", tile: far });
   });
 
   test("pressing 3 again moves on to the next weapon, and 4 takes out something to build", () => {
@@ -363,6 +375,36 @@ describe("on the farm", () => {
     expect(frame(1000, {}, { roll: 3 }).fired).toBe(false);
 
     expect(frame(1020).fired).toBe(true);
+  });
+
+  const loaded = { ...armed, byproducts: { carrot: 9, tomato: 0, pumpkin: 0, mushroom: 0 } };
+
+  test("with Tumble load a weapon still being loaded is ready when a perfect dodge ends, and says once that the dodge loaded it", () => {
+    const { controls, frame, click } = play({}, loaded);
+    const skills = [{ ...EMPTY_TREE, knacks: ["tumbleLoad"] as const }, EMPTY_TREE] as const;
+    controls.pick("crossbow");
+    click();
+    expect(frame(1000, { skills }).fired).toBe(true);
+
+    expect([1100, 1120].map((now) => frame(now, { skills }, { roll: 3, empowered: 1 }).loaded)).toEqual([true, false]);
+    vi.stubGlobal("performance", { now: () => 1130 });
+    click();
+    expect(frame(1140, { skills })).toMatchObject({ fired: true, loaded: false });
+  });
+
+  test("without it, in a dodge that nothing was dodged with, or thrown back by a spring stock, the weapon goes on waiting after a dodge", () => {
+    const { controls, frame, click } = play({}, loaded);
+    controls.pick("crossbow");
+    click();
+    expect(frame(1000).fired).toBe(true);
+    expect(frame(1100, {}, { roll: 3, empowered: 1 }).loaded).toBe(false);
+    const skills = [{ ...EMPTY_TREE, knacks: ["tumbleLoad"] as const }, EMPTY_TREE] as const;
+    expect(frame(1100, { skills }, { roll: 3 }).loaded).toBe(false);
+    expect(frame(1100, { skills }, { roll: 3, empowered: 1, thrown: true }).loaded).toBe(false);
+
+    vi.stubGlobal("performance", { now: () => 1130 });
+    click();
+    expect(frame(1140).fired).toBe(false);
   });
 
   test("a click waiting for a dodge to end is dropped by switching weapons, as the server drops it", () => {

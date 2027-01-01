@@ -4,6 +4,7 @@ import {
   CLOSE_NO_FARM,
   CLOSE_REPLACED,
   type ClientMessage,
+  KNOWS,
   type ServerMessage,
 } from "../../../shared/protocol";
 import { HEARTBEAT_MS, RECONNECT_MAX_MS, RECONNECT_MIN_MS, STABLE_CONNECTION_MS } from "../../../shared/tuning";
@@ -13,6 +14,8 @@ export type Status = "connecting" | "connected" | "full" | "idle" | "missing" | 
 export interface Identity {
   readonly token: string;
   readonly name: string;
+  /** The look the browser keeps. Left out, the seat's own. */
+  readonly look?: unknown;
 }
 
 interface Options {
@@ -72,7 +75,7 @@ export function connect({ code, identity, create, onMessage, onStatus, quietLimi
     joinedAt = Infinity;
     socket = new WebSocket(`${server}/parties/farm/${code}`);
     socket.addEventListener("open", () => {
-      send({ type: "join", ...identity, create });
+      send({ type: "join", ...identity, create, knows: KNOWS });
     }, { signal });
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(String(event.data)) as ServerMessage;

@@ -19,6 +19,20 @@ test("your own actions are at full volume wherever they land", () => {
   expect(first({ type: "empty", slot: 0 }).gain).toBe(1);
 });
 
+test("a hit that Last stand took the edge off is a hit, and then the shimmer of a perfect dodge", () => {
+  const hurt = { type: "hurt", slot: 0, by: 4, damage: 55, angle: 0, x: 0, z: 0 } as const;
+
+  expect(names(hurt)).toEqual(["hurt"]);
+  expect(names({ ...hurt, stood: true })).toEqual(["hurt", "perfectDodge"]);
+});
+
+test("a shoulder in a slug's side is a soft thump and no hit", () => {
+  const shove = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 0, poise: 6, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  expect(names(shove)).toEqual(["composted"]);
+  expect(names({ ...shove, damage: 8 })).toEqual(["hit"]);
+});
+
 test("the partner's actions come from where the partner is, and never match your own", () => {
   const far = first({ type: "empty", slot: 1 });
   const close = first({ type: "empty", slot: 1 }, { ...ears, partner: ears.self });
@@ -78,6 +92,48 @@ test("every weapon, and every kind of enemy, sounds like itself", () => {
   expect((["slug", "crow"] as const).map((enemy) => first({ ...hit, enemy }).name)).toEqual(["hit", "crowHit"]);
   expect(first({ ...hit, type: "killed", enemy: "crow" }).name).toBe("crowKilled");
   expect([first({ ...hit, enemy: "slug", weak: true }).name, first({ ...hit, enemy: "slug", armored: true }).name]).toEqual(["weakHit", "clink"]);
+});
+
+describe("the Pink Wobbler", () => {
+  const swung = { type: "swung", slot: 0, x: 0, z: 0, angle: 0 } as const;
+  const hit = { type: "hit", id: 1, enemy: "slug", slot: 0, damage: 10, poise: 6, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  test("whooshes when it is swung, and nothing is loaded after", () => {
+    expect(cuesFor(swung, ears, 0.45).map(({ name }) => name)).toEqual(["swung"]);
+  });
+
+  test("squeaks on top of every hit and kill by whoever holds it, and of nobody else's", () => {
+    const holding = { ...ears, toys: [0] as const };
+
+    expect(cuesFor(hit, holding).map(({ name }) => name)).toEqual(["hit", "squeak"]);
+    expect(cuesFor({ ...hit, type: "killed" }, holding).map(({ name }) => name)).toEqual(["killed", "squeak"]);
+    expect(cuesFor({ ...hit, slot: 1 }, holding).map(({ name }) => name)).toEqual(["hit"]);
+    expect(cuesFor({ ...hit, slot: null }, holding).map(({ name }) => name)).toEqual(["hit"]);
+    expect(names(hit)).toEqual(["hit"]);
+  });
+
+  test("is heard falling from anywhere on the farm, by both players", () => {
+    const far = { ...ears, self: { x: -12, z: 12 } };
+
+    expect(first({ type: "rareDropped", drop: "wobbler", x: 12, z: -12 }, far)).toMatchObject({ name: "rareDropped", gain: 1 });
+    expect(first({ type: "rareFound", slot: 1, drop: "wobbler", level: 1, left: false, x: 12, z: -12 }, far)).toMatchObject({ name: "rareFound", gain: 1 });
+  });
+
+  test("a crate squawks as it falls, so nobody takes it for the weapon, and is heard as far", () => {
+    const far = { ...ears, self: { x: -12, z: 12 } };
+
+    expect(first({ type: "rareDropped", drop: "ribbonCrate", x: 12, z: -12 }, far)).toMatchObject({ name: "crateDropped", gain: 1 });
+  });
+});
+
+test("a whoopee cushion is heard on top of its wearer's dodge, and a partner's from where they are", () => {
+  const dodge = { type: "rolled", slot: 1 } as const;
+  const [roll, cushion] = cuesFor(dodge, { ...ears, cushion: true });
+
+  expect([roll?.name, cushion?.name]).toEqual(["rolled", "whoopee"]);
+  expect(cushion?.gain).toBeLessThan(0.5);
+  expect(cushion?.pan).toBeGreaterThan(0.3);
+  expect(names(dodge)).toEqual(["rolled"]);
 });
 
 test("a ping is never faint, and one about danger sounds different", () => {
@@ -149,6 +205,11 @@ test("fine crops sparkle, and each surprise has its own sound", () => {
   expect(names(picked(0, { surprise: "twin" }))).toEqual(["harvested", "pickTwin"]);
   expect(names(picked(0, { surprise: "giant" }))).toEqual(["harvested", "pickGiant"]);
   expect(names(picked(0, { surprise: "golden", quality: "golden" }))).toEqual(["harvested", "pickGolden"]);
+});
+
+test("a tile that Green thumb makes grow sparkles over the pour, and no other watered tile does", () => {
+  expect(names({ type: "watered", slot: 0, tile: 4, grew: true })).toEqual(["watered", "pickFine"]);
+  expect(names({ type: "watered", slot: 0, tile: 5 })).toEqual(["watered"]);
 });
 
 test("each find sounds like what it is", () => {

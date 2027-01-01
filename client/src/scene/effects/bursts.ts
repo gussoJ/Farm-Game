@@ -74,6 +74,8 @@ export const PUFFS = {
   wisp: { colors: [between(PALETTE.slate, PALETTE.cream, 0.55), between(PALETTE.slate, PALETTE.cream, 0.8)], count: 1, from: 0.04, out: 0.3, up: 1.2, size: 0.17, life: 0.75, gravity: -0.8, kind: "puff" },
   steam: { colors: tint(PALETTE.cream), count: 6, from: 0.18, out: 0.5, up: 1.4, size: 0.2, life: 0.8, gravity: -0.6, kind: "puff" },
   seedSmoke: { colors: tint(PALETTE.cream, PALETTE.gold), count: 9, from: 0.1, out: 1.2, up: 0.5, size: 0.2, life: 0.45, gravity: -0.5, kind: "puff" },
+  /** A heavy step under a mortar that no longer slows its farmer. */
+  tread: { colors: [between(PALETTE.soil, PALETTE.cream, 0.4)], count: 4, from: 0.2, out: 1.1, up: 0.35, size: 0.16, life: 0.4, gravity: -0.3, kind: "puff" },
   shockwave: { colors: [between(PALETTE.soil, PALETTE.cream, 0.3)], count: 18, from: 0.4, out: 4.2, up: 0.3, size: 0.28, life: 0.5, gravity: -0.3, kind: "puff" },
   /** Off the compost heap, now and then: warm, slow and small. */
   heap: { colors: [between(PALETTE.cream, PALETTE.soil, 0.2)], count: 2, from: 0.3, out: 0.2, up: 0.7, size: 0.16, life: 1.3, gravity: -0.4, kind: "puff" },
@@ -94,6 +96,10 @@ export const GLOWING = {
   twinkle: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.1, out: 0.9, up: 1.3, size: 0.045, life: 0.35, gravity: 2, kind: "streak" },
   ready: { colors: glow(PALETTE.gold, PALETTE.cream), count: 14, from: 0.25, out: 1.4, up: 3, size: 0.05, life: 0.6, gravity: 5, kind: "streak" },
   dodge: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.25, out: 0.25, up: 0.4, size: 0.07, life: 0.22, gravity: 0, kind: "streak" },
+  /** The same streaks in the gold of a doubled shot, behind a dodge that the shot paid for. */
+  flow: { colors: glow(PALETTE.gold, PALETTE.carrot, PALETTE.gold), count: 3, from: 0.3, out: 0.25, up: 0.4, size: 0.1, life: 0.32, gravity: 0, kind: "streak" },
+  /** Rising round someone just helped up, for as long as nothing can hurt them. */
+  guarded: { colors: glow(PALETTE.cream, PALETTE.blue), count: 2, from: 0.75, out: 0.1, up: 1.9, size: 0.06, life: 0.55, gravity: 0, kind: "streak" },
   /** Off something lying on the farm, so it is seen from afar. */
   glint: { colors: glow(PALETTE.cream, PALETTE.gold), count: 4, from: 0.08, out: 0.5, up: 1.5, size: 0.075, life: 0.5, gravity: 1.5, kind: "streak" },
   /** Off a golden crop, now and then: a few slow motes that rise and fade. */
@@ -104,6 +110,9 @@ export const GLOWING = {
   clink: { colors: glow(PALETTE.cream, PALETTE.cream, PALETTE.gold), count: 9, from: 0.05, out: 3.6, up: 2.6, size: 0.035, life: 0.16, gravity: 9, kind: "streak" },
   weak: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.cream, PALETTE.carrot), count: 22, from: 0.2, out: 4, up: 3.4, size: 0.06, life: 0.38, gravity: 5, kind: "streak" },
   halo: { colors: glow(PALETTE.cream, PALETTE.blue, PALETTE.cream), count: 30, from: 0, out: 6.5, up: 0, size: 0.07, life: 0.26, gravity: 0, kind: "streak" },
+  /** The same ring in red, when Last stand keeps someone on their feet. */
+  // Hardly brighter than the palette's red: any more of it turns orange.
+  stood: { colors: tint(PALETTE.red, PALETTE.red).map((color) => color.multiplyScalar(1.15)), count: 40, from: 0.1, out: 6, up: 0, size: 0.11, life: 0.4, gravity: 0, kind: "streak" },
   charged: { colors: glow(PALETTE.gold, PALETTE.cream), count: 1, from: 0.08, out: 0.3, up: 0.5, size: 0.05, life: 0.18, gravity: 0, kind: "streak" },
   stars: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.4, out: 0.6, up: 1.2, size: 0.07, life: 0.6, gravity: 1, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;

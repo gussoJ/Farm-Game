@@ -1,12 +1,14 @@
 // What players do in the field besides picking and watering: sowing seeds and compost, the compost heap,
 // pulling up defensive plants, and the things that lie about by day.
 import { isReady } from "./field";
-import { ripeInReach, startPicking } from "./harvest";
+import { reachesTile, ripeInReach, startPicking } from "./harvest";
 import { isSowable, overgrownInReach, startClearing } from "./land";
+import { isDrop, isDropKind } from "./rare";
+import { bodyIn } from "./skills";
 import { cleared, ripen } from "./soil";
-import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Sowable, type Structure, type Tile, type World } from "./state";
-import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, PLAYER_MAX_HP, SOIL, TILE_REACH } from "./tuning";
-import { squareCenter, tileCenter } from "./world";
+import { type CropId, distance, type Farm, fullHp, type GameEvent, nearest, type Player, type SeedId, type Slot, type Sowable, type Structure, type Tile, type World } from "./state";
+import { BUILD_REACH, COMPOST, COMPOST_HEAP, CROPS, DEFENSES, FINDS, SKILLS, SOIL } from "./tuning";
+import { squareCenter } from "./world";
 
 /** What E does in the field, after helping a partner, the kitchen, the well and the bell. */
 export type FarmInteraction =
@@ -19,10 +21,6 @@ export type FarmInteraction =
 
 const isCrop = (seed: SeedId): seed is CropId => seed in CROPS;
 
-function tileInReach(player: Player, tile: number): boolean {
-  return distance(player, tileCenter(tile)) <= TILE_REACH;
-}
-
 function changeTile(farm: Farm, index: number, tile: Tile): Farm {
   return { ...farm, tiles: farm.tiles.map((each, at) => (at === index ? tile : each)) };
 }
@@ -30,7 +28,7 @@ function changeTile(farm: Farm, index: number, tile: Tile): Farm {
 /** Seeds or compost on a tile. Seeds need a bare tile; compost goes on any tile once a day. */
 export function sow(world: World, player: Player, index: number, what: Sowable): World {
   const tile = world.farm.tiles[index];
-  if (!tile || !tileInReach(player, index)) return world;
+  if (!tile || !reachesTile(world.farm, player, index)) return world;
   if (what === "compost") return feed(world, player, index, tile);
   const { farm } = world;
   // Mushrooms grow only in the woodland's beds, which tend themselves.
@@ -45,25 +43,35 @@ export function sow(world: World, player: Player, index: number, what: Sowable):
   };
 }
 
-/** Compost: richer soil, and half a day's growth for whatever is there. A crop it ripens is judged at once. */
+/** Whatever is on `tile` grows `days` at once, as far as it can. A crop that ripens is judged now. */
+function growNow(farm: Farm, index: number, tile: Tile, days: number): Farm {
+  const most = tile.crop ? CROPS[tile.crop].days : tile.guard ? DEFENSES[tile.guard.kind].days : 0;
+  const grown: Tile = { ...tile, grown: Math.min(most, tile.grown + days) };
+  const later = changeTile(farm, index, grown);
+  if (isReady(tile) || !isReady(grown)) return later;
+  const [judged, random] = ripen(later.tiles, index, farm.random, farm.fitted.field === "beehives");
+  return { ...changeTile(farm, index, judged), random };
+}
+
+/** Compost: richer soil, and half a day's growth for whatever is there. */
 function feed(world: World, player: Player, index: number, tile: Tile): World {
   const { farm } = world;
   if (farm.compost === 0 || tile.composted) return world;
-  const most = tile.crop ? CROPS[tile.crop].days : tile.guard ? DEFENSES[tile.guard.kind].days : 0;
-  const fed: Tile = {
-    ...tile,
-    soil: Math.min(SOIL.most, tile.soil + SOIL.compost),
-    grown: Math.min(most, tile.grown + COMPOST.growth),
-    composted: true,
-  };
-  const ripened = !isReady(tile) && isReady(fed);
-  const tiles = farm.tiles.map((each, at) => (at === index ? fed : each));
-  const [judged, random] = ripened ? ripen(tiles, index, farm.random, farm.fitted.field === "beehives") : [fed, farm.random];
+  const fed: Tile = { ...tile, soil: Math.min(SOIL.most, tile.soil + SOIL.compost), composted: true };
   return {
     ...world,
-    farm: { ...changeTile(farm, index, judged), compost: farm.compost - 1, random },
+    farm: { ...growNow(farm, index, fed, COMPOST.growth), compost: farm.compost - 1 },
     events: [...world.events, { type: "fed", slot: player.slot, tile: index }],
   };
+}
+
+/** Green thumb: once a day, the first tile this player waters grows a whole day at once. The very same farm if there is none left today. */
+export function greenThumb(farm: Farm, slot: Slot, index: number): Farm {
+  const tile = farm.tiles[index];
+  const used = farm.report.greenThumbs ?? [];
+  const isLeft = bodyIn(farm).knacks.greenThumb && used.filter((each) => each === slot).length < SKILLS.knacks.greenThumb.tiles;
+  if (!tile || !isLeft) return farm;
+  return { ...growNow(farm, index, tile, 1), report: { ...farm.report, greenThumbs: [...used, slot] } };
 }
 
 /** The kind of tops, vines or seeds there are most of, if enough for one compost. */
@@ -99,10 +107,10 @@ function uproot(world: World, player: Player, index: number): World {
 function take(world: World, player: Player, id: number): World {
   const { farm } = world;
   const find = farm.finds.find((each) => each.id === id);
-  if (!find) return world;
+  if (!find || isDropKind(find.kind)) return world;
   const finds = farm.finds.filter((each) => each !== find);
   const event: GameEvent = { type: "found", slot: player.slot, kind: find.kind, x: find.x, z: find.z };
-  const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(PLAYER_MAX_HP, each.hp + FINDS.heal) } : each));
+  const healed = world.players.map((each) => (each.slot === player.slot ? { ...each, hp: Math.min(bodyIn(farm).hp, each.hp + FINDS.heal) } : each));
   const seeds = { ...farm.seeds, [find.crop]: farm.seeds[find.crop] + FINDS.crateSeeds };
   const changes: Partial<Farm> = find.kind === "branch" ? { branches: farm.branches + 1 } : find.kind === "crate" ? { seeds } : {};
   return {
@@ -134,13 +142,13 @@ function damagedWallInReach({ structures }: Farm, player: Player): Structure | n
 /** What E would do in the field. A find underfoot first, then the heap, a ripe crop, a defensive plant pointed at, a wall to mend with a branch. */
 export function farmInteraction(world: World, player: Player, pointed: number | null): FarmInteraction | null {
   const { farm } = world;
-  const find = nearest(player, farm.finds.filter((each) => distance(player, each) <= FINDS.reach));
+  const find = nearest(player, farm.finds.filter((each) => !isDrop(each) && distance(player, each) <= FINDS.reach));
   if (find) return { kind: "find", id: find.id };
   if (distance(player, COMPOST_HEAP) <= COMPOST.reach && mostPlentiful(farm)) return { kind: "compost" };
   const ripe = ripeInReach(world, player, pointed);
   if (ripe !== null) return { kind: "harvest", tile: ripe };
   const guarded = pointed === null ? undefined : farm.tiles[pointed];
-  if (pointed !== null && guarded?.guard && tileInReach(player, pointed)) return { kind: "uproot", tile: pointed };
+  if (pointed !== null && guarded?.guard && reachesTile(farm, player, pointed)) return { kind: "uproot", tile: pointed };
   const overgrown = overgrownInReach(world, player, pointed);
   if (overgrown !== null) return { kind: "clear", tile: overgrown };
   const wall = farm.branches > 0 && farm.phase !== "morning" ? damagedWallInReach(farm, player) : null;

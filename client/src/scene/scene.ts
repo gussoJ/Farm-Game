@@ -1,7 +1,10 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
-import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type Weapon, type Worn } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, SLUG, TURRET } from "../../../shared/tuning";
+import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
+import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ, TURRET } from "../../../shared/tuning";
+import { isDrop } from "../../../shared/rare";
+import { EMPTY_TREE } from "../../../shared/skills";
 import { takings } from "../../../shared/stealing";
 import { solidsOf } from "../../../shared/structures";
 import { spread } from "../../../shared/weapons";
@@ -20,6 +23,7 @@ import { createCrows, type CrowState } from "./crows";
 import { createDecals, puddle } from "./decals";
 import { createEffects } from "./effects/effects";
 import { createPain } from "./effects/feel";
+import { liftOver, type Mover } from "./effects/knacks";
 import { createFarmer, type Farmer, type FarmerState } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
@@ -27,12 +31,15 @@ import { createStep, spotAtBoard, spotBeside } from "./gait";
 import { createFarm4, type Marked } from "./farm4";
 import { createGarden } from "./garden";
 import { createGates } from "./gates";
+import { createGlass } from "./glass";
 import { createGlow, type Outlined } from "./glow";
 import { createGround } from "./ground";
 import { createKitchen } from "./kitchen";
+import { createLying } from "./lying";
 import { createOmens } from "./omens";
 import { createOwnMark } from "./ownMark";
 import { createPings } from "./pings";
+import { createPortrait, type Sitter } from "./portrait";
 import { createRoad } from "./road";
 import { createScenery } from "./scenery";
 import { createShots } from "./shots";
@@ -40,18 +47,19 @@ import { createSlugs, type SlugState } from "./slugs";
 import { createStage } from "./stage";
 import { createStunned, stunnedOf } from "./stunned";
 import { createStructures } from "./structures";
+import { createSwooshes } from "./swoosh";
 import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
 import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
-import type { KickedUp } from "./farmer";
 import { createVan, timeOfDay, type VanTimes } from "./van";
 import { createWorkbench, isBenchWeapon } from "./workbench";
 
 export interface Actor extends Omit<FarmerState, "helping"> {
   readonly slot: Slot;
+  readonly look: Look;
   readonly hp: number;
   /** How far along being helped up is, from 0 to 1. */
   readonly revive: number;
@@ -62,6 +70,9 @@ export interface Actor extends Omit<FarmerState, "helping"> {
   readonly safe: boolean;
   /** The boots and belt this player wears. Missing means none. */
   readonly worn?: Worn;
+  /** The knacks this player's seat has, and whether the doubled shot of a perfect dodge is in hand. */
+  readonly knacks?: Mover["knacks"];
+  readonly empowered?: boolean;
 }
 
 /**
@@ -118,6 +129,8 @@ export interface Frame {
 
 /** Seconds between swings at the weeds of a tile being cleared. */
 const SWING_SECONDS = 0.42;
+/** Seconds from the start of a dodge that loads the weapon until it glints: the dodge, and the moment the hands take to come back to it. */
+const GLINT_WAIT = ROLL.ticks / TICK_HZ + 0.25;
 
 /** Slugs slowed while on a glue trap are stuck in it. */
 function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[]): readonly SlugState[] {
@@ -147,7 +160,7 @@ const RICOCHET_HEIGHT = 0.6;
 /** How hard a hit looks, from its damage: a seed is a tap, a bolt a shove, a mortar burst a blow. */
 const hitStrength = (damage: number): number => Math.min(1.2, Math.max(0.25, damage / 22));
 /** The blunderbuss's fan of seeds is drawn by `blunderbuss`; one of its shots that comes here is a slug shot's ball. */
-const SHOTS: Readonly<Record<Weapon, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
+const SHOTS: Readonly<Record<WeaponHolder, ShotLook>> = { shooter: "seed", crossbow: "bolt", mortar: "tomato", blunderbuss: "slug" };
 
 /** A farm in full swing, for the title screen. */
 const SHOW_TILES: readonly Tile[] = Array.from({ length: FIELD_COLUMNS * FIELD_ROWS }, (_, index) => ({
@@ -161,6 +174,8 @@ const SHOW_STOVES = COLD_STOVES;
 const TITLE_WORK = {
   idle: { tool: "can", downed: false, carrying: null, chopping: null, helping: null, bigCan: false, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0 }, emptyHanded: false, rolling: false },
   waterer: { x: -1.6, z: 0.9, angle: Math.PI },
+  /** From the waterer to where the title is seen from. */
+  toCamera: 0.85,
   carrier: { tool: "seeds", carrying: { dish: "soup", cooked: true } },
   from: { x: 0.6, z: -3.2 },
   to: { x: 4.4, z: -8.6 },
@@ -206,20 +221,25 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const glow = createGlow();
   const shadows = createBlobShadows();
   const pings = createPings();
+  const portrait = createPortrait(models);
   const preview = createBuildPreview(models);
   const aimMark = createAimMark();
   const ownMark = createOwnMark();
+  const glass = createGlass(models);
   const telegraphs = createTelegraphs();
   const stunned = createStunned();
   const cropRings = createCropRings((at) => {
     effects.popped(at);
   });
-  const scuff = (spot: Point, kind: KickedUp) => {
-    effects.scuff(spot, kind);
-  };
-  const farmers: Readonly<Record<Slot, Farmer>> = { 0: createFarmer(models.farmer, 0, scuff), 1: createFarmer(models.farmer, 1, scuff) };
-  const people = PLAYER_SLOTS.map((slot) => ({ slot, farmer: farmers[slot], feels: createPain(), step: createStep() }));
+  const farmerIn = (slot: Slot, look: Look): Farmer =>
+    createFarmer(models.farmerOf(look), (spot, kind) => {
+      effects.scuff(spot, kind, effects.knacks.isFlowing(slot));
+    });
+  const farmers: Record<Slot, Farmer> = { 0: farmerIn(0, DEFAULT_LOOKS[0]), 1: farmerIn(1, DEFAULT_LOOKS[1]) };
+  const people = PLAYER_SLOTS.map((slot) => ({ slot, feels: createPain(), step: createStep() }));
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const lying = createLying();
+  const swooshes = createSwooshes((slot) => farmers[slot].root.position);
   const hands = (slot: Slot, target: Vector3) => target.copy(farmers[slot].hands.at());
   const muzzle = (slot: Slot, target: Vector3) => farmers[slot].muzzle(target);
   const effects = createEffects({
@@ -247,6 +267,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   });
   /** Seconds until each farmer clearing a tile swings again. */
   const swings: Record<Slot, number> = { 0: 0, 1: 0 };
+  /** Seconds until each farmer's weapon glints. 0 or less: nothing to come. */
+  const glints: Record<Slot, number> = { 0: 0, 1: 0 };
   const workbench = createWorkbench(models, { hands, onTaken: effects.twinkle });
   const barrel = new Vector3();
   const pests: (Point & { readonly eating: boolean })[] = [];
@@ -267,14 +289,30 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   showLand(HOME_ONLY, true);
 
   let lastActors: readonly Actor[] = [];
+  /** What shapes this player's own farmer, as last drawn on a farm. The mirror and the title have no farm to ask. */
+  let ownSkills: Farm["skills"] | undefined;
   let lastFitted: Farm["fitted"] | undefined;
   let lastPhase: Phase | null = null;
 
   stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
-  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh);
-  for (const { farmer } of people) {
-    farmer.root.visible = false;
+  stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
+  for (const { root } of Object.values(farmers)) {
+    root.visible = false;
+    stage.add(root);
+  }
+  const worn: Record<Slot, Look> = { ...DEFAULT_LOOKS };
+  /** Puts other clothes, or another body, on a farmer, who stays where they are. Costs a few milliseconds, so only when the look changed. */
+  function wear(slot: Slot, wanted: Look): void {
+    const look = models.wearable(wanted);
+    if (look === worn[slot] || String(look) === String(worn[slot])) return;
+    worn[slot] = look;
+    const before = farmers[slot];
+    const farmer = farmerIn(slot, look);
+    farmer.root.visible = before.root.visible;
+    farmer.root.position.copy(before.root.position);
+    before.dispose();
     stage.add(farmer.root);
+    farmers[slot] = farmer;
   }
   const suggested = stage.suggestedQuality();
   if (suggested) settings.suggest({ quality: suggested });
@@ -285,12 +323,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   stage.prepare();
 
   /** What was hit flinches, or dies. */
-  function strike({ type, enemy, id, angle, damage }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
+  function strike({ type, enemy, id, angle, damage, to }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
     // Beetles and spitters have pictures of their own, through reactPhase2.
     if (enemy === "beetle" || enemy === "spitter") return;
     const kind = enemy === "slug" ? slugs : crows;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
-    else kind.kill(id, angle);
+    else kind.kill(id, angle, to);
   }
 
   /** What the farmers, the pests and the things that were built do about an event. Effects come on top. */
@@ -303,6 +341,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         effects.combat.fired(event.slot);
         if (event.weapon === "shooter") farmers[event.slot].gesture("Gun_Shoot");
         farmers[event.slot].kick(event.weapon);
+        break;
+      case "swung":
+        effects.combat.fired(event.slot);
+        farmers[event.slot].kick("wobbler");
+        swooshes.show(event.slot, event.angle, farmers[event.slot].swungFrom());
         break;
       case "hit":
       case "killed":
@@ -352,6 +395,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "revived":
         farmers[event.slot].cheer();
+        effects.knacks.revived(event.slot);
+        break;
+      case "hurt":
+        if (event.stood) effects.combat.stood(() => farmers[event.slot].root.position, event.slot === self);
         break;
       case "planted":
         bonds.planted(event.tile);
@@ -376,10 +423,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
 
   /** On the title screen: one farmer waters a plot, the other carries soup to the kitchen and back. */
-  function showFarmersAtWork(now: number, seconds: number): void {
+  function showFarmersAtWork(now: number, seconds: number, isChoosing: boolean): void {
     const walked = (Math.sin(now / TITLE_WORK.walkMs) + 1) / 2;
     const shown = [
-      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z },
+      { ...TITLE_WORK.waterer, x: TITLE_WORK.waterer.x, z: TITLE_WORK.waterer.z, ...(isChoosing && { angle: TITLE_WORK.toCamera }), skills: ownSkills },
       { ...TITLE_WORK.carrier, x: TITLE_WORK.from.x + (TITLE_WORK.to.x - TITLE_WORK.from.x) * walked, z: TITLE_WORK.from.z + (TITLE_WORK.to.z - TITLE_WORK.from.z) * walked, angle: Math.cos(now / TITLE_WORK.walkMs) > 0 ? TITLE_WORK.toward : TITLE_WORK.toward + Math.PI },
     ];
     shown.forEach((state, index) => {
@@ -387,7 +434,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       farmers[slot].root.visible = true;
       farmers[slot].update({ ...TITLE_WORK.idle, ...state }, () => hands(slot, new Vector3()), seconds);
     });
-    if (Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
+    if (!isChoosing && Math.floor(now / TITLE_WORK.waterMs) !== Math.floor((now - seconds * 1000) / TITLE_WORK.waterMs)) farmers[0].gesture("Interact");
   }
 
   /** Sends off the picture of a shot. */
@@ -413,7 +460,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         bars.hit(event.enemy, event.id);
         break;
       case "felled":
-        brutes.kill(event.enemy, event.id, event.angle, event.finished);
+        brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
         break;
       case "finish":
         farmers[event.slot].finish();
@@ -424,7 +471,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "ricochet": {
         const angle = Math.atan2(event.to.z - event.from.z, event.to.x - event.from.x);
         barrel.set(event.from.x, RICOCHET_HEIGHT, event.from.z);
-        shots.add("bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
+        shots.add(event.seed ? "seed" : "bolt", null, { ...event.from, angle }, Math.hypot(event.to.x - event.from.x, event.to.z - event.from.z), barrel);
         break;
       }
       default:
@@ -497,6 +544,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     farmers[slot].gesture("Interact");
   }
 
+  /** The glint of a weapon that a dodge loaded, when its time has come. */
+  function glint(slot: Slot, seconds: number): void {
+    if (glints[slot] <= 0) return;
+    glints[slot] -= seconds;
+    if (glints[slot] > 0) return;
+    muzzle(slot, barrel);
+    effects.loaded(barrel);
+  }
+
   /** Where a slug or crow is drawn right now. */
   const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
 
@@ -530,9 +586,25 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     },
     screenAt: stage.screenAt,
 
+    /** Draws a farmer's picture on the skill page, in the clothes they have on. Before the farm's own frame, as for `drawInto`. */
+    drawPortrait(into: HTMLCanvasElement, sitter: Sitter, seconds: number): void {
+      // Just opened, its page may not have been laid out yet.
+      if (into.width === 0 || into.height === 0) return;
+      portrait.update(sitter, worn[sitter.slot], into.width / into.height, seconds);
+      stage.drawInto(into, portrait.scene, portrait.eye);
+    },
+
+    /** Draws the farmer in the mirror into its glass, in this player's own body. Before the farm's own frame, which goes over the corner this one is drawn in. */
+    drawGlass(into: HTMLCanvasElement, look: Look, seconds: number): void {
+      // Just opened, its page may not have been laid out yet.
+      if (into.width === 0 || into.height === 0) return;
+      glass.update({ look, tree: ownSkills?.[0] ?? EMPTY_TREE }, into.width / into.height, calm.matches, seconds);
+      stage.drawInto(into, glass.scene, glass.eye);
+    },
+
     /** Clears away the farm that was just left, so the title has the stage to itself. */
     enterTitle(): void {
-      for (const { farmer } of people) farmer.root.visible = false;
+      for (const { root } of Object.values(farmers)) root.visible = false;
       for (const pest of [slugs, crows]) {
         // Whoever is still here leaves first, and then is gone.
         pest.update([], CLEAR_SECONDS);
@@ -550,7 +622,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(CLEAR_SECONDS, []);
       slime.update(CLEAR_SECONDS);
       effects.wipe();
-      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings, stunned]) part.reset();
+      for (const part of [structures, preview, pings, workbench, aimMark, ownMark, farm4, cropRings, stunned, lying, swooshes]) part.reset();
       shadows.clear();
       showLand(HOME_ONLY, true);
       stage.enterTitle();
@@ -576,6 +648,10 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
     reactPhase2,
     blunderbuss,
+    /** Tumble load: the dodge that just began loads the weapon, whose barrel glints once it is back in the hands. */
+    loaded(slot: Slot): void {
+      glints[slot] = GLINT_WAIT;
+    },
 
     render(frame: Frame): void {
       const { seconds, phase, secondsLeft, stoves, crate } = frame;
@@ -584,14 +660,17 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       showLand(land, landDrawn === "");
       const actors: Actor[] = [];
       ({ self } = frame);
+      ownSkills = frame.actors.find(({ slot }) => slot === self)?.skills;
       for (const impact of frame.impacts) {
         // A seed stopped by something in its way ends there by itself; stopping another would take the wrong one.
         if (impact.id !== null) shots.stop(self, impact);
         effects.scuff(impact, "scuff");
       }
       kitchen.begin(seconds);
-      for (const { slot, farmer, feels, step } of people) {
+      for (const { slot, feels, step } of people) {
         const known = frame.actors.find((each) => each.slot === slot);
+        if (known) wear(slot, known.look);
+        const farmer = farmers[slot];
         if (known && !farmer.root.visible) {
           farmer.reset();
           step.reset();
@@ -600,7 +679,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         if (!known) continue;
         const helping = helpedBy(known, frame.actors);
         const spot = known.chopping ? spotAtBoard(known) : helping && spotBeside(known, helping);
-        const actor = { ...known, ...step.update(known, spot, seconds) };
+        const actor = { ...known, ...step.update(known, spot, seconds), lift: liftOver(known, frame.structures) };
         actors.push(actor);
         farmer.update({ ...actor, helping }, (cooked) => sourceOf(actor, cooked), seconds);
         farmer.hands.draw(kitchen.items);
@@ -611,6 +690,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
           effects.smoulder(barrel, smoke, seconds);
         }
         swing(slot, frame.clearing ?? [], seconds);
+        glint(slot, seconds);
         const fine = known.carrying?.bonus ?? 0;
         if (fine > 0) effects.fine(hands(slot, barrel), fine, seconds);
         if (!feels(actor.hp, seconds)) continue;
@@ -632,11 +712,14 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
       garden.update({ ...grown, finds: frame.finds ?? [], compost: frame.compost ?? 0, enemies: frame.slugs }, seconds);
+      lying.update(kitchen.items, (frame.finds ?? []).filter(isDrop), seconds, calm.matches);
+      swooshes.update(seconds);
       field.update(frame.tiles, frame.highlight, seconds, land);
       stoves.forEach((pot, index) => {
         const stove = KITCHEN.stoves[index];
         if (pot?.bonus && stove) effects.fine(barrel.set(stove.x, 1.3, stove.z), pot.bonus, seconds);
       });
+      effects.knacks.update(actors, frame.structures, seconds);
       const passed = effects.update({ seconds, actors, pests });
       aloft.update(passed);
       slugs.update(stuckIn(frame.slugs, frame.structures), passed);
@@ -690,7 +773,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },
 
-    renderTitle(now: number, seconds: number): void {
+    /** `looks` are the player's own and their partner's to be. While a look is chosen, the farmer who wears it turns to be looked at. */
+    renderTitle(now: number, seconds: number, looks: Readonly<Record<Slot, Look>>, isChoosing: boolean): void {
       // Nothing has put a shadow patch yet on the first title, and an empty patch list draws them all at the farm's middle.
       shadows.clear();
       field.update(SHOW_TILES, null, seconds);
@@ -700,7 +784,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       kitchen.update({ stoves: SHOW_STOVES, crate: NO_DISHES, chopping: null, vanIsThere: false, isQuick: false, lamps: 0, handsNear: () => null }, seconds);
       van.update(timeOfDay("morning", 0), seconds);
       gates.update(false, 0, seconds);
-      showFarmersAtWork(now, seconds);
+      for (const slot of PLAYER_SLOTS) wear(slot, looks[slot]);
+      showFarmersAtWork(now, seconds, isChoosing);
       glow.update(null, seconds);
       // Lets whatever was still flying when a farm was left come down.
       effects.update({ seconds, actors: [], pests: [] });

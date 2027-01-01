@@ -2,7 +2,7 @@ import { along, knockedTo } from "./enemies";
 import { tileAt } from "./field";
 import { become } from "./slugs";
 import { type Beetle, type Crow, distance, type EnemyKind, type Farm, type GameEvent, type Gun, mapChanged, type Patch, type Player, type Point, type Slot, type Slug, type Spitter, type Spot } from "./state";
-import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
+import { BEETLE, BLUEPRINT_EFFECTS, CROW, ELITE_REWARD, FINISH, KNOCKBACK, POISE, PULP_SLOW, SKILLS, SLUG, STEALING, TARGET_SHOT_SECONDS, WEAK_DAMAGE } from "./tuning";
 import { gainMaterial } from "./workshop";
 import { afflict, isBleeding, markShare, type Wounded } from "./wounds";
 
@@ -12,6 +12,8 @@ export interface Blow {
   readonly angle: number;
   readonly slot: Slot | null;
   readonly from?: Point;
+  /** Meters from where its shooter stood to where they see the enemy. Left out: nobody shot it. */
+  readonly away?: number;
   /** A sticky shell bursting on the enemy that carries it: it has no side to come from, and no armor in its way. */
   readonly inside?: boolean;
   /** Meters it shoves, where its place in a burst or a blast decides. Left out: by its gun. */
@@ -23,6 +25,7 @@ interface Poised extends Point, Wounded {
   readonly hp: number;
   readonly act: string;
   readonly angle: number;
+  readonly slowed: number;
   readonly poise?: number;
   readonly staggered?: number;
   readonly sinceHit?: number;
@@ -53,7 +56,7 @@ const SPOTS: { readonly [Kind in EnemyKind]: (enemy: Poised, angle: number) => S
 };
 
 /** How much of a blow gets through where it lands. */
-const shareAt = (spot: Spot, gun: Gun): number => (spot === "weak" ? WEAK_DAMAGE : spot === "armor" ? (gun.armored ?? 1) : 1);
+const shareAt = (spot: Spot, gun: Gun): number => (spot === "weak" ? (gun.weak ?? WEAK_DAMAGE) :spot === "armor" ? (gun.armored ?? 1) : 1);
 
 interface Weighed {
   readonly damage: number;
@@ -68,14 +71,21 @@ function spotOf(kind: EnemyKind, enemy: Poised, { gun, angle, inside }: Blow): S
   return spot === "armor" && (gun.armored ?? 1) >= 1 ? "plain" : spot;
 }
 
+/** What the shooter's build makes of a blow on this enemy: everything that fits is summed, and the sum counts once. */
+function buildShare({ gun: { shares }, away }: Blow, { slowed }: Poised): number {
+  if (!shares || away === undefined) return 1;
+  const reach = away > SKILLS.far ? shares.far : away < SKILLS.near ? shares.near : 0;
+  return 1 + shares.always + reach + (slowed > 0 ? shares.slowed : 0);
+}
+
 /** The damage and poise one blow takes off this enemy. */
 function weigh(farm: Farm, kind: EnemyKind, enemy: Poised, blow: Blow): Weighed {
   const { gun } = blow;
   const spot = spotOf(kind, enemy, blow);
-  const staggered = (enemy.staggered ?? 0) > 0 ? POISE.staggeredDamage : 1;
-  // A weak point doubles the damage, not the poise; armor takes off both.
+  const staggered = (enemy.staggered ?? 0) > 0 ? (gun.staggered ?? POISE.staggeredDamage) : 1;
+  // A weak point doubles the damage, not the poise; armor takes off both. A build never changes poise.
   const poise = (gun.poise ?? 0) * (spot === "armor" ? (gun.armored ?? 1) : 1);
-  return { damage: gun.damage * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
+  return { damage: gun.damage * buildShare(blow, enemy) * shareAt(spot, gun) * staggered * markShare(farm, enemy, blow.slot), poise, spot };
 }
 
 /** Poise after a blow, and whether it just staggered. Within `staggersWithin` of the shooter, any hit staggers at once. */
@@ -105,6 +115,8 @@ export interface Struck {
   readonly poise: number;
   readonly weak: boolean;
   readonly armored: boolean;
+  /** It went whole through armor that stops other shots. Left out: it did not. */
+  readonly through?: boolean;
 }
 
 /** Bolts push harder than seeds. A grumpy turret's shot shoves as far as it says, and a hit that knows its place as far as that says. */
@@ -194,7 +206,8 @@ const rewardFor = (farm: Farm, enemy: { readonly elite?: boolean; readonly queen
 /** Beetles are too heavy to knock back, and only a stagger or their own moves stop them. */
 function strikeBeetle(farm: Farm, beetle: Beetle, blow: Blow): Struck {
   const { damage, poise, spot } = weigh(farm, "beetle", beetle, blow);
-  const marks = { poise, weak: spot === "weak", armored: spot === "armor" };
+  const isThrough = spot === "plain" && beetleSpot(beetle, blow.angle) === "armor";
+  const marks = { poise, weak: spot === "weak", armored: spot === "armor", ...(isThrough && { through: true }) };
   const hp = beetle.hp - damage;
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...marks };
   const moved = provoked(farm, { ...beetle, hp, slowed: Math.max(beetle.slowed, blow.gun.slowSeconds) }, blow.slot);
@@ -231,12 +244,13 @@ export function withEnemy(farm: Farm, id: number, change: <T extends Wounded>(en
   return { ...farm, slugs: mapChanged(slugs, each("slug")), crows: mapChanged(crows, each("crow")), beetles: mapChanged(beetles, each("beetle")), spitters: mapChanged(spitters, each("spitter")) };
 }
 
-/** What a barbed bolt or a marker seed leaves on the enemy, if it lived. */
+/** What a barbed bolt, a marker seed or a Spotter's hit on a weak point leaves on the enemy, if it lived. */
 function wounded(struck: Struck, id: number, { gun, slot }: Blow): Struck {
-  if (!gun.bleeds && !gun.marks) return struck;
+  const marks = gun.marks === true || (gun.spots === true && struck.weak);
+  if (!gun.bleeds && !marks) return struck;
   const events: GameEvent[] = [];
   const farm = withEnemy(struck.farm, id, (enemy, kind) => {
-    const left = afflict(struck.farm, kind, enemy, gun, slot);
+    const left = afflict(struck.farm, kind, enemy, { ...gun, marks }, slot);
     events.push(...left.events);
     return left.enemy;
   });
@@ -350,6 +364,24 @@ function finishBeetle(farm: Farm, beetle: Beetle): Struck & { readonly at: Point
   if (hp <= 0) return { farm: rewardFor({ ...farm, beetles: farm.beetles.filter((each) => each !== beetle) }, beetle), events: [], damage: beetle.hp, ...NO_MARKS, at };
   const next: Beetle = { ...beetle, hp, staggered: 0, act: "march", since: 0, charges: 0 };
   return { farm: { ...farm, beetles: farm.beetles.map((each) => (each === beetle ? next : each)) }, events: [], damage: BEETLE.finishDamage, ...NO_MARKS, at };
+}
+
+const { push: FLING_METERS, poise: LANDING_POISE, reach: LANDING_REACH } = SKILLS.hybrids.brawler;
+/** A hit without damage, so everything a hit does but the hurt follows, as with Shoulder's shove. */
+const LANDING: Gun = { damage: 0, cooldown: 0, pierces: false, splash: 0, slowSeconds: 0, poise: LANDING_POISE, push: 0 };
+
+/** Brawler: what `slot` just kicked flies on from `at` along `angle`, a beetle that lived through it too, and lands on whatever is there. */
+export function fling(farm: Farm, id: number, at: Point, angle: number, slot: Slot): { readonly farm: Farm; readonly events: readonly GameEvent[]; readonly to: Point } {
+  const { x, z } = knockedTo(farm, at, angle, FLING_METERS);
+  const landed = withEnemy(farm, id, (each) => ({ ...each, x, z }));
+  const { slugs, beetles, spitters } = landed;
+  const herds = [["slug", slugs], ["beetle", beetles], ["spitter", spitters]] as const;
+  const under = herds.flatMap(([enemy, herd]) => herd.filter((each) => each.id !== id && distance(each, { x, z }) <= LANDING_REACH).map((each) => ({ enemy, id: each.id, x: each.x, z: each.z })));
+  return under.reduce((now, pest) => {
+    const { farm: next, events, poise } = strikeEnemy(now.farm, [], pest.id, { gun: LANDING, angle, slot });
+    const said: GameEvent = { type: "hit", ...pest, slot, damage: 0, poise, weak: false, armored: false, angle };
+    return { ...now, farm: next, events: [...now.events, said, ...events] };
+  }, { farm: landed, events: [] as readonly GameEvent[], to: { x, z } });
 }
 
 /** Takes the enemy off the farm. Beetles take BEETLE.finishDamage instead of dying. */

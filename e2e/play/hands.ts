@@ -24,6 +24,10 @@ const STEP_MS = 280;
 const AIM_CHECK = 0.4;
 /** How often the player looks for danger while its hands are busy, in ms. */
 const GLANCE_MS = 50;
+/** A player seen where they set off is looked at again after this long, in ms. One who only turned round is passing that spot at full speed. */
+const LOOK_AGAIN_MS = 100;
+/** Less than this between two looks is standing still, in meters. */
+const STILL_WITHIN = 0.05;
 /** Something this close counts as seen in the way, in meters. */
 const SEEN_WITHIN = 0.7;
 const KEYS = { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" } as const;
@@ -135,15 +139,20 @@ export function createHands(page: Page, eyes: Eyes, notes: Notes, skill: Skill, 
       await press(keysFor({ x: axis(next.x - me.x), z: axis(next.z - me.z) }));
       const from = { x: me.x, z: me.z };
       await sleep(Math.min(STEP_MS, (distance(me, goal) / 4) * 1000 + 60));
-      this.checkBlocked(from);
+      await this.checkBlocked(from);
       return false;
     },
     /** Walking keys down but standing still, with nothing seen in the way. */
-    checkBlocked(from: Point): void {
+    async checkBlocked(from: Point): Promise<void> {
+      const isHeldAt = (spot: Point): boolean => distance(eyes.me() ?? from, spot) <= STILL_WITHIN;
+      if (held.length === 0 || !isHeldAt(from)) return;
+      const first = eyes.me() ?? from;
+      await sleep(LOOK_AGAIN_MS);
+      if (!isHeldAt(first)) return;
       const me = eyes.me();
       const view = eyes.view();
       const partner = eyes.partner();
-      if (!me || !view || me.hp === 0 || me.chopping || distance(me, from) > 0.05 || held.length === 0) return;
+      if (!me || !view || me.hp === 0 || me.chopping) return;
       const atEdge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x = 0, z = 0]) => !isOpen({ x: me.x + x * SEEN_WITHIN, z: me.z + z * SEEN_WITHIN }));
       const solids = [...solidsOf(view), ...FENCE];
       const seen = atEdge || solids.some((box) => isInside(me, box, SEEN_WITHIN)) || (partner && distance(partner, me) < 1.4);

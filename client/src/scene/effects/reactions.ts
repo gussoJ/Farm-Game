@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
-import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot, type Weapon } from "../../../../shared/state";
+import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
 import { PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
@@ -8,7 +8,7 @@ import type { KickedUp } from "../farmer";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
-import type { createMuzzleFlashes } from "./muzzle";
+import type { createMuzzleFlashes, Flashing } from "./muzzle";
 import type { createNumbers } from "./numbers";
 import type { Particles } from "./particles";
 import { felt, SHAKES } from "./shakes";
@@ -111,7 +111,7 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     solid.emit(SOLID.pour, start, push);
   }
 
-  function shoot(slot: Slot, weapon: Weapon, own: boolean): void {
+  function shoot(slot: Slot, weapon: Flashing, own: boolean): void {
     const angle = muzzle(slot, at);
     push.set(Math.cos(angle) * SPARK_SPEED, 0.4, Math.sin(angle) * SPARK_SPEED);
     flashes.show(slot, weapon);
@@ -131,11 +131,18 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
 
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
     const killed = event.type === "killed";
+    // What armor does not stop on a beetle or a spitter is drawn in combat.ts, chips and number: here it would show a second number.
+    if (!killed && !event.armored && (event.enemy === "beetle" || event.enemy === "spitter")) return;
     // Everything flies on in the direction of the shot.
     push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
     const crow = event.enemy === "crow" ? crowAt(event.id) : null;
     if (crow) at.copy(crow);
     else above(event, SLUG_MIDDLE);
+    // A shoulder in the side shoves and hurts nothing: dust, and no number.
+    if (event.damage === 0) {
+      puffs.emit(PUFFS.scuff, at, push);
+      return;
+    }
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
@@ -229,6 +236,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "watered":
         solid.emit(SOLID.splash, at);
         pour(hands(event.slot, from), at);
+        if (!event.grew) break;
+        // Green thumb: the crop shoots up in a burst of leaves and light.
+        solid.emit(SOLID.leaves, at);
+        glowing.emit(GLOWING.revived, at);
         break;
       case "harvested":
         pick(event, own);
@@ -350,6 +361,14 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "gained":
         glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
         break;
+      case "rareDropped":
+        glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
+        solid.emit(SOLID.confetti, at);
+        break;
+      case "rareFound":
+        solid.emit(SOLID.confetti, hands(event.slot, at));
+        glowing.emit(GLOWING.ready, at);
+        break;
       case "glued":
         solid.emit(SOLID.glue, above(event, SOIL));
         break;
@@ -404,9 +423,9 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       solid.emit(SOLID.chips, hands(slot, at));
       if (own) shake.add(SHAKES.hurt);
     },
-    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt. */
-    scuff(spot: Point, kind: KickedUp): void {
-      if (kind === "trail") glowing.emit(GLOWING.dodge, above(spot, DODGE_HEIGHT));
+    /** Dust where a roll begins and ends, a small puff behind a sprint, and a bright streak while a roll cannot be hurt: `golden` for one a doubled shot paid for. */
+    scuff(spot: Point & { readonly lift?: number }, kind: KickedUp, golden = false): void {
+      if (kind === "trail") glowing.emit(golden ? GLOWING.flow : GLOWING.dodge, above(spot, DODGE_HEIGHT + (spot.lift ?? 0)));
       else puffs.emit(kind === "dust" ? SPRINT_DUST : PUFFS.scuff, above(spot, SOIL));
     },
     /** Straw and wood chips where a shot hit a tree, a rock, the hay or the workbench. */
@@ -417,6 +436,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     /** Something arrived in someone's hands. */
     twinkle: (spot: Vector3): void => {
       glowing.emit(GLOWING.twinkle, spot);
+    },
+    /** The weapon came out of a dodge loaded. */
+    loaded: (spot: Vector3): void => {
+      glowing.emit(GLOWING.ready, spot);
     },
     /** Bits of pumpkin fly while a wall is chewed. */
     chew: (spot: Point, seconds: number): void => {

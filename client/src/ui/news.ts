@@ -1,10 +1,11 @@
 import type { View } from "../../../shared/snapshot";
 import type { GameEvent, Slot } from "../../../shared/state";
 import { RAISE_SHARE } from "../../../shared/tuning";
-import { BUILD_NAMES, LAND_NAMES, WEAPON_NAMES } from "../names";
+import { BUILD_NAMES, DROP_ICONS, LAND_NAMES, RARE_NAMES, rareIt, WEAPON_NAMES } from "../names";
 import { betterWith } from "./better";
 import { capital } from "./bookWords";
 import { giftWords, LAND_BRINGS } from "./does";
+import { iconOf } from "./draw";
 import { element, setText } from "./elements";
 import { completesOrder, streakText, tipFor } from "./order";
 import { named } from "./orderChoice";
@@ -19,6 +20,23 @@ export interface News {
   readonly detail: string;
   /** Worth a celebration. */
   readonly party: boolean;
+  /** An icon beside the words: a crate, and what was in it, are known sooner by sight. */
+  readonly icon?: string;
+}
+
+/** A drop is its finder's alone, so the partner reads whose it is and not how to use it. */
+function foundNews(event: Extract<GameEvent, { type: "rareFound" }>, { players }: View, self: Slot): News {
+  const { slot, drop } = event;
+  const finder = players.find((each) => each.slot === slot)?.name ?? "Your partner";
+  if (drop === "ribbonCrate") {
+    const isOwn = slot === self;
+    return { title: `${finder} found the ${RARE_NAMES[event.thing]}.`, detail: `Only ${finder} can wear ${rareIt(event.thing)}.${isOwn ? ` The mirror on the notice board has ${rareIt(event.thing)}.` : ""}`, party: isOwn, icon: event.thing };
+  }
+  const { level } = event;
+  const thing = WEAPON_NAMES[drop];
+  if (slot !== self) return level > 1 ? { title: `${finder} found another ${thing}`, detail: `Theirs is level ${level} now.`, party: false } : { title: `${finder} found the ${thing}!`, detail: `Only ${finder} can swing it.`, party: false };
+  if (level > 1) return { title: `${thing}, level ${level}`, detail: capital(`${betterWith(drop, level)}.`), party: true };
+  return { title: `You found the ${thing}!`, detail: "It is yours. Press 3 to hold it, and swing it at whatever is close.", party: true };
 }
 
 /** The few moments worth stopping a player for. `view` already includes what the event changed. */
@@ -47,6 +65,12 @@ export function newsFor(event: GameEvent, view: View, self: Slot): News | null {
       if (event.level > 1) return { title: `${name}, level ${event.level}`, detail: capital(`${betterWith(event.recipe, event.level)}.`), party: false };
       return { title: `You have a ${name}!`, detail: "It is yours. Press 3 to switch weapons.", party: false };
     }
+    case "rareDropped":
+      if (event.drop === "ribbonCrate") return { title: "A pest left a crate with a pink ribbon!", detail: "Walk over it to open it, or be the nearest to it at dawn.", party: false, icon: DROP_ICONS.ribbonCrate };
+      return { title: "A pest dropped something rare!", detail: "Walk over it, or be the nearest to it at dawn.", party: false };
+    case "rareFound":
+      // What was left until dawn has a line of its own on the morning's sign, right under this one.
+      return event.left ? null : foundNews(event, view, self);
     case "boughtLand":
       return { title: `The ${LAND_NAMES[event.land]} is yours!`, detail: LAND_BRINGS[event.land], party: true };
     case "gifted":
@@ -62,12 +86,15 @@ export function createNews() {
   const sign = element("#news", HTMLElement);
   const title = element("#news-title", HTMLElement);
   const detail = element("#news-detail", HTMLElement);
+  const picture = element("#news img", HTMLImageElement);
   let until = -Infinity;
   return {
     sign,
     show(news: News): void {
       setText(title, news.title);
       setText(detail, news.detail);
+      picture.hidden = news.icon === undefined;
+      if (news.icon !== undefined) picture.src = iconOf(news.icon);
       sign.classList.toggle("party", news.party);
       until = performance.now() + SHOWN_MS;
     },

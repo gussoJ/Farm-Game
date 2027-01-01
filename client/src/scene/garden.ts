@@ -1,5 +1,6 @@
 import { BatchedMesh, BufferAttribute, type BufferGeometry, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../shared/field";
+import { isDropKind } from "../../../shared/rare";
 import { type DefenseId, distance, type Find, type FindKind, type Point, type Thorn, type Tile } from "../../../shared/state";
 import { COMPOST_HEAP, DEFENSES } from "../../../shared/tuning";
 import type { Models } from "../art/models";
@@ -171,7 +172,11 @@ export function createGarden(models: Models, air: GardenAir) {
       }
       used = 0;
       heap(state.compost);
-      for (const find of state.finds) put(FIND_MODEL[find.kind], find, hash(find.id, 24) * Math.PI * 2, FIND_SIZE);
+      for (const find of state.finds) {
+        const { id, kind } = find;
+        // What pests drop is drawn by lying.ts.
+        if (!isDropKind(kind)) put(FIND_MODEL[kind], find, hash(id, 24) * Math.PI * 2, FIND_SIZE);
+      }
       state.tiles.forEach((tile, index) => {
         plant(index, tile, state.enemies);
       });

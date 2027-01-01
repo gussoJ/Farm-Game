@@ -1,4 +1,4 @@
-import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, type Tool, type Weapon } from "../../../shared/state";
+import { type BlueprintId, type Farm, type Holder, NO_OUTFIT, NOTHING_FITTED, PHASE_16_START, type Tool, type Weapon, type WeaponHolder } from "../../../shared/state";
 import { SHOOTER } from "../../../shared/tuning";
 import { gunOf } from "../../../shared/weapons";
 
@@ -29,7 +29,7 @@ export const READY: Pose = { thrown: 0, shut: 1, atWork: 0, atBelt: 0, round: 1,
 /** Seconds a pose that was cut short takes to end. */
 const CUT_SECONDS = 0.12;
 /** When each weapon is thrown furthest and when it is back, as shares of its wait. */
-const KICK: Readonly<Record<Weapon, { readonly peak: number; readonly back: number }>> = {
+const KICK: Readonly<Record<WeaponHolder, { readonly peak: number; readonly back: number }>> = {
   shooter: { peak: 0.12, back: 0.6 },
   crossbow: { peak: 0.06, back: 0.3 },
   mortar: { peak: 0.05, back: 0.3 },
@@ -42,7 +42,7 @@ interface Blow {
   readonly sink: number;
 }
 /** The mortar is heavy, so it drives down more than back. */
-const BLOWS: Readonly<Record<Weapon, Blow>> = {
+const BLOWS: Readonly<Record<WeaponHolder, Blow>> = {
   shooter: { rock: 0.3, sink: 0.4 },
   crossbow: { rock: 0.3, sink: 0.4 },
   mortar: { rock: 0.12, sink: 0.75 },
@@ -50,7 +50,7 @@ const BLOWS: Readonly<Record<Weapon, Blow>> = {
 };
 
 /** The blow of a shot when the next may follow in `wait` seconds. One that fires quicker than the plain Seed Shooter strikes less, or held down it would tremble. */
-export function blowOf(weapon: Weapon, wait: number): Blow {
+export function blowOf(weapon: WeaponHolder, wait: number): Blow {
   const { rock, sink } = BLOWS[weapon];
   const share = Math.min(1, wait / SHOOTER.cooldown);
   return { rock: rock * share, sink: sink * share };
@@ -67,7 +67,7 @@ const shake = (t: number, from: number, to: number, swings: number, size: number
 };
 
 /** The firing pose: how far a shot has thrown the weapon, `t` of its wait after it left. */
-export function firing(weapon: Weapon, t: number): number {
+export function firing(weapon: WeaponHolder, t: number): number {
   const { peak, back } = KICK[weapon];
   return t <= 0 ? 0 : t < peak ? t / peak : 1 - ease(ramp(t, peak, back));
 }
@@ -110,17 +110,17 @@ const blunderbuss = (t: number): Pose => ({
   wobble: shake(t, 0.87, 1, 2, 0.6),
 });
 
-const LOADING: Readonly<Record<Weapon, (t: number) => Pose>> = { shooter, crossbow, mortar, blunderbuss };
+const LOADING: Readonly<Record<WeaponHolder, (t: number) => Pose>> = { shooter, crossbow, mortar, blunderbuss };
 
 /** The reloading pose, `t` of the weapon's wait after its shot, without the throw. With `calm`, what only shakes for show stays still. */
-export function reloading(weapon: Weapon, t: number, calm = false): Pose {
+export function reloading(weapon: WeaponHolder, t: number, calm = false): Pose {
   if (t >= 1) return READY;
   const pose = LOADING[weapon](t);
   return calm ? { ...pose, wobble: 0 } : pose;
 }
 
 /** Everything a weapon shows `t` of its wait after a shot. */
-export function poseOf(weapon: Weapon, t: number, calm = false): Pose {
+export function poseOf(weapon: WeaponHolder, t: number, calm = false): Pose {
   return t >= 1 ? READY : { ...reloading(weapon, t, calm), thrown: firing(weapon, t) };
 }
 
@@ -131,21 +131,22 @@ export function cutShort(pose: Pose, left: number): Pose {
   return Object.fromEntries(fields.map((field) => [field, READY[field] + (pose[field] - READY[field]) * left])) as unknown as Pose;
 }
 
-/** What decides how fast a seat's weapons shoot: their levels and the blueprints fitted to them. */
+/** What decides how fast a seat's weapons shoot: their levels, the blueprints fitted to them, and the seat's own skills, first of the two. */
 export interface Kit {
   readonly weapons: Farm["weapons"];
   readonly fits?: Partial<Record<Holder, BlueprintId | null>>;
+  readonly skills?: Farm["skills"];
 }
 
 /** Seconds between two shots of a weapon, as the rules have it for this kit. Read here and never written down, so a quicker weapon is seen to be quicker. */
-export function waitOf(weapon: Weapon, { weapons, fits }: Kit): number {
+export function waitOf(weapon: Weapon, { weapons, fits, skills = PHASE_16_START.skills }: Kit): number {
   const outfit = { ...NO_OUTFIT, fitted: { ...NO_OUTFIT.fitted, ...fits } };
-  return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit })?.cooldown ?? 0;
+  return gunOf(weapon, { weapons, fitted: NOTHING_FITTED, outfit, skills })?.cooldown ?? 0;
 }
 
 /** Keeps time for one farmer's reload: it lasts exactly the wait of the weapon that fired. */
 export function createReload() {
-  let weapon: Weapon = "shooter";
+  let weapon: WeaponHolder = "shooter";
   let wait = 0;
   let since = Infinity;
   /** How much of the pose remains: all of it, until it is cut. */
@@ -154,7 +155,7 @@ export function createReload() {
 
   return {
     /** A shot just left, and the next may leave `seconds` from now. */
-    start(fired: Weapon, seconds: number): void {
+    start(fired: WeaponHolder, seconds: number): void {
       [weapon, wait, since, left, isCut] = [fired, seconds, 0, 1, false];
     },
     /** Ends whatever is left of it over a few frames, without a jump. */

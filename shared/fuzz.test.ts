@@ -7,14 +7,16 @@ import { encode, parseClientMessage } from "./protocol";
 import { seedPrice } from "./economy";
 import { nextRandom } from "./random";
 import { stepWorld } from "./simulation";
+import { KNACKS, RANKS, type Tree } from "./skills";
 import { applySnapshot, diff, type Snapshot, type View, viewOf } from "./snapshot";
 import { countTick } from "./stars";
-import { type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type World } from "./state";
-import { canPickUp, inStock, solidsOf } from "./structures";
+import { bodyOfSeat, type CropId, type DefenseId, type BlueprintId, type DishId, EMPTY_TILE, type GearId, fullHp, type SeedId, type Sowable, type Tile, type Farm, type GameEvent, newFarm, newPlayer, NO_OUTFIT, NOTHING_FITTED, type Outfit, type Player, type Point, seatFarm, type Structure, type World } from "./state";
+import { boxOf, canPickUp, inStock, solidsOf } from "./structures";
 import { canSize } from "./tech";
-import { EVERY_LAND, isOpen, LAND_IDS, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
+import { EVERY_LAND, isBuildableGround, isOpen, LAND_IDS, SQUARE_COUNT, WORLD_BOUNDS, WORLD_OBSTACLES } from "./world";
 import { specialFor } from "./orders";
 import {
+  BUILD_CLEARANCE,
   COMPOST_HEAP,
   CROPS,
   CROSSBOW,
@@ -24,14 +26,18 @@ import {
   DUSK_SECONDS,
   GRID,
   KITCHEN,
+  MAX_WALLS,
   MOST_BEETLES,
   MOST_SPITTERS,
-  PLAYER_MAX_HP,
+  PLAYER_RADIUS,
   PLAYER_SPEED,
+  SKILLS,
   SOIL,
+  SPAWN_Z,
   TECH,
   TICK_HZ,
   VAN_ARRIVES,
+  WALL,
   WELL,
   WORKBENCH,
   BARN,
@@ -44,6 +50,10 @@ import {
 const SEEDS = 78;
 /** Played too: since two lunges put a player down, the first farm on which a sticky shell clings to a pest. */
 const STICKY_FARM = 121;
+/** This many of the farms are played once more by a pair that owns the Pink Wobbler and swings it, with ranks and knacks, so the two meet. */
+const TOY_FARMS = 4;
+/** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
+const CHOPPING_FARM = 18;
 const DAYS = 3;
 /** Seconds played of each phase before skipping to its end, to fit many days into one test. */
 const PLAYED = { morning: 1, day: 30, dusk: 5, night: 45 } as const;
@@ -207,6 +217,9 @@ function everyNumber(value: unknown): readonly number[] {
   return typeof value === "object" && value !== null ? Object.values(value).flatMap(everyNumber) : [];
 }
 
+/** Where a wall is, only a dodge with Vault may be. */
+const isOnWall = (player: Player, { structures }: Farm): boolean => structures.some((each) => each.kind === "wall" && isInside(player, boxOf(each), PLAYER_RADIUS));
+
 /** Everything that must be true of any farm at any time. Returns what is wrong. */
 function problemsOf({ farm, players }: World): readonly string[] {
   const counts = [farm.seeds, farm.crops, farm.fine, farm.byproducts, farm.second, farm.crate, farm.order, farm.tech, farm.weapons, farm.report, farm.compost, farm.branches].flatMap(everyNumber);
@@ -221,10 +234,15 @@ function problemsOf({ farm, players }: World): readonly string[] {
     "a tile is odd": farm.tiles.every((tile) => tile.soil >= 0 && tile.soil <= SOIL.most && Number.isInteger(tile.soil) && !(tile.crop && tile.guard)),
     "two things share a square": new Set(farm.structures.map(({ square }) => square)).size === farm.structures.length,
     "a wall has odd health": farm.structures.every((each) => (each.kind === "wall" || each.kind === "glueTrap" ? each.hp > 0 && each.hp <= fullHp(each) : each.hp === 0)),
-    "a player has odd health or water": players.every(({ slot, hp, water }) => hp >= 0 && hp <= PLAYER_MAX_HP && water >= 0 && water <= canSize(seatFarm(farm, slot))),
+    "more damaged walls in stock than walls": (["wall", "shellWall"] as const).every((item) => farm.chipped.filter((each) => each.item === item).length <= inStock(farm, item)) && farm.chipped.every(({ hp }) => hp > 0),
+    "a player has odd health, breath or water": players.every(({ slot, hp, stamina, water }) => {
+      const body = bodyOfSeat(farm, slot);
+      return hp >= 0 && hp <= body.hp && stamina >= 0 && stamina <= body.stamina && water >= 0 && water <= canSize(seatFarm(farm, slot));
+    }),
     "an enemy is inside something solid": [...farm.slugs, ...farm.beetles, ...farm.spitters].every((enemy) => !WORLD_OBSTACLES.some((box) => isInside(enemy, box, 0))),
     "someone left the farm":
       players.every((each) => isOpen(each, farm.land)) && [...farm.slugs, ...farm.beetles, ...farm.spitters].every((each) => inside(each)) && farm.crows.every((each) => inside(each, CROW.hideDistance)),
+    "someone is left on a wall": players.every((each) => each.roll > 0 || !isOnWall(each, farm)),
     "more beetles or spitters than allowed at once": farm.beetles.filter((each) => !each.elite).length <= MOST_BEETLES && farm.spitters.length <= MOST_SPITTERS,
     "enemies still to come below none": farm.slugsToCome >= 0 && farm.crowsToCome >= 0,
     "a seat holds or wears what it does not own": [farm.outfit, farm.second.outfit].every(isOwnedOutfit),
@@ -288,14 +306,65 @@ function skipAhead({ farm, ...rest }: World, ticksInPhase: number): World {
   return { ...rest, farm: left === farm.secondsLeft ? farm : { ...farm, secondsLeft: left } };
 }
 
+/** Any number of steps in each rank, and each knack or not. */
+const randomTree = (dice: Dice): Tree => ({
+  ranks: Object.fromEntries(RANKS.map((id) => [id, dice.below(SKILLS.steps + 1)])) as Tree["ranks"],
+  knacks: KNACKS.filter(() => dice.chance(0.5)),
+});
+
+/** Walls scattered over the farm for Vault to go over, clear of where players start. Every second one is damaged, for a Mason to move. */
+function scatteredWalls(dice: Dice, { land }: Farm): readonly Structure[] {
+  const squares = Array.from({ length: SQUARE_COUNT }, (_, square) => square).filter((square) => isBuildableGround(square, false, BUILD_CLEARANCE, land) && Math.hypot(squareCenter(square).x, squareCenter(square).z - SPAWN_Z) > 3);
+  return squares.filter(() => dice.chance(0.06)).slice(0, MAX_WALLS).map((square, index) => ({ id: 1_000_000 + index, kind: "wall", square, hp: index % 2 === 0 ? WALL.hp : WALL.hp / 2, cooldown: 0 }));
+}
+
+/** What the knacks and builds did in this tick, by names no event has. */
+function knacksSeen({ farm, players, events }: World): readonly string[] {
+  const seen: Readonly<Record<string, boolean>> = {
+    vaulted: players.some((each) => each.roll > 0 && isOnWall(each, farm)),
+    shoved: events.some((event) => event.type === "hit" && event.damage === 0),
+    strongWall: farm.structures.some(({ most }) => most !== undefined),
+    movedDamaged: farm.chipped.length > 0,
+    limber: players.some((each) => each.limber > 0),
+  };
+  return Object.keys(seen).filter((name) => seen[name]);
+}
+
+/** The same farm, whose seats have each found the Pink Wobbler up to twice. */
+function withToys(world: World, toys: Dice): World {
+  const { farm } = world;
+  const found = (weapons: Farm["weapons"]) => ({ ...weapons, wobbler: 1 + toys.below(2) });
+  return { ...world, farm: { ...farm, weapons: found(farm.weapons), second: { ...farm.second, weapons: found(farm.second.weapons) } } };
+}
+
+/** A Pink Wobbler and a crate lie somewhere on the farm from nightfall on: too few pests die here for one to drop by itself. */
+function withDrop(world: World, toys: Dice): World {
+  const { farm } = world;
+  const drops = (["wobbler", "ribbonCrate"] as const).map((kind, index) => ({ id: farm.nextId + index, kind, crop: "carrot" as const, ...tileCenter(toys.below(12)) }));
+  return { ...world, farm: { ...farm, finds: [...farm.finds, ...drops], nextId: farm.nextId + drops.length } };
+}
+
+interface Pair {
+  /** Each seat has some ranks and knacks, and their moves are timed and often a sprint. */
+  readonly skilled?: boolean;
+  /** Each seat owns the Pink Wobbler and swings it. */
+  readonly hasToys?: boolean;
+}
+
 /** Plays several days of two players doing random things, checking everything on the way. */
-function play(seed: number): { readonly world: World; readonly seen: ReadonlySet<string> } {
+function play(seed: number, { skilled = false, hasToys = false }: Pair = {}): { readonly world: World; readonly seen: ReadonlySet<string> } {
   const dice = createDice(seed * 7919);
   // Its own stream, so outfits and the blunderbuss leave every other choice as it was.
   const kits = createDice(seed * 104_729);
   // And one more for the free pick at the workbench, for the same reason.
   const picks = createDice(seed * 1_299_709);
-  let world = randomWorld(dice, kits);
+  const toys = createDice(seed * 15_485_863);
+  const start = randomWorld(dice, kits);
+  let world = hasToys ? withToys(start, toys) : start;
+  const trees = createDice(seed * 15_485_863);
+  if (skilled) world = { ...world, farm: { ...world.farm, skills: [randomTree(trees), randomTree(trees)], structures: scatteredWalls(trees, world.farm) } };
+  /** What a client says of a move or dodge on top: Shift, and when it began. */
+  const timed = () => (skilled ? { sprint: trees.chance(0.7), after: trees.below(8) } : {});
   let view = viewOf(world, 0);
   const lastDay = world.farm.day + DAYS;
   const seen = new Set<string>();
@@ -313,11 +382,14 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
       const goal = urgent(world, player) ?? goals[slot] ?? WELL;
       const toward = (gap: number) => (Math.abs(gap) < 0.6 ? 0 : gap > 0 ? 1 : -1);
       const said: unknown[] = [];
-      if (tick % 5 === slot) said.push({ type: "move", x: toward(goal.x - player.x), z: toward(goal.z - player.z), seq: tick });
+      const way = { x: toward(goal.x - player.x), z: toward(goal.z - player.z) };
+      if (tick % 5 === slot) said.push({ type: "move", ...way, seq: tick, ...timed() });
       if (dice.chance(0.3)) said.push(attempt(dice, world, player, tick));
+      if (skilled && trees.chance(0.03)) said.push({ type: "roll", ...way, seq: tick, ...timed() });
       if (dice.chance(0.05)) said.push(nonsense(dice));
       if (kits.chance(0.01)) said.push({ type: "tool", tool: "blunderbuss" }, { type: "spring", seq: tick, angle: kits.value() * 6 - 3 }, nonsense(kits, ["spring"]));
       if (picks.chance(0.02)) said.push({ type: "choose", blueprint: picks.pick<BlueprintId>(["twinBolts", "barbed", "sticky", "triple", "slugShot", "springStock"]) });
+      if (hasToys && toys.chance(0.05)) said.push({ type: "tool", tool: "wobbler" }, { type: "shoot", down: true });
       for (const each of said) {
         const message = parseClientMessage(JSON.stringify(each));
         if (message && message.type !== "join" && !("t" in message)) world = applyAction(world, slot, message);
@@ -326,13 +398,14 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
     const stepped = stepWorld(world, 1 / TICK_HZ);
     // The book counts and the stars pay as on the server, which does both for every tick it publishes.
     world = { ...stepped, farm: countTick(before.farm, stepped.events, stepped.farm) };
+    if (hasToys && before.farm.phase !== "night" && world.farm.phase === "night") world = withDrop(world, toys);
 
     const where = `seed ${seed}, tick ${tick}, ${world.farm.phase}`;
     if (stuckSlugs(world, lastMoved, tick).length > 0) throw new Error(`${where}: a slug is stuck`);
     if (world.farm.money - before.farm.money !== earnings(world.events)) throw new Error(`${where}: money appeared from nowhere`);
     const problems = [...problemsOf(world), ...bookProblems(world, beaten)];
     if (problems.length > 0) throw new Error(`${where}: ${problems.join(", ")}`);
-    for (const event of world.events) seen.add(event.type);
+    for (const name of [...world.events.map(({ type }) => type), ...knacksSeen(world)]) seen.add(name);
 
     const snapshot = diff(before, world, tick);
     if (snapshot) view = applySnapshot(view, JSON.parse(encode({ type: "snapshot", ...snapshot })) as Snapshot);
@@ -353,6 +426,7 @@ function play(seed: number): { readonly world: World; readonly seen: ReadonlySet
 test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 480_000 }, () => {
   const seen = new Set<string>();
   for (const seed of [...Array.from({ length: SEEDS }, (_, index) => index + 1), STICKY_FARM]) for (const type of play(seed).seen) seen.add(type);
+  for (let seed = 1; seed <= TOY_FARMS; seed += 1) for (const type of play(seed, { hasToys: true, skilled: true }).seen) seen.add(type);
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
   const everything: Readonly<Record<GameEvent["type"], true>> = {
@@ -367,6 +441,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
+    swung: true, rareDropped: true, rareFound: true,
   };
   // Too rare for random presses: a special order met with its wish, a weak-point kill, buying land at its sign, holding E a whole
   // second on an overgrown tile, a slug crawling over a glue trap. orders.test.ts, workshop.test.ts and land.test.ts cover them.
@@ -374,8 +449,17 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // Random presses almost never fill the order and then hold E at the well for a whole second; bell.test.ts covers the bell.
   // The Magpie Queen calls only at half health on a tenth night, and a beetle slams only when crowded a whole second; queen.test.ts and beetles.test.ts cover them.
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
-  const PENDING = new Set(["called", "raised", "slammed", "ricochet", ...notYet]);
+  // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
+  const PENDING = new Set(["called", "raised", "slammed", "ricochet", "rareDropped", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
+});
+
+test("a dozen farms whose players have ranks and knacks survive it too: nobody has more health or breath than their own body allows, or is left on a wall they vaulted", { timeout: 120_000 }, () => {
+  const farms = [...Array.from({ length: 12 }, (_, index) => index + 1), CHOPPING_FARM];
+  const seen = new Set(farms.flatMap((seed) => [...play(seed, { skilled: true }).seen]));
+
+  // Kicks, perfect dodges, revives and Last stand are too rare for a dozen farms; ranks.test.ts and bodyKnacks.test.ts have them.
+  expect([...seen]).toEqual(expect.arrayContaining(["rolled", "hurt", "harvested", "watered", "planted", "chopped", "repaired", "vaulted", "shoved", "strongWall", "movedDamaged", "limber"]));
 });
 
 test("the same farm and the same actions always play out the same way", { timeout: 30_000 }, () => {

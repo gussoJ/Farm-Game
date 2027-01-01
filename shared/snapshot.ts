@@ -69,6 +69,9 @@ type Header = Pick<
   | "fine"
   | "compost"
   | "branches"
+  | "chipped"
+  | "found"
+  | "stood"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -76,11 +79,11 @@ type Header = Pick<
 };
 
 /**
- * The slow part: named parts that are never in the header, each sent alone. `book` now; later phases add `goals`, `projects`,
- * `cards`, `decor` and `stock` to this type and to SLOW_PARTS, and nowhere else.
+ * The slow part: named parts that are never in the header, each sent alone. `book` and `skills` now; later phases add `goals`,
+ * `projects`, `cards`, `decor` and `stock` to this type and to SLOW_PARTS, and nowhere else.
  */
-export type Slow = Pick<Farm, "book">;
-const SLOW_PARTS = ["book"] as const satisfies readonly (keyof Slow)[];
+export type Slow = Pick<Farm, "book" | "skills">;
+const SLOW_PARTS = ["book", "skills"] as const satisfies readonly (keyof Slow)[];
 /** Parts that change with every kill and harvest. They are not sent when they change, only when the phase does. */
 const AT_PHASE_CHANGE: ReadonlySet<keyof Slow> = new Set(["book"]);
 
@@ -145,11 +148,11 @@ export interface Snapshot {
 
 function header(farm: Farm): Header {
   const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
-  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches } = farm;
+  const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, chipped } = farm;
   return {
     ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches },
+    ...{ fine, compost, branches, chipped, found: farm.found, stood: farm.stood },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -165,14 +168,16 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 
 /** Everything, as a player who joins gets it: every slow part is in here, and none is ever in the header. */
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, book } = world.farm;
-  return { ...header(world.farm), book, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, book, skills } = world.farm;
+  return { ...header(world.farm), book, skills, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
 }
 
 /** The slow parts to send now: one that waits for the phase goes whole when it changes, any other when its own object changed. */
 function slowChanges(before: Farm, after: Farm): Partial<Slow> {
   const turned = before.phase !== after.phase;
-  const due = SLOW_PARTS.filter((part) => (AT_PHASE_CHANGE.has(part) ? turned : before[part] !== after[part]));
+  // The pair of trees is put together again whenever the second seat acts, so only the trees in it count.
+  const isNew = (part: keyof Slow): boolean => (part === "skills" ? before.skills.some((tree, slot) => tree !== after.skills[slot]) : before[part] !== after[part]);
+  const due = SLOW_PARTS.filter((part) => (AT_PHASE_CHANGE.has(part) ? turned : isNew(part)));
   return Object.fromEntries(due.map((part) => [part, after[part]]));
 }
 
@@ -180,7 +185,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
     ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found", "stood"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
@@ -188,7 +193,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
   const { second: was } = before;
   const { second: now } = after;
-  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit;
+  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit || was.found !== now.found;
   const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }

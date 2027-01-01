@@ -13,6 +13,8 @@ const vars = [
   `DEV_NIGHT_SPEED:${options.nightSpeed}`,
   `DEV_START_DAY:${options.startDay}`,
   `DEV_SEED:${options.seed}`,
+  `DEV_POINTS:${options.points}`,
+  `DEV_TOY:${options.toy}`,
 ].map((each) => `--var ${each}`);
 
 export default defineConfig({

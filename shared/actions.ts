@@ -2,13 +2,16 @@ import { canRing } from "./bell";
 import { craft } from "./crafting";
 import { tileBehind } from "./world";
 import { buySeeds } from "./economy";
-import { doFarm, type FarmInteraction, farmInteraction, sow } from "./farming";
-import { isThirsty, tileCenter } from "./field";
-import { stopPicking } from "./harvest";
+import { doFarm, type FarmInteraction, farmInteraction, greenThumb, sow } from "./farming";
+import { isThirsty } from "./field";
+import { reachesTile, stopPicking } from "./harvest";
 import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
+import { cleanLook } from "./looks";
 import { arrive, rollDirection } from "./movement";
 import { ping } from "./pings";
+import { rollDrops } from "./rare";
+import { bodyIn } from "./skills";
 import {
   type Buildable,
   type DishId,
@@ -37,10 +40,11 @@ import { pickUp, place, solidsOf, wallToRepair } from "./structures";
 import { buyTech, canSize } from "./tech";
 import { buyLand } from "./land";
 import { chooseOrder } from "./orders";
+import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
-import { FINISH, PLAYER_MAX_HP, PLAYER_SLOTS, SHOT_BUFFER, REVIVE_REACH, STAMINA, TICK_HZ, TILE_REACH, TIMING } from "./tuning";
+import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
-import { finishable, finishOff } from "./hits";
+import { finishable, finishOff, fling } from "./hits";
 
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -83,7 +87,11 @@ export type Action =
   | { readonly type: "fit"; readonly holder: Holder; readonly blueprint: BlueprintId | null }
   | { readonly type: "buyGear"; readonly gear: GearId }
   | { readonly type: "wear"; readonly gearSlot: GearSlot; readonly gear: GearId | null }
-  | { readonly type: "makeGadget"; readonly gadget: Gadget };
+  | { readonly type: "makeGadget"; readonly gadget: Gadget }
+  /** The seat's whole skill tree as it shall be, in the morning. */
+  | SkillsMessage
+  /** What was chosen at the mirror, as it came: `cleanLook` says what the farm makes of it. */
+  | { readonly type: "look"; readonly look?: unknown };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
 type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
@@ -100,18 +108,24 @@ function changePlayer(world: World, player: Player, change: Partial<Player>, ...
   return { ...world, players, events: [...world.events, ...events] };
 }
 
-function canReach(player: Player, tile: number): boolean {
-  return distance(player, tileCenter(tile)) <= TILE_REACH;
+/** `count` tiles in a line from the one pointed at, away from the player, as far as the soil goes. */
+function lineFrom(player: Player, index: number, count: number): readonly number[] {
+  const next = count > 1 ? tileBehind(player, index) : null;
+  return next === null ? [index] : [index, ...lineFrom(player, next, count - 1)];
 }
 
-/** One pour waters the tile pointed at and the one behind it, seen from the player. */
+/** One pour waters the tile pointed at and the one behind it, seen from the player. With Long pour, one more behind that. */
 function water(world: World, player: Player, index: number): World {
-  if (player.water === 0 || !canReach(player, index)) return world;
-  const wetted = [index, tileBehind(player, index)].filter((each): each is number => each !== null && isThirsty(world.farm.tiles[each]));
-  if (wetted.length === 0) return world;
+  if (player.water === 0 || !reachesTile(world.farm, player, index)) return world;
+  const count = bodyIn(world.farm).knacks.longPour ? SKILLS.knacks.longPour.tiles : POUR_TILES;
+  const wetted = lineFrom(player, index, count).filter((each) => isThirsty(world.farm.tiles[each]));
+  const [first] = wetted;
+  if (first === undefined) return world;
   const tiles = world.farm.tiles.map((tile, at) => (wetted.includes(at) ? { ...tile, watered: true } : tile));
-  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile }));
-  return changePlayer({ ...world, farm: { ...world.farm, tiles } }, player, { water: player.water - 1 }, ...events);
+  const wet = { ...world.farm, tiles };
+  const farm = greenThumb(wet, player.slot, first);
+  const events = wetted.map((tile): GameEvent => ({ type: "watered", slot: player.slot, tile, ...(farm !== wet && tile === first && { grew: true }) }));
+  return changePlayer({ ...world, farm }, player, { water: player.water - 1 }, ...events);
 }
 
 /** What the interact key would do here. A finishing blow comes first, then helping a partner. */
@@ -131,19 +145,22 @@ export function interactionFor(world: World, player: Player, tile: number | null
 }
 
 /** The reward for a finishing blow: health, stamina, ammo for every crafted weapon, and a moment nothing can hurt. */
-function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
+export function finish(world: World, player: Player, enemy: EnemyKind, id: number): World {
   const { slot } = player;
-  const { farm, events, damage, at } = finishOff(world.farm, id);
+  const { farm: left, events, damage, at } = finishOff(world.farm, id);
+  const angle = Math.atan2(at.z - player.z, at.x - player.x);
+  const body = bodyIn(world.farm);
+  const flung = body.build.hybrids.includes("brawler") ? fling(left, id, at, angle, slot) : null;
+  const farm = flung?.farm ?? left;
   const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);
   const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
-  const angle = Math.atan2(at.z - player.z, at.x - player.x);
   const marks = { poise: 0, weak: false, armored: false };
   // A beetle with more health than the boot takes gets up again, and the book counts what this says.
   const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
-  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at }, ...events];
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? [])];
   const change = {
-    hp: Math.min(PLAYER_MAX_HP, player.hp + FINISH.hp),
-    stamina: Math.min(STAMINA.max, player.stamina + FINISH.stamina),
+    hp: Math.min(body.hp, player.hp + FINISH.hp),
+    stamina: Math.min(body.stamina, player.stamina + body.kickStamina),
     safe: Math.max(player.safe, Math.round(FINISH.seconds * TICK_HZ)),
   };
   const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
@@ -168,7 +185,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "clear":
       return doFarm(world, player, interaction);
     case "finish":
-      return finish(world, player, interaction.enemy, interaction.id);
+      // The key kills between two ticks, so what dies by it rolls here. A kick by Sweep is rolled for with the rest of its tick.
+      return rollDrops(finish(world, player, interaction.enemy, interaction.id), world.events.length);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;
@@ -289,6 +307,10 @@ function applyOwn(world: World, slot: Slot, action: Action): World {
       return buyGear(world, slot, action.gear);
     case "wear":
       return wear(world, slot, action.gearSlot, action.gear);
+    case "skills":
+      return takeSkills(world, slot, treeOf(action));
+    case "look":
+      return changePlayer(world, player, { look: cleanLook(action.look, slot, { firsts: world.farm.book.firsts, found: world.farm.found }) });
     // Letting go must always work, even if the player was downed while holding.
     case "shoot":
       return action.down ? work(world, player, action) : changePlayer(world, player, { firing: false });

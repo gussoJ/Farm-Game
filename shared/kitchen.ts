@@ -1,6 +1,7 @@
 import { crateWorth, fullPrice, payNow, vanIsHere } from "./economy";
 import { type Spent, spend, type Store } from "./quality";
 import {
+  bodyOfSeat,
   type CropCounts,
   type CropId,
   type DishId,
@@ -12,14 +13,13 @@ import {
   type Player,
   type Point,
   type Pot,
-  seatFarm,
   STOVES,
   type World,
 } from "./state";
 import { noteDelivery } from "./orders";
+import { bodyIn } from "./skills";
 import { heatPot } from "./tech";
-import { wears } from "./workshop";
-import { BARN, BLUEPRINT_EFFECTS, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, GEAR_EFFECTS, WARNING_SECONDS } from "./tuning";
+import { BARN, BLUEPRINT_EFFECTS, CHOP_SECONDS, COOK_SECONDS, DISHES, DONE_SECONDS, KITCHEN, KITCHEN_REACH, WARNING_SECONDS } from "./tuning";
 
 export type StoveStage = "cooking" | "done" | "warning" | "burnt";
 
@@ -110,7 +110,8 @@ export function useKitchen(world: World, player: Player, use: KitchenUse): World
       // A big pot takes the crops for a second dish of the same kind, if there are any.
       const isBig = farm.fitted.kitchen === "bigPot" && hasCropsFor(farm.crops, carrying.dish);
       const second = isBig ? spendCrops(farm, carrying.dish) : null;
-      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}) };
+      const { cookSpeed: speed } = bodyIn(farm);
+      const pot = { dish: carrying.dish, seconds: 0, bonus: carrying.bonus ?? 0, ...(second ? { servings: 2, nextBonus: second.bonus } : {}), ...(speed !== 1 && { speed }) };
       const store = second ? { crops: second.crops, fine: second.fine } : {};
       return finish({ carrying: null }, { ...store, stoves: replace(farm.stoves, use.stove, pot) }, { type: "cooking", slot, stove: use.stove, dish: carrying.dish });
     }
@@ -155,7 +156,7 @@ function chop(world: World, seconds: number): World {
     if (!player.chopping) return player;
     const { dish } = player.chopping;
     if (player.hp === 0 || !nearBoard(world.farm, player) || !hasCropsFor(store.crops, dish)) return { ...player, chopping: null };
-    const progress = player.chopping.seconds + seconds * (wears(seatFarm(world.farm, player.slot), "chef") ? GEAR_EFFECTS.chefSpeed : 1);
+    const progress = player.chopping.seconds + seconds * bodyOfSeat(world.farm, player.slot).chop;
     if (progress < CHOP_SECONDS) return { ...player, chopping: { dish, seconds: progress } };
     const { bonus, ...left } = spendCrops({ ...world.farm, ...store }, dish);
     store = left;

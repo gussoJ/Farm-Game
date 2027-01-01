@@ -1,24 +1,33 @@
 // How much a night hurts, measured on the play script's pairs without a browser. The numbers are the band of docs/PHASE21.md,
 // section 1, which takes the place of the health and "someone down" bands of docs/PHASE1.md, section 5; the crops-lost band of
 // that section stays. An ordinary night is one without an elite. The few farms below keep this quick, and were picked because
-// together they read what 200 farms read. A change to danger is judged on many, over all twenty rounds, which takes an hour:
+// together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
+// around round 20 once phase 16 was joined, where 200 farms read a third. So five farms only notice a change; they prove no
+// band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
-import { type NightResult, playNight } from "./headless";
+import { PLANNED, treeWith } from "../../shared/testWorld";
+import { type Brings, type NightResult, playNight } from "./headless";
 import type { SkillLevel } from "./options";
+import { buysFor } from "./skills";
 
 const MANY = Number(process.env["BAND_FARMS"] ?? 0);
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
-const FARMS = MANY > 0 ? upTo(MANY) : [16, 35, 76, 178, 195];
+const FARMS = MANY > 0 ? upTo(MANY) : [20, 173, 87, 131, 65];
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
 
 /** Nights on these rounds, or on all twenty when there is time for many farms. */
 async function nightsOf(level: SkillLevel, few: readonly number[]): Promise<readonly NightResult[]> {
+  return playedOn(MANY > 0 ? upTo(20) : few, level);
+}
+
+/** Every night once for each pair of `brings`. */
+async function playedOn(days: readonly number[], level: SkillLevel, ...brings: readonly Brings[]): Promise<readonly NightResult[]> {
   const nights: NightResult[] = [];
-  for (const day of MANY > 0 ? upTo(20) : few) for (const seed of FARMS) nights.push(await playNight(day, seed, level));
+  for (const day of days) for (const seed of FARMS) for (const each of brings.length > 0 ? brings : [{}]) nights.push(await playNight(day, seed, level, each));
   return nights;
 }
 
@@ -60,6 +69,43 @@ describe("an average pair, which keeps moving while it shoots", () => {
   test("loses 2 to 5 crops a night over the first ten rounds", () => {
     expect(cropsLost(rounds(nights, 1, 10))).toBeGreaterThanOrEqual(2);
     expect(cropsLost(rounds(nights, 1, 10))).toBeLessThanOrEqual(5);
+  });
+});
+
+/**
+ * Pairs that spend their points must stay in the band of a pair that has none, on ordinary nights around round 20. 200 farms read:
+ *                                                      health   someone down   crops lost
+ *   no points                                             99         34%           8.1
+ *   30 points each in agility and strength                79         26%           6.9   (8% down before the numbers were lowered)
+ *   the tank and the dancer of docs/SKILLS.md, 28 each    98         24%           7.4   (21% before)
+ *   30 points each that reach Last stand in both seats   101         17%           7.2   (a little under the band, and so not tested here)
+ */
+describe.each<[string, readonly Brings[]]>([
+  ["that spent 30 points each in agility and strength", [{ skills: [buysFor(30).tree, buysFor(30).tree] }]],
+  ["of a tank and a dancer", [{ skills: [treeWith(PLANNED.tank), treeWith(PLANNED.dancer)] }, { skills: [treeWith(PLANNED.dancer), treeWith(PLANNED.tank)] }]],
+])("an average pair %s, around round 20", (_who, brings) => {
+  let nights: readonly NightResult[] = [];
+  beforeAll(async () => {
+    nights = await playedOn([18, 19], "average", ...brings);
+  }, SLOW);
+
+  test("has someone down as often as a pair without points may", () => {
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.2);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.45);
+  });
+
+  test("still loses most of a health bar between them", () => {
+    expect(mean(nights.map(({ health }) => health))).toBeGreaterThanOrEqual(0.7 * FULL_BAR);
+  });
+});
+
+/** 200 farms read someone down on 29% of ordinary nights around round 10, 21% without it, and as many crops lost with it as without over the first ten rounds. */
+describe("an average pair of which one carries the Pink Wobbler, around round 10", () => {
+  test("has someone down as often as a pair without it may", { timeout: SLOW }, async () => {
+    const nights = await playedOn([9, 11], "average", { toys: [1, 0] });
+
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.1);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.3);
   });
 });
 

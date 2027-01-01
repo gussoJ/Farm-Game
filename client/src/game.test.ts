@@ -1,7 +1,10 @@
 import { Matrix4, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { NEW_BOOK } from "../../shared/book";
+import { DEFAULT_LOOKS, type Look } from "../../shared/looks";
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
-import { viewOf } from "../../shared/snapshot";
+import { EMPTY_TREE } from "../../shared/skills";
+import { diff, viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_OUTFIT, type Player } from "../../shared/state";
 import { aBeetle, aCrow, aSlug, aSpitter, QUIET_NIGHT, testWorld } from "../../shared/testWorld";
 import { FARM_HALF_SIZE, QUIET_LIMIT_MS, RECONNECT_MIN_MS } from "../../shared/tuning";
@@ -11,10 +14,20 @@ import type { GameScene } from "./scene/scene";
 import { createTelegraphs } from "./scene/telegraph";
 import { fakeSockets, restoreSockets, sockets } from "./testSocket";
 import { fakeWindow } from "./testWindow";
+import type { HudState } from "./ui/hud";
+import type { MirrorSide } from "./ui/mirror";
 
 // The HUD and the F3 panel need a page. The game only needs them to be there.
 vi.mock("./ui/elements", () => ({ element: () => ({ cloneNode: () => ({}), replaceWith: () => undefined }) }));
-vi.mock("./ui/hud", () => ({ createHud: () => ({ update: () => undefined, react: () => undefined }) }));
+const compare = vi.hoisted(() => vi.fn());
+const updateHud = vi.hoisted(() => vi.fn<(state: HudState) => void>());
+const hud = vi.hoisted((): { atMirror: MirrorSide | null } => ({ atMirror: null }));
+vi.mock("./ui/hud", () => ({
+  createHud: ({ atMirror }: { readonly atMirror: MirrorSide }) => {
+    hud.atMirror = atMirror;
+    return { update: updateHud, react: () => undefined, compare, portrait: () => null, glass: () => null };
+  },
+}));
 vi.mock("./ui/debugOverlay", () => ({ createDebugOverlay: () => ({ countFrame: () => undefined }) }));
 
 const FRAME_MS = 16;
@@ -64,14 +77,98 @@ function play(one: Partial<Player> = {}, farm: Partial<Farm> = {}) {
   const press = () => canvas.dispatchEvent(Object.assign(new Event("pointerdown"), { button: 0, clientX: 0, clientY: 0 }));
   /** How many shots the player has been shown so far. */
   const shots = () => react.mock.calls.filter(([event]) => event.type === "shot").length;
+  /** Every swing the scene was told of: whose, and who said so. */
+  const swings = () => react.mock.calls.flatMap(([event, source]) => (event.type === "swung" ? [[event.slot, source]] : []));
   /** The server says something. */
   const hear = (message: ServerMessage) => sockets.at(-1)?.hear(message);
-  return { hear, keys, press, join, frames, sent, shots, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
+  return { hear, keys, press, join, frames, sent, shots, swings, drawn: () => render.mock.lastCall?.[0].focus, frame: () => render.mock.lastCall?.[0] };
 }
+
+test("the trees are there to spend on only in the morning, and shape both farmers at any time", () => {
+  const lean = { ranks: { ...EMPTY_TREE.ranks, grit: 2 }, knacks: [] };
+  const morning = play({}, { phase: "morning", skills: [lean, EMPTY_TREE], book: { ...NEW_BOOK, nights: 5 } });
+  expect(updateHud.mock.lastCall?.[0].skills).toEqual({ own: lean, partners: EMPTY_TREE, points: 5 });
+  expect(morning.frame()?.actors[0]?.skills?.[0]).toEqual(lean);
+
+  const day = play({}, { phase: "day", skills: [lean, EMPTY_TREE] });
+  expect(updateHud.mock.lastCall?.[0].skills).toBeNull();
+  expect(day.frame()?.actors[0]?.skills?.[0]).toEqual(lean);
+});
+
+describe("looks", () => {
+  const SUIT: Look = [0, 7, 7, 7, 4, 3, 1, 9, 0];
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
+  });
+  const looksIn = (frame: Parameters<GameScene["render"]>[0] | undefined) => frame?.actors.map(({ look }) => look);
+
+  test("both farmers are drawn as the server says", () => {
+    const { hear, frame, frames } = play({ look: SUIT });
+    expect(looksIn(frame())).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+
+    hear({ type: "snapshot", tick: 1, players: [{ slot: 1, look: SUIT }] });
+    frames(32);
+
+    expect(looksIn(frame())).toEqual([SUIT, SUIT]);
+  });
+
+  test("a look tried on shows at once and is kept, and goes to the server only when chosen", () => {
+    const { frame, frames, sent } = play();
+    const horned: Look = [0, 7, 7, 7, 4, 3, 1, 9, 1];
+    hud.atMirror?.onTry(SUIT, horned);
+    frames(32);
+    expect(looksIn(frame())).toEqual([SUIT, DEFAULT_LOOKS[1]]);
+    expect(kept.get("farm-look")).toBe(JSON.stringify(horned));
+    expect(sent().some(({ type }) => type === "look")).toBe(false);
+
+    hud.atMirror?.onWear(SUIT);
+
+    expect(sent().filter(({ type }) => type === "look")).toEqual([{ type: "look", look: SUIT }]);
+  });
+
+  test("the server's next word on the look counts more than what was tried on", () => {
+    const { hear, frame, frames } = play();
+    hud.atMirror?.onTry(SUIT, SUIT);
+    hear({ type: "snapshot", tick: 1, players: [{ slot: 0, look: DEFAULT_LOOKS[1] }] });
+    frames(32);
+
+    expect(looksIn(frame())?.[0]).toEqual(DEFAULT_LOOKS[1]);
+  });
+
+  test("what this seat finds is kept under the farm's code, for the title", () => {
+    const { hear, frames } = play();
+    expect(kept.has("farm-found")).toBe(false);
+    const { header } = diff(testWorld(), { ...testWorld(), farm: { ...testWorld().farm, found: ["plunger"], day: 9 } }, 1) ?? {};
+
+    hear({ type: "snapshot", tick: 1, ...(header && { header }) });
+    frames(32);
+
+    expect(Object.values(JSON.parse(kept.get("farm-found") ?? "{}") as object)).toEqual([["plunger"]]);
+  });
+
+  test("on a server from before looks both are today's farmers", () => {
+    const { frame } = play({ look: undefined });
+
+    expect(looksIn(frame())).toEqual([DEFAULT_LOOKS[0], DEFAULT_LOOKS[1]]);
+  });
+});
 
 test("the scene is given the land the farm owns", () => {
   const { frame } = play();
   expect(frame()?.land).toEqual(viewOf(testWorld(), 0).land);
+});
+
+test("the HUD is shown what each message changed, but not what a new connection did", () => {
+  const { hear, join } = play({}, { phase: "morning", money: 20 });
+  compare.mockClear();
+
+  hear({ type: "snapshot", tick: 1, slow: { skills: [EMPTY_TREE, EMPTY_TREE] } });
+  join();
+
+  expect(compare).toHaveBeenCalledTimes(1);
+  expect(compare).toHaveBeenCalledWith(expect.objectContaining({ tick: 0, money: 20 }), expect.objectContaining({ tick: 1, money: 20 }), 0);
 });
 
 describe("the way a pest faces", () => {
@@ -183,6 +280,33 @@ test("pulling the trigger in the middle of a sprint does not take back ground al
   frames(2 * FRAME_MS);
 
   expect(drawn()?.x).toBeGreaterThan(before);
+});
+
+describe("the Pink Wobbler in hand", () => {
+  const owning = { ...QUIET_NIGHT, weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 1 } } as const;
+  const swungBy = (slot: 0 | 1) => ({ type: "swung", slot, x: 0, z: 0, angle: 0 }) as const;
+
+  test("is swung on this screen at once, and again every 0.45 s while the button is held, with nothing flying", () => {
+    const { press, frames, shots, swings } = play({ tool: "wobbler" }, owning);
+
+    press();
+    frames(2 * FRAME_MS);
+    expect(swings()).toEqual([[0, "early"]]);
+
+    frames(450);
+    expect(swings()).toHaveLength(2);
+    expect(shots()).toBe(0);
+  });
+
+  test("the server's word on an own swing is no second swing, and the partner's is shown as it comes", () => {
+    const { press, frames, hear, swings } = play({ tool: "wobbler" }, owning);
+    press();
+    frames(2 * FRAME_MS);
+
+    hear({ type: "snapshot", tick: 1, events: [swungBy(0), swungBy(1)] });
+
+    expect(swings()).toEqual([[0, "early"], [0, "confirmed"], [1, "server"]]);
+  });
 });
 
 test("a trigger held while the server cannot be reached shows no shots, since none of them can be fired", () => {

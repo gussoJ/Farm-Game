@@ -277,7 +277,8 @@
 }
 
 /* A best that fell: one line under the stars, with the rosette a full order earns. It is the way to the book's bests, so it is a button that looks like a line. */
-#best-fell {
+#best-fell,
+#rare-found {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -294,11 +295,13 @@
   transition: opacity 240ms ease-out 160ms;
 }
 /* Underlined at rest too, so it reads as a way in and not as one more line like the pay above it. */
-#best-fell span {
+#best-fell span,
+#rare-found:enabled span {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
-#best-fell:hover span {
+#best-fell:hover span,
+#rare-found:enabled:hover span {
   text-decoration-style: solid;
 }
 #best-fell svg {
@@ -318,6 +321,34 @@
   #best-fell svg {
     scale: 0.9;
   }
+}
+
+/* To its finder it is the way to the mirror, and to the partner only a line, as bright. */
+#rare-found:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+/* What a pest dropped and nobody walked over, and who has it now. */
+#left-over {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* As for the best above: never squeezed to nothing. */
+  min-height: auto;
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--gold);
+}
+#left-over[hidden] {
+  display: none;
+}
+#left-over img,
+#rare-found img {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 
 /* A low window, a laptop's included: the column draws together, and the two headings that only repeat what stands under them step back. */
@@ -402,6 +433,19 @@
   #order-choices li:not(:only-child) button[aria-checked="false"]:not(:hover, :focus-visible) .face {
     width: 28px;
     height: 28px;
+  }
+  /* A find's line needs two rows of a column that was full before it: the rest draws together by as much, and two slips side by side still say that there is a choice. */
+  #ledger:has(#rare-found:not([hidden])) {
+    --gap: 4px;
+  }
+  #ledger:has(#rare-found:not([hidden])) #today-title {
+    display: none;
+  }
+  #ledger:has(#rare-found:not([hidden])) #order-choices {
+    gap: 4px;
+  }
+  #ledger:has(#rare-found:not([hidden])) #stars {
+    gap: 2px;
   }
   /* Once the customer's order is taken, its open slip needs the heading's room; the pair has seen by then that there is a choice. */
   #today:has(li + li [aria-checked="true"]) #today-title {
@@ -1010,5 +1054,9 @@
     top: 104px;
     height: calc(100dvh - 116px);
     transform-origin: 50% -104px;
+  }
+  /* A full morning at 720 px was a dozen pixels too long. */
+  #ledger {
+    margin-block: 8px 0;
   }
 }

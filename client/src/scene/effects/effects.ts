@@ -5,10 +5,11 @@ import type { Models } from "../../art/models";
 import { hash } from "../../art/noise";
 import { paint, toonMaterial } from "../../art/toon";
 import { createDecals, splat } from "../decals";
-import { createCombatEffects } from "./combat";
+import { createCombatEffects, type Shooter } from "./combat";
 import { GLOWING } from "./bursts";
 import { createHitStop, createShake } from "./feel";
 import { createFlights } from "./flights";
+import { createKnackSigns } from "./knacks";
 import { createMuzzleFlashes } from "./muzzle";
 import { createNumbers } from "./numbers";
 import { createParticles } from "./particles";
@@ -28,7 +29,7 @@ const CHOPS = 5;
 
 interface Moment {
   readonly seconds: number;
-  readonly actors: readonly (Downed & { readonly chopping: Pot | null })[];
+  readonly actors: readonly (Downed & Shooter & { readonly chopping: Pot | null })[];
   /** Slugs and crows. */
   readonly pests: readonly (Point & { readonly eating: boolean })[];
 }
@@ -103,10 +104,12 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
     hitStop.start(seconds);
   };
   const combat = createCombatEffects({ solid, puffs, glowing, numbers, stains, shake, flashes, muzzle, enemyAt, ownSpot, hold });
+  const knacks = createKnackSigns({ solid, puffs, glowing, spent: (slot) => { combat.fired(slot); } });
 
   return {
     ...reactions,
     combat,
+    knacks,
     group,
     /** Moves everything on. Returns how much time the slugs should see, which is none during a hit-stop. */
     update({ seconds, actors, pests }: Moment): number {
@@ -116,7 +119,7 @@ export function createEffects({ models, hands, muzzle, turretMuzzle, crowAt, ene
       rings.update(actors, seconds);
       shake.update(seconds);
       flashes.update(seconds);
-      combat.update(seconds);
+      combat.update(seconds, actors);
       for (const part of frozen) part.update(passed);
       return passed;
     },

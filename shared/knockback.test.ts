@@ -3,7 +3,7 @@ import { applyAction } from "./actions";
 import { stepCombat } from "./combat";
 import { strikeEnemy } from "./hits";
 import { flyShots } from "./shots";
-import { distance, type Gun, NO_OUTFIT, NOTHING_FITTED, type Player, type Point, type Shot, type Slug, type World } from "./state";
+import { distance, type Gun, NO_OUTFIT, type Player, type Point, type Shot, type Slug, type World } from "./state";
 import { aBeetle, aCrow, aSlug, aSpitter, QUIET_NIGHT, testWorld } from "./testWorld";
 import { BLUNDERBUSS, CROW, HIT, KNOCKBACK, MORTAR, PUFFBALL, STEALING, TICK_HZ } from "./tuning";
 import { gunOf } from "./weapons";
@@ -37,7 +37,7 @@ describe("what a shot shoves", () => {
 });
 
 describe("a mortar's burst", () => {
-  const gun = gunOf("mortar", { weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 }, fitted: NOTHING_FITTED, outfit: NO_OUTFIT });
+  const gun = gunOf("mortar", { ...testWorld().farm, weapons: { crossbow: 0, mortar: 1, blunderbuss: 0 } });
   const landing = (): Shot => {
     if (!gun) throw new Error("no mortar");
     return { slot: 0, gun, x: 0, z: 0, from: { x: -6, z: 0 }, angle: 0, speed: 0, seconds: 0.01, struck: [] };

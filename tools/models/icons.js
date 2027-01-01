@@ -1,18 +1,22 @@
 // Draws the HUD icons from the game's own models and colors, so they match the world.
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { DEFAULT_LOOKS } from "../../shared/looks";
 import { SPECIAL } from "../../shared/tuning";
-import { farmerColor, PALETTE } from "../../client/src/art/palette";
-import { loadModels, materialName, merge, skinnedIn } from "../../client/src/art/models";
+import { PALETTE } from "../../client/src/art/palette";
+import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
+import { TOY_PIECES } from "../../client/src/art/toy";
 import { shapes } from "./iconShapes.js";
+import { rareIcons } from "./rareIcons.js";
+import { wholeToy } from "./toy.js";
 
 const SIZE = 160;
 const EDGE = 6;
 const CREAM = "#fff0d2";
 
-/** Draws a geometry or a whole object. */
-function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0 }) {
+/** Draws a geometry or a whole object. `frame` is the middle and half the width of what shows, where all of it would be too much. */
+function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0, frame }) {
   const scene = new THREE.Scene();
   const mesh = new THREE.Group().add(subject.isBufferGeometry ? new THREE.Mesh(subject, toonMaterial()) : subject);
   mesh.rotation.set(tilt, turn, roll, "ZXY");
@@ -26,9 +30,9 @@ function render(renderer, subject, { tilt, turn, roll, top = 1, bottom = 0 }) {
   box.min.y += height * bottom;
   const size = box.getSize(new THREE.Vector3());
   const middle = box.getCenter(new THREE.Vector3());
-  const half = (Math.max(size.x, size.y) / 2) * 1.14;
+  const [x, y, half] = frame ?? [middle.x, middle.y, (Math.max(size.x, size.y) / 2) * 1.14];
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.01, 100);
-  camera.position.set(middle.x, middle.y, middle.z + 50);
+  camera.position.set(x, y, middle.z + 50);
   renderer.render(scene, camera);
 }
 
@@ -236,31 +240,22 @@ function scroll() {
 
 /** The special order's customers, each the farmer in clothes of their own: hat, shirt, overalls and scarf. */
 const CUSTOMER_CLOTHES = [
-  { Beige: PALETTE.red, Brown: PALETTE.cream, LightBlue: PALETTE.blue, Red: PALETTE.gold },
-  { Beige: PALETTE.cream, Brown: PALETTE.cream, LightBlue: PALETTE.soil, Red: PALETTE.wood },
-  { Beige: PALETTE.wood, Brown: PALETTE.slate, LightBlue: PALETTE.mud, Red: PALETTE.leaf },
-  { Beige: PALETTE.slate, Brown: PALETTE.slate, LightBlue: PALETTE.slate, Red: PALETTE.cream },
-  { Beige: PALETTE.leaf, Brown: PALETTE.pine, LightBlue: PALETTE.wood, Red: PALETTE.gold },
-  { Beige: PALETTE.blue, Brown: PALETTE.cream, LightBlue: PALETTE.red, Red: PALETTE.blue },
+  { Hat: PALETTE.red, Top: PALETTE.cream, Trousers: PALETTE.blue, Band: PALETTE.gold },
+  { Hat: PALETTE.cream, Top: PALETTE.cream, Trousers: PALETTE.soil, Band: PALETTE.wood },
+  { Hat: PALETTE.wood, Top: PALETTE.slate, Trousers: PALETTE.mud, Band: PALETTE.leaf },
+  { Hat: PALETTE.slate, Top: PALETTE.slate, Trousers: PALETTE.slate, Band: PALETTE.cream },
+  { Hat: PALETTE.leaf, Top: PALETTE.pine, Trousers: PALETTE.wood, Band: PALETTE.gold },
+  { Hat: PALETTE.blue, Top: PALETTE.cream, Trousers: PALETTE.red, Band: PALETTE.blue },
 ];
 const customerFile = (name) => `customer-${name.toLowerCase().replace(/[^a-z]+/g, "-")}`;
 
-function customer({ root, clips }, clothes) {
-  const body = clone(root);
-  for (const mesh of skinnedIn(body)) {
-    const material = materialName(mesh);
-    if (material.startsWith("Shooter_")) {
-      mesh.removeFromParent();
-      continue;
-    }
-    mesh.geometry = paint(mesh.geometry.clone(), clothes[material] ?? farmerColor(material, 0));
-    mesh.material = toonMaterial();
-  }
-  const mixer = new THREE.AnimationMixer(body);
+function customer({ root, clips, shooter }) {
+  shooter.removeFromParent();
+  const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(clips.find((clip) => clip.name === "Idle")).play();
   mixer.update(0.4);
-  body.updateMatrixWorld(true);
-  return body;
+  root.updateMatrixWorld(true);
+  return root;
 }
 
 /** Two in a row, because a single one would look like the crop. */
@@ -286,16 +281,10 @@ const FITTINGS = [
 ];
 
 window.drawIcons = async (folder) => {
-  const models = await loadModels(`/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`);
-  const shooter = merge(
-    skinnedIn(models.farmer.root)
-      .filter((mesh) => materialName(mesh).startsWith("Shooter_"))
-      .map((mesh) => {
-        const geometry = paint(mesh.geometry.clone(), farmerColor(materialName(mesh), 0));
-        for (const key of ["skinIndex", "skinWeight"]) geometry.deleteAttribute(key);
-        return geometry;
-      }),
-  );
+  const from = `/@fs${folder.split("/").map(encodeURIComponent).join("/")}/`;
+  const models = await loadModels(from);
+  const { geometry: shooter } = models.farmerOf(DEFAULT_LOOKS[0]).shooter;
+  for (const key of ["skinIndex", "skinWeight"]) shooter.deleteAttribute(key);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(SIZE, SIZE);
   const icons = {
@@ -309,6 +298,8 @@ window.drawIcons = async (folder) => {
     ...shapes(models),
     mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
     blunderbuss: [models.prop("Blunderbuss"), { tilt: 0.35, turn: 1.1, roll: 0.3 }],
+    // Bent as if just waved, or it would be a plain rod.
+    wobbler: [wholeToy(TOY_PIECES.map((name) => models.prop(name)), 0.7), { tilt: 0.25, turn: 1.15, roll: 0.75 }],
     beetle: [monster(models.beetle, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
@@ -339,7 +330,8 @@ window.drawIcons = async (folder) => {
     shellWall: [models.prop("ShellWall"), { tilt: 0.35, turn: 0.35, roll: 0 }],
     ...Object.fromEntries(BOOTS_AND_BELTS.map(([name, model]) => [name, [models.prop(model), { tilt: 0.5, turn: 0.6, roll: 0 }]])),
     ...Object.fromEntries(FITTINGS.map(([name, model, tilt]) => [`fit-${name}`, [models.prop(model), { tilt, turn: 1.1, roll: 0.2 }]])),
-    ...Object.fromEntries(SPECIAL.customers.map((name, index) => [customerFile(name), [customer(models.farmer, CUSTOMER_CLOTHES[index] ?? {}), { tilt: 0.15, turn: 0.4, roll: 0, top: 1.22, bottom: 0.5 }]])),
+    ...Object.fromEntries(SPECIAL.customers.map((name, index) => [customerFile(name), [customer(models.farmerOf(DEFAULT_LOOKS[0], CUSTOMER_CLOTHES[index])),{ tilt: 0.15, turn: 0.4, roll: 0, top: 1.22, bottom: 0.5 }]])),
+    ...(await rareIcons(from, models, customer)),
   };
   const drawn = Object.fromEntries(
     Object.entries(icons).map(([name, [geometry, pose]]) => {

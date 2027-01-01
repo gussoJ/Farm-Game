@@ -8,7 +8,7 @@ const beam = (color, width, height, length, at) => post(color, [width, length, h
 const pipe = (color, hoops, width, length, at) => tub(color, hoops, [width, length, width], at, [90, 0, 0]);
 /** A flat wheel with teeth. */
 const cog = (color, width, height, at, lean) => ({ from: "Base", colors: { Light: color }, keep: [[-1, -0.1, -1], [1, 0.12, 1]], size: [width, height, width], at, lean });
-const straw = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "Yellow" }, size, at, lean });
+export const straw = (size, at, lean) => ({ from: "Grass_Short", colors: { Green: "Yellow" }, size, at, lean });
 
 const moved = (piece, [x, y, z]) => ({ ...piece, at: [(piece.at?.[0] ?? 0) + x, (piece.at?.[1] ?? 0) + y, (piece.at?.[2] ?? 0) + z] });
 

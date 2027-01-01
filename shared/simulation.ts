@@ -3,6 +3,7 @@ import { stepLobs } from "./lobs";
 import { stepSpitters } from "./spitters";
 import { stepDay } from "./bell";
 import { stepCombat } from "./combat";
+import { touchPests } from "./contact";
 import { stepPickers } from "./harvest";
 import { stepKitchen } from "./kitchen";
 import { moveAll } from "./movement";
@@ -12,12 +13,14 @@ import { stepCrows } from "./crows";
 import { stepWaves } from "./nights";
 import { hurtPlayers } from "./past";
 import { stepPlants } from "./plants";
+import { rollDrops, takeDrops } from "./rare";
 import { stepSlugs } from "./slugs";
 import type { World } from "./state";
 import { solidsOf } from "./structures";
 import { PLAYER_SLOTS } from "./tuning";
 
-function stepNight(world: World, seconds: number): World {
+function stepNight(before: World, seconds: number): World {
+  const world = touchPests(before);
   const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
   const ground = stepSpitters(stepBeetles(stepSlugs(start, world.players, seconds), world.players, seconds), world.players, seconds);
   const thrown = stepLobs(ground, seconds);
@@ -34,8 +37,11 @@ export function stepWorld(world: World, seconds: number): World {
   if (moved.players.length < PLAYER_SLOTS.length) return moved;
   if (moved.farm.phase === "morning") return startDayIfReady(moved);
 
-  const worked = moved.farm.phase === "night" ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
-  const fought = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
+  const isNight = moved.farm.phase === "night";
+  const worked = isNight ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
+  const struck = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
+  // A drop lies there for a tick before anyone can have it, so it is always seen to fall.
+  const fought = isNight ? rollDrops(takeDrops(struck), world.events.length) : struck;
   if (fought.players.every((player) => player.hp === 0)) return lastFall(fought);
   return stepClock(fought, seconds);
 }

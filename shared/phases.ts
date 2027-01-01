@@ -5,8 +5,9 @@ import { placeFinds } from "./finds";
 import { dawnLand } from "./land";
 import { specialFor } from "./orders";
 import { growThorns } from "./plants";
+import { shareOutDrops } from "./rare";
 import { cleared, dawnTiles } from "./soil";
-import { COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
+import { bodyOfSeat, COLD_STOVES, EMPTY_REPORT, type Farm, NO_DISHES, type World } from "./state";
 import { sprinkle, techTier } from "./tech";
 import {
   CROWS_FROM_DAY,
@@ -24,7 +25,6 @@ import {
   NIGHT_MIN_ENEMIES,
   NIGHT_SECONDS,
   NIGHT_SLUGS_PER_DAY,
-  PLAYER_MAX_HP,
   SLUG,
 } from "./tuning";
 
@@ -81,7 +81,8 @@ function trample(farm: Farm, count: number): Farm {
 }
 
 /** Dawn. The farm is never lost: a bad night only costs crops. */
-export function endNight(world: World, cropsTrampled: number): World {
+export function endNight(night: World, cropsTrampled: number): World {
+  const world = shareOutDrops(night);
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
   const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);
@@ -115,11 +116,12 @@ export function endNight(world: World, cropsTrampled: number): World {
       order,
       special,
       takingSpecial: false,
+      stood: [],
       random,
     },
     players: world.players.map((player) => ({
       ...player,
-      hp: PLAYER_MAX_HP,
+      hp: bodyOfSeat(farm, player.slot).hp,
       revive: 0,
       reviving: false,
       repairing: null,
