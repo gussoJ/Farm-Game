@@ -113,6 +113,12 @@ test("a turret already stopped when this player joins hangs until the rules let 
   expect(leanOf(1.2, 1)).toBeLessThan(0.05);
 });
 
+test("sprinklers cast no shadow: a farm may own over a hundred, and each would be drawn twice", () => {
+  const shadows = (name: string) => poolsIn(createStructures(models, quiet).group).find(({ geometry }) => geometry.name === name)?.castShadow;
+
+  expect(["Sprinkler", "SprinklerHead", "TurretBase", "WallWhole"].map(shadows)).toEqual([false, false, true, true]);
+});
+
 test("a rattle that claps whirls round its post, twice and quickly, and comes to rest pointing at the crow it turned", () => {
   const structures = createStructures(models, quiet);
   const turrets = made("rattle", 1, 0);

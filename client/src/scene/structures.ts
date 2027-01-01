@@ -37,6 +37,8 @@ const ROOM: Readonly<Record<Kind, number>> = {
   // One model for each of the other makes, on the base they share: a draw each, and none while a farm has none.
   ...{ [MAKE_PARTS.mortar]: MACHINES, [MAKE_PARTS.bolt]: MACHINES, [MAKE_PARTS.rattle]: MACHINES },
 };
+/** Small and many: drawn once each, not again for a shadow. */
+const SHADOWLESS: ReadonlySet<Kind> = new Set(["Sprinkler", "SprinklerHead"]);
 /** The slime that stopped a turret: the glue's yellow turned to a spitter's green. */
 const SLIME = new Color(0.64, 1.07, 1.1);
 
@@ -88,7 +90,7 @@ export function createStructures(models: Models, { chewed, spray, items }: Optio
   const meshes = new Map(
     (Object.entries(ROOM) as [Kind, number][]).map(([kind, room]) => {
       const mesh = many(models.prop(kind), toon, room);
-      mesh.castShadow = true;
+      mesh.castShadow = !SHADOWLESS.has(kind);
       mesh.receiveShadow = true;
       return [kind, mesh] as const;
     }),
