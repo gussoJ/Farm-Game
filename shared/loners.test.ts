@@ -55,8 +55,8 @@ describe("the pests of phase 8 in a night's plan", () => {
 
   test("are of one kind a night until round 30, then of two", () => {
     for (let day = 9; day < 30; day += 1) for (const night of nightsOn(day)) expect(kindsIn(night)).toBeLessThanOrEqual(1);
-    const later = nightsOn(30).filter(ordinary);
-    expect(Math.max(...later.map(kindsIn))).toBe(2);
+    // A tunnel's mole and a snatch's harvester pests count too.
+    for (const day of [30, 31, 36, 45]) expect(Math.max(...nightsOn(day).filter(ordinary).map(kindsIn)), `round ${day}`).toBe(2);
   });
 
   test("never make a night bigger or smaller: it weighs what it weighed without them", () => {
