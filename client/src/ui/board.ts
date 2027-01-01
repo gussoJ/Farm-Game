@@ -1,7 +1,7 @@
 import { vanHasLeft } from "../../../shared/bell";
 import { fallen } from "../../../shared/book";
 import { isOrderMet, isShopOpen, vanArrives } from "../../../shared/economy";
-import type { NightView, View } from "../../../shared/snapshot";
+import type { View } from "../../../shared/snapshot";
 import { type CropId, type DefenseId, distance, type Phase, type Player, type Point, type TechId } from "../../../shared/state";
 import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } from "../../../shared/tuning";
 import { isTyping } from "../input";
@@ -41,9 +41,9 @@ export function shopWords(phase: Phase): string {
   return isShopOpen(phase) ? "Open now, at the crate by the gate. Closed at night" : "Closed for the night. It opens again in the morning";
 }
 
-/** Tonight, in the words of the line under the clock at dusk. */
-export function forecastWords(tonight: NightView | null): { readonly text: string; readonly from: string } {
-  const line = waveLine("dusk", tonight);
+/** Tonight, in the words of the line under the clock at dusk. By day the farm still holds last night's plan. */
+export function forecastWords({ phase, night }: Pick<View, "phase" | "night">): { readonly text: string; readonly from: string } {
+  const line = phase === "day" ? null : waveLine("dusk", night);
   return line ? { text: line.text, from: line.from ?? "" } : { text: "The forecast is pinned up at dusk", from: "" };
 }
 
@@ -131,7 +131,7 @@ function createPanel() {
     part("fields").replaceChildren(...lines);
   });
   return (view: View, secondsLeft: number, notices: readonly Notice[]): void => {
-    const forecast = forecastWords(view.night);
+    const forecast = forecastWords(view);
     part("lines").hidden = view.phase !== "day";
     const customer = view.phase === "day" ? customerOrder(view) : null;
     part("whose").hidden = customer === null;

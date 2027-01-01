@@ -108,14 +108,19 @@ describe("the notice board", () => {
     ]);
   });
 
+  const tonight = { kind: "swarm", elite: null, waves: 3, next: 0, from: [], ways: ["west"], warning: false, brings: [] } as const;
+
   test("has no forecast before the dusk line is known", () => {
-    expect(forecastWords(null)).toEqual({ text: "The forecast is pinned up at dusk", from: "" });
+    expect(forecastWords({ phase: "dusk", night: null })).toEqual({ text: "The forecast is pinned up at dusk", from: "" });
   });
 
   test("gives tonight's forecast as the dusk line does", () => {
-    const tonight = { kind: "swarm", elite: null, waves: 3, next: 0, from: [], ways: ["west"], warning: false, brings: [] } as const;
+    expect(forecastWords({ phase: "dusk", night: tonight })).toEqual({ text: "A swarm tonight", from: "From the west" });
+    expect(forecastWords({ phase: "night", night: tonight })).toEqual({ text: "A swarm tonight", from: "From the west" });
+  });
 
-    expect(forecastWords(tonight)).toEqual({ text: "A swarm tonight", from: "From the west" });
+  test("does not give last night's forecast as tonight's by day", () => {
+    expect(forecastWords({ phase: "day", night: { ...tonight, next: 3 } })).toEqual({ text: "The forecast is pinned up at dusk", from: "" });
   });
 });
 
