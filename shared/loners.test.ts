@@ -106,6 +106,13 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(nightsOn(18).flatMap(snatchesIn)).toEqual([]);
   });
 
+  test("take the place of slugs that go for the crops and not of those that hunt the players", () => {
+    const hunters = (night: Night): number => night.waves.flatMap((wave) => [...wave.slugs, ...(wave.squads ?? []).flatMap((squad) => squad.slugs)]).filter((temper) => temper === "bold").length;
+    const mean = (comes: typeof ALL): number => SEEDS.reduce((sum, seed) => sum + hunters(planNight(farmOn(19, seed), comes)[0]), 0) / SEEDS.length;
+
+    expect(mean({ ...NONE, harvester: true })).toBeGreaterThan(mean(NONE) * 0.85);
+  });
+
   test("leave the last wave its slugs if they are harvester pests, since those hunt the players", () => {
     const waves = [19, 27].flatMap((day) => nightsOn(day)).filter(ordinary).flatMap((night) => night.waves.flatMap((wave, index) => (wave.loners?.some((id) => id === "harvester" || id === "loaded") ? [index] : [])));
 

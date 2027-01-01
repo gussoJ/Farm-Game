@@ -2,7 +2,7 @@ import { along, angleTo, clampToWorld, type Moved, nearestExit, twistOf } from "
 import { clampToFarm } from "./movement";
 import { swollen } from "./bloated";
 import { spawnHarvester } from "./harvesters";
-import { canDig, type Comes, withLoners } from "./loners";
+import { canDig, type Comes, isThief, withLoners } from "./loners";
 import { spawnMole } from "./moles";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, snatchFrom, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
@@ -28,6 +28,7 @@ import {
   HUNT_BOLD_SHARE,
   RAID_CROWS,
   SLUG_SPACING,
+  SQUAD_WORTH,
   SIEGE_HP,
   SWARM,
   TEMPERS,
@@ -114,6 +115,19 @@ function tempers(day: number, kind: NightKind, count: number, random: number): r
   );
 }
 
+/**
+ * A wave's loose slugs and its squads without `count` slugs, those that go for the crops first: a harvester pest steals, so it stands in
+ * for slugs that would have eaten, and the hunters stay. Null if there are not that many.
+ */
+function withoutEaters(slugs: readonly Temper[], squads: readonly Squad[], count: number): Pick<Wave, "slugs"> & { readonly squads: readonly Squad[] } | null {
+  const all = [...slugs, ...squads.flatMap((squad) => squad.slugs)];
+  if (all.length < count) return null;
+  let eaters = Math.min(count, all.filter((temper) => temper !== "bold").length);
+  let hunters = count - eaters;
+  const thinned = (tempers: readonly Temper[]) => tempers.filter((temper) => (temper === "bold" ? hunters-- <= 0 : eaters-- <= 0));
+  return { slugs: thinned(slugs), squads: squads.map((squad) => ({ ...squad, slugs: thinned(squad.slugs) })) };
+}
+
 /** The last wave sends more slugs at the players each day, its squads' too, but for the shy screen of a snatch; a swarm, a siege and a dig night still go for the crops. */
 function bolder(wave: Wave, day: number, kind: NightKind): Wave {
   if (kind === "swarm" || kind === "siege" || kind === "dig") return wave;
@@ -173,11 +187,20 @@ export function planNight(farm: Farm, comes: Comes = COMES): readonly [Night, nu
   const waves = WAVES.map((wave, index): Wave => {
     const isFinal = index === WAVES.length - 1;
     const slugCount = counts[index] ?? 0;
-    const squads = squadsFor(farm.day, kind, index, ways, slugCount, picked);
-    const [list, next] = farm.day === 1 ? [Array.from({ length: slugCount }, () => "bold" as const), squads.random] : tempers(farm.day, kind, slugCount - squads.slugs, squads.random);
-    picked = { last: squads.last, random: next };
+    // What the wave's harvester pests stand in for.
+    const stolen = (index === snatch ? SQUAD_WORTH.snatch : 0) + (loners[index] ?? []).filter(isThief).reduce((sum, id) => sum + LONERS[id].worth, 0);
+    /** The wave drawn with `count` slugs, `makeWay` of which then make way. */
+    const fill = (count: number, makeWay: number) => {
+      const squads = squadsFor(farm.day, kind, index, ways, count, picked);
+      const [list, next] = farm.day === 1 ? [Array.from({ length: count }, () => "bold" as const), squads.random] : tempers(farm.day, kind, count - squads.slugs, squads.random);
+      const left = withoutEaters(list, squads.squads, makeWay);
+      return left && { ...left, last: squads.last, random: next };
+    };
+    // A heist counts its crows as slugs, and those cannot make way: then the wave is drawn with what is left.
+    const filled = fill(slugCount + stolen, stolen) ?? fill(slugCount, 0) ?? { slugs: [], squads: [], ...picked };
+    picked = { last: filled.last, random: filled.random };
     const from = index === 0 ? ways.slice(0, 1) : ways;
-    const made: Wave = { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: index === snatch ? [...squads.squads, ...snatchFrom(ways[0] ?? "north")] : squads.squads, ...(loners[index]?.length && { loners: loners[index] }), ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
+    const made: Wave = { from, slugs: filled.slugs, crows: crowCounts[index] ?? 0, after: wave.after, squads: index === snatch ? [...filled.squads, ...snatchFrom(ways[0] ?? "north")] : filled.squads, ...(loners[index]?.length && { loners: loners[index] }), ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
     return isFinal ? bolder(made, farm.day, kind) : made;
   });
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS, ...(elite && { elite }) }, picked.random];

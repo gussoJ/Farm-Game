@@ -65,7 +65,8 @@ interface Placed {
   readonly snatch: number | null;
 }
 
-const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
+/** A harvester pest, with a sack or without: it is after the farm, never the players. */
+export const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
 
 /**
  * Puts one in the wave that has the most slugs to give for it, never the first. A night too small for it goes without. A harvester pest,
@@ -90,10 +91,10 @@ function place(placed: Placed, id: LonerId): Placed {
 
 const isPlainHarvester = (id: LonerId): boolean => id === "harvester";
 
-/** Two harvester pests come together as a snatch, in the first wave that has the slugs for one, and take its worth from it. The rest come by themselves. */
+/** Two harvester pests come together as a snatch, in the first wave between the opening and the last that has the slugs for one, and take its worth from it. The rest come by themselves. */
 function placeAll(counts: readonly number[], ids: readonly LonerId[]): Placed {
   const none: Placed = { counts, loners: counts.map(() => []), snatch: null };
-  const snatch = counts.findIndex((count, wave) => wave > 0 && count >= SQUAD_WORTH.snatch);
+  const snatch = counts.findIndex((count, wave) => wave > 0 && wave < counts.length - 1 && count >= SQUAD_WORTH.snatch);
   if (ids.filter(isPlainHarvester).length < 2 || snatch < 0) return ids.reduce(place, none);
   const left = counts.map((count, wave) => (wave === snatch ? count - SQUAD_WORTH.snatch : count));
   return ids.filter((id) => !isPlainHarvester(id)).reduce(place, { ...none, counts: left, snatch });
