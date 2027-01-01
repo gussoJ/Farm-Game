@@ -119,7 +119,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   toss: (view) => (view.pocket > 0 ? line("toss", "G", "Throw a mushroom to your partner") : null),
   crossfire(view) {
     const hasTwo = CRAFTED.some((weapon) => view.weapons[weapon] > 0);
-    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "3", "Two different weapons stun a pest sooner") : null;
+    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "3", "Two different weapons stun sooner") : null;
   },
   finds(view, self) {
     const find = nearest(self, view.finds);
