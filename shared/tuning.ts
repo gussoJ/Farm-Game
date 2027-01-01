@@ -315,8 +315,11 @@ export const PUFFBALL = {
 export const FINDS = {
   least: 2,
   most: 3,
-  /** Health a player gets back from eating mushrooms. */
-  heal: 25,
+  /**
+   * Health a player gets back from eating mushrooms. Any more than 10 and one in the pocket outlives a second lunge: with one each an average
+   * pair went down on 12% of nights around round 30 (25% without), at 15 as at 25. At 10 it is 21%.
+   */
+  heal: 10,
   /** Seeds in a lost crate, of one kind of crop. */
   crateSeeds: 4,
   /** How close a player must be to take one, in meters. */

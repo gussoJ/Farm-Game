@@ -6,7 +6,7 @@ import { diff, viewOf } from "./snapshot";
 import { stepWorld } from "./simulation";
 import { distance, type Farm, type Find, type Player, seatFarm, type World } from "./state";
 import { aStructure, bareFarm, playerIn, QUIET_NIGHT, run, testWorld, treeIn, treeWith } from "./testWorld";
-import { FINDS, MUSHROOMS, NOTICE_BOARD, PLAYER_MAX_HP, TICK_HZ } from "./tuning";
+import { FINDS, MUSHROOMS, NOTICE_BOARD, PLAYER_MAX_HP, SLUG, TICK_HZ } from "./tuning";
 import { squareAt } from "./world";
 
 /** Open grass, with four free meters to the east and nothing in reach. */
@@ -166,6 +166,10 @@ describe("eating one that is carried", () => {
 
     expect(at(PLAYER_MAX_HP - FINDS.heal)).toBe("eat");
     expect(at(PLAYER_MAX_HP - FINDS.heal + 1)).toBeUndefined();
+  });
+
+  test("helps, but does not save a fresh player from a second lunge, or a pair that carries one each hardly ever goes down", () => {
+    expect(PLAYER_MAX_HP + FINDS.heal).toBeLessThanOrEqual(2 * SLUG.lungeDamage);
   });
 
   test("goes by what the player's own body can have", () => {
