@@ -128,8 +128,11 @@ function knockOf({ gun: { splash, pierces, push }, knock }: Blow): number {
   return pierces ? KNOCKBACK.bolt : KNOCKBACK.seed;
 }
 
-/** A player's bolts and bursts break off a windup or a spit; seeds do not, and neither does anything a turret or a plant sends. */
-const isHeavy = ({ gun: { splash, pierces }, slot }: Blow) => slot !== null && (splash > 0 || pierces);
+/** A hit from a player or a plant, not from a turret: staggering moves and materials stay out of a turret's reach. */
+const isEarned = ({ gun, slot }: Blow) => slot !== null || gun.plant === true;
+
+/** Bolts and bursts break off a windup or a spit, unless a turret sent them; seeds do not. */
+const isHeavy = (blow: Blow) => isEarned(blow) && (blow.gun.splash > 0 || blow.gun.pierces);
 
 /** How a slug's act changes when hit. */
 function reaction(slug: Slug, blow: Blow): Slug {
@@ -236,7 +239,7 @@ function strikeSpitter(farm: Farm, spitter: Spitter, blow: Blow): Struck {
 export function strikeEnemy(farm: Farm, _players: readonly Player[], id: number, blow: Blow): Struck {
   const struck = wounded(strikeOne(farm, id, blow), id, blow);
   // Materials come from skill: a turret's kill leaves none, whatever it hit.
-  return struck.weak && blow.slot !== null ? withMaterial(farm, struck, id, blow.slot) : struck;
+  return struck.weak && isEarned(blow) ? withMaterial(farm, struck, id, blow.slot) : struck;
 }
 
 /** The farm with the enemy `id` changed, whatever kind it is. */

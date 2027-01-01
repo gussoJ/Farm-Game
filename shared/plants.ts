@@ -6,8 +6,8 @@ import { distance, type Farm, type GameEvent, type Gun, type Player, type Point,
 import { BUILD_REACH, DEFENSES, PADDOCK_FASTER_DAYS, PUFFBALL, THORN } from "./tuning";
 import { isBuildableGround, squareCenter, tileCenter, ZONES } from "./world";
 
-const PRICK: Gun = { damage: THORN.damage, cooldown: 0, pierces: false, splash: 0, slowSeconds: THORN.slowSeconds };
-const PUFF: Gun = { damage: PUFFBALL.damage, cooldown: 0, pierces: false, splash: PUFFBALL.radius, slowSeconds: PUFFBALL.slowSeconds };
+const PRICK: Gun = { damage: THORN.damage, cooldown: 0, pierces: false, splash: 0, slowSeconds: THORN.slowSeconds, plant: true };
+const PUFF: Gun = { damage: PUFFBALL.damage, cooldown: 0, pierces: false, splash: PUFFBALL.radius, slowSeconds: PUFFBALL.slowSeconds, plant: true };
 
 /** A thornbush, on a tile or on open ground, wherever it stands. */
 interface Bush extends Point {

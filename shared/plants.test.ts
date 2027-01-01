@@ -74,6 +74,25 @@ describe("thornbushes", () => {
   });
 });
 
+describe("a plant is no turret", () => {
+  const spot = tileCenter(5);
+
+  test("a puffball's burst breaks off a windup", () => {
+    const windup = aSlug({ ...spot, act: "windup", since: 0.1, temper: "bold", hp: 100, maxHp: 100 });
+    const after = stepPlants(night(farmWith({ slugs: [windup] }, [5, grown("puffball")])), 0.05);
+    expect(after.farm.slugs[0]?.act).toBe("hurt");
+    expect(after.events.map(({ type }) => type)).toContain("interrupted");
+  });
+
+  test.each(["puffball", "thornbush"] as const)("a %s's kill through a weak point leaves its material", (kind) => {
+    const lying = aSlug({ ...spot, act: "recover", hp: 2 });
+    const start = night(farmWith({ slugs: [lying] }, [5, grown(kind)]));
+    const after = stepPlants(start, 0.05);
+    expect(after.farm.slugs).toEqual([]);
+    expect(after.farm.materials.slime).toBe(start.farm.materials.slime + 1);
+  });
+});
+
 describe("puffballs", () => {
   const spot = tileCenter(5);
 
