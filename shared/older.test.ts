@@ -148,3 +148,34 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     expect(forOlder({ events: BURST }, KNOWS).events).toEqual(BURST);
   });
 });
+
+/** Every event phase 17's own code has a sound, a picture or a line for, as its state.ts lists them. */
+type KnownIn17 =
+  "bellRung" | "bleeding" | "blocked" | "bought" | "boughtBlueprint" | "boughtGear" | "boughtLand" | "boughtTech" | "broken" | "burnt" | "burst" | "called" |
+  "chopped" | "chosenOrder" | "clearedTile" | "composted" | "cooking" | "crafted" | "crashed" | "delivered" | "dived" | "done" | "downed" | "dropped" | "eaten" |
+  "empty" | "escaped" | "fed" | "finish" | "fitted" | "found" | "gained" | "gifted" | "glued" | "harvested" | "hit" | "hurt" | "interrupted" | "jammed" | "killed" |
+  "lunged" | "madeGadget" | "marked" | "nightKind" | "perfectDodge" | "pickedUp" | "pinged" | "placed" | "planted" | "pricked" | "puffed" | "raised" |
+  "rareDropped" | "rareFound" | "rattled" | "refilled" | "repaired" | "revived" | "ricochet" | "rolled" | "scraped" | "shot" | "slammed" | "sown" | "splashed" |
+  "sprinkled" | "staggered" | "stole" | "stuck" | "swelled" | "swung" | "tagged" | "taken" | "thrown" | "thrownOff" | "turretShot" | "uprooted" | "vanArrived" |
+  "vanLeft" | "watered" | "waveCame" | "waveComing" | "windup" | "wore";
+type NewSince17 = Exclude<GameEvent["type"], KnownIn17>;
+
+test("a client of phase 17 is spared every event it has no name for, and one of this build none", () => {
+  const at = { x: 1, z: 1 };
+  // The type asks for a line for each new event, so none can be added and forgotten here.
+  const BY_TYPE: { readonly [T in NewSince17]: GameEvent & { readonly type: T } } = {
+    surfaced: { type: "surfaced", id: 9, ...at },
+    gnawed: { type: "gnawed", id: 9, ...at },
+    burrowed: { type: "burrowed", id: 9, ...at },
+    goldenSeed: { type: "goldenSeed", crop: "carrot", ...at },
+    sackBurst: { type: "sackBurst", ...at },
+    tossed: { type: "tossed", slot: 0, to: at, ...at },
+    pocketed: { type: "pocketed", slot: 0, ...at },
+    bloating: { type: "bloating", id: 9, seconds: 1.2, ...at },
+    popped: { type: "popped", id: 9, ...at },
+  };
+  const all = { events: [...Object.values(BY_TYPE), PING] };
+
+  for (const knows of [0, 16, 17]) expect(forOlder(all, knows).events).toEqual([PING]);
+  expect(forOlder(all, KNOWS)).toBe(all);
+});

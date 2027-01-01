@@ -1182,7 +1182,7 @@ export const TWO_LONERS_FROM_DAY = 30;
 export const MOST_MOLES = 2;
 /** A dig night can come from this day, once a mole was beaten: this share of it is moles, counted in slugs, and the rest shy slugs. */
 export const DIG_NIGHT = { fromDay: 22, moles: 0.5 } as const;
-/** What nights bring already and the book shows. Whoever builds one turns it on; once all are on, the list goes. */
+/** What nights bring and the book shows: all of it. A test or a measurement plans a night without some of them by passing another list. */
 export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
   mole: true,
   dig: true,
