@@ -1,11 +1,11 @@
-import { strikeEnemy, withEnemy } from "./hits";
+import { burstKnock, isHere, strikeEnemy, withEnemy } from "./hits";
 import { woundFor } from "./wounds";
 import type { Box } from "./movement";
 import { enemiesSeenBy } from "./past";
 import { beetleRadius } from "./beetles";
 import { isUp } from "./moles";
 import { distance, type EnemyKind, type Farm, type GameEvent, type Gun, type Mole, nearest, type Player, type Point, type Seen, type Shot, type World } from "./state";
-import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, HARVESTER, KNOCKBACK, MOLE, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
+import { BLUEPRINT_EFFECTS, BLUNDERBUSS, CROW, HARVESTER, MOLE, SHOOTER, SKILLS, SLUG, SPITTER } from "./tuning";
 import { WORLD_OBSTACLES } from "./world";
 
 /** What a seed, bolt or turret pellet cannot fly through. Walls are low enough to shoot over. */
@@ -168,8 +168,7 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
   if (gun.splash > 0 && gun.push !== undefined) return { angle: outward(centre) };
   if (gun.splash > 0) {
     // Its own host gets the edge's shove: thrown the middle's 2 m, the next shell in the air would miss it.
-    const share = id === shot.stuckTo ? 1 : Math.min(1, distance(shot, { x, z }) / gun.splash);
-    return { angle: outward(centre), knock: KNOCKBACK.burst + (KNOCKBACK.edge - KNOCKBACK.burst) * share };
+    return { angle: outward(centre), knock: burstKnock(id === shot.stuckTo ? 1 : distance(shot, { x, z }) / gun.splash) };
   }
   const isThrown = shot.blasted?.includes(id) === true || flown.blasted.some((each) => each.slot === slot && each.id === id);
   if (isThrown) return { angle: shot.angle, knock: 0 };
@@ -181,10 +180,12 @@ function shoveOf(flown: Flown, shot: Shot, { id, x, z }: Target): Shove {
 function strike(tick: Tick, flown: Flown, shot: Shot, target: Target, struckNow: readonly number[]): Flown {
   const { gun, slot } = shot;
   const { enemy, id, x, z } = target;
+  // A bloated slug this shot popped a moment ago took it.
+  if (!isHere(flown.farm, id)) return flown;
   const { angle, knock, blasts } = shoveOf(flown, shot, target);
   const struck = strikeEnemy(flown.farm, tick.players, id, { gun, angle, slot, from: shot.from, away: distance(shot.origin ?? shot.from, target), ...(knock !== undefined && { knock }), ...(id === shot.stuckTo && { inside: true }) });
   const { farm, damage, poise, weak, armored, through, crossed } = struck;
-  const survived = [...farm.slugs, ...farm.crows, ...farm.beetles, ...farm.spitters, ...farm.moles, ...farm.harvesters].some((each) => each.id === id);
+  const survived = isHere(farm, id);
   const said: GameEvent = { type: survived ? "hit" : "killed", enemy, id, slot, damage, poise, weak, armored, ...(through && { through }), ...(survived && crossed && { crossed }), angle, x, z };
   const spent = { ...shot, struck: struckNow };
   const bounced = survived ? null : bounce(farm, spent, target, tick.sight(slot));

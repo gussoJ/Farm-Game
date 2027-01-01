@@ -2,7 +2,7 @@ import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
 import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
-import { PALETTE } from "../../art/palette";
+import { BLOATED_COLORS, PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
 import type { KickedUp } from "../farmer";
 import { isHeavy } from "../phase2";
@@ -29,6 +29,8 @@ const WALL_MIDDLE = 0.5;
 /** What a mortar leaves on the ground, as a share of how far it burst, and for how many seconds. */
 // Wet soil, not red: red on the ground means a warning everywhere else.
 const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 2.6 } as const;
+/** What a bloated slug leaves: wider than a shell's stain, and there for longer. Its size is in meters from its middle. */
+const SPILT = { color: new Color(BLOATED_COLORS.goo).multiplyScalar(0.8), size: 1.5, strength: 0.75, life: 5 } as const;
 /** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
 const BITES = 7;
 /** Drops a second off a flying tomato. */
@@ -173,6 +175,17 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     const size = radius * STAIN.size;
     stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: size, width: size, color: STAIN.color, strength: STAIN.strength, life: STAIN.life });
     // Whoever fired it: what counts is how near it lands.
+    const spot = ownSpot();
+    if (spot) shake.add(felt(SHAKES.burst, distance(spot, { x, z })));
+  }
+
+  /** A bloated slug bursts. Felt as a shell's burst is, by how near it is. */
+  function spill({ x, z }: Point): void {
+    above({ x, z }, SLUG_MIDDLE);
+    solid.emit(SOLID.gore, at);
+    puffs.emit(PUFFS.gas, at);
+    glowing.emit(GLOWING.gleam, at);
+    stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: SPILT.size, width: SPILT.size, color: SPILT.color, strength: SPILT.strength, life: SPILT.life });
     const spot = ownSpot();
     if (spot) shake.add(felt(SHAKES.burst, distance(spot, { x, z })));
   }
@@ -371,6 +384,9 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         break;
       case "bought":
         solid.emit(SOLID.seeds, hands(event.slot, at));
+        break;
+      case "popped":
+        spill(event);
         break;
       case "pricked":
         solid.emit(SOLID.prick, above(event, SLUG_MIDDLE));

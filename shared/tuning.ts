@@ -1149,8 +1149,20 @@ export const HARVESTER = {
 export const GOLDEN_SEED_CHANCE = 0.1;
 /** Pieces a gold sack holds, of the material the farm has least of. */
 export const SACK_MATERIALS = 2;
-/** A bloated slug's health; its size is a slug's. */
-export const BLOATED = { hp: 20 } as const;
+/** The bloated slug; its size is a slug's. */
+export const BLOATED = {
+  hp: 20,
+  /** Meters to a player, or to the side of a wall, at which it stops and swells. */
+  reach: 1.5,
+  /** Seconds it swells before it bursts. */
+  swellSeconds: 1.2,
+  /** Meters its burst reaches, as its ring shows. */
+  radius: 2,
+  /** Health its burst takes from a player, from a wall and from any other pest. Shot, it hurts only pests. */
+  playerDamage: 25,
+  wallDamage: 40,
+  pestDamage: 25,
+} as const;
 /**
  * The pests that come by themselves. `worth`: how many loose slugs each stands in for, so a night never grows. `eats`: crops it can
  * cost at most. `perNight`: the most of them on a night, dig nights aside. On its first day each comes alone, as a lesson.
@@ -1176,7 +1188,7 @@ export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
   dig: true,
   harvester: true,
   loaded: true,
-  bloated: false,
+  bloated: true,
 };
 
 /** Seconds the harvester pests of a snatch stand in the trees while its slugs crawl ahead. */

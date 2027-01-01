@@ -1,7 +1,7 @@
 import { isUp } from "./moles";
 import { isSafe, rolledMeters, rollStage } from "./movement";
 import type { Body } from "./skills";
-import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Seen, type Slot, type Struck, type World } from "./state";
+import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Seen, type Slot, type Struck, type World } from "./state";
 import { HIT, LAG, PERFECT, PLAYER_RADIUS, SKILLS, TICK_HZ } from "./tuning";
 
 /**
@@ -40,11 +40,13 @@ export function noteSeen(world: World, slot: Slot, seen: number | undefined, tic
   return players === world.players ? world : { ...world, players };
 }
 
+/** The way a blow travels: along its angle, or for a ring straight out from its middle. */
+const wayOf = (player: Point, hazard: Hazard): number => (hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : hazard.angle);
+
 /** A player hit by this, with `hp` left. */
 function hurt(player: Player, hazard: Hazard, hp: number, { thrown }: Body): Player {
   const side = Math.sign(Math.cos(hazard.angle) * (player.z - hazard.z) - Math.sin(hazard.angle) * (player.x - hazard.x)) || 1;
-  const along = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : hazard.angle;
-  const angle = hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : along;
+  const angle = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : wayOf(player, hazard);
   const meters = (hazard.throws ?? HIT.knock) * thrown;
   const knock = { x: Math.cos(angle) * meters, z: Math.sin(angle) * meters };
   const hurtPlayer = { ...player, hp, knock, safe: HIT.safeTicks };
@@ -93,7 +95,7 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
     if (stands) stood = [...stood, slot];
     const after = hurt(player, hazard, stands ? SKILLS.knacks.lastStand.hp : left, body);
     struck.push({ slot, by: hazard.by });
-    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, ...(stands && { stood: true }), x, z });
+    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: wayOf(player, hazard), ...(stands && { stood: true }), x, z });
     if (after.hp === 0) events.push({ type: "downed", slot });
     return after;
   });

@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
+import { slugPose } from "../client/src/scene/slugPose";
+import { swollen } from "./bloated";
 import { forOlder } from "./older";
 import { KNOWS } from "./protocol";
 import { applySnapshot, diff, type View, viewOf } from "./snapshot";
 import { spawnHarvester } from "./harvesters";
 import { spawnMole } from "./moles";
 import type { Find, GameEvent } from "./state";
-import { QUIET_NIGHT, testWorld } from "./testWorld";
+import { aSlug, QUIET_NIGHT, testWorld } from "./testWorld";
 
 const PING: GameEvent = { type: "pinged", slot: 0, kind: "place", id: null, x: 1, z: 1 };
 const NEW: readonly GameEvent[] = [
@@ -128,5 +130,21 @@ describe("a client that knows phase 17 and not phase 8, which was released after
     }, start);
 
     expect(seen).toEqual({ ...start, tick: 3 });
+  });
+
+  test("hears nothing of a swell and a burst it has no sound for, and sees a bloated slug as one that rears up", () => {
+    const BURST: readonly GameEvent[] = [{ type: "bloating", id: 9, seconds: 1.2, ...at }, { type: "popped", id: 9, ...at }, { type: "popped", id: 9, swelled: true, ...at }];
+    const bloated = { ...swollen(aSlug({ id: 9 })), act: "windup" as const };
+    const before = testWorld({ farm: QUIET_NIGHT });
+    const news = diff(before, { ...before, farm: { ...before.farm, slugs: [bloated] }, events: [...BURST, PING] }, 2);
+    if (!news) throw new Error("nothing to tell");
+
+    const told = forOlder(news, 17);
+
+    expect(told.events).toEqual([PING]);
+    expect(applySnapshot(viewOf(before, 1), told).slugs).toEqual([bloated]);
+    // All its picture asks of a slug's act, and its sounds of an event.
+    expect(slugPose(bloated.act, 0.5, 0).rear).toBeGreaterThan(0);
+    expect(forOlder({ events: BURST }, KNOWS).events).toEqual(BURST);
   });
 });

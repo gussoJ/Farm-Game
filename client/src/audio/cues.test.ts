@@ -184,6 +184,15 @@ describe("beetles, spitters and the queen", () => {
     expect(first({ type: "killed", enemy: "spitter", id: 2, slot: 0, damage: 9, angle: 0, poise: 0, weak: false, armored: false, x: 0, z: 0 }, ears).name).toBe("spitterKilled");
   });
 
+  test("a bloated slug is heard swelling and bursting, from where it is", () => {
+    for (const event of [{ type: "bloating", id: 5, seconds: 1.2 }, { type: "popped", id: 5 }] as const) {
+      const [cue] = cuesFor({ ...event, x: 6, z: 0 }, ears);
+
+      expect(cue?.name).toBe(event.type);
+      expect(cue?.pan).toBeGreaterThan(0);
+    }
+  });
+
   test("a warning books no charge or spit, since a stagger, a heavy shot or a kill can still call it off", () => {
     expect(names({ type: "scraped", id: 1, angle: 0, x: 0, z: 0 })).toEqual(["scrape"]);
     expect(names({ type: "swelled", id: 2, x: 0, z: 0 })).toEqual(["swell"]);

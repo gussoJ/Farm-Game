@@ -967,6 +967,10 @@ export type GameEvent =
   | ({ readonly type: "slammed"; readonly id: number } & Point)
   /** A spitter's throat swells: it spits in 0.8 s. */
   | ({ readonly type: "swelled"; readonly id: number } & Point)
+  /** A bloated slug stopped and swells: it bursts here in `seconds`. */
+  | ({ readonly type: "bloating"; readonly id: number; readonly seconds: number } & Point)
+  /** A bloated slug burst here. `swelled`: by itself, which hurts players and walls too. */
+  | ({ readonly type: "popped"; readonly id: number; readonly swelled?: true } & Point)
   /** A glob or clod landed. */
   | ({ readonly type: "splashed"; readonly id: number; readonly kind: Lob["kind"] } & Point)
   /** A spitter's glob stopped a turret. */

@@ -475,7 +475,7 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
     boughtLand: true, clearedTile: true, boughtBlueprint: true, fitted: true, boughtGear: true, wore: true, gained: true,
     chosenOrder: true, gifted: true, glued: true, madeGadget: true,
     bleeding: true, tagged: true, stuck: true, thrown: true, thrownOff: true,
-    swung: true, rareDropped: true, rareFound: true, rattled: true, goldenSeed: true, sackBurst: true,
+    swung: true, rareDropped: true, rareFound: true, rattled: true, goldenSeed: true, sackBurst: true, bloating: true, popped: true,
     surfaced: true, gnawed: true, burrowed: true,
     pocketed: true, tossed: true,
   };
@@ -487,8 +487,9 @@ test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at 
   // A ricochet needs a killing crossbow bolt with another enemy close behind, which random presses rarely line up.
   // A drop falls on one night in twenty of those whose pests all die; rare.test.ts covers it.
   // A rattle claps only on a farm that owns one: the farms with every make, below, hear it.
-  // One harvester pest in ten that dies leaves a golden seed, and a gold sack seldom meets anyone here who aims; harvesters.test.ts covers it.
-  const PENDING = new Set(["goldenSeed", "sackBurst", "called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
+  // One harvester pest in ten that dies leaves a golden seed, a gold sack seldom meets anyone here who aims, and no bloated slug comes before
+  // round 28; harvesters.test.ts and bloated.test.ts cover them.
+  const PENDING = new Set(["goldenSeed", "sackBurst", "bloating", "popped", "called", "raised", "slammed", "ricochet", "rareDropped", "rattled", ...notYet]);
   expect(Object.keys(everything).filter((type) => !seen.has(type) && type !== "bellRung" && !PENDING.has(type))).toEqual([]);
 });
 

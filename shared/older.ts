@@ -6,7 +6,7 @@ import { soldFrom } from "./tech";
  * The events later phases brought, each with the phase a client must know to be sent it. A client from before looks up a sound by an
  * event's name, throws on one it does not know, and loses the rest of that message.
  */
-const SINCE: Readonly<Partial<Record<GameEvent["type"], number>>> = { swung: 16, rareDropped: 16, rareFound: 16, rattled: 17, surfaced: 18, gnawed: 18, burrowed: 18, goldenSeed: 18, sackBurst: 18, pocketed: 18, tossed: 18 };
+const SINCE: Readonly<Partial<Record<GameEvent["type"], number>>> = { swung: 16, rareDropped: 16, rareFound: 16, rattled: 17, surfaced: 18, gnawed: 18, burrowed: 18, goldenSeed: 18, sackBurst: 18, pocketed: 18, tossed: 18, bloating: 18, popped: 18 };
 /** The phase that brought what pests drop, and the one that brought the kinds of turret sold from a later round. */
 const DROPS = 16;
 const MAKES = 17;
