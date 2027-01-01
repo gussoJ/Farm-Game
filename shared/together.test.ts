@@ -89,12 +89,13 @@ describe("a bloated slug that bursts", () => {
     expect(typesOf(dropped.events)).toEqual(expect.arrayContaining(["popped", "killed", "dropped"]));
   });
 
-  test("by itself hurts both and throws neither off the crop: that takes a player", () => {
+  test("by itself hurts both and dazes neither: the mole stays in its hole, and the harvester pest it shoves off its crop runs back to start over", () => {
     const start = night({ slugs: [{ ...swollen(aSlug({ x: SPOT.x - 1, z: SPOT.z })), act: "windup", since: BLOATED.swellSeconds }], moles: [blinking(HARDY)], harvesters: [taking(HARDY)] });
     const { farm, events } = run(start, 0.05);
 
     expect(typesOf(events)).toContain("popped");
-    expect([farm.moles[0]?.act, farm.harvesters[0]?.act]).toEqual(["blink", "take"]);
+    expect(typesOf(events)).not.toContain("thrownOff");
+    expect([farm.moles[0]?.act, farm.harvesters[0]?.act]).toEqual(["blink", "run"]);
     expect([farm.moles[0]?.hp, farm.harvesters[0]?.hp].every((hp) => hp !== undefined && hp < HARDY.hp)).toBe(true);
   });
 });
