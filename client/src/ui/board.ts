@@ -7,7 +7,7 @@ import { COMPOST, CROPS, DEFENSES, KITCHEN_REACH, LIKES, NOTICE_BOARD, TECH } fr
 import { isTyping } from "../input";
 import { createBook } from "./book";
 import { type BookTab, PAGE_FIRSTS } from "./bookPages";
-import { CROP_NAMES, TECH_NAMES } from "../names";
+import { coins, CROP_NAMES, TECH_NAMES } from "../names";
 import { plural } from "./tileLine";
 import { SOLD_CROPS } from "../recipe";
 import { icon, onChange } from "./draw";
@@ -79,7 +79,7 @@ export const SEED_SHELVES: readonly { readonly name: string; readonly label: str
 function shelf(name: string, label: string, price: number): HTMLElement {
   const line = document.createElement("li");
   const cost = document.createElement("strong");
-  setText(cost, String(price));
+  setText(cost, coins(price));
   line.append(icon(name), label, cost);
   return line;
 }

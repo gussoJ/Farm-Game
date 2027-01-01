@@ -4,6 +4,7 @@ import { type Farm, NO_TECH } from "../../../shared/state";
 import { testWorld } from "../../../shared/testWorld";
 import { MORTAR_TURRET, TECH } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
+import { coins } from "../names";
 import { aboutOf, addPurchase, CANNOT, comingKinds, DOES, newInShop, PICTURES, type Purchase, purchaseOf, purchaseWords, seedFacts, SHELF, shopNotice, upgradeFor } from "./shop";
 
 test("a run of the same purchase is one line that counts up", () => {
@@ -75,6 +76,11 @@ describe("a farm upgrade", () => {
   test("the can and the stove stay one each", () => {
     expect(upgradeFor(viewWith({ money: 1000 }), "quickStove")).toMatchObject({ canBuy: true, isFull: false, owned: "0 of 1", price: TECH.quickStove.price });
     expect(upgradeFor(viewWith({ money: 1000, tech: { ...none, quickStove: 1 } }), "quickStove")).toMatchObject({ canBuy: false, isFull: true, owned: "1 of 1" });
+  });
+
+  test("writes a long price with a thousands mark", () => {
+    expect(coins(18_775)).toBe("18,775");
+    expect(coins(430)).toBe("430");
   });
 
   test("the can's button reads as the play script looks for it", () => {

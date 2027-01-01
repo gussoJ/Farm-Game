@@ -4,7 +4,7 @@ import type { BlueprintId, CropId, DefenseId, DishId, GameEvent, GearId, Materia
 import { canBuyTech, isSold, limitOf, nextMaterial, nextPrice, ownedOf, soldFrom } from "../../../shared/tech";
 import { BIG_CAN_FACTOR, BLUEPRINTS, CAN_USES, CROPS, DEFENSES, DISHES, GEAR, MORTAR_TURRET, PUFFBALL, QUICK_STOVE_SPEED, SPRINKLER_REACH, TECH, THORN } from "../../../shared/tuning";
 import { TURRET_ITEMS } from "../../../shared/turrets";
-import { BLUEPRINT_NAMES, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
+import { BLUEPRINT_NAMES, coins, CROP_NAMES, DISH_NAMES, GEAR_NAMES, GUARD_NAMES, MATERIAL_NAMES, TECH_NAMES, techArticle } from "../names";
 import { SOLD_CROPS } from "../recipe";
 import { copyOf, icon, iconOf, onChange, play, shirt } from "./draw";
 import { element, setText } from "./elements";
@@ -236,8 +236,8 @@ function createUpgrade(list: HTMLElement, tech: TechId, onBuy: (tech: TechId) =>
     if (row.hidden === isShown) row.hidden = !isShown;
     if (!isShown) return;
     setText(owned, now.owned);
-    setText(cost, String(now.price));
-    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${short} more`);
+    setText(cost, coins(now.price));
+    setText(words, now.isFull ? "Owned" : short === null ? "Buy" : `${coins(short)} more`);
     if (alsoIcon.hidden !== (now.also === null)) alsoIcon.hidden = alsoCount.hidden = now.also === null;
     if (now.also) {
       const src = iconOf(now.also.material);
@@ -346,7 +346,7 @@ export function createShop({ onBuy, onBuyTech, ...wareOptions }: Options) {
         purchases = [];
         log.replaceChildren();
       }
-      setText(money, String(view.money));
+      setText(money, coins(view.money));
       const next = nextInShop(view);
       for (const draw of packets) draw(view);
       for (const { tech, draw } of upgrades) draw(view, next?.id === tech ? next.short : null);

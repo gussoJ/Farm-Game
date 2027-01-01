@@ -98,6 +98,9 @@ export const LAND_NAMES: Readonly<Record<LandId, string>> = {
   north: "North Grounds",
 };
 
+/** Money as it is read: "18,775". */
+export const coins = (money: number): string => money.toLocaleString("en-US");
+
 export const MATERIAL_NAMES: Readonly<Record<Material, string>> = { slime: "slime", feathers: "feathers", shell: "shell" };
 
 /** What can hold a blueprint, as its row in the shop is headed. */
