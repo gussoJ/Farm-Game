@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { BLOATED } from "../../../shared/tuning";
 import { CROW_ATTACK } from "./attacks";
 import type { CrowState } from "./crows";
 import { BEETLE_ATTACK, NO_PHASE2, type Phase2State } from "./phase2";
@@ -54,5 +55,30 @@ describe("a warning's clock", () => {
     telegraphs.update([], 0.1, scraping(0.3));
 
     expect(fillOf(telegraphs)).toBeCloseTo(0.3 / BEETLE_ATTACK.scrape);
+  });
+});
+
+describe("a bloated slug's ring", () => {
+  const swelling = (since: number, more: object = {}) => [{ id: 5, x: 1, z: 2, act: "windup" as const, since, angle: 0, temper: "greedy" as const, full: false, slowed: false, bloated: true, ...more }];
+  const look = (telegraphs: ReturnType<typeof createTelegraphs>) => telegraphs.mesh.geometry.getAttribute("look");
+
+  test("is as wide as its burst, and full at the moment of it", () => {
+    const telegraphs = createTelegraphs();
+
+    telegraphs.update([], 0, undefined, swelling(BLOATED.swellSeconds / 2));
+    const half = look(telegraphs).getX(0);
+    telegraphs.update([], 0, undefined, swelling(BLOATED.swellSeconds));
+
+    expect([half, look(telegraphs).getX(0), look(telegraphs).getY(0)]).toEqual([0.5, 1, BLOATED.radius * 2]);
+  });
+
+  test("is not there while it crawls, nor for a slug that rears up, and waits while it is stunned", () => {
+    const telegraphs = createTelegraphs();
+    telegraphs.update([], 0, undefined, [...swelling(0, { act: "crawl" }), ...swelling(0.3, { id: 6, bloated: false })]);
+    expect(telegraphs.mesh.count).toBe(0);
+
+    telegraphs.update([], 0, undefined, swelling(0.3, { staggered: 1 }));
+    telegraphs.update([], 0.5, undefined, swelling(0.3, { staggered: 0.5 }));
+    expect(look(telegraphs).getX(0)).toBeCloseTo(0.3 / BLOATED.swellSeconds);
   });
 });

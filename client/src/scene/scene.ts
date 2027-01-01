@@ -16,6 +16,7 @@ import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
 import { createAloft } from "./aloft";
+import { fuseOf } from "./bloat";
 import { createBlobShadows } from "./blobShadows";
 import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
@@ -138,6 +139,12 @@ function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[
   const traps = structures.filter(({ kind }) => kind === "glueTrap").map(({ square }) => squareCenter(square));
   if (traps.length === 0) return crawling;
   return crawling.map((slug) => (slug.slowed && traps.some((trap) => distance(trap, slug) <= GLUE_TRAP.reach + SLUG.radius) ? { ...slug, stuck: true } : slug));
+}
+
+/** Every slug, a bloated one with how near it is to its burst. */
+function fused({ slugs, actors, structures }: Frame): readonly SlugState[] {
+  const standing = actors.filter(({ downed }) => !downed);
+  return slugs.map((slug) => (slug.bloated ? { ...slug, fuse: fuseOf(slug, standing, structures) } : slug));
 }
 
 /** Every enemy that carries a wound the rules gave it. */
@@ -392,6 +399,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       case "eaten":
         slugs.burp(tileCenter(event.tile));
         cropRings.gone(event.tile);
+        break;
+      case "popped":
+        slugs.pop(event.id);
         break;
       case "thrownOff":
         cropRings.burst(event.tile);
@@ -750,13 +760,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       effects.knacks.update(actors, frame.structures, seconds);
       const passed = effects.update({ seconds, actors, pests });
       aloft.update(passed);
-      slugs.update(stuckIn(frame.slugs, frame.structures), passed);
+      slugs.update(stuckIn(fused(frame), frame.structures), passed);
       crows.update(frame.crows, passed);
       const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
       lobs.update(phase2);
       bars.update(phase2, brutes.at, seconds);
-      telegraphs.update(frame.crows, seconds, phase2);
+      telegraphs.update(frame.crows, seconds, phase2, frame.slugs);
       cropRings.update(takings(frame), seconds);
       // The boot is only for someone on their feet.
       const runner = actors.find((each) => each.slot === self && !each.downed);

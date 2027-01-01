@@ -1,10 +1,11 @@
 import { Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { tileCenter } from "../../../shared/field";
 import type { CrowAct, Point } from "../../../shared/state";
-import { QUEEN } from "../../../shared/tuning";
+import { BLOATED, QUEEN } from "../../../shared/tuning";
 import { PALETTE } from "../art/palette";
 import { CROW_ATTACK } from "./attacks";
 import type { CrowState } from "./crows";
+import type { SlugState } from "./slugs";
 import { BEETLE_ATTACK, type BeetleAct, type BeetleState, CLOD_RING, type Lob, NO_PHASE2, type Phase2State, SPITTER_ATTACK } from "./phase2";
 
 /** Room for every lane and ring at once: a line and a ring per crow, and the beetles' and thrown things' own. */
@@ -112,7 +113,7 @@ interface Mark {
   seen: boolean;
 }
 
-/** Warm red shapes on the ground that fill up until an enemy's attack lands: a line and a ring for a crow's dive, a lane for a beetle's charge. A slug shows none: it rears up. One draw for all. */
+/** Warm red shapes on the ground that fill up until an enemy's attack lands: a line and a ring for a crow's dive, a lane for a beetle's charge, a ring for a bloated slug's burst. Any other slug shows none: it rears up. One draw for all. */
 export function createTelegraphs() {
   const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0);
   const looks = new InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4).setUsage(DynamicDrawUsage);
@@ -184,6 +185,13 @@ export function createTelegraphs() {
     else lane(id, warning, state, BEETLE_ATTACK.reach, BEETLE_ATTACK.radius * 2 * (state.elite ? BEETLE_ATTACK.elite : 1));
   }
 
+  /** How far a swelling bloated slug's burst will reach. Stunned, it waits, and so does its ring. */
+  function swellRing({ id, x, z, act, since, staggered = 0 }: SlugState, seconds: number): void {
+    const name = `bloated${id}`;
+    const clock = clockOf(name, act, since, staggered > 0 ? 0 : seconds);
+    if (act === "windup") show(name, { fill: clamp(clock / BLOATED.swellSeconds), strength: 1 }, { x, z }, { x, z }, "ring", BLOATED.radius * 2);
+  }
+
   /** Where a glob or clod will land: a ring that fills while it is in the air. */
   function landing(kind: string, lob: Lob, radius: number): void {
     show(`${kind}${lob.id}`, { fill: clamp(lob.since / lob.seconds), strength: 1 }, lob.to, lob.to, "ring", radius * 2);
@@ -212,9 +220,10 @@ export function createTelegraphs() {
 
   return {
     mesh,
-    update(crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2): void {
+    update(crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2, slugs: readonly SlugState[] = []): void {
       for (const mark of marks.values()) mark.seen = false;
       for (const crow of crows) crowLine(crow, seconds);
+      for (const slug of slugs) if (slug.bloated) swellRing(slug, seconds);
       for (const beetle of more.beetles) beetleMark(beetle, seconds);
       for (const glob of more.globs) landing("glob", glob, SPITTER_ATTACK.ring);
       for (const clod of more.clods) landing("clod", clod, CLOD_RING);

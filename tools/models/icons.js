@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { DEFAULT_LOOKS } from "../../shared/looks";
 import { SPECIAL } from "../../shared/tuning";
-import { PALETTE } from "../../client/src/art/palette";
+import { BLOATED_COLORS, PALETTE, SLUG_SHAPE } from "../../client/src/art/palette";
+import { BLOATED_LOOK } from "../../client/src/scene/bloat";
 import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
@@ -147,6 +148,19 @@ function monster({ root, clips }, name) {
   mixer.update(0.1);
   root.updateMatrixWorld(true);
   return root;
+}
+
+/** The slug as the game swells and tints it (client/src/scene/slugs.ts), lit from within. */
+function bloated({ root, clips }) {
+  const body = monster({ root: clone(root), clips }, "Walk");
+  for (const mesh of skinnedIn(body)) {
+    mesh.material.color.setRGB(...BLOATED_COLORS.skin);
+    mesh.material.emissive.set(BLOATED_COLORS.goo).multiplyScalar(0.25);
+  }
+  const holder = new THREE.Group().add(body);
+  const { wide, tall, long } = BLOATED_LOOK;
+  holder.scale.set(SLUG_SHAPE[0] * wide * 1.2, SLUG_SHAPE[1] * tall * 1.25, SLUG_SHAPE[2] * long);
+  return holder;
 }
 
 /** A sheet of blueprint paper, a fitting drawn on it. */
@@ -297,6 +311,7 @@ window.drawIcons = async (folder) => {
     sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
     slug: [monster(models.slug, "Walk"), { tilt: 0.3, turn: 0.75, roll: 0 }],
+    bloated: [bloated(models.slug), { tilt: 0.3, turn: 0.75, roll: 0 }],
     crow: [monster(models.crow, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     ...shapes(models),
     mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
