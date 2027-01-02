@@ -1025,6 +1025,9 @@
 #meeting {
   display: grid;
   grid-template-columns: 36px 1fr;
+  /* Wider than its column where there is room, so what it says stands on one line. */
+  width: max-content;
+  max-width: max(100%, min(20rem, 36vw));
   column-gap: 8px;
   align-items: center;
   padding: 6px 14px 6px 8px;
