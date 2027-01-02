@@ -66,7 +66,7 @@ describe("the pages of phase 8's pests", () => {
       ["Mole", "Hit it when it blinks"],
       ["Harvester", "Stop it before the fence"],
       ["Gold sack", "Do not let it leave"],
-      ["Bloated slug", "Pop it far away"],
+      ["Bloated slug", "Pop it among the others"],
     ]);
     expect(pages[0]?.lines).toContain("2 beaten, 0 of them with skill");
     expect(pages[2]).toMatchObject({ opened: "Opened by beating a harvester", stamp: null });

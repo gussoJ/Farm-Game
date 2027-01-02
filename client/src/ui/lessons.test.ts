@@ -160,7 +160,7 @@ describe("meeting an enemy", () => {
     const all = viewOf(testWorld({ farm: { ...farm, moles, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
     const cards = ["bloated", "mole", "harvester", "loaded"].map((_, met, kinds) => meetingFor(all, () => true, new Set(kinds.slice(0, met).map((kind) => `met-${kind}`))));
 
-    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it far away.", "Mole. Hit it when it blinks.", "Harvester. Stop it before the fence.", "Gold sack. Do not let it leave."]);
+    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it among the others.","Mole. Hit it when it blinks.", "Harvester. Stop it before the fence.", "Gold sack. Do not let it leave."]);
   });
 
   test("waits with a mole's card until it comes up, or the card would be gone before the first blink it is about", () => {

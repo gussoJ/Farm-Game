@@ -7,9 +7,10 @@ import { spawnMole } from "./moles";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, snatchFrom, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
 import { nextRandom } from "./random";
-import { type CropId, type Crow, distance, type EntranceId, type Farm, type LonerId, type Night, type NightKind, type Point, type Slug, type Squad, type SquadKind, type Temper, type Wave } from "./state";
-import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
+import { type CropId, type Crow, distance, type EntranceId, type Farm, type LonerId, nearest, type Night, type NightKind, type Point, type Slug, type Squad, type SquadKind, type Temper, type Wave } from "./state";
+import { ALL_ENTRANCES, ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
+  BLOATED,
   BOLD_RISE,
   COMES,
   CROW,
@@ -297,6 +298,33 @@ export function pestsOf({ waves }: Pick<Night, "waves">): number {
   return waves.map(countOf).reduce((sum, { ground, crows }) => sum + ground + crows, 0);
 }
 
+/** The nearest free spot behind `slug`, further out by its way in, where none of `others` stands. */
+function spotBehind(slug: Point, others: readonly Point[]): Point {
+  const door = nearest(slug, ALL_ENTRANCES.map(({ x, z, spawn }) => ({ ...spawn, door: { x, z } })));
+  const outward = door ? angleTo(door.door, door) : 0;
+  const spots = others.map((_, index) => clampToWorld(along(slug, outward, (index + 1) * SLUG_SPACING)));
+  return spots.find((spot) => others.every((each) => distance(each, spot) > SLUG_SPACING / 2)) ?? slug;
+}
+
+/**
+ * Each bloated slug of a wave, all of whose slugs have ids from `first` on, takes the place of the one deepest in the pack, who falls
+ * in behind, and goes at the pack's pace: when to pop it is the pair's choice. With no other slug in its wave it stays where it is.
+ */
+function amidThePack(farm: Farm, first: number): Farm {
+  const swelling = farm.slugs.filter(({ id, bloated }) => bloated && id >= first);
+  return swelling.reduce<Farm>((now, { id }) => {
+    const others = now.slugs.filter((each) => !each.bloated && each.id >= first);
+    const depth = (spot: Point) => others.reduce((sum, each) => sum + Math.max(0, BLOATED.radius - distance(each, spot)), 0);
+    const [host] = others.toSorted((a, b) => depth(b) - depth(a));
+    if (!host) return now;
+    const near = others.filter((each) => distance(each, host) <= BLOATED.radius);
+    const temper: Temper = near.filter((each) => each.temper === "bold").length * 2 > near.length ? "bold" : "greedy";
+    const behind = spotBehind(host, others);
+    const slugs = now.slugs.map((each) => (each.id === id ? { ...each, x: host.x, z: host.z, temper } : each === host ? { ...each, ...behind } : each));
+    return { ...now, slugs };
+  }, farm);
+}
+
 /** Brings in the next wave and starts the wait for the one after it. */
 function sendWave(moved: Moved, night: Night): Moved {
   const wave = night.waves[night.next];
@@ -306,7 +334,8 @@ function sendWave(moved: Moved, night: Night): Moved {
   const first = wave.from[0] ?? "north";
   const slugs = spawnSlugs({ ...moved.farm, tonight }, wave);
   const loose = spawnCrows(spawnLoners(slugs, wave.loners ?? [], first, wave.slugs.length, wave.aside), first, wave.crows);
-  const farm = spawnElite((wave.squads ?? []).reduce((now, squad) => spawnSquad(now, squad, wave.aside), loose), wave, first);
+  const all = (wave.squads ?? []).reduce((now, squad) => spawnSquad(now, squad, wave.aside), loose);
+  const farm = spawnElite(amidThePack(all, moved.farm.nextId), wave, first);
   const { ground, crows } = countOf(wave);
   const arrived = { ...farm, slugsToCome: farm.slugsToCome - ground, crowsToCome: farm.crowsToCome - crows };
   return { ...moved, farm: arrived, events: [...moved.events, { type: "waveCame", wave: night.next, from: wave.from }] };

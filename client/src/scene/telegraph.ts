@@ -14,6 +14,8 @@ const CAPACITY = 40;
 const HEIGHT = 0.2;
 /** Seconds a warning takes to fade once the attack is over. */
 const FADE_SECONDS = 0.18;
+/** Seconds the ring of a burst stands, fading at the end, so a pair sees what was in it. */
+const BURST_SECONDS = 0.5;
 /** A crow's line is this share of its ring's width, so the ring where it lands stands out. */
 const CROW_LINE = 0.4;
 /** Warm red, bright enough by day and at night, since it gives off its own light. */
@@ -220,6 +222,10 @@ export function createTelegraphs() {
 
   return {
     mesh,
+    /** A bloated slug burst here, shot or by itself: its whole ring for a moment. */
+    popped({ id, x, z }: Point & { readonly id: number }): void {
+      show(`bloated${id}`, { fill: 1, strength: BURST_SECONDS / FADE_SECONDS }, { x, z }, { x, z }, "ring", BLOATED.radius * 2);
+    },
     update(crows: readonly CrowState[], seconds: number, more: Phase2State = NO_PHASE2, slugs: readonly SlugState[] = []): void {
       for (const mark of marks.values()) mark.seen = false;
       for (const crow of crows) crowLine(crow, seconds);
@@ -239,7 +245,7 @@ export function createTelegraphs() {
         const length = mark.from.distanceTo(mark.to);
         const { width } = mark;
         if (mark.shape === "lane") draw(0, mark.from, length, width, angle, mark.fill, mark.strength);
-        else if (mark.shape === "ring") draw(1, along.copy(mark.from).setX(mark.from.x - width / 2), width, width, 0, mark.fill, mark.strength);
+        else if (mark.shape === "ring") draw(1, along.copy(mark.from).setX(mark.from.x - width / 2), width, width, 0, mark.fill, Math.min(1, mark.strength));
         else {
           draw(0, mark.from, Math.max(width, length), width * CROW_LINE, angle, mark.fill, mark.strength * 0.75);
           draw(1, along.copy(mark.to).addScaledVector(ahead.set(Math.cos(angle), 0, Math.sin(angle)), -width / 2), width, width, angle, mark.fill, mark.strength);

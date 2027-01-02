@@ -8,9 +8,9 @@ import { countOf, eatersOf, pestsOf, planNight, wayAside, waysOf } from "./night
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
 import { snatchFrom } from "./squads";
-import { EMPTY_TILE, type Farm, type LonerId, nearest, type Night, NO_LAND, type Squad, type Wave, type World } from "./state";
-import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
-import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, SNATCH_LATE, SQUAD_WORTH, TARGETS } from "./tuning";
+import { distance, EMPTY_TILE, type Farm, type LonerId, nearest, type Night, NO_LAND, type Slug, type Squad, type Wave, type World } from "./state";
+import { aSlug, bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
+import { BLOATED, LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, SNATCH_LATE, SQUAD_WORTH, TARGETS } from "./tuning";
 import { fireTurrets } from "./turrets";
 import { entrancesFor, squareAt } from "./world";
 
@@ -258,6 +258,48 @@ describe("a pest of phase 8 on the farm", () => {
     expect(cameBy(planned({ loners: ["harvester", "loaded"], aside: "east" }))).toEqual(["east", "east"]);
     expect(cameBy(planned({ squads: [screen, thieves].flatMap((each) => each ?? []), aside: "east" }))).toEqual(["east", "east"]);
     expect(cameBy(planned({ loners: ["harvester"] }))).toEqual(["north"]);
+  });
+
+  describe("that is a bloated slug", () => {
+    const wave = { from: ["north"], slugs: [], crows: 0, after: 0, loners: ["bloated"] } as const;
+    const came = (changes: Partial<Wave>, seconds = 0.05) => run(testWorld({ farm: { ...QUIET_NIGHT, tiles: farmOn(28, 1).tiles, slugsToCome: 20, tonight: { ...night([]), waves: [{ ...wave, ...changes }] } }, one: away, two: away }), seconds).farm.slugs;
+    const packOf = (slugs: readonly Slug[]) => {
+      const swollen = slugs.find(({ bloated }) => bloated);
+      if (!swollen) throw new Error("it is gone");
+      const others = slugs.filter(({ bloated }) => !bloated);
+      return { swollen, others, near: others.filter((each) => distance(each, swollen) <= BLOATED.radius) };
+    };
+    const greedy = (many: number) => Array.from({ length: many }, () => "greedy" as const);
+    const squad = { kind: "crossfire", from: "south", slugs: ["bold", "bold", "bold"], beetles: 0, spitters: 0, crows: 0, late: 0 } as const;
+
+    test("walks in amid the slugs of its wave and keeps their pace, each on a spot of its own", () => {
+      for (const many of [3, 6, 9]) {
+        const { swollen, others, near } = packOf(came({ slugs: greedy(many) }));
+        const middle = others.reduce((sum, { x }) => sum + x / many, 0);
+        const gaps = [swollen, ...others].flatMap((each, index, all) => all.slice(index + 1).map((other) => distance(each, other)));
+
+        expect(Math.abs(swollen.x - middle)).toBeLessThan(0.5);
+        expect(near.length).toBeGreaterThanOrEqual(Math.min(many, 6) - 1);
+        expect(Math.min(...gaps)).toBeGreaterThan(0.6);
+        expect(packOf(came({ slugs: greedy(many) }, 6)).near.length).toBeGreaterThanOrEqual(Math.min(many, 5) - 1);
+      }
+    });
+
+    test("is never alone when there are others, if only a squad at the other gate or one slug more", () => {
+      const hunters = packOf(came({ squads: [squad] }));
+
+      expect(hunters.near).toHaveLength(3);
+      expect(hunters.swollen.temper).toBe("bold");
+      expect(packOf(came({ slugs: ["greedy"] })).near).toHaveLength(1);
+      expect(packOf(came({})).others).toEqual([]);
+    });
+
+    test("leaves the slugs of the wave before it where they are", () => {
+      const before = aSlug({ id: 0, x: 0, z: 0 });
+      const start = testWorld({ farm: { ...QUIET_NIGHT, slugs: [before], tonight: { ...night([]), waves: [wave] } }, one: away, two: away });
+
+      expect(packOf(run(start, 0.05).farm.slugs).near).toEqual([]);
+    });
   });
 
   test("is said at dusk to come from elsewhere, a gold sack without its name", () => {

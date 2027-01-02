@@ -221,7 +221,7 @@ export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warnin
   mole: { name: "Mole", warning: "Hit it when it blinks" },
   harvester: { name: "Harvester", warning: "Stop it before the fence" },
   loaded: { name: "Gold sack", warning: "Do not let it leave" },
-  bloated: { name: "Bloated slug", warning: "Pop it far away" },
+  bloated: { name: "Bloated slug", warning: "Pop it among the others" },
 };
 
 interface Sighted extends Point {

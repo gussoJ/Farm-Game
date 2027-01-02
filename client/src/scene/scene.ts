@@ -345,6 +345,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         break;
       case "popped":
         slugs.pop(event.id);
+        telegraphs.popped(event);
         break;
       case "thrownOff":
         cropRings.burst(event.tile);

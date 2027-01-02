@@ -72,6 +72,17 @@ describe("a bloated slug's ring", () => {
     expect([half, look(telegraphs).getX(0), look(telegraphs).getY(0)]).toEqual([0.5, 1, BLOATED.radius * 2]);
   });
 
+  test("shows whole for a moment where one was shot, though it never swelled, and is gone again", () => {
+    const telegraphs = createTelegraphs();
+
+    telegraphs.popped({ id: 5, x: 1, z: 2 });
+    telegraphs.update([], 0.2);
+    expect([telegraphs.mesh.count, look(telegraphs).getX(0), look(telegraphs).getY(0), look(telegraphs).getW(0)]).toEqual([1, 1, BLOATED.radius * 2, 1]);
+
+    telegraphs.update([], 0.4);
+    expect(telegraphs.mesh.count).toBe(0);
+  });
+
   test("is not there while it crawls, nor for a slug that rears up, and waits while it is stunned", () => {
     const telegraphs = createTelegraphs();
     telegraphs.update([], 0, undefined, [...swelling(0, { act: "crawl" }), ...swelling(0.3, { id: 6, bloated: false })]);
