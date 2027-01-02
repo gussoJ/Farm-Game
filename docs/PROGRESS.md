@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2027-01-01. Current stage: **phase 16 is live** on top of phases 1 to 5 and 21: the farmer, skills, looks, and things that only drop from a kill. Next: phase 17, defenses without a cap, built and repaired and waiting for its release checks; phase 8, pests with a point, being built.
+Last updated: 2027-01-01. Current stage: **phase 17 is live** on top of phases 1 to 5, 21 and 16: defenses without a cap, and three new turrets. Next: phase 8, pests with a point (`docs/PHASE8.md`).
 
 ## Done
 
@@ -127,7 +127,7 @@ On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRE
   * **How it was built:** the rules first, then what is seen, the hands and the levels side by side, then danger; three fresh readers and a repair; a critic who said no; a second repair in three parts; a second critic who passed two clauses of four and gave the other two a half.
   * **Not good yet** (`docs/PHASE21.md`, section 10, has all of it): health lost is about 83 a night for a pair that keeps moving, against the 100 to 200 of the plan, and most of it falls on pincer nights. Three more points of the critic were mended by the patch below.
   * **The patch of 2026-12-30** (79e2d2f): after the last fall the night waits 2 s, so both players read what got them; a slug hit at its crop flies 2.5 m and lies dazed for about a second; of stunned pests lying together only the nearest that can be kicked has the ring and the boot, and a new pest's card stands in the corner. One builder and a fresh reader; 2087 unit tests, 15 end-to-end tests locally and 15 on the live site, a farm made on the version before opened unchanged. The end-to-end tests failed twice while four builders loaded the Mac and passed once they were held back.
-* **Phase 16 is live** since 2027-01-01 (`phase-16` at fbe9fb2, **save version 8**; pull request https://github.com/gussoJ/Farm-Game/pull/11). The farmer, skills and looks:
+* **Phase 16 went live** on 2027-01-01 (`phase-16` at fbe9fb2, **save version 8**; pull request https://github.com/gussoJ/Farm-Game/pull/11). The farmer, skills and looks:
   * **Skills:** the farm's book pays points (one for each of the first 20 nights, one for a night with three stars, one for each new pest beaten), about 8 on round 5, 16 on round 10 and 29 on round 20. Each player spends them on a tree of their own, from the morning sign's line "Skills" and nowhere else. Four branches (agility, strength, aim, craft), four ranks and four knacks each; a build of many points in one branch gives something and costs something. A point can be taken back for money.
   * **The body shows it:** wider with health, taller with agility.
   * **Looks:** a man or a woman, eight heads each, tops, trousers, colors, and funny things that are free; chosen on the title screen and at a mirror on the notice board's post.
@@ -141,6 +141,13 @@ On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRE
 * **Waiting for the owner:** the questions in `docs/ROADMAP.md`. Until they are answered, counting starts with phase 5 (save version 7), and phase 14 is not built.
 * `CLAUDE.md` names `docs/HANDOFF.md`, `docs/LONGTERM.md` and `docs/ROADMAP.md` since 2026-12-18, added at a handoff the owner asked for. The owner may reword those lines.
 * **Where documents are edited:** only on the branch `roadmap`, which the main folder has checked out. Code branches do not edit `docs/`; the documents are merged into a phase's branch when it goes live.
+* **Phase 17 is live** since 2027-01-01 (`phase-17` at 5a57741, **save version 9**; pull request https://github.com/gussoJ/Farm-Game/pull/12). Defenses without a cap:
+  * **No more "sold out":** scarecrow turrets, sprinklers and walls have no limit. The next one costs a little more each time (walls from the 61st on), so it grows with the farm.
+  * **Three new turrets,** each with one job and one weakness: the **mortar turret** (round 11, 400 money) lobs at packs of three or more; the **bolt thrower** (round 14, 450) shoots only the beetles and spitters that stop turrets; the **crow rattle** (round 18, 325) turns crows away and hurts nothing. The first of each also costs 3 of a material.
+  * **The farm begins to hold by itself around round 20:** with what an average pair can have bought and both players standing at the well, 2 of 40 ordinary nights hold at round 17 and 17 of 40 at round 21.
+  * **Checks on the released code:** types, lint, 3382 unit tests (and three lines marked as failing on purpose), 15 end-to-end tests locally and 15 on the live site, build (392 kB of script gzipped, 4 more than phase 16), play runs of days 1 and 2, 11 to 13 and 19 to 21 with turrets and no console error, 40 turrets on a siege night inside the drawing budget, two real old saves (versions 8 and 7) opened as version 9 with the old save kept, and a farm made on live phase 16 that opened with its day, money and seeds.
+  * **How it was built:** five builders, a join, three fresh readers, the tuning, one repair of 23 commits, the checks, and a critic who played it: buying without a cap a clear yes, the farm that holds by itself a half.
+  * **Not good yet** (`docs/PHASE17.md`, section 10): a pair that fights among all its turrets around round 20 has an easy night (someone down on about 6% of nights); raids are never held; from the well the turrets are mostly off the screen, and no morning says yet that the farm held by itself (phase 18 brings that line).
 
 ## Decisions
 * 2027-01-01, phase 16's release. The first live run failed one test of 15 (the soup), and the page showed why: the partner had been moved about half a meter after letting go of the keys. Measured: nobody moves after stopping on 28 live walks, on a page slowed six times or not; in a simulation a walk is cut short only when the server itself stands still for more than about 0.3 s, by the time it lost (0.2 m at 0.4 s, up to 1.6 m at 0.7 s), and the code before phase 16's last fix does exactly the same. So it is not new and did not stop the release; it stands under the weak spots in `docs/HANDOFF.md`.
