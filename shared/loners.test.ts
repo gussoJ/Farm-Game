@@ -4,14 +4,15 @@ import { count } from "./counting";
 import { finishable, strikeEnemy } from "./hits";
 import { OPENED_BY, withoutWorth } from "./loners";
 import { spawnMole } from "./moles";
-import { countOf, eatersOf, pestsOf, planNight, waysOf } from "./nights";
+import { countOf, eatersOf, pestsOf, planNight, wayAside, waysOf } from "./nights";
 import { stepWorld } from "./simulation";
 import { applySnapshot, diff, viewOf } from "./snapshot";
-import { EMPTY_TILE, type Farm, type LonerId, type Night, type Squad, type Wave, type World } from "./state";
+import { snatchFrom } from "./squads";
+import { EMPTY_TILE, type Farm, type LonerId, nearest, type Night, NO_LAND, type Squad, type Wave, type World } from "./state";
 import { bareFarm, QUIET_NIGHT, run, testWorld } from "./testWorld";
 import { LONERS, MOST_MOLES, NIGHT_MOST_PER_CROP, NIGHT_SECONDS, SHOOTER, SNATCH_LATE, SQUAD_WORTH, TARGETS } from "./tuning";
 import { fireTurrets } from "./turrets";
-import { squareAt } from "./world";
+import { entrancesFor, squareAt } from "./world";
 
 const ALL = { mole: true, dig: true, harvester: true, loaded: true, bloated: true };
 const NONE = { mole: false, dig: false, harvester: false, loaded: false, bloated: false };
@@ -122,6 +123,24 @@ describe("the pests of phase 8 in a night's plan", () => {
     expect(nightsOn(18).flatMap(snatchesIn)).toEqual([]);
   });
 
+  test("send harvester pests, with a sack or without, by a way in that nobody else of the night uses, so somebody must leave the gate", () => {
+    const waves = [18, 19, 21, 27, 29, 31].flatMap((day) => nightsOn(day)).flatMap((night) => night.waves.map((wave) => ({ wave, used: waysOf(night) })));
+    const isThief = (id: LonerId): boolean => id === "harvester" || id === "loaded";
+    const thieves = waves.filter(({ wave }) => lonersIn({ kind: "raid", waves: [wave], next: 0, countdown: 0 }).some(isThief));
+
+    expect(thieves.length).toBeGreaterThan(100);
+    for (const { wave, used } of thieves) expect([wave.aside !== undefined, used.includes(wave.aside ?? "north")]).toEqual([true, false]);
+    expect(waves.filter((each) => !thieves.includes(each)).every(({ wave }) => wave.aside === undefined)).toBe(true);
+  });
+
+  test("have no such way once all are in use, and take the one furthest from those that are", () => {
+    const all = entrancesFor().map(({ id }) => id);
+
+    expect(wayAside(all, NO_LAND)).toBeUndefined();
+    expect(wayAside(all.filter((id) => id !== "south"), NO_LAND)).toBe("south");
+    expect(wayAside(["west"], NO_LAND)).toBe("gate");
+  });
+
   test("take the place of slugs that go for the crops and not of those that hunt the players", () => {
     const hunters = (night: Night): number => night.waves.flatMap((wave) => [...wave.slugs, ...(wave.squads ?? []).flatMap((squad) => squad.slugs)]).filter((temper) => temper === "bold").length;
     const mean = (comes: typeof ALL): number => SEEDS.reduce((sum, seed) => sum + hunters(planNight(farmOn(19, seed), comes)[0]), 0) / SEEDS.length;
@@ -229,6 +248,24 @@ describe("a pest of phase 8 on the farm", () => {
     expect(farm.harvesters.map(({ loaded }) => loaded === true)).toEqual([false, true]);
     expect(farm.slugs.map(({ bloated, hp }) => [bloated === true, hp])).toEqual([[false, farm.slugs[0]?.hp], [true, 20]]);
     expect([farm.moles[0]?.hp, farm.harvesters[0]?.hp]).toEqual([50, 35]);
+  });
+
+  test("comes by the way its plan keeps for it if it is a harvester pest, in a snatch too; one planned before there was such a way comes with the slugs", () => {
+    const [screen, thieves] = snatchFrom("north");
+    const planned = (wave: Partial<Wave>): Night => ({ ...night([]), waves: [{ from: ["north"], slugs: ["bold"], crows: 0, after: 0, ...wave }] });
+    const cameBy = (tonight: Night) => run(testWorld({ farm: { ...QUIET_NIGHT, tiles: ONE_CROP, tonight }, one: away, two: away }), 0.1).farm.harvesters.map((each) => nearest(each, entrancesFor().map(({ id, spawn }) => ({ ...spawn, id })))?.id);
+
+    expect(cameBy(planned({ loners: ["harvester", "loaded"], aside: "east" }))).toEqual(["east", "east"]);
+    expect(cameBy(planned({ squads: [screen, thieves].flatMap((each) => each ?? []), aside: "east" }))).toEqual(["east", "east"]);
+    expect(cameBy(planned({ loners: ["harvester"] }))).toEqual(["north"]);
+  });
+
+  test("is said at dusk to come from elsewhere, a gold sack without its name", () => {
+    const toldOf = (loners: readonly LonerId[], aside?: "east") => viewOf(testWorld({ farm: { phase: "dusk", tonight: { ...night([]), waves: [{ from: ["north"], slugs: [], crows: 0, after: 0, loners, ...(aside && { aside }) }] } } }), 0).night;
+
+    expect(toldOf(["mole", "harvester", "loaded"], "east")).toMatchObject({ ways: ["north"], brings: ["moles", "harvesters"], elsewhere: "harvesters" });
+    expect(toldOf(["loaded"], "east")).toMatchObject({ ways: ["north"], brings: [], elsewhere: "something" });
+    expect(toldOf(["harvester"])).not.toHaveProperty("elsewhere");
   });
 
   test("is never a third mole", () => {

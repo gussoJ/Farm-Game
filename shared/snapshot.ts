@@ -17,6 +17,8 @@ export interface NightView {
   readonly warning: boolean;
   /** Whoever comes tonight besides slugs and crows, for dusk to name. */
   readonly brings: readonly Named[];
+  /** Who comes by none of `ways`, for dusk to say. "something": a gold sack alone, still a surprise. Left out: nobody. */
+  readonly elsewhere?: "harvesters" | "something";
 }
 
 /** The words themselves, so a client from before a kind came can say it too. */
@@ -41,7 +43,9 @@ function nightView(night: Night | null): NightView | null {
   const coming = night.waves[night.next];
   const { kind, next } = night;
   const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
-  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: namedIn(night) };
+  const brings = namedIn(night);
+  const elsewhere = !night.waves.some(({ aside }) => aside) ? undefined : brings.includes("harvesters") ? "harvesters" : "something";
+  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings, ...(elsewhere && { elsewhere }) };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */

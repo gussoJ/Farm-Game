@@ -7,7 +7,7 @@ import { spawnMole } from "./moles";
 import { type Enemies, enemiesTonight, slugHp, slugSpeed } from "./phases";
 import { eliteOf, queenAt, snatchFrom, spawnBeetle, spawnHeavies, squadsFor } from "./squads";
 import { nextRandom } from "./random";
-import type { CropId, Crow, EntranceId, Farm, LonerId, Night, NightKind, Point, Slug, Squad, SquadKind, Temper, Wave } from "./state";
+import { type CropId, type Crow, distance, type EntranceId, type Farm, type LonerId, type Night, type NightKind, type Point, type Slug, type Squad, type SquadKind, type Temper, type Wave } from "./state";
 import { ENTRANCES, entranceById, entrancesFor, farthestWay, type Owned } from "./world";
 import {
   BOLD_RISE,
@@ -71,7 +71,13 @@ function waysIn(kind: NightKind, random: number, land: Owned): readonly [readonl
   return [[first, second], next];
 }
 
-/** Every way in tonight's waves use, in order. */
+/** The open way in furthest from all of `used`, for harvester pests: whoever stops one has to leave the gate. Undefined with every way in use. */
+export function wayAside(used: readonly EntranceId[], land: Owned): EntranceId | undefined {
+  const gap = (way: Point): number => Math.min(...used.map((id) => distance(way, entranceById(id))));
+  return entrancesFor(land).filter(({ id }) => !used.includes(id)).toSorted((a, b) => gap(b) - gap(a))[0]?.id;
+}
+
+/** Every way in the slugs, crows and squads of tonight's waves use, in order. Harvester pests have one to themselves: a wave's `aside`. */
 export function waysOf({ waves }: Pick<Night, "waves">): readonly EntranceId[] {
   return [...new Set(waves.flatMap((wave) => [...wave.from, ...(wave.squads ?? []).map((squad) => squad.from)]))];
 }
@@ -161,6 +167,7 @@ export function planNight(farm: Farm, comes: Comes = COMES): readonly [Night, nu
   const most = Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP)) - crows;
   const slugs = Math.min(most, Math.round((usual.slugs + usual.crows - crows) * (kind === "swarm" && farm.day > 1 ? SWARM.count : kind === "hunt" ? HUNT_COUNT : kind === "pincer" ? PINCER_COUNT : 1)));
   const [ways, afterWays] = waysIn(kind, afterKind, farm.land);
+  const aside = wayAside(ways, farm.land);
   const slugCounts = farm.day === 1 ? dayOne(Math.max(NIGHT_MIN_ENEMIES, Math.floor(planted * NIGHT_MOST_PER_CROP))) : split(slugs, WAVES.map((wave) => wave.slugs));
   const crowCounts = split(crows, WAVES.map((wave) => (kind === "raid" ? wave.slugs : wave.crows)));
   // A farm too small to feed the queen and her crows gets no queen; otherwise she takes her share from the last waves first.
@@ -182,7 +189,8 @@ export function planNight(farm: Farm, comes: Comes = COMES): readonly [Night, nu
     const [list, next] = farm.day === 1 ? [Array.from({ length: slugCount }, () => "bold" as const), squads.random] : tempers(farm.day, kind, slugCount - squads.slugs, squads.random);
     picked = { last: squads.last, random: next };
     const from = index === 0 ? ways.slice(0, 1) : ways;
-    const made: Wave = { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: index === snatch ? [...squads.squads, ...snatchFrom(ways[0] ?? "north")] : squads.squads, ...(loners[index]?.length && { loners: loners[index] }), ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
+    const hasThief = index === snatch || (loners[index] ?? []).some((id) => id === "harvester" || id === "loaded");
+    const made: Wave = { from, slugs: list, crows: crowCounts[index] ?? 0, after: wave.after, squads: index === snatch ? [...squads.squads, ...snatchFrom(ways[0] ?? "north")] : squads.squads, ...(loners[index]?.length && { loners: loners[index] }), ...(hasThief && aside && { aside }), ...(isFinal && elite && { elite }), ...(isFinal && elite === "queen" && onePass && { onePass }) };
     return withoutWorth(isFinal ? bolder(made, farm.day, kind) : made);
   });
   return [{ kind, waves, next: 0, countdown: FIRST_WAVE_SECONDS, ...(elite && { elite }) }, picked.random];
@@ -234,23 +242,26 @@ function spawnCrows(farm: Farm, from: EntranceId, count: number): Farm {
   }, farm);
 }
 
-/** The pests of phase 8 of a wave or a squad, beside its slugs. Harvester pests that come late wait in the trees instead of starting further out: they are quick. */
-function spawnLoners(farm: Farm, ids: readonly LonerId[], from: EntranceId, beside: number, late = 0): Farm {
+/**
+ * The pests of phase 8 of a wave or a squad, beside its slugs, and its harvester pests by the way in they have to themselves, if any.
+ * Those that come late wait in the trees instead of starting further out: they are quick.
+ */
+function spawnLoners(farm: Farm, ids: readonly LonerId[], from: EntranceId, beside: number, aside?: EntranceId, late = 0): Farm {
   const back = late * slugSpeed(farm);
   return ids.reduce<Farm>((now, id, index) => {
     const at = slugSpot(from, beside + index, back);
     if (id === "mole") return spawnMole(now, at);
-    if (id !== "bloated") return spawnHarvester(now, slugSpot(from, beside + index), id === "loaded", late);
+    if (id !== "bloated") return spawnHarvester(now, aside ? slugSpot(aside, index) : slugSpot(from, beside + index), id === "loaded", late);
     const { slugs, ...next } = spawnSlugs(now, { from: [from], slugs: ["greedy"] }, back);
     return { ...next, slugs: slugs.map((slug) => (slug.id === now.nextId ? { ...swollen(slug), ...at } : slug)) };
   }, farm);
 }
 
 /** A squad's slugs, crows, beetles, spitters and pests of phase 8, those that come late further out. */
-function spawnSquad(farm: Farm, squad: Squad): Farm {
+function spawnSquad(farm: Farm, squad: Squad, aside?: EntranceId): Farm {
   const back = squad.late * slugSpeed(farm);
   const withSlugs = spawnSlugs(farm, { from: [squad.from], slugs: squad.slugs }, back);
-  const withLone = spawnLoners(withSlugs, squad.loners ?? [], squad.from, squad.slugs.length, squad.late);
+  const withLone = spawnLoners(withSlugs, squad.loners ?? [], squad.from, squad.slugs.length, aside, squad.late);
   return spawnHeavies(spawnCrows(withLone, squad.from, squad.crows), squad, slugSpot, back);
 }
 
@@ -294,8 +305,8 @@ function sendWave(moved: Moved, night: Night): Moved {
   const tonight = { ...night, next, countdown: night.waves[next]?.after ?? 0 };
   const first = wave.from[0] ?? "north";
   const slugs = spawnSlugs({ ...moved.farm, tonight }, wave);
-  const loose = spawnCrows(spawnLoners(slugs, wave.loners ?? [], first, wave.slugs.length), first, wave.crows);
-  const farm = spawnElite((wave.squads ?? []).reduce(spawnSquad, loose), wave, first);
+  const loose = spawnCrows(spawnLoners(slugs, wave.loners ?? [], first, wave.slugs.length, wave.aside), first, wave.crows);
+  const farm = spawnElite((wave.squads ?? []).reduce((now, squad) => spawnSquad(now, squad, wave.aside), loose), wave, first);
   const { ground, crows } = countOf(wave);
   const arrived = { ...farm, slugsToCome: farm.slugsToCome - ground, crowsToCome: farm.crowsToCome - crows };
   return { ...moved, farm: arrived, events: [...moved.events, { type: "waveCame", wave: night.next, from: wave.from }] };

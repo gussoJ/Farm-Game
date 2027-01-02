@@ -483,6 +483,8 @@ export interface Wave {
   readonly squads?: readonly Squad[];
   /** Pests of phase 8 that come by themselves with this wave. Left out: none. */
   readonly loners?: readonly LonerId[];
+  /** The way in its harvester pests have to themselves, a snatch's too. Left out: none come, or every way in is used, and they come with the slugs. */
+  readonly aside?: EntranceId;
   /** The night's elite comes with this wave. */
   readonly elite?: EliteId;
   /** The farm is too small to feed the queen twice, so she makes one pass only. */

@@ -189,6 +189,12 @@ describe("the wave line", () => {
     expect(line).toMatchObject({ text: "A siege, and Old Ironback comes tonight", from: "From the west and north: beetles and spitters" });
   });
 
+  test("says at dusk who comes by another way in than those it names", () => {
+    expect(waveLine("dusk", tonight({ brings: ["moles", "harvesters"], elsewhere: "harvesters" }))?.from).toBe("From the west: moles. Harvesters from elsewhere");
+    expect(waveLine("dusk", tonight({ brings: ["harvesters"], elsewhere: "harvesters" }))?.from).toBe("From the west. Harvesters from elsewhere");
+    expect(waveLine("dusk", tonight({ elsewhere: "something" }))?.from).toBe("From the west. Something from elsewhere");
+  });
+
   test("names every way in of the night at dusk", () => {
     expect(waveLine("dusk", tonight({ ways: ["west", "gate"] }))?.from).toBe("From the west and east gate");
   });

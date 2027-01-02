@@ -5,6 +5,7 @@ import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
 import { CROW, MOLE, SLUG } from "../../../shared/tuning";
+import { capital } from "./bookWords";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -41,10 +42,12 @@ export interface WaveLine {
   readonly loud: boolean;
 }
 
-/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names whoever comes besides slugs and crows too. */
-function fromWords(ways: readonly EntranceId[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
-  const coming = brings.length > 0 ? `: ${and(brings)}` : "";
-  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };
+/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names whoever comes besides slugs and crows too, and who comes by another way. */
+function fromWords(ways: readonly EntranceId[], brings: readonly string[] = [], elsewhere?: string): Pick<WaveLine, "from" | "angle"> {
+  const here = brings.filter((each) => each !== elsewhere);
+  const coming = here.length > 0 ? `: ${and(here)}` : "";
+  const others = elsewhere ? `. ${capital(elsewhere)} from elsewhere` : "";
+  return { from: `From the ${and(ways.map(wayName))}${coming}${others}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };
 }
 
 const wayName = (way: EntranceId): string => WAYS_IN[way].name;
@@ -54,9 +57,9 @@ const MARK_LIFT = 56;
 /** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
 export function waveLine(phase: Phase, tonight: NightView | null): WaveLine | null {
   if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
-  const { waves, next, from, ways, warning, kind, elite, brings } = tonight;
+  const { waves, next, from, ways, warning, kind, elite, brings, elsewhere } = tonight;
   const text = elite ? `${KIND_NAMES[kind]}, and ${ELITE_NAMES[elite]} comes tonight` : `${KIND_NAMES[kind]} tonight`;
-  if (phase === "dusk") return { text, ...fromWords(ways, brings), loud: true };
+  if (phase === "dusk") return { text, ...fromWords(ways, brings, elsewhere), loud: true };
   if (warning) return { text: `Wave ${next + 1} of ${waves}`, ...fromWords(from), loud: true };
   return { text: `Wave ${Math.max(1, next)} of ${waves}`, from: null, angle: null, loud: false };
 }
