@@ -47,8 +47,10 @@ import {
   LAND,
 } from "./tuning";
 
-/** The rarest events come late: the last of these farms is there for a barbed bolt's bleeding. */
+/** The rarest events come late. */
 const SEEDS = 78;
+/** Played too: since some nights bring none of phase 8's pests, the first farm on which a barbed bolt leaves a pest bleeding. */
+const BARBED_FARM = 113;
 /** Played too: since two lunges put a player down, the first farm on which a sticky shell clings to a pest. */
 const STICKY_FARM = 121;
 /** This many of the farms are played once more by a pair that owns the Pink Wobbler and swings it, with ranks and knacks, so the two meet. */
@@ -56,7 +58,7 @@ const TOY_FARMS = 4;
 /** Played beside the dozen farms with skills: since a night waits two seconds after the last fall, the first on which somebody chops to the end. */
 const CHOPPING_FARM = 18;
 /** And since moles are in the nights, the first on which a sprint runs into a pest and shoves it. */
-const SHOVING_FARM = 26;
+const SHOVING_FARM = 13;
 /** This many farms are played once more by a pair that owns two of every make of turret and sets them down wherever it stands. */
 const MAKE_FARMS = 6;
 /** What such a pair is given, since random farms seldom reach the rounds and the materials the new makes are sold for. */
@@ -459,7 +461,7 @@ function play(seed: number, { skilled = false, hasToys = false, hasMakes = false
 
 test(`${SEEDS} farms survive ${DAYS} days of two players pressing everything at random`, { timeout: 480_000 }, () => {
   const seen = new Set<string>();
-  for (const seed of [...Array.from({ length: SEEDS }, (_, index) => index + 1), STICKY_FARM]) for (const type of play(seed).seen) seen.add(type);
+  for (const seed of [...Array.from({ length: SEEDS }, (_, index) => index + 1), STICKY_FARM, BARBED_FARM]) for (const type of play(seed).seen) seen.add(type);
   for (let seed = 1; seed <= TOY_FARMS; seed += 1) for (const type of play(seed, { hasToys: true, skilled: true }).seen) seen.add(type);
 
   // Proof that the chaos reached every part of the rules, so the checks above mean something.
