@@ -56,8 +56,8 @@ test.runIf(TABLE)("of forty other nights at most one in fifteen is held at round
   expect(heldOf(17, FORTY, WALL.hp).length).toBeLessThanOrEqual(FORTY.length / 15);
 });
 
-// Missed since phase 8: 11 of 40, where 17 were held before moles and harvester pests came. Two more scarecrow turrets would hold 18.
-test.runIf(TABLE).fails("of forty other nights at least four in ten are held at round 21", { timeout: 1_800_000 }, () => {
+// 19 of 40 with the pests of phase 8 as they are now.
+test.runIf(TABLE)("of forty other nights at least four in ten are held at round 21", { timeout: 1_800_000 }, () => {
   expect(heldOf(21, FORTY, WALL.hp).length).toBeGreaterThanOrEqual(FORTY.length * 0.4);
 });
 
