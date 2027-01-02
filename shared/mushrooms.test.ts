@@ -136,8 +136,18 @@ describe("one lying there", () => {
     expect(pockets(run(start, MUSHROOMS.seconds - 2 * TICK))).toEqual([0, 0]);
   });
 
-  test("comes back to the thrower who walks over it", () => {
-    expect(pockets(stepWorld(lying({}), TICK))).toEqual([1, 0]);
+  test("comes back to the thrower who walks over it, but not for 2 s, when only the partner has it", () => {
+    const start = thrown(night(withPocket(1)));
+    const over = (slot: 0 | 1): World => ({ ...start, players: start.players.map((each) => (each.slot === slot ? { ...each, x: OPEN.x + MUSHROOMS.meters, z: OPEN.z } : each)) });
+
+    expect(MUSHROOMS.notBackFor).toBe(2);
+    expect(pockets(run(over(0), MUSHROOMS.notBackFor - 2 * TICK))).toEqual([0, 0]);
+    expect(pockets(run(over(0), MUSHROOMS.notBackFor + 2 * TICK))).toEqual([1, 0]);
+    expect(pockets(run(over(1), MUSHROOMS.seconds + 2 * TICK))).toEqual([0, 1]);
+  });
+
+  test("thrown before the thrower's clock started anew for the night, comes back at once", () => {
+    expect(pockets(stepWorld(lying({}, {}, { finds: [{ ...LANDED, by: 0 }] }), TICK))).toEqual([1, 0]);
   });
 
   test("goes to the nearer of two, and never into a full pocket or to someone who is down", () => {

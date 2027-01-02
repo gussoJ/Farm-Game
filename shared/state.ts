@@ -189,6 +189,8 @@ export interface Find extends Point {
   readonly crop: CropId;
   /** A mushroom somebody threw, and the phase's `secondsLeft` when it comes down. Left out: it grew, fell or was lost here. See mushrooms.ts. */
   readonly lands?: number;
+  /** Who threw it. Left out: nobody, or it was thrown before this was kept. */
+  readonly by?: Slot;
 }
 
 /** A player holding E over the field, picking one ripe crop after another. */

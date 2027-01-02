@@ -13,8 +13,11 @@ interface Thrown extends Find {
 }
 export const isThrown = (find: Find): find is Thrown => find.lands !== undefined;
 
-/** Whether it is still in the air. The clock starts anew with each phase, so only the time just before it lands counts. */
-export const isAloft = ({ lands }: Find, secondsLeft: number): boolean => lands !== undefined && secondsLeft > lands && secondsLeft <= lands + MUSHROOMS.seconds;
+/** Whether it was thrown less than `seconds` ago. The clock starts anew with each phase, so a time before the throw counts as long after it. */
+const isFresh = ({ lands }: Find, secondsLeft: number, seconds: number): boolean => lands !== undefined && secondsLeft > lands + MUSHROOMS.seconds - seconds && secondsLeft <= lands + MUSHROOMS.seconds;
+
+/** Whether it is still in the air. */
+export const isAloft = (find: Find, secondsLeft: number): boolean => isFresh(find, secondsLeft, MUSHROOMS.seconds);
 
 export const hasRoom = ({ pocket }: Pick<Farm, "pocket">): boolean => pocket < MUSHROOMS.most;
 
@@ -57,7 +60,7 @@ export function toss(world: World, player: Player, { angle, distance: wanted }: 
   if (farm.pocket === 0) return world;
   const { x, z } = player;
   const to = landingSpot(farm, player, angle, wanted);
-  const find: Find = { id: farm.nextId, kind: "mushrooms", crop: "carrot", ...to, lands: farm.secondsLeft - MUSHROOMS.seconds };
+  const find: Find = { id: farm.nextId, kind: "mushrooms", crop: "carrot", ...to, lands: farm.secondsLeft - MUSHROOMS.seconds, by: player.slot };
   return {
     ...world,
     farm: { ...farm, pocket: farm.pocket - 1, finds: [...farm.finds, find], nextId: farm.nextId + 1 },
@@ -65,11 +68,12 @@ export function toss(world: World, player: Player, { angle, distance: wanted }: 
   };
 }
 
-/** Each tick: whoever walks over a thrown mushroom has it, if there is room in their pocket. */
+/** Each tick: whoever walks over a thrown mushroom has it, if there is room in their pocket, but its thrower not at once. */
 export function catchThrown(world: World): World {
   return world.farm.finds.filter(isThrown).reduce((now, find) => {
     if (isAloft(find, now.farm.secondsLeft)) return now;
-    const near = now.players.filter((player) => player.hp > 0 && distance(player, find) <= MUSHROOMS.reach && hasRoom(seatFarm(now.farm, player.slot)));
+    const isJustThrown = isFresh(find, now.farm.secondsLeft, MUSHROOMS.notBackFor);
+    const near = now.players.filter((player) => player.hp > 0 && !(isJustThrown && player.slot === find.by) &&distance(player, find) <= MUSHROOMS.reach && hasRoom(seatFarm(now.farm, player.slot)));
     const taker = nearest(find, near);
     if (!taker) return now;
     const taken = pocketOne({ ...now, farm: seatFarm(now.farm, taker.slot) }, taker, find);

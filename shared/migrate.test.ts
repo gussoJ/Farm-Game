@@ -282,6 +282,10 @@ describe.each([
     expect(farm).toEqual({ ...saved, version: 10, moles: [], harvesters: [], goldenSeeds: { carrot: 0, tomato: 0, pumpkin: 0, mushroom: 0 }, pocket: 0, second: { ...saved.second, pocket: 0 } });
   });
 
+  test("keeps no way in for harvester pests in a plan made before, and no thrower for a find: both are left out", () => {
+    expect([...(farm.tonight?.waves ?? []).map(({ aside }) => aside), ...farm.finds.map(({ by }) => by)].filter((each) => each !== undefined)).toEqual([]);
+  });
+
   test("plays on, and reads back as it is once saved again", () => {
     expect(run(testWorld({ farm, one: away, two: away }), 1).farm).toMatchObject({ version: 10, phase: saved.phase });
     expect(upgradeFarm(JSON.parse(JSON.stringify(farm)))).toEqual(farm);

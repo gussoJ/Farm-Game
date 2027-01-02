@@ -340,6 +340,8 @@ export const MUSHROOMS = {
   seconds: 0.5,
   /** How close a player's middle must come to a thrown one to have it, in meters. */
   reach: 0.9,
+  /** Seconds after a throw in which whoever threw it does not pick it up again. */
+  notBackFor: 2,
 } as const;
 
 // --- Cooking ---
