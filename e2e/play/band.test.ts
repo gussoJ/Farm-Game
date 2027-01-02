@@ -4,7 +4,7 @@
 // together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
 // around round 20 once phase 16 was joined, where 200 farms read a third, and the five after those (20, 173, 87, 131 and 65) read
 // three in five once moles came. With all of phase 8 in, 360 to 480 ordinary nights, each a farm of its own, read someone down on 19%
-// around round 10, 32% around round 20 and 24% around round 30 (23%, 30% and 25% before it), and 5.6, 7.6 and 6.2 crops lost (6.2, 8.0
+// around round 10, 32% around round 20 and 21% around round 30 (23%, 30% and 25% before it), and 5.6, 7.9 and 6.3 crops lost (6.2, 8.0
 // and 7.1). So five farms only notice a change; they prove no band. A change to danger, or to what skill points do to it, is judged
 // on many, over all twenty rounds and around round 30, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
@@ -23,8 +23,9 @@ const FARMS = [164, 89, 198, 116, 50];
 /**
  * From round 18 harvester pests change the nights, and those five no longer read what many do. These do, for all four pairs below that are
  * played so late, out of the first sixty: every change to a night's plan is another night on each farm, and then they are picked again.
+ * Last when harvester pests got a way in of their own: 1, 3, 18, 25 and 53 then read someone down on 10% of nights where 360 nights, each a farm of its own, read 32%.
  */
-const LATE_FARMS = [1, 3, 18, 25, 53];
+const LATE_FARMS = [4, 18, 24, 44, 45];
 /** With time for many, every night is a farm of its own: one farm's nights hang together, and two hundred farms over five rounds would count for little more than two hundred nights. */
 const ownFarms = (day: number): readonly number[] => upTo(MANY).map((index) => (Math.imul(day * 100_003 + index, 0x9e3779b1) ^ 0x2f6e2b17) >>> 0);
 const farmsOn = (day: number): readonly number[] => (MANY > 0 ? ownFarms(day) : day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
