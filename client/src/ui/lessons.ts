@@ -9,7 +9,7 @@ import { inStock } from "../../../shared/structures";
 import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
 import { canMakeGadget, CRAFTED, owedChoices } from "../../../shared/workshop";
-import { LAND_IDS } from "../../../shared/world";
+import { isOpen, LAND_IDS } from "../../../shared/world";
 import { BUILD_NAMES, DISH_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
 import { GADGETS, suggestRecipe, underWay } from "../recipe";
 import { stovesOf } from "./showing";
@@ -19,7 +19,7 @@ import { BUILDABLES, isBuildable } from "../toolbelt";
 export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget", "toss", "crossfire"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
-/** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
+/** One short line with one key, or "" for none, next to what it is about. `at` is null for the player's own spot. */
 export interface LessonLine {
   readonly lesson: Lesson;
   readonly key: string;
@@ -120,7 +120,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   toss: (view) => (view.pocket > 0 ? line("toss", "G", "Throw a mushroom to your partner") : null),
   crossfire(view) {
     const hasTwo = CRAFTED.some((weapon) => view.weapons[weapon] > 0);
-    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "3", "Two different weapons stun sooner") : null;
+    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "", "You and your partner: two different weapons stun sooner") : null;
   },
   finds(view, self) {
     const find = nearest(self, view.finds);
@@ -210,7 +210,7 @@ export interface Meeting {
   readonly warning: string;
 }
 
-/** What each kind is called and the one thing to know about it. The book keeps these lines. */
+/** What each kind is called and the one thing to know about it. The book keeps these lines, and has one of its own for a mole. */
 export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
   slug: { name: "Slug", warning: "Lunges when it rears up" },
   crow: { name: "Crow", warning: "Dives at the red ring" },
@@ -218,8 +218,8 @@ export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warnin
   spitter: { name: "Spitter", warning: "Keep moving" },
   ironback: { name: "Old Ironback", warning: "Charges three times. Its back is soft" },
   queen: { name: "The Magpie Queen", warning: "Shoot her down while she calls" },
-  mole: { name: "Mole", warning: "Hit it when it blinks" },
-  harvester: { name: "Harvester", warning: "Stop it before the fence" },
+  mole: { name: "Mole", warning: "Stand on the mound and press E" },
+  harvester: { name: "Harvester", warning: "Stop it before it gets out" },
   loaded: { name: "Gold sack", warning: "Do not let it leave" },
   bloated: { name: "Bloated slug", warning: "Pop it among the others" },
 };
@@ -241,8 +241,9 @@ export function sightedEnemies({ slugs, crows, beetles, spitters, moles, harvest
   ];
 }
 
-/** The first enemy of a kind not met before, once it is in sight. A mole is met as it comes up: its card is about that, and would be gone before a mound got anywhere. */
+/** The first enemy of a kind not met before, once it is in sight. A mole is met as a mound inside the farm: its card says to stand on that. */
 export function meetingFor(view: View, isInView: (spot: Point) => boolean, learned: ReadonlySet<string>): Meeting | null {
-  const found = sightedEnemies({ ...view, moles: view.moles.filter(isUp) }).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
+  const mounds = view.moles.filter((mole) => !isUp(mole) && isOpen(mole, view.land));
+  const found = sightedEnemies({ ...view, moles: mounds }).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
   return found ? { enemy: found.enemy, id: found.id, ...MEETINGS[found.enemy] } : null;
 }

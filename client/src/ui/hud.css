@@ -990,6 +990,9 @@
   min-width: 28px;
   height: 28px;
 }
+#lesson .key[hidden] + .words {
+  margin-left: 10px;
+}
 #lesson kbd {
   min-width: 1.75rem;
   height: 1.75rem;

@@ -58,13 +58,13 @@ describe("the pages of phase 8's pests", () => {
     expect(missing).toEqual(UNLOCKS.filter(({ phase, id }) => phase === 8 && !COMES[id.split(".")[1] as keyof typeof COMES]).map(({ id }) => id));
   });
 
-  test("have their first-meeting lines, and say what opens a gold sack", () => {
+  test("have their first-meeting lines, but for the mole's blink, and say what opens a gold sack", () => {
     const met = book({ firsts: { "beaten.mole": 9, "beaten.harvester": 18, "beaten.loaded": 27, "beaten.bloated": 29 }, beaten: { mole: 2, harvester: 3, slug: 90 } });
     const pages = entriesOf(["pest"], met, 30, rows);
 
     expect(pages.map(({ name, lines }) => [name, lines[0]])).toEqual([
       ["Mole", "Hit it when it blinks"],
-      ["Harvester", "Stop it before the fence"],
+      ["Harvester", "Stop it before it gets out"],
       ["Gold sack", "Do not let it leave"],
       ["Bloated slug", "Pop it among the others"],
     ]);

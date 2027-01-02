@@ -66,7 +66,8 @@ function pestPage(pest: EnemyKind | FlaggedKind, book: Book): Page {
   const skilled = withSkill(book, pest);
   const isFinished = isPageFinished(book, pest);
   const lines = [
-    MEETINGS[pest].warning,
+    // Its card tells of the mound, so the page keeps the other answer.
+    pest === "mole" ? "Hit it when it blinks" : MEETINGS[pest].warning,
     `Weak point: ${WEAK_POINTS[pest]}`,
     `Leaves ${MATERIAL_NAMES[MATERIAL_OF[pest]]} when beaten with skill`,
     `${beaten} beaten, ${skilled} of them with skill`,

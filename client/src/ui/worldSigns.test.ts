@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { meetingAt } from "./worldSigns";
+import { meetingAt, standsFor } from "./worldSigns";
+
+test("the crossfire line stands no longer than a first-time card, where a lesson to be done waits for its deed", () => {
+  expect(standsFor("crossfire")).toBe(4000);
+  expect(standsFor("shoot")).toBe(20_000);
+});
 
 test("a first-time card stands until its time is up", () => {
   expect(meetingAt(null, 0)).toEqual({ standing: false, free: true });

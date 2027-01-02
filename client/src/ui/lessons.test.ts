@@ -156,19 +156,18 @@ describe("meeting an enemy", () => {
 
   test("names a mole, a harvester pest, a gold sack and a bloated slug apart, each with its one line", () => {
     const farm = spawnHarvester(spawnHarvester(spawnMole(testWorld().farm, { x: 1, z: 1 }), { x: 2, z: 2 }), { x: 3, z: 3 }, true);
-    const moles = farm.moles.map((mole) => ({ ...mole, act: "rise" as const }));
-    const all = viewOf(testWorld({ farm: { ...farm, moles, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
+    const all = viewOf(testWorld({ farm: { ...farm, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
     const cards = ["bloated", "mole", "harvester", "loaded"].map((_, met, kinds) => meetingFor(all, () => true, new Set(kinds.slice(0, met).map((kind) => `met-${kind}`))));
 
-    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it among the others.","Mole. Hit it when it blinks.", "Harvester. Stop it before the fence.", "Gold sack. Do not let it leave."]);
+    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it among the others.","Mole. Stand on the mound and press E.", "Harvester. Stop it before it gets out.", "Gold sack. Do not let it leave."]);
   });
 
-  test("waits with a mole's card until it comes up, or the card would be gone before the first blink it is about", () => {
-    const { moles } = spawnMole(testWorld().farm, { x: 1, z: 1 });
-    const met = (act: "tunnel" | "rise") => meetingFor(view({ moles: moles.map((mole) => ({ ...mole, act })) }), () => true, new Set());
+  test("tells how to answer a mole at its first mound, once that is on ground a player can stand on", () => {
+    const met = (act: "tunnel" | "rise", x = 1) => meetingFor(view({ moles: spawnMole(testWorld().farm, { x, z: 1 }).moles.map((mole) => ({ ...mole, act })) }), () => true, new Set());
 
-    expect(met("tunnel")).toBeNull();
-    expect(met("rise")).toMatchObject({ enemy: "mole", warning: "Hit it when it blinks" });
+    expect(met("tunnel")).toMatchObject({ enemy: "mole", warning: "Stand on the mound and press E" });
+    expect(met("tunnel", -24)).toBeNull();
+    expect(met("rise")).toBeNull();
   });
 
     const at = { x: 2, z: 2 };
@@ -300,7 +299,7 @@ test("crossfire is told once there is a second weapon and night is near, and lan
   const weapons = { crossbow: 1, mortar: 0, blunderbuss: 0 };
   const hit = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 9, poise: 18, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
 
-  expect(lesson({ learned, farm: { weapons, phase: "dusk" } })).toMatchObject({ lesson: "crossfire", key: "3" });
+  expect(lesson({ learned, farm: { weapons, phase: "dusk" } })).toMatchObject({ lesson: "crossfire", key: "", text: "You and your partner: two different weapons stun sooner" });
   expect(lesson({ learned, farm: { weapons } })).toBeNull();
   expect(lesson({ learned, farm: { phase: "night" } })).toBeNull();
   expect(lessonIn({ ...hit, crossed: true }, 0)).toBe("crossfire");

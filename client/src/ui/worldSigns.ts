@@ -21,6 +21,8 @@ const BETWEEN_MS = 350;
 const WALKED = 1;
 /** A lesson shown this long without being done goes away, in milliseconds. */
 const LESSON_MS = 20_000;
+/** How long this lesson stands. Crossfire only tells something, in the middle of a night, so no longer than a first meeting. */
+export const standsFor = (lesson: string): number => (lesson === "crossfire" ? MEETING_MS : LESSON_MS);
 
 /** Puts a sign just above a spot, kept inside the window. Returns how far it had to be moved to stay in, in pixels. */
 export function placeAbove(sign: HTMLElement, at: Pixel, lift: number): Pixel {
@@ -42,8 +44,9 @@ function keptIn(wanted: Pixel, width: number, height: number): Pixel {
 
 const isInWindow = ({ x, y }: Pixel): boolean => x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
 
-/** A key cap, or a mouse for a click. */
+/** A key cap, a mouse for a click, or nothing for a line that asks for no key. */
 function drawKey(key: HTMLElement, name: string): void {
+  key.hidden = name === "";
   key.dataset["key"] = name;
   setText(element("kbd", HTMLElement, key), name === "Click" ? "" : name);
 }
@@ -126,7 +129,7 @@ export function createTeacher() {
   /** Lessons leave after a while or with their phase, done or not, so none nags. */
   const pick = (lesson: LessonLine | null, view: View): LessonLine | null => {
     const now = performance.now();
-    if (shown && (shown.phase !== view.phase || shown.ms > LESSON_MS)) {
+    if (shown && (shown.phase !== view.phase || shown.ms > standsFor(shown.lesson))) {
       if (TELLING.some((each) => each === shown?.lesson)) memory.add(shown.lesson);
       else memory.skip(shown.lesson, view.day);
       shown = null;
