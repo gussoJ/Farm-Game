@@ -66,3 +66,23 @@ Version 10. The new lists start empty.
 * A rifle: the crossbow and phase 4's slug shot already reward a careful aim. Phase 20 brings a precision weapon.
 * Magazines and reloads: phase 2 took ammo off the screen on purpose, and a reload key means more messages on a plan that counts them.
 * A material of the mole's own. Three materials, no more.
+
+## 11. Decided while building
+
+Phase 8 was built from 2026-12-30 to 2027-01-01: a base with version 10, four builders (the mole; the harvester pest; playing together; the bloated slug), a join, three fresh readers, one repair of 31 commits, the checks, a critic who played it, and a mend of the three things the critic named. What changed against the sections above:
+
+* **Worths:** the mole keeps its 3; a harvester pest, a gold sack and a bloated slug count as 1 slug each (planned 2), a *Snatch* as 5 (planned 8). With the planned worths a night with one of them was gentler than a night without.
+* **How often:** from round 9 on two nights in three bring one of this phase's kinds, drawn at random among those open; on the round a kind first comes it comes alone and single. A dig night never falls on round 28, and brings no squads, no crows and no other new kind.
+* **The dig night** was a rest (almost no health lost). Four in ten of its slugs are drawn to hunt the players now, so it costs an average pair what the round's other nights cost. It is hard on a clumsy pair.
+* **The harvester pest and the gold sack come by a way in that nothing else uses that night,** when one is free, so somebody has to leave the gate. The line at dusk says "Harvesters from elsewhere". Coming with the rest they were dead in 4 and 2 seconds, mostly by turrets; now they live 8 and 6.5, and 11 of 106 harvester pests get out with a crop.
+* **The gold sack is the players' alone:** no turret aims at it, and one that dies to a stray shot pays nothing. A stolen crop drops whoever kills the thief.
+* **The bloated slug walks in the middle of its wave's pack,** at the pack's pace, and its ring of 2 m shows at every burst. Its burst takes 100 off a wall (planned 40), so a plain wall breaks: with 40 it cost a pair that ignored it nothing. Its card says "Pop it among the others".
+* **The mole's card** comes at the first mound inside the farm and says "Stand on the mound and press E", because that is its best answer; the blink is the line of its page. While it blinks, any shot of a player's throws it off the crop. Turrets do no more to it while it blinks. Bitten, a turret stops for 4 s, since turrets have no health.
+* **Mushrooms heal 10 health, not 25.** One taken in full health goes into the pocket (2 at most) and is eaten at night. With 25 each, a pair with one in each pocket went down half as often around round 30, because anything over 10 saves a fresh player from a second lunge. G throws one to where the player points, 1.5 to 4 m; the thrower cannot take it back for 2 s; what lies on the ground is gone at dawn.
+* **Crossfire:** every hit that follows a *different* weapon's hit within a second takes double poise, by two players or by one who switches.
+* **A crop a thief still carries when the night is decided counts as eaten.** Before, it was missing from the morning's count; crows had the same gap.
+* **The bands,** average pair without turrets, someone down / health / crops lost, before this phase and now: rounds 9 to 12: 23% / 70 / 6.2 and 19% / 60 / 5.6; 18 to 22: 30% / 88 / 8.0 and 32% / 93 / 7.9; 28 to 32: 25% / 77 / 7.1 and 21% / 67 / 6.3. Health is under the band of `docs/PHASE21.md`, and the clumsy pair goes down on more than half of its nights, both as before this phase.
+* **The watched night of phase 17, with these pests in:** 19 of 40 held at round 21 and 1 of 40 at round 17, so its target is met.
+* **Older clients:** a client says `knows: 18`. The number counts releases, so phase 18 takes 19.
+* **The critic's verdict,** before the mend: the mole and its dig night pass the plan's test, the harvester pest and the gold sack by half, the bloated slug not; crossfire works, passing a mushroom by half. The three were mended after it; nobody has judged the mend by playing.
+* **Left, small and known:** the gold sack is gold on gold by lamplight; nothing shows where "elsewhere" is until the pest is there; slugs overlap while they walk, so a bloated one can sit half inside its neighbour; a thrown mushroom at night looks like a piece of meat; the big sign about the van covers the first seconds of the line at dusk; the test partner (`?bot=1`) shoots at neither moles nor harvester pests; on a night of round 32 with 40 turrets a few frames touch 2.003 million triangles.
