@@ -40,8 +40,8 @@ interface Turn {
   readonly events: readonly GameEvent[];
 }
 
-/** Everything a turret can find on the ground: a mole only while it is up. */
-const groundOf = ({ slugs, beetles, spitters, moles, harvesters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters, ...moles.filter(isUp), ...harvesters];
+/** Everything a turret looks for on the ground: a mole only while it is up, and never a gold sack, which pays nobody but the pair. */
+const groundOf = ({ slugs, beetles, spitters, moles, harvesters }: Farm): readonly Point[] => [...slugs, ...beetles, ...spitters, ...moles.filter(isUp), ...harvesters.filter(({ loaded }) => !loaded)];
 
 /** The watchman hurts nothing: it marks the nearest crow it can see that is not marked yet, however high it flies. */
 function watch(farm: Farm, turret: Structure): Turn | null {

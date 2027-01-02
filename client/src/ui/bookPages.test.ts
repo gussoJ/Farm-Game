@@ -70,6 +70,7 @@ describe("the pages of phase 8's pests", () => {
     ]);
     expect(pages[0]?.lines).toContain("2 beaten, 0 of them with skill");
     expect(pages[2]).toMatchObject({ opened: "Opened by beating a harvester", stamp: null });
+    expect(pages[2]?.lines).toContain("Turrets leave it to you. It holds 2 of what you have least of");
     expect(pages[3]?.lines).toContain("First beaten on day 29");
   });
 });

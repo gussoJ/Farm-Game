@@ -261,7 +261,15 @@ describe("what stands on the farm against a harvester pest", () => {
 
   test("a scarecrow turret aims at it as at a slug", () => {
     expect(shotsOf("scarecrow", [thief({ ...near, act: "run" })])).toBe(1);
-    expect(shotsOf("scarecrow", [thief({ ...near, act: "run", loaded: true })])).toBe(1);
+  });
+
+  test("no turret aims at a gold sack or counts it into a pack: that one is the pair's", () => {
+    const sack = thief({ ...near, act: "run", loaded: true });
+    const far = { ...sack, x: 8 };
+
+    expect(shotsOf("scarecrow", [sack])).toBe(0);
+    expect(shotsOf("scarecrow", [sack, thief({ ...near, id: 51, act: "run" })])).toBe(1);
+    expect(shotsOf("mortar", [far, { ...far, id: 51 }, { ...far, id: 52 }])).toBe(0);
   });
 
   test("a bolt thrower and a crow rattle leave it alone, and a mortar turret wants three in one burst", () => {
