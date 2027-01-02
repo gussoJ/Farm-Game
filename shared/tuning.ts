@@ -1191,7 +1191,7 @@ export const MOST_MOLES = 2;
 /**
  * A dig night can come from this day, once a mole was beaten: this share of it is moles, counted in slugs, and the rest slugs. `bold`: the
  * share of all its slugs drawn to hunt the players. The moles stand in for shy ones first, so seven in ten of the slugs that come hunt. With
- * it an average pair went down on 30% of them and lost 82 health, as on the other nights of rounds 22 to 27 (28%, 83); with none, 0% and 1.
+ * it an average pair went down on 27% of them and lost 74 health, as on the other nights of rounds 22 to 27 (27%, 78); with none, 0% and 1.
  */
 export const DIG_NIGHT = { fromDay: 22, moles: 0.5, bold: 0.4 } as const;
 /** What nights bring and the book shows: all of it. A test or a measurement plans a night without some of them by passing another list. */

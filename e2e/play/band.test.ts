@@ -3,9 +3,10 @@
 // that section stays. An ordinary night is one without an elite. The few farms below keep this quick, and were picked because
 // together they read what 200 farms read: the five before them (16, 35, 76, 178 and 195) read someone down on half the nights
 // around round 20 once phase 16 was joined, where 200 farms read a third, and the five after those (20, 173, 87, 131 and 65) read
-// three in five once moles came. With all of phase 8 in, 200 farms read someone down on 17% of nights around round 10 and 32% around
-// round 20 (22% and 33% before it), and 5.1 and 8.0 crops lost (6.0 and 8.0). So five farms only notice a change; they prove no
-// band. A change to danger, or to what skill points do to it, is judged on many, over all twenty rounds, which takes an hour:
+// three in five once moles came. With all of phase 8 in, 360 to 480 ordinary nights, each a farm of its own, read someone down on 19%
+// around round 10, 32% around round 20 and 24% around round 30 (23%, 30% and 25% before it), and 5.6, 7.6 and 6.2 crops lost (6.2, 8.0
+// and 7.1). So five farms only notice a change; they prove no band. A change to danger, or to what skill points do to it, is judged
+// on many, over all twenty rounds and around round 30, which takes an hour:
 // BAND_FARMS=200 npx vitest run e2e/play/band.test.ts
 import { beforeAll, describe, expect, test } from "vitest";
 import { ownedBy } from "../../shared/heldFarm";
@@ -18,15 +19,17 @@ import { buysFor } from "./skills";
 const MANY = Number(process.env["BAND_FARMS"] ?? 0);
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
 /** Farms by seed. A farm meets the same kind of night every round from the fourth, so the few have every kind once. */
-const FARMS = MANY > 0 ? upTo(MANY) : [164, 89, 198, 116, 50];
+const FARMS = [164, 89, 198, 116, 50];
 /**
- * From round 18 harvester pests change every night, and those five no longer read what many do. These do, for all four pairs below that are
- * played so late. The five before them (4, 12, 19, 27 and 38) read someone down on half the nights once moles and harvester pests met.
+ * From round 18 harvester pests change the nights, and those five no longer read what many do. These do, for all four pairs below that are
+ * played so late, out of the first sixty: every change to a night's plan is another night on each farm, and then they are picked again.
  */
-const LATE_FARMS = MANY > 0 ? upTo(MANY) : [75, 52, 72, 5, 43];
-const farmsOn = (day: number): readonly number[] => (day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
+const LATE_FARMS = [1, 3, 18, 25, 53];
+/** With time for many, every night is a farm of its own: one farm's nights hang together, and two hundred farms over five rounds would count for little more than two hundred nights. */
+const ownFarms = (day: number): readonly number[] => upTo(MANY).map((index) => (Math.imul(day * 100_003 + index, 0x9e3779b1) ^ 0x2f6e2b17) >>> 0);
+const farmsOn = (day: number): readonly number[] => (MANY > 0 ? ownFarms(day) : day >= LONERS.harvester.fromDay ? LATE_FARMS : FARMS);
 /** One more of each kind of night for the pair with the Pink Wobbler: with crossfire in, the five farms above read it down on 4 nights of 10 where 200 read 26%. */
-const WOBBLER_FARMS = MANY > 0 ? FARMS : [...FARMS, 1, 3, 4, 13, 17];
+const WOBBLER_FARMS = MANY > 0 ? undefined : [...FARMS, 1, 3, 4, 13, 17];
 /** Milliseconds a pair's nights may take on a busy machine. */
 const SLOW = 600_000 * Math.max(1, MANY / 10);
 const FULL_BAR = 100;
@@ -84,6 +87,16 @@ describe("an average pair, which keeps moving while it shoots", () => {
   });
 });
 
+/** Every pest of phase 8 comes by then, and no five farms can speak for so many kinds of night, so this is only played on many. */
+describe.runIf(MANY > 0)("an average pair around round 30", () => {
+  test("still has someone down as often as around round 20 may be", { timeout: SLOW }, async () => {
+    const nights = await playedOn([28, 29, 31, 32], "average");
+
+    expect(downOn(nights)).toBeGreaterThanOrEqual(0.2);
+    expect(downOn(nights)).toBeLessThanOrEqual(0.45);
+  });
+});
+
 /**
  * Pairs that spend their points must stay in the band of a pair that has none, on ordinary nights around round 20. 200 farms read:
  *                                                      health   someone down   crops lost
@@ -91,7 +104,9 @@ describe("an average pair, which keeps moving while it shoots", () => {
  *   30 points each in agility and strength                79         26%           6.9   (8% down before the numbers were lowered)
  *   the tank and the dancer of docs/SKILLS.md, 28 each    98         24%           7.4   (21% before)
  *   30 points each that reach Last stand in both seats   101         17%           7.2   (a little under the band, and so not tested here)
- * With phase 8's pests in the nights the first three read 99, 77 and 97 health, 32%, 25% and 23% down, and 8.0, 6.9 and 7.4 crops.
+ * With phase 8's pests in, 200 to 360 nights, each a farm of its own, read 93, 68 and 75 health, 33%, 21% and 17% down (give or take 5), and
+ * 8.0, 6.8 and 7.3 crops. So the two pairs with points stand right at the limits below, a little under for health and for the tank and the
+ * dancer; the five farms read 20% for both and pass. Without those pests the pair with 30 points each read 76 health and 25% down.
  */
 describe.each<[string, readonly Brings[]]>([
   ["that spent 30 points each in agility and strength", [{ skills: [buysFor(30).tree, buysFor(30).tree] }]],
