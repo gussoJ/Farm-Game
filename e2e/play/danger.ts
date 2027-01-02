@@ -3,7 +3,7 @@ import { wayOut } from "../../client/src/bot/danger";
 import { strikeOf } from "../../shared/slugs";
 import type { View } from "../../shared/snapshot";
 import { type Axis, distance, type MoveInput, type Point } from "../../shared/state";
-import { BEETLE, SLUG, SPITTER, TICK_HZ } from "../../shared/tuning";
+import { BEETLE, BLOATED, SLUG, SPITTER, TICK_HZ } from "../../shared/tuning";
 import type { Skill } from "./options";
 
 /** Extra room kept from what is coming, in meters: about a player's width. */
@@ -47,12 +47,15 @@ function attacksOf(view: View): readonly Attack[] {
     .map((beetle) => ({ key: `beetle ${beetle.id}`, wayOut: (self: Point) => outOfLane(beetle, beetle.angle, BEETLE.chargeMeters, BEETLE.chargeRadius + MARGIN, self) }));
   // The bot's own eyes take every lunge for 3 m, and a leap goes nearly twice as far.
   const lunges = view.slugs
-    .filter(({ act }) => act === "windup" || act === "lunge")
+    .filter(({ act, bloated }) => !bloated && (act === "windup" || act === "lunge"))
     .map((slug) => ({ key: `slug ${slug.id} ${slug.again}`, wayOut: (self: Point) => outOfLane(slug, slug.angle, strikeOf(slug).meters + MARGIN, SLUG.lungeRadius + MARGIN, self) }));
+  const swells = view.slugs
+    .filter(({ act, bloated }) => bloated && act === "windup")
+    .map((slug) => ({ key: `bloated ${slug.id}`, wayOut: (self: Point) => (distance(slug, self) < BLOATED.radius + MARGIN ? awayFrom(slug, self) : null) }));
   const dives = view.crows
     .filter(({ act }) => act === "mark" || act === "dive")
     .map((crow) => ({ key: `crow ${crow.id}`, wayOut: (self: Point) => wayOut({ ...view, slugs: [], crows: [crow] }, self) }));
-  return [...globs, ...slams, ...charges, ...lunges, ...dives];
+  return [...globs, ...slams, ...charges, ...lunges, ...swells, ...dives];
 }
 
 /** The way out of the first of these attacks that would hit `self`, or null when none would. */

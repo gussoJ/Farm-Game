@@ -158,7 +158,8 @@ async function body(job) {
   const model = await monster(job);
   shapeBody(model.scene, meshesIn(model.scene), job);
   const scene = new THREE.Scene();
-  scene.add(model.scene, await kit({ name: "Extras", pieces: job.pieces ?? [] }));
+  scene.add(model.scene);
+  for (const each of job.beside ?? [{ name: "Extras", pieces: job.pieces ?? [] }]) scene.add(await kit(each));
   return { ...model, scene };
 }
 

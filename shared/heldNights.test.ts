@@ -30,31 +30,21 @@ test("a watched night on the plan's farm is counted whole, and is the same night
 
 /** Section 5's target: of ten ordinary nights none is held at round 17 and at least this many at round 21. */
 const HELD_LATE = 4;
-/**
- * The one night held at round 17. Its swarm costs five crops where the Field star forgives six of 60, with everything the pair can own by
- * then from three scarecrow turrets and a mortar turret up, so neither a price nor a round of sale undoes it; and a swarm has no bold slugs.
- */
-const HELD_EARLY = 8;
 const heldOf = (round: number, seeds: readonly number[], wallHp: number): readonly number[] => seeds.filter((seed) => watched(round, seed, wallHp).held);
 
 describe.each(WALLS)("with walls of %i health", (wallHp) => {
   // The nights that count toward the target, so the suite need not play all ten. If one falls, the whole ten below decide.
-  test("the four nights that a farm of round 21 holds are not held at round 17, but for one", { timeout: 300_000 }, () => {
+  test("the four nights that a farm of round 21 holds are not held at round 17", { timeout: 300_000 }, () => {
     const held = [4, 7, 8, 9];
 
     expect(heldOf(21, held, wallHp)).toEqual(held);
-    expect(heldOf(17, held.filter((seed) => seed !== HELD_EARLY), wallHp)).toEqual([]);
+    expect(heldOf(17, held, wallHp)).toEqual([]);
   });
 
-  // Missed by one night. Marked as failing, not loosened, so the day it is met this test says so.
-  test.fails("no night is held at round 17", { timeout: 120_000 }, () => {
-    expect(heldOf(17, [HELD_EARLY], wallHp)).toEqual([]);
-  });
-
-  test.runIf(TABLE)("of the plan's ten nights one is held at round 17 and at least four at round 21", { timeout: 1_800_000 }, () => {
+  test.runIf(TABLE)("of the plan's ten nights none is held at round 17 and at least four at round 21", { timeout: 1_800_000 }, () => {
     const ten = Array.from({ length: 10 }, (_, index) => index + 1);
 
-    expect(heldOf(17, ten, wallHp)).toEqual([HELD_EARLY]);
+    expect(heldOf(17, ten, wallHp)).toEqual([]);
     expect(heldOf(21, ten, wallHp).length).toBeGreaterThanOrEqual(HELD_LATE);
   });
 });
@@ -62,8 +52,12 @@ describe.each(WALLS)("with walls of %i health", (wallHp) => {
 /** Ten seeds can be lucky, so the target is asked of forty as well, scattered over all a seed can be: four in ten held at round 21, one in fifteen at round 17. */
 const FORTY = Array.from({ length: 40 }, (_, index) => (Math.imul(index + 1, 2_654_435_761) ^ 0x5bd1e995) >>> 0);
 
-test.runIf(TABLE)("of forty other nights at most one in fifteen is held at round 17 and at least four in ten at round 21", { timeout: 3_600_000 }, () => {
+test.runIf(TABLE)("of forty other nights at most one in fifteen is held at round 17", { timeout: 1_800_000 }, () => {
   expect(heldOf(17, FORTY, WALL.hp).length).toBeLessThanOrEqual(FORTY.length / 15);
+});
+
+// 19 of 40 with the pests of phase 8 as they are now.
+test.runIf(TABLE)("of forty other nights at least four in ten are held at round 21", { timeout: 1_800_000 }, () => {
   expect(heldOf(21, FORTY, WALL.hp).length).toBeGreaterThanOrEqual(FORTY.length * 0.4);
 });
 

@@ -16,9 +16,9 @@ const WARNED_WITHIN = 2.5;
 /** A sign on screen longer than this has stayed too long, in seconds. */
 const SIGN_SECONDS = 20;
 /** Acts in which an enemy stands still on purpose. */
-const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt", "scrape", "raise", "slam", "open", "flipped", "swell", "spit", "dig"]);
-const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive", "scrape", "charge", "raise", "swell"]);
-const WARNINGS = new Set(["windup", "lunged", "marked", "dived", "scraped", "raised", "swelled"]);
+const RESTING = new Set(["eat", "peck", "windup", "recover", "hurt", "scrape", "raise", "slam", "open", "flipped", "swell", "spit", "dig", "rise", "blink", "bite"]);
+const WARNING_ACTS = new Set(["windup", "lunge", "mark", "dive", "scrape", "charge", "raise", "swell", "rise", "blink"]);
+const WARNINGS = new Set(["windup", "lunged", "marked", "dived", "scraped", "raised", "swelled", "surfaced"]);
 
 export interface Night {
   readonly day: number;
@@ -97,6 +97,8 @@ export function createNotes(slot: () => Slot | null) {
       ...view.crows.map((each) => ({ ...each, kind: "crow" })),
       ...view.beetles.map((each) => ({ ...each, kind: "beetle" })),
       ...view.spitters.map((each) => ({ ...each, kind: "spitter" })),
+      ...view.moles.map((each) => ({ ...each, kind: "mole" })),
+      ...view.harvesters.map((each) => ({ ...each, kind: "harvester" })),
     ];
     for (const enemy of all) {
       if (WARNING_ACTS.has(enemy.act)) warned.set(enemy.id, at);
@@ -168,7 +170,7 @@ export function createNotes(slot: () => Slot | null) {
       }
       if (view.phase !== "night" || !tonight) return;
       tonight.seconds += step;
-      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters].some((each) => distance(each, self) < NEAR);
+      const isNear = [...view.slugs, ...view.crows].some((each) => !each.full && distance(each, self) < NEAR) || [...view.beetles, ...view.spitters, ...view.moles, ...view.harvesters].some((each) => distance(each, self) < NEAR);
       if (!isNear) tonight.quiet += step;
     },
     /** At dusk: how the day went, and what was bought that morning. */

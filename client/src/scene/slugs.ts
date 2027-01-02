@@ -3,11 +3,13 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Point, SlugAct, Temper } from "../../../shared/state";
 import { NIGHT_MAX_SLUGS, POISE } from "../../../shared/tuning";
 import { type AnimatedModel, merge, type Models, skinnedIn } from "../art/models";
-import { PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
+import { BLOATED_COLORS, PALETTE, SLUG_COLORS, SLUG_SHAPE } from "../art/palette";
 import { toonMaterial } from "../art/toon";
+import { BALL, ballOf, beatOf, BLOATED_LOOK, bloatedPose, glowOf } from "./bloat";
 import type { Decals } from "./decals";
 import { dazedPose, slugPose, stunnedPose, TEMPER_LOOKS, THROW, thrownArc } from "./slugPose";
 import { stunFlash } from "./stunned";
+import { createThroatLights } from "./throatLights";
 
 /** Roughly 1.5 m long. */
 const SHAPE = new Vector3(...SLUG_SHAPE);
@@ -53,6 +55,10 @@ const SINK_SECONDS = 0.4;
 const SLIME = { every: 0.28, behind: 0.5, length: 0.3, width: 0.2, strength: 0.38, life: 6, color: new Color(SLUG_COLORS.foot).lerp(new Color(PALETTE.cream), 0.55) } as const;
 /** Covered in tomato: how far the skin turns red, and the size of the mess on its back. */
 const SAUCE = { skin: new Color(1, 0.45, 0.4), wide: 0.74, tall: 0.72, long: 0.98, up: 0.36, rate: 9 } as const;
+/** A bloated slug: its skin, the light it gives off, and how strongly its body shows that light. */
+const BLOATED_SKIN = new Color(...BLOATED_COLORS.skin);
+const GOO = new Color(BLOATED_COLORS.goo);
+const INNER_LIGHT = { calm: 0.45, last: 0.8 } as const;
 const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export interface SlugState extends Point {
@@ -73,35 +79,53 @@ export interface SlugState extends Point {
   readonly stuck?: boolean;
   /** Seconds left of being staggered, when the boot can finish it. Missing means none. */
   readonly staggered?: number;
+  /** Swollen, and about to burst by a player or a wall. */
+  readonly bloated?: boolean;
+  /** How far along to its burst a bloated one is, from 0 to 1: see bloat.ts. */
+  readonly fuse?: number;
 }
 
 interface Crawl {
   readonly wave: { value: number };
   readonly effort: { value: number };
+  /** How far the body is drawn out to a ball, from 0 to 1. Only a bloated one's is. */
+  readonly ball: { value: number };
 }
 
-/** Makes the lower half of the body swell and shrink in waves. All the work is on the graphics card. */
-function rippling(material: MeshToonMaterial, { wave, effort }: Crawl): MeshToonMaterial {
+const glsl = (value: number): string => value.toFixed(3);
+const MIDDLE = `vec3(0.0, ${glsl(BALL.up)}, ${glsl(BALL.along)})`;
+
+/** Makes the lower half of the body swell and shrink in waves, and a bloated one round. All the work is on the graphics card. */
+function rippling(material: MeshToonMaterial, { wave, effort, ball }: Crawl): MeshToonMaterial {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { wave, effort });
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wave;\nuniform float effort;").replace(
+    Object.assign(shader.uniforms, { wave, effort, ball });
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float wave;\nuniform float effort;\nuniform float ball;").replace(
+      "#include <skinning_vertex>",
+      // The ball comes after the bones, or those that move its mouth would pull bits of it off the ball.
+      /* glsl */ `#include <skinning_vertex>
+      vec3 body = transformed - ripple;
+      body = mix(body, ${MIDDLE} + normalize(body - ${MIDDLE}) * ${glsl(BALL.radius)}, round);
+      if (round > 0.0) transformed = vec3(body.x, max(body.y, 0.0), body.z) + ripple;`,
+    ).replace(
       "#include <begin_vertex>",
       /* glsl */ `#include <begin_vertex>
+      float round = ball * (1.0 - smoothstep(${BALL.stalks.map(glsl).join(", ")}, transformed.y));
       float low = (1.0 - smoothstep(0.2, 1.5, position.y)) * effort;
       float swell = sin(position.z * 6.5 - wave);
       transformed.x *= 1.0 + swell * 0.17 * low;
-      transformed.y += (swell + 1.0) * 0.1 * low * smoothstep(0.0, 0.3, position.y);`,
+      transformed.y += (swell + 1.0) * 0.1 * low * smoothstep(0.0, 0.3, position.y);
+      vec3 ripple = transformed - position;`,
     );
   };
   return material;
 }
 
-function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decals, temper: Temper) {
+function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decals, temper: Temper, isBloated = false) {
   const root = clone(model.root);
   const parts = skinnedIn(root);
   const [first] = parts;
   if (!first) throw new Error("The slug model has no parts");
-  const crawl: Crawl = { wave: { value: 0 }, effort: { value: 0 } };
+  const crawl: Crawl = { wave: { value: 0 }, effort: { value: 0 }, ball: { value: 0 } };
   const material = rippling(toonMaterial(), crawl);
   const mesh = new SkinnedMesh(geometry, material);
   first.parent?.add(mesh);
@@ -113,8 +137,8 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   holder.rotation.order = "YXZ";
   holder.add(root);
   holder.scale.copy(SHAPE);
-  const look = TEMPER_LOOKS[temper];
-  const skin = TEMPER_SKIN[temper];
+  const look = isBloated ? BLOATED_LOOK : { ...TEMPER_LOOKS[temper], tall: 1 };
+  const skin = isBloated ? BLOATED_SKIN : TEMPER_SKIN[temper];
 
   const mixer = new AnimationMixer(root);
   const action = (name: string) => {
@@ -151,6 +175,9 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
   /** How hard it pulls at the glue, from 0 to 1, and how long it has. */
   let strain = 0;
   let pulling = 0;
+  /** A bloated one: how near it is to its burst, and the beats its glow has had. */
+  let fuse = 0;
+  let beats = 0;
 
   /** Pressed flat by a hit, blown up by a meal, splatted at the end of a death, on top of what it is doing. */
   function shape(): void {
@@ -163,7 +190,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     const gone = splat === null ? 1 : Math.min(1, (1 - splat) / (1 - DEATH.fade));
     const size = look.size * sunk * gone;
     const wide = (1 + jolt * 0.3 + full + swell + (1 - flat) * 0.7) * pose.wide * look.wide * size;
-    const tall = (1 - jolt * 0.35 + full * 1.6 + swell) * pose.tall * flat * size;
+    const tall = (1 - jolt * 0.35 + full * 1.6 + swell) * pose.tall * look.tall * flat * size;
     // Stuck in glue it pulls itself long and thin, and sags back.
     const pull = strain * Math.sin(pulling * GLUE_PULL.rate) ** 2 * GLUE_PULL.stretch;
     holder.scale.set(SHAPE.x * wide * (1 - pull * 0.5), SHAPE.y * tall * (1 - pull * 0.3), SHAPE.z * pose.long * look.long * size * (1 + (1 - flat) * 0.4) * (1 + pull));
@@ -192,7 +219,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     sinceSlime = 0;
     const turn = holder.rotation.y;
     const spot = { x: last.x - Math.sin(turn) * SLIME.behind, z: last.z - Math.cos(turn) * SLIME.behind };
-    slime.add({ ...spot, angle: Math.PI / 2 - turn, length: SLIME.length, width: SLIME.width, color: SLIME.color, strength: SLIME.strength, life: SLIME.life });
+    slime.add({ ...spot, angle: Math.PI / 2 - turn, length: SLIME.length, width: SLIME.width * (isBloated ? look.wide : 1), color: isBloated ? GOO : SLIME.color, strength: SLIME.strength, life: SLIME.life });
   }
 
   /** Turns to face the way the rules have it, quickly when it aims a lunge. A shove does not turn it. */
@@ -208,6 +235,9 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
     temper,
     at: (): Point | null => last,
     sauce: (): number => sauce,
+    isBloated,
+    /** How brightly a bloated one is lit from within. */
+    glow: (): number => glowOf(fuse, beats),
     isGone: (): boolean => dying === 0 || leaving === 0,
     leave(): void {
       leaving = SINK_SECONDS;
@@ -241,6 +271,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       sauce += (Number(state.slowed && !state.stuck) - sauce) * (1 - Math.exp(-SAUCE.rate * seconds));
       strain += (Number(state.stuck === true) - strain) * (1 - Math.exp(-SAUCE.rate * seconds));
       pulling += seconds;
+      fuse = state.fuse ?? 0;
       if (state.act !== act) [act, since] = [state.act, state.since];
       // Stunned, its act waits, as in the rules.
       else if (stunned === null) since += seconds;
@@ -252,7 +283,7 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       walk.weight = 1 - bite.weight;
       stunned = (state.staggered ?? 0) > 0 ? POISE.stagger - (state.staggered ?? 0) : null;
       const isDazed = thrown !== null && thrown.age >= THROW.seconds && act === "hurt";
-      const wanted = stunned !== null ? stunnedPose(stunned) : isDazed ? dazedPose(since) : slugPose(act, since, pace);
+      const wanted = stunned !== null ? stunnedPose(stunned) : isDazed ? dazedPose(since) : (isBloated ? bloatedPose : slugPose)(act, since, pace);
       const follow = 1 - Math.exp(-POSE_RATE * seconds);
       for (const key of POSE_KEYS) pose[key] += (wanted[key] - pose[key]) * follow;
     },
@@ -261,6 +292,12 @@ function createSlug(model: AnimatedModel, geometry: BufferGeometry, slime: Decal
       // A dying slug is no longer stunned, whatever it was.
       const lit = stunned === null || dying !== null ? 0 : stunFlash(stunned) * STUN_FLASH.strength;
       material.emissive.copy(STUN_FLASH.color).multiplyScalar(lit).addScalar((flash / FLASH_SECONDS) * FLASH_STRENGTH);
+      if (isBloated) {
+        beats += beatOf(fuse) * seconds;
+        crawl.ball.value = ballOf(pose.wide);
+        glowing.copy(GOO).multiplyScalar(glowOf(fuse, beats) * (INNER_LIGHT.calm + (INNER_LIGHT.last - INNER_LIGHT.calm) * fuse));
+        material.emissive.add(glowing);
+      }
       jolt = jolt < 0.01 ? 0 : jolt * Math.exp(-KNOCKBACK_RATE * seconds);
       burp = Math.max(0, burp - seconds);
       if (thrown) thrown.age += seconds;
@@ -306,13 +343,15 @@ function createSauce(models: Models) {
   };
 }
 const size = new Vector3();
+const glowing = new Color();
 
 export function createSlugs(models: Models, slime: Decals) {
   const { slug: model } = models;
   const sauce = createSauce(models);
   const geometry = merge(skinnedIn(model.root).map((mesh) => mesh.geometry));
   const group = new Group();
-  group.add(sauce.mesh);
+  const lights = createThroatLights(GOO);
+  group.add(sauce.mesh, lights.mesh);
   const alive = new Map<number, Slug>();
   // Never shown. While it is here the graphics card keeps the shader, so the first slug of a night does not stutter.
   const understudy = createSlug(model, geometry, slime, "greedy");
@@ -345,13 +384,26 @@ export function createSlugs(models: Models, slime: Decals) {
       const slug = alive.get(id);
       if (!slug) return;
       alive.delete(id);
+      // Nothing is left of a bloated one: its burst is drawn by the effects.
+      if (slug.isBloated) {
+        remove(slug);
+        return;
+      }
       if (to) slug.fling(to);
       slug.hit(angle, 1);
       slug.die();
       going.add(slug);
     },
+    /** A bloated slug burst by itself. One that was shot is gone already. */
+    pop(id: number): void {
+      const slug = alive.get(id);
+      if (!slug) return;
+      alive.delete(id);
+      remove(slug);
+    },
     update(states: readonly SlugState[], seconds: number): void {
       sauce.mesh.count = 0;
+      lights.clear();
       for (const [id, slug] of alive) {
         if (states.some((state) => state.id === id)) continue;
         alive.delete(id);
@@ -361,13 +413,14 @@ export function createSlugs(models: Models, slime: Decals) {
       for (const state of states) {
         let slug = alive.get(state.id);
         if (!slug) {
-          slug = createSlug(model, geometry, slime, state.temper);
+          slug = createSlug(model, geometry, slime, state.temper, state.bloated);
           alive.set(state.id, slug);
           group.add(slug.holder);
         }
         slug.update(state, seconds);
         slug.animate(seconds);
         sauce.put(slug);
+        if (slug.isBloated) lights.put(state, slug.glow());
       }
       for (const slug of going) {
         slug.animate(seconds);

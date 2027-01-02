@@ -4,7 +4,7 @@ import { type Farm, NO_CROPS, NO_SEEDS, NO_DISHES, type Player } from "../../sha
 import { playerIn, testWorld } from "../../shared/testWorld";
 import { DISHES, KITCHEN, QUALITY } from "../../shared/tuning";
 import { promptFor } from "./prompts";
-import { nextCrop, suggestDish } from "./recipe";
+import { nextCrop, stockOf, suggestDish } from "./recipe";
 
 const order = { soup: 1, sauce: 1, pie: 0, stew: 0, skillet: 0, feast: 0 };
 const everything = { carrot: 9, tomato: 9, pumpkin: 9, mushroom: 0 };
@@ -94,4 +94,11 @@ describe("prompts", () => {
     expect(prompt({ secondsLeft: 45 }, inHand)?.text).toBe("Hand it over for 15");
     expect(prompt({ secondsLeft: 45, order: { ...NO_DISHES, soup: 1 }, crate: { ...NO_DISHES, soup: 1 } }, inHand)?.text).toBe("Hand it over for 15");
   });
+});
+
+test("golden seeds count among the seeds in hand, so key 1 finds them with no plain ones left", () => {
+  const stock = { seeds: { ...NO_SEEDS, carrot: 2 }, compost: 0, goldenSeeds: { carrot: 1, tomato: 2, pumpkin: 0, mushroom: 0 } };
+
+  expect([stockOf("carrot", stock), stockOf("tomato", stock), stockOf("marigold", stock)]).toEqual([3, 2, 0]);
+  expect(nextCrop("carrot", stock)).toBe("tomato");
 });

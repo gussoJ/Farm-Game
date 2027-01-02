@@ -33,6 +33,15 @@ test("a shoulder in a slug's side is a soft thump and no hit", () => {
   expect(names({ ...shove, damage: 8 })).toEqual(["hit"]);
 });
 
+test("crossfire has a mark of its own on top of the hit, as loud for the partner's half as for one's own", () => {
+  const hit = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 9, poise: 18, weak: false, armored: false, angle: 0, x: 0, z: 0, crossed: true } as const;
+  const gainOf = (slot: 0 | 1) => cuesFor({ ...hit, slot }, ears).find(({ name }) => name === "crossed")?.gain;
+
+  expect(names(hit)).toEqual(["hit", "crossed"]);
+  expect(names({ ...hit, crossed: undefined })).toEqual(["hit"]);
+  expect(gainOf(1)).toBe(gainOf(0));
+});
+
 test("the partner's actions come from where the partner is, and never match your own", () => {
   const far = first({ type: "empty", slot: 1 });
   const close = first({ type: "empty", slot: 1 }, { ...ears, partner: ears.self });
@@ -173,6 +182,15 @@ describe("beetles, spitters and the queen", () => {
     expect(first({ type: "splashed", id: 3, kind: "clod", x: 0, z: 0 }, ears).name).toBe("clods");
     expect(first({ type: "called", id: 4, x: 0, z: 0 }, ears).name).toBe("queenCall");
     expect(first({ type: "killed", enemy: "spitter", id: 2, slot: 0, damage: 9, angle: 0, poise: 0, weak: false, armored: false, x: 0, z: 0 }, ears).name).toBe("spitterKilled");
+  });
+
+  test("a bloated slug is heard swelling and bursting, from where it is", () => {
+    for (const event of [{ type: "bloating", id: 5, seconds: 1.2 }, { type: "popped", id: 5 }] as const) {
+      const [cue] = cuesFor({ ...event, x: 6, z: 0 }, ears);
+
+      expect(cue?.name).toBe(event.type);
+      expect(cue?.pan).toBeGreaterThan(0);
+    }
   });
 
   test("a warning books no charge or spit, since a stagger, a heavy shot or a kill can still call it off", () => {

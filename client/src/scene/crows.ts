@@ -300,7 +300,7 @@ const X_AXIS = new Vector3(1, 0, 0);
 const Y_AXIS = new Vector3(0, 1, 0);
 /** How far below the crow's middle the stolen crop hangs, in meters, and the size of each crop's model there. */
 const LOOT_BELOW = 0.42;
-const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: number }>> = {
+export const LOOT: Readonly<Record<CropId, { readonly model: string; readonly size: number }>> = {
   carrot: { model: "Carrot_Crop", size: 0.75 },
   tomato: { model: "Tomato_Crop", size: 2.2 },
   pumpkin: { model: "Pumpkin_Crop", size: 0.9 },

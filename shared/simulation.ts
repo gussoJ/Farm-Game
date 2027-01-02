@@ -1,4 +1,8 @@
 import { stepBeetles } from "./beetles";
+import { stepBloated } from "./bloated";
+import { stepHarvesters } from "./harvesters";
+import { stepMoles } from "./moles";
+import { catchThrown } from "./mushrooms";
 import { stepLobs } from "./lobs";
 import { stepSpitters } from "./spitters";
 import { stepDay } from "./bell";
@@ -23,7 +27,8 @@ function stepNight(before: World, seconds: number): World {
   const world = touchPests(before);
   const start = stepWaves({ farm: world.farm, events: [], hazards: [] }, seconds);
   const ground = stepSpitters(stepBeetles(stepSlugs(start, world.players, seconds), world.players, seconds), world.players, seconds);
-  const thrown = stepLobs(ground, seconds);
+  const lone = stepBloated(stepHarvesters(stepMoles(ground, world.players, seconds), world.players, seconds), world.players, seconds);
+  const thrown = stepLobs(lone, seconds);
   const { farm, events, hazards } = stepCrows(thrown, seconds);
   return hurtPlayers({ ...world, farm, events: [...world.events, ...events] }, hazards);
 }
@@ -39,7 +44,7 @@ export function stepWorld(world: World, seconds: number): World {
 
   const isNight = moved.farm.phase === "night";
   const worked = isNight ? stepNight(moved, seconds) : stepDay(stepKitchen(moved, seconds), seconds);
-  const struck = stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds);
+  const struck = catchThrown(stepPlants(stepPickers(stepCombat(worked, seconds), seconds), seconds));
   // A drop lies there for a tick before anyone can have it, so it is always seen to fall.
   const fought = isNight ? rollDrops(takeDrops(struck), world.events.length) : struck;
   if (fought.players.every((player) => player.hp === 0)) return lastFall(fought);

@@ -35,6 +35,8 @@ const SOIL_RATE = 2.5;
 const GROWN_HEAD_START = 0.09;
 /** How a crop shivers while something eats it: how far in radians, how fast, and for how long after each bite. */
 const SHIVER = { turn: 0.12, rate: 38, seconds: 0.15 } as const;
+/** How far a crop ducks that stands before something to be seen, as a share of its height, and how quickly, per second. */
+const DUCK = { share: 0.65, rate: 14 } as const;
 /** Sparks a second off a golden crop. */
 const GOLDEN_SPARKS = 2.2;
 /** How quickly a plot's soil comes up once its land is bought or its weeds are cleared, per second. */
@@ -126,7 +128,7 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
     // Each plant stands a little differently, so a row does not look stamped.
     const turn = new Quaternion().setFromAxisAngle(up, hash(index, 5) * Math.PI * 2);
     // `shown`: how far the soil is up, from 0 (not drawn: land not owned, or still overgrown) to 1; below 0 until first drawn.
-    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, bitten: 0, eaten: null as number | null, shown: -1 };
+    return { x: x + (hash(index, 3) - 0.5) * 0.16, z: z + (hash(index, 4) - 0.5) * 0.12, turn, wetness: 0, level: EMPTY_TILE.soil, compost: 0, look: "", age: 0, shiver: 0, ducks: false, low: 0, bitten: 0, eaten: null as number | null, shown: -1 };
   });
 
   function placeCrop(drawn: (typeof tiles)[number], { crop, quality }: { readonly crop: CropId; readonly quality: Quality | null }, stage: GrowthStage, tile: number): void {
@@ -134,7 +136,7 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
     const { lift } = LOOK[crop][stage];
     const { wide, tall } = popScale(drawn.age);
     lean.setFromAxisAngle(sideways, drawn.shiver > 0 ? Math.sin(time * SHIVER.rate) * SHIVER.turn : 0).multiply(drawn.turn);
-    matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall, size * wide));
+    matrix.compose(at.set(drawn.x, lift, drawn.z), lean, scale.set(size * wide, size * tall * (1 - DUCK.share * drawn.low), size * wide));
     crops.draw(tile, crop, stage, matrix, quality, drawn.bitten);
     if (quality === "golden" && Math.random() < GOLDEN_SPARKS * frameSeconds) sparkle(at);
   }
@@ -162,6 +164,11 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
       const drawn = tiles[tile];
       if (drawn) drawn.shiver = SHIVER.seconds;
     },
+    /** This crop stands before something that must be seen. Call every frame while it lasts. */
+    duck(tile: number): void {
+      const drawn = tiles[tile];
+      if (drawn) drawn.ducks = true;
+    },
     /** A slug has eaten `share` of this crop, from 0 to 1. Call every frame while it eats; the bites fade after. */
     bite(tile: number, share: number): void {
       const drawn = tiles[tile];
@@ -186,6 +193,8 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
         ground.setXYZW(index, drawn.level, drawn.compost, drawn.wetness, hash(index, 11));
         drawn.bitten = bittenNow(drawn.bitten, drawn.eaten, seconds);
         drawn.eaten = null;
+        drawn.low += (Number(drawn.ducks) - drawn.low) * (1 - Math.exp(-DUCK.rate * seconds));
+        drawn.ducks = false;
         if (!tile.crop) {
           Object.assign(drawn, { look: "", bitten: 0 });
           return;
@@ -195,7 +204,8 @@ export function createField(models: Models, sparkle: (at: Point) => void) {
         if (look !== drawn.look) Object.assign(drawn, { look, age: drawn.look === "" ? 0 : GROWN_HEAD_START, bitten: drawn.look.startsWith(tile.crop) ? drawn.bitten : 0 });
         drawn.age += seconds;
         drawn.shiver -= seconds;
-        placeCrop(drawn, { crop: tile.crop, quality: tile.quality }, stage, index);
+        // One from a golden seed shines from the day it is planted, so both know which to guard.
+        placeCrop(drawn, { crop: tile.crop, quality: tile.golden && tile.quality === null ? "golden" : tile.quality }, stage, index);
       });
       if (soil.instanceColor) soil.instanceColor.needsUpdate = true;
       if (moved) soil.instanceMatrix.needsUpdate = true;

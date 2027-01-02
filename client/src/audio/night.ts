@@ -1,5 +1,6 @@
 import { tileAt } from "../../../shared/field";
-import { type Beetle, type Crow, type Lob, nearest, type Point, type Slug } from "../../../shared/state";
+import { type Beetle, type Crow, type Harvester, type Lob, type Mole, nearest, type Point, type Slug } from "../../../shared/state";
+import { isUp } from "../../../shared/moles";
 import type { LoopName, SoundName } from "./sounds";
 
 /** Crows that just came in over the fence, or that dare to come back after a hit. */
@@ -23,13 +24,20 @@ export function spat(before: readonly Lob[], now: readonly Lob[]): readonly Lob[
   return now.filter(({ id, kind }) => kind === "glob" && !before.some((lob) => lob.id === id));
 }
 
+/** Harvester pests that just came: heard wherever one is, since it is gone again within seconds. */
+export function scurrying(before: readonly Harvester[], now: readonly Harvester[]): readonly Harvester[] {
+  if (before === now) return [];
+  return now.filter(({ id }) => !before.some((each) => each.id === id));
+}
+
 interface Heard {
   readonly crows: readonly Crow[];
   readonly beetles: readonly Beetle[];
   readonly lobs: readonly Lob[];
+  readonly harvesters: readonly Harvester[];
 }
 export interface NightSound {
-  readonly name: Extract<SoundName, "crowCall" | "charge" | "spat">;
+  readonly name: Extract<SoundName, "crowCall" | "charge" | "spat" | "harvesterCame" | "sackCame">;
   readonly at: Point;
 }
 
@@ -46,6 +54,7 @@ export function createNightEars() {
       last = now;
       return [
         ...calling(before.crows, now.crows).map((at) => ({ name: "crowCall" as const, at })),
+        ...scurrying(before.harvesters, now.harvesters).map((at) => ({ name: at.loaded ? ("sackCame" as const) : ("harvesterCame" as const), at })),
         ...charging(before.beetles, now.beetles).map((at) => ({ name: "charge" as const, at })),
         ...spat(before.lobs, now.lobs).map(({ from }) => ({ name: "spat" as const, at: from })),
       ];
@@ -60,11 +69,13 @@ export function createNightEars() {
 export function nightLoops(
   slugs: readonly Slug[],
   crows: readonly Crow[],
+  moles: readonly Mole[],
   listener: Point,
-): Readonly<Record<Extract<LoopName, "wings" | "chew">, Point | null>> {
+): Readonly<Record<Extract<LoopName, "wings" | "chew" | "digging">, Point | null>> {
   return {
     wings: nearest(listener, crows.filter(({ height }) => height > 0)) ?? null,
     // Off the field there are no crops, so a slug that eats there is eating a wall.
     chew: nearest(listener, slugs.filter((slug) => slug.act === "eat" && tileAt(slug) === null)) ?? null,
+    digging: nearest(listener, moles.filter((mole) => !isUp(mole))) ?? null,
   };
 }

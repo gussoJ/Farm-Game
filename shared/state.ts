@@ -17,6 +17,7 @@ import {
   type DISHES,
   type GEAR,
   type LAND,
+  type LONERS,
   type PLAYER_SLOTS,
   KITCHEN,
   SPAWN_X,
@@ -145,6 +146,8 @@ export interface Tile {
   readonly soil: number;
   /** The crop last harvested here. Harvesting the same one again tires the soil. */
   readonly last: CropId | null;
+  /** Grown from a golden seed: it ripens golden, whatever its points. Left out: from a plain one. */
+  readonly golden?: boolean;
   /** The crop here went a night without water, so it misses the watering point. */
   readonly dry: boolean;
   /** Set when the crop ripens. Each day it is left after that costs one step. */
@@ -184,6 +187,10 @@ export interface Find extends Point {
   readonly id: number;
   readonly kind: FindKind | DropKind;
   readonly crop: CropId;
+  /** A mushroom somebody threw, and the phase's `secondsLeft` when it comes down. Left out: it grew, fell or was lost here. See mushrooms.ts. */
+  readonly lands?: number;
+  /** Who threw it. Left out: nobody, or it was thrown before this was kept. */
+  readonly by?: Slot;
 }
 
 /** A player holding E over the field, picking one ripe crop after another. */
@@ -228,6 +235,8 @@ export interface Afflicted {
   readonly marked?: Wound;
   /** A sticky shell by `by` clings to it and bursts at `until`. */
   readonly sticky?: Wound;
+  /** The weapon a player hit it with last. Another one while `farm.secondsLeft` is still at `until` or above is crossfire. */
+  readonly hitWith?: { readonly weapon: Weapon; readonly until: number };
 }
 
 /** What a slug is doing. Every act lasts a known time, so the client can count `since` itself. */
@@ -265,6 +274,8 @@ export interface Slug extends Point, Afflicted {
   readonly foeUntil?: number;
   /** This windup or leap is a bold slug's second try after a miss: quicker, and no third. */
   readonly again?: boolean;
+  /** Swollen: it bursts by a wall or a player instead of eating. Left out: an ordinary one. See bloated.ts. */
+  readonly bloated?: boolean;
   /** A day-one slug, teaching the short lunge before bold slugs leap. */
   readonly lunges?: boolean;
 }
@@ -357,6 +368,53 @@ export interface Spitter extends Point, Afflicted {
   readonly foeUntil?: number;
 }
 
+/** What a mole is doing. Under ground, in "tunnel" and "dive", it is a mound that nothing but a burst or a stomp reaches. */
+export type MoleAct = "tunnel" | "rise" | "blink" | "bite" | "dive" | "hurt";
+
+/** What a mole digs for: the crop on a tile, or a wall or turret by its id. */
+export type MoleGoal = { readonly tile: number } | { readonly structure: number };
+
+/** The one that comes up inside the fence. See moles.ts. */
+export interface Mole extends Point, Afflicted {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: MoleAct;
+  readonly since: number;
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  /** Bites taken. It leaves after the last. */
+  readonly bites: number;
+  /** Picked once and kept until it is bitten or gone. Null: about to pick. */
+  readonly goal: MoleGoal | null;
+}
+
+/** What a harvester pest is doing. */
+export type HarvesterAct = "run" | "take" | "carry" | "hurt";
+
+/** The thief on foot: takes the crop worth most and runs for the nearest way out. See harvesters.ts. */
+export interface Harvester extends Point, Afflicted {
+  readonly id: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly act: HarvesterAct;
+  readonly since: number;
+  readonly angle: number;
+  readonly slowed: number;
+  readonly poise?: number;
+  readonly staggered?: number;
+  readonly sinceHit?: number;
+  /** The crop it carries off. Killed first, it drops this. */
+  readonly loot: CropId | null;
+  /** Came with a gold sack: it takes no crop and only crosses the farm. Left out: it did not. */
+  readonly loaded?: boolean;
+  /** The way it makes for with its sack, across the farm. */
+  readonly to?: EntranceId;
+}
+
 /** Something thrown in an arc: a spitter's glob, or a clod from Old Ironback. It hurts where it lands. */
 export interface Lob {
   readonly id: number;
@@ -375,7 +433,11 @@ export interface Lob {
 export type { EntranceId };
 
 /** Kinds of enemy, for the tables of poise, weak points and targets. */
-export type EnemyKind = "slug" | "crow" | "beetle" | "spitter";
+export type EnemyKind = "slug" | "crow" | "beetle" | "spitter" | "mole" | "harvester";
+/** Pests that are another kind with a flag: a harvester pest with a gold sack, and a slug that bursts. They are met, named and first beaten apart. */
+export type FlaggedKind = Extract<LonerId, "loaded" | "bloated">;
+/** The pests of phase 8, which come by themselves and are planned one by one. See loners.ts. */
+export type LonerId = keyof typeof LONERS;
 /** Where a hit landed: on a weak point, on armor, or anywhere else. */
 export type Spot = "weak" | "armor" | "plain";
 
@@ -391,10 +453,10 @@ export interface Patch extends Point {
 }
 
 /** What sort of attack a night is. */
-export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege";
+export type NightKind = "swarm" | "pincer" | "raid" | "hunt" | "siege" | "dig";
 
 /** Small groups with a point, from day 4 on. See docs/PHASE2.md section 6. */
-export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen";
+export type SquadKind = "ram" | "crossfire" | "heist" | "bait" | "screen" | "tunnel" | "snatch";
 
 export interface Squad {
   readonly kind: SquadKind;
@@ -403,6 +465,8 @@ export interface Squad {
   readonly beetles: number;
   readonly spitters: number;
   readonly crows: number;
+  /** Pests of phase 8 in it. Left out: none. */
+  readonly loners?: readonly LonerId[];
   /** Seconds it comes after the rest of its wave: it starts that much further out. */
   readonly late: number;
 }
@@ -419,6 +483,10 @@ export interface Wave {
   readonly after: number;
   /** Squads on top of the loose slugs and crows. Left out: none. */
   readonly squads?: readonly Squad[];
+  /** Pests of phase 8 that come by themselves with this wave. Left out: none. */
+  readonly loners?: readonly LonerId[];
+  /** The way in its harvester pests have to themselves, a snatch's too. Left out: none come, or every way in is used, and they come with the slugs. */
+  readonly aside?: EntranceId;
   /** The night's elite comes with this wave. */
   readonly elite?: EliteId;
   /** The farm is too small to feed the queen twice, so she makes one pass only. */
@@ -513,7 +581,7 @@ export interface Report {
 
 /** Everything that is saved. */
 export interface Farm {
-  readonly version: 9;
+  readonly version: 10;
   readonly day: number;
   readonly phase: Phase;
   /** Seconds left in this phase. Morning has no timer, so it stays 0. */
@@ -524,6 +592,8 @@ export interface Farm {
   /** Full orders in a row since the last raise. */
   readonly streak: number;
   readonly seeds: SeedCounts;
+  /** Golden seeds of each crop, beside the plain ones: found, never bought, and planted first. */
+  readonly goldenSeeds: CropCounts;
   /** All crops in store, whatever their quality. */
   readonly crops: CropCounts;
   /** Of `crops`, how many are good or golden. */
@@ -546,6 +616,8 @@ export interface Farm {
   readonly weapons: WeaponLevels;
   /** The rare things to wear that the first seat found, for that seat alone. Left out means none yet. */
   readonly found?: readonly RareId[];
+  /** Mushrooms the first seat carries, from 0 to MUSHROOMS.most. */
+  readonly pocket: number;
   /** The second seat's own. Kept by seat, so whoever sits there next has it. */
   readonly second: Kit;
   /** How many of each the farm owns, standing somewhere or not. */
@@ -558,13 +630,15 @@ export interface Farm {
   readonly finds: readonly Find[];
   readonly pickers: readonly Picker[];
   readonly slugs: readonly Slug[];
-  /** Slugs, beetles and spitters of tonight's waves that have not come yet, and crows. */
+  /** Everyone on the ground of tonight's waves that have not come yet, and crows. */
   readonly slugsToCome: number;
   readonly crows: readonly Crow[];
   readonly crowsToCome: number;
   readonly patches: readonly Patch[];
   readonly beetles: readonly Beetle[];
   readonly spitters: readonly Spitter[];
+  readonly moles: readonly Mole[];
+  readonly harvesters: readonly Harvester[];
   readonly lobs: readonly Lob[];
   /** Tonight's plan from dusk on. Kept after dawn, so the next night can be a different kind. */
   readonly tonight: Night | null;
@@ -663,6 +737,8 @@ export interface Player extends Point {
 
 /** How a shot behaves. The same for seeds, bolts, tomatoes and turrets. */
 export interface Gun {
+  /** The player's weapon it is, for crossfire. Left out: a turret, a plant or a shove, which take no part in it. */
+  readonly weapon?: Weapon;
   readonly damage: number;
   /** Seconds between shots. */
   readonly cooldown: number;
@@ -775,8 +851,12 @@ export type GameEvent =
   | ({ readonly type: "pricked"; readonly id: number } & Point)
   /** A puffball burst. */
   | ({ readonly type: "puffed"; readonly tile: number } & Point)
-  /** Someone took a find: picked up a branch, ate mushrooms or opened a crate. */
+  /** Someone took a find: picked up a branch, ate mushrooms, from the ground or from a pocket, or opened a crate. */
   | ({ readonly type: "found"; readonly slot: Slot; readonly kind: FindKind } & Point)
+  /** A mushroom went into somebody's pocket instead: taken along, or a thrown one walked over. */
+  | ({ readonly type: "pocketed"; readonly slot: Slot } & Point)
+  /** Somebody threw one from here, and it comes down at `to` MUSHROOMS.seconds later. */
+  | ({ readonly type: "tossed"; readonly slot: Slot; readonly to: Point } & Point)
   | { readonly type: "chopped"; readonly slot: Slot; readonly dish: DishId }
   /** A dish went on a stove, or came off it. */
   | { readonly type: "cooking" | "taken"; readonly slot: Slot; readonly stove: number; readonly dish: DishId }
@@ -836,6 +916,8 @@ export type GameEvent =
       readonly armored: boolean;
       /** It went whole through armor that stops other shots: pieces of shell fly. */
       readonly through?: boolean;
+      /** The second of two different weapons inside CROSSFIRE.seconds: it took double poise. */
+      readonly crossed?: boolean;
       /** Where a Brawler's kick threw it. */
       readonly to?: Point;
     } & Point)
@@ -862,17 +944,21 @@ export type GameEvent =
   | ({ readonly type: "lunged"; readonly id: number; readonly angle: number; readonly meters: number } & Point)
   /** A hit broke off a slug's windup or a spitter's spit. A meal broken off says "thrownOff". */
   | { readonly type: "interrupted"; readonly id: number }
-  /** A player's hit, or boot, took an eating slug or a pecking crow off the crop on `tile`: thrown, its meal starting over, or dead. */
-  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow"; readonly id: number; readonly tile: number }
+  /** A player's hit, or boot, took an eating slug, a pecking crow, a blinking mole or a harvester pest off the crop on `tile`: thrown, its meal starting over, or dead. */
+  | { readonly type: "thrownOff"; readonly enemy: "slug" | "crow" | "mole" | "harvester"; readonly id: number; readonly tile: number }
   /** A crow picked the crop on `tile`; it dives 0.9 s later. */
   | { readonly type: "marked"; readonly id: number; readonly tile: number }
   /** A crow dives from here at `tile`. */
   | ({ readonly type: "dived"; readonly id: number; readonly tile: number } & Point)
-  /** A crow pulled up the crop on `tile` and is carrying it off. */
-  | { readonly type: "stole"; readonly id: number; readonly tile: number; readonly crop: CropId }
-  /** A crow was shot while carrying a crop. The crop went into the farm's harvest. */
-  | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId } & Point)
-  /** A crow carried its crop off the farm. */
+  /** A crow or a harvester pest pulled up the crop on `tile` and is carrying it off. `thief`: left out for a crow. Named so that an older client, which knows no such enemy, still hears of it. */
+  | { readonly type: "stole"; readonly id: number; readonly tile: number; readonly crop: CropId; readonly thief?: "harvester" }
+  /** A crow was shot, or a harvester pest killed, while carrying a crop. The crop went into the farm's harvest. */
+  | ({ readonly type: "dropped"; readonly id: number; readonly crop: CropId; readonly thief?: "harvester" } & Point)
+  /** A harvester pest left a golden seed of `crop`. It is the farm's at once. */
+  | ({ readonly type: "goldenSeed"; readonly crop: CropId } & Point)
+  /** A gold sack was stopped and burst open here. What was in it, all of this material, follows as "gained". */
+  | ({ readonly type: "sackBurst"; readonly material: Material } & Point)
+  /** A crow or a harvester pest carried its crop off the farm. */
   | { readonly type: "escaped"; readonly id: number; readonly crop: CropId }
   /** An enemy's attack hurt a player, standing at x, z. `angle` is the way it knocks them. `stood`: Last stand kept them on their feet. */
   | ({ readonly type: "hurt"; readonly slot: Slot; readonly by: number; readonly damage: number; readonly angle: number; readonly stood?: true } & Point)
@@ -887,10 +973,18 @@ export type GameEvent =
   | ({ readonly type: "slammed"; readonly id: number } & Point)
   /** A spitter's throat swells: it spits in 0.8 s. */
   | ({ readonly type: "swelled"; readonly id: number } & Point)
+  /** A bloated slug stopped and swells: it bursts here in `seconds`. */
+  | ({ readonly type: "bloating"; readonly id: number; readonly seconds: number } & Point)
+  /** A bloated slug burst here. `swelled`: by itself, which hurts players and walls too. */
+  | ({ readonly type: "popped"; readonly id: number; readonly swelled?: true } & Point)
   /** A glob or clod landed. */
   | ({ readonly type: "splashed"; readonly id: number; readonly kind: Lob["kind"] } & Point)
   /** A spitter's glob stopped a turret. */
   | { readonly type: "jammed"; readonly turret: number }
+  /** A mole broke through the ground, here. `by`: this player's boot pushed it up. */
+  | ({ readonly type: "surfaced"; readonly id: number; readonly by?: Slot } & Point)
+  /** A mole bit what it came up beside, and one went under again. */
+  | ({ readonly type: "gnawed" | "burrowed"; readonly id: number } & Point)
   /** The Magpie Queen called two crows. */
   | ({ readonly type: "called"; readonly id: number } & Point)
   /** Wave `wave` (0 is the first) comes in `seconds`, through `from`. */
@@ -921,10 +1015,17 @@ export interface Struck {
   readonly by: number;
 }
 
+/** Where an enemy was on somebody's screen. */
+export interface Seen extends Point {
+  readonly id: number;
+  /** A mole that was a mound. Left out: it could be hit. */
+  readonly under?: true;
+}
+
 /** One tick as players will see it a moment later. */
 export interface Moment {
-  /** Where every enemy was. */
-  readonly enemies: readonly (Point & { readonly id: number })[];
+  /** Where every enemy was, and which moles were under ground. */
+  readonly enemies: readonly Seen[];
   /** What hurt in that tick. */
   readonly hazards: readonly Hazard[];
 }
@@ -996,6 +1097,13 @@ export const PHASE_16_START = {
 } as const satisfies Partial<Farm>;
 /** The three kinds of turret phase 17 sells, which every older save is given none of (version 9). */
 export const NO_NEW_TURRETS = { mortarTurret: 0, boltThrower: 0, crowRattle: 0 } as const satisfies Partial<Farm["tech"]>;
+/** What a farm starts phase 8 with, and what an older save is given (version 10). A field this phase adds to the farm goes here and nowhere else. */
+export const PHASE_8_START = {
+  moles: [],
+  harvesters: [],
+  goldenSeeds: NO_CROPS,
+  pocket: 0,
+} as const satisfies Partial<Farm>;
 /** Nothing bought with money yet. */
 export const NO_TECH: Farm["tech"] = { bigCan: 0, quickStove: 0, sprinkler: 0, turret: 0, ...NO_NEW_TURRETS };
 /** The kitchen's stoves, then the barn's. */
@@ -1016,7 +1124,7 @@ export function newFarm(seed: number): Farm {
 function unfoundFarm(seed: number): Farm {
   const [order, random] = orderFor(1, seed);
   return {
-    version: 9,
+    version: 10,
     day: 1,
     phase: "morning",
     secondsLeft: 0,
@@ -1037,7 +1145,7 @@ function unfoundFarm(seed: number): Farm {
       index < START_PLANTED ? { ...EMPTY_TILE, crop: "carrot", grown: CROPS.carrot.days - 1 } : startTile(index),
     ),
     weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 },
-    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [] },
+    second: { weapons: { crossbow: 0, mortar: 0, blunderbuss: 0, wobbler: 0 }, byproducts: { ...NO_CROPS, carrot: START_AMMO }, bigCan: 0, outfit: NO_OUTFIT, found: [], pocket: 0 },
     tech: NO_TECH,
     walls: 0,
     structures: [],
@@ -1058,6 +1166,7 @@ function unfoundFarm(seed: number): Farm {
     ...PHASE_4_START,
     book: NEW_BOOK,
     ...PHASE_16_START,
+    ...PHASE_8_START,
     nextId: 1,
     random,
   };
@@ -1136,22 +1245,24 @@ export interface Kit {
   readonly outfit: Outfit;
   /** Rare things to wear, in the order they were found. Left out means none yet. */
   readonly found?: readonly RareId[];
+  /** Mushrooms carried. Left out means none. */
+  readonly pocket?: number;
 }
 
-type Seated = Omit<Kit, "bigCan"> & Pick<Farm, "tech" | "second" | "skills">;
+type Seated = Omit<Kit, "bigCan" | "pocket"> & Pick<Farm, "pocket" | "tech" | "second" | "skills">;
 
 /**
- * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `tech.bigCan` and the first of `skills` are that seat's. For the
+ * The farm as one seat owns it: `weapons`, `byproducts`, `outfit`, `pocket`, `tech.bigCan` and the first of `skills` are that seat's. For the
  * second seat the two kits and the two trees change places, so the same call turns a changed farm back. Only the inner objects move,
  * so comparing them by identity still works; `second` and `skills` themselves are new each time.
  */
 export function seatFarm<T extends Seated>(farm: T, slot: Slot): T {
   if (slot === 0) return farm;
-  const { weapons, byproducts, outfit, tech, found, second, skills } = farm;
+  const { weapons, byproducts, outfit, tech, found, pocket, second, skills } = farm;
   // A new tech only when the two cans differ; the snapshot compares tech by value for that case.
   const swapped = tech.bigCan === second.bigCan ? tech : { ...tech, bigCan: second.bigCan };
-  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit, found };
-  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, found: second.found, tech: swapped, second: kit, skills: [skills[1], skills[0]] };
+  const kit = { weapons, byproducts, bigCan: tech.bigCan, outfit, found, pocket };
+  return { ...farm, weapons: second.weapons, byproducts: second.byproducts, outfit: second.outfit, found: second.found, pocket: second.pocket ?? 0, tech: swapped, second: kit, skills: [skills[1], skills[0]] };
 }
 
 /** The body of the player in this seat, on a farm turned to nobody. */

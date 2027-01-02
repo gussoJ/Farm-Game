@@ -2,23 +2,24 @@ import { canAfford } from "../../../shared/crafting";
 import { isOrderMet, vanIsHere } from "../../../shared/economy";
 import { isReady, tileCenter } from "../../../shared/field";
 import { hasCropsFor, stoveStage } from "../../../shared/kitchen";
+import { isUp } from "../../../shared/moles";
 import type { View } from "../../../shared/snapshot";
-import { type DefenseId, distance, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
+import { type DefenseId, distance, type EliteId, type EnemyKind as Kind, type FlaggedKind, type GameEvent, nearest, type Player, type Point, type Slot, type Tile, type Tool } from "../../../shared/state";
 import { inStock } from "../../../shared/structures";
 import { DEFENSES, KITCHEN, LAND, PLAYER_SLOTS, WELL, WORKBENCH } from "../../../shared/tuning";
 import { isWeapon } from "../../../shared/weapons";
-import { canMakeGadget, owedChoices } from "../../../shared/workshop";
-import { LAND_IDS } from "../../../shared/world";
+import { canMakeGadget, CRAFTED, owedChoices } from "../../../shared/workshop";
+import { isOpen, LAND_IDS } from "../../../shared/world";
 import { BUILD_NAMES, DISH_NAMES, LAND_NAMES, SEED_NAMES } from "../names";
 import { GADGETS, suggestRecipe, underWay } from "../recipe";
 import { stovesOf } from "./showing";
 import { BUILDABLES, isBuildable } from "../toolbelt";
 
 /** Every mechanic a lesson teaches, in the order a new player meets them on day 1. */
-export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget"] as const;
+export const LESSONS = ["walk", "sprint", "plant", "water", "harvest", "chop", "cook", "deliver", "bell", "craft", "build", "shoot", "dodge", "ping", "revive", "finds", "guards", "land", "clear", "materials", "gadget", "toss", "crossfire"] as const;
 export type Lesson = (typeof LESSONS)[number];
 
-/** One short line with one key, next to what it is about. `at` is null for the player's own spot. */
+/** One short line with one key, or "" for none, next to what it is about. `at` is null for the player's own spot. */
 export interface LessonLine {
   readonly lesson: Lesson;
   readonly key: string;
@@ -38,7 +39,7 @@ export interface LessonContext {
  */
 const FROM_DAY: Partial<Record<Lesson, number>> = { guards: 4 };
 /** Lessons that only tell something. Shown once to the end, they count as learned. */
-export const TELLING: readonly Lesson[] = ["guards", "materials", "land", "gadget"];
+export const TELLING: readonly Lesson[] = ["guards", "materials", "land", "gadget", "toss", "crossfire"];
 
 /** Closer than this, an enemy is worth dodging, in meters. */
 const DODGE_CLOSE = 3;
@@ -53,7 +54,7 @@ function nearestTile({ tiles }: View, self: Player, fits: (tile: Tile) => boolea
 
 /** With a hungry enemy this close, only the fight is worth a lesson. */
 const FIGHT_NEAR = 8;
-const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build"];
+const AT_NIGHT: readonly Lesson[] = ["revive", "dodge", "shoot", "ping", "build", "toss", "crossfire"];
 const IN_A_FIGHT: readonly Lesson[] = ["revive", "dodge", "shoot"];
 
 /** Enemies still after something: all but slugs and crows that have eaten and are leaving. */
@@ -116,6 +117,11 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
   // Taught once the van has paid for the whole order, when there is nothing left to wait for.
   bell: (view, self) => (vanIsHere(view) && isOrderMet(view) && !self.ready ? line("bell", "N", "Ready for night. Or ring the bell", spot(WELL)) : null),
   ping: (view) => (view.phase === "night" && view.day > 1 ? line("ping", "F", "Point things out") : null),
+  toss: (view) => (view.pocket > 0 ? line("toss", "G", "Throw a mushroom to your partner") : null),
+  crossfire(view) {
+    const hasTwo = CRAFTED.some((weapon) => view.weapons[weapon] > 0);
+    return hasTwo && (view.phase === "dusk" || view.phase === "night") ? line("crossfire", "", "You and your partner: two different weapons stun sooner") : null;
+  },
   finds(view, self) {
     const find = nearest(self, view.finds);
     return view.phase === "day" && find ? line("finds", "E", "Something lies here today", spot(find)) : null;
@@ -147,7 +153,7 @@ const RULES: Readonly<Record<Lesson, Rule>> = {
 };
 
 /** Urgent ones first, then the story of day 1. The vote for night last, so it never cuts short what is left to learn today. */
-const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "finds", "guards", "land", "clear", "materials", "gadget", "bell"];
+const PRIORITY: readonly Lesson[] = ["walk", "revive", "dodge", "shoot", "deliver", "cook", "sprint", "plant", "water", "harvest", "chop", "craft", "build", "ping", "toss", "crossfire", "finds", "guards", "land", "clear", "materials", "gadget", "bell"];
 
 /** The one lesson worth showing now, or null. Never two at once. */
 export function lessonFor(view: View, self: Player, { tool, learned }: LessonContext): LessonLine | null {
@@ -175,6 +181,8 @@ const BY_ME: Partial<Record<GameEvent["type"], Lesson>> = {
   rolled: "dodge",
   pinged: "ping",
   found: "finds",
+  pocketed: "finds",
+  tossed: "toss",
   clearedTile: "clear",
   madeGadget: "gadget",
 };
@@ -187,13 +195,14 @@ export function lessonIn(event: GameEvent, self: Slot): Lesson | null {
   if (event.type === "boughtLand") return "land";
   if (event.type === "boughtBlueprint" || event.type === "boughtGear") return "materials";
   if (event.type === "bellRung") return "bell";
+  if (event.type === "hit" && event.crossed) return event.slot === self ? "crossfire" : null;
   // `slot` is the one who got up, so the other one did the helping.
   if (event.type === "revived") return event.slot === self ? null : "revive";
   return "slot" in event && event.slot === self ? (BY_ME[event.type] ?? null) : null;
 }
 
-/** Every kind worth a first meeting. The elites are kinds of their own here, because they fight differently. */
-export type EnemyKind = "slug" | "crow" | "beetle" | "spitter" | "ironback" | "queen";
+/** Every kind worth a first meeting. The elites, a gold sack and a bloated slug are kinds of their own here, because they ask for something else. */
+export type EnemyKind = Kind | EliteId | FlaggedKind;
 export interface Meeting {
   readonly enemy: EnemyKind;
   readonly id: number;
@@ -201,7 +210,7 @@ export interface Meeting {
   readonly warning: string;
 }
 
-/** What each kind is called and the one thing to know about it. The book keeps these lines. */
+/** What each kind is called and the one thing to know about it. The book keeps these lines, and has one of its own for a mole. */
 export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warning">>> = {
   slug: { name: "Slug", warning: "Lunges when it rears up" },
   crow: { name: "Crow", warning: "Dives at the red ring" },
@@ -209,6 +218,10 @@ export const MEETINGS: Readonly<Record<EnemyKind, Pick<Meeting, "name" | "warnin
   spitter: { name: "Spitter", warning: "Keep moving" },
   ironback: { name: "Old Ironback", warning: "Charges three times. Its back is soft" },
   queen: { name: "The Magpie Queen", warning: "Shoot her down while she calls" },
+  mole: { name: "Mole", warning: "Stand on the mound and press E" },
+  harvester: { name: "Harvester", warning: "Stop it before it gets out" },
+  loaded: { name: "Gold sack", warning: "Do not let it leave" },
+  bloated: { name: "Bloated slug", warning: "Pop it among the others" },
 };
 
 interface Sighted extends Point {
@@ -217,17 +230,20 @@ interface Sighted extends Point {
 }
 
 /** Every enemy on the farm, as the kind it is met as. */
-export function sightedEnemies({ slugs, crows, beetles, spitters }: View): readonly Sighted[] {
+export function sightedEnemies({ slugs, crows, beetles, spitters, moles, harvesters }: View): readonly Sighted[] {
   return [
-    ...slugs.map(({ id, x, z }) => ({ id, x, z, enemy: "slug" as const })),
+    ...slugs.map(({ id, x, z, bloated }) => ({ id, x, z, enemy: bloated ? ("bloated" as const) : ("slug" as const) })),
     ...crows.map((crow) => ({ id: crow.id, x: crow.x, z: crow.z, enemy: crow.queen ? ("queen" as const) : ("crow" as const) })),
     ...beetles.map(({ id, x, z, elite }) => ({ id, x, z, enemy: elite ? ("ironback" as const) : ("beetle" as const) })),
     ...spitters.map(({ id, x, z }) => ({ id, x, z, enemy: "spitter" as const })),
+    ...moles.map(({ id, x, z }) => ({ id, x, z, enemy: "mole" as const })),
+    ...harvesters.map(({ id, x, z, loaded }) => ({ id, x, z, enemy: loaded ? ("loaded" as const) : ("harvester" as const) })),
   ];
 }
 
-/** The first enemy of a kind not met before, once it is in sight. */
+/** The first enemy of a kind not met before, once it is in sight. A mole is met as a mound inside the farm: its card says to stand on that. */
 export function meetingFor(view: View, isInView: (spot: Point) => boolean, learned: ReadonlySet<string>): Meeting | null {
-  const found = sightedEnemies(view).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
+  const mounds = view.moles.filter((mole) => !isUp(mole) && isOpen(mole, view.land));
+  const found = sightedEnemies({ ...view, moles: mounds }).find(({ enemy, ...at }) => !learned.has(`met-${enemy}`) && isInView(at));
   return found ? { enemy: found.enemy, id: found.id, ...MEETINGS[found.enemy] } : null;
 }

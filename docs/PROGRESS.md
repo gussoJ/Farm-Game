@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2027-01-01. Current stage: **phase 17 is live** on top of phases 1 to 5, 21 and 16: defenses without a cap, and three new turrets. Next: phase 8, pests with a point (`docs/PHASE8.md`).
+Last updated: 2027-01-01. Current stage: **phase 8 is live** on top of phases 1 to 5, 21, 16 and 17: pests with a point. Next: phase 18, held nights and the stones (`docs/PHASE18.md`), after the week's usage resets on 2027-01-06.
 
 ## Done
 
@@ -141,13 +141,20 @@ On 2026-12-17 the owner played M3, said it was not fun yet, and wrote `docs/DIRE
 * **Waiting for the owner:** the questions in `docs/ROADMAP.md`. Until they are answered, counting starts with phase 5 (save version 7), and phase 14 is not built.
 * `CLAUDE.md` names `docs/HANDOFF.md`, `docs/LONGTERM.md` and `docs/ROADMAP.md` since 2026-12-18, added at a handoff the owner asked for. The owner may reword those lines.
 * **Where documents are edited:** only on the branch `roadmap`, which the main folder has checked out. Code branches do not edit `docs/`; the documents are merged into a phase's branch when it goes live.
-* **Phase 17 is live** since 2027-01-01 (`phase-17` at 5a57741, **save version 9**; pull request https://github.com/gussoJ/Farm-Game/pull/12). Defenses without a cap:
+* **Phase 17 went live** on 2027-01-01 (`phase-17` at 5a57741, **save version 9**; pull request https://github.com/gussoJ/Farm-Game/pull/12). Defenses without a cap:
   * **No more "sold out":** scarecrow turrets, sprinklers and walls have no limit. The next one costs a little more each time (walls from the 61st on), so it grows with the farm.
   * **Three new turrets,** each with one job and one weakness: the **mortar turret** (round 11, 400 money) lobs at packs of three or more; the **bolt thrower** (round 14, 450) shoots only the beetles and spitters that stop turrets; the **crow rattle** (round 18, 325) turns crows away and hurts nothing. The first of each also costs 3 of a material.
   * **The farm begins to hold by itself around round 20:** with what an average pair can have bought and both players standing at the well, 2 of 40 ordinary nights hold at round 17 and 17 of 40 at round 21.
   * **Checks on the released code:** types, lint, 3382 unit tests (and three lines marked as failing on purpose), 15 end-to-end tests locally and 15 on the live site, build (392 kB of script gzipped, 4 more than phase 16), play runs of days 1 and 2, 11 to 13 and 19 to 21 with turrets and no console error, 40 turrets on a siege night inside the drawing budget, two real old saves (versions 8 and 7) opened as version 9 with the old save kept, and a farm made on live phase 16 that opened with its day, money and seeds.
   * **How it was built:** five builders, a join, three fresh readers, the tuning, one repair of 23 commits, the checks, and a critic who played it: buying without a cap a clear yes, the farm that holds by itself a half.
   * **Not good yet** (`docs/PHASE17.md`, section 10): a pair that fights among all its turrets around round 20 has an easy night (someone down on about 6% of nights); raids are never held; from the well the turrets are mostly off the screen, and no morning says yet that the farm held by itself (phase 18 brings that line).
+* **Phase 8 is live** since 2027-01-01 (`phase-8` at 6697e56, **save version 10**; pull request https://github.com/gussoJ/Farm-Game/pull/13). Pests with a point:
+  * **The mole** (from round 9) tunnels under the fence and bites crops and walls inside the farm. Stand on its mound and press E. From round 22 there are dig nights, half of them moles.
+  * **The harvester pest** (from round 18) ignores the players, takes the best crop and runs. It comes by a way in that nothing else uses. From round 26 one sometimes carries a gold sack: stop it and it leaves two materials; turrets leave it to the players. One in ten leaves a golden seed, which grows a golden crop.
+  * **The bloated slug** (from round 28) walks among the others and bursts: a wall breaks, and so does the pack around it if it is popped in time.
+  * **Together:** two different weapons on one pest within a second stun it sooner. Mushrooms go into the pocket, two at most, and G throws one to the partner. One heals 10 health now; it was 25.
+  * **Checks on the released code:** types, lint, 3634 unit tests (and one line marked as failing on purpose), 15 end-to-end tests locally and 15 on the live site, build (407 kB of script gzipped), 13 nights of play runs from rounds 1, 9, 18, 26 and 28 with no console error, two real old saves (versions 9 and 8) opened as version 10 with the old save kept, and a farm made on live phase 17 that opened with its day, money and seeds.
+  * **How it was built:** `docs/PHASE8.md`, section 11, which also lists what is left.
 
 ## Decisions
 * 2027-01-01, phase 16's release. The first live run failed one test of 15 (the soup), and the page showed why: the partner had been moved about half a meter after letting go of the keys. Measured: nobody moves after stopping on 28 live walks, on a page slowed six times or not; in a simulation a walk is cut short only when the server itself stands still for more than about 0.3 s, by the time it lost (0.2 m at 0.4 s, up to 1.6 m at 0.7 s), and the code before phase 16's last fix does exactly the same. So it is not new and did not stop the release; it stands under the weak spots in `docs/HANDOFF.md`.

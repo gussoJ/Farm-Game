@@ -22,8 +22,8 @@ import {
 import { BLUEPRINTS, CHOICE_LEVEL, GEAR, GLUE_TRAP, PLOT_COLUMNS, SHELL_WALL, TILE_SIZE, WELL, WELL_REACH } from "./tuning";
 import { PLOTS } from "./world";
 
-/** What each enemy leaves: slugs and spitters slime, crows feathers, beetles shell. */
-export const MATERIAL_OF: Readonly<Record<EnemyKind, Material>> = { slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell" };
+/** What each enemy leaves: slugs and spitters slime, crows feathers, beetles, moles and harvester pests shell. */
+export const MATERIAL_OF: Readonly<Record<EnemyKind, Material>> = { slug: "slime", spitter: "slime", crow: "feathers", beetle: "shell", mole: "shell", harvester: "shell" };
 
 /** One piece of an enemy's material, for a finishing blow or a kill by a weak-point hit. Shared, but it flies to `slot`, who earned it. */
 export function gainMaterial(farm: Farm, enemy: EnemyKind, at: Point, slot: Slot | null): { readonly farm: Farm; readonly event: GameEvent } {

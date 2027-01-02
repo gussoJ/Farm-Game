@@ -15,6 +15,7 @@ const CONTROLS: readonly { readonly keys: readonly string[]; readonly does: stri
   { keys: ["Space"], does: "Dodge, safe from attacks" },
   { keys: ["E"], does: "Interact. Hold to chop, mend or ring the bell" },
   { keys: ["F"], does: "Show your partner a spot" },
+  { keys: ["G"], does: "Throw a mushroom from your pocket" },
   { keys: ["1", "2", "3", "4"], does: "Seeds, water, weapon, build" },
   { keys: ["1", "3", "4"], does: "Press again for the next one" },
   { keys: ["Q"], does: "Switch recipe at the cutting board and the workbench" },

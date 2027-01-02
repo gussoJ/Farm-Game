@@ -88,9 +88,13 @@ const phase8 = {
   // What a mole is while it is under the ground.
   mound: {
     pieces: [
-      bowl("Mud", "Mud", [1.4, 0.34, 1.3], [0, 0.34, 0], [180, 0, 0]),
-      ...[[0.6, 0.36, 0.26], [-0.56, 0.44, 0.22], [0.1, -0.64, 0.24], [-0.4, -0.5, 0.2], [0.68, -0.2, 0.18], [-0.72, -0.04, 0.18], [0.2, 0.66, 0.2]].map(([x, z, size]) => disc("LightBrown", size, size * 0.6, [x, 0, z])),
-      disc("LightBrown", 0.4, 0.1, [0.06, 0.28, 0.04]),
+      // Three heaps run into each other, for one even dome with stones all round it is a tortoise.
+      bowl("Mud", "Mud", [1.16, 0.36, 1.04], [-0.1, 0.36, 0.08], [180, 0, 0]),
+      bowl("Mud", "Mud", [0.86, 0.27, 0.8], [0.34, 0.27, -0.2], [172, 0, 10]),
+      bowl("Mud", "Mud", [0.66, 0.2, 0.62], [-0.46, 0.2, -0.34], [186, 0, -8]),
+      // Clods broken up by what comes below, in a loose line across it and one that has rolled off.
+      ...[[-0.3, 0.27, 0.2, 0.3, 24, 18], [0.02, 0.31, -0.02, 0.24, -14, -20], [0.3, 0.23, -0.16, 0.34, 18, -26], [0.5, 0.06, 0.22, 0.24, 30, 10], [-0.6, 0.04, 0.12, 0.2, -20, 34], [-0.2, 0.08, -0.5, 0.28, -34, 8], [0.78, 0, 0.08, 0.16, 0, 0]]
+        .map(([x, y, z, size, tip, roll]) => disc("LightBrown", size, size * 0.62, [x, y, z], [tip, size * 400, roll])),
     ],
   },
   // The pack's bee without its wings: dark, with carrot stripes.
@@ -101,6 +105,23 @@ const phase8 = {
   // The pack's cat pulled long, gray as a mouse.
   "harvester-cat": { from: "Blob/glTF/Cat.gltf", clips: ["Walk"], tall: 0.6, stretch: [0.9, 0.8, 1.3], parts: [{ was: "a7712b", to: "#9c8672" }, { was: "724d1e", to: "#6e5a4a" }, { was: "8b3d5e", to: PINK }, ...eyes] },
 };
+
+/** The pick of three for the harvester pest, once more a mouse than a cat: its pointed ears are drawn into its head, and round ones and a tail come beside it. */
+const pointedEars = [[0.12, 0.34], [0.66, 0.88]].map(([from, to]) => ({ in: [[from, 0.8, 0.38], [to, 1.01, 0.82]], to: "#9c8672", by: 0.06, about: [0.5, 0, 0.5] }));
+export const thief = { ...phase8["harvester-cat"], tall: 0.54, parts: [...pointedEars, ...phase8["harvester-cat"].parts] };
+/** Each lies as it does on the body, which stands on its own ground: x to its left, z ahead. */
+export const thiefEars = [-1, 1].flatMap((side) => [disc("Fur", 0.36, 0.07, [side * 0.235, 0.5, 0.06], [74, side * 22, 0]), disc("FurPink", 0.25, 0.09, [side * 0.235, 0.505, 0.066], [74, side * 22, 0])]);
+/** From its root backward. */
+export const thiefTail = [0, 1, 2, 3, 4].map((step) => plank("FurPink", [0.21, 0.075 - step * 0.011, 0.075 - step * 0.011], [0, 0.02 + step * step * 0.018, -0.09 - step * 0.17], [0, 90, step * 9]));
+
+/** What the loaded harvester pest has on its back: a sack fit to burst, tied with a cord, coins showing at its neck. It stands on its own ground. */
+export const goldSack = [
+  { ...tomato([0.92, 0.78, 0.86], [0, 0, 0]), colors: { Red: "LightWood", DarkGreen: "LightWood" } },
+  tub("LightWood", "LightWood", [0.36, 0.2, 0.36], [0, 0.66, 0]),
+  disc("Red", 0.4, 0.07, [0, 0.7, 0]),
+  bowl("LightWood", "Yellow", [0.56, 0.24, 0.56], [0, 0.78, 0]),
+  ...[[0.1, 0.04, 20], [-0.12, 0.08, -24], [0.02, -0.12, 8], [-0.04, 0.02, 60]].map(([x, z, lean]) => disc("Yellow", 0.24, 0.05, [x, 0.96, z], [lean, 0, lean / 2])),
+];
 
 /** Phase 10: the weasel, the cart and the farmhand. */
 const phase10 = {

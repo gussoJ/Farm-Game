@@ -31,7 +31,7 @@ describe("the line beside a tile", () => {
   });
 
   test("with nothing to sow in hand, a bare tile or a defensive plant tells only its soil", () => {
-    expect(tileLine(plot({}, { soil: 1 }), 0, null)).toEqual({ soil: 1, crop: null, neighbors: null, tires: false, dry: false, good: false, richer: false });
+    expect(tileLine(plot({}, { soil: 1 }), 0, null)).toEqual({ soil: 1, crop: null, neighbors: null, tires: false, dry: false, good: false, richer: false, golden: false });
     expect(tileLine(plot({ 1: { crop: "carrot" } }, { guard: { kind: "marigold", uses: 1 } }), 0, "carrot")?.neighbors).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("the line beside a tile", () => {
     const plain = paired(1);
     expect(plain).toMatchObject({ good: false, richer: true });
     expect(plain && said(plain)?.words).toBe("Rich soil would make it good");
-    expect(paired(2)).toMatchObject({ good: true, richer: false });
+    expect(paired(2)).toMatchObject({ good: true, richer: false, golden: false });
     expect(tileLine(plot({}, { crop: "carrot", soil: 0, dry: true }), 0, null)?.richer).toBe(false);
     expect(tileLine(plot({ 1: { crop: "tomato" } }, { crop: "carrot", soil: 1, grown: 2 }), 0, null)?.richer).toBe(false);
   });
@@ -58,7 +58,7 @@ describe("the line beside a tile", () => {
 });
 
 describe("what the line says", () => {
-  const quiet: TileLine = { soil: 2, crop: "carrot", neighbors: null, tires: false, dry: false, good: false, richer: false };
+  const quiet: TileLine = { soil: 2, crop: "carrot", neighbors: null, tires: false, dry: false, good: false, richer: false, golden: false };
   const wants = { liked: false, wants: "tomato" } as const;
   const likes = { liked: true, wants: "tomato" } as const;
 
@@ -132,5 +132,21 @@ describe("meeting an advice", () => {
 
     expect(memory.met("wants")).toBe(1);
     expect(memory.met("tires")).toBe(0);
+  });
+});
+
+describe("a golden seed", () => {
+  test("is said of its tile in words, whatever else could be, and the star says it ripens fine", () => {
+    const dry = tileLine(plot({}, { crop: "carrot", soil: 0, dry: true, golden: true }), 0, null);
+
+    expect(dry).toMatchObject({ golden: true, good: true });
+    expect(dry && said(dry)?.kind).toBe("golden");
+    expect(showAs("golden", true, false, 99)).toBe("words");
+  });
+
+  test("is said before it is planted while one is next in hand, and not of a crop from a plain seed or of a defensive plant", () => {
+    expect(tileLine(plot(), 0, "carrot", true)?.golden).toBe(true);
+    expect(tileLine(plot({}, { crop: "tomato" }), 0, "carrot", true)?.golden).toBe(false);
+    expect(tileLine(plot(), 0, "marigold", true)?.golden).toBe(false);
   });
 });

@@ -68,7 +68,7 @@ function placeOne(farm: Pick<Farm, "structures" | "thorns">, placed: Placed): Pl
   return { finds: [...placed.finds, find], random: after.random, nextId: placed.nextId + 1 };
 }
 
-/** This morning's finds. Takes random numbers and ids. */
+/** This morning's finds, in the place of all that lay about, thrown mushrooms too: only a pocket keeps one. Takes random numbers and ids. */
 export function placeFinds(farm: Farm): Placed {
   const [countRoll, start] = roll(farm);
   const count = FINDS.least + Math.floor(countRoll * (FINDS.most - FINDS.least + 1));

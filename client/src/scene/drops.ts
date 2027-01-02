@@ -8,6 +8,8 @@ const SHOW = { rise: 0.25, hang: 0.45, fly: 0.4 } as const;
 /** How high it pops, in meters, how big it is there, and how many turns a second it spins. */
 const LOOK = { up: 1.1, size: 1.9, end: 0.6, spin: 1.6, arc: 0.8 } as const;
 const LIFE = SHOW.rise + SHOW.hang + SHOW.fly;
+/** Meters between two that fall together. */
+const APART = 0.8;
 
 interface Drop {
   readonly item: ItemKind;
@@ -41,7 +43,9 @@ export function createDrops(hands: (slot: Slot, target: Vector3) => Vector3, onA
 
   return {
     add(material: Material, where: Point, slot: Slot): void {
-      flying = [...flying, { item: DROP_ITEMS[material], from: new Vector3(where.x, 0.3, where.z), slot, age: 0 }];
+      // Side by side with those that fell here in the same moment, or two would look like one.
+      const beside = flying.filter(({ from, age }) => age === 0 && Math.hypot(from.x - where.x, from.z - where.z) < APART * 2).length;
+      flying = [...flying, { item: DROP_ITEMS[material], from: new Vector3(where.x + beside * APART, 0.3, where.z), slot, age: 0 }];
     },
     update(items: Items, seconds: number): void {
       for (const drop of flying) {

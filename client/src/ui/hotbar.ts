@@ -3,7 +3,7 @@ import { type CropCounts, type CropId, NO_CROPS, type Player, type Sowable, type
 import { inStock } from "../../../shared/structures";
 import { ammoFor, isWeapon } from "../../../shared/weapons";
 import { BUILD_NAMES, BYPRODUCT_NAMES, SEED_NAMES, WEAPON_NAMES } from "../names";
-import { CROP_IDS, SOWABLES, stockOf } from "../recipe";
+import { CROP_IDS, goldenOf, SOWABLES, stockOf } from "../recipe";
 import { BUILDABLES, isBuildable, nextTool, slotOf, TOOL_SLOTS, toolsIn, type ToolSlot, WEAPONS } from "../toolbelt";
 import { icon, iconOf, onChange } from "./draw";
 import { element, setText } from "./elements";
@@ -179,7 +179,13 @@ function createToolSlot(slot: "weapon" | "build", tools: readonly Tool[], onEmpt
   };
 }
 
-const seedLabel = (crop: Sowable, count: number): string => (crop === "compost" ? `Compost, ${count} baskets` : `${SEED_NAMES[crop]} seeds, ${count} left`);
+/** What a seed packet or the compost says to a pointer and to a screen reader. */
+export function seedLabel(crop: Sowable, view: Pick<View, "seeds" | "compost" | "goldenSeeds">): string {
+  const count = stockOf(crop, view);
+  if (crop === "compost") return `Compost, ${count} baskets`;
+  const golden = goldenOf(crop, view);
+  return `${SEED_NAMES[crop]} seeds, ${count} left${golden > 0 ? `, ${golden} golden. Golden ones go first` : ""}`;
+}
 /** The picture of a seed packet, or of a compost basket. */
 export const sowablePicture = (crop: Sowable): string => (crop === "compost" ? "compost" : `seeds-${crop}`);
 /** How long the choices stay up above key 1 after the last change, in milliseconds. */
@@ -190,6 +196,7 @@ function createSeedSlot({ onPickSlot, onPickCrop }: Options) {
   const slot = button.parentElement;
   const picture = element("#tool-seeds img", HTMLImageElement);
   const count = element("#tool-seeds output", HTMLElement);
+  const golden = element("#tool-seeds .golden", HTMLElement);
   onGameClick(button, () => {
     onPickSlot("seeds");
   });
@@ -205,12 +212,14 @@ function createSeedSlot({ onPickSlot, onPickCrop }: Options) {
     setPressed(button, held === "seeds");
     button.classList.toggle("none", left === 0);
     setText(count, String(left));
-    setLabel(button, seedLabel(crop, left));
+    const best = goldenOf(crop, view);
+    setText(golden, best > 0 ? String(best) : "");
+    setLabel(button, seedLabel(crop, view));
     // While choosing, the rest stand above the key in the order pressing 1 goes through them.
     slot?.classList.toggle("choosing", held === "seeds" && performance.now() < choosingUntil);
     const ahead = SOWABLES.map((_, step) => SOWABLES[(SOWABLES.indexOf(crop) + step + 1) % SOWABLES.length] ?? crop);
     const others = ahead.filter((other) => other !== crop && stockOf(other, view) > 0);
-    drawOthers(others.map((item) => ({ item, count: stockOf(item, view), label: seedLabel(item, stockOf(item, view)) })));
+    drawOthers(others.map((item) => ({ item, count: stockOf(item, view), label: seedLabel(item, view) })));
   };
 }
 

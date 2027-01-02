@@ -2,9 +2,10 @@ import { Color, Vector3 } from "three";
 import { squareCenter, tileCenter } from "../../../../shared/field";
 import { type CropId, type DishId, distance, type GameEvent, type Material, type Point, type Slot } from "../../../../shared/state";
 import { COMPOST_HEAP, KITCHEN, TICK_HZ, WELL, WORKBENCH } from "../../../../shared/tuning";
-import { PALETTE } from "../../art/palette";
+import { BLOATED_COLORS, PALETTE } from "../../art/palette";
 import type { Decals } from "../decals";
 import type { KickedUp } from "../farmer";
+import { isHeavy } from "../phase2";
 import { CHOPPED, GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createFlights } from "./flights";
@@ -28,6 +29,8 @@ const WALL_MIDDLE = 0.5;
 /** What a mortar leaves on the ground, as a share of how far it burst, and for how many seconds. */
 // Wet soil, not red: red on the ground means a warning everywhere else.
 const STAIN = { color: new Color(PALETTE.mud), size: 0.45, strength: 0.6, life: 2.6 } as const;
+/** What a bloated slug leaves: wider than a shell's stain, and there for longer. Its size is in meters from its middle. */
+const SPILT = { color: new Color(BLOATED_COLORS.goo).multiplyScalar(0.8), size: 1.5, strength: 0.75, life: 5 } as const;
 /** Bites a second out of a wall, and drops of water a second out of a sprinkler. */
 const BITES = 7;
 /** Drops a second off a flying tomato. */
@@ -60,6 +63,8 @@ const THROW_SPEED = 2.6;
 /** Speed of a marigold's smell toward a slug, in meters per second. */
 const SCENT_SPEED = 1.6;
 const HIT_PUSH = 1.4;
+/** The middle of a crossfire's cross, in meters over the ground: a body's, or the numbers over it would hide its heart. */
+const CROSS_HEIGHT = 0.6;
 const KILL_PUSH = 1.8;
 
 export interface Surroundings {
@@ -130,9 +135,11 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
   }
 
   function strike(event: Extract<GameEvent, { type: "hit" | "killed" }>, own: boolean): void {
+    // Two weapons met on this pest: a cross of light on it, the same for both players.
+    if (event.crossed) numbers.cross(above(event, CROSS_HEIGHT), event.id);
     const killed = event.type === "killed";
-    // What armor does not stop on a beetle or a spitter is drawn in combat.ts, chips and number: here it would show a second number.
-    if (!killed && !event.armored && (event.enemy === "beetle" || event.enemy === "spitter")) return;
+    // What armor does not stop on a beetle, a spitter or a mole is drawn in combat.ts, chips and number: here it would show a second number.
+    if (!killed && !event.armored && isHeavy(event.enemy)) return;
     // Everything flies on in the direction of the shot.
     push.set(Math.cos(event.angle), 0, Math.sin(event.angle)).setLength(killed ? KILL_PUSH : HIT_PUSH);
     const crow = event.enemy === "crow" ? crowAt(event.id) : null;
@@ -144,6 +151,8 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       return;
     }
     if (event.enemy === "crow") solid.emit(killed ? SOLID.molt : SOLID.feathers, at, push);
+    else if (event.enemy === "mole") solid.emit(SOLID.heave, at, push);
+    else if (event.enemy === "harvester") solid.emit(killed ? { ...SOLID.fur, count: 20 } : SOLID.fur, at, push);
     else solid.emit(killed ? SOLID.splat : SOLID.goo, at, push);
     glowing.emit(killed ? GLOWING.bang : GLOWING.impact, at);
     numbers.add(event.damage, overBody(at), killed, 1, event.id);
@@ -159,6 +168,17 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
     const size = radius * STAIN.size;
     stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: size, width: size, color: STAIN.color, strength: STAIN.strength, life: STAIN.life });
     // Whoever fired it: what counts is how near it lands.
+    const spot = ownSpot();
+    if (spot) shake.add(felt(SHAKES.burst, distance(spot, { x, z })));
+  }
+
+  /** A bloated slug bursts. Felt as a shell's burst is, by how near it is. */
+  function spill({ x, z }: Point): void {
+    above({ x, z }, SLUG_MIDDLE);
+    solid.emit(SOLID.gore, at);
+    solid.emit(SOLID.globs, at);
+    glowing.emit(GLOWING.gleam, at);
+    stains.add({ x, z, angle: Math.random() * Math.PI * 2, length: SPILT.size, width: SPILT.size, color: SPILT.color, strength: SPILT.strength, life: SPILT.life });
     const spot = ownSpot();
     if (spot) shake.add(felt(SHAKES.burst, distance(spot, { x, z })));
   }
@@ -358,6 +378,9 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "bought":
         solid.emit(SOLID.seeds, hands(event.slot, at));
         break;
+      case "popped":
+        spill(event);
+        break;
       case "pricked":
         solid.emit(SOLID.prick, above(event, SLUG_MIDDLE));
         solid.emit(SOLID.goo, at);
@@ -376,6 +399,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       case "found":
         found(event);
         break;
+      // It flies into the pocket of whoever has it now.
+      case "pocketed":
+        flights.add("mushroom", event.slot, above(event, SOIL));
+        break;
       case "gained":
         glowing.emit(GLOWING.bang, above(event, SLUG_MIDDLE));
         break;
@@ -385,6 +412,16 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
         break;
       case "rareFound":
         solid.emit(SOLID.confetti, hands(event.slot, at));
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "goldenSeed":
+        solid.emit(SOLID.seeds, above(event, SLUG_MIDDLE));
+        glowing.emit(GLOWING.weak, at);
+        glowing.emit(GLOWING.ready, at);
+        break;
+      case "sackBurst":
+        solid.emit(SOLID.hoard, above(event, SLUG_MIDDLE));
+        glowing.emit(GLOWING.bang, at);
         glowing.emit(GLOWING.ready, at);
         break;
       case "glued":
@@ -419,13 +456,13 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       else if (event.type === "vanArrived" || event.type === "vanLeft") atVan(event);
       else toPlayer(event, own);
     },
-    /** A crow let go of a stolen crop, which flies back to `slot`, bursting free of feathers. */
-    rescue(crop: CropId, slot: Slot, from: Vector3): void {
+    /** A thief let go of a stolen crop, which flies back to `slot`, bursting free of feathers, or of `fur`. */
+    rescue(crop: CropId, slot: Slot, from: Vector3, fur = false): void {
       flights.add(crop, slot, from);
-      solid.emit(SOLID.feathers, from);
+      solid.emit(fur ? SOLID.fur : SOLID.feathers, from);
       glowing.emit(GLOWING.ready, from);
     },
-    /** A crow tore a crop out of its tile. */
+    /** A thief tore a crop out of its tile. */
     snatch(tile: number): void {
       above(tileCenter(tile), SOIL);
       solid.emit(SOLID.leaves, at);
@@ -527,6 +564,10 @@ export function createReactions({ solid, puffs, glowing, numbers, flashes, fligh
       push.set(to.x - from.x, 0, to.z - from.z).divideScalar(GLOWING.bond.life);
       glowing.emit(GLOWING.bond, above(from, SOIL * 3), push);
       glowing.emit(GLOWING.twinkle, at);
+    },
+    /** Soil thrown aside by a mole on its way. */
+    dig(mole: Point): void {
+      solid.emit(SOLID.crumble, above(mole, SOIL));
     },
     nibble(slug: Point): void {
       solid.emit(SOLID.crumbs, above(slug, SLUG_MIDDLE));

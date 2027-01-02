@@ -25,6 +25,7 @@ import {
   type Kit,
   PHASE_16_START,
   PHASE_4_START,
+  PHASE_8_START,
   type Pot,
   type Report,
   startTile,
@@ -206,8 +207,11 @@ interface FarmV5
 /** A seat's own things as versions 6 and 7 saved them. */
 type KitV7 = Pick<Kit, "weapons" | "byproducts" | "bigCan" | "outfit">;
 
-/** What phase 16 saved: no tech for the three kinds of turret phase 17 sells. Never change this, and when Farm changes again, write the old fields out here. */
-type FarmV8 = Omit<Farm, "version" | "tech"> & { readonly version: 8; readonly tech: TechV8 };
+/** What phase 17 saved: everything but what phase 8 adds. Never change this, and when Farm changes again, write the old fields out here. */
+type FarmV9 = Omit<Farm, "version" | keyof typeof PHASE_8_START> & { readonly version: 9 };
+
+/** What phase 16 saved: no tech for the three kinds of turret phase 17 sells. Never change this either. */
+type FarmV8 = Omit<FarmV9, "version" | "tech"> & { readonly version: 8; readonly tech: TechV8 };
 
 /** What phases 5 and 21 saved: everything but what phase 16 adds. Never change this either. */
 type FarmV7 = Omit<FarmV8, "version" | "second" | keyof typeof PHASE_16_START> & { readonly version: 7; readonly second: KitV7 };
@@ -228,8 +232,17 @@ function fromV7(old: FarmV7): FarmV8 {
  * Phase 17, the whole of it: version 9 is not live before the phase is, so whatever a later part of it saves starts here too.
  * Every turret, sprinkler and wall stays, and a turret keeps its make. A field the phase adds to the farm is given its empty value here.
  */
-function fromV8(old: FarmV8): Farm {
+function fromV8(old: FarmV8): FarmV9 {
   return { ...old, version: 9, tech: { ...NO_NEW_TURRETS, ...old.tech } };
+}
+
+/**
+ * Phase 8, the whole of it: version 10 is not live before the phase is, so whatever a later part of it saves starts here too.
+ * A field of the farm goes into PHASE_8_START. One that each seat has for itself also goes into `second`, here, and into Kit,
+ * `seatFarm` and `newFarm` in state.ts.
+ */
+function fromV9(old: FarmV9): Farm {
+  return { ...old, ...PHASE_8_START, version: 10, second: { ...old.second, pocket: PHASE_8_START.pocket } };
 }
 
 /** Nobody has found the Pink Wobbler yet. */
@@ -379,9 +392,14 @@ export function upgradeFarm(saved: unknown): Farm {
 
 function upgraded(saved: unknown): Farm {
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
-  if (version === 9) return withKnownFinds(withKnownSkills(saved as Farm));
+  if (version === 10) return withKnownFinds(withKnownSkills(saved as Farm));
   // Finds are looked through once the farm is of today, whichever version it came from.
-  return withKnownFinds(fromV8(version === 8 ? withKnownSkills(saved as FarmV8) : fromV7(withPhase2(toV7(saved, version)))));
+  return withKnownFinds(fromV9(toV9(saved, version)));
+}
+
+function toV9(saved: unknown, version: unknown): FarmV9 {
+  if (version === 9) return withKnownSkills(saved as FarmV9);
+  return fromV8(version === 8 ? withKnownSkills(saved as FarmV8) : fromV7(withPhase2(toV7(saved, version))));
 }
 
 function toV7(saved: unknown, version: unknown): FarmV7 {

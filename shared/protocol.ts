@@ -43,8 +43,11 @@ export type ServerMessage =
   | ({ readonly type: "snapshot" } & Snapshot)
   | { readonly type: "pong"; readonly t: number };
 
-/** What this build's client says it knows when it joins: the events and drops up to phase 17's (older.ts). A later phase with new events raises it. */
-export const KNOWS = 17;
+/**
+ * What this build's client says it knows when it joins (older.ts). It counts releases, not phases: 16 and 17 are the phases of that
+ * number, and 18 is phase 8, which was built after them. The next release with something new takes 19.
+ */
+export const KNOWS = 18;
 
 /** WebSocket close codes. Codes from 4000 up are free for apps to define. */
 export const CLOSE_FARM_FULL = 4001;
@@ -168,6 +171,8 @@ function parseAction(type: unknown, fields: Record<string, unknown>): Action | n
     case "sowThorn":
     case "pickUp":
       return isWhole(square) ? { type, square } : null;
+    case "toss":
+      return isNumber(angle) && Math.abs(angle) <= Math.PI && isNumber(distance) && distance >= 0 ? { type, angle, distance } : null;
     case "ping":
       return isNumber(x) && isNumber(z) ? { type, x, z } : null;
     case "ready":

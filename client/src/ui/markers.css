@@ -136,7 +136,13 @@
   translate: -50% 0;
   font-size: 0.875rem;
 }
+/* With many pests to name it takes a second line before it reaches the order on the right. */
 #night-note.loud {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 0;
+  max-width: min(34rem, calc(100vw - 32px));
+  white-space: normal;
   font-size: 1.0625rem;
   box-shadow:
     inset 0 0 0 2px var(--gold),

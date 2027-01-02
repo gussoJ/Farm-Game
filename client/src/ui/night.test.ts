@@ -3,7 +3,7 @@ import { viewOf } from "../../../shared/snapshot";
 import type { NightView } from "../../../shared/snapshot";
 import type { Farm } from "../../../shared/state";
 import { stepWorld } from "../../../shared/simulation";
-import { aBeetle, aCrow, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
+import { aBeetle, aCrow, aMole, aSlug, aSpitter, testWorld } from "../../../shared/testWorld";
 import { NIGHT_SECONDS, TICK_HZ } from "../../../shared/tuning";
 import { ALL_ENTRANCES } from "../../../shared/world";
 import { dropsUnseen, lastEnemies, nightNews, toPointAt, waveLine } from "./night";
@@ -64,6 +64,10 @@ describe("arrows to the last enemies", () => {
     expect(lastEnemies(viewWith({ slugs: many.slice(1) }), undefined)).toHaveLength(3);
     expect(lastEnemies(viewWith({ slugs: [aSlug({ full: true }), aSlug({ id: 4 })] }), undefined).map(({ id }) => id)).toEqual([4]);
   });
+
+  test("find the last mole too, wherever it digs", () => {
+    expect(lastEnemies(viewWith({ moles: [aMole({ id: 40, x: -18 })] }), undefined)).toEqual([{ id: 40, enemy: "mole", x: -18, z: 0 }]);
+  });
 });
 
 describe("arrows to crows", () => {
@@ -105,10 +109,45 @@ describe("arrows to thieves", () => {
     expect(pointed.every(({ thief }) => thief)).toBe(true);
   });
 
+  test("point in red at a mole blinking beside a crop, and plainly at one on its way or one at a wall", () => {
+    const moles = [aMole({ id: 40, x: -12, act: "blink", goal: { tile: 5 } }), aMole({ id: 41, x: -12 }), aMole({ id: 42, x: -12, act: "blink", goal: { structure: 3 } })];
+
+    const plain = { enemy: "mole", x: -12, z: 0 };
+    expect(toPointAt(viewWith({ moles, slugsToCome: 3 }), here, undefined, () => false)).toEqual([{ id: 40, ...plain, thief: true }, { id: 41, ...plain }, { id: 42, ...plain }]);
+  });
+
+  test("come before plain ones to the mounds on the farm, which nobody in view of them needs", () => {
+    const moles = [aMole({ id: 41, x: -11 }), aMole({ id: 42, x: -40 })];
+    const view = viewWith({ slugs: many, moles, harvesters: [{ id: 50, x: -20, z: 0, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null }], slugsToCome: 3 });
+    const hidden = () => false;
+
+    // The one still out in the trees has no arrow yet.
+    expect(toPointAt(view, here, undefined, hidden).map(({ id, thief }) => [id, thief === true])).toEqual([[50, true], [41, false]]);
+    expect(toPointAt(view, here, { x: -11, z: 1 }, hidden).map(({ id }) => id)).toEqual([50]);
+    expect(toPointAt(view, here, undefined, () => true)).toEqual([]);
+  });
+
   test("come before the other arrows, and no pest gets two", () => {
     const view = viewWith({ slugs: [aSlug({ id: 1, x: 9 })], crows: [aCrow({ id: 30, x: -9, act: "peck", target: 5 })] });
 
     expect(toPointAt(view, here, undefined, () => false).map(({ id, thief }) => [id, thief === true])).toEqual([[30, true], [1, false]]);
+  });
+});
+
+describe("arrows to harvester pests", () => {
+  const runner = { id: 50, x: -20, z: 0, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null } as const;
+  const eater = aSlug({ id: 20, x: -12, act: "eat", meal: 4 });
+
+  test("stand from the moment one comes until it is gone, before all others and in red, a gold sack with its own picture", () => {
+    const view = viewWith({ slugs: [eater], harvesters: [runner, { ...runner, id: 51, loaded: true }], slugsToCome: 3 });
+
+    const pointed = toPointAt(view, { x: 0, z: 0 }, { x: -20, z: 0 }, () => false);
+
+    expect(pointed.map(({ enemy, thief }) => [enemy, thief])).toEqual([["harvester", true], ["loaded", true], ["slug", true]]);
+  });
+
+  test("are not needed for one in view", () => {
+    expect(toPointAt(viewWith({ harvesters: [runner], slugsToCome: 3 }), { x: 0, z: 0 }, undefined, () => true)).toEqual([]);
   });
 });
 
@@ -148,6 +187,12 @@ describe("the wave line", () => {
     const line = waveLine("dusk", tonight({ kind: "siege", elite: "ironback", ways: ["west", "north"], brings: ["beetles", "spitters"] }));
 
     expect(line).toMatchObject({ text: "A siege, and Old Ironback comes tonight", from: "From the west and north: beetles and spitters" });
+  });
+
+  test("says at dusk who comes by another way in than those it names", () => {
+    expect(waveLine("dusk", tonight({ brings: ["moles", "harvesters"], elsewhere: "harvesters" }))?.from).toBe("From the west: moles. Harvesters from elsewhere");
+    expect(waveLine("dusk", tonight({ brings: ["harvesters"], elsewhere: "harvesters" }))?.from).toBe("From the west. Harvesters from elsewhere");
+    expect(waveLine("dusk", tonight({ elsewhere: "something" }))?.from).toBe("From the west. Something from elsewhere");
   });
 
   test("names every way in of the night at dusk", () => {

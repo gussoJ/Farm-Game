@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
+import { spawnHarvester } from "../../../shared/harvesters";
+import { spawnMole } from "../../../shared/moles";
 import { viewOf } from "../../../shared/snapshot";
 import { EMPTY_TILE, type Farm, NO_DISHES, NO_LAND, NO_SEEDS, type Player, type Tile, type Tool } from "../../../shared/state";
 import { aCrow, aSlug, playerIn, testWorld } from "../../../shared/testWorld";
@@ -152,8 +154,25 @@ describe("meeting an enemy", () => {
     expect(meetingFor(view({ slugs }), () => false, new Set())).toBeNull();
   });
 
-  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
+  test("names a mole, a harvester pest, a gold sack and a bloated slug apart, each with its one line", () => {
+    const farm = spawnHarvester(spawnHarvester(spawnMole(testWorld().farm, { x: 1, z: 1 }), { x: 2, z: 2 }), { x: 3, z: 3 }, true);
+    const all = viewOf(testWorld({ farm: { ...farm, slugs: [aSlug({ id: 90, bloated: true })] } }), 0);
+    const cards = ["bloated", "mole", "harvester", "loaded"].map((_, met, kinds) => meetingFor(all, () => true, new Set(kinds.slice(0, met).map((kind) => `met-${kind}`))));
+
+    expect(cards.map((card) => card && `${card.name}. ${card.warning}.`)).toEqual(["Bloated slug. Pop it among the others.","Mole. Stand on the mound and press E.", "Harvester. Stop it before it gets out.", "Gold sack. Do not let it leave."]);
+  });
+
+  test("tells how to answer a mole at its first mound, once that is on ground a player can stand on", () => {
+    const met = (act: "tunnel" | "rise", x = 1) => meetingFor(view({ moles: spawnMole(testWorld().farm, { x, z: 1 }).moles.map((mole) => ({ ...mole, act })) }), () => true, new Set());
+
+    expect(met("tunnel")).toMatchObject({ enemy: "mole", warning: "Stand on the mound and press E" });
+    expect(met("tunnel", -24)).toBeNull();
+    expect(met("rise")).toBeNull();
+  });
+
     const at = { x: 2, z: 2 };
+
+  test("names the beetle, the spitter, Old Ironback and the Magpie Queen with what to do about each", () => {
     const seen = (enemies: object) => meetingFor({ ...view({}), ...enemies }, () => true, new Set());
     expect(seen({ beetles: [{ id: 5, ...at, elite: false }] })).toMatchObject({ enemy: "beetle", name: "Beetle", warning: "Its back is soft" });
     expect(seen({ beetles: [{ id: 6, ...at, elite: true }] })).toMatchObject({ enemy: "ironback", name: "Old Ironback" });
@@ -264,4 +283,25 @@ describe("phase 4's new things, one at a time, each when it first matters", () =
     expect(lessonIn({ type: "boughtGear", slot: 1, gear: "light" }, 0)).toBe("materials");
     expect(lessonIn({ type: "madeGadget", slot: 0, gadget: "glueTrap" }, 0)).toBe("gadget");
   });
+});
+
+test("the first mushroom in a pocket teaches the throw, by day or night, and throwing one is having learned it", () => {
+  const learned = everything(["toss"]);
+
+  expect(lesson({ learned, farm: { pocket: 1 } })).toMatchObject({ lesson: "toss", key: "G" });
+  expect(lesson({ learned, farm: { pocket: 1, phase: "night" } })).toMatchObject({ lesson: "toss" });
+  expect(lesson({ learned })).toBeNull();
+  expect(lessonIn({ type: "tossed", slot: 0, x: 0, z: 0, to: { x: 4, z: 0 } }, 0)).toBe("toss");
+});
+
+test("crossfire is told once there is a second weapon and night is near, and landing one is having learned it", () => {
+  const learned = everything(["crossfire"]);
+  const weapons = { crossbow: 1, mortar: 0, blunderbuss: 0 };
+  const hit = { type: "hit", enemy: "slug", id: 1, slot: 0, damage: 9, poise: 18, weak: false, armored: false, angle: 0, x: 0, z: 0 } as const;
+
+  expect(lesson({ learned, farm: { weapons, phase: "dusk" } })).toMatchObject({ lesson: "crossfire", key: "", text: "You and your partner: two different weapons stun sooner" });
+  expect(lesson({ learned, farm: { weapons } })).toBeNull();
+  expect(lesson({ learned, farm: { phase: "night" } })).toBeNull();
+  expect(lessonIn({ ...hit, crossed: true }, 0)).toBe("crossfire");
+  expect(lessonIn(hit, 0)).toBeNull();
 });

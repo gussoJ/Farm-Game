@@ -3,7 +3,7 @@ import { squareAt, squareCenter } from "../../shared/field";
 import { EMPTY_TREE } from "../../shared/skills";
 import { viewOf } from "../../shared/snapshot";
 import { type Farm, NO_CROPS, NO_LAND, NO_OUTFIT, type Outfit } from "../../shared/state";
-import { aSlug, aStructure, bareFarm, playerIn, testWorld, treeIn, treeWith } from "../../shared/testWorld";
+import { aMole, aSlug, aStructure, bareFarm, playerIn, testWorld, treeIn, treeWith } from "../../shared/testWorld";
 import { tileCenter } from "../../shared/world";
 import { BARN, CLEARING, COMPOST, COMPOST_HEAP, FINDS, FINISH, GEAR_EFFECTS, LAND, REVIVE_SECONDS, WALL, WELL, WORKBENCH } from "../../shared/tuning";
 import { LAND_BRINGS } from "./ui/does";
@@ -96,7 +96,7 @@ describe("at the compost heap", () => {
 
 test("in a fight, a branch, a crate or a plant to pull up waits, while mushrooms that heal still show", () => {
   const near = (kind: "branch" | "mushrooms" | "crate") => {
-    const world = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 5, z: 3 })], finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3 } });
+    const world = testWorld({ farm: { phase: "night", secondsLeft: 100, slugs: [aSlug({ x: 5, z: 3 })], finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3, hp: 90 } });
     return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")?.text;
   };
   expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
@@ -105,13 +105,21 @@ test("in a fight, a branch, a crate or a plant to pull up waits, while mushrooms
 });
 
 test("a find says what it is and what it gives", () => {
-  const near = (kind: "branch" | "mushrooms" | "crate") => {
-    const world = testWorld({ farm: { phase: "day", finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3 } });
+  const near = (kind: "branch" | "mushrooms" | "crate", hp = 100, pocket = 0) => {
+    const world = testWorld({ farm: { phase: "day", pocket, finds: [{ id: 1, kind, crop: "tomato", x: 3, z: 3 }] }, one: { x: 3.5, z: 3, hp } });
     return promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")?.text;
   };
-  expect(near("mushrooms")).toBe(`Mushrooms, ${FINDS.heal} health`);
+  expect(near("mushrooms", 99)).toBe(`Mushrooms, ${FINDS.heal} health`);
+  expect(near("mushrooms")).toBe("Take the mushrooms along");
+  expect(near("mushrooms", 100, 2)).toBe("You carry 2 mushrooms already");
   expect(near("crate")).toBe(`Lost crate, ${FINDS.crateSeeds} tomato seeds`);
   expect(near("branch")).toBe("Branch, mends a wall");
+});
+
+test("someone hurt with a mushroom in the pocket is told what E would do, in a fight too", () => {
+  const world = testWorld({ farm: { phase: "night", secondsLeft: 100, pocket: 1, slugs: [aSlug({ x: 5, z: 3 })] }, one: { x: 0, z: 10, hp: 60 } });
+
+  expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")).toMatchObject({ text: `Eat a mushroom, ${FINDS.heal} health`, usable: true, hold: false });
 });
 
 describe("next to a downed partner", () => {
@@ -193,6 +201,12 @@ describe("at the sign of land for sale", () => {
     expect(atSign({ money: LAND.south.price, phase: "dusk" })).toBeNull();
     expect(atSign({ money: LAND.south.price, land: { ...NO_LAND, south: true } })).toBeNull();
   });
+});
+
+test("on a mound, says what the boot does, on the mound itself", () => {
+  const world = testWorld({ farm: { phase: "night", moles: [aMole({ x: 0.5 })] }, one: { x: 0, z: 0 } });
+
+  expect(promptFor(viewOf(world, 0), playerIn(world, 0), null, "soup")).toMatchObject({ text: "Stomp it up", usable: true, hold: false, urgent: true, at: { x: 0.5, z: 0 } });
 });
 
 describe("next to a stunned pest", () => {

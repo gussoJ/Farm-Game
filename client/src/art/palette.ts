@@ -22,6 +22,8 @@ type PaletteColor = keyof typeof PALETTE;
 /** Skin and near-black details are the only colors outside the twelve. */
 const SKINS: Readonly<Record<(typeof LOOKS.skins)[number]["id"], number>> = { fair: 0xffd8bd, peach: 0xf0b78c, tan: 0xd6955f, bronze: 0xb57443, brown: 0x8c5638, deep: 0x5e3b2c };
 const INK = 0x3a2b2b;
+/** The pupils of every pest. */
+export const EYE_INK = INK;
 
 /** Which palette color each material in the Quaternius files becomes. */
 const PROP_COLORS: Readonly<Record<string, PaletteColor>> = {
@@ -75,9 +77,12 @@ function toyColor(material: string): number | undefined {
   return material === "ToyLight" ? SLUG_COLORS.foot : undefined;
 }
 
+/** A harvester pest's ears and tail are props beside its body, in the fur the body is painted with (tools/models/bodies.mjs). */
+const FUR: Readonly<Record<string, number>> = { Fur: 0x9c8672, FurPink: 0xf09aa0 };
+
 export function propColor(model: string, material: string): number {
   if (model === "Grass_Short") return TUFT;
-  const toy = toyColor(material);
+  const toy = toyColor(material) ?? FUR[material];
   if (toy !== undefined) return toy;
   if (material === "Glass") return GLASS;
   const color = PROP_COLORS[material];
@@ -132,6 +137,8 @@ export function farmerColor(piece: string, [, , , , skin, hair, topColor, trouse
 export const SLUG_COLOR = 0xf0788c;
 /** Painted on by tools/models/convert.mjs, like the crow's. */
 export const SLUG_COLORS = { body: SLUG_COLOR, saddle: 0xc44a68, foot: 0xffb8ac, eye: PALETTE.cream, pupil: INK } as const;
+/** The sick yellow-green of a bloated slug's skin, which multiplies the painted one and may be above 1, and of what it is full of. */
+export const BLOATED_COLORS = { skin: [0.4, 2.7, 0.4], goo: 0xa8e03a } as const;
 /** How far the slug model is pulled wide, tall and long. */
 export const SLUG_SHAPE = [0.42, 0.34, 0.72] as const;
 

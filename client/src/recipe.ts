@@ -30,11 +30,17 @@ export function suggestDish(view: View): DishId {
 /** Everything key 1 holds: seeds of crops, then of defensive plants, then compost. */
 export const SOWABLES: readonly Sowable[] = [...SOLD_CROPS, ...(Object.keys(DEFENSES) as DefenseId[]), "compost"];
 
-/** How many of a seed, or baskets of compost, the farm has. */
-export const stockOf = (sowable: Sowable, { seeds, compost }: Pick<View, "seeds" | "compost">): number => (sowable === "compost" ? compost : seeds[sowable]);
+/** What key 1 draws on. Golden seeds are left out by who has none to tell of. */
+type SeedStock = Pick<View, "seeds" | "compost"> & Partial<Pick<View, "goldenSeeds">>;
+
+/** How many golden seeds of this the farm has. They are planted before the plain ones. */
+export const goldenOf = (sowable: Sowable, { goldenSeeds }: Pick<SeedStock, "goldenSeeds">): number => CROP_IDS.reduce((count, crop) => (crop === sowable ? (goldenSeeds?.[crop] ?? 0) : count), 0);
+
+/** How many of a seed, golden ones too, or baskets of compost, the farm has. */
+export const stockOf = (sowable: Sowable, stock: SeedStock): number => (sowable === "compost" ? stock.compost : stock.seeds[sowable] + goldenOf(sowable, stock));
 
 /** The next thing key 1 can put down, going `by` steps (-1 goes back). Stays on the current one if there is no other. */
-export function nextCrop(crop: Sowable, stock: Pick<View, "seeds" | "compost">, by: 1 | -1 = 1): Sowable {
+export function nextCrop(crop: Sowable, stock: SeedStock, by: 1 | -1 = 1): Sowable {
   const at = SOWABLES.indexOf(crop);
   const order = Array.from({ length: SOWABLES.length - 1 }, (_, step) => SOWABLES[(at + by * (step + 1) + SOWABLES.length * 2) % SOWABLES.length]);
   return order.find((other): other is Sowable => other !== undefined && stockOf(other, stock) > 0) ?? crop;

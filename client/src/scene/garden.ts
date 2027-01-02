@@ -6,6 +6,8 @@ import { COMPOST_HEAP, DEFENSES } from "../../../shared/tuning";
 import type { Models } from "../art/models";
 import { hash } from "../art/noise";
 import { toonMaterial } from "../art/toon";
+import type { Outlined } from "./glow";
+import { createTosses } from "./tosses";
 
 /** Room for this many things at first: plants on every tile, thorn pricks, baskets and finds. */
 const START_ROOM = 320;
@@ -32,6 +34,10 @@ export interface GardenAir {
   readonly steam: (at: Point) => void;
   readonly glint: (at: Point) => void;
   readonly scent: (from: Point, to: Point) => void;
+  /** A thrown mushroom came down here. */
+  readonly landed: (at: Point) => void;
+  /** And is on its way there, `up` meters over the ground. */
+  readonly flying: (at: Point & { readonly up: number }, seconds: number) => void;
 }
 
 type Stage = 1 | 2 | 3;
@@ -44,6 +50,9 @@ export interface GardenState {
   /** Enemies on the ground, so a puffball can swell as one comes near. */
   readonly enemies: readonly Point[];
 }
+
+/** Which way a find lies. By its spot for a thrown one: shown early, its id may still change. */
+const turnOf = (id: number, { lands, x, z }: Find): number => hash(lands === undefined ? id : Math.round(x * 100) + Math.round(z * 100) * 31, 24) * Math.PI * 2;
 
 const stageOf = (kind: DefenseId, grown: number): Stage => (grown >= DEFENSES[kind].days ? 3 : grown <= 0 ? 1 : 2);
 
@@ -88,7 +97,10 @@ export function createGarden(models: Models, air: GardenAir) {
   const geometryOf = (name: string): number => ids.get(name) ?? 0;
   const instances = instancesOf(mesh);
   const shaking = new Map<string, number>();
+  const tosses = createTosses(air.landed, air.flying);
+  const mushrooms = geometries[names.indexOf(FIND_MODEL.mushrooms)];
   const matrix = new Matrix4();
+  const outline = new Matrix4();
   const turn = new Quaternion();
   const tilt = new Euler();
   const at = new Vector3();
@@ -145,6 +157,14 @@ export function createGarden(models: Models, air: GardenAir) {
     });
   }
 
+  /** What lies about today, or is on its way there out of somebody's hand. What pests drop is drawn by lying.ts. */
+  function drawFind(find: Find): void {
+    const { id, kind } = find;
+    if (isDropKind(kind)) return;
+    const { x, z, up, turn: lean } = (find.lands === undefined ? null : tosses.aloft(find)) ?? { ...find, up: 0, turn: 0 };
+    put(FIND_MODEL[kind], { x, z }, turnOf(id, find), FIND_SIZE, up, lean);
+  }
+
   function heap(compost: number): void {
     put("CompostHeap", COMPOST_HEAP, 0);
     for (let basket = 0; basket < Math.min(compost, BASKETS.most); basket += 1) {
@@ -164,6 +184,15 @@ export function createGarden(models: Models, air: GardenAir) {
       const closest = bushes.reduce<(typeof bushes)[number] | null>((best, each) => (!best || distance(each, spot) < distance(best, spot) ? each : best), null);
       if (closest) shaking.set(closest.key, SHAKE.seconds);
     },
+    /** Somebody threw a mushroom: it flies from their hand to where it already counts as lying. */
+    tossed(from: Point, to: Point): void {
+      tosses.add(from, to);
+    },
+    /** The mushrooms that lie here, for the line around them. Null for one still in the air. */
+    outlineAt(find: Find): Outlined | null {
+      if (find.kind !== "mushrooms" || !mushrooms || tosses.aloft(find)) return null;
+      return { geometry: mushrooms, matrix: outline.compose(at.set(find.x, 0, find.z), turn.setFromEuler(tilt.set(0, turnOf(find.id, find), 0, "YXZ")), size.setScalar(FIND_SIZE)) };
+    },
     update(state: GardenState, seconds: number): void {
       time += seconds;
       for (const [key, left] of shaking) {
@@ -172,11 +201,8 @@ export function createGarden(models: Models, air: GardenAir) {
       }
       used = 0;
       heap(state.compost);
-      for (const find of state.finds) {
-        const { id, kind } = find;
-        // What pests drop is drawn by lying.ts.
-        if (!isDropKind(kind)) put(FIND_MODEL[kind], find, hash(id, 24) * Math.PI * 2, FIND_SIZE);
-      }
+      tosses.update(seconds);
+      state.finds.forEach(drawFind);
       state.tiles.forEach((tile, index) => {
         plant(index, tile, state.enemies);
       });

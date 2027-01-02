@@ -28,6 +28,22 @@ test("a hit shows its damage once, whatever was hit", () => {
   expect(numbersFor({ ...HIT, enemy: "spitter", weak: true })).toEqual([70]);
 });
 
+test("crossfire leaves the same cross on a pest whoever fired, and a plain hit leaves none", () => {
+  const crossed = (event: Hit, own: boolean): readonly unknown[] => {
+    const particles = { emit: vi.fn() };
+    const cross = vi.fn();
+    const tools = { solid: particles, puffs: particles, glowing: particles, numbers: { add: vi.fn(), cross }, crowAt: () => null };
+    createReactions(tools as unknown as Parameters<typeof createReactions>[0]).react(event, own);
+    return cross.mock.calls.map(([, pest]) => pest as unknown);
+  };
+
+  for (const enemy of ["slug", "beetle"] as const) {
+    expect(crossed({ ...HIT, enemy, crossed: true }, true)).toEqual([HIT.id]);
+    expect(crossed({ ...HIT, enemy, crossed: true }, false)).toEqual([HIT.id]);
+    expect(crossed({ ...HIT, enemy }, true)).toEqual([]);
+  }
+});
+
 test("a kill shows its damage once too", () => {
   expect(numbersFor({ ...HIT, type: "killed" })).toEqual([70]);
 });

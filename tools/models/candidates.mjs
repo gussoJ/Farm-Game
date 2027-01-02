@@ -10,10 +10,9 @@ const [packs, output, ...wanted] = process.argv.slice(2);
 if (!packs || !output) throw new Error("Usage: node tools/models/candidates.mjs <folder with the unzipped packs> <folder to write to> [names]");
 for (const name of wanted) if (!bodies[name]) throw new Error(`There is no ${name}. Choose from ${Object.keys(bodies).join(", ")}`);
 
-const { find, prop, kits } = await openPacks(path.resolve(packs));
+const { kits, body } = await openPacks(path.resolve(packs));
 /** A monster reshaped, or a kit like any other. */
-const jobOf = (name, { from, pieces, ...recipe }) =>
-  from ? { kind: "body", name, ...recipe, file: find(from), pieces: (pieces ?? []).map(prop) } : kits({ [name]: pieces });
+const jobOf = (name, recipe) => (recipe.from ? body(name, recipe) : kits({ [name]: recipe.pieces }));
 
 await withConverter(async ({ convert }) => {
   await mkdir(output, { recursive: true });

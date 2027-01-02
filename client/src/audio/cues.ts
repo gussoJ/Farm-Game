@@ -58,6 +58,13 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "splashed":
     case "called":
     case "rattled":
+    case "bloating":
+    case "popped":
+    case "surfaced":
+    case "gnawed":
+    case "burrowed":
+    case "goldenSeed":
+    case "sackBurst":
       return event;
     case "jammed":
       return null;
@@ -134,6 +141,8 @@ function placeOf(event: GameEvent, { slot, self, partner }: Ears): Point | null 
     case "swung":
     case "rareDropped":
     case "rareFound":
+    case "pocketed":
+    case "tossed":
       return event;
   }
 }
@@ -162,6 +171,9 @@ function squeakOf(event: GameEvent, cue: Cue, toys: Ears["toys"] = []): readonly
   const isHit = (event.type === "hit" || event.type === "killed") && event.slot !== null && toys.includes(event.slot);
   return isHit ? [{ ...cue, name: "squeak" }] : [];
 }
+
+/** The second of two different weapons in a breath: a mark of its own on top of the hit, for whoever fired and their partner alike. */
+const crossedOf = (event: GameEvent, cue: Cue): readonly Cue[] => (event.type === "hit" && event.crossed ? [{ ...cue, name: "crossed", gain: 1 }] : []);
 
 /** What each make of turret is heard as when it does its one thing. */
 const TURRETS = { scarecrow: "turretShot", mortar: "turretMortar", bolt: "turretBolt", rattle: "rattled" } as const satisfies Readonly<Record<TurretMake, SoundName>>;
@@ -199,6 +211,8 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
       return event.enemy === "crow" ? "crowHit" : "hit";
     case "killed":
       return KILLED[event.enemy];
+    case "stole":
+      return event.thief ? "harvesterStole" : "stole";
     case "scraped":
       return "scrape";
     case "raised":
@@ -232,7 +246,7 @@ function soundOf(event: GameEvent, { downed }: Ears): SoundName {
   }
 }
 
-const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled" } as const;
+const KILLED = { slug: "killed", crow: "crowKilled", beetle: "beetleKilled", spitter: "spitterKilled", mole: "moleKilled", harvester: "harvesterKilled" } as const;
 
 /** What is sure to follow an event, and how many seconds later. A charge or a spit can still be called off, so audio.ts plays those when they come. */
 function followOf(event: GameEvent): { readonly name: SoundName; readonly wait: number } | null {
@@ -259,5 +273,5 @@ export function cuesFor(event: GameEvent, ears: Ears, wait = 0): readonly Cue[] 
   const money = "paid" in event && event.paid > 0;
   const celebrate = (event.type === "vanArrived" && event.tip > 0) || (event.type === "vanLeft" && event.raised);
   const follow = followOf(event);
-  return [cue, ...squeakOf(event, cue, ears.toys), ...(ears.cushion ? [{ ...cue, name: "whoopee" as const }] : []), ...reloadOf(event, cue, wait),...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
+  return [cue, ...squeakOf(event, cue, ears.toys), ...crossedOf(event, cue), ...(ears.cushion ? [{ ...cue, name: "whoopee" as const }] : []), ...reloadOf(event, cue, wait),...(follow ? [{ ...cue, ...follow }] : []), ...pickExtras(event, { ...cue, pitch: undefined }), ...(money ? [centered("coins", COINS_WAIT)] : []), ...(celebrate ? [centered("celebration", CELEBRATION_WAIT)] : [])];
 }

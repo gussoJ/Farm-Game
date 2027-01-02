@@ -22,11 +22,11 @@ export function become(slug: Slug, act: SlugAct, changes: Partial<Slug> = {}): S
   return { ...slug, ...changes, act, since: 0 };
 }
 
-function withSlug(moved: Moved, next: Slug): Moved {
+export function withSlug(moved: Moved, next: Slug): Moved {
   return { ...moved, farm: { ...moved.farm, slugs: moved.farm.slugs.map((each) => (each.id === next.id ? next : each)) } };
 }
 
-function withoutSlug(moved: Moved, { id }: Slug): Moved {
+export function withoutSlug(moved: Moved, { id }: Slug): Moved {
   return { ...moved, farm: { ...moved.farm, slugs: moved.farm.slugs.filter((each) => each.id !== id) } };
 }
 
@@ -77,7 +77,7 @@ function mealOf(farm: Farm, slug: Slug) {
 }
 
 /** Ticks add up with rounding errors, so an act ends a hair early rather than a tick late. */
-const isOver = (slug: Slug, seconds: number) => slug.since >= seconds - 1e-9;
+export const isOver = (slug: Slug, seconds: number) => slug.since >= seconds - 1e-9;
 
 /** How a slug attacks: bold ones leap, further and quicker; the rest lunge. A second leap winds up quicker. */
 export function strikeOf({ temper, again, lunges }: Pick<Slug, "temper" | "again" | "lunges">) {
@@ -98,7 +98,7 @@ function windUp(moved: Moved, slug: Slug, angle: number, again = false): Moved {
 }
 
 /** One step toward `next`, swaying a little. A wall in the way is attacked instead. */
-function crawlTo(moved: Moved, slug: Slug, next: Point, seconds: number): Moved {
+export function crawlTo(moved: Moved, slug: Slug, next: Point, seconds: number): Moved {
   const { farm } = moved;
   const meters = crawlSpeed(farm, slug) * seconds;
   const sway = distance(slug, next) > 1 ? SLUG.weave * Math.sin((2 * Math.PI * (slug.since + slug.id)) / SLUG.weaveSeconds) : 0;
@@ -114,7 +114,7 @@ function crawlTo(moved: Moved, slug: Slug, next: Point, seconds: number): Moved 
 
 /** Slugs winding up or lunging close enough to be at `player`. A lunge that went past still counts until it ends. */
 function attackersOf({ slugs }: Farm, player: Point): number {
-  return slugs.filter((slug) => (slug.act === "windup" || slug.act === "lunge") && distance(slug, player) <= strikeOf(slug).reach + strikeOf(slug).meters).length;
+  return slugs.filter((slug) => !slug.bloated && (slug.act === "windup" || slug.act === "lunge") && distance(slug, player) <= strikeOf(slug).reach + strikeOf(slug).meters).length;
 }
 
 /** Lunges at `player`, unless enough slugs already are. Then it circles them, waiting its turn. */
@@ -228,11 +228,16 @@ const ACTS: Readonly<Record<SlugAct, ActStep>> = {
   leave,
 };
 
+/** A slug `seconds` further into its act, or null while it is staggered: it sways where it is, and hits.ts counts the stagger down. */
+export function later(slug: Slug, seconds: number): Slug | null {
+  if ((slug.staggered ?? 0) > 0) return null;
+  return { ...slug, since: slug.since + seconds, slowed: Math.max(0, slug.slowed - seconds) };
+}
+
 function stepSlug(moved: Moved, before: Slug, scene: Scene, seconds: number): Moved {
-  // Staggered, it sways where it is; hits.ts counts the stagger down.
-  if ((before.staggered ?? 0) > 0) return moved;
-  const slug = { ...before, since: before.since + seconds, slowed: Math.max(0, before.slowed - seconds) };
-  return ACTS[slug.act](moved, slug, scene, seconds);
+  // Those have acts of their own: see bloated.ts.
+  const slug = before.bloated ? null : later(before, seconds);
+  return slug ? ACTS[slug.act](moved, slug, scene, seconds) : moved;
 }
 
 export function stepSlugs(moved: Moved, players: readonly Player[], seconds: number): Moved {

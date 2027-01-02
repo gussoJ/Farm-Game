@@ -22,6 +22,13 @@ describe("play dangers", () => {
     expect(escape(view({ beetles: [away] } as unknown as Partial<View>), { x: 4, z: 0.3 })).toBeNull();
   });
 
+  it("backs out of a swelling bloated slug's ring, and minds no lane of it", () => {
+    const slugs = [{ ...aSlug({ act: "windup", angle: 0 }), bloated: true }];
+
+    expect(escape(view({ slugs }), { x: 0, z: 1.5 })).toEqual({ x: 0, z: 1 });
+    expect(escape(view({ slugs }), { x: 3.2, z: 0 })).toBeNull();
+  });
+
   it("backs off a beetle raising its shell", () => {
     const beetles = [{ id: 1, x: 0, z: 0, act: "raise", angle: 0 }];
 

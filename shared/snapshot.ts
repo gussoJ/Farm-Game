@@ -1,4 +1,4 @@
-import type { Beetle, Crow, EliteId, EntranceId, Farm, Find, GameEvent, Lob, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Thorn, Tile, World } from "./state";
+import type { Beetle, Crow, EliteId, EntranceId, Farm, Find, GameEvent, Harvester, Lob, Mole, Night, NightKind, Patch, Player, Slot, Slug, Spitter, Structure, TechId, Thorn, Tile, World } from "./state";
 import { PHASE_4_START } from "./state";
 import { TICK_HZ, WAVE_WARNING_SECONDS } from "./tuning";
 
@@ -15,16 +15,27 @@ export interface NightView {
   readonly ways: readonly EntranceId[];
   /** The next wave comes within WAVE_WARNING_SECONDS. */
   readonly warning: boolean;
-  /** The heavier enemies coming tonight, for dusk to name. */
-  readonly brings: readonly Heavy[];
+  /** Whoever comes tonight besides slugs and crows, for dusk to name. */
+  readonly brings: readonly Named[];
+  /** Who comes by none of `ways`, for dusk to say. "something": a gold sack alone, still a surprise. Left out: nobody. */
+  readonly elsewhere?: "harvesters" | "something";
 }
 
-export type Heavy = "beetles" | "spitters";
+/** The words themselves, so a client from before a kind came can say it too. */
+export type Named = "beetles" | "spitters" | "moles" | "harvesters" | "bloated slugs";
 
-function heaviesOf({ waves }: Night): readonly Heavy[] {
+/** A gold sack is left out: it stays a surprise. */
+function namedIn({ waves }: Night): readonly Named[] {
   const squads = waves.flatMap((wave) => wave.squads ?? []);
-  const beetles = squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback");
-  return [...(beetles ? ["beetles" as const] : []), ...(squads.some((squad) => squad.spitters > 0) ? ["spitters" as const] : [])];
+  const loners = [...waves, ...squads].flatMap((each) => each.loners ?? []);
+  const comes: Readonly<Record<Named, boolean>> = {
+    beetles: squads.some((squad) => squad.beetles > 0) || waves.some((wave) => wave.elite === "ironback"),
+    spitters: squads.some((squad) => squad.spitters > 0),
+    moles: loners.includes("mole"),
+    harvesters: loners.includes("harvester"),
+    "bloated slugs": loners.includes("bloated"),
+  };
+  return (Object.keys(comes) as Named[]).filter((name) => comes[name]);
 }
 
 function nightView(night: Night | null): NightView | null {
@@ -32,7 +43,9 @@ function nightView(night: Night | null): NightView | null {
   const coming = night.waves[night.next];
   const { kind, next } = night;
   const ways = [...new Set(night.waves.flatMap((wave) => wave.from))];
-  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings: heaviesOf(night) };
+  const brings = namedIn(night);
+  const elsewhere = !night.waves.some(({ aside }) => aside) ? undefined : brings.includes("harvesters") ? "harvesters" : "something";
+  return { kind, elite: night.elite ?? null, waves: night.waves.length, next, from: coming?.from ?? [], ways, warning: coming !== undefined && night.countdown <= WAVE_WARNING_SECONDS, brings, ...(elsewhere && { elsewhere }) };
 }
 
 /** The countdown changes every tick, but the screen only changes with these. */
@@ -52,6 +65,7 @@ type Header = Pick<
   | "raises"
   | "streak"
   | "seeds"
+  | "goldenSeeds"
   | "crops"
   | "byproducts"
   | "order"
@@ -72,6 +86,7 @@ type Header = Pick<
   | "chipped"
   | "found"
   | "stood"
+  | "pocket"
   | keyof typeof PHASE_4_START
 > & {
   /** Tonight's plan, as much as the screen shows. Named apart from Farm.tonight, which clients never get whole. */
@@ -99,6 +114,8 @@ export interface View extends Header, Slow {
   readonly crows: readonly Crow[];
   readonly beetles: readonly Beetle[];
   readonly spitters: readonly Spitter[];
+  readonly moles: readonly Mole[];
+  readonly harvesters: readonly Harvester[];
   /** Globs and clods in the air. Each grows older on the client by itself. */
   readonly lobs: readonly Lob[];
   readonly patches: readonly Patch[];
@@ -133,6 +150,10 @@ export interface Snapshot {
   readonly beetlesGone?: readonly number[];
   readonly spitters?: readonly Spitter[];
   readonly spittersGone?: readonly number[];
+  readonly moles?: readonly Mole[];
+  readonly molesGone?: readonly number[];
+  readonly harvesters?: readonly Harvester[];
+  readonly harvestersGone?: readonly number[];
   /** Lobs are sent once, when they come; they age by the ticks between snapshots. */
   readonly lobs?: readonly Lob[];
   readonly lobsGone?: readonly number[];
@@ -147,12 +168,12 @@ export interface Snapshot {
 }
 
 function header(farm: Farm): Header {
-  const { day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
+  const { day, phase, secondsLeft, money, raises, streak, seeds, goldenSeeds, crops, byproducts, order, crate, crateBonus, stoves, report } = farm;
   const { weapons, second, tech, walls, slugsToCome, crowsToCome, bell, fine, compost, branches, chipped } = farm;
   return {
-    ...{ day, phase, secondsLeft, money, raises, streak, seeds, crops, byproducts, order, crate, crateBonus, stoves, report },
+    ...{ day, phase, secondsLeft, money, raises, streak, seeds, goldenSeeds, crops, byproducts, order, crate, crateBonus, stoves, report },
     ...{ weapons, second, tech, walls, slugsToCome, crowsToCome, bell, night: nightView(farm.tonight) },
-    ...{ fine, compost, branches, chipped, found: farm.found, stood: farm.stood },
+    ...{ fine, compost, branches, chipped, found: farm.found, stood: farm.stood, pocket: farm.pocket },
     ...{ land: farm.land, clearing: farm.clearing, materials: farm.materials, blueprints: farm.blueprints, fitted: farm.fitted },
     ...{ outfit: farm.outfit, gadgets: farm.gadgets, special: farm.special, takingSpecial: farm.takingSpecial, rewards: farm.rewards },
   };
@@ -168,8 +189,8 @@ function stovesChanged(before: Farm["stoves"], after: Farm["stoves"]): boolean {
 
 /** Everything, as a player who joins gets it: every slow part is in here, and none is ever in the header. */
 export function viewOf(world: World, tick: number): View {
-  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, book, skills } = world.farm;
-  return { ...header(world.farm), book, skills, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, lobs, patches, players: world.players };
+  const { tiles, structures, thorns, finds, slugs, crows, beetles, spitters, moles, harvesters, lobs, patches, book, skills } = world.farm;
+  return { ...header(world.farm), book, skills, tick, tiles, structures, thorns, finds, slugs, crows, beetles, spitters, moles, harvesters, lobs, patches, players: world.players };
 }
 
 /** The slow parts to send now: one that waits for the phase goes whole when it changes, any other when its own object changed. */
@@ -183,9 +204,9 @@ function slowChanges(before: Farm, after: Farm): Partial<Slow> {
 
 function headerChanged(before: Farm, after: Farm): boolean {
   const keys = [
-    ...(["day", "phase", "money", "raises", "streak", "seeds", "crops"] as const),
+    ...(["day", "phase", "money", "raises", "streak", "seeds", "goldenSeeds", "crops"] as const),
     ...(["byproducts", "order", "crate", "crateBonus", "report", "weapons", "walls"] as const),
-    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found", "stood"] as const),
+    ...(["slugsToCome", "crowsToCome", "bell", "fine", "compost", "branches", "chipped", "found", "stood", "pocket"] as const),
     ...(Object.keys(PHASE_4_START) as (keyof typeof PHASE_4_START)[]),
   ];
   const newSecond = Math.ceil(before.secondsLeft) !== Math.ceil(after.secondsLeft);
@@ -193,7 +214,7 @@ function headerChanged(before: Farm, after: Farm): boolean {
   // The second seat's kit and the tech it changes places with are put together again whenever that seat acts, so only what is inside counts.
   const { second: was } = before;
   const { second: now } = after;
-  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit || was.found !== now.found;
+  const kit = was.weapons !== now.weapons || was.byproducts !== now.byproducts || was.bigCan !== now.bigCan || was.outfit !== now.outfit || was.found !== now.found || was.pocket !== now.pocket;
   const tech = (Object.keys(after.tech) as TechId[]).some((id) => before.tech[id] !== after.tech[id]);
   return newSecond || changed || kit || tech || keys.some((key) => before[key] !== after[key]);
 }
@@ -220,7 +241,7 @@ function builtChanged(old: Structure, now: Structure): boolean {
 
 const byId = ({ id }: { readonly id: number }): number => id;
 
-type Enemy = Slug | Crow | Beetle | Spitter;
+type Enemy = Slug | Crow | Beetle | Spitter | Mole | Harvester;
 const MOTION_KEYS: ReadonlySet<string> = new Set(["x", "z", "angle", "height", "since", "slowed"]);
 
 /** What an enemy that only moved becomes, `aged` seconds on. The same sum on server and client, so they agree exactly. */
@@ -286,13 +307,18 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
   const crows = changes(before.farm.crows, after.farm.crows, byId);
   const beetles = changes(before.farm.beetles, after.farm.beetles, byId);
   const spitters = changes(before.farm.spitters, after.farm.spitters, byId);
-  const allBefore = [...before.farm.slugs, ...before.farm.crows, ...before.farm.beetles, ...before.farm.spitters];
-  const seconds = agedBy(allBefore, [...slugs.changed, ...crows.changed, ...beetles.changed, ...spitters.changed]);
+  const moles = changes(before.farm.moles, after.farm.moles, byId);
+  const harvesters = changes(before.farm.harvesters, after.farm.harvesters, byId);
+  const { farm: was } = before;
+  const allBefore = [...was.slugs, ...was.crows, ...was.beetles, ...was.spitters, ...was.moles, ...was.harvesters];
+  const seconds = agedBy(allBefore, [...slugs.changed, ...crows.changed, ...beetles.changed, ...spitters.changed, ...moles.changed, ...harvesters.changed]);
   const slugMoves = motions(before.farm.slugs, slugs.changed, seconds);
   const crowMoves = motions(before.farm.crows, crows.changed, seconds);
   const beetleMoves = motions(before.farm.beetles, beetles.changed, seconds);
   const spitterMoves = motions(before.farm.spitters, spitters.changed, seconds);
-  const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved].map(motionOf);
+  const moleMoves = motions(before.farm.moles, moles.changed, seconds);
+  const harvesterMoves = motions(before.farm.harvesters, harvesters.changed, seconds);
+  const moved = [...slugMoves.moved, ...crowMoves.moved, ...beetleMoves.moved, ...spitterMoves.moved, ...moleMoves.moved, ...harvesterMoves.moved].map(motionOf);
   const lobs = arrivals(before.farm.lobs, after.farm.lobs);
   const players = changes(before.players, after.players, (player) => player.slot);
   const parts = {
@@ -315,6 +341,10 @@ export function diff(before: World, after: World, tick: number): Snapshot | null
     ...(beetles.gone.length > 0 && { beetlesGone: beetles.gone }),
     ...(spitterMoves.whole.length > 0 && { spitters: spitterMoves.whole }),
     ...(spitters.gone.length > 0 && { spittersGone: spitters.gone }),
+    ...(moleMoves.whole.length > 0 && { moles: moleMoves.whole }),
+    ...(moles.gone.length > 0 && { molesGone: moles.gone }),
+    ...(harvesterMoves.whole.length > 0 && { harvesters: harvesterMoves.whole }),
+    ...(harvesters.gone.length > 0 && { harvestersGone: harvesters.gone }),
     ...(lobs.changed.length > 0 && { lobs: lobs.changed }),
     ...(lobs.gone.length > 0 && { lobsGone: lobs.gone }),
     ...(after.farm.patches !== before.farm.patches && { patches: after.farm.patches }),
@@ -375,6 +405,8 @@ export function applySnapshot(view: View, snapshot: Snapshot): View {
     crows: merge(move(view.crows, snapshot), snapshot.crows, snapshot.crowsGone, byId),
     beetles: merge(move(view.beetles, snapshot), snapshot.beetles, snapshot.beetlesGone, byId),
     spitters: merge(move(view.spitters, snapshot), snapshot.spitters, snapshot.spittersGone, byId),
+    moles: merge(move(view.moles, snapshot), snapshot.moles, snapshot.molesGone, byId),
+    harvesters: merge(move(view.harvesters, snapshot), snapshot.harvesters, snapshot.harvestersGone, byId),
     lobs: merge(older(view.lobs, passed), snapshot.lobs, snapshot.lobsGone, byId),
     patches: snapshot.patches ?? view.patches,
     players: merge(view.players, snapshot.players?.map((change) => withChange(view.players, change)), snapshot.playersGone, (player) => player.slot),

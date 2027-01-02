@@ -38,9 +38,9 @@ function mostValuableOf({ tiles }: Pick<Farm, "tiles">, count: number): readonly
   return worth.toSorted((a, b) => b.value - a.value || a.tile - b.tile).slice(0, count).map(({ tile }) => tile);
 }
 
-/** The crop worth most: its seed price times how far it has grown. Kept for the pest that harvests. */
-export function mostValuable(farm: Pick<Farm, "tiles">): number | null {
-  return mostValuableOf(farm, 1)[0] ?? null;
+/** The crop worth most: its seed price times how far it has grown. `ahead`: how many of the best others are after, while there are more. */
+export function mostValuable(farm: Pick<Farm, "tiles">, ahead = 0): number | null {
+  return mostValuableOf(farm, ahead + 1).at(-1) ?? null;
 }
 
 const away = (crow: Crow) => nearestExit(crow, CROW.hideDistance);

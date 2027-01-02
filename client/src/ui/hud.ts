@@ -29,7 +29,9 @@ import { type Covered, createPartnerArrow, createSignMap, edgeArrow, type Pointe
 import { createPings } from "./pings";
 import { createPromptSign } from "./promptSign";
 import { createEKey, createLandHold } from "./landHold";
+import { createPocket } from "./pocket";
 import { createPurse } from "./purse";
+import { goldenOf } from "../recipe";
 import { createRecipePicker } from "./recipePicker";
 import { purchaseOf, shopNotice } from "./shop";
 import { createReadyVote } from "./readyVote";
@@ -265,15 +267,19 @@ function createStamina(signal: AbortSignal) {
 function createBottom(options: Options) {
   const drawHealth = createBar("#health");
   const drawStamina = createStamina(options.signal);
+  const drawPocket = createPocket();
   const drawTray = createTray(options);
   const hud = element("#hud", HTMLElement);
   const health = element("#health", HTMLElement);
+  const drawLong = onChange<number>((long) => { element("#body", HTMLElement).style.setProperty("--life", String(long)); });
   return (state: HudState): void => {
     const most = bodyIn(state.view);
     drawHealth(state.self.hp, most.hp);
+    drawLong(meterOf(state.self.hp, most.hp, PLAYER_MAX_HP).long);
     health.classList.toggle("stand", standsReady(state.view, state.self.slot));
     hud.classList.toggle("hurting", isLow(state.self.hp, most.hp));
     drawStamina(state.self, most.stamina);
+    drawPocket(state.view.pocket);
     drawTray(state);
   };
 }
@@ -393,7 +399,7 @@ export function createHud(options: Options) {
       const isSowing = state.tool === "seeds";
       const shown = tile !== null && self.hp > 0 && (isSowing || view.phase === "day") ? tile : null;
       const isPicking = pickCount.update(screenAt);
-      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
+      drawTileLine(shown === null ? null : tileLine(view.tiles, shown, isSowing ? state.crop : null, goldenOf(state.crop, view) > 0), shown === null ? null : screenAt(tileCenter(shown)), shown, isSowing);
       // A lesson waits while the pick count floats over the player, or one covers the other.
       teacher.update({ view, self, tool: state.tool, screenAt, isBusy: isBusy || isPicking }, self.sprinting && (self.input.x !== 0 || self.input.z !== 0));
       drawBottom(state);

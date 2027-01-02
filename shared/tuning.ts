@@ -315,14 +315,33 @@ export const PUFFBALL = {
 export const FINDS = {
   least: 2,
   most: 3,
-  /** Health a player gets back from eating mushrooms. */
-  heal: 25,
+  /**
+   * Health a player gets back from eating mushrooms. Any more than 10 and one in the pocket outlives a second lunge: with one each an average
+   * pair went down on 12% of nights around round 30 (25% without), at 15 as at 25. At 10 it is 21%.
+   */
+  heal: 10,
   /** Seeds in a lost crate, of one kind of crop. */
   crateSeeds: 4,
   /** How close a player must be to take one, in meters. */
   reach: 1.4,
   /** Mushrooms grow this close inside the fence, in meters. */
   fenceGap: 1.2,
+} as const;
+/** Mushrooms taken along instead of eaten, and thrown to the partner. What one heals is FINDS.heal, wherever it is eaten. */
+export const MUSHROOMS = {
+  /** Most one player carries. */
+  most: 2,
+  /** How far a throw goes, in meters. It comes down where the player points if that is nearer, but never closer than `least`, at the thrower's own feet. */
+  meters: 4,
+  least: 1.5,
+  /** Where it cannot come down there, it comes down this much shorter, and again, in meters. */
+  shorter: 0.25,
+  /** Seconds it is in the air, when nobody can have it yet. */
+  seconds: 0.5,
+  /** How close a player's middle must come to a thrown one to have it, in meters. */
+  reach: 0.9,
+  /** Seconds after a throw in which whoever threw it does not pick it up again. */
+  notBackFor: 2,
 } as const;
 
 // --- Cooking ---
@@ -735,13 +754,20 @@ export const BOLT_THROWER = {
 // --- Stagger and finishing blows ---
 export const POISE = {
   /** Poise of each kind when untouched. 0 never staggers. */
-  most: { slug: 12, crow: 0, beetle: 45, spitter: 16 },
+  most: { slug: 12, crow: 0, beetle: 45, spitter: 16, mole: 16, harvester: 12 },
   /** Seconds without a hit before poise comes back in full. */
   back: 1.5,
   /** Seconds a staggered enemy stands still. */
   stagger: 1.8,
   /** Damage a staggered enemy takes, as a multiple. */
   staggeredDamage: 1.5,
+} as const;
+/** A second, different weapon on the same pest: that hit takes more poise. Never more damage. */
+export const CROSSFIRE = {
+  /** Seconds after one weapon's hit within which another weapon's counts. */
+  seconds: 1,
+  /** Poise the second weapon's hit takes, as a multiple. */
+  poise: 2,
 } as const;
 /** Damage on a weak point, as a multiple. */
 export const WEAK_DAMAGE = 2;
@@ -1064,6 +1090,9 @@ export const TARGETS = {
   shy: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
   beetle: { player: 0.6, crop: 0, wall: 1, turret: 1.2, shot: 0.3 },
   spitter: { player: 1, crop: 0, wall: 0, turret: 0.5, shot: 0.6 },
+  mole: { player: 0, crop: 1, wall: 0.4, turret: 0.6, shot: 0 },
+  harvester: { player: 0, crop: 1, wall: 0, turret: 0, shot: 0 },
+  bloated: { player: 1, crop: 0, wall: 1, turret: 0, shot: 0 },
 } as const;
 /** Meters at which a target is worth half as much. */
 export const TARGET_FALLOFF = 6;
@@ -1085,7 +1114,99 @@ export const SQUADS_PER_WAVE: readonly (readonly [number, number])[] = [
   [2, 3],
 ];
 /** Each squad stands in for this many loose slugs, so a night's size stays bound to its crops. */
-export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4 } as const;
+export const SQUAD_WORTH = { ram: 5, crossfire: 5, heist: 2, bait: 6, screen: 4, tunnel: 8, snatch: 5 } as const;
+// --- Pests with a point (phase 8) ---
+/** Health and size, in meters, of the pests of phase 8. A harvester pest with a gold sack is the same body. */
+export const MOLE = {
+  hp: 50,
+  radius: 0.55,
+  /** Meters per second under ground, as a mound. */
+  speed: 1.5,
+  /** Meters from its target's middle at which it comes up: between two rows of soil. */
+  beside: 0.7,
+  /** Seconds it takes to break through the ground. */
+  riseSeconds: 0.4,
+  /** Seconds it sits there blinking before it bites: its weak point, and the time to stop it. */
+  blinkSeconds: 1.2,
+  /** Seconds it chews after the bite, and seconds it takes to go under again. */
+  biteSeconds: 0.35,
+  diveSeconds: 0.4,
+  /** Seconds it lies beside its hole after a bolt or a burst knocked it out, or once a stagger is over. */
+  hurtSeconds: 0.8,
+  /** Bites before it leaves for good. */
+  bites: 3,
+  /** Health a bite takes off a wall. A turret stands stopped for SPITTER.jamSeconds instead, as from anything else. */
+  wallDamage: 30,
+  /** Its next target is at least this many meters off, while there is one, so its mound is seen on the way. */
+  nextMeters: 4,
+  /** E pushes a mound up within this many meters of the player: standing on it. */
+  stompReach: 1.1,
+} as const;
+export const HARVESTER = {
+  hp: 35,
+  radius: 0.5,
+  /** Meters per second, in and out: quicker than walking, slower than sprinting. With all the land a gold sack crosses in about 12 s. */
+  speed: 5,
+  /** Seconds it pulls at a crop before it is off with it. */
+  takeSeconds: 2,
+} as const;
+/** The chance that a harvester pest killed before it is gone leaves a golden seed. */
+export const GOLDEN_SEED_CHANCE = 0.1;
+/** Pieces a gold sack holds, of the material the farm has least of. */
+export const SACK_MATERIALS = 2;
+/** The bloated slug; its size is a slug's. */
+export const BLOATED = {
+  hp: 20,
+  /** Meters to a player, or to the side of a wall, at which it stops and swells. */
+  reach: 1.5,
+  /** Seconds it swells before it bursts. */
+  swellSeconds: 1.2,
+  /** Meters its burst reaches, as its ring shows. */
+  radius: 2,
+  /** Health its burst takes from a player, from a wall and from any other pest. Shot, it hurts only pests. */
+  playerDamage: 25,
+  // All of a plain wall: at the plan's 40 a pair that let it come lost nothing by it, and now it does (0.35 crops and 9 health a night).
+  wallDamage: 100,
+  pestDamage: 25,
+} as const;
+/**
+ * The pests that come by themselves. `worth`: how many loose slugs each stands in for, so a night never grows. `eats`: crops it can
+ * cost at most. `perNight`: the most of them on a night, dig nights aside. On its first day each comes alone, as a lesson.
+ */
+export const LONERS = {
+  mole: { fromDay: 9, worth: 3, eats: 3, perNight: 2 },
+  // One slug, not the plan's two: it hurts nobody and costs one crop, so with two a night with it was gentler than one without.
+  harvester: { fromDay: 18, worth: 1, eats: 1, perNight: 2 },
+  loaded: { fromDay: 26, worth: 1, eats: 0, perNight: 1 },
+  // One, not the plan's two, for the same reason: its burst serves the pair as often as it hurts them. From round 30, with two kinds a
+  // night, the average pair went down on 18% of nights with two and on 22% with one (dig nights aside), and on 28% before phase 8.
+  bloated: { fromDay: 28, worth: 1, eats: 0, perNight: 3 },
+} as const;
+/** The share of nights with a gold sack, once a harvester pest was beaten. */
+export const LOADED_SHARE = 1 / 3;
+/** The share of nights without a gold sack that bring none of them, so the same one does not come night after night. */
+export const QUIET_SHARE = 1 / 3;
+/** One kind of them a night, and two from this day on. */
+export const TWO_LONERS_FROM_DAY = 30;
+/** Most moles on the farm at once, like beetles. */
+export const MOST_MOLES = 2;
+/**
+ * A dig night can come from this day, once a mole was beaten: this share of it is moles, counted in slugs, and the rest slugs. `bold`: the
+ * share of all its slugs drawn to hunt the players. The moles stand in for shy ones first, so seven in ten of the slugs that come hunt. With
+ * it an average pair went down on 27% of them and lost 74 health, as on the other nights of rounds 22 to 27 (27%, 78); with none, 0% and 1.
+ */
+export const DIG_NIGHT = { fromDay: 22, moles: 0.5, bold: 0.4 } as const;
+/** What nights bring and the book shows: all of it. A test or a measurement plans a night without some of them by passing another list. */
+export const COMES: Readonly<Record<keyof typeof LONERS | "dig", boolean>> = {
+  mole: true,
+  dig: true,
+  harvester: true,
+  loaded: true,
+  bloated: true,
+};
+
+/** Seconds the harvester pests of a snatch stand in the trees while its slugs crawl ahead. */
+export const SNATCH_LATE = 8;
 /** Seconds the pack of a bait comes after its beetle. */
 export const BAIT_LATE = 4;
 
@@ -1175,8 +1296,8 @@ export const BEST_NEWS = { runFrom: 3 } as const;
 /** A pest's page in the book is finished at this many beaten, and this many of them with skill. */
 export const BOOK_PAGE = { beaten: 25, skilled: 1 } as const;
 /** The unlock table's pace: no `quietDays` farm days in a row without something new up to `lastDay`, and at most `floodMost` new things in any `floodDays`, counted for rows of `floodFromPhase` and later. */
-// The last day is the round the crow rattle is first sold, the latest thing the table lists.
-export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 18, floodFromPhase: 5 } as const;
+// The last day is the round the bloated slug first comes, the latest thing the table lists.
+export const UNLOCK_PACE = { quietDays: 6, floodDays: 3, floodMost: 2, lastDay: 28, floodFromPhase: 5 } as const;
 
 // --- Skills (phase 16) ---
 /**

@@ -1,6 +1,7 @@
+import { isUp } from "./moles";
 import { isSafe, rolledMeters, rollStage } from "./movement";
 import type { Body } from "./skills";
-import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Slot, type Struck, type World } from "./state";
+import { bodyOfSeat, distance, type Farm, type GameEvent, type Hazard, mapChanged, type Moment, type Player, type Point, type Seen, type Slot, type Struck, type World } from "./state";
 import { HIT, LAG, PERFECT, PLAYER_RADIUS, SKILLS, TICK_HZ } from "./tuning";
 
 /**
@@ -13,15 +14,17 @@ export function lagTicks({ lag }: Pick<Player, "lag">): number {
   return Math.min(LAG.most, Math.max(0, Math.ceil(lag - 1e-9)));
 }
 
-function placesOf({ slugs, crows, beetles, spitters }: Farm): Moment["enemies"] {
-  return [...slugs, ...crows, ...beetles, ...spitters].map(({ id, x, z }) => ({ id, x, z }));
+function placesOf({ slugs, crows, beetles, spitters, moles, harvesters }: Farm): Moment["enemies"] {
+  return [...slugs, ...crows, ...beetles, ...spitters, ...harvesters]
+    .map(({ id, x, z }): Seen => ({ id, x, z }))
+    .concat(moles.map((mole) => ({ id: mole.id, x: mole.x, z: mole.z, ...(!isUp(mole) && { under: true }) })));
 }
 
 /** Where `slot` sees each enemy right now. Enemies without a past are where they are. */
-export function enemiesSeenBy(world: World, slot: Slot | null): ReadonlyMap<number, Point> {
+export function enemiesSeenBy(world: World, slot: Slot | null): ReadonlyMap<number, Seen> {
   const player = world.players.find((each) => each.slot === slot);
   const moment = player && world.past?.[lagTicks(player)];
-  return new Map((moment?.enemies ?? placesOf(world.farm)).map(({ id, x, z }) => [id, { x, z }]));
+  return new Map((moment?.enemies ?? placesOf(world.farm)).map((each) => [each.id, each]));
 }
 
 /** Takes a measurement of how late a player sees things. `tick` is the step this message will be applied in. */
@@ -37,11 +40,13 @@ export function noteSeen(world: World, slot: Slot, seen: number | undefined, tic
   return players === world.players ? world : { ...world, players };
 }
 
+/** The way a blow travels: along its angle, or for a ring straight out from its middle. */
+const wayOf = (player: Point, hazard: Hazard): number => (hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : hazard.angle);
+
 /** A player hit by this, with `hp` left. */
 function hurt(player: Player, hazard: Hazard, hp: number, { thrown }: Body): Player {
   const side = Math.sign(Math.cos(hazard.angle) * (player.z - hazard.z) - Math.sin(hazard.angle) * (player.x - hazard.x)) || 1;
-  const along = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : hazard.angle;
-  const angle = hazard.outward ? Math.atan2(player.z - hazard.z, player.x - hazard.x) : along;
+  const angle = hazard.aside ? hazard.angle + (side * Math.PI) / 2 : wayOf(player, hazard);
   const meters = (hazard.throws ?? HIT.knock) * thrown;
   const knock = { x: Math.cos(angle) * meters, z: Math.sin(angle) * meters };
   const hurtPlayer = { ...player, hp, knock, safe: HIT.safeTicks };
@@ -90,7 +95,7 @@ export function hurtPlayers(world: World, hazards: readonly Hazard[]): World {
     if (stands) stood = [...stood, slot];
     const after = hurt(player, hazard, stands ? SKILLS.knacks.lastStand.hp : left, body);
     struck.push({ slot, by: hazard.by });
-    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: hazard.angle, ...(stands && { stood: true }), x, z });
+    events.push({ type: "hurt", slot, by: hazard.by, damage: hazard.damage, angle: wayOf(player, hazard), ...(stands && { stood: true }), x, z });
     if (after.hp === 0) events.push({ type: "downed", slot });
     return after;
   });

@@ -1,5 +1,5 @@
 import type { View } from "../../../shared/snapshot";
-import type { Beetle, GameEvent, Lob, Patch as Lying, Point, Spitter } from "../../../shared/state";
+import type { Beetle, EnemyKind, GameEvent, Harvester, Lob, Mole, Patch as Lying, Point, Spitter } from "../../../shared/state";
 import { BEETLE, IRONBACK, POISE, SPITTER } from "../../../shared/tuning";
 
 export type { Lob } from "../../../shared/state";
@@ -28,6 +28,19 @@ export interface SpitterState extends Enemy {
   readonly act: SpitterAct;
 }
 
+export interface MoleState extends Enemy {
+  readonly act: Mole["act"] | "staggered";
+  readonly goal: Mole["goal"];
+}
+
+/** Not drawn yet: harvester pests are in the frame, and nothing reads them. */
+export interface HarvesterState extends Enemy {
+  readonly act: Harvester["act"] | "staggered";
+  readonly loot: Harvester["loot"];
+  /** It carries a gold sack. */
+  readonly loaded?: boolean;
+}
+
 /** A patch on the ground that slows, as the rules have it, with how long it has lain. */
 export type Patch = Omit<Lying, "dries"> & { readonly since: number };
 
@@ -39,46 +52,55 @@ export function lying(patches: readonly Lying[], secondsLeft: number): readonly 
 export interface Phase2State {
   readonly beetles: readonly BeetleState[];
   readonly spitters: readonly SpitterState[];
+  readonly moles: readonly MoleState[];
+  readonly harvesters: readonly HarvesterState[];
   readonly globs: readonly Lob[];
   readonly clods: readonly Lob[];
   readonly patches: readonly Patch[];
 }
 
-export const NO_PHASE2: Phase2State = { beetles: [], spitters: [], globs: [], clods: [], patches: [] };
+export const NO_PHASE2: Phase2State = { beetles: [], spitters: [], moles: [], harvesters: [], globs: [], clods: [], patches: [] };
 
 /** A staggered enemy shows it, whatever the rules have it doing underneath. */
-function pictured<T extends Beetle | Spitter>(enemy: T, most: number, spot: Point) {
+function pictured<T extends Beetle | Spitter | Mole | Harvester>(enemy: T, most: number, spot: Point) {
   const staggered = (enemy.staggered ?? 0) > 0;
   return { ...enemy, ...spot, act: staggered ? ("staggered" as const) : enemy.act, since: staggered ? POISE.stagger - (enemy.staggered ?? 0) : enemy.since, poise: enemy.poise ?? most, maxPoise: most };
 }
 
 /** Beetles, spitters, what they throw and the puddles, as the pictures want them. `spotOf` is where each is drawn now. */
-export function phase2Of(view: Pick<View, "beetles" | "spitters" | "lobs" | "patches" | "secondsLeft">, spotOf: (enemy: Point & { readonly id: number }) => Point): Phase2State {
+export function phase2Of(view: Pick<View, "beetles" | "spitters" | "moles" | "harvesters" | "lobs" | "patches" | "secondsLeft">, spotOf: (enemy: Point & { readonly id: number }) => Point): Phase2State {
   return {
     beetles: view.beetles.map((beetle) => pictured(beetle, POISE.most.beetle, spotOf(beetle))),
     spitters: view.spitters.map((spitter) => pictured(spitter, POISE.most.spitter, spotOf(spitter))),
+    moles: view.moles.map((mole) => pictured(mole, POISE.most.mole, spotOf(mole))),
+    harvesters: view.harvesters.map((harvester) => pictured(harvester, POISE.most.harvester, spotOf(harvester))),
     globs: view.lobs.filter((lob) => lob.kind === "glob"),
     clods: view.lobs.filter((lob) => lob.kind === "clod"),
     patches: lying(view.patches, view.secondsLeft),
   };
 }
 
+/** The pests with a picture, a bar and effects of their own. The slug and the crow have theirs elsewhere. */
+export type Heavy = Extract<EnemyKind, "beetle" | "spitter" | "mole">;
+export const isHeavy = (enemy: EnemyKind): enemy is Heavy => enemy === "beetle" || enemy === "spitter" || enemy === "mole";
+
 /** What happened, as far as the pictures care. `weak` is a hit on a weak point, `armored` one that did nothing, `through` one that armor did not stop. */
 export type Phase2Event =
-  | ({ readonly type: "struck"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean; readonly through: boolean } & Point)
-  | ({ readonly type: "felled"; readonly enemy: "beetle" | "spitter"; readonly id: number; readonly angle: number; readonly finished: boolean; readonly to?: Point } & Point)
-  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" }>;
+  | ({ readonly type: "struck"; readonly enemy: Heavy; readonly id: number; readonly damage: number; readonly angle: number; readonly weak: boolean; readonly armored: boolean; readonly through: boolean } & Point)
+  | ({ readonly type: "felled"; readonly enemy: Heavy; readonly id: number; readonly angle: number; readonly finished: boolean; readonly to?: Point } & Point)
+  | Extract<GameEvent, { type: "finish" | "perfectDodge" | "ricochet" | "splashed" | "slammed" | "crashed" | "surfaced" | "gnawed" | "burrowed" }>;
 
 /**
- * The picture's own event for a game event, if it has one. A beetle or spitter dies by a finishing blow when the
+ * The picture's own event for a game event, if it has one. A beetle, a spitter or a mole dies by a finishing blow when the
  * `finish` came first in the same batch, so `finishing` remembers those ids.
  */
 export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2Event | null {
   switch (event.type) {
     case "hit":
     case "killed": {
-      if (event.enemy !== "beetle" && event.enemy !== "spitter") return null;
-      const { enemy, id, angle, x, z } = event;
+      const { enemy } = event;
+      if (!isHeavy(enemy)) return null;
+      const { id, angle, x, z } = event;
       // Any blow ends the boot's claim: a beetle it left standing dies later like any other.
       const finished = finishing.delete(id);
       if (event.type === "hit") return { type: "struck", enemy, id, angle, x, z, damage: event.damage, weak: event.weak, armored: event.armored, through: event.through === true };
@@ -92,6 +114,9 @@ export function phase2EventOf(event: GameEvent, finishing: Set<number>): Phase2E
     case "splashed":
     case "slammed":
     case "crashed":
+    case "surfaced":
+    case "gnawed":
+    case "burrowed":
       return event;
     default:
       return null;

@@ -199,6 +199,15 @@ describe("without a connection", () => {
       expect(client.view()?.skills).toEqual([EMPTY_TREE, EMPTY_TREE]);
     });
 
+    test("a server from before phase 8 sends no moles or harvester pests, and the farm still draws and moves on with none", () => {
+      const { moles: _moles, harvesters: _harvesters, ...old } = view(morning);
+      const client = enter(0, old as ReturnType<typeof view>);
+
+      sockets[0]?.hear({ type: "snapshot", tick: 2, moved: [], aged: 0.05 });
+
+      expect(client.view()).toMatchObject({ moles: [], harvesters: [] });
+    });
+
     test("once that server is the new one, joining again brings the trees", () => {
       const { skills: _, ...old } = view(morning);
       const client = enter(0, old as ReturnType<typeof view>);

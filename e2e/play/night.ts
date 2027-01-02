@@ -1,11 +1,12 @@
 // What the player does at dusk and at night: walls at the ways in, then the most urgent enemy.
 import type { View } from "../../shared/snapshot";
 import { isInside } from "../../shared/movement";
+import { isUp } from "../../shared/moles";
 import { distance, type EnemyKind, type MoveInput, nearest, type Player, type Point, type Weapon } from "../../shared/state";
 import { solidsOf } from "../../shared/structures";
 import { ammoFor, flightDistance, gunOf } from "../../shared/weapons";
 import { clampToOpen, entranceById, isBuildableGround, isOpen, squareAt, squareCenter, type EntranceId } from "../../shared/world";
-import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
+import { BEETLE, BUILD_CLEARANCE, BUILD_REACH, FINISH, PLAYER_RADIUS, MOLE, REVIVE_REACH, REVIVE_SECONDS, SLUG, WOBBLER } from "../../shared/tuning";
 import { type Attack, wayOutOf } from "./danger";
 import type { Job } from "./day";
 
@@ -13,6 +14,8 @@ import type { Job } from "./day";
 const INSIDE = 3.5;
 /** Walls put at one way in. */
 const WALLS_PER_WAY = 3;
+/** A mound on the farm this close is worth walking to, for the boot, in meters. */
+const MOUND_NEAR = 5;
 /** Enemies this close together are a crowd for the mortar, in meters. */
 const CROWD = 2.5;
 const KEEP_OUT = 0.6;
@@ -32,6 +35,7 @@ interface Enemy extends Point {
   readonly act: string;
   readonly foe: number | null;
   readonly staggered?: number;
+  readonly bloated?: boolean;
 }
 
 const INWARD: Readonly<Record<string, Point>> = { west: { x: 1, z: 0 }, east: { x: -1, z: 0 }, north: { x: 0, z: 1 }, south: { x: 0, z: -1 } };
@@ -79,21 +83,29 @@ function enemiesOf(view: View): readonly Enemy[] {
     ...view.crows.filter(({ full, loot }) => !full || loot !== null).map((each) => ({ ...each, kind: "crow" as const, foe: null })),
     ...view.beetles.map((each) => ({ ...each, kind: "beetle" as const })),
     ...view.spitters.map((each) => ({ ...each, kind: "spitter" as const })),
+    ...view.moles.filter(isUp).map((each) => ({ ...each, kind: "mole" as const, foe: null })),
+    ...view.harvesters.map((each) => ({ ...each, kind: "harvester" as const, foe: null })),
   ];
 }
 
 /** The same enemy in a newer view, or undefined once it is gone. */
 function find(view: View, enemy: Enemy): Point | undefined {
-  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters }[enemy.kind];
+  const list = { slug: view.slugs, crow: view.crows, beetle: view.beetles, spitter: view.spitters, mole: view.moles, harvester: view.harvesters }[enemy.kind];
   return list.find(({ id }) => id === enemy.id);
 }
 
 /** Acts that make an enemy the one to shoot now: eating or stealing, or lying open to double damage. */
-const PRESSING: Readonly<Record<string, number>> = { eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3 };
+const PRESSING: Readonly<Record<string, number>> = { take: 4.5, eat: 4, carry: 4, peck: 3.5, dive: 3, mark: 3, flipped: 4, open: 3.5, swell: 3, rise: 3.5, blink: 4, bite: 3 };
+
+/** What a harvester pest on the run counts for: hardly less than a thief at its crop, since it is gone within seconds. */
+const RUNNER = 3.8;
+
+/** A bloated slug is shot before it is near, like a spitter. */
+const SHOT_EARLY = 2.8;
 
 /** Bigger is sooner: what is eating, stealing or lying open now, then spitters, then what goes for a player; nearer first. */
 function urgency(enemy: Enemy, me: Player, partner: Player | undefined): number {
-  const base = PRESSING[enemy.act] ?? (enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
+  const base = PRESSING[enemy.act] ?? (enemy.bloated ? SHOT_EARLY : undefined) ?? (enemy.kind === "harvester" ? RUNNER : enemy.kind === "spitter" ? 2.8 : enemy.foe === partner?.slot ? 3 : enemy.foe === me.slot ? 2.5 : 1);
   return base / (1 + distance(enemy, me) / 12);
 }
 
@@ -156,6 +168,8 @@ export function nightJob(view: View, me: Player, partner: Player | undefined): J
   const all = enemiesOf(view);
   const staggered = nearest(me, all.filter((each) => (each.staggered ?? 0) > 0.3 && distance(each, me) < 6));
   if (staggered) return { key: `finish ${staggered.id}`, to: staggered, near: FINISH.reach - 0.5, act: (hands) => hands.key("KeyE", 80) };
+  const mound = nearest(me, view.moles.filter((mole) => !isUp(mole) && isOpen(mole, view.land) && distance(mole, me) < MOUND_NEAR));
+  if (mound) return { key: `stomp ${mound.id}`, to: mound, near: MOLE.stompReach - 0.5, act: (hands) => hands.key("KeyE", 80) };
   const swung = swungAt(view, all, me);
   const target = swung ?? [...all].sort((a, b) => urgency(b, me, partner) - urgency(a, me, partner))[0];
   if (!target) return null;

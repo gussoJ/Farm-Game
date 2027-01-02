@@ -10,6 +10,8 @@ const away = { x: 11, z: -11 };
 const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1, watered: false };
 const planted = (count: number): Farm["tiles"] => bareFarm().tiles.map((tile, index) => (index < count ? growing : tile));
 const farmOn = (day: number, crops = 24, changes: Partial<Farm> = {}): Farm => ({ ...bareFarm(), day, tiles: planted(crops), ...changes });
+/** Nights without the pests of phase 8, which stand in for some of the slugs counted here; loners.test.ts weighs the nights that have them. */
+const ALONE = { mole: false, dig: false, harvester: false, loaded: false, bloated: false };
 const enemiesOf = (night: Night) => eatersOf(night);
 
 /** Every tick of the next `seconds`, with players who never go down, so the night runs its course. */
@@ -53,8 +55,8 @@ describe("a night's plan", () => {
     expect(spawnSlugs(farmOn(6, 24, { tonight: { kind: "pincer", waves: [], next: 0, countdown: 0 } }), { from: ["west", "east"], slugs: ["bold", "bold"] }).slugs.map((slug) => slug.temper)).toEqual(["bold", "greedy"]);
   });
 
-  /** Nights of `day` on thirty farms whose slugs' tempers are drawn: a swarm and a siege only go for the crops. */
-  const drawn = (day: number) => Array.from({ length: 30 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }))[0]).filter((night) => night.kind !== "swarm" && night.kind !== "siege");
+  /** Nights of `day` on many farms whose slugs' tempers are drawn: a swarm and a siege only go for the crops. */
+  const drawn = (day: number) => Array.from({ length: 300 }, (_, seed) => planNight(farmOn(day, 34, { random: seed + 1 }), ALONE)[0]).filter((night) => night.kind !== "swarm" && night.kind !== "siege");
   const mean = (list: readonly number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
   /** Bold slugs in the last wave of a night of `day`, on average. */
   const lastBold = (day: number) =>
@@ -113,7 +115,8 @@ describe("a night's plan", () => {
         const [tonight] = planNight(farmOn(day, crops, { tech: turrets, random: day }));
         expect(enemiesOf(tonight)).toBeLessThanOrEqual(Math.max(2, crops * NIGHT_MOST_PER_CROP));
         const usual = enemiesTonight({ day, tech: turrets, second: bareFarm().second }, crops);
-        if (day > 1 && tonight.kind !== "swarm" && tonight.kind !== "hunt" && tonight.kind !== "pincer") expect(enemiesOf(tonight)).toBe(usual.slugs + usual.crows);
+        const [plain] = planNight(farmOn(day, crops, { tech: turrets, random: day }), ALONE);
+        if (day > 1 && tonight.kind !== "swarm" && tonight.kind !== "hunt" && tonight.kind !== "pincer") expect(enemiesOf(plain)).toBe(usual.slugs + usual.crows);
         if (tonight.kind === "hunt" || tonight.kind === "pincer") expect(enemiesOf(tonight)).toBeLessThanOrEqual(usual.slugs + usual.crows);
       }
     }

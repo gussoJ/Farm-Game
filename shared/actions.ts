@@ -9,6 +9,7 @@ import { sowThorn } from "./plants";
 import { type KitchenUse, kitchenUse, useKitchen } from "./kitchen";
 import { cleanLook } from "./looks";
 import { arrive, rollDirection } from "./movement";
+import { eatCarried, isHungry, toss } from "./mushrooms";
 import { ping } from "./pings";
 import { rollDrops } from "./rare";
 import { bodyIn } from "./skills";
@@ -44,7 +45,9 @@ import { type SkillsMessage, takeSkills, treeOf } from "./spending";
 import { buyBlueprint, buyGear, canRefillHere, choose, CRAFTED, fit, gainMaterial, makeGadget, wear } from "./workshop";
 import { FINISH, PLAYER_SLOTS, POUR_TILES, SHOT_BUFFER, REVIVE_REACH, SKILLS, TICK_HZ, TIMING } from "./tuning";
 import { AMMO, ammoFor, fireSprung, gunOf, handOver, isWeapon } from "./weapons";
-import { finishable, finishOff, fling } from "./hits";
+import { finishable, finishOff, fling, pop, pushUp } from "./hits";
+import { moundUnder } from "./moles";
+import { enemiesSeenBy } from "./past";
 
 
 /** The server tick whose enemies the player was looking at when they acted. The server measures their lag from it. */
@@ -71,6 +74,8 @@ export type Action =
   /** Does whatever fits where the player stands. `dish` is the recipe picked for the cutting board. */
   | { readonly type: "interact"; readonly down: boolean; readonly tile: number | null; readonly dish: DishId | null }
   | { readonly type: "craft"; readonly recipe: Recipe }
+  /** Throws a mushroom from the pocket along `angle`, toward a spot `distance` meters away. */
+  | { readonly type: "toss"; readonly angle: number; readonly distance: number }
   | { readonly type: "place"; readonly item: Buildable; readonly square: number }
   | { readonly type: "pickUp"; readonly square: number }
   | ({ readonly type: "ping" } & Point)
@@ -94,14 +99,16 @@ export type Action =
   | { readonly type: "look"; readonly look?: unknown };
 
 /** Actions that count as work, so they need both players, daylight or night, and someone standing. */
-type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" }>;
+type Work = Extract<Action, { type: "use" | "sowThorn" | "shoot" | "spring" | "interact" | "craft" | "choose" | "makeGadget" | "place" | "pickUp" | "toss" }>;
 
 export type Interaction =
   | KitchenUse
-  | { readonly kind: "revive" | "refill" | "bell" }
+  | { readonly kind: "revive" | "refill" | "bell" | "eat" }
   | FarmInteraction
   | { readonly kind: "repair"; readonly wall: number }
-  | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number };
+  | { readonly kind: "finish"; readonly enemy: EnemyKind; readonly id: number }
+  /** The boot on a mound: up comes the mole. */
+  | { readonly kind: "stomp"; readonly id: number };
 
 function changePlayer(world: World, player: Player, change: Partial<Player>, ...events: GameEvent[]): World {
   const players = world.players.map((each) => (each.slot === player.slot ? { ...each, ...change } : each));
@@ -128,14 +135,17 @@ function water(world: World, player: Player, index: number): World {
   return changePlayer({ ...world, farm }, player, { water: player.water - 1 }, ...events);
 }
 
-/** What the interact key would do here. A finishing blow comes first, then helping a partner. */
+/** What the interact key would do here. A finishing blow comes first, then helping a partner, and eating before farm work. */
 export function interactionFor(world: World, player: Player, tile: number | null, dish: DishId | null): Interaction | null {
   const target = player.hp > 0 ? finishable(world.farm, player) : null;
   if (target) return { kind: "finish", ...target };
   const partner = world.players.find((each) => each.slot !== player.slot);
   if (partner?.hp === 0 && distance(player, partner) <= REVIVE_REACH) return { kind: "revive" };
+  const mound = player.hp > 0 ? moundUnder(world.farm, enemiesSeenBy(world, player.slot), player) : undefined;
+  if (mound) return { kind: "stomp", id: mound.id };
   const use = kitchenUse(world, player, dish);
   if (use || player.carrying || player.chopping) return use;
+  if (isHungry(world.farm, player)) return { kind: "eat" };
   if (player.water < canSize(world.farm) && canRefillHere(world.farm, player)) return { kind: "refill" };
   if (canRing(world, player)) return { kind: "bell" };
   const farming = farmInteraction(world, player, tile);
@@ -151,13 +161,17 @@ export function finish(world: World, player: Player, enemy: EnemyKind, id: numbe
   const angle = Math.atan2(at.z - player.z, at.x - player.x);
   const body = bodyIn(world.farm);
   const flung = body.build.hybrids.includes("brawler") ? fling(left, id, at, angle, slot) : null;
-  const farm = flung?.farm ?? left;
+  const landed = flung?.farm ?? left;
+  // A bloated slug bursts where the boot sends it, and hurts only pests.
+  const bloated = world.farm.slugs.find((each) => each.id === id && each.bloated);
+  const popped = bloated ? pop(landed, bloated, flung?.to ?? at, slot) : { farm: landed, events: [] };
+  const { farm } = popped;
   const owned = CRAFTED.filter((weapon) => farm.weapons[weapon] > 0);
   const byproducts = owned.reduce((stock, weapon) => ({ ...stock, [AMMO[weapon]]: stock[AMMO[weapon]] + FINISH.ammo }), farm.byproducts);
   const marks = { poise: 0, weak: false, armored: false };
   // A beetle with more health than the boot takes gets up again, and the book counts what this says.
   const blow = farm.beetles.some((each) => each.id === id) ? "hit" : "killed";
-  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? [])];
+  const said: GameEvent[] = [{ type: "finish", slot, enemy, id, ...at }, { type: blow, enemy, id, slot, damage, angle, ...marks, ...at, ...(flung && { to: flung.to }) }, ...events, ...(flung?.events ?? []), ...popped.events];
   const change = {
     hp: Math.min(body.hp, player.hp + FINISH.hp),
     stamina: Math.min(body.stamina, player.stamina + body.kickStamina),
@@ -165,6 +179,13 @@ export function finish(world: World, player: Player, enemy: EnemyKind, id: numbe
   };
   const gained = gainMaterial({ ...farm, byproducts }, enemy, at, slot);
   return changePlayer({ ...world, farm: gained.farm }, player, change, ...said, gained.event);
+}
+
+function stomp(world: World, { slot }: Player, id: number): World {
+  const mole = world.farm.moles.find((each) => each.id === id);
+  if (!mole) return world;
+  const { farm, events } = pushUp(world.farm, mole, slot);
+  return { ...world, farm, events: [...world.events, ...events] };
 }
 
 function interact(world: World, player: Player, tile: number | null, dish: DishId | null): World {
@@ -177,6 +198,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
       return changePlayer(world, player, { water: canSize(world.farm) }, { type: "refilled", slot: player.slot });
     case "bell":
       return world.farm.bell ? world : { ...world, farm: { ...world.farm, bell: { slot: player.slot, seconds: 0 } } };
+    case "eat":
+      return eatCarried(world, player);
     case "harvest":
     case "compost":
     case "uproot":
@@ -187,6 +210,8 @@ function interact(world: World, player: Player, tile: number | null, dish: DishI
     case "finish":
       // The key kills between two ticks, so what dies by it rolls here. A kick by Sweep is rolled for with the rest of its tick.
       return rollDrops(finish(world, player, interaction.enemy, interaction.id), world.events.length);
+    case "stomp":
+      return stomp(world, player, interaction.id);
     case "repair":
       // Already mending it: pressing again must not start over.
       if (player.repairing?.wall === interaction.wall) return world;
@@ -233,6 +258,8 @@ function work(world: World, player: Player, action: Work): World {
       return place(world, player, action.item, action.square);
     case "pickUp":
       return pickUp(world, player, action.square);
+    case "toss":
+      return toss(world, player, action);
   }
 }
 

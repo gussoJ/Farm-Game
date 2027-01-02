@@ -2,6 +2,7 @@ import { orderFor, sendVanOff, vanIsHere, welcomeVan } from "./economy";
 import { countOf, planNight, waysOf } from "./nights";
 import { nextRandom } from "./random";
 import { placeFinds } from "./finds";
+import { isThrown } from "./mushrooms";
 import { dawnLand } from "./land";
 import { specialFor } from "./orders";
 import { growThorns } from "./plants";
@@ -80,11 +81,23 @@ function trample(farm: Farm, count: number): Farm {
   return trample({ ...farm, random, tiles, report }, count - 1);
 }
 
+/** Once a night is decided, what its thieves still carry is gone with them and counts as eaten. */
+export function loseLoot(farm: Farm): Farm {
+  const carried = [...farm.crows, ...farm.harvesters].filter(({ loot }) => loot).length;
+  if (carried === 0) return farm;
+  return {
+    ...farm,
+    report: { ...farm.report, eaten: farm.report.eaten + carried },
+    crows: farm.crows.map((crow) => ({ ...crow, loot: null })),
+    harvesters: farm.harvesters.map((harvester) => ({ ...harvester, loot: null })),
+  };
+}
+
 /** Dawn. The farm is never lost: a bad night only costs crops. */
 export function endNight(night: World, cropsTrampled: number): World {
   const world = shareOutDrops(night);
   const planted = world.farm.tiles.filter((tile) => tile.crop).length;
-  const farm = trample(world.farm, Math.min(cropsTrampled, Math.floor(planted / 2)));
+  const farm = trample(loseLoot(world.farm), Math.min(cropsTrampled, Math.floor(planted / 2)));
   const [order, ordered] = orderFor(farm.day + 1, farm.random, farm.land);
   const dawn = dawnTiles({ tiles: farm.tiles, random: ordered, fitted: farm.fitted });
   const { tiles, compost } = dawnLand({ ...farm, tiles: dawn.tiles });
@@ -109,6 +122,8 @@ export function endNight(night: World, cropsTrampled: number): World {
       patches: [],
       beetles: [],
       spitters: [],
+      moles: [],
+      harvesters: [],
       lobs: [],
       // Kept so the next night can be of another kind, but marked as over.
       tonight: farm.tonight && { ...farm.tonight, next: farm.tonight.waves.length },
@@ -140,7 +155,7 @@ function endDay(world: World): World {
   const announced = { type: "nightKind", kind: tonight.kind, from: waysOf(tonight), ...(tonight.elite && { elite: tonight.elite }) } as const;
   return {
     ...settled,
-    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: [], tonight, random },
+    farm: { ...settled.farm, phase: "dusk", secondsLeft: DUSK_SECONDS, stoves: COLD_STOVES, crate: NO_DISHES, crateBonus: 0, finds: settled.farm.finds.filter(isThrown), tonight, random },
     players: settled.players.map((player) => ({ ...player, carrying: null, chopping: null, ready: false })),
     events: [...settled.events, announced],
   };
@@ -158,8 +173,8 @@ function startNight(world: World): World {
 }
 
 /** Every enemy has come, and is dead or gone. */
-function isNightOver({ phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome }: Farm): boolean {
-  return phase === "night" && slugs.length + crows.length + beetles.length + spitters.length + slugsToCome + crowsToCome === 0;
+function isNightOver({ phase, slugs, crows, beetles, spitters, moles, harvesters, slugsToCome, crowsToCome }: Farm): boolean {
+  return phase === "night" && slugs.length + crows.length + beetles.length + spitters.length + moles.length + harvesters.length + slugsToCome + crowsToCome === 0;
 }
 
 export function stepClock(world: World, seconds: number): World {

@@ -71,6 +71,14 @@ describe("the bot", () => {
     expect(thinkIn(world({ seeds: NO_SEEDS, byproducts: plenty, compost: 0 }))).toMatchObject({ kind: "go", to: COMPOST_HEAP });
   });
 
+  test("leaves mushrooms it has no room for, and eats one it carries once hurt enough", () => {
+    const mushrooms = { id: 1, kind: "mushrooms" as const, crop: "carrot" as const, x: partnerAt.x + 2, z: partnerAt.z };
+    expect(thinkIn(world({ seeds: NO_SEEDS, finds: [mushrooms] }))).toMatchObject({ kind: "go", to: { x: mushrooms.x } });
+    expect(thinkIn(world({ seeds: NO_SEEDS, finds: [mushrooms], pocket: 2 }))).not.toMatchObject({ to: { x: mushrooms.x } });
+    const hurt = world({ ...QUIET_NIGHT, pocket: 1 }, { hp: 50 });
+    expect(thinkIn(hurt)).toMatchObject({ kind: "go", to: botAt, then: { type: "interact", down: true } });
+  });
+
   test("keeps 40 of each byproduct a crafted weapon shoots, and none for the Seed Shooter", () => {
     const withCrossbow = (carrot: number) => world({ seeds: NO_SEEDS, byproducts: { carrot, tomato: 0, pumpkin: 0, mushroom: 0 }, weapons: { crossbow: 1, mortar: 0, blunderbuss: 0 } });
     expect(thinkIn(withCrossbow(42))).toEqual({ kind: "wait" });
@@ -89,6 +97,12 @@ describe("the bot", () => {
     const night = (full: boolean) => world({ ...QUIET_NIGHT, slugs: [aSlug({ x: botAt.x + 4, z: botAt.z, full })] });
     expect(thinkIn(night(false))).toMatchObject({ kind: "shoot", at: { x: botAt.x + 4 } });
     expect(thinkIn(night(true)).kind).not.toBe("shoot");
+  });
+
+  test("steps away from a bloated slug that swells beside it, whichever way that faces", () => {
+    const swelling = world({ ...QUIET_NIGHT, slugs: [aSlug({ x: botAt.x - 1.5, z: botAt.z, act: "windup", angle: Math.PI, bloated: true })] });
+
+    expect(JSON.stringify(thinkIn(swelling))).toContain('"x":1,"z":0');
   });
 
   test("steps sideways out of a slug's lunge lane, and now and then rolls", () => {

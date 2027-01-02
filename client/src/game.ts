@@ -6,7 +6,7 @@ import { reviveTime } from "../../shared/combat";
 import { isCalm, isSafe, isSprinting, puddlesOf, rollStage, shoved, walkingSpeed } from "../../shared/movement";
 import { bodyIn } from "../../shared/skills";
 import { inStock, solidsOf } from "../../shared/structures";
-import { CROW, INTERPOLATION_TICKS, SLUG, SPITTER } from "../../shared/tuning";
+import { CROW, HARVESTER, INTERPOLATION_TICKS, MOLE, SLUG, SPITTER } from "../../shared/tuning";
 import { flightDistance, gunOf, isSprung, isWeapon, recoil, shotEvents } from "../../shared/weapons";
 import { fittedTo } from "../../shared/workshop";
 import type { GameAudio } from "./audio/audio";
@@ -23,7 +23,10 @@ import { createWalker, type Walker } from "./net/walker";
 import { createPain } from "./scene/effects/feel";
 import { phase2EventOf, phase2Of } from "./scene/phase2";
 import { beetleRadius } from "../../shared/beetles";
-import type { Actor, EventSource, GameScene } from "./scene/scene";
+import { isUp } from "../../shared/moles";
+import { hasRoom } from "../../shared/mushrooms";
+import type { Actor, EventSource } from "./scene/frame";
+import type { GameScene } from "./scene/scene";
 import { vanTimes } from "./scene/van";
 import { isBuildable } from "./toolbelt";
 import { createDebugOverlay } from "./ui/debugOverlay";
@@ -281,7 +284,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
     if (partner) partnerTrack.push(view.tick, partner);
     else partnerTrack = createTrack();
     const tracked = new Map<number, Track>();
-    for (const { id, x, z, angle } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters]) {
+    for (const { id, x, z, angle } of [...view.slugs, ...view.crows, ...view.beetles, ...view.spitters, ...view.moles, ...view.harvesters]) {
       const track = enemyTracks.get(id) ?? createTrack();
       track.push(view.tick, { x, z, angle });
       tracked.set(id, track);
@@ -419,6 +422,8 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       ...view.crows.filter((crow) => crow.height < CROW.reachHeight).map((crow) => ({ ...spotOf(crow), id: crow.id, radius: CROW.radius })),
       ...view.beetles.map((beetle) => ({ ...spotOf(beetle), id: beetle.id, radius: beetleRadius(beetle) })),
       ...view.spitters.map((spitter) => ({ ...spotOf(spitter), id: spitter.id, radius: SPITTER.radius })),
+      ...view.moles.filter(isUp).map((mole) => ({ ...spotOf(mole), id: mole.id, radius: MOLE.radius })),
+      ...view.harvesters.map((harvester) => ({ ...spotOf(harvester), id: harvester.id, radius: HARVESTER.radius })),
     ];
     const impacts = ownShots.frame(now, drawnEnemies);
     audio.listenAt({ ...at, downed: self.hp === 0, sprinting: self.sprinting, stamina: self.stamina, isLow: isLow(self.hp, body.hp), extra: extraOf(look) }, partnerPose ?? null);
@@ -454,6 +459,7 @@ export function startGame({ code, identity, create, scene, audio, canvas, withBo
       phase2: phase2Of(view, spotOf),
       thorns: view.thorns,
       finds: view.finds,
+      hasRoom: self.hp > 0 && hasRoom(view),
       compost: view.compost,
       van: vanTimes(view),
       stoves: view.stoves,

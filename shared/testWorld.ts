@@ -1,7 +1,7 @@
 import { stepWorld } from "./simulation";
 import { type Branch, BRANCHES, EMPTY_TREE, KNACKS, type RankId, RANKS, type Tree } from "./skills";
-import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, newFarm, newPlayer, type Player, type Slot, type Slug, type Structure, type World } from "./state";
-import { BEETLE, CROW, DAY_SECONDS, SPITTER, NIGHT_SECONDS, SKILLS, SLUG, TICK_HZ, WALL } from "./tuning";
+import { type Beetle, type Crow, EMPTY_TILE, type Spitter, type Farm, type Mole, newFarm, newPlayer, type Player, type Slot, type Slug, type Structure, type World } from "./state";
+import { BEETLE, CROW, DAY_SECONDS, MOLE, SPITTER, NIGHT_SECONDS, SKILLS, SLUG, TICK_HZ, WALL } from "./tuning";
 
 /** A farm with nothing planted and nothing lying about, so tests only meet the crops and finds they put there. */
 export function bareFarm(): Farm {
@@ -88,6 +88,10 @@ export function aBeetle(changes: Partial<Beetle> = {}): Beetle {
 
 export function aSpitter(changes: Partial<Spitter> = {}): Spitter {
   return { id: 5, x: 0, z: 0, hp: SPITTER.hp, maxHp: SPITTER.hp, act: "creep", since: 0, angle: 0, slowed: 0, foe: null, ...changes };
+}
+
+export function aMole(changes: Partial<Mole> = {}): Mole {
+  return { id: 7, x: 0, z: 0, hp: MOLE.hp, maxHp: MOLE.hp, act: "tunnel", since: 0, angle: 0, slowed: 0, bites: 0, goal: null, ...changes };
 }
 
 export function aStructure(changes: Partial<Structure> = {}): Structure {

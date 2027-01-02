@@ -1,6 +1,6 @@
 import { Color } from "three";
 import type { DishId } from "../../../../shared/state";
-import { CROW_COLORS, PALETTE, SLUG_COLOR } from "../../art/palette";
+import { BLOATED_COLORS, CROW_COLORS, PALETTE, SLUG_COLOR } from "../../art/palette";
 import type { Burst } from "./particles";
 
 /** Bright enough to glow where bloom is on, but not so bright that every color turns white. */
@@ -19,9 +19,16 @@ const RIND = tint(PALETTE.carrot, PALETTE.gold, PALETTE.carrot, PALETTE.leaf);
 const SHELL = tint(0x3a3350, 0x55507a, 0xf4c7a1);
 const SPIT = [new Color(0x9ccc5a), between(0x9ccc5a, PALETTE.gold, 0.5), new Color(PALETTE.pine)];
 
+// Brighter than its palette, since it comes out of something lit from within.
+const BLOAT = glow(BLOATED_COLORS.goo, BLOATED_COLORS.goo, 0x7fc22e);
+
 /** Lit by the sun and the lamps, like everything else on the farm. */
 export const SOLID = {
   dirt: { colors: tint(PALETTE.soil, PALETTE.mud, PALETTE.wood), count: 14, from: 0.22, out: 1.4, up: 2.7, size: 0.075, life: 0.6, gravity: 9, kind: "lump" },
+  /** A mole breaking through the ground: clods high and wide. */
+  heave: { colors: tint(PALETTE.soil, PALETTE.mud, PALETTE.wood, PALETTE.mud), count: 30, from: 0.45, out: 2.3, up: 4.6, size: 0.13, life: 0.85, gravity: 11, kind: "lump" },
+  /** Off a mound on its way. */
+  crumble: { colors: tint(PALETTE.soil, PALETTE.mud), count: 4, from: 0.6, out: 0.9, up: 1.9, size: 0.075, life: 0.5, gravity: 9, kind: "lump" },
   leaves: { colors: LEAVES, count: 8, from: 0.3, out: 1.5, up: 3, size: 0.11, life: 0.9, gravity: 4, kind: "leaf" },
   pour: { colors: WATER, count: 14, from: 0.1, out: 0.25, up: 0.2, size: 0.05, life: 0.5, gravity: 9, kind: "streak" },
   splash: { colors: WATER, count: 18, from: 0.25, out: 1.3, up: 2.4, size: 0.048, life: 0.55, gravity: 9, kind: "streak" },
@@ -32,9 +39,13 @@ export const SOLID = {
   coins: { colors: tint(PALETTE.gold), count: 10, from: 0.2, out: 1.4, up: 4.4, size: 0.11, life: 0.8, gravity: 9, kind: "leaf" },
   confetti: { colors: tint(PALETTE.gold, PALETTE.red, PALETTE.blue, PALETTE.grass, PALETTE.cream), count: 40, from: 0.4, out: 3, up: 6, size: 0.11, life: 1.6, gravity: 5, kind: "leaf" },
   feathers: { colors: FEATHERS, count: 5, from: 0.15, out: 1.6, up: 1.6, size: 0.12, life: 0.9, gravity: 2.4, kind: "leaf" },
+  /** Off a harvester pest: tufts of gray fur. */
+  fur: { colors: tint(0x9c8672, 0x6e5a4a, PALETTE.cream), count: 6, from: 0.15, out: 1.6, up: 2, size: 0.09, life: 0.6, gravity: 5, kind: "leaf" },
   molt: { colors: FEATHERS, count: 24, from: 0.3, out: 2.6, up: 2.8, size: 0.15, life: 1.3, gravity: 2.4, kind: "leaf" },
   juice: { colors: JUICE, count: 34, from: 0.3, out: 3.4, up: 4.2, size: 0.12, life: 0.7, gravity: 11, kind: "lump" },
   trail: { colors: JUICE, count: 1, from: 0.08, out: 0.15, up: 0.1, size: 0.07, life: 0.5, gravity: 9, kind: "lump" },
+  /** A gold sack bursting. */
+  hoard: { colors: glow(PALETTE.gold, PALETTE.gold, PALETTE.carrot), count: 52, from: 0.25, out: 2.8, up: 6.2, size: 0.17, life: 1.3, gravity: 10, kind: "leaf" },
   drips: { colors: JUICE, count: 7, from: 0.1, out: 0.8, up: 1.2, size: 0.06, life: 0.4, gravity: 9, kind: "lump" },
   chunks: { colors: RIND, count: 26, from: 0.5, out: 2.6, up: 4, size: 0.17, life: 0.95, gravity: 10, kind: "lump" },
   splinters: { colors: tint(PALETTE.wood, PALETTE.soil, PALETTE.mud), count: 12, from: 0.4, out: 2.4, up: 3.6, size: 0.1, life: 0.8, gravity: 9, kind: "streak" },
@@ -59,6 +70,9 @@ export const SOLID = {
   spit: { colors: SPIT, count: 9, from: 0.15, out: 1.6, up: 2.4, size: 0.09, life: 0.5, gravity: 9, kind: "lump" },
   slimed: { colors: SPIT, count: 30, from: 0.35, out: 3.2, up: 3.6, size: 0.12, life: 0.75, gravity: 10, kind: "lump" },
   pulp: { colors: tint(PALETTE.carrot, PALETTE.gold, PALETTE.cream), count: 16, from: 0.3, out: 2.2, up: 3, size: 0.09, life: 0.6, gravity: 10, kind: "lump" },
+  /** A bloated slug gone off: drops of goo thrown as far as its ring, drawn out the way they fly, and a few fat ones that fall nearer. */
+  gore: { colors: BLOAT, count: 48, from: 0.4, out: 3.5, up: 4.4, size: 0.1, life: 0.9, gravity: 12, kind: "streak" },
+  globs: { colors: BLOAT, count: 16, from: 0.5, out: 2, up: 3.4, size: 0.2, life: 0.9, gravity: 12, kind: "lump" },
 } as const satisfies Readonly<Record<string, Burst>>;
 
 /** Soft clouds. */
@@ -114,6 +128,8 @@ export const GLOWING = {
   // Hardly brighter than the palette's red: any more of it turns orange.
   stood: { colors: tint(PALETTE.red, PALETTE.red).map((color) => color.multiplyScalar(1.15)), count: 40, from: 0.1, out: 6, up: 0, size: 0.11, life: 0.4, gravity: 0, kind: "streak" },
   charged: { colors: glow(PALETTE.gold, PALETTE.cream), count: 1, from: 0.08, out: 0.3, up: 0.5, size: 0.05, life: 0.18, gravity: 0, kind: "streak" },
+  /** The light a bloated slug was full of, out to the edge of its ring. */
+  gleam: { colors: glow(BLOATED_COLORS.goo, PALETTE.cream), count: 26, from: 0.3, out: 6, up: 1, size: 0.08, life: 0.3, gravity: 0, kind: "streak" },
   stars: { colors: glow(PALETTE.gold, PALETTE.cream), count: 6, from: 0.4, out: 0.6, up: 1.2, size: 0.07, life: 0.6, gravity: 1, kind: "streak" },
 } as const satisfies Readonly<Record<string, Burst>>;
 

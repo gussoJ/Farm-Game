@@ -30,6 +30,13 @@ describe("what got a player who is down", () => {
     expect(names).toEqual(["A slug", "A crow", "The Magpie Queen", "A beetle", "Old Ironback"].map((who) => `${who} got Ann! Go and help`));
   });
 
+  test("is still a bloated slug once its burst has left nothing of it", () => {
+    const downs = createDowns();
+    for (const event of [{ type: "popped", id: 9, swelled: true, x: 0, z: 0 } as const, hurt(9)]) downs.react(event, viewWith());
+
+    expect(downs.toPartner(ANN)).toBe("A bloated slug got Ann! Go and help");
+  });
+
   test("is the last thing that hurt them, and each player has their own", () => {
     const downs = createDowns();
     const view = viewWith({ slugs: [aSlug({ id: 1 })], beetles: [aBeetle({ id: 4 })] });

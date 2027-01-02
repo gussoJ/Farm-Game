@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { tileCenter } from "../../../shared/field";
-import type { Lob } from "../../../shared/state";
-import { aBeetle, aCrow, aSlug } from "../../../shared/testWorld";
-import { calling, charging, createNightEars, nightLoops, spat } from "./night";
+import type { Harvester, Lob, MoleAct } from "../../../shared/state";
+import { aBeetle, aCrow, aMole, aSlug } from "../../../shared/testWorld";
+import { calling, charging, createNightEars, nightLoops, scurrying, spat } from "./night";
 
 const here = { x: 0, z: 0 };
 
@@ -18,17 +18,24 @@ test("a crow calls when it comes in and when it dares to come back, and is quiet
 test("wings are heard from the closest crow in the air", () => {
   const crows = [aCrow({ id: 1, x: 9 }), aCrow({ id: 2, x: 3 }), aCrow({ id: 3, x: 1, height: 0 })];
 
-  expect(nightLoops([], crows, here).wings).toMatchObject({ id: 2 });
-  expect(nightLoops([], [aCrow({ height: 0 })], here).wings).toBeNull();
+  expect(nightLoops([], crows, [], here).wings).toMatchObject({ id: 2 });
+  expect(nightLoops([], [aCrow({ height: 0 })], [], here).wings).toBeNull();
 });
 
 test("chewing is heard only from slugs at a wall, not from slugs at a crop", () => {
   const atCrop = aSlug({ ...tileCenter(0), act: "eat" });
   const atWall = aSlug({ id: 4, x: 0, z: 8, act: "eat" });
 
-  expect(nightLoops([atCrop], [], here).chew).toBeNull();
-  expect(nightLoops([atCrop, atWall], [], here).chew).toMatchObject({ id: 4 });
-  expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], here).chew).toBeNull();
+  expect(nightLoops([atCrop], [], [], here).chew).toBeNull();
+  expect(nightLoops([atCrop, atWall], [], [], here).chew).toMatchObject({ id: 4 });
+  expect(nightLoops([aSlug({ id: 4, x: 0, z: 8 })], [], [], here).chew).toBeNull();
+});
+
+test("digging is heard from the closest mound, and not from a mole that is up", () => {
+  const mole = (id: number, x: number, act: MoleAct) => aMole({ id, x, act });
+
+  expect(nightLoops([], [], [mole(1, 9, "tunnel"), mole(2, 3, "tunnel"), mole(3, 1, "blink")], here).digging).toMatchObject({ id: 2 });
+  expect(nightLoops([], [], [mole(3, 1, "blink")], here).digging).toBeNull();
 });
 
 test("a beetle is heard charging once, when its charge begins, and never if its scrape is cut short", () => {
@@ -52,8 +59,8 @@ test("a spit is heard once, when its glob leaves the spitter, and a clod is no s
 
 test("a spit, a charge or a call is heard once, not again after a lost connection, and nothing under way is heard on joining", () => {
   const glob: Lob = { id: 7, kind: "glob", from: { x: 1, z: 2 }, to: { x: 6, z: 2 }, since: 0, seconds: 0.9, by: 5 };
-  const busy = { slugs: [], crows: [aCrow()], beetles: [aBeetle({ act: "charge" })], lobs: [glob] };
-  const quiet = { slugs: [], crows: [], beetles: [], lobs: [] };
+  const busy = { slugs: [], crows: [aCrow()], beetles: [aBeetle({ act: "charge" })], lobs: [glob], harvesters: [] };
+  const quiet = { slugs: [], crows: [], beetles: [], lobs: [], harvesters: [] };
   const ears = createNightEars();
 
   expect(ears.hear(quiet)).toEqual([]);
@@ -67,4 +74,17 @@ test("a spit, a charge or a call is heard once, not again after a lost connectio
 
   ears.forget();
   expect(ears.hear(busy)).toEqual([]);
+});
+
+test("a harvester pest is heard once, as it comes, and one with a gold sack by its jingle", () => {
+  const thief: Harvester = { ...here, id: 7, hp: 35, maxHp: 35, act: "run", since: 0, angle: 0, slowed: 0, loot: null };
+  const quiet = { crows: [], beetles: [], lobs: [], harvesters: [] };
+  const ears = createNightEars();
+  ears.hear(quiet);
+
+  const heard = ears.hear({ ...quiet, harvesters: [thief, { ...thief, id: 8, loaded: true }] });
+
+  expect(heard.map(({ name }) => name)).toEqual(["harvesterCame", "sackCame"]);
+  expect(ears.hear({ ...quiet, harvesters: [{ ...thief, x: 2 }] })).toEqual([]);
+  expect(scurrying([thief], [thief])).toEqual([]);
 });

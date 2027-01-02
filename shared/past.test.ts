@@ -249,3 +249,11 @@ describe("a player's shot", () => {
     expect(flyShots(at(10, 11.4), 0.3).shots).toHaveLength(1);
   });
 });
+
+test("a ring says it came from its middle, wherever whoever made it was facing", () => {
+  const ring: Hazard = { x: 0, z: 0, radius: 2, damage: 18, by: 7, angle: 2, outward: true };
+
+  const { events } = hurtPlayers(testWorld({ one: { x: 0, z: 1 }, two: { x: 9, z: 9 } }), [ring]);
+
+  expect(events).toMatchObject([{ type: "hurt", slot: 0, angle: Math.PI / 2 }]);
+});

@@ -1,4 +1,4 @@
-import { LESSONS } from "./lessons";
+import { LESSONS, MEETINGS } from "./lessons";
 
 const KEY = "farm-lessons";
 const SKIPPED_KEY = "farm-lessons-skipped";
@@ -18,7 +18,7 @@ function readSkips(text: string | null): ReadonlyMap<string, Skip> {
   return new Map(entries);
 }
 /** Everything worth remembering: lessons done, and enemies met. */
-const KNOWN: readonly string[] = [...LESSONS, ...["slug", "crow", "beetle", "spitter", "ironback", "queen"].map((enemy) => `met-${enemy}`)];
+const KNOWN: readonly string[] = [...LESSONS, ...Object.keys(MEETINGS).map((enemy) => `met-${enemy}`)];
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 

@@ -1,7 +1,7 @@
 import { Color, Vector3 } from "three";
 import { distance, type Point, type Slot } from "../../../../shared/state";
 import type { Decals } from "../decals";
-import type { Phase2Event } from "../phase2";
+import type { Heavy, Phase2Event } from "../phase2";
 import { GLOWING, PUFFS, SOLID } from "./bursts";
 import type { createShake } from "./feel";
 import type { createMuzzleFlashes } from "./muzzle";
@@ -12,8 +12,11 @@ import { felt, SHAKES } from "./shakes";
 /** How strongly each thing shakes this player's view, from 0 to 1. The blunderbuss and the slam have shakes of their own in shakes.ts. */
 const SHAKE = { finish: 0.9, crash: 0.5 } as const;
 /** Meters above the ground: the middle of each, and where numbers start. */
-const MIDDLE = { beetle: 0.6, spitter: 0.55 } as const;
+const MIDDLE = { beetle: 0.6, spitter: 0.55, mole: 0.6 } as const;
 const ABOVE = 1.2;
+/** What flies off each when it is hit, and when it dies. */
+const CHIPS = { beetle: SOLID.chipped, spitter: SOLID.spit, mole: SOLID.dirt } as const;
+const REMAINS = { beetle: SOLID.shell, spitter: SOLID.slimed, mole: SOLID.heave } as const;
 /** A weak point's number is this much bigger again than a gold one. */
 const WEAK_SIZE = 1.45;
 /** Glints a second out of the barrel while the next shot is doubled after a perfect dodge. */
@@ -33,8 +36,8 @@ interface Tools {
   /** Holds the enemies and effects still for this long on this screen. */
   readonly hold: (seconds: number) => void;
   readonly muzzle: (slot: Slot, target: Vector3) => number;
-  /** Where a beetle or spitter is drawn. */
-  readonly enemyAt: (kind: "beetle" | "spitter", id: number) => Point | null;
+  /** Where a beetle, a spitter or a mole is drawn. */
+  readonly enemyAt: (kind: Heavy, id: number) => Point | null;
   /** Where this player stands, or null before there is one. */
   readonly ownSpot: () => Point | null;
 }
@@ -57,7 +60,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
   /** Red rings that wait for the held breath to end. */
   let standing: { readonly spotOf: () => Point; readonly wait: number }[] = [];
 
-  const middleOf = (enemy: "beetle" | "spitter", id: number, fallback: Point): Vector3 => {
+  const middleOf = (enemy: Heavy, id: number, fallback: Point): Vector3 => {
     const { x, z } = enemyAt(enemy, id) ?? fallback;
     return at.set(x, MIDDLE[enemy], z);
   };
@@ -76,7 +79,7 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
       puffs.emit(PUFFS.scuff, at, push);
       return;
     }
-    solid.emit(event.through ? SOLID.shell : event.enemy === "beetle" ? SOLID.chipped : SOLID.spit, at, push);
+    solid.emit(event.through ? SOLID.shell : CHIPS[event.enemy], at, push);
     if (event.through) glowing.emit(GLOWING.clink, at);
     glowing.emit(event.weak ? GLOWING.weak : GLOWING.impact, at);
     numbers.add(event.damage, at.setY(ABOVE), event.weak, event.weak ? WEAK_SIZE : 1);
@@ -85,8 +88,8 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
   function felled(event: Felled, own: boolean): void {
     middleOf(event.enemy, event.id, event);
     toward(event.angle, event.finished ? PUSH.kill * 1.6 : PUSH.kill);
-    solid.emit(event.enemy === "beetle" ? SOLID.shell : SOLID.slimed, at, push);
-    puffs.emit(event.enemy === "beetle" ? PUFFS.thud : PUFFS.burp, at.setY(0.2));
+    solid.emit(REMAINS[event.enemy], at, push);
+    puffs.emit(event.enemy === "spitter" ? PUFFS.burp : PUFFS.thud, at.setY(0.2));
     glowing.emit(GLOWING.bang, at.setY(MIDDLE[event.enemy]));
     if (event.finished) glowing.emit(GLOWING.weak, at);
     if (own && event.finished) shake.add(SHAKE.finish);
@@ -120,6 +123,18 @@ export function createCombatEffects({ solid, puffs, glowing, numbers, stains, sh
           puffs.emit(PUFFS.thud, at);
           glowing.emit(GLOWING.stars, at.setY(1.3));
           shake.add(SHAKE.crash);
+          return;
+        case "surfaced":
+          solid.emit(SOLID.heave, ground(event));
+          puffs.emit(PUFFS.thud, at);
+          shake.add(felt(SHAKES.surfaced, distance(ownSpot() ?? event, event)));
+          return;
+        case "gnawed":
+          solid.emit(SOLID.splinters, ground(event).setY(MIDDLE.mole));
+          return;
+        case "burrowed":
+          solid.emit(SOLID.dirt, ground(event));
+          puffs.emit(PUFFS.dust, at);
           return;
         case "ricochet":
           glowing.emit(GLOWING.clink, at.set(event.x, MIDDLE.beetle, event.z));

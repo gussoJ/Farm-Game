@@ -1,9 +1,10 @@
 import { Vector3 } from "three";
 import { squareCenter, tileAt, tileCenter } from "../../../shared/field";
 import { DEFAULT_LOOKS, type Look } from "../../../shared/looks";
-import { COLD_STOVES, type Clearing, type DishCounts, EMPTY_TILE, type Farm, type Find, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Pot, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder, type Worn } from "../../../shared/state";
-import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
+import { COLD_STOVES, type Clearing, EMPTY_TILE, type Farm, distance, type GameEvent, nearest, NO_DISHES, type Phase, type Point, type Slot, type Structure, type Thorn, type Tile, type WeaponHolder } from "../../../shared/state";
+import { BLUNDERBUSS, FIELD_COLUMNS, FIELD_ROWS, GLUE_TRAP, KITCHEN, MOLE, NIGHT_MAX_SLUGS, PLAYER_SLOTS, ROLL, SLUG, TICK_HZ } from "../../../shared/tuning";
 import type { TurretMake } from "../../../shared/turrets";
+import { isThrown } from "../../../shared/mushrooms";
 import { isDrop } from "../../../shared/rare";
 import { EMPTY_TREE } from "../../../shared/skills";
 import { takings } from "../../../shared/stealing";
@@ -11,23 +12,23 @@ import { solidsOf } from "../../../shared/structures";
 import { spread } from "../../../shared/weapons";
 import { HOME_ONLY, landKey, type Owned } from "../../../shared/world";
 import type { Models } from "../art/models";
-import type { Pointing } from "../controls";
-import type { Impact } from "../net/ownShots";
 import type { SettingsStore } from "../settings";
 import { createAimMark } from "./aimMark";
 import { createAloft } from "./aloft";
+import { fuseOf } from "./bloat";
 import { createBlobShadows } from "./blobShadows";
 import { createBonds } from "./bonds";
 import { createBuildPreview } from "./buildPreview";
 import { createCropRings } from "./cropRings";
-import { createCrows, type CrowState } from "./crows";
+import { createCrows } from "./crows";
 import { createDecals, puddle } from "./decals";
 import { createEffects } from "./effects/effects";
 import { createPain } from "./effects/feel";
-import { liftOver, type Mover } from "./effects/knacks";
-import { createFarmer, type Farmer, type FarmerState } from "./farmer";
+import { liftOver } from "./effects/knacks";
+import { createFarmer, type Farmer } from "./farmer";
 import { createField } from "./field";
 import type { ShotLook } from "./flight";
+import type { Actor, EventSource, Frame } from "./frame";
 import { createStep, spotAtBoard, spotBeside } from "./gait";
 import { createFarm4, type Marked } from "./farm4";
 import { createGarden } from "./garden";
@@ -52,83 +53,19 @@ import { createSwooshes } from "./swoosh";
 import { FIT_ITEMS } from "./held";
 import { createTelegraphs } from "./telegraph";
 import { createBrutes } from "./brutes";
+import { createMoles } from "./moles";
+import { createThieves } from "./thieves";
 import { createLobs } from "./lobs";
 import { createEnemyBars } from "./enemyBars";
-import { NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
+import { type Heavy, NO_PHASE2, type Phase2Event, type Phase2State } from "./phase2";
 import { showFarmersAtWork } from "./titleWork";
-import { createVan, timeOfDay, type VanTimes } from "./van";
+import { createVan, timeOfDay } from "./van";
 import { createWorkbench, isBenchWeapon } from "./workbench";
 
-export interface Actor extends Omit<FarmerState, "helping"> {
-  readonly slot: Slot;
-  readonly look: Look;
-  readonly hp: number;
-  /** How far along being helped up is, from 0 to 1. */
-  readonly revive: number;
-  /** Which tick of a dodge, from 1 to ROLL.ticks (8 on is recovery), or 0. */
-  readonly dodge: number;
-  readonly sprinting: boolean;
-  /** Nothing can hurt them now: early in a dodge, just hit, or downed. */
-  readonly safe: boolean;
-  /** The boots and belt this player wears. Missing means none. */
-  readonly worn?: Worn;
-  /** The knacks this player's seat has, and whether the doubled shot of a perfect dodge is in hand. */
-  readonly knacks?: Mover["knacks"];
-  readonly empowered?: boolean;
-}
-
-/**
- * Where an event comes from. "early" ones are this player's own, shown before the server has answered.
- * "confirmed" is the server's answer to one of those, so it has mostly been shown already.
- */
-export type EventSource = "server" | "early" | "confirmed";
-
-export interface Frame {
-  readonly seconds: number;
-  /** Which of the actors is this player. */
-  readonly self: Slot;
-  readonly phase: Phase;
-  readonly focus: Point;
-  readonly aim: Point | null;
-  /** Meters a second this player can run right now, with this breath, these boots and this weapon. */
-  readonly pace: number;
-  readonly actors: readonly Actor[];
-  readonly slugs: readonly SlugState[];
-  readonly crows: readonly CrowState[];
-  readonly structures: readonly Structure[];
-  /** Levels of the crafted weapons, 0 for none. */
-  readonly weapons: Farm["weapons"];
-  readonly tech: Farm["tech"];
-  /** Where the thing in hand would go, while building. */
-  readonly build: Pointing["build"];
-  /** How far away this player points, in meters. The mortar lands there. */
-  readonly aimDistance: number;
-  readonly tiles: readonly Tile[];
-  /** The tile that a click would affect, if any. */
-  readonly highlight: number | null;
-  /** What the interact key would do, if anything. */
-  readonly target: Pointing["target"];
-  /** Seconds left in the phase right now. */
-  readonly secondsLeft: number;
-  /** Seconds into the day when the van comes and leaves. */
-  readonly van: VanTimes;
-  readonly stoves: readonly (Pot | null)[];
-  readonly crate: DishCounts;
-  /** This player's own seeds that reached an enemy on this screen since the last frame. Each stops there with a small puff. */
-  readonly impacts: readonly Impact[];
-  /** Beetles, spitters, what they throw and the puddles. */
-  readonly phase2?: Phase2State;
-  /** Thornbushes on open ground, what lies on the farm today, and baskets of compost. Missing means none. */
-  readonly thorns?: readonly Thorn[];
-  readonly finds?: readonly Find[];
-  readonly compost?: number;
-  /** The land the farm owns. Missing means only the home farm. */
-  readonly land?: Owned;
-  /** The blueprint the turret, the kitchen and the field hold, and tiles being cleared. Missing means none. */
-  readonly fitted?: Farm["fitted"];
-  readonly clearing?: Farm["clearing"];
-}
-
+/** A thrown mushroom this close gets its line, in meters: the partner sees where it came down. */
+const THROWN_NEAR = 7;
+/** Gold motes behind a mushroom in the air, as many as this many times a fine dish gives off, so the throw is followed in the dark. */
+const TOSS_MOTES = 16;
 /** Seconds between swings at the weeds of a tile being cleared. */
 const SWING_SECONDS = 0.42;
 /** Seconds from the start of a dodge that loads the weapon until it glints: the dodge, and the moment the hands take to come back to it. */
@@ -141,9 +78,15 @@ function stuckIn(crawling: readonly SlugState[], structures: readonly Structure[
   return crawling.map((slug) => (slug.slowed && traps.some((trap) => distance(trap, slug) <= GLUE_TRAP.reach + SLUG.radius) ? { ...slug, stuck: true } : slug));
 }
 
+/** Every slug, a bloated one with how near it is to its burst. */
+function fused({ slugs, actors, structures }: Frame): readonly SlugState[] {
+  const standing = actors.filter(({ downed }) => !downed);
+  return slugs.map((slug) => (slug.bloated ? { ...slug, fuse: fuseOf(slug, standing, structures) } : slug));
+}
+
 /** Every enemy that carries a wound the rules gave it. */
 function marked({ slugs, crows, phase2 }: Frame): readonly Marked[] {
-  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? [])];
+  const all: readonly Marked[] = [...slugs, ...crows, ...(phase2?.beetles ?? []), ...(phase2?.spitters ?? []), ...(phase2?.moles ?? []).filter(({ act }) => act !== "tunnel" && act !== "dive"), ...(phase2?.harvesters ?? [])];
   return all.filter((each) => each.marked !== undefined || each.bleeding !== undefined || each.sticky !== undefined);
 }
 
@@ -154,7 +97,7 @@ const ARM_LENGTH = 2.6;
 /** Drops of slime on the ground at once. */
 const SLIME_DROPS = NIGHT_MAX_SLUGS * 25;
 /** Half the size of the shadow below each kind of thing, in meters. */
-const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3, spitter: 0.8, glob: 0.25 } as const;
+const SHADOW = { farmer: 0.62, slug: 0.85, crow: 0.62, tomato: 0.3, spitter: 0.8, mole: 0.85, glob: 0.25 } as const;
 /** A shot off armor only nudges. */
 const ARMORED_JOLT = 0.2;
 /** A bolt that glances off a shell flies on at this height, in meters. */
@@ -196,6 +139,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     scent: (from, to) => {
       effects.scent(from, to);
     },
+    landed: (at) => {
+      effects.scuff(at, "scuff");
+    },
+    flying: ({ x, z, up }, seconds) => {
+      effects.fine(barrel.set(x, up, z), TOSS_MOTES, seconds);
+    },
   });
   let grown: { tiles: readonly Tile[]; thorns: readonly Thorn[] } = { tiles: [], thorns: [] };
   const bonds = createBonds((from, to) => {
@@ -206,6 +155,19 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   const crows = createCrows(models);
   const aloft = createAloft();
   const brutes = createBrutes(models);
+  const moles = createMoles(models, slime, (at) => {
+    effects.dig(at);
+  });
+  /** Where a beetle, a spitter or a mole is drawn. */
+  const heavyAt = (kind: Heavy, id: number): Point | null => (kind === "mole" ? moles.at(id) : brutes.at(kind, id));
+  const thieves = createThieves(models, {
+    dust: (at) => {
+      effects.scuff(at, "scuff");
+    },
+    glint: (at) => {
+      effects.twinkle(at);
+    },
+  });
   const lobs = createLobs(models);
   const bars = createEnemyBars();
   const shots = createShots(models);
@@ -240,8 +202,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     ...{ models, hands, muzzle },
     turretMuzzle: (turret, target) => structures.turret(turret)?.muzzle(target) ?? null,
     crowAt: crows.at,
-    enemyAt: (kind, id) => brutes.at(kind, id),
+    enemyAt: heavyAt,
     aloftAt: (id) => (aloft.has(id) ? enemyAt(id) : null),
+    pestAt: (id) => enemyAt(id) ?? moles.at(id) ?? brutes.at("beetle", id) ?? brutes.at("spitter", id),
     ownSpot: () => (self === null ? null : farmers[self].root.position),
     canShake: () => settings.get().shake && !calm.matches,
     canFreeze: () => !calm.matches,
@@ -290,7 +253,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   /** When a beetle last ran into something, on the page's clock. */
   let rammedAt = -Infinity;
 
-  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, ...lobs.meshes, shots.group);
+  stage.add(ground.mesh, createRoad(), ...scenery.objects, gates.group, omens.group, field.group, garden.mesh, slime.mesh, slugs.group, crows.group, brutes.group, moles.group, thieves.group, ...lobs.meshes, shots.group);
   stage.add(kitchen.group, workbench.mesh, structures.group, van.group, glow.group, shadows.mesh, effects.group, preview.group, aimMark.mesh, ownMark.mesh, pings.group, telegraphs.mesh, stunned.mesh, bars.mesh, cropRings.mesh, lying.mesh, swooshes.group);
   for (const { root } of Object.values(farmers)) {
     root.visible = false;
@@ -320,9 +283,9 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
 
   /** What was hit flinches, or dies. */
   function strike({ type, enemy, id, angle, damage, to }: Extract<GameEvent, { type: "hit" | "killed" }>): void {
-    // Beetles and spitters have pictures of their own, through reactPhase2.
-    if (enemy === "beetle" || enemy === "spitter") return;
-    const kind = enemy === "slug" ? slugs : crows;
+    // The others have pictures of their own, through reactPhase2.
+    if (enemy !== "slug" && enemy !== "crow" && enemy !== "harvester") return;
+    const kind = enemy === "slug" ? slugs : enemy === "crow" ? crows : thieves;
     if (type === "hit") kind.hit(id, angle, hitStrength(damage));
     else kind.kill(id, angle, to);
   }
@@ -380,10 +343,19 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         slugs.burp(tileCenter(event.tile));
         cropRings.gone(event.tile);
         break;
+      case "popped":
+        slugs.pop(event.id);
+        telegraphs.popped(event);
+        break;
       case "thrownOff":
         cropRings.burst(event.tile);
-        aloft.toss(event.id);
+        if (event.enemy !== "mole") aloft.toss(event.id);
         if (event.enemy === "slug") slugs.toss(event.id);
+        if (event.enemy === "harvester") thieves.toss(event.id);
+        break;
+      case "tossed":
+        garden.tossed(event, event.to);
+        farmers[event.slot].gesture("Interact");
         break;
       case "gained":
         // A turret's kill was earned by no one, so it goes to whoever stands nearest.
@@ -397,7 +369,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         cropRings.gone(event.tile);
         break;
       case "dropped":
-        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, 1, event.z));
+        effects.rescue(event.crop, self ?? 0, crows.at(event.id) ?? new Vector3(event.x, event.thief ? 0.5 : 1, event.z), event.thief !== undefined);
         break;
       case "revived":
         farmers[event.slot].cheer();
@@ -456,11 +428,13 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     effects.combat.react(event, "slot" in event && event.slot === self);
     switch (event.type) {
       case "struck":
-        brutes.hit(event.enemy, event.id, event.angle, event.armored ? ARMORED_JOLT : hitStrength(event.damage));
+        if (event.enemy === "mole") moles.hit(event.id, event.angle, hitStrength(event.damage));
+        else brutes.hit(event.enemy, event.id, event.angle, event.armored ? ARMORED_JOLT : hitStrength(event.damage));
         bars.hit(event.enemy, event.id);
         break;
       case "felled":
-        brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
+        if (event.enemy === "mole") moles.kill(event.id, event.angle, event.finished, event.to);
+        else brutes.kill(event.enemy, event.id, event.angle, event.finished, event.to);
         break;
       case "finish":
         farmers[event.slot].finish();
@@ -491,7 +465,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
   }
 
   /** What the interact key would use, or a click would pick up, as something to draw a line around. */
-  function outlined(target: Pointing["target"], build: Pointing["build"]): Outlined | null {
+  function outlined({ target, build, finds = [], hasRoom, focus }: Pick<Frame, "target" | "build" | "finds" | "hasRoom" | "focus">): Outlined | null {
     if (build?.click === "pickUp") return structures.outlineAt(build.square);
     switch (target?.kind) {
       case "chop":
@@ -507,8 +481,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         return field.ripeAt(target.tile);
       case "craft":
         return workbench.outline;
-      default:
-        return null;
+      case "find": {
+        const find = finds.find((each) => each.id === target.id);
+        return find ? garden.outlineAt(find) : null;
+      }
+      default: {
+        // A thrown mushroom needs no key, so its line says that walking there is enough.
+        const thrown = hasRoom ? nearest(focus, finds.filter(isThrown)) : undefined;
+        return thrown && distance(focus, thrown) < THROWN_NEAR ? garden.outlineAt(thrown) : null;
+      }
     }
   }
 
@@ -553,8 +534,8 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     effects.loaded(barrel);
   }
 
-  /** Where a slug or crow is drawn right now. */
-  const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id);
+  /** Where a slug, crow or harvester pest is drawn right now. */
+  const enemyAt = (id: number): Point | null => slugs.at(id) ?? crows.at(id) ?? thieves.at(id);
 
   /** Patches below whoever flies, and below everyone when there are no real shadows. */
   function castPatches(actors: readonly Actor[], crawling: readonly SlugState[], phase2: Phase2State): void {
@@ -574,6 +555,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
     if (walkersHaveShadows) return;
     for (const actor of actors) shadows.put(actor, SHADOW.farmer);
     for (const slug of crawling) shadows.put(slug, SHADOW.slug);
+    for (const mole of phase2.moles) shadows.put(mole, SHADOW.mole);
   }
 
   return {
@@ -612,8 +594,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       }
       // The title never draws a night, so nothing else would take its beetles, globs, warnings, bars and red glow away.
       brutes.update([], [], CLEAR_SECONDS);
+      // The first sends them under, and the second clears their mounds away.
+      moles.update([], CLEAR_SECONDS);
+      moles.update([], CLEAR_SECONDS);
+      thieves.update([], () => 0, CLEAR_SECONDS);
       lobs.update(NO_PHASE2);
-      bars.update(NO_PHASE2, brutes.at, CLEAR_SECONDS);
+      bars.update(NO_PHASE2, heavyAt, CLEAR_SECONDS);
       telegraphs.update([], CLEAR_SECONDS);
       omens.update("day", CLEAR_SECONDS);
       ground.tick(0, 0);
@@ -697,9 +683,11 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         farmer.hurt();
         effects.hurt(slot, slot === self);
       }
+      const phase2 = frame.phase2 ?? NO_PHASE2;
       pests.length = 0;
       for (const slug of frame.slugs) pests.push({ ...slug, eating: slug.act === "eat" });
       for (const crow of frame.crows) pests.push({ ...crow, eating: crow.act === "peck" });
+      for (const thief of phase2.harvesters) pests.push({ ...thief, eating: thief.act === "take" });
       for (const pest of pests) {
         const tile = pest.eating ? tileAt(pest) : null;
         if (tile !== null) field.shiver(tile);
@@ -708,6 +696,12 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         const tile = slug.act === "eat" ? tileAt(slug) : null;
         // The meal comes with every tick of it; the time spent eating stands in for a slug drawn without one.
         if (tile !== null) field.bite(tile, Math.max(slug.meal ?? 0, slug.since) / SLUG.eatSeconds);
+      }
+      for (const { act: doing, goal, x, z } of phase2.moles) {
+        if (doing === "blink" && goal && "tile" in goal) field.shiver(goal.tile);
+        // The next row would hide its face, which is the sign to hit it.
+        const before = doing === "rise" || doing === "blink" ? tileAt({ x, z: z + MOLE.beside }) : null;
+        if (before !== null) field.duck(before);
       }
       bonds.update(frame.tiles, seconds);
       grown = { tiles: frame.tiles, thorns: frame.thorns ?? [] };
@@ -722,14 +716,15 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       effects.knacks.update(actors, frame.structures, seconds);
       const passed = effects.update({ seconds, actors, pests });
       aloft.update(passed);
-      slugs.update(stuckIn(frame.slugs, frame.structures), passed);
+      slugs.update(stuckIn(fused(frame), frame.structures), passed);
       crows.update(frame.crows, passed);
-      const phase2 = frame.phase2 ?? NO_PHASE2;
       brutes.update(phase2.beetles, phase2.spitters, passed);
+      moles.update(phase2.moles, passed);
+      thieves.update(phase2.harvesters, (at) => liftOver(at, frame.structures), passed);
       lobs.update(phase2);
-      bars.update(phase2, brutes.at, seconds);
-      telegraphs.update(frame.crows, seconds, phase2);
-      cropRings.update(takings(frame), seconds);
+      bars.update(phase2, heavyAt, seconds);
+      telegraphs.update(frame.crows, seconds, phase2, frame.slugs);
+      cropRings.update(takings({ ...frame, moles: phase2.moles, harvesters: phase2.harvesters }), seconds);
       // The boot is only for someone on their feet.
       const runner = actors.find((each) => each.slot === self && !each.downed);
       stunned.update(stunnedOf(frame.slugs.filter(({ id }) => !aloft.has(id)), phase2), runner ? { ...runner, pace: frame.pace } : null, solidsOf(frame), seconds);
@@ -738,7 +733,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
       shots.update(seconds, frame.crows);
       for (const at of shots.lobbed()) effects.drip(at, seconds);
       const turretFit = frame.fitted?.turret;
-      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters]);
+      structures.update(frame.structures, frame.slugs, stage.lamps(), seconds, turretFit ? FIT_ITEMS[turretFit] : null, [...phase2.beetles, ...phase2.spitters, ...phase2.harvesters]);
       lastActors = actors;
       lastFitted = frame.fitted;
       farm4.update({ tiles: frame.tiles, land: frame.land, fitted: frame.fitted, clearing: frame.clearing ?? [], enemies: marked(frame), secondsLeft: frame.secondsLeft }, seconds);
@@ -768,7 +763,7 @@ export function createScene(canvas: HTMLCanvasElement, models: Models, settings:
         },
         seconds,
       );
-      glow.update(outlined(frame.target, frame.build), seconds);
+      glow.update(outlined(frame), seconds);
       const partner = frame.actors.find(({ slot }) => slot !== frame.self) ?? null;
       stage.render(frame.focus, frame.aim, partner, phase, seconds, effects.shake());
     },

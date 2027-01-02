@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { planNight, waysOf } from "./nights";
 import { EMPTY_TILE, type Farm, type Night, type Tile, type Wave } from "./state";
 import { stepWorld } from "./simulation";
-import { bareFarm, testWorld } from "./testWorld";
-import { MOST_BEETLES, MOST_SPITTERS, TICK_HZ } from "./tuning";
-import { ENTRANCES } from "./world";
+import { aStructure, bareFarm, QUIET_NIGHT, testWorld } from "./testWorld";
+import { COMES, LONERS, MOST_BEETLES, MOST_SPITTERS, SQUAD_WORTH, TICK_HZ } from "./tuning";
+import { ENTRANCES, isOpen, squareAt } from "./world";
 
 const growing: Tile = { ...EMPTY_TILE, crop: "carrot", grown: 1 };
 const farmOn = (day: number, random: number, crops = 24): Farm => ({ ...bareFarm(), day, random, tiles: bareFarm().tiles.map((tile, index) => (index < crops ? growing : tile)) });
-const nights = (day: number): readonly Night[] => Array.from({ length: 40 }, (_, seed) => planNight(farmOn(day, seed * 7919 + 1))[0]);
+const nights = (day: number, crops?: number): readonly Night[] => Array.from({ length: 40 }, (_, seed) => planNight(farmOn(day, seed * 7919 + 1, crops), { ...COMES, mole: true })[0]);
 const squadsOf = (wave: Wave) => wave.squads ?? [];
 const opposite = (a: string | undefined, b: string | undefined) => {
   const [one, two] = [ENTRANCES.find(({ id }) => id === a), ENTRANCES.find(({ id }) => id === b)];
@@ -129,5 +129,47 @@ describe("the enemies still to come", () => {
         expect(world.farm.slugsToCome).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+});
+
+describe("the squad called Tunnel", () => {
+  const planned = [10, 11, 13, 17, 19, 21].flatMap((day) => nights(day, 40));
+  const tunnels = planned.flatMap((night) => night.waves.filter((wave) => squadsOf(wave).some(({ kind }) => kind === "tunnel")));
+
+  test("is a battering ram at a way in, and a mole that comes up inside meanwhile", () => {
+    expect(tunnels.length).toBeGreaterThan(10);
+    for (const wave of tunnels) {
+      const squad = squadsOf(wave).filter(({ kind }) => kind === "tunnel");
+      expect(squad.reduce((sum, { beetles }) => sum + beetles, 0)).toBe(1);
+      expect(squad.flatMap(({ loners = [] }) => loners)).toEqual(["mole"]);
+    }
+    // As behind any ram, nobody follows where the wave's first squad took every slug it had.
+    expect(tunnels.filter((wave) => squadsOf(wave).some(({ kind, slugs }) => kind === "tunnel" && slugs.length > 0)).length).toBeGreaterThan(tunnels.length / 4);
+    expect(SQUAD_WORTH.tunnel).toBe(SQUAD_WORTH.ram + LONERS.mole.worth);
+  });
+
+  test("never comes on the mole's own first round or before it", () => {
+    expect([6, 8, 9].flatMap((day) => nights(day, 40)).flatMap((night) => night.waves.flatMap(squadsOf)).some(({ kind }) => kind === "tunnel")).toBe(false);
+  });
+
+  test("never makes a third mole of the night", () => {
+    for (const night of planned) {
+      const moles = night.waves.flatMap((wave) => [...(wave.loners ?? []), ...squadsOf(wave).flatMap(({ loners = [] }) => loners)]);
+      expect(moles.length).toBeLessThanOrEqual(LONERS.mole.perNight);
+    }
+  });
+
+  test("has its mole in the farm while its beetle is still at the wall", () => {
+    const wall = aStructure({ square: squareAt({ x: ENTRANCES[0]?.x ?? 0, z: ENTRANCES[0]?.z ?? 0 }) ?? 0, hp: 400 });
+    const from = ENTRANCES[0]?.id ?? "north";
+    const wave: Wave = { from: [from], slugs: [], crows: 0, after: 0, squads: [{ kind: "tunnel", from, slugs: [], beetles: 1, spitters: 0, crows: 0, late: 0 }, { kind: "tunnel", from, slugs: [], beetles: 0, spitters: 0, crows: 0, late: 0, loners: ["mole"] }] };
+    const farm = { ...farmOn(12, 1), ...QUIET_NIGHT, slugsToCome: 2, structures: [wall], tonight: { kind: "siege" as const, waves: [wave], next: 0, countdown: 0.01 } };
+    let world = testWorld({ farm, one: { x: 12, z: 10 }, two: { x: 12, z: 10 } });
+    while (!world.farm.moles.some(({ act }) => act === "blink") && world.farm.secondsLeft > 0) world = stepWorld(world, 1 / TICK_HZ);
+
+    expect(world.farm.moles).toHaveLength(1);
+    expect(world.farm.beetles).toHaveLength(1);
+    expect(isOpen(world.farm.moles[0] ?? { x: 99, z: 99 })).toBe(true);
+    expect(isOpen(world.farm.beetles[0] ?? { x: 0, z: 0 })).toBe(false);
   });
 });

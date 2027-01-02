@@ -18,7 +18,9 @@ export async function openPacks(folder) {
   }
   const prop = ({ from, ...piece }) => ({ ...piece, file: find(`${from.includes("/") ? from : `FBX/${from}`}.fbx`) });
   const kits = (models) => ({ kind: "props", models: Object.entries(models).map(([name, pieces]) => ({ name, pieces: pieces.map(prop) })) });
-  return { find, prop, kits };
+  /** A monster reshaped by its recipe in bodies.mjs, with these clips. */
+  const body = (name, { from, pieces = [], ...recipe }) => ({ kind: "body", name, ...recipe, file: find(from), pieces: pieces.map(prop) });
+  return { find, prop, kits, body };
 }
 
 /** Opens the page, gives `work` the page and a function that turns one job into a file's bytes and notes, and closes it again. */

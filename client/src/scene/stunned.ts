@@ -34,7 +34,7 @@ export interface StunMark extends Point {
 }
 
 /** Meters over the ground of each kind's head. */
-const ABOVE = { slug: 1.05, beetle: 1.75, ironback: 2.55, spitter: 1.8 } as const;
+const ABOVE = { slug: 1.05, beetle: 1.75, ironback: 2.55, spitter: 1.8, mole: 1.5, harvester: 1.25 } as const;
 /** Just above the furrows. */
 const RING_HEIGHT = 0.21;
 /** Three stars over the head: how wide their circle is, how often they go round a second, their size, how fast each turns, how far they bob, and how much of that size and width is left of them beside a pest with a ring. */
@@ -58,15 +58,16 @@ const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 /** How brightly a stunned pest is lit this many seconds into its stagger, from 0 to 1. */
 export const stunFlash = (seconds: number): number => FLASH.low + (1 - FLASH.low) * Math.sin(Math.PI * FLASH.perSecond * seconds) ** 2;
 
-/** Everything the boot can finish: staggered slugs, beetles and spitters, and a beetle on its back. */
-export function stunnedOf(slugs: readonly (Point & { readonly staggered?: number; readonly temper: Temper })[], { beetles, spitters }: Pick<Phase2State, "beetles" | "spitters">): readonly Stunned[] {
+/** Everything the boot can finish: staggered slugs, beetles, spitters, moles and harvester pests, and a beetle on its back. */
+export function stunnedOf(slugs: readonly (Point & { readonly staggered?: number; readonly temper: Temper })[], { beetles, spitters, moles, harvesters }: Pick<Phase2State, "beetles" | "spitters" | "moles" | "harvesters">): readonly Stunned[] {
   const reeling = slugs.flatMap(({ x, z, staggered = 0, temper }) => (staggered > 0 ? [{ x, z, left: clamp(staggered / POISE.stagger), seconds: staggered, above: ABOVE.slug * TEMPER_LOOKS[temper].size }] : []));
   const heavy = beetles.flatMap(({ x, z, act, since, elite }) => {
     const seconds = act === "staggered" ? BEETLE_ATTACK.stagger : act === "flipped" ? BEETLE_ATTACK.flipped : null;
     return seconds === null ? [] : [{ x, z, left: clamp(1 - since / seconds), seconds: seconds - since, above: elite ? ABOVE.ironback : ABOVE.beetle }];
   });
-  const spitting = spitters.flatMap(({ x, z, act, since }) => (act === "staggered" ? [{ x, z, left: clamp(1 - since / POISE.stagger), seconds: POISE.stagger - since, above: ABOVE.spitter }] : []));
-  return [...reeling, ...heavy, ...spitting];
+  const others = [...spitters.map((each) => ({ ...each, above: ABOVE.spitter })), ...moles.map((each) => ({ ...each, above: ABOVE.mole })), ...harvesters.map((each) => ({ ...each, above: ABOVE.harvester }))];
+  const swaying = others.flatMap(({ x, z, act, since, above }) => (act === "staggered" ? [{ x, z, left: clamp(1 - since / POISE.stagger), seconds: POISE.stagger - since, above }] : []));
+  return [...reeling, ...heavy, ...swaying];
 }
 
 /** The nearest stunned pest this player can kick, or can still run straight to before it wakes. */

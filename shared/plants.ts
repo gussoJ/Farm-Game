@@ -46,20 +46,21 @@ interface Step {
 
 /** Hits one enemy, with the hit or killed event shots make. */
 function strike(step: Step, players: readonly Player[], id: number, gun: Gun, from: Point): Step {
-  const enemy = [...step.farm.slugs, ...step.farm.crows].find((each) => each.id === id);
+  const { slugs, crows, harvesters } = step.farm;
+  const enemy = [...slugs, ...crows, ...harvesters].find((each) => each.id === id);
   if (!enemy) return step;
   const angle = Math.atan2(enemy.z - from.z, enemy.x - from.x);
   const struck = strikeEnemy(step.farm, players, id, { gun, angle, slot: null });
-  const survived = [...struck.farm.slugs, ...struck.farm.crows].some((each) => each.id === id);
-  const kind = step.farm.slugs.some((each) => each.id === id) ? "slug" : "crow";
+  const survived = [...struck.farm.slugs, ...struck.farm.crows, ...struck.farm.harvesters].some((each) => each.id === id);
+  const kind = slugs.some((each) => each.id === id) ? "slug" : harvesters.some((each) => each.id === id) ? "harvester" : "crow";
   const hit: GameEvent = { type: survived ? "hit" : "killed", enemy: kind, id, slot: null, damage: struck.damage, angle, poise: 0, weak: false, armored: false, x: enemy.x, z: enemy.z };
   return { farm: struck.farm, events: [...step.events, hit, ...struck.events] };
 }
 
-/** Slugs crawling through a thornbush are pricked and slowed. One that is slowed already slips through. */
+/** Slugs and harvester pests going through a thornbush are pricked and slowed. One that is slowed already slips through. */
 function prick(step: Step, players: readonly Player[]): Step {
   return bushesOf(step.farm).reduce((now, bush) => {
-    const victim = now.farm.slugs.find((slug) => slug.slowed === 0 && distance(slug, bush) <= THORN.reach);
+    const victim = [...now.farm.slugs, ...now.farm.harvesters].find((each) => each.slowed === 0 && distance(each, bush) <= THORN.reach);
     if (!victim) return now;
     const struck = strike(now, players, victim.id, PRICK, victim);
     const pricked: GameEvent = { type: "pricked", id: victim.id, x: victim.x, z: victim.z };
@@ -108,7 +109,7 @@ function puff(step: Step, world: World, seconds: number): Step {
 export function stepPlants(start: World, seconds: number): World {
   const world = stepGlue(start);
   const { farm } = world;
-  const isQuiet = farm.slugs.length === 0 && farm.crows.length === 0 && world.shots.length === 0 && !world.events.some((event) => event.type === "burst");
+  const isQuiet = farm.slugs.length + farm.crows.length + farm.harvesters.length === 0 && world.shots.length === 0 && !world.events.some((event) => event.type === "burst");
   if (isQuiet) return world;
   const step = puff(prick({ farm, events: [] }, world.players), world, seconds);
   return step.events.length === 0 ? world : { ...world, farm: step.farm, events: [...world.events, ...step.events] };

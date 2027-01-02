@@ -1,10 +1,11 @@
 import { type Drop, isDrop, isWanted } from "../../../shared/rare";
 import type { NightView, View } from "../../../shared/snapshot";
-import { entranceById, type EntranceId } from "../../../shared/world";
+import { entranceById, type EntranceId, isOpen } from "../../../shared/world";
 import { DROP_ICONS } from "../names";
 import type { Pixel } from "../scene/stage";
 import { distance, type EliteId, nearest, type NightKind, type Phase, type Player, type Point } from "../../../shared/state";
-import { CROW, SLUG } from "../../../shared/tuning";
+import { CROW, MOLE, SLUG } from "../../../shared/tuning";
+import { capital } from "./bookWords";
 import { onChange } from "./draw";
 import { element, setText } from "./elements";
 import type { Pointer } from "./partnerArrow";
@@ -28,7 +29,7 @@ const WAYS_IN: Readonly<Record<EntranceId, { readonly name: string; readonly ang
   barn: { name: "barn", angle: -90 },
   mill: { name: "windmill", angle: -90 },
 };
-const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege" };
+const KIND_NAMES: Readonly<Record<NightKind, string>> = { swarm: "A swarm", pincer: "A pincer", raid: "A raid", hunt: "A hunt", siege: "A siege", dig: "A dig night" };
 const ELITE_NAMES: Readonly<Record<EliteId, string>> = { ironback: "Old Ironback", queen: "The Magpie Queen" };
 const and = (words: readonly string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}` : (words[0] ?? ""));
 
@@ -41,10 +42,12 @@ export interface WaveLine {
   readonly loud: boolean;
 }
 
-/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names the beetles and spitters too. */
-function fromWords(ways: readonly EntranceId[], brings: readonly string[] = []): Pick<WaveLine, "from" | "angle"> {
-  const coming = brings.length > 0 ? `: ${and(brings)}` : "";
-  return { from: `From the ${and(ways.map(wayName))}${coming}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };
+/** With more than one way in, the marks at the screen's edges show where, so the line has no arrow. At dusk it names whoever comes besides slugs and crows too, and who comes by another way. */
+function fromWords(ways: readonly EntranceId[], brings: readonly string[] = [], elsewhere?: string): Pick<WaveLine, "from" | "angle"> {
+  const here = brings.filter((each) => each !== elsewhere);
+  const coming = here.length > 0 ? `: ${and(here)}` : "";
+  const others = elsewhere ? `. ${capital(elsewhere)} from elsewhere` : "";
+  return { from: `From the ${and(ways.map(wayName))}${coming}${others}`, angle: ways.length === 1 && ways[0] ? WAYS_IN[ways[0]].angle : null };
 }
 
 const wayName = (way: EntranceId): string => WAYS_IN[way].name;
@@ -54,9 +57,9 @@ const MARK_LIFT = 56;
 /** One line under the clock: the kind of night at dusk, then which wave of how many, louder with its way in just before it comes. */
 export function waveLine(phase: Phase, tonight: NightView | null): WaveLine | null {
   if (!tonight || (phase !== "dusk" && phase !== "night")) return null;
-  const { waves, next, from, ways, warning, kind, elite, brings } = tonight;
+  const { waves, next, from, ways, warning, kind, elite, brings, elsewhere } = tonight;
   const text = elite ? `${KIND_NAMES[kind]}, and ${ELITE_NAMES[elite]} comes tonight` : `${KIND_NAMES[kind]} tonight`;
-  if (phase === "dusk") return { text, ...fromWords(ways, brings), loud: true };
+  if (phase === "dusk") return { text, ...fromWords(ways, brings, elsewhere), loud: true };
   if (warning) return { text: `Wave ${next + 1} of ${waves}`, ...fromWords(from), loud: true };
   return { text: `Wave ${Math.max(1, next)} of ${waves}`, from: null, angle: null, loud: false };
 }
@@ -77,22 +80,22 @@ const count = (many: number, name: string): string => `${many} ${name}${many ===
 
 /** Where the night stands, when that cannot be seen on the farm: how it is ending. A lull between two waves has nothing to say. */
 export function nightNews(view: View): NightNews | null {
-  const { phase, slugs, crows, beetles, spitters, slugsToCome, crowsToCome } = view;
+  const { phase, slugs, crows, beetles, spitters, moles, harvesters, slugsToCome, crowsToCome } = view;
   if (phase !== "night") return null;
-  const enemies = [...slugs, ...crows, ...beetles, ...spitters];
-  // Beetles and spitters never leave full; they stay until beaten.
-  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length === 0;
+  const enemies = [...slugs, ...crows, ...beetles, ...spitters, ...moles, ...harvesters];
+  // The others never leave full: they are here until they are gone.
+  const isClear = [...slugs, ...crows].every(({ full }) => full) && beetles.length + spitters.length + moles.length + harvesters.length === 0;
   if (slugsToCome + crowsToCome > 0) return null;
   if (enemies.length === 0) return { kind: "dawn", text: "All clear. Dawn is near" };
   if (isClear) return { kind: "leaving", text: enemies.length === 1 ? "The last one is leaving" : "The last ones are leaving" };
-  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"]];
+  const groups: readonly (readonly [number, string])[] = [[slugs.length, "slug"], [crows.length, "crow"], [beetles.length, "beetle"], [spitters.length, "spitter"], [moles.length, "mole"], [harvesters.length, "harvester"]];
   return { kind: "left", text: `${and(groups.filter(([many]) => many > 0).map(([many, name]) => count(many, name)))} left` };
 }
 
 export interface Lost extends Point {
   readonly id: number;
-  readonly enemy: "slug" | "crow";
-  /** At a crop right now, where its ring cannot be seen. */
+  readonly enemy: "slug" | "crow" | "mole" | "harvester" | "loaded";
+  /** At a crop right now, where its ring cannot be seen, or a harvester pest wherever it is. */
   readonly thief?: true;
 }
 
@@ -100,9 +103,16 @@ export interface Lost extends Point {
 export function lastEnemies(view: View, partner: Point | undefined): readonly Lost[] {
   if (nightNews(view)?.kind !== "left") return [];
   const enemies = [...view.slugs.map((slug) => ({ ...slug, enemy: "slug" as const })), ...view.crows.map((crow) => ({ ...crow, enemy: "crow" as const }))];
-  const hungry = enemies.filter(({ full }) => !full);
+  const hungry = [...enemies.filter(({ full }) => !full), ...view.moles.map((mole) => ({ ...mole, enemy: "mole" as const }))];
   if (hungry.length > FEW) return [];
-  return hungry.filter((enemy) => !partner || distance(enemy, partner) > PARTNER_SEES).map(({ id, enemy, x, z }) => ({ id, enemy, x, z }));
+  return hungry.filter((enemy) => isAlone(enemy, partner)).map(({ id, enemy, x, z }) => ({ id, enemy, x, z }));
+}
+
+const isAlone = (enemy: Point, partner: Point | undefined): boolean => !partner || distance(enemy, partner) > PARTNER_SEES;
+
+/** Every mole on the farm that nobody sees, while it digs too: it blinks for a second, too short to walk there then. */
+function mounds({ moles, land }: View, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
+  return moles.filter((each) => isOpen(each, land) && isAlone(each, partner) && !isInView(each)).map(({ id, x, z }) => ({ id, enemy: "mole", x, z }));
 }
 
 /** The closest crow with a crop marked that `isInView` does not see. It steals within seconds, so it is worth an arrow even if the partner is near it. */
@@ -115,13 +125,19 @@ function closestCrow(view: View, self: Point, isInView: (spot: Point) => boolean
 function thieves(view: View, isInView: (spot: Point) => boolean): readonly Lost[] {
   const eating = view.slugs.filter(({ act }) => act === "eat").map(({ id, x, z, meal, since }) => ({ id, enemy: "slug" as const, x, z, share: Math.max(meal, since) / SLUG.eatSeconds }));
   const pecking = view.crows.filter(({ act }) => act === "peck").map(({ id, x, z, since }) => ({ id, enemy: "crow" as const, x, z, share: since / CROW.peckSeconds }));
-  return [...eating, ...pecking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
+  const blinking = view.moles.filter(({ act, goal }) => act === "blink" && goal !== null && "tile" in goal).map(({ id, x, z, since }) => ({ id, enemy: "mole" as const, x, z, share: since / MOLE.blinkSeconds }));
+  return [...eating, ...pecking, ...blinking].filter((each) => !isInView(each)).sort((a, b) => b.share - a.share).map(({ id, enemy, x, z }) => ({ id, enemy, x, z, thief: true }));
 }
 
-/** Every enemy worth an arrow right now, thieves first, each once. */
+/** Every harvester pest that `isInView` does not see, from the moment it comes until it is gone: the one thing to drop everything for. */
+function runners({ harvesters }: View, isInView: (spot: Point) => boolean): readonly Lost[] {
+  return harvesters.filter((each) => !isInView(each)).map(({ id, x, z, loaded }) => ({ id, enemy: loaded ? "loaded" : "harvester", x, z, thief: true }));
+}
+
+/** Every enemy worth an arrow right now, harvester pests and then other thieves first, each once. */
 export function toPointAt(view: View, self: Point, partner: Point | undefined, isInView: (spot: Point) => boolean): readonly Lost[] {
-  const others = [...lastEnemies(view, partner).filter((each) => !isInView(each)), ...closestCrow(view, self, isInView)];
-  return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), thieves(view, isInView));
+  const others = [...closestCrow(view, self, isInView), ...mounds(view, partner, isInView), ...lastEnemies(view, partner).filter((each) => !isInView(each))];
+  return others.reduce<readonly Lost[]>((all, each) => (all.some(({ id }) => id === each.id) ? all : [...all, each]), [...runners(view, isInView), ...thieves(view, isInView)]);
 }
 
 /** What pests dropped that `isInView` does not see: a crate, and the weapon while it would still make this player's better. The view is the player's own. */

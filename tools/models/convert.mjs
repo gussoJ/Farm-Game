@@ -5,6 +5,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bodies, goldSack, thief, thiefEars, thiefTail } from "./bodies.mjs";
 import { compact } from "./compact.mjs";
 import { defense } from "./defense.mjs";
 import { extras } from "./extras.mjs";
@@ -20,7 +21,7 @@ const output = path.resolve(here, "../../client/public/assets/models");
 const packs = process.argv[2] && path.resolve(process.argv[2]);
 if (!packs) throw new Error("Usage: node tools/models/convert.mjs <folder with the unzipped packs>");
 
-const { find, prop, kits } = await openPacks(packs);
+const { find, prop, kits, body } = await openPacks(packs);
 
 const props = [
   ...["Carrot", "Tomato", "Pumpkin"].flatMap((crop) => ["1", "2", "3", "4", "Crop"].map((stage) => `${crop}_${stage}`)),
@@ -65,6 +66,10 @@ const jobs = {
   // icons.mjs makes this one too, because it needs no pack.
   "wobbler.glb": { kind: "toy" },
   "spitter.glb": { kind: "spitter", file: find("Big/glTF/Frog.gltf"), clips: ["Idle", "Walk", "Duck", "Punch", "HitReact", "Death"] },
+  "mole.glb": body("Mole", { ...bodies["mole-dog"], clips: ["Idle", "HitRecieve", "Death"] }),
+  "mound.glb": kits({ Mound: bodies.mound.pieces }),
+  // The owner's pick of three. Its ears, its tail and the gold sack one of them carries are models of their own beside it.
+  "harvester.glb": { kind: "body", name: "Harvester", ...thief, file: find(thief.from), clips: ["Idle", "Walk", "Bite_Front", "HitRecieve", "Death"], beside: kits({ ThiefEars: thiefEars, ThiefTail: thiefTail, GoldSack: goldSack }).models },
   // Last, because a slug and a crow sit on some of them.
   ...Object.fromEntries(Object.entries(farmers).map(([name, body]) => [name, farmer(body)])),
   // After the farmers, whose measures it takes and whose bones it hangs on. `bust` is how high a bikini sits.

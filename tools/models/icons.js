@@ -3,10 +3,12 @@ import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { DEFAULT_LOOKS } from "../../shared/looks";
 import { SPECIAL } from "../../shared/tuning";
-import { PALETTE } from "../../client/src/art/palette";
-import { loadModels, merge, skinnedIn } from "../../client/src/art/models";
+import { BLOATED_COLORS, PALETTE, SLUG_SHAPE } from "../../client/src/art/palette";
+import { BALL, BLOATED_LOOK } from "../../client/src/scene/bloat";
+import { loadModels, merge, meshesIn, skinnedIn } from "../../client/src/art/models";
 import { paint, toonMaterial } from "../../client/src/art/toon";
 import { TOY_PIECES } from "../../client/src/art/toy";
+import { BACK, gilded } from "../../client/src/scene/thieves";
 import { shapes } from "./iconShapes.js";
 import { rareIcons } from "./rareIcons.js";
 import { wholeToy } from "./toy.js";
@@ -141,12 +143,53 @@ function star(golden) {
 
 /** An animal in the middle of a step. */
 function monster({ root, clips }, name) {
-  for (const mesh of skinnedIn(root)) mesh.material = toonMaterial();
+  for (const mesh of meshesIn(root)) mesh.material = toonMaterial();
   const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(clips.find((clip) => clip.name === name)).play();
   mixer.update(0.1);
   root.updateMatrixWorld(true);
   return root;
+}
+
+/** The harvester pest that comes with a gold sack: the same body in gold, the sack on its back. */
+function loaded(models) {
+  const root = monster({ root: clone(models.harvester.root), clips: models.harvester.clips }, "Walk");
+  for (const mesh of skinnedIn(root)) mesh.geometry = gilded(mesh.geometry);
+  const ears = new THREE.Mesh(gilded(models.prop("ThiefEars")), toonMaterial());
+  const sack = new THREE.Mesh(models.prop("GoldSack"), toonMaterial());
+  sack.position.set(0, BACK.up, -BACK.behind);
+  sack.rotation.x = BACK.lean;
+  sack.scale.setScalar(BACK.size);
+  return new THREE.Group().add(root, ears, sack);
+}
+
+/** A slug's shape drawn out to a ball but for its eyestalks, as the game's shader does it. */
+function rounded(geometry, share) {
+  const round = geometry.clone();
+  const position = round.getAttribute("position");
+  const middle = new THREE.Vector3(0, BALL.up, BALL.along);
+  const at = new THREE.Vector3();
+  for (let index = 0; index < position.count; index += 1) {
+    at.fromBufferAttribute(position, index);
+    const onBall = at.clone().sub(middle).setLength(BALL.radius).add(middle);
+    at.lerp(onBall, share * (1 - THREE.MathUtils.smoothstep(at.y, ...BALL.stalks)));
+    position.setXYZ(index, at.x, Math.max(0, at.y), at.z);
+  }
+  return round;
+}
+
+/** The slug as the game swells and tints it (client/src/scene/slugs.ts), lit from within. */
+function bloated({ root, clips }) {
+  const body = monster({ root: clone(root), clips }, "Walk");
+  for (const mesh of skinnedIn(body)) {
+    mesh.geometry = rounded(mesh.geometry, 0.75);
+    mesh.material.color.setRGB(...BLOATED_COLORS.skin);
+    mesh.material.emissive.set(BLOATED_COLORS.goo).multiplyScalar(0.25);
+  }
+  const holder = new THREE.Group().add(body);
+  const { wide, tall, long } = BLOATED_LOOK;
+  holder.scale.set(SLUG_SHAPE[0] * wide * 1.2, SLUG_SHAPE[1] * tall * 1.25, SLUG_SHAPE[2] * long);
+  return holder;
 }
 
 /** A sheet of blueprint paper, a fitting drawn on it. */
@@ -297,6 +340,7 @@ window.drawIcons = async (folder) => {
     sauce: [models.prop("DishSauce"), { tilt: 0.75, turn: 0, roll: 0 }],
     shooter: [shooter, { tilt: -Math.PI / 2, turn: 0, roll: -0.35 }],
     slug: [monster(models.slug, "Walk"), { tilt: 0.3, turn: 0.75, roll: 0 }],
+    bloated: [bloated(models.slug), { tilt: 0.3, turn: 0.75, roll: 0 }],
     crow: [monster(models.crow, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
     ...shapes(models),
     mortar: [models.prop("Mortar"), { tilt: 0.35, turn: 1.1, roll: 0.35 }],
@@ -306,7 +350,10 @@ window.drawIcons = async (folder) => {
     beetle: [monster(models.beetle, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     ironback: [monster(models.ironback, "Walk"), { tilt: 0.45, turn: 0.7, roll: 0 }],
     spitter: [monster(models.spitter, "Idle"), { tilt: 0.25, turn: 0.5, roll: 0 }],
+    mole: [monster(models.mole, "Idle"), { tilt: 0.35, turn: 0.45, roll: 0 }],
     magpie: [monster(models.magpie, "Fast_Flying"), { tilt: 0.35, turn: 1.1, roll: -0.15 }],
+    loaded: [loaded(models), { tilt: 0.3, turn: 0.75, roll: 0 }],
+    harvester: [new THREE.Group().add(monster(models.harvester, "Walk"), new THREE.Mesh(models.prop("ThiefEars"), toonMaterial())), { tilt: 0.3, turn: 0.75, roll: 0 }],
     wall: [wall(models), { tilt: 0.45, turn: 0.35, roll: 0 }],
     mortarTurret: [onBase(models, "TurretMortar"), { tilt: 0.3, turn: 0.7, roll: 0 }],
     boltThrower: [onBase(models, "TurretBolt"), { tilt: 0.5, turn: 0.75, roll: 0 }],
